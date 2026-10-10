@@ -1,0 +1,8 @@
+# Dot-source before any Unity/dotnet call for the game project: caches and temp stay on D: (C: is nearly full).
+# Reuses the RG-011 cache settings, then points UnityExe at the pinned game editor (ADR-020). Do not edit tools/benchmark-unity.
+. "$PSScriptRoot/../benchmark-unity/env-d.ps1"
+$script:UnityExe = 'D:/Program Files/Unity/Hub/Editor/6000.3.26f1/Editor/Unity.exe'
+$script:Root = (Resolve-Path "$PSScriptRoot/../..").Path
+$script:Project = Join-Path $script:Root 'engine-unity/NightRacer'
+$script:Art = Join-Path $script:Root 'artifacts/rg030'
+New-Item -ItemType Directory -Force "$script:Art/logs" | Out-Null

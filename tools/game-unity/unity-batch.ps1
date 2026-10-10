@@ -1,0 +1,8 @@
+# Runs one Unity editor batch method on the game project (Unity 6000.3.26f1).
+# Usage: unity-batch.ps1 -Method GameBuilder.Setup -Log setup [-ExtraArgs 'a|b'] [-NoProject]   (extra args pipe-separated)
+param([Parameter(Mandatory)][string]$Method, [Parameter(Mandatory)][string]$Log, [string]$ExtraArgs = '')
+. "$PSScriptRoot/env.ps1"
+$a = @('-batchmode', '-nographics', '-projectPath', $script:Project, '-executeMethod', $Method, '-logFile', "$script:Art/logs/$Log.log") + @($ExtraArgs -split '\|' | Where-Object { $_ })
+$p = Start-Process $script:UnityExe -ArgumentList $a -PassThru -Wait
+"unity batch $Method exit=$($p.ExitCode)"
+exit $p.ExitCode

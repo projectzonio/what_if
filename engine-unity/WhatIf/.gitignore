@@ -1,0 +1,10 @@
+# IDE-generated project files (Unity regenerates them)
+*.csproj
+*.sln
+*.slnx
+*.suo
+# synced by tools/game-unity/sync-sdk.ps1 (the .dll is forbidden by the repo hygiene rules; its .meta with the fixed GUID is committed)
+Assets/Plugins/*.dll
+# synced by tools/game-unity/sync-car.ps1 from assets/original/nr-placeholder-car/ (the .glb.meta stays committed so prefab references keep their GUID)
+Assets/Models/**/*.glb
+Assets/StreamingAssets/
