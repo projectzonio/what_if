@@ -1,0 +1,8 @@
+{
+  "throttle": 2,
+  "brake": 0,
+  "steer": 0.25,
+  "handbrake": 0,
+  "shiftUp": false,
+  "shiftDown": false
+}

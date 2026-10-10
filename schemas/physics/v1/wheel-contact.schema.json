@@ -1,0 +1,89 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://nightracer.local/schemas/physics/v1/wheel-contact.schema.json",
+  "title": "WheelContact",
+  "description": "Per-wheel contact query result.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "inContact",
+    "pointBody",
+    "normalBody",
+    "suspensionLengthM",
+    "suspensionVelocityMps",
+    "surface"
+  ],
+  "properties": {
+    "inContact": {
+      "type": "boolean"
+    },
+    "pointBody": {
+      "$ref": "#/$defs/vec3"
+    },
+    "normalBody": {
+      "$ref": "#/$defs/vec3"
+    },
+    "suspensionLengthM": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 2
+    },
+    "suspensionVelocityMps": {
+      "type": "number"
+    },
+    "surface": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "frictionScale",
+        "rollingResistance"
+      ],
+      "properties": {
+        "kind": {
+          "enum": [
+            "Asphalt",
+            "Concrete",
+            "Gravel",
+            "Dirt",
+            "Grass",
+            "Sand",
+            "Ice"
+          ]
+        },
+        "frictionScale": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 2
+        },
+        "rollingResistance": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        }
+      }
+    }
+  },
+  "$defs": {
+    "vec3": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "x",
+        "y",
+        "z"
+      ],
+      "properties": {
+        "x": {
+          "type": "number"
+        },
+        "y": {
+          "type": "number"
+        },
+        "z": {
+          "type": "number"
+        }
+      }
+    }
+  }
+}
