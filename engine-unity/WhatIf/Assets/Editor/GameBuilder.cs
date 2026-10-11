@@ -25,10 +25,15 @@ public static class GameBuilder
     static UniversalRenderPipelineAsset MakeUrpLow()
     {
         Directory.CreateDirectory("Assets/Settings");
-        var rd = ScriptableObject.CreateInstance<UniversalRendererData>();
-        AssetDatabase.CreateAsset(rd, "Assets/Settings/URP_Low_Renderer.asset");
-        var a = UniversalRenderPipelineAsset.Create(rd);
-        AssetDatabase.CreateAsset(a, "Assets/Settings/URP_Low.asset");
+        // reuse the committed assets: recreating them resets the shader prefiltering data the player build stores in URP_Low.asset (git status after Setup)
+        var a = AssetDatabase.LoadAssetAtPath<UniversalRenderPipelineAsset>("Assets/Settings/URP_Low.asset");
+        if (a == null)
+        {
+            var rd = ScriptableObject.CreateInstance<UniversalRendererData>();
+            AssetDatabase.CreateAsset(rd, "Assets/Settings/URP_Low_Renderer.asset");
+            a = UniversalRenderPipelineAsset.Create(rd);
+            AssetDatabase.CreateAsset(a, "Assets/Settings/URP_Low.asset");
+        }
         a.renderScale = 1.0f;
         a.supportsHDR = false;
         a.msaaSampleCount = 1;                      // off
@@ -121,7 +126,7 @@ public static class GameBuilder
             m.SetColor("_EmissionColor", m.GetColor("_BaseColor") * 2f);
             m.globalIlluminationFlags = MaterialGlobalIlluminationFlags.None;
         }
-        AssetDatabase.CreateAsset(m, "Assets/Materials/Car/" + src.name + ".mat");
+        m = BuilderAssets.SaveMaterial(m, "Assets/Materials/Car/" + src.name + ".mat");
         map[src] = m;
         return m;
     }
@@ -217,7 +222,7 @@ public static class GameBuilder
         gm.SetColor("_BaseColor", new Color(0.30f, 0.30f, 0.32f));
         gm.SetFloat("_Smoothness", 0f);
         Directory.CreateDirectory("Assets/Materials");
-        AssetDatabase.CreateAsset(gm, "Assets/Materials/ground.mat");
+        gm = BuilderAssets.SaveMaterial(gm, "Assets/Materials/ground.mat");
         ground.GetComponent<MeshRenderer>().sharedMaterial = gm;
 
         var smoke = new GameObject("Smoke").AddComponent<SmokeTest>();
@@ -225,7 +230,7 @@ public static class GameBuilder
         smoke.cam = cam;
 
         Directory.CreateDirectory("Assets/Scenes");
-        EditorSceneManager.SaveScene(scene, ScenePath);
+        BuilderAssets.SaveScene(scene, ScenePath);
         EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(ScenePath, true) };
     }
 
@@ -248,7 +253,7 @@ public static class GameBuilder
         var runner = new GameObject("PhysicsTests").AddComponent<PhysicsTestRunner>();
         runner.carPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(CarPrefabPath);
         Directory.CreateDirectory("Assets/Scenes");
-        EditorSceneManager.SaveScene(scene, PhysicsTestsScenePath);
+        BuilderAssets.SaveScene(scene, PhysicsTestsScenePath);
     }
 
     // RG-031: input test circuit scene (automated input tests and manual laps). The circuit itself is built at runtime from primitives by InputTestRunner
@@ -283,7 +288,7 @@ public static class GameBuilder
         if (runner.groundMat == null || runner.roadMat == null || runner.wallMatA == null || runner.wallMatB == null || runner.lineMat == null)
             throw new Exception("circuit materials missing under Assets/Materials/Bench (run tools/game-unity/sync-bench-scene.ps1 and the benchmark Setup first)");
         Directory.CreateDirectory("Assets/Scenes");
-        EditorSceneManager.SaveScene(scene, InputTestScenePath);
+        BuilderAssets.SaveScene(scene, InputTestScenePath);
     }
 
     // RG-036: the playground scene. The world itself is built at runtime from code (Assets/Scripts/World); the scene holds the sun, the camera and the references
@@ -337,7 +342,7 @@ public static class GameBuilder
         pg.gravel = PlaygroundMat("gravel", new Color(0.66f, 0.58f, 0.46f), 0.05f);
         pg.bump = PlaygroundMat("bump_stripe", new Color(0.95f, 0.78f, 0.15f), 0.1f);
         Directory.CreateDirectory("Assets/Scenes");
-        EditorSceneManager.SaveScene(scene, PlaygroundScenePath);
+        BuilderAssets.SaveScene(scene, PlaygroundScenePath);
     }
 
     // ---------- Phase B: separate benchmark scene (RG-010 package, protocol 1.2 S1), port of RG-011 BenchmarkBuilder.Setup ----------
@@ -384,7 +389,7 @@ public static class GameBuilder
             bench.lowAsset = low; bench.cam = cam; bench.sun = sun; bench.sceneRoot = root.transform;
 
             Directory.CreateDirectory("Assets/Scenes");
-            EditorSceneManager.SaveScene(scene, BenchScenePath);
+            BuilderAssets.SaveScene(scene, BenchScenePath);
             AssetDatabase.SaveAssets();
             Debug.Log("SETUP BENCH OK");
             EditorApplication.Exit(0);
@@ -416,7 +421,7 @@ public static class GameBuilder
                     m.SetFloat("_Metallic", 0f); m.SetFloat("_Smoothness", 0f);
                     m.SetFloat("_SpecularHighlights", 0f); m.SetFloat("_EnvironmentReflections", 0f);
                     m.EnableKeyword("_SPECULARHIGHLIGHTS_OFF"); m.EnableKeyword("_ENVIRONMENTREFLECTIONS_OFF");
-                    AssetDatabase.CreateAsset(m, "Assets/Materials/Bench/" + src[i].name + ".mat");
+                    m = BuilderAssets.SaveMaterial(m, "Assets/Materials/Bench/" + src[i].name + ".mat");
                     map[src[i]] = m;
                 }
                 dst[i] = m;

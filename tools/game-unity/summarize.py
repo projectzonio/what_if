@@ -4,6 +4,8 @@ import argparse, csv, hashlib, json, math, os, pathlib, zipfile
 ap = argparse.ArgumentParser()
 for a in ("frames", "os", "env", "series", "run_id", "exe", "root", "out"):
     ap.add_argument("--" + a, required=True)
+ap.add_argument("--resolution", default="", help="requested WxH; another render resolution makes the run invalid")
+ap.add_argument("--fullscreen", default="", help="requested display mode (e.g. ExclusiveFullScreen); another mode at the end makes the run invalid")
 a = ap.parse_args()
 
 HEADER = ("protocol_version,run_id,date_utc,device_id,cpu,gpu,gpu_driver,os,ram_gib,power_plan,ac_power,vsync,fps_cap,engine,"
@@ -30,6 +32,13 @@ except Exception as e:  # missing/corrupt CSV makes the run invalid (protocol se
     valid, reason = False, f"frames csv unreadable: {e}"
 if osd["exit"] != 0:
     valid, reason = False, f"player exit code {osd['exit']}"
+# protocol 1.2 section 2/5: a run at another resolution, or one that left the requested display mode (run.json records the mode at the end), is not
+# comparable. RG-036 warm 1 lost exclusive fullscreen after 12.7 s and the refused-fullscreen attempt ran at 1080p; both were valid=true before.
+got_res = "x".join(map(str, run.get("render_resolution", [])))
+if valid and a.resolution and got_res != a.resolution:
+    valid, reason = False, f"resolution {got_res or 'unknown'} != requested {a.resolution}"
+if valid and a.fullscreen and run.get("fullscreen_mode") != a.fullscreen:
+    valid, reason = False, f"display mode at end {run.get('fullscreen_mode')} != requested {a.fullscreen} (mode lost during the run)"
 rtss_note = " RTSS server process running (overlay must be OFF; confirm with user)." if env.get("running_rtss") else ""
 
 
