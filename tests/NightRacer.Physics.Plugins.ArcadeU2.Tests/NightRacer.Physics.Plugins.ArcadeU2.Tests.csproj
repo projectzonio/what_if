@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\NightRacer.Physics.Sdk\NightRacer.Physics.Sdk.csproj" />
+    <ProjectReference Include="..\..\src\NightRacer.Physics.Harness\NightRacer.Physics.Harness.csproj" />
+    <ProjectReference Include="..\..\src\NightRacer.Physics.Plugins.ArcadeU2\NightRacer.Physics.Plugins.ArcadeU2.csproj" />
+  </ItemGroup>
+</Project>
