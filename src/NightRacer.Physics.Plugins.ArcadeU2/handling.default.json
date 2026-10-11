@@ -54,7 +54,7 @@
   "brakes": {
     "maxTorqueNmFront": 1800,
     "maxTorqueNmRear": 1000,
-    "handbrakeTorqueNmRear": 700
+    "handbrakeTorqueNmRear": 1400
   },
   "suspension": {
     "naturalFrequencyHz": 1.8,

@@ -89,7 +89,7 @@ namespace NightRacer.Physics.Plugins.ArcadeU2
         // --- brakes: torque per wheel at full pedal
         [Param("brakes.maxTorqueNmFront", 100f, 10000f)] public float BrakeTorqueFront = 1800f;
         [Param("brakes.maxTorqueNmRear", 100f, 10000f)] public float BrakeTorqueRear = 1000f;
-        [Param("brakes.handbrakeTorqueNmRear", 0f, 10000f)] public float HandbrakeTorqueRear = 700f;
+        [Param("brakes.handbrakeTorqueNmRear", 0f, 10000f)] public float HandbrakeTorqueRear = 1400f;
 
         // --- suspension: spring rate from the sprung mass share of each wheel
         [Param("suspension.naturalFrequencyHz", 0.5f, 6f)] public float SuspensionHz = 1.8f;
