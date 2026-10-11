@@ -73,6 +73,7 @@ namespace NightRacer.Game
         void Start()
         {
             if (HasArg("--physics-test")) { SceneManager.LoadScene("PhysicsTests"); return; }   // RG-023 scenario runner lives in its own scene
+            if (HasArg("--input-test") || HasArg("--input-manual")) { SceneManager.LoadScene("InputTest"); return; }   // RG-031 input tests and the manual circuit
             if (!HasArg("--smoke")) { Spawn(VehicleLoader.DefaultDir); return; }   // interactive: just show the car
             reportPath = Arg("--smoke", "smoke-report.json");
             StartCoroutine(Run());

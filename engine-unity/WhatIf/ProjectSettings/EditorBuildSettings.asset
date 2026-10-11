@@ -11,5 +11,8 @@ EditorBuildSettings:
   - enabled: 1
     path: Assets/Scenes/PhysicsTests.unity
     guid: 056df8a855ff3854a9e81ed0bc7a0c39
+  - enabled: 1
+    path: Assets/Scenes/InputTest.unity
+    guid: 85645c40283c1754d80705c571f86b7a
   m_configObjects: {}
   m_UseUCBPForAssetBundles: 0
