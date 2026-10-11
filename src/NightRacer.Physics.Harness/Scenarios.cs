@@ -57,6 +57,7 @@ public static class Scenarios
         new("drift-recovery", "20 m/s, FrictionScale 0.6: hard steer with full throttle for 1 s, then release; the car must straighten out.", PhysicsCapabilities.None, true, DriftRecovery),
         new("nan-guard", "Injects bad dt, state, contacts, driver input and plugin output at fixed steps; every fault must be caught and nothing may propagate.", PhysicsCapabilities.None, false, NanGuard),
         new("gearbox-accel", "Full throttle to 100 km/h; records gear and RPM (needs the GearboxTelemetry capability).", PhysicsCapabilities.GearboxTelemetry, true, GearboxAccel),
+        new("reverse", "10 m/s, brake held to standstill and beyond (the plugin must engage reverse and back up to its speed limit), then full throttle (it must brake the reverse motion and return to first). Needs GearboxTelemetry.", PhysicsCapabilities.GearboxTelemetry, true, Reverse),
     };
 
     public static ScenarioDef? Find(string name) => Array.Find(All, s => s.Name == name);
@@ -435,6 +436,46 @@ public static class Scenarios
             $"throttle={garbage.Throttle} brake={garbage.Brake} steer={garbage.Steer} handbrake={garbage.Handbrake} called={garbage.PluginCalled}"));
         o.Checks.Add(new CodeCheck("fixture state stayed finite on every step", s.NonFiniteStateSteps == 0, s.NonFiniteStateSteps.ToString()));
         o.Checks.Add(new CodeCheck("exactly the one injected plugin exception was seen", s.PluginExceptions == 1, s.PluginExceptions.ToString()));
+        return o;
+    }
+
+    private static ScenarioOutcome Reverse(ScenarioContext c)
+    {
+        const double speed = 10.0;
+        Session s = c.NewSession(1f, speed);
+        s.Run("settle", 3.0, (_, st) => Hold(speed, st));
+        List<StepRecord> hold = s.Run("brake-hold", 7.0, (_, st) => new DriverInput { Brake = 1f });
+        List<StepRecord> go = s.Run("throttle", 8.0, (_, st) => new DriverInput { Throttle = 1f }, rec => rec.S.Vz >= 3.0);
+        var o = new ScenarioOutcome { Session = s };
+        double t0 = hold[0].S.Time;
+        int stop = hold.FindIndex(x => x.S.Speed < 0.1);
+        int engage = stop < 0 ? -1 : hold.FindIndex(stop, x => x.Gear < 0);
+        double? stopTime = stop < 0 ? null : hold[stop].S.Time - t0;
+        double? engageDelay = engage < 0 ? null : hold[engage].S.Time - hold[stop].S.Time;
+        double? toReverse5 = stop < 0 ? null : CrossTime(hold, x => -x.S.Vz, 5.0) - stopTime;
+        int changes = 0;
+        for (int i = Math.Max(stop, 0) + 1; stop >= 0 && i < hold.Count; i++)
+        {
+            if (hold[i].Gear != hold[i - 1].Gear)
+            {
+                changes++;
+            }
+        }
+
+        int first = go.FindIndex(x => x.Gear == 1);
+        o.Metrics.Add("stopTimeS", stopTime);
+        o.Metrics.Add("reverseEngageDelayS", engageDelay);
+        o.Metrics.Add("maxReverseSpeedMps", hold.Max(x => -x.S.Vz));
+        o.Metrics.Add("timeToReverse5S", toReverse5);
+        o.Metrics.Add("gearChangesAfterStop", stop < 0 ? null : changes);
+        o.Metrics.Add("returnToFirstTimeS", first < 0 ? null : go[first].S.Time - go[0].S.Time);
+        o.Metrics.Add("firstGearWhileReversingFast", go.Count(x => x.Gear == 1 && x.S.Vz < -1.0));
+        o.Metrics.Add("timeToForward3S", CrossTime(go, x => x.S.Vz, 3.0));
+        var all = new List<StepRecord>(hold);
+        all.AddRange(go);
+        o.Metrics.Add("maxAbsYawRateRadS", MaxAbs(all, x => x.S.Wy));
+        o.Metrics.Add("maxLateralDeviationM", MaxAbs(all, x => x.S.X - all[0].S.X));
+        Common(o);
         return o;
     }
 
