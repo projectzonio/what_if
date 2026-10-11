@@ -3,7 +3,9 @@ using System.Collections;
 using System.Collections.Generic;
 using System.IO;
 using NightRacer.Physics;
+using NightRacer.Physics.Plugins.TestRig;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 
 namespace NightRacer.Game
 {
@@ -26,6 +28,9 @@ namespace NightRacer.Game
         public float expectedMassKg, appliedMassKg;
         public Vector3 expectedCom, appliedCom, expectedInertia, appliedInertia, appliedInertiaRotationEuler;
         public float settledY, expectedSettledY, minYSeen, maxSpeedLastHalfSecond;
+        public string plugin, interpolation;
+        public int adapterSteps, adapterRejected;
+        public float hullClearanceM;
         public bool allFinite;
         public int lodCount;
         public string[] lodVisibleNear, lodVisibleMid, lodVisibleFar;
@@ -36,7 +41,8 @@ namespace NightRacer.Game
     // Spawn smoke test: `NightRacer.exe --smoke <report.json> [--smoke-data <dir>] [--smoke-seconds <s>]`.
     // Loads the car profile from data, spawns the prefab on a flat plane, applies mass/COM/inertia from VehicleSpec and the convex
     // COL_body collider, simulates about 5 s, checks orientation/wheel geometry/LOD switching and writes a JSON report.
-    // Wheels are visual only here (raycast wheels are RG-023). The process exit code is 0 only if every check passed.
+    // Since RG-023 the car carries VehiclePhysicsAdapter with the plugin from `--plugin <dummy|testrig>` (default testrig), so the wheels (ray casts +
+    // plugin suspension) carry the car; with the dummy plugin the hull rests on the plane as before. The process exit code is 0 only if every check passed.
     public sealed class SmokeTest : MonoBehaviour
     {
         public GameObject carPrefab;
@@ -47,6 +53,8 @@ namespace NightRacer.Game
         VehicleProfile profile;
         GameObject car;
         Rigidbody rb;
+        VehiclePhysicsAdapter adapter;
+        string pluginName;
 
         static string Arg(string name, string def)
         {
@@ -64,6 +72,7 @@ namespace NightRacer.Game
 
         void Start()
         {
+            if (HasArg("--physics-test")) { SceneManager.LoadScene("PhysicsTests"); return; }   // RG-023 scenario runner lives in its own scene
             if (!HasArg("--smoke")) { Spawn(VehicleLoader.DefaultDir); return; }   // interactive: just show the car
             reportPath = Arg("--smoke", "smoke-report.json");
             StartCoroutine(Run());
@@ -75,17 +84,23 @@ namespace NightRacer.Game
             report.dataDir = dir;
             if (!load.Ok) { report.error = load.Error; return false; }
             profile = load.Profile;
-            car = Instantiate(carPrefab, new Vector3(0f, 0.6f, 0f), Quaternion.identity);
+            pluginName = PhysicsPluginSource.NameFromCommandLine();
+            IPhysicsPlugin plugin = PhysicsPluginSource.Create(pluginName);
+            if (plugin == null) { report.error = "unknown plugin '" + pluginName + "'"; Debug.LogError("[NightRacer] " + report.error); return false; }
+            Transform colT = carPrefab.transform.Find(profile.Dto.model.colliderNode);
+            float hullRestY = -(colT.localPosition.y + colT.GetComponent<MeshCollider>().sharedMesh.bounds.min.y);   // origin height when the hull belly rests on the plane
+            // the wheels carry the car: start 2 cm below the design height (a gentle bounce); the dummy has no suspension and starts on its hull
+            float spawnY = pluginName == "testrig" ? -0.02f : hullRestY + 0.002f;
+            car = Instantiate(carPrefab, new Vector3(0f, spawnY, 0f), Quaternion.identity);
             car.name = profile.Spec.Id;
             rb = car.GetComponent<Rigidbody>();
             VehicleSpec s = profile.Spec;
-            rb.mass = s.MassKg;
             var col = car.transform.Find(profile.Dto.model.colliderNode).GetComponent<MeshCollider>();
             col.convex = true;
-            // set after the collider exists: assigning these overrides the automatic values derived from the collider
-            rb.centerOfMass = new Vector3(s.CenterOfMassBody.X, s.CenterOfMassBody.Y, s.CenterOfMassBody.Z);
-            rb.inertiaTensor = new Vector3(s.InertiaDiagonalKgM2.X, s.InertiaDiagonalKgM2.Y, s.InertiaDiagonalKgM2.Z);
-            rb.inertiaTensorRotation = Quaternion.identity;
+            // the adapter applies mass, centre of mass and inertia from the spec; it runs after the collider exists (assigning these overrides the automatic values)
+            adapter = car.AddComponent<VehiclePhysicsAdapter>();
+            try { adapter.Configure(s, plugin); }
+            catch (Exception e) { report.error = "plugin '" + pluginName + "' rejected the vehicle: " + e.Message; Debug.LogError("[NightRacer] " + report.error); return false; }
             return true;
         }
 
@@ -186,13 +201,24 @@ namespace NightRacer.Game
             report.appliedMassKg = rb.mass; report.appliedCom = rb.centerOfMass; report.appliedInertia = rb.inertiaTensor;
             report.appliedInertiaRotationEuler = rb.inertiaTensorRotation.eulerAngles;
             report.colliderWorldMin = col.bounds.min; report.colliderWorldMax = col.bounds.max;
-            report.expectedSettledY = -report.colliderLocalMin.y;   // wheels are visual only: the hull belly rests on the plane at y = 0
+            report.plugin = pluginName;
+            report.interpolation = rb.interpolation.ToString();
+            report.adapterSteps = (int)adapter.Stats.FixedSteps;
+            report.adapterRejected = (int)adapter.Stats.RejectedSteps;
+            report.hullClearanceM = report.colliderWorldMin.y;   // lowest point of the hull collider above the plane (y = 0)
+            // testrig: the wheels carry the car at the static spring compression g / (2 pi f)^2 below the design height; dummy: the hull belly rests on the plane
+            report.expectedSettledY = pluginName == "testrig" ? -TestRigPlugin.StaticCompressionM(-Physics_Gravity()) : -report.colliderLocalMin.y;
 
             Check("simulated about 5 s at 50 Hz", report.simulatedSeconds >= seconds - 0.05f && Mathf.Abs(Time.fixedDeltaTime - 0.02f) < 1e-6f, report.simulatedSeconds + " s, dt " + Time.fixedDeltaTime);
             Check("all position/velocity values finite", finite, "");
-            Check("no fall-through (min y above hull-belly rest - 0.1 m)", minY > report.expectedSettledY - 0.1f, "min y " + minY.ToString("F4"));
-            Check("settled on the plane (|y - expected| < 0.05 m, tail speed < 0.05 m/s)", Mathf.Abs(report.settledY - report.expectedSettledY) < 0.05f && maxSpeedTail < 0.05f,
+            Check("no fall-through (min y above the expected rest height - 0.15 m)", minY > report.expectedSettledY - 0.15f, "min y " + minY.ToString("F4"));
+            Check("settled on the plane (|y - expected| < 0.02 m with wheels, 0.05 m on the hull; tail speed < 0.05 m/s)",
+                Mathf.Abs(report.settledY - report.expectedSettledY) < (pluginName == "testrig" ? 0.02f : 0.05f) && maxSpeedTail < 0.05f,
                 "y " + report.settledY.ToString("F4") + " expected " + report.expectedSettledY.ToString("F4") + ", tail speed " + maxSpeedTail.ToString("F4"));
+            if (pluginName == "testrig")
+                Check("wheels carry the car: the hull collider stays above the plane (clearance > 0.05 m at the end)", report.hullClearanceM > 0.05f, "lowest hull point y " + report.hullClearanceM.ToString("F4"));
+            Check("adapter ran one plugin step per fixed step and rejected none", report.adapterSteps >= report.fixedSteps && report.adapterRejected == 0, report.adapterSteps + " steps, " + report.adapterRejected + " rejected");
+            Check("rigidbody interpolation is Interpolate and the car is on the Car layer", rb.interpolation == RigidbodyInterpolation.Interpolate && car.layer == VehiclePhysicsAdapter.CarLayer, rb.interpolation + ", layer " + LayerMask.LayerToName(car.layer));
             Check("rigidbody mass equals VehicleSpec", Mathf.Approximately(rb.mass, spec.MassKg), rb.mass + " vs " + spec.MassKg);
             Check("rigidbody centre of mass equals VehicleSpec", (rb.centerOfMass - report.expectedCom).magnitude < 1e-5f, rb.centerOfMass.ToString("F4"));
             Check("rigidbody inertia tensor equals VehicleSpec, identity principal axes", (rb.inertiaTensor - report.expectedInertia).magnitude < 1e-3f && Quaternion.Angle(rb.inertiaTensorRotation, Quaternion.identity) < 1e-3f,
@@ -223,6 +249,8 @@ namespace NightRacer.Game
         }
 
         int report_fixedSteps;
+
+        static float Physics_Gravity() { return UnityEngine.Physics.gravity.y; }
 
         static bool IsFinite(Vector3 v) { return float.IsFinite(v.x) && float.IsFinite(v.y) && float.IsFinite(v.z); }
         static bool IsFinite(Quaternion q) { return float.IsFinite(q.x) && float.IsFinite(q.y) && float.IsFinite(q.z) && float.IsFinite(q.w); }

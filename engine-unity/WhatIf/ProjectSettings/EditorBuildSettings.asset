@@ -8,5 +8,8 @@ EditorBuildSettings:
   - enabled: 1
     path: Assets/Scenes/Smoke.unity
     guid: f32cc0017d3ced442ad932d6dde22242
+  - enabled: 1
+    path: Assets/Scenes/PhysicsTests.unity
+    guid: 056df8a855ff3854a9e81ed0bc7a0c39
   m_configObjects: {}
   m_UseUCBPForAssetBundles: 0
