@@ -10,7 +10,12 @@
     "nitro": ["LeftShift"],
     "shiftUp": ["E"],
     "shiftDown": ["Q"],
-    "reset": ["R"]
+    "reset": ["R"],
+    "cameraNext": ["C"],
+    "lookLeft": ["J"],
+    "lookRight": ["L"],
+    "lookUp": ["I"],
+    "lookDown": ["K"]
   },
   "gamepad": {
     "steer": "LeftStickX",
@@ -20,11 +25,15 @@
     "nitro": "B",
     "shiftUp": "RightShoulder",
     "shiftDown": "LeftShoulder",
-    "reset": "Back"
+    "reset": "Back",
+    "cameraNext": "Y",
+    "lookX": "RightStickX",
+    "lookY": "RightStickY"
   },
   "steer": { "deadzone": 0.12, "sensitivity": 1.0, "curve": 1.4, "smoothingS": 0.04, "invert": false },
   "throttle": { "deadzone": 0.04, "sensitivity": 1.0, "curve": 1.0, "smoothingS": 0.0, "invert": false },
   "brake": { "deadzone": 0.04, "sensitivity": 1.0, "curve": 1.0, "smoothingS": 0.0, "invert": false },
   "handbrake": { "deadzone": 0.04, "sensitivity": 1.0, "curve": 1.0, "smoothingS": 0.0, "invert": false },
+  "look": { "deadzone": 0.15, "sensitivity": 1.0, "curve": 1.4, "smoothingS": 0.0, "invert": false },
   "digital": { "steerRiseRate": 2.5, "steerReturnRate": 4.0, "pedalRiseRate": 6.0, "pedalFallRate": 8.0 }
 }

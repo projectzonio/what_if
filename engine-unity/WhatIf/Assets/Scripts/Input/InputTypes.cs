@@ -26,6 +26,10 @@ namespace NightRacer.Game
         /// <summary>Nitro is held (an action, not a DriverInput field).</summary>
         public bool Nitro;
         public bool ShiftUpPressed, ShiftDownPressed, ResetPressed;
+        /// <summary>RG-032: the camera-next action went down since the previous poll (edge).</summary>
+        public bool CameraNextPressed;
+        /// <summary>RG-032: free-look axes, -1..1 (+X right, +Y up). Digital sources: -1, 0 or 1. Not clamped here, like the other axes.</summary>
+        public float LookX, LookY;
         /// <summary>Anything deliberate happened on this device (a bound key is down, a stick or trigger is beyond 0.2). Drives the auto device choice.</summary>
         public bool Activity;
     }
@@ -41,6 +45,9 @@ namespace NightRacer.Game
         public DriverInput Processed;
         public bool Nitro;
         public bool ResetPressed;
+        /// <summary>RG-032: camera-next edge of THIS frame and the processed free-look axes (deadzone, curve, sensitivity, invert; no smoothing).</summary>
+        public bool CameraNextPressed;
+        public float LookX, LookY;
     }
 
     /// <summary>Counters of the input path. Plain fields, one instance per pipeline.</summary>
@@ -53,6 +60,7 @@ namespace NightRacer.Game
         public long ShiftUpDelivered, ShiftDownDelivered;
         public long ShiftDropped;
         public long ResetPresses;
+        public long CameraNextPresses;
         public long DeviceSwitches;
     }
 

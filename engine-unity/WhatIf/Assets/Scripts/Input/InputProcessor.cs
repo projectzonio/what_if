@@ -80,6 +80,13 @@ namespace NightRacer.Game
             return current;
         }
 
+        /// <summary>RG-032: shapes the free-look sticks (clean, deadzone, curve, sensitivity, invert). No smoothing: the camera integrates the axis.</summary>
+        public void ProcessLook(in RawInput raw, out float lookX, out float lookY, InputStats stats)
+        {
+            lookX = Shape(Clean(raw.LookX, -1f, 1f, stats), _s.look);
+            lookY = Shape(Clean(raw.LookY, -1f, 1f, stats), _s.look);
+        }
+
         /// <summary>Processes one frame. 'output' gets the four continuous values; ShiftUp/ShiftDown are left untouched.</summary>
         public void Process(float dt, in RawInput raw, ref DriverInput output, InputStats stats)
         {

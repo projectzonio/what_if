@@ -11,6 +11,8 @@ namespace NightRacer.Game
     {
         // UnityEngine.KeyCode names. Several keys per action are allowed.
         public string[] throttle, brake, steerLeft, steerRight, handbrake, nitro, shiftUp, shiftDown, reset;
+        // RG-032: camera-next and the free-look keys. All optional (an empty list = unbound).
+        public string[] cameraNext, lookLeft, lookRight, lookUp, lookDown;
     }
 
     [Serializable]
@@ -18,6 +20,8 @@ namespace NightRacer.Game
     {
         // PadControl names. steer must be a stick axis; the other actions can use a trigger, a stick axis or a button.
         public string steer, throttle, brake, handbrake, nitro, shiftUp, shiftDown, reset;
+        // RG-032: camera-next (button, optional) and the free-look sticks (lookX must be LeftStickX or RightStickX, lookY LeftStickY or RightStickY; empty = unbound).
+        public string cameraNext, lookX, lookY;
     }
 
     [Serializable]
@@ -59,6 +63,8 @@ namespace NightRacer.Game
         public AxisSettingsDto throttle = new AxisSettingsDto();
         public AxisSettingsDto brake = new AxisSettingsDto();
         public AxisSettingsDto handbrake = new AxisSettingsDto();
+        /// <summary>RG-032: shaping of the free-look stick (the keyboard look keys are digital and bypass it). smoothingS is ignored.</summary>
+        public AxisSettingsDto look = new AxisSettingsDto();
         public DigitalSettingsDto digital = new DigitalSettingsDto();
 
         /// <summary>The compiled-in defaults. input.default.json must say the same (a test compares them); this is the last resort when the file is missing or broken.</summary>
@@ -74,16 +80,19 @@ namespace NightRacer.Game
                     steerLeft = new[] { "A", "LeftArrow" }, steerRight = new[] { "D", "RightArrow" },
                     handbrake = new[] { "Space" }, nitro = new[] { "LeftShift" },
                     shiftUp = new[] { "E" }, shiftDown = new[] { "Q" }, reset = new[] { "R" },
+                    cameraNext = new[] { "C" }, lookLeft = new[] { "J" }, lookRight = new[] { "L" }, lookUp = new[] { "I" }, lookDown = new[] { "K" },
                 },
                 gamepad = new GamepadBindingsDto
                 {
                     steer = "LeftStickX", throttle = "RightTrigger", brake = "LeftTrigger", handbrake = "X",
                     nitro = "B", shiftUp = "RightShoulder", shiftDown = "LeftShoulder", reset = "Back",
+                    cameraNext = "Y", lookX = "RightStickX", lookY = "RightStickY",
                 },
                 steer = new AxisSettingsDto { deadzone = 0.12f, sensitivity = 1f, curve = 1.4f, smoothingS = 0.04f, invert = false },
                 throttle = new AxisSettingsDto { deadzone = 0.04f, sensitivity = 1f, curve = 1f, smoothingS = 0f, invert = false },
                 brake = new AxisSettingsDto { deadzone = 0.04f, sensitivity = 1f, curve = 1f, smoothingS = 0f, invert = false },
                 handbrake = new AxisSettingsDto { deadzone = 0.04f, sensitivity = 1f, curve = 1f, smoothingS = 0f, invert = false },
+                look = new AxisSettingsDto { deadzone = 0.15f, sensitivity = 1f, curve = 1.4f, smoothingS = 0f, invert = false },
                 digital = new DigitalSettingsDto { steerRiseRate = 2.5f, steerReturnRate = 4f, pedalRiseRate = 6f, pedalFallRate = 8f },
             };
         }
@@ -151,13 +160,20 @@ namespace NightRacer.Game
             if (mustBeStick && c != PadControl.LeftStickX && c != PadControl.RightStickX) errors.Add("gamepad." + name + " must be LeftStickX or RightStickX (is '" + control + "')");
         }
 
+        static void CheckLookPad(string name, string control, PadControl a, PadControl b, List<string> errors)
+        {
+            if (string.IsNullOrEmpty(control)) return;   // unbound
+            if (!XInputSource.TryControl(control, out PadControl c)) { errors.Add("gamepad." + name + ": unknown control '" + control + "'"); return; }
+            if (c != a && c != b) errors.Add("gamepad." + name + " must be " + a + " or " + b + " (is '" + control + "')");
+        }
+
         /// <summary>Checks ranges and that every binding name resolves. An empty list means valid.</summary>
         public List<string> Validate()
         {
             var errors = new List<string>();
             if (version != CurrentVersion) errors.Add("version must be " + CurrentVersion + " (is " + version + ")");
             if (device != "auto" && device != "keyboard" && device != "gamepad") errors.Add("device must be auto, keyboard or gamepad (is '" + device + "')");
-            CheckAxis("steer", steer, errors); CheckAxis("throttle", throttle, errors); CheckAxis("brake", brake, errors); CheckAxis("handbrake", handbrake, errors);
+            CheckAxis("steer", steer, errors); CheckAxis("throttle", throttle, errors); CheckAxis("brake", brake, errors); CheckAxis("handbrake", handbrake, errors); CheckAxis("look", look, errors);
             if (digital == null) errors.Add("digital: missing");
             else
             {
@@ -171,6 +187,9 @@ namespace NightRacer.Game
                 CheckKeys("steerLeft", keyboard.steerLeft, true, errors); CheckKeys("steerRight", keyboard.steerRight, true, errors);
                 CheckKeys("handbrake", keyboard.handbrake, false, errors); CheckKeys("nitro", keyboard.nitro, false, errors);
                 CheckKeys("shiftUp", keyboard.shiftUp, false, errors); CheckKeys("shiftDown", keyboard.shiftDown, false, errors); CheckKeys("reset", keyboard.reset, false, errors);
+                CheckKeys("cameraNext", keyboard.cameraNext, false, errors);
+                CheckKeys("lookLeft", keyboard.lookLeft, false, errors); CheckKeys("lookRight", keyboard.lookRight, false, errors);
+                CheckKeys("lookUp", keyboard.lookUp, false, errors); CheckKeys("lookDown", keyboard.lookDown, false, errors);
             }
             if (gamepad == null) errors.Add("gamepad: missing");
             else
@@ -179,6 +198,9 @@ namespace NightRacer.Game
                 CheckPad("throttle", gamepad.throttle, false, true, errors); CheckPad("brake", gamepad.brake, false, true, errors);
                 CheckPad("handbrake", gamepad.handbrake, false, false, errors); CheckPad("nitro", gamepad.nitro, false, false, errors);
                 CheckPad("shiftUp", gamepad.shiftUp, false, false, errors); CheckPad("shiftDown", gamepad.shiftDown, false, false, errors); CheckPad("reset", gamepad.reset, false, false, errors);
+                CheckPad("cameraNext", gamepad.cameraNext, false, false, errors);
+                CheckLookPad("lookX", gamepad.lookX, PadControl.LeftStickX, PadControl.RightStickX, errors);
+                CheckLookPad("lookY", gamepad.lookY, PadControl.LeftStickY, PadControl.RightStickY, errors);
             }
             return errors;
         }

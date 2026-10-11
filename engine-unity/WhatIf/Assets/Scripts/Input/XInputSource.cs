@@ -81,6 +81,7 @@ namespace NightRacer.Game
         }
 
         public void SetSticks(float lx, float ly = 0f) { State.Gamepad.ThumbLX = ToStick(lx); State.Gamepad.ThumbLY = ToStick(ly); }
+        public void SetRightStick(float rx, float ry = 0f) { State.Gamepad.ThumbRX = ToStick(rx); State.Gamepad.ThumbRY = ToStick(ry); }
         public void SetTriggers(float left, float right) { State.Gamepad.LeftTrigger = ToTrigger(left); State.Gamepad.RightTrigger = ToTrigger(right); }
         public void SetButton(PadControl c, bool down)
         {
@@ -99,6 +100,8 @@ namespace NightRacer.Game
         public PadControl Steer;
         public bool HasThrottle, HasBrake, HasHandbrake, HasNitro, HasShiftUp, HasShiftDown, HasReset;
         public PadControl Throttle, Brake, Handbrake, Nitro, ShiftUp, ShiftDown, Reset;
+        public bool HasCameraNext, HasLookX, HasLookY;   // RG-032
+        public PadControl CameraNext, LookX, LookY;
 
         static bool Get(string name, out PadControl c) { return XInputSource.TryControl(name, out c); }
 
@@ -109,6 +112,7 @@ namespace NightRacer.Game
             Get(d.steer, out m.Steer);
             m.HasThrottle = Get(d.throttle, out m.Throttle); m.HasBrake = Get(d.brake, out m.Brake); m.HasHandbrake = Get(d.handbrake, out m.Handbrake);
             m.HasNitro = Get(d.nitro, out m.Nitro); m.HasShiftUp = Get(d.shiftUp, out m.ShiftUp); m.HasShiftDown = Get(d.shiftDown, out m.ShiftDown); m.HasReset = Get(d.reset, out m.Reset);
+            m.HasCameraNext = Get(d.cameraNext, out m.CameraNext); m.HasLookX = Get(d.lookX, out m.LookX); m.HasLookY = Get(d.lookY, out m.LookY);
             return m;
         }
     }
@@ -131,7 +135,7 @@ namespace NightRacer.Game
         int _user = -1;
         float _retryIn;
         bool _everLoggedUnavailable;
-        ushort _prevShiftUp, _prevShiftDown, _prevReset;   // as 0/1 "held" flags of the previous poll
+        ushort _prevShiftUp, _prevShiftDown, _prevReset, _prevCameraNext;   // as 0/1 "held" flags of the previous poll
         XInputState _state;
 
         public XInputSource(IXInputBackend backend, PadMap map) { _xi = backend; _map = map; }
@@ -196,7 +200,8 @@ namespace NightRacer.Game
             raw.Steer = 0f; raw.Throttle = 0f; raw.Brake = 0f; raw.Handbrake = 0f;
             raw.SteerDigital = false; raw.PedalsDigital = false;
             raw.Nitro = false; raw.ShiftUpPressed = false; raw.ShiftDownPressed = false; raw.ResetPressed = false; raw.Activity = false;
-            _prevShiftUp = 0; _prevShiftDown = 0; _prevReset = 0;
+            _prevShiftUp = 0; _prevShiftDown = 0; _prevReset = 0; _prevCameraNext = 0;
+            raw.CameraNextPressed = false; raw.LookX = 0f; raw.LookY = 0f;
         }
 
         // Finds the first connected slot; returns false if none.
@@ -249,6 +254,10 @@ namespace NightRacer.Game
             ushort rst = (ushort)(_map.HasReset && Read(in _state, _map.Reset) > 0.5f ? 1 : 0);
             raw.ShiftUpPressed = up == 1 && _prevShiftUp == 0; raw.ShiftDownPressed = down == 1 && _prevShiftDown == 0; raw.ResetPressed = rst == 1 && _prevReset == 0;
             _prevShiftUp = up; _prevShiftDown = down; _prevReset = rst;
+            ushort cam = (ushort)(_map.HasCameraNext && Read(in _state, _map.CameraNext) > 0.5f ? 1 : 0);
+            raw.CameraNextPressed = cam == 1 && _prevCameraNext == 0; _prevCameraNext = cam;
+            raw.LookX = _map.HasLookX ? Read(in _state, _map.LookX) : 0f;
+            raw.LookY = _map.HasLookY ? Read(in _state, _map.LookY) : 0f;
             raw.Activity = Mathf.Abs(raw.Steer) > ActivityThreshold || raw.Throttle > ActivityThreshold || raw.Brake > ActivityThreshold || raw.Handbrake > ActivityThreshold
                            || raw.Nitro || up == 1 || down == 1 || rst == 1;
         }
