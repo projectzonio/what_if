@@ -27,7 +27,7 @@ public sealed class HarnessOptions
 
     public bool Determinism { get; set; }
 
-    public bool StrictSkips { get; set; }
+    public bool Strict { get; set; }
 
     public bool List { get; set; }
 
@@ -42,7 +42,7 @@ public sealed class RunResult
 
     public int Hz { get; init; }
 
-    /// <summary>pass | fail | skipped</summary>
+    /// <summary>pass | fail | skipped | xfail (documented expected failure)</summary>
     public string Verdict { get; init; } = "";
 
     public string? Reason { get; init; }
@@ -87,10 +87,10 @@ public static class Runner
         "  --scenarios <list>  comma-separated subset (see --list), default all",
         "  --support <mode>    suspension (default; plugin forces carry the car) | planar (locked height/pitch/roll, for plugins without suspension)",
         "  --determinism       run every scenario twice and require identical CSV hashes",
-        "  --strict-skips      a skipped scenario counts as a failure",
+        "  --strict            skipped scenarios and documented expected failures (xfail) count as failures",
         "  --list              list scenarios and exit",
         "",
-        "Exit code: 0 all pass, 1 a scenario failed (or --strict-skips with a skip), 2 refused input.");
+        "Exit code: 0 all pass, 1 a scenario failed (or --strict with a skip/xfail), 2 refused input.");
 
     public static HarnessOptions ParseArgs(string[] args)
     {
@@ -118,7 +118,7 @@ public static class Runner
                     };
                     break;
                 case "--determinism": o.Determinism = true; break;
-                case "--strict-skips": o.StrictSkips = true; break;
+                case "--strict": o.Strict = true; break;
                 case "--list": o.List = true; break;
                 case "--help": case "-h": o.Help = true; break;
                 default: throw new RefusedInputException($"unknown argument '{a}'");
@@ -234,7 +234,8 @@ public static class Runner
         int pass = results.Count(r => r.Verdict == "pass");
         int fail = results.Count(r => r.Verdict == "fail");
         int skipped = results.Count(r => r.Verdict == "skipped");
-        int exit = fail > 0 || (o.StrictSkips && skipped > 0) ? ExitFail : ExitPass;
+        int xfail = results.Count(r => r.Verdict == "xfail");
+        int exit = fail > 0 || (o.Strict && (skipped > 0 || xfail > 0)) ? ExitFail : ExitPass;
 
         var summary = new
         {
@@ -264,12 +265,12 @@ public static class Runner
             rates = o.Rates,
             determinismChecked = o.Determinism,
             fixtureNote = "Reference fixture only: not evidence of engine collisions or solver behaviour (RG-023/RG-028/RG-037).",
-            totals = new { pass, fail, skipped },
+            totals = new { pass, fail, skipped, xfail },
             exitCode = exit,
             results,
         };
         File.WriteAllText(Path.Combine(o.OutDir, "summary.json"), JsonSerializer.Serialize(summary, SummaryJson) + "\n", new UTF8Encoding(false));
-        log.WriteLine($"summary: pass={pass} fail={fail} skipped={skipped} exit={exit} -> {Path.Combine(o.OutDir, "summary.json")}");
+        log.WriteLine($"summary: pass={pass} fail={fail} skipped={skipped} xfail={xfail} exit={exit} -> {Path.Combine(o.OutDir, "summary.json")}");
         return exit;
     }
 
@@ -375,13 +376,23 @@ public static class Runner
             checks.Add(new CheckResult("determinism: two runs give the same CSV hash", deterministic.Value, outcome.Session.CsvSha256[..16] + " vs " + second[..16]));
         }
 
+        bool allPass = checks.All(c => c.Pass);
+        string verdict = allPass ? "pass" : "fail";
+        string? reason = null;
+        if (lim.ExpectedFailure != null)
+        {
+            verdict = allPass ? "fail" : "xfail";
+            reason = allPass ? "unexpected pass: expectedFailure annotation is stale (" + lim.ExpectedFailure + ")" : "expected failure: " + lim.ExpectedFailure;
+        }
+
         string csvName = $"{pluginName}_{def.Name}_{hz}hz.csv";
         File.WriteAllText(Path.Combine(o.OutDir, csvName), outcome.Session.CsvText, new UTF8Encoding(false));
         return new RunResult
         {
             Scenario = def.Name,
             Hz = hz,
-            Verdict = checks.All(c => c.Pass) ? "pass" : "fail",
+            Verdict = verdict,
+            Reason = reason,
             Metrics = metrics,
             Checks = checks,
             Csv = csvName,

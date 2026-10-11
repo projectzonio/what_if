@@ -64,7 +64,9 @@ public static class Scenarios
     private static DriverInput Hold(double target, StateSample s, double steer = 0)
     {
         double e = target - s.Vz;
-        return new DriverInput { Throttle = (float)Math.Clamp(0.5 * e, 0, 1), Brake = (float)Math.Clamp(-0.5 * e, 0, 1), Steer = (float)steer };
+
+        // "+ 0f" turns a negative zero into +0 so the CSV never shows "-0"
+        return new DriverInput { Throttle = (float)Math.Clamp(0.5 * e, 0, 1) + 0f, Brake = (float)Math.Clamp(-0.5 * e, 0, 1) + 0f, Steer = (float)steer };
     }
 
     private static void Common(ScenarioOutcome o)

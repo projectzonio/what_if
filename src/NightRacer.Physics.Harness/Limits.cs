@@ -15,6 +15,12 @@ public sealed class ScenarioLimits
     public Dictionary<string, MetricLimit> Metrics { get; init; } = new();
 
     public string? NotApplicable { get; init; }
+
+    /// <summary>
+    /// Documented, understood failure of this plugin against these limits (like xfail). The limits stay unchanged; a failing run is reported
+    /// as "xfail" and does not raise the exit code, a passing run is reported as a failure (the annotation is stale).
+    /// </summary>
+    public string? ExpectedFailure { get; init; }
 }
 
 public sealed class RefusedInputException : Exception
@@ -88,11 +94,16 @@ public sealed class LimitsFile
         string where = $"limits[{scenario}][{plugin.Name}]";
         var metrics = new Dictionary<string, MetricLimit>();
         string? na = null;
+        string? xfail = null;
         foreach (JsonProperty member in plugin.Value.EnumerateObject())
         {
             if (member.Name == "notApplicable")
             {
                 na = member.Value.GetString();
+            }
+            else if (member.Name == "expectedFailure")
+            {
+                xfail = member.Value.GetString();
             }
             else if (member.Name == "metrics")
             {
@@ -129,6 +140,6 @@ public sealed class LimitsFile
             }
         }
 
-        return new ScenarioLimits { Metrics = metrics, NotApplicable = na };
+        return new ScenarioLimits { Metrics = metrics, NotApplicable = na, ExpectedFailure = xfail };
     }
 }
