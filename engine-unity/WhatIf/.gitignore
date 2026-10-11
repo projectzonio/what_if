@@ -8,3 +8,6 @@ Assets/Plugins/*.dll
 # synced by tools/game-unity/sync-car.ps1 from assets/original/nr-placeholder-car/ (the .glb.meta stays committed so prefab references keep their GUID)
 Assets/Models/**/*.glb
 Assets/StreamingAssets/
+# RG-010 camera route / quality / manifest copies (synced by tools/game-unity/sync-bench-scene.ps1)
+Assets/Resources/scene/*.json
+Assets/Resources/scene/*.json.meta

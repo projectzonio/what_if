@@ -220,6 +220,106 @@ public static class GameBuilder
         EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(ScenePath, true) };
     }
 
+    // ---------- Phase B: separate benchmark scene (RG-010 package, protocol 1.2 S1), port of RG-011 BenchmarkBuilder.Setup ----------
+    const string BenchGlb = "Assets/Models/benchmark-playground/benchmark-playground.glb";
+    const string BenchScenePath = "Assets/Scenes/Benchmark.unity";
+
+    public static void SetupBenchmark()
+    {
+        try
+        {
+            var low = AssetDatabase.LoadAssetAtPath<UniversalRenderPipelineAsset>("Assets/Settings/URP_Low.asset");
+            if (low == null) throw new Exception("run GameBuilder.Setup first (URP_Low missing)");
+            var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+            var glb = AssetDatabase.LoadAssetAtPath<GameObject>(BenchGlb);
+            if (glb == null) throw new Exception("benchmark glb not imported: " + BenchGlb + " (run tools/game-unity/sync-bench-scene.ps1)");
+            var root = (GameObject)PrefabUtility.InstantiatePrefab(glb);
+            root.name = "SharedScene";
+            // RG-010 manifest convention is z' = -z (x, y unchanged). glTFast negates X, so a 180 deg turn about +Y composes to exactly that (as in RG-011).
+            root.transform.rotation = Quaternion.Euler(0f, 180f, 0f);
+            ReplaceBenchMaterials(root);
+
+            var sunGo = new GameObject("Sun");
+            var sun = sunGo.AddComponent<Light>();
+            sun.type = LightType.Directional; sun.intensity = 1f; sun.shadows = LightShadows.Hard;
+            sunGo.transform.rotation = Quaternion.LookRotation(new Vector3(-0.399501f, -0.799002f, 0.449439f), Vector3.up);
+            sun.color = new Color(1.0f, 0.96f, 0.88f).gamma;
+
+            var camGo = new GameObject("RouteCamera"); camGo.tag = "MainCamera";
+            var cam = camGo.AddComponent<Camera>();
+            cam.clearFlags = CameraClearFlags.SolidColor;
+            cam.backgroundColor = new Color(0.55f, 0.70f, 0.90f).gamma;
+            var ud = camGo.AddComponent<UniversalAdditionalCameraData>();
+            ud.renderPostProcessing = false; ud.antialiasing = AntialiasingMode.None; ud.renderShadows = true;
+
+            RenderSettings.skybox = null;
+            RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Flat;
+            RenderSettings.ambientLight = new Color(0.35f, 0.40f, 0.50f).gamma;
+            RenderSettings.ambientIntensity = 1f;
+            RenderSettings.defaultReflectionMode = UnityEngine.Rendering.DefaultReflectionMode.Custom;
+            RenderSettings.reflectionIntensity = 0f;
+            RenderSettings.fog = false;
+
+            var bench = new GameObject("Benchmark").AddComponent<BenchmarkRunner>();
+            bench.lowAsset = low; bench.cam = cam; bench.sun = sun; bench.sceneRoot = root.transform;
+
+            Directory.CreateDirectory("Assets/Scenes");
+            EditorSceneManager.SaveScene(scene, BenchScenePath);
+            AssetDatabase.SaveAssets();
+            Debug.Log("SETUP BENCH OK");
+            EditorApplication.Exit(0);
+        }
+        catch (Exception e)
+        {
+            Debug.LogError("SETUP BENCH FAILED: " + e);
+            EditorApplication.Exit(1);
+        }
+    }
+
+    // manifest import_adaptation (unity): URP Lit with baseColor only, metallic 0, smoothness 0 (the glTFast shader-graph materials rendered nothing in RG-011).
+    static void ReplaceBenchMaterials(GameObject root)
+    {
+        Directory.CreateDirectory("Assets/Materials/Bench");
+        var lit = Shader.Find("Universal Render Pipeline/Lit");
+        var map = new Dictionary<Material, Material>();
+        foreach (var mr in root.GetComponentsInChildren<MeshRenderer>(true))
+        {
+            var src = mr.sharedMaterials; var dst = new Material[src.Length];
+            for (int i = 0; i < src.Length; i++)
+            {
+                if (!map.TryGetValue(src[i], out var m))
+                {
+                    m = new Material(lit) { name = src[i].name };
+                    m.SetColor("_BaseColor", src[i].GetColor("baseColorFactor"));
+                    var tex = src[i].GetTexture("baseColorTexture");
+                    if (tex != null) m.SetTexture("_BaseMap", tex);
+                    m.SetFloat("_Metallic", 0f); m.SetFloat("_Smoothness", 0f);
+                    m.SetFloat("_SpecularHighlights", 0f); m.SetFloat("_EnvironmentReflections", 0f);
+                    m.EnableKeyword("_SPECULARHIGHLIGHTS_OFF"); m.EnableKeyword("_ENVIRONMENTREFLECTIONS_OFF");
+                    AssetDatabase.CreateAsset(m, "Assets/Materials/Bench/" + src[i].name + ".mat");
+                    map[src[i]] = m;
+                }
+                dst[i] = m;
+            }
+            mr.sharedMaterials = dst;
+        }
+    }
+
+    // Separate benchmark player (only Benchmark.unity), release Mono: -buildOut <dir>
+    public static void BuildBench()
+    {
+        string outDir = CmdArg("-buildOut", "../../artifacts/rg030/bench-build");
+        var opts = new BuildPlayerOptions
+        {
+            scenes = new[] { BenchScenePath }, locationPathName = Path.Combine(outDir, "NightRacerBench.exe"),
+            target = BuildTarget.StandaloneWindows64, options = BuildOptions.None
+        };
+        var report = BuildPipeline.BuildPlayer(opts);
+        Debug.Log("BUILD BENCH " + report.summary.result + " size=" + report.summary.totalSize + " errors=" + report.summary.totalErrors
+            + " backend=" + PlayerSettings.GetScriptingBackend(NamedBuildTarget.Standalone) + " unity=" + Application.unityVersion);
+        EditorApplication.Exit(report.summary.result == UnityEditor.Build.Reporting.BuildResult.Succeeded ? 0 : 1);
+    }
+
     static string CmdArg(string name, string def)
     {
         var a = Environment.GetCommandLineArgs();
