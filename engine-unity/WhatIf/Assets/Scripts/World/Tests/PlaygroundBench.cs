@@ -36,6 +36,24 @@ namespace NightRacer.Game
         struct PMC { public uint cb, PageFaultCount; public UIntPtr PeakWorkingSetSize, WorkingSetSize, QuotaPeakPagedPoolUsage, QuotaPagedPoolUsage, QuotaPeakNonPagedPoolUsage, QuotaNonPagedPoolUsage, PagefileUsage, PeakPagefileUsage, PrivateUsage; }
         [System.Runtime.InteropServices.DllImport("kernel32.dll")] static extern bool K32GetProcessMemoryInfo(IntPtr h, out PMC c, uint cb);
         [System.Runtime.InteropServices.DllImport("kernel32.dll")] static extern IntPtr GetCurrentProcess();
+        [System.Runtime.InteropServices.DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr h);
+        [System.Runtime.InteropServices.DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
+        [System.Runtime.InteropServices.DllImport("user32.dll")] static extern void keybd_event(byte vk, byte scan, uint flags, UIntPtr extra);
+
+        // DXGI refuses SetFullscreenState (0x887a0022) for a window that is not the foreground window, e.g. when the series was started from a hidden background shell.
+        // An ALT tap lifts the foreground lock; then the player asks Windows to make its own window the foreground window. Logged, not hidden.
+        static void TakeForeground()
+        {
+            try
+            {
+                IntPtr h = Process.GetCurrentProcess().MainWindowHandle;
+                keybd_event(0x12, 0, 0, UIntPtr.Zero); keybd_event(0x12, 0, 2, UIntPtr.Zero);
+                bool ok = SetForegroundWindow(h);
+                Debug.Log("FOREGROUND hwnd=" + h + " SetForegroundWindow=" + ok + " isForeground=" + (GetForegroundWindow() == h));
+            }
+            catch (Exception e) { Debug.Log("FOREGROUND failed: " + e.Message); }
+        }
+
         static PMC Mem() { PMC c; K32GetProcessMemoryInfo(GetCurrentProcess(), out c, (uint)System.Runtime.InteropServices.Marshal.SizeOf(typeof(PMC))); return c; }
 
         public void Run(PlaygroundGame g)
@@ -70,7 +88,7 @@ namespace NightRacer.Game
                 stable = ok ? stable + 1 : 0;
                 string cur = Screen.width + "x" + Screen.height + " " + Screen.fullScreenMode;
                 if (cur != last) { Debug.Log("MODE t=" + (Time.realtimeSinceStartup - t0).ToString("F2") + " " + cur); last = cur; }
-                if (!ok && Time.realtimeSinceStartup > retry) { Screen.SetResolution(resW, resH, want); retry += 6f; tries++; }
+                if (!ok && Time.realtimeSinceStartup > retry) { TakeForeground(); Screen.SetResolution(resW, resH, want); retry += 6f; tries++; }
                 yield return null;
             }
             Debug.Log("RESOLUTION " + Screen.width + "x" + Screen.height + " mode=" + Screen.fullScreenMode + " waited=" + (Time.realtimeSinceStartup - t0) + " setResolutionCalls=" + tries);
@@ -91,6 +109,8 @@ namespace NightRacer.Game
             Application.targetFrameRate = -1;
             cam = Camera.main;
             cam.fieldOfView = RouteFovDeg; cam.nearClipPlane = 0.1f; cam.farClipPlane = 800f;
+            yield return null;
+            TakeForeground();
             Screen.SetResolution(resW, resH, FullScreenMode.ExclusiveFullScreen);
             PoseCamera(0);
 

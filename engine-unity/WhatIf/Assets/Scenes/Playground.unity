@@ -119,7 +119,7 @@ NavMeshSettings:
     debug:
       m_Flags: 0
   m_NavMeshData: {fileID: 0}
---- !u!1 &392535768
+--- !u!1 &1394057648
 GameObject:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -127,8 +127,61 @@ GameObject:
   m_PrefabAsset: {fileID: 0}
   serializedVersion: 6
   m_Component:
-  - component: {fileID: 392535770}
-  - component: {fileID: 392535769}
+  - component: {fileID: 1394057650}
+  - component: {fileID: 1394057649}
+  m_Layer: 0
+  m_Name: Playground
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!114 &1394057649
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1394057648}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 388b27c9b27768849851da28afceae5e, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::NightRacer.Game.PlaygroundGame
+  carPrefab: {fileID: 7307072934145811849, guid: 6668a0fa53d67d54e83f16a1e37d0e76, type: 3}
+  dry: {fileID: 2100000, guid: 6f8c6c628d80f6e47a4d649dbbf03188, type: 2}
+  wet: {fileID: 2100000, guid: ac47622f8cc759f4496557ac56b35f86, type: 2}
+  gravel: {fileID: 2100000, guid: 02b4fedcf0aa41942a2f7708b93852d2, type: 2}
+  grass: {fileID: 2100000, guid: 6e02169af92f75a4f9e369e4d14b4fa5, type: 2}
+  wallA: {fileID: 2100000, guid: e21df04040f2d90439081b3d6e5b3aa2, type: 2}
+  wallB: {fileID: 2100000, guid: 1bca3744fb5c78f49bd960ff264a7d60, type: 2}
+  bump: {fileID: 2100000, guid: 73a61cc382f1aed42ac770e3d8459ce9, type: 2}
+  line: {fileID: 2100000, guid: 7c99aac05edd9f549bd6337bfff606d1, type: 2}
+--- !u!4 &1394057650
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1394057648}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1 &1911614226
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1911614228}
+  - component: {fileID: 1911614227}
   m_Layer: 0
   m_Name: Sun
   m_TagString: Untagged
@@ -136,13 +189,13 @@ GameObject:
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
   m_IsActive: 1
---- !u!108 &392535769
+--- !u!108 &1911614227
 Light:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 392535768}
+  m_GameObject: {fileID: 1911614226}
   m_Enabled: 1
   serializedVersion: 12
   m_Type: 1
@@ -201,13 +254,13 @@ Light:
   m_LightUnit: 1
   m_LuxAtDistance: 1
   m_EnableSpotReflector: 1
---- !u!4 &392535770
+--- !u!4 &1911614228
 Transform:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 392535768}
+  m_GameObject: {fileID: 1911614226}
   serializedVersion: 2
   m_LocalRotation: {x: 0.40821794, y: -0.23456973, z: 0.10938166, w: 0.8754261}
   m_LocalPosition: {x: 0, y: 0, z: 0}
@@ -216,7 +269,7 @@ Transform:
   m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!1 &1354807990
+--- !u!1 &1976602238
 GameObject:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -224,9 +277,9 @@ GameObject:
   m_PrefabAsset: {fileID: 0}
   serializedVersion: 6
   m_Component:
-  - component: {fileID: 1354807993}
-  - component: {fileID: 1354807992}
-  - component: {fileID: 1354807991}
+  - component: {fileID: 1976602241}
+  - component: {fileID: 1976602240}
+  - component: {fileID: 1976602239}
   m_Layer: 0
   m_Name: Main Camera
   m_TagString: MainCamera
@@ -234,13 +287,13 @@ GameObject:
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
   m_IsActive: 1
---- !u!114 &1354807991
+--- !u!114 &1976602239
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1354807990}
+  m_GameObject: {fileID: 1976602238}
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: a79441f348de89743a2939f4d699eac1, type: 3}
@@ -278,13 +331,13 @@ MonoBehaviour:
     m_VarianceClampScale: 0.9
     m_ContrastAdaptiveSharpening: 0
   m_Version: 2
---- !u!20 &1354807992
+--- !u!20 &1976602240
 Camera:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1354807990}
+  m_GameObject: {fileID: 1976602238}
   m_Enabled: 1
   serializedVersion: 2
   m_ClearFlags: 2
@@ -329,69 +382,16 @@ Camera:
   m_OcclusionCulling: 1
   m_StereoConvergence: 10
   m_StereoSeparation: 0.022
---- !u!4 &1354807993
+--- !u!4 &1976602241
 Transform:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1354807990}
+  m_GameObject: {fileID: 1976602238}
   serializedVersion: 2
   m_LocalRotation: {x: 0.14142135, y: 0, z: 0, w: 0.9899495}
   m_LocalPosition: {x: 0, y: 4, z: -12}
-  m_LocalScale: {x: 1, y: 1, z: 1}
-  m_ConstrainProportionsScale: 0
-  m_Children: []
-  m_Father: {fileID: 0}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!1 &1642951093
-GameObject:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  serializedVersion: 6
-  m_Component:
-  - component: {fileID: 1642951095}
-  - component: {fileID: 1642951094}
-  m_Layer: 0
-  m_Name: Playground
-  m_TagString: Untagged
-  m_Icon: {fileID: 0}
-  m_NavMeshLayer: 0
-  m_StaticEditorFlags: 0
-  m_IsActive: 1
---- !u!114 &1642951094
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1642951093}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 388b27c9b27768849851da28afceae5e, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::NightRacer.Game.PlaygroundGame
-  carPrefab: {fileID: 7307072934145811849, guid: 6668a0fa53d67d54e83f16a1e37d0e76, type: 3}
-  dry: {fileID: 2100000, guid: 6f8c6c628d80f6e47a4d649dbbf03188, type: 2}
-  wet: {fileID: 2100000, guid: ac47622f8cc759f4496557ac56b35f86, type: 2}
-  gravel: {fileID: 2100000, guid: 02b4fedcf0aa41942a2f7708b93852d2, type: 2}
-  grass: {fileID: 2100000, guid: 6e02169af92f75a4f9e369e4d14b4fa5, type: 2}
-  wallA: {fileID: 2100000, guid: e21df04040f2d90439081b3d6e5b3aa2, type: 2}
-  wallB: {fileID: 2100000, guid: 1bca3744fb5c78f49bd960ff264a7d60, type: 2}
-  bump: {fileID: 2100000, guid: 73a61cc382f1aed42ac770e3d8459ce9, type: 2}
-  line: {fileID: 2100000, guid: 7c99aac05edd9f549bd6337bfff606d1, type: 2}
---- !u!4 &1642951095
-Transform:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1642951093}
-  serializedVersion: 2
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -401,6 +401,6 @@ Transform:
 SceneRoots:
   m_ObjectHideFlags: 0
   m_Roots:
-  - {fileID: 392535770}
-  - {fileID: 1354807993}
-  - {fileID: 1642951095}
+  - {fileID: 1911614228}
+  - {fileID: 1976602241}
+  - {fileID: 1394057650}

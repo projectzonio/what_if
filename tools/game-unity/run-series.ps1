@@ -8,7 +8,7 @@ New-Item -ItemType Directory -Force $OutDir | Out-Null
 $rb = "$PSScriptRoot/run-benchmark.ps1"
 $log = "$OutDir/series.log"
 "series start $(Get-Date -Format s)" | Set-Content $log
-& powershell -ExecutionPolicy Bypass -File $rb -Series cold -Run 1 -Profile $Profile -OutDir $OutDir -BackgroundCheck @pg; "cold exit=$LASTEXITCODE $(Get-Date -Format s)" | Add-Content $log
-& powershell -ExecutionPolicy Bypass -File $rb -Series warm -Run 1 -Profile $Profile -OutDir $OutDir -Precondition -BackgroundCheck @pg; "warm1 (after preconditioning) exit=$LASTEXITCODE $(Get-Date -Format s)" | Add-Content $log
-foreach ($i in 2, 3, 4) { & powershell -ExecutionPolicy Bypass -File $rb -Series warm -Run $i -Profile $Profile -OutDir $OutDir @pg; "warm$i exit=$LASTEXITCODE $(Get-Date -Format s)" | Add-Content $log }
+& powershell @(@('-ExecutionPolicy','Bypass','-File',$rb,'-Series','cold','-Run','1','-Profile',$Profile,'-OutDir',$OutDir,'-BackgroundCheck') + $pg); "cold exit=$LASTEXITCODE $(Get-Date -Format s)" | Add-Content $log
+& powershell @(@('-ExecutionPolicy','Bypass','-File',$rb,'-Series','warm','-Run','1','-Profile',$Profile,'-OutDir',$OutDir,'-Precondition','-BackgroundCheck') + $pg); "warm1 (after preconditioning) exit=$LASTEXITCODE $(Get-Date -Format s)" | Add-Content $log
+foreach ($i in 2, 3, 4) { & powershell @(@('-ExecutionPolicy','Bypass','-File',$rb,'-Series','warm','-Run',"$i",'-Profile',$Profile,'-OutDir',$OutDir) + $pg); "warm$i exit=$LASTEXITCODE $(Get-Date -Format s)" | Add-Content $log }
 "series done $(Get-Date -Format s)" | Add-Content $log

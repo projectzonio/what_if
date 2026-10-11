@@ -1,5 +1,5 @@
 # Runs the RG-036 playground tests in the exported release Mono player (build-player.ps1 first), one JSON report per test.
-# Usage: run-playground-tests.ps1 [-Exe <NightRacer.exe>] [-OutDir <dir>] [-Tests all|name,name] [-TimeoutS 1800] [-Hz 50]
+# Usage: run-playground-tests.ps1 [-Exe <NightRacer.exe>] [-OutDir <dir>] [-Tests all|name,name] [-TimeoutS 1800]
 #        run-playground-tests.ps1 -Manual [-OutDir <dir>]   (windowed drive of the playground with the real devices; Esc quits and writes manual.json)
 # Tests: world, surface, friction, drop, lap, reset.
 # Exit code: 0 all tests passed, 1 a test failed (or the process timed out), 2 refused data.
