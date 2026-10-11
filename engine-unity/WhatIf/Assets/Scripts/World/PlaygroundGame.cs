@@ -25,6 +25,13 @@ namespace NightRacer.Game
         public PlaygroundSession session;
     }
 
+    /// <summary>On-screen error of a refused start. Added only on that path, so the normal drive mode has no OnGUI callback (each one allocates every frame).</summary>
+    public sealed class PgErrorBox : MonoBehaviour
+    {
+        public string Message = "";
+        void OnGUI() { if (!string.IsNullOrEmpty(Message)) GUI.Box(new Rect(8, 8, 900, 40), Message); }
+    }
+
     /// <summary>
     /// Entry of the Playground scene (RG-036). Started without arguments (the exe double-clicked) it is the drive mode: the car is spawned at Marker_Spawn,
     /// the keyboard / pad drive it through the real input pipeline, R resets to the last checkpoint, Esc quits.
@@ -79,7 +86,7 @@ namespace NightRacer.Game
             VehicleLoadResult load = VehicleLoader.Load(Arg("--playground-data", VehicleLoader.DefaultDir));
             if (!load.Ok)
             {
-                _error = "vehicle data refused: " + load.Error;
+                ShowError("vehicle data refused: " + load.Error);
                 if (test) { gameObject.AddComponent<PlaygroundTestRunner>().Refused(this, load.Error); yield break; }
                 Debug.LogError("[NightRacer] " + _error);
                 if (bench || HasArg("-batchmode")) { Application.Quit(2); yield break; }
@@ -89,7 +96,7 @@ namespace NightRacer.Game
             var mats = new PgMaterials { dry = dry, wet = wet, gravel = gravel, grass = grass, wallA = wallA, wallB = wallB, bump = bump, line = line };
             if (!mats.Complete || carPrefab == null)
             {
-                _error = "scene references are missing (materials / car prefab): run GameBuilder.Setup";
+                ShowError("scene references are missing (materials / car prefab): run GameBuilder.Setup");
                 Debug.LogError("[NightRacer] " + _error);
                 Application.Quit(2);
                 yield break;
@@ -256,10 +263,14 @@ namespace NightRacer.Game
             Application.Quit(0);
         }
 
-        // The driver HUD moved to Hud/HudController (RG-033); only the error box of a refused start stays here.
-        void OnGUI()
+        // The driver HUD moved to Hud/HudController (RG-033). The error box of a refused start is a separate component added only then:
+        // an OnGUI method on this always-present component would cost about 390 B per frame even when it draws nothing (RG-033 measurement).
+        void ShowError(string message)
         {
-            if (!string.IsNullOrEmpty(_error)) GUI.Box(new Rect(8, 8, 900, 40), _error);
+            _error = message;
+            PgErrorBox box = gameObject.GetComponent<PgErrorBox>();
+            if (box == null) box = gameObject.AddComponent<PgErrorBox>();
+            box.Message = message;
         }
 
         void WriteManualReport()
