@@ -44,6 +44,7 @@ namespace NightRacer.Game
     public sealed class KeyboardMap
     {
         public KeyCode[] Throttle, Brake, Left, Right, Handbrake, Nitro, ShiftUp, ShiftDown, Reset;
+        public KeyCode[] CameraNext, LookLeft, LookRight, LookUp, LookDown;   // RG-032
 
         static KeyCode[] Keys(string[] names)
         {
@@ -60,6 +61,7 @@ namespace NightRacer.Game
             {
                 Throttle = Keys(d.throttle), Brake = Keys(d.brake), Left = Keys(d.steerLeft), Right = Keys(d.steerRight), Handbrake = Keys(d.handbrake),
                 Nitro = Keys(d.nitro), ShiftUp = Keys(d.shiftUp), ShiftDown = Keys(d.shiftDown), Reset = Keys(d.reset),
+                CameraNext = Keys(d.cameraNext), LookLeft = Keys(d.lookLeft), LookRight = Keys(d.lookRight), LookUp = Keys(d.lookUp), LookDown = Keys(d.lookDown),
             };
         }
     }
@@ -96,6 +98,9 @@ namespace NightRacer.Game
             raw.SteerDigital = true; raw.PedalsDigital = true;
             raw.Nitro = nit;
             raw.ShiftUpPressed = AnyPressed(_map.ShiftUp); raw.ShiftDownPressed = AnyPressed(_map.ShiftDown); raw.ResetPressed = AnyPressed(_map.Reset);
+            raw.CameraNextPressed = AnyPressed(_map.CameraNext);
+            raw.LookX = (Any(_map.LookRight) ? 1f : 0f) - (Any(_map.LookLeft) ? 1f : 0f);
+            raw.LookY = (Any(_map.LookUp) ? 1f : 0f) - (Any(_map.LookDown) ? 1f : 0f);
             raw.Activity = l || r || th || br || hb || nit || raw.ShiftUpPressed || raw.ShiftDownPressed || raw.ResetPressed;
         }
     }

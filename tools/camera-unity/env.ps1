@@ -1,0 +1,9 @@
+# Dot-source before any Unity/dotnet call of RG-032: caches and temp stay on D: (C: is nearly full). Copied from tools/game-unity/env.ps1 (not edited there);
+# artifacts go to artifacts/rg032 (git-ignored).
+. "$PSScriptRoot/../benchmark-unity/env-d.ps1"
+$script:UnityExe = 'D:/Program Files/Unity/Hub/Editor/6000.3.26f1/Editor/Unity.exe'
+$script:Root = (Resolve-Path "$PSScriptRoot/../..").Path
+$script:Project = Join-Path $script:Root 'engine-unity/NightRacer'
+$script:Art = Join-Path $script:Root 'artifacts/rg032'
+$script:Exe = Join-Path $script:Art 'camera-build/NightRacerCamera.exe'
+New-Item -ItemType Directory -Force "$script:Art/logs" | Out-Null

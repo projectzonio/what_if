@@ -84,11 +84,13 @@ namespace NightRacer.Game
             if (raw.ShiftUpPressed) { Stats.ShiftUpPressed++; if (_queuedUp < MaxQueuedShifts) _queuedUp++; else Stats.ShiftDropped++; }
             if (raw.ShiftDownPressed) { Stats.ShiftDownPressed++; if (_queuedDown < MaxQueuedShifts) _queuedDown++; else Stats.ShiftDropped++; }
             if (raw.ResetPressed) Stats.ResetPresses++;
+            if (raw.CameraNextPressed) Stats.CameraNextPresses++;
+            _processor.ProcessLook(in raw, out float lookX, out float lookY, Stats);
             processed.ShiftUp = raw.ShiftUpPressed;
             processed.ShiftDown = raw.ShiftDownPressed;
 
             Stats.Frames++;
-            _last = new InputFrame { Frame = Stats.Frames, Dt = dt, Device = _active, Raw = raw, Processed = processed, Nitro = raw.Nitro, ResetPressed = raw.ResetPressed };
+            _last = new InputFrame { Frame = Stats.Frames, Dt = dt, Device = _active, Raw = raw, Processed = processed, Nitro = raw.Nitro, ResetPressed = raw.ResetPressed, CameraNextPressed = raw.CameraNextPressed, LookX = lookX, LookY = lookY };
         }
 
         /// <summary>Composes the DriverInput of one physics step (call exactly once per fixed step, before the adapter reads it).</summary>
