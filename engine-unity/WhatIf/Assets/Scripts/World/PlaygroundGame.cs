@@ -62,6 +62,7 @@ namespace NightRacer.Game
         public Func<IPhysicsPlugin> PluginFactory;
 
         string _error = "";
+        string _drivePlugin = PhysicsPluginSource.DriveDefaultName;
         float _distance, _maxSpeed;
         int _frames;
         float _t0;
@@ -222,8 +223,11 @@ namespace NightRacer.Game
             SettingsResult = InputSettingsLoader.LoadDefaultLocations();
             PlaygroundSpec.Pose(Spec.Marker("Marker_Spawn"), StaticY, out Vector3 pos, out Quaternion rot);
             UseHudTap = true;
-            // manual HUD review only: a SCRIPTED gear / rpm on top of the chosen plugin so the tachometer has something to show until RG-025 (labelled "scripted-gearbox demo" on screen)
-            if (HasArg("--hud-demo-gearbox")) PluginFactory = () => new ScriptedGearboxPlugin(PhysicsPluginSource.Create(PhysicsPluginSource.NameFromCommandLine()) ?? new TestRigPlugin());
+            // the drive mode defaults to arcade-u2 (RG-025 integration, user decision); `--plugin` still overrides it, the test runners keep testrig
+            _drivePlugin = PhysicsPluginSource.NameFromCommandLine(PhysicsPluginSource.DriveDefaultName);
+            PluginFactory = () => PhysicsPluginSource.Create(_drivePlugin);
+            // manual HUD review only: a SCRIPTED gear / rpm on top of the chosen plugin (labelled "scripted-gearbox demo" on screen)
+            if (HasArg("--hud-demo-gearbox")) PluginFactory = () => new ScriptedGearboxPlugin(PhysicsPluginSource.Create(_drivePlugin) ?? new TestRigPlugin());
             Car =SpawnCar(pos, rot, Vector3.zero, true, SettingsResult.Settings, true);
             AttachCamera(Car.go.transform);
             AttachHud(Car);
@@ -283,7 +287,7 @@ namespace NightRacer.Game
                 var rep = new PlaygroundReport
                 {
                     scenario = "manual", status = "manual", exitCode = 0, unityVersion = Application.unityVersion, platform = Application.platform.ToString(),
-                    sdkAssembly = typeof(VehicleSpec).Assembly.GetName().ToString(), plugin = PhysicsPluginSource.NameFromCommandLine(), layoutHash = Spec.LayoutHash,
+                    sdkAssembly = typeof(VehicleSpec).Assembly.GetName().ToString(), plugin = _drivePlugin, layoutHash = Spec.LayoutHash,
                     hz = Mathf.Round(1f / Dt), fixedDt = Dt,
                 };
 #if ENABLE_MONO

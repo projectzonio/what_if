@@ -9,17 +9,21 @@ namespace NightRacer.Game
     // THE one seam through which the adapter gets its plugin instance (RG-023). Temporary: it knows the first-party plugins (two test fixtures and arcade-u2) that are
     // compiled into the player from Assets/Plugins (tools/game-unity/sync-plugins.ps1). RG-022 replaces it with the manifest-driven loader
     // and must also remove those compile-time DLL copies, so that two identities of the same assembly never coexist.
-    // Selected by the command-line argument `--plugin <dummy|testrig|arcade-u2>`; the default stays the TestRig fixture (RG-025: arcade-u2 becoming the drive-mode default is the user's call, made at integration).
+    // Selected by the command-line argument `--plugin <dummy|testrig|arcade-u2>`. Without it the test/smoke runners use the TestRig fixture (DefaultName),
+    // so every regression keeps its meaning; the interactive drive mode uses arcade-u2 (DriveDefaultName, the user's call at the RG-025 integration).
     public static class PhysicsPluginSource
     {
         public const string DefaultName = "testrig";
+        public const string DriveDefaultName = "arcade-u2";
         public const string Argument = "--plugin";
 
-        public static string NameFromCommandLine()
+        public static string NameFromCommandLine() { return NameFromCommandLine(DefaultName); }
+
+        public static string NameFromCommandLine(string fallback)
         {
             string[] a = Environment.GetCommandLineArgs();
             for (int i = 0; i < a.Length - 1; i++) if (a[i] == Argument) return a[i + 1];
-            return DefaultName;
+            return fallback;
         }
 
         /// <summary>Returns null for an unknown name.</summary>
