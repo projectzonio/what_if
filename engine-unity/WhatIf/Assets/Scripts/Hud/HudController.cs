@@ -27,9 +27,10 @@ namespace NightRacer.Game
     ///
     /// Wiring (one component, one call): add this component, then call <see cref="Attach"/>. The settings come from hud.default.json + UserData/hud.json.
     ///
-    /// Cost: IMGUI (com.unity.ugui is not in the project and no package may be added). Every number comes from the preallocated tables of
-    /// <see cref="HudText"/>, every style and string is built once, nothing is formatted in a frame. Drawing happens in the Repaint event only; the
-    /// counters <see cref="DrawnRects"/> / <see cref="DrawnLabels"/> say how many primitives the last repaint issued.
+    /// Cost: GL immediate mode after the game camera (RenderPipelineManager.endCameraRendering), one GL.QUADS batch with one material and the
+    /// <see cref="HudFont"/> pixel atlas; no IMGUI (every OnGUI callback allocates) and no com.unity.ugui. Every number comes from the preallocated
+    /// tables of <see cref="HudText"/>, every string is built once, nothing is formatted in a frame. The counters <see cref="DrawnRects"/> /
+    /// <see cref="DrawnLabels"/> say how many primitives the last frame issued.
     ///
     /// Overlay in a retail build: the runtime setting overlayAllowed=false disables it, and the scripting define NIGHTRACER_RETAIL removes its code
     /// (<see cref="OverlayCompiledIn"/> is then false). Both are documented in benchmarks/game-unity/hud/README.md.
