@@ -15,6 +15,8 @@ namespace NightRacer.Game
         public Rigidbody rb;
         public VehiclePhysicsAdapter ad;
         public IPhysicsPlugin plugin;
+        /// <summary>RG-033: read-only telemetry tap around the plugin; set only when the HUD is in use (PlaygroundGame.UseHudTap).</summary>
+        public HudTelemetryTap tap;
         public InputController ctl;
         public InputPipeline pipe;
         public FakeKeyboardBackend kb;
@@ -45,9 +47,14 @@ namespace NightRacer.Game
         public float StaticY { get; private set; }
         public PgCar Car { get; private set; }
 
-        string _hud = "";
+        /// <summary>RG-033: the HUD of the drive mode (null in the automated tests, which do not create one).</summary>
+        public HudController Hud { get; private set; }
+        /// <summary>RG-033: SpawnCar wraps the plugin in a <see cref="HudTelemetryTap"/> (a pure pass-through) so the HUD can read gear / rpm / slip. Off for tests and benchmarks.</summary>
+        public bool UseHudTap;
+        /// <summary>RG-033 test seam: when set, SpawnCar uses this plugin instead of the command-line one (the scripted gearbox plugin of the HUD tests).</summary>
+        public Func<IPhysicsPlugin> PluginFactory;
+
         string _error = "";
-        GUIStyle _hudStyle;
         float _distance, _maxSpeed;
         int _frames;
         float _t0;
@@ -93,6 +100,7 @@ namespace NightRacer.Game
 
             if (test) { gameObject.AddComponent<PlaygroundTestRunner>().Run(this); yield break; }
             if (bench) { gameObject.AddComponent<PlaygroundBench>().Run(this); yield break; }
+            if (HasArg("--hud-test")) { gameObject.AddComponent<HudTestRunner>().Run(this); yield break; }   // RG-033, Hud/Tests
             if (HasArg("--playground-shots")) { StartCoroutine(ShotTour()); yield break; }
             StartDrive();
         }
@@ -154,7 +162,8 @@ namespace NightRacer.Game
             c.go.transform.Find(Profile.Dto.model.colliderNode).GetComponent<MeshCollider>().convex = true;
             c.walls = c.go.AddComponent<PgWallCounter>();
             c.ad = c.go.AddComponent<VehiclePhysicsAdapter>();
-            c.plugin = PhysicsPluginSource.Create(PhysicsPluginSource.NameFromCommandLine()) ?? new TestRigPlugin();
+            c.plugin = (PluginFactory != null ? PluginFactory() : null) ?? PhysicsPluginSource.Create(PhysicsPluginSource.NameFromCommandLine()) ?? new TestRigPlugin();
+            if (UseHudTap) { c.tap = HudTelemetryTap.Wrap(c.plugin); c.plugin = c.tap; }
             c.ad.Configure(Profile.Spec, c.plugin);
             if (settings != null)
             {
@@ -189,6 +198,15 @@ namespace NightRacer.Game
             rig.Attach(target);
         }
 
+        /// <summary>The ONE place where the HUD is hooked up (RG-033): one component, one Attach. It replaced the IMGUI text HUD of RG-036.</summary>
+        public HudController AttachHud(PgCar car)
+        {
+            if (Hud == null) Hud = gameObject.AddComponent<HudController>();
+            Camera cam = Camera.main;
+            Hud.Attach(car.ad, car.tap, car.ctl, car.session, cam != null ? cam.GetComponent<CameraRig>() : null);
+            return Hud;
+        }
+
         // ------------------------------------------------------------ drive mode (the first useful deliverable)
 
         void StartDrive()
@@ -196,8 +214,12 @@ namespace NightRacer.Game
             QualitySettings.vSyncCount = 1;    // interactive: no tearing, no wasted power; the S1 bench keeps vsync off
             SettingsResult = InputSettingsLoader.LoadDefaultLocations();
             PlaygroundSpec.Pose(Spec.Marker("Marker_Spawn"), StaticY, out Vector3 pos, out Quaternion rot);
-            Car = SpawnCar(pos, rot, Vector3.zero, true, SettingsResult.Settings, true);
+            UseHudTap = true;
+            // manual HUD review only: a SCRIPTED gear / rpm on top of the chosen plugin so the tachometer has something to show until RG-025 (labelled "scripted-gearbox demo" on screen)
+            if (HasArg("--hud-demo-gearbox")) PluginFactory = () => new ScriptedGearboxPlugin(PhysicsPluginSource.Create(PhysicsPluginSource.NameFromCommandLine()) ?? new TestRigPlugin());
+            Car =SpawnCar(pos, rot, Vector3.zero, true, SettingsResult.Settings, true);
             AttachCamera(Car.go.transform);
+            AttachHud(Car);
             _t0 = Time.realtimeSinceStartup;
             Debug.Log("[NightRacer] playground drive mode, layout " + Spec.LayoutHash + ", input settings: " + SettingsResult.Source);
             StartCoroutine(DriveLoop());
@@ -228,43 +250,16 @@ namespace NightRacer.Game
                 last = p;
                 _maxSpeed = Mathf.Max(_maxSpeed, Car.rb.linearVelocity.magnitude);
                 _frames++;
-                UpdateHud();
                 yield return null;
             }
             WriteManualReport();
             Application.Quit(0);
         }
 
-        static string SurfaceName(SurfaceInfo s)
-        {
-            foreach (PgSurface x in PgSurface.All)
-                if (x.Kind == s.Kind && Mathf.Abs(x.FrictionScale - s.FrictionScale) < 1e-4f) return x.Id;
-            return s.Kind + " x" + s.FrictionScale.ToString("0.00");
-        }
-
-        void UpdateHud()
-        {
-            PlaygroundSession se = Car.session;
-            InputFrame f = Car.pipe.Last;
-            float speed = Car.rb.linearVelocity.magnitude;
-            WheelContact[] c = Car.ad.Contacts;
-            string under = c != null && c.Length >= 4 ? SurfaceName(c[0].Surface) + (c[0].InContact ? "" : " (air)") + " | " + SurfaceName(c[1].Surface) + (c[1].InContact ? "" : " (air)") : "";
-            _hud = "NightRacer playground (RG-036)    layout " + Spec.LayoutHash + "\n"
-                + "speed " + (speed * 3.6f).ToString("F0") + " km/h   steer " + f.Processed.Steer.ToString("+0.00;-0.00") + "   throttle " + f.Processed.Throttle.ToString("0.00") + "   brake " + f.Processed.Brake.ToString("0.00")
-                + "   device " + Car.pipe.Active + "\n"
-                + "surface under front wheels: " + under + "\n"
-                + "checkpoint " + (se.LastCheckpoint + 1) + "/" + Spec.Checkpoints.Count + "   lap " + se.LapNowS.ToString("F1") + " s   last " + (se.LastLapS < 0f ? "-" : se.LastLapS.ToString("F1") + " s")
-                + "   best " + (se.BestLapS < 0f ? "-" : se.BestLapS.ToString("F1") + " s") + "   laps " + se.Laps + "   resets " + Car.ctl.ResetsRequested + " manual, " + (se.FallResets + se.RollResets) + " auto\n"
-                + "W/S/A/D or arrows, Space handbrake, R reset to the last checkpoint, C camera, J/L/I/K look, Tab device, Esc quit | pad: left stick, RT/LT, Back = reset, Y camera, right stick look";
-        }
-
+        // The driver HUD moved to Hud/HudController (RG-033); only the error box of a refused start stays here.
         void OnGUI()
         {
-            if (!string.IsNullOrEmpty(_error)) { GUI.Box(new Rect(8, 8, 900, 40), _error); return; }
-            if (string.IsNullOrEmpty(_hud)) return;
-            if (_hudStyle == null) _hudStyle = new GUIStyle(GUI.skin.label) { fontSize = 14, normal = { textColor = Color.white } };
-            GUI.Box(new Rect(8, 8, 940, 120), GUIContent.none);
-            GUI.Label(new Rect(14, 10, 930, 118), _hud, _hudStyle);
+            if (!string.IsNullOrEmpty(_error)) GUI.Box(new Rect(8, 8, 900, 40), _error);
         }
 
         void WriteManualReport()
