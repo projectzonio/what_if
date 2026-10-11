@@ -67,7 +67,7 @@ public static class CameraBuilder
         runner.cam = cam;
 
         Directory.CreateDirectory("Assets/Scenes");
-        EditorSceneManager.SaveScene(scene, ScenePath);
+        BuilderAssets.SaveScene(scene, ScenePath);
     }
 
     static string CmdArg(string name, string def)

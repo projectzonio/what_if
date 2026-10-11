@@ -10,12 +10,16 @@ param(
   [string]$OutDir = '',
   [switch]$Precondition,
   [switch]$BackgroundCheck,
+  [switch]$AcceptBackground,   # start despite background CPU > 5 % (recorded in command.txt and the environment file as a deviation)
   [switch]$Playground   # RG-036: run the playground (NightRacer.exe --playground-bench) instead of the RG-010 benchmark scene (NightRacerBench.exe)
 )
 $root = (Resolve-Path "$PSScriptRoot/../..").Path
 if (-not $Resolution) { $Resolution = if ($Profile -eq 'Medium') { '1920x1080' } else { '1280x720' } }
 if (-not $OutDir) { $OutDir = "$root/artifacts/rg030/results/$(Get-Date -Format yyyyMMdd)_unity_A_$Profile" }
 New-Item -ItemType Directory -Force $OutDir | Out-Null
+. "$PSScriptRoot/measure-lock.ps1"
+$ownLock = Enter-MeasureLock 'game benchmark run'   # builds/tests in any worktree refuse to start until released
+try {
 $exe = if ($Playground) { "$root/artifacts/rg030/build/NightRacer.exe" } else { "$root/artifacts/rg030/bench-build/NightRacerBench.exe" }
 function Clock { try { (Get-CimInstance Win32_PerfFormattedData_Counters_ProcessorInformation -Filter "Name='_Total'").ProcessorFrequency } catch { '' } }
 
@@ -40,7 +44,15 @@ if ($BackgroundCheck) {
   $env_.background_procs_over_2pct = @($a2 | ForEach-Object { $x = $_; $o = $a1 | Where-Object Id -eq $x.Id; if ($o -and $x.CPU -ne $null) { [pscustomobject]@{ n = $x.Name; pct = [math]::Round(100 * ($x.CPU - $o.CPU) / (15 * [Environment]::ProcessorCount), 2) } } } | Where-Object pct -gt 2)
   $env_.background_method = 'CIM PerfOS_Processor 1 Hz x30 + Get-Process CPU delta 15 s'
 }
+$bgHigh = $BackgroundCheck -and $env_.background_cpu_pct_avg -gt 5
+if ($bgHigh -and $AcceptBackground) { $env_.background_deviation = "accepted: background CPU $($env_.background_cpu_pct_avg) % > 5 % (-AcceptBackground)" }
 $env_ | ConvertTo-Json | Set-Content "$OutDir/environment_$(Get-Date -Format HHmmss).json" -Encoding utf8
+# protocol 1.2 section 2: background CPU above 5 % postpones the start of the series; the reason is recorded
+if ($bgHigh -and -not $AcceptBackground) {
+  "${Series}_run$Run postponed $(Get-Date -Format s): background CPU $($env_.background_cpu_pct_avg) % > 5 % (close the listed processes or pass -AcceptBackground)" | Add-Content "$OutDir/command.txt"
+  Write-Host "POSTPONED: background CPU $($env_.background_cpu_pct_avg) % > 5 %; processes > 2 %: $(($env_.background_procs_over_2pct | ForEach-Object { "$($_.n) $($_.pct) %" }) -join ', ')"
+  exit 3
+}
 
 function Invoke-Player($frames, $warm, $dur) {
   $args_ = @('-logFile', "$OutDir/player_$([IO.Path]::GetFileNameWithoutExtension($frames)).log", '--benchmark', '--scene-id', 'nr-bench-playground-v1', '--quality', $Profile, '--resolution', $Resolution,
@@ -84,5 +96,6 @@ $r = Invoke-Player $frames $Warmup $Duration
 "$runId  exit=$($r.exit)  $($r.cmd)" | Add-Content "$OutDir/command.txt"
 $r | ConvertTo-Json | Set-Content "$frames.os.json" -Encoding utf8
 python -X utf8 "$PSScriptRoot/summarize.py" --frames $frames --os "$frames.os.json" --env (Get-ChildItem "$OutDir/environment_*.json" | Sort-Object LastWriteTime | Select-Object -Last 1).FullName `
-  --series $Series --run_id $runId --exe $exe --root $root --out "$OutDir/summary.csv"
+  --series $Series --run_id $runId --exe $exe --root $root --out "$OutDir/summary.csv" --resolution $Resolution --fullscreen ExclusiveFullScreen
 exit $r.exit
+} finally { if ($ownLock) { Exit-MeasureLock } }
