@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "enabled": true,
+  "units": "kmh",
+  "overlayKey": "F3",
+  "overlayAllowed": true,
+  "overlayStartsOn": false,
+  "tachometer": "dial",
+  "scale": 1.0,
+  "rpmGaugeMax": 8000.0,
+  "rpmRedline": 7000.0
+}
