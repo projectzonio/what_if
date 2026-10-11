@@ -178,14 +178,15 @@ namespace NightRacer.Game
             return c;
         }
 
-        /// <summary>The ONE place where the chase camera is hooked up. RG-032 replaces TestFollowCamera here (CameraRig) at integration.</summary>
+        /// <summary>The ONE place where the camera is hooked up: the RG-032 CameraRig (chase / bumper / free-look, C cycles) replaced TestFollowCamera at integration.</summary>
         public void AttachCamera(Transform target)
         {
             Camera cam = Camera.main;
             if (cam == null) return;
-            var follow = cam.gameObject.GetComponent<TestFollowCamera>() ?? cam.gameObject.AddComponent<TestFollowCamera>();
-            follow.Target = target;
             cam.farClipPlane = 800f;
+            CameraRig rig = cam.gameObject.GetComponent<CameraRig>();
+            if (rig == null) rig = cam.gameObject.AddComponent<CameraRig>();
+            rig.Attach(target);
         }
 
         // ------------------------------------------------------------ drive mode (the first useful deliverable)
@@ -254,7 +255,7 @@ namespace NightRacer.Game
                 + "surface under front wheels: " + under + "\n"
                 + "checkpoint " + (se.LastCheckpoint + 1) + "/" + Spec.Checkpoints.Count + "   lap " + se.LapNowS.ToString("F1") + " s   last " + (se.LastLapS < 0f ? "-" : se.LastLapS.ToString("F1") + " s")
                 + "   best " + (se.BestLapS < 0f ? "-" : se.BestLapS.ToString("F1") + " s") + "   laps " + se.Laps + "   resets " + Car.ctl.ResetsRequested + " manual, " + (se.FallResets + se.RollResets) + " auto\n"
-                + "W/S/A/D or arrows, Space handbrake, R reset to the last checkpoint, Tab device, Esc quit | pad: left stick, RT/LT, Back = reset";
+                + "W/S/A/D or arrows, Space handbrake, R reset to the last checkpoint, C camera, J/L/I/K look, Tab device, Esc quit | pad: left stick, RT/LT, Back = reset, Y camera, right stick look";
         }
 
         void OnGUI()
