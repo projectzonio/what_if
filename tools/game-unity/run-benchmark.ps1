@@ -9,13 +9,14 @@ param(
   [double]$Warmup = 30, [double]$Duration = 120,
   [string]$OutDir = '',
   [switch]$Precondition,
-  [switch]$BackgroundCheck
+  [switch]$BackgroundCheck,
+  [switch]$Playground   # RG-036: run the playground (NightRacer.exe --playground-bench) instead of the RG-010 benchmark scene (NightRacerBench.exe)
 )
 $root = (Resolve-Path "$PSScriptRoot/../..").Path
 if (-not $Resolution) { $Resolution = if ($Profile -eq 'Medium') { '1920x1080' } else { '1280x720' } }
 if (-not $OutDir) { $OutDir = "$root/artifacts/rg030/results/$(Get-Date -Format yyyyMMdd)_unity_A_$Profile" }
 New-Item -ItemType Directory -Force $OutDir | Out-Null
-$exe = "$root/artifacts/rg030/bench-build/NightRacerBench.exe"
+$exe = if ($Playground) { "$root/artifacts/rg030/build/NightRacer.exe" } else { "$root/artifacts/rg030/bench-build/NightRacerBench.exe" }
 function Clock { try { (Get-CimInstance Win32_PerfFormattedData_Counters_ProcessorInformation -Filter "Name='_Total'").ProcessorFrequency } catch { '' } }
 
 # environment snapshot (once per call)
@@ -44,6 +45,10 @@ $env_ | ConvertTo-Json | Set-Content "$OutDir/environment_$(Get-Date -Format HHm
 function Invoke-Player($frames, $warm, $dur) {
   $args_ = @('-logFile', "$OutDir/player_$([IO.Path]::GetFileNameWithoutExtension($frames)).log", '--benchmark', '--scene-id', 'nr-bench-playground-v1', '--quality', $Profile, '--resolution', $Resolution,
     '--duration', "$dur", '--warmup', "$warm", '--out', $frames, '--seed', '0')
+  if ($Playground) {
+    $args_ = @('-logFile', "$OutDir/player_$([IO.Path]::GetFileNameWithoutExtension($frames)).log", '--playground-bench', '--quality', $Profile, '--resolution', $Resolution,
+      '--duration', "$dur", '--warmup', "$warm", '--out', $frames, '--seed', '0')
+  }
   $cmd = "`"$exe`" $($args_ -join ' ')"
   $p = Start-Process $exe -ArgumentList $args_ -PassThru
   $gpuDed = @(); $gpuSh = @(); $gpu3d = @(); $cpu = @(); $clk = @()

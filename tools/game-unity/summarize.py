@@ -59,7 +59,7 @@ core = [p for p in sorted(files) if "BackUpThisFolder" not in str(p) and "plugin
 build_id = sha(b"".join(sha(p.read_bytes()).encode() for p in core))[:16]
 files = core
 size_mib = sum(p.stat().st_size for p in files) / 1048576
-zip_path = bdir.parent / "NightRacerBench_unity_build.zip"
+zip_path = bdir.parent / ("NightRacer_unity_build.zip" if exe.name == "NightRacer.exe" else "NightRacerBench_unity_build.zip")
 if not zip_path.exists():
     with zipfile.ZipFile(zip_path, "w", zipfile.ZIP_DEFLATED) as z:
         for p in files:
@@ -71,7 +71,7 @@ row = {
     "gpu_driver": env["gpu_driver"], "os": env["os"], "ram_gib": env["ram_gib"], "power_plan": env["power_plan"], "ac_power": env["ac_power"],
     "vsync": run.get("vsync", ""), "fps_cap": run.get("fps_cap", ""), "engine": "unity", "engine_version": run.get("engine", "") + " / " + str(run.get("scripting_backend", "")),
     "graphics_api": run.get("graphics_api", ""), "build_id": build_id, "build_kind": run.get("build_kind", ""),
-    "scene_id": run.get("scene_id", ""), "scene_hash": manifest["identity"]["scene_hash"], "quality_name": run.get("quality", ""),
+    "scene_id": run.get("scene_id", ""), "scene_hash": run.get("scene_hash") or manifest["identity"]["scene_hash"], "quality_name": run.get("quality", ""),
     "quality_hash": sha(qbytes)[:16], "resolution": "x".join(map(str, run.get("render_resolution", []))), "render_scale": run.get("render_scale", ""),
     "warmup_s": run.get("warmup_s", ""), "duration_s": run.get("duration_s", ""), "frames": n,
     "p50_ms": r2(pct(s, 50)) if n else "", "p95_ms": r2(pct(s, 95)) if n else "", "p99_ms": r2(pct(s, 99)) if n else "",

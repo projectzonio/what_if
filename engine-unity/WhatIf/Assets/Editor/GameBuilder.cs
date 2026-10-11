@@ -19,6 +19,7 @@ public static class GameBuilder
     const string ScenePath = "Assets/Scenes/Smoke.unity";
     const string PhysicsTestsScenePath = "Assets/Scenes/PhysicsTests.unity";
     const string InputTestScenePath = "Assets/Scenes/InputTest.unity";
+    const string PlaygroundScenePath = "Assets/Scenes/Playground.unity";   // RG-036: the first gameplay scene; opened by a player started without arguments
     const string CarId = "nr-placeholder-car";
 
     static UniversalRenderPipelineAsset MakeUrpLow()
@@ -81,7 +82,8 @@ public static class GameBuilder
             BuildSmokeScene(low);
             BuildPhysicsTestsScene();
             BuildInputTestScene();
-            EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(ScenePath, true), new EditorBuildSettingsScene(PhysicsTestsScenePath, true), new EditorBuildSettingsScene(InputTestScenePath, true) };   // Smoke is scene 0
+            BuildPlaygroundScene();
+            EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(ScenePath, true), new EditorBuildSettingsScene(PhysicsTestsScenePath, true), new EditorBuildSettingsScene(InputTestScenePath, true), new EditorBuildSettingsScene(PlaygroundScenePath, true) };   // Smoke is scene 0 (--smoke)
             AssetDatabase.SaveAssets();
             Debug.Log("SETUP OK");
             EditorApplication.Exit(0);
@@ -284,6 +286,60 @@ public static class GameBuilder
         EditorSceneManager.SaveScene(scene, InputTestScenePath);
     }
 
+    // RG-036: the playground scene. The world itself is built at runtime from code (Assets/Scripts/World); the scene holds the sun, the camera and the references
+    // (car prefab, materials). Existing Bench materials are reused; wet asphalt, gravel and the bump stripes are the only new materials (Assets/Materials/Playground).
+    static Material PlaygroundMat(string name, Color baseColor, float smoothness)
+    {
+        string path = "Assets/Materials/Playground/" + name + ".mat";
+        var m = AssetDatabase.LoadAssetAtPath<Material>(path);
+        if (m != null) return m;
+        Directory.CreateDirectory("Assets/Materials/Playground");
+        m = new Material(Shader.Find("Universal Render Pipeline/Lit")) { name = name };
+        m.SetColor("_BaseColor", baseColor);
+        m.SetFloat("_Metallic", 0f); m.SetFloat("_Smoothness", smoothness);
+        m.SetFloat("_SpecularHighlights", 0f); m.SetFloat("_EnvironmentReflections", 0f);
+        m.EnableKeyword("_SPECULARHIGHLIGHTS_OFF"); m.EnableKeyword("_ENVIRONMENTREFLECTIONS_OFF");
+        AssetDatabase.CreateAsset(m, path);
+        return m;
+    }
+
+    static Material BenchMat(string name)
+    {
+        var m = AssetDatabase.LoadAssetAtPath<Material>("Assets/Materials/Bench/" + name + ".mat");
+        if (m == null) throw new Exception("material missing: Assets/Materials/Bench/" + name + ".mat (run tools/game-unity/sync-bench-scene.ps1 and the benchmark Setup first)");
+        return m;
+    }
+
+    static void BuildPlaygroundScene()
+    {
+        var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+        var sunGo = new GameObject("Sun");
+        var sun = sunGo.AddComponent<Light>();
+        sun.type = LightType.Directional; sun.intensity = 1.1f; sun.shadows = LightShadows.Hard;
+        sunGo.transform.rotation = Quaternion.Euler(50f, -30f, 0f);
+        RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Flat;
+        RenderSettings.ambientLight = new Color(0.35f, 0.40f, 0.50f).gamma;
+        RenderSettings.skybox = null;
+        RenderSettings.fog = false;
+        var camGo = new GameObject("Main Camera"); camGo.tag = "MainCamera";
+        var cam = camGo.AddComponent<Camera>();
+        cam.clearFlags = CameraClearFlags.SolidColor;
+        cam.backgroundColor = new Color(0.55f, 0.70f, 0.90f).gamma;
+        cam.nearClipPlane = 0.1f; cam.farClipPlane = 800f;
+        var ud = camGo.AddComponent<UniversalAdditionalCameraData>();
+        ud.renderPostProcessing = false; ud.antialiasing = AntialiasingMode.None;
+        camGo.transform.position = new Vector3(0f, 4f, -12f);
+        camGo.transform.LookAt(new Vector3(0f, 0.5f, 0f));
+        var pg = new GameObject("Playground").AddComponent<PlaygroundGame>();
+        pg.carPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(CarPrefabPath);
+        pg.dry = BenchMat("asphalt"); pg.grass = BenchMat("grass"); pg.wallA = BenchMat("wall_a"); pg.wallB = BenchMat("wall_b"); pg.line = BenchMat("metal");
+        pg.wet = PlaygroundMat("wet_asphalt", new Color(0.30f, 0.31f, 0.36f), 0.7f);
+        pg.gravel = PlaygroundMat("gravel", new Color(0.66f, 0.58f, 0.46f), 0.05f);
+        pg.bump = PlaygroundMat("bump_stripe", new Color(0.95f, 0.78f, 0.15f), 0.1f);
+        Directory.CreateDirectory("Assets/Scenes");
+        EditorSceneManager.SaveScene(scene, PlaygroundScenePath);
+    }
+
     // ---------- Phase B: separate benchmark scene (RG-010 package, protocol 1.2 S1), port of RG-011 BenchmarkBuilder.Setup ----------
     const string BenchGlb = "Assets/Models/benchmark-playground/benchmark-playground.glb";
     const string BenchScenePath = "Assets/Scenes/Benchmark.unity";
@@ -396,7 +452,7 @@ public static class GameBuilder
         string outDir = CmdArg("-buildOut", "../../artifacts/rg030/build");
         var opts = new BuildPlayerOptions
         {
-            scenes = new[] { ScenePath, PhysicsTestsScenePath, InputTestScenePath }, locationPathName = Path.Combine(outDir, "NightRacer.exe"),
+            scenes = new[] { ScenePath, PhysicsTestsScenePath, InputTestScenePath, PlaygroundScenePath }, locationPathName = Path.Combine(outDir, "NightRacer.exe"),
             target = BuildTarget.StandaloneWindows64, options = BuildOptions.None   // release player: no Development flag
         };
         var report = BuildPipeline.BuildPlayer(opts);

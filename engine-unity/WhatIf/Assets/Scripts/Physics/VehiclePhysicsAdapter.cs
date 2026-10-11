@@ -101,6 +101,8 @@ namespace NightRacer.Game
         public Rigidbody Body => _rb;
         /// <summary>Last measured suspension length of each wheel (m), for visuals.</summary>
         public float[] SuspensionLengths => _lengths;
+        /// <summary>Wheel contacts of the last fixed step (read-only use: includes the per-wheel SurfaceInfo handed to the plugin; RG-036 HUD).</summary>
+        public WheelContact[] Contacts => _contacts;
 
         Rigidbody _rb;
         VehicleSpec _spec;
