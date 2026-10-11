@@ -383,8 +383,8 @@ namespace NightRacer.Game
             r.Check("pad Y: one edge per press", padFirst && !padHeld, "first " + padFirst + ", held " + padHeld);
             xi.SetRightStick(0.5f, -0.8f); pipe.Update(0.016f);
             float expectX = InputProcessor.Shape(0.5f, s.look), expectY = InputProcessor.Shape(-0.8f, s.look);
-            r.Check("pad right stick goes through the look shaping (deadzone " + s.look.deadzone + ", curve " + s.look.curve + "): X " + CameraReport.F(expectX) + ", Y " + CameraReport.F(expectY),
-                    Mathf.Abs(pipe.Last.LookX - expectX) < 1e-5f && Mathf.Abs(pipe.Last.LookY - expectY) < 1e-5f && expectX > 0f && expectY < 0f, "X " + CameraReport.F(pipe.Last.LookX) + ", Y " + CameraReport.F(pipe.Last.LookY));
+            r.Check("pad right stick goes through the look shaping, tolerance 1e-3 for the 16-bit stick quantisation (deadzone " + s.look.deadzone + ", curve " + s.look.curve + "): X " + CameraReport.F(expectX) + ", Y " + CameraReport.F(expectY),
+                    Mathf.Abs(pipe.Last.LookX - expectX) < 1e-3f && Mathf.Abs(pipe.Last.LookY - expectY) < 1e-3f && expectX > 0f && expectY < 0f, "X " + CameraReport.F(pipe.Last.LookX) + ", Y " + CameraReport.F(pipe.Last.LookY));
             xi.SetRightStick(0.1f, -0.1f); pipe.Update(0.016f);
             r.Check("a stick inside the deadzone gives 0", pipe.Last.LookX == 0f && pipe.Last.LookY == 0f);
             xi.SetRightStick(0f, 0f); xi.SetSticks(1f, 1f); pipe.Update(0.016f);
@@ -454,6 +454,7 @@ namespace NightRacer.Game
             Vector3 prevPos = Vector3.zero; bool havePrev = false;
             double tNow = 0.0;
             int blendFrames = 0;
+            string worstWhere = "";
             var kinds = new[] { CameraProfileKind.Bumper, CameraProfileKind.FreeLook, CameraProfileKind.Chase };
             bool endsOnTarget = true;
             Run(sw, free, 60f, 0.0, 3.0, t => CircleCar.At(t), 0f, 0f, (t, pose) => { prevPos = pose.Position; havePrev = true; tNow = t; });
@@ -464,7 +465,7 @@ namespace NightRacer.Game
                 Run(sw, free, 60f, tNow, tEnd, t => CircleCar.At(t), 0f, 0f, (t, pose) =>
                 {
                     float step = (pose.Position - prevPos).magnitude;
-                    if (sw.BlendActive) { blendFrames++; prevStepMax = Mathf.Max(prevStepMax, step); } else maxStepOutsideBlend = Mathf.Max(maxStepOutsideBlend, step);
+                    if (sw.BlendActive) { blendFrames++; prevStepMax = Mathf.Max(prevStepMax, step); } else if (step > maxStepOutsideBlend) { maxStepOutsideBlend = step; worstWhere = "t=" + CameraReport.F(t) + " kind " + sw.Kind; }
                     prevPos = pose.Position; tNow = t;
                 });
                 // compare with a solver that has run on this profile alone
@@ -478,22 +479,30 @@ namespace NightRacer.Game
             r.Metric("blend_max_camera_step_per_frame_60fps", prevStepMax, "m");
             r.Metric("max_camera_step_per_frame_outside_blend_60fps", maxStepOutsideBlend, "m");
             r.Check("after each switch (chase -> bumper -> freeLook -> chase) the blend ends within 5 mm of the profile's own pose", endsOnTarget && blendFrames > 0, blendFrames + " blend frames");
-            r.Check("the blend moves the camera more per frame than normal following (it is a visible, finite swing), but never NaN",
-                    prevStepMax > maxStepOutsideBlend && !float.IsNaN(prevStepMax), "blend max " + CameraReport.F(prevStepMax) + " m/frame, outside " + CameraReport.F(maxStepOutsideBlend) + " m/frame");
+            r.Check("the camera never jumps: the largest per-frame step during blends (" + CameraReport.F(prevStepMax) + " m at 60 fps) and outside them (" + CameraReport.F(maxStepOutsideBlend) + " m, at " + worstWhere + ") stay below 1.5 m (the car itself moves 0.25 m per frame)",
+                    prevStepMax < 1.5f && maxStepOutsideBlend < 1.5f && !float.IsNaN(prevStepMax), "blend max " + CameraReport.F(prevStepMax) + " m/frame, outside " + CameraReport.F(maxStepOutsideBlend) + " m/frame at " + worstWhere);
+            r.notes.Add("largest per-frame camera step outside a blend: " + CameraReport.F(maxStepOutsideBlend) + " m at " + worstWhere);
 
-            // the blend path never enters the car box (hop over the car) and a switch does not touch the target
-            var hop = new CameraSolver(s);
+            // the blend path never enters the car box: every transition of the cycle, both directions, and the guard never has to act
+            var arc = new CameraSolver(s);
             float minMargin = float.MaxValue;
-            Run(hop, free, 60f, 0.0, 2.0, t => CircleCar.At(t));
-            hop.SetProfile(CameraProfileKind.Chase);   // already chase: nothing happens
-            hop.SetProfile(CameraProfileKind.Bumper);
-            Run(hop, free, 60f, 2.0, 4.0, t => CircleCar.At(t), 0f, 0f, (t, pose) =>
+            double tArc = 2.0;
+            Run(arc, free, 60f, 0.0, tArc, t => CircleCar.At(t));
+            arc.SetProfile(CameraProfileKind.Chase);   // already chase: nothing happens
+            var cycle = new[] { CameraProfileKind.Bumper, CameraProfileKind.FreeLook, CameraProfileKind.Chase, CameraProfileKind.Bumper, CameraProfileKind.Chase, CameraProfileKind.FreeLook, CameraProfileKind.Bumper, CameraProfileKind.FreeLook };
+            foreach (CameraProfileKind k in cycle)
             {
-                CameraTarget tg = CircleCar.At(t);
-                Vector3 q = Quaternion.Inverse(tg.Rotation) * (pose.Position - tg.Position) - tg.BoundsCenter;
-                minMargin = Mathf.Min(minMargin, CameraProbe.BoxDistance(q, tg.BoundsExtents) - 0.227f);
-            });
-            r.Check("chase -> bumper blend: the near-plane sphere stays at least " + s.carClearanceM + " m outside the car box in every frame", minMargin >= s.carClearanceM - 1e-3f, "minimum " + CameraReport.F(minMargin) + " m");
+                arc.SetProfile(k);
+                Run(arc, free, 60f, tArc, tArc + 1.5, t => CircleCar.At(t), 0f, 0f, (t, pose) =>
+                {
+                    CameraTarget tg = CircleCar.At(t);
+                    Vector3 q = Quaternion.Inverse(tg.Rotation) * (pose.Position - tg.Position) - tg.BoundsCenter;
+                    minMargin = Mathf.Min(minMargin, CameraProbe.BoxDistance(q, tg.BoundsExtents) - 0.227f);
+                });
+                tArc += 1.5;
+            }
+            r.Check("all " + cycle.Length + " profile transitions: the near-plane sphere stays at least " + s.carClearanceM + " m outside the car box in every frame of every blend", minMargin >= s.carClearanceM - 1e-3f, "minimum " + CameraReport.F(minMargin) + " m");
+            r.Check("the blends go around the car: the last-resort guard never had to lift the camera (" + arc.SafetyPushes + " times)", arc.SafetyPushes == 0, arc.SafetyPushes + "");
 
             // free-look orbit: rate, limits, recentring
             var fl = new CameraSolver(s);

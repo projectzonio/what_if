@@ -107,8 +107,8 @@ namespace NightRacer.Game
     ///  - a sphere is cast from the pivot (car + lookAtHeight) toward that position; the camera never goes beyond what is free: it is pulled in immediately
     ///    and eases back out with collisionEaseOutStiffness.
     /// Bumper: fixed to the car transform (no smoothing), with the same sphere cast from inside the car toward the bumper position, so it cannot end up in a wall.
-    /// FOV: smoothstep of the speed, followed with fovStiffness. A profile switch blends from the last output pose (kept in car space) over switchBlendS on a
-    /// path that hops over the car. Last guard on every output: the camera sphere is moved up if it would be inside the car's bounds (inflated by carClearanceM).
+    /// FOV: smoothstep of the speed, followed with fovStiffness. A profile switch blends from the last output pose (kept in car space) over switchBlendS on an
+    /// arc around the car. Last guard on every output: the camera sphere is moved up if it would be inside the car's bounds (inflated by carClearanceM).
     /// No allocation per call.
     /// </summary>
     public sealed class CameraSolver
@@ -126,8 +126,6 @@ namespace NightRacer.Game
 
         /// <summary>A jump of the car larger than this between two calls snaps the camera instead of flying after it (teleport / reset).</summary>
         public const float TeleportDistanceM = 25f;
-        /// <summary>Height (m) of the hop over the car in the middle of a profile blend.</summary>
-        public const float BlendHopM = 3f;
         const float BlendPivotHeightM = 1.5f;
 
         CameraPose _last;
@@ -206,9 +204,8 @@ namespace NightRacer.Game
                 Info.Blending = true;
                 float w = CameraMath.SmoothStep01(_blendT / Mathf.Max(1e-4f, Settings.switchBlendS));
                 _blendT += dt;
-                Vector3 fromPos = t.Position + t.Rotation * _blendFromLocal;
                 Quaternion fromRot = t.Rotation * _blendFromRotLocal;
-                raw.Position = Vector3.Lerp(fromPos, raw.Position, w) + Vector3.up * (BlendHopM * Mathf.Sin(Mathf.PI * w));
+                raw.Position = t.Position + t.Rotation * ArcAroundCar(_blendFromLocal, Quaternion.Inverse(t.Rotation) * (raw.Position - t.Position), w);
                 raw.Rotation = Quaternion.Slerp(fromRot, raw.Rotation, w);
                 raw.Fov = Mathf.Lerp(_blendFromFov, raw.Fov, w);
                 lookAtPivot = false;
@@ -233,6 +230,18 @@ namespace NightRacer.Game
             _lastCarPos = t.Position; _lastCarRot = t.Rotation; _hasLast = true;
             _last = raw;
             pose = raw;
+        }
+
+        // Blend path in the car's frame: the horizontal angle and distance around the car and the height are interpolated separately, so the camera sails around
+        // the car at the horizontal distance between its two ends (never through the body) instead of cutting along a straight line.
+        static Vector3 ArcAroundCar(Vector3 a, Vector3 b, float w)
+        {
+            float ra = Mathf.Sqrt(a.x * a.x + a.z * a.z), rb = Mathf.Sqrt(b.x * b.x + b.z * b.z);
+            float ta = Mathf.Atan2(a.x, a.z) * Mathf.Rad2Deg, tb = Mathf.Atan2(b.x, b.z) * Mathf.Rad2Deg;
+            float d = Mathf.DeltaAngle(ta, tb);
+            if (Mathf.Abs(d) > 175f) d = a.x >= 0f ? 180f : -180f;      // from behind to the front: pick a side
+            float th = (ta + d * w) * Mathf.Deg2Rad, rho = Mathf.Lerp(ra, rb, w);
+            return new Vector3(rho * Mathf.Sin(th), Mathf.Lerp(a.y, b.y, w), rho * Mathf.Cos(th));
         }
 
         static Quaternion LookAt(Vector3 pivot, Vector3 camPos, Quaternion fallback)
