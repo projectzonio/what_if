@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "id": "arcade-u2",
+  "name": "Arcade U2",
+  "version": "1.2.3",
+  "apiVersion": "1.0",
+  "entry": { "assembly": "bin/NightRacer.Physics.Plugins.ArcadeU2.dll", "type": "NightRacer.Physics.Plugins.ArcadeU2.ArcadeU2Plugin" },
+  "sha256": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+  "capabilities": ["PerWheelForces", "BodyForces", "Telemetry", "GearboxTelemetry"],
+  "config": "handling.default.json"
+}

@@ -1,0 +1,10 @@
+{
+  "schemaVersion": 1,
+  "id": "dummy",
+  "name": "Dummy test plugin",
+  "version": "1.0.0",
+  "apiVersion": "1.0",
+  "entry": { "assembly": "NightRacer.Physics.Plugins.Dummy.dll", "type": "NightRacer.Physics.Plugins.Dummy.DummyPlugin" },
+  "sha256": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+  "capabilities": []
+}
