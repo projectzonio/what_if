@@ -4,8 +4,6 @@ using System.Collections.Generic;
 using System.IO;
 using System.Threading;
 using NightRacer.Physics;
-using NightRacer.Physics.Plugins.Dummy;
-using NightRacer.Physics.Plugins.TestRig;
 using Unity.Profiling;
 using UnityEngine;
 using UPhysics = UnityEngine.Physics;
@@ -67,7 +65,8 @@ namespace NightRacer.Game
     {
         public GameObject carPrefab;
 
-        public static readonly string[] AllScenarios = { "flat-dummy", "flat-testrig", "bump", "ramp", "barrier", "empty-contact", "teleport-reset", "negative", "alloc", "catchup" };
+        public static readonly string[] AllScenarios = { "flat-dummy", "flat-testrig", "bump", "ramp", "barrier", "empty-contact", "teleport-reset", "negative", "alloc", "catchup", "plugin-settings" };
+        // Not in "all" (needs the RG-022 test plugins installed, see tools/game-unity/run-plugin-tests.ps1): "plugin-exceptions".
 
         sealed class Run
         {
@@ -187,6 +186,8 @@ namespace NightRacer.Game
                 case "negative": return Negative(rep);
                 case "alloc": return Alloc(rep);
                 case "catchup": return Catchup(rep);
+                case "plugin-settings": return PluginSettings(rep);
+                case "plugin-exceptions": return PluginExceptions(rep);
                 default:
                     Check(rep, "known scenario", false, name);
                     return null;
@@ -200,8 +201,7 @@ namespace NightRacer.Game
                 scenario = name, hz = hz, fixedDt = Time.fixedDeltaTime, maximumDeltaTime = Time.maximumDeltaTime, timeScale = Time.timeScale,
                 unityVersion = Application.unityVersion, platform = Application.platform.ToString(),
                 sdkAssembly = typeof(VehicleSpec).Assembly.GetName().ToString(),
-                plugins = typeof(DummyPlugin).Assembly.GetName().Name + " " + typeof(DummyPlugin).Assembly.GetName().Version + ", "
-                          + typeof(TestRigPlugin).Assembly.GetName().Name + " " + typeof(TestRigPlugin).Assembly.GetName().Version,
+                plugins = FixturePlugins.Describe(FixturePlugins.Dummy, FixturePlugins.TestRig),   // RG-022: loaded from Plugins/Physics, not compiled in
                 interpolation = RigidbodyInterpolation.Interpolate.ToString(),
             };
 #if ENABLE_MONO
@@ -277,7 +277,7 @@ namespace NightRacer.Game
             return t.localPosition.z + t.GetComponent<MeshCollider>().sharedMesh.bounds.max.z;
         }
 
-        float StaticY() { return -TestRigPlugin.StaticCompressionM(g); }   // body origin height when the wheels carry the car on flat ground
+        float StaticY() { return -FixturePlugins.TestRigStaticCompressionM(g); }   // body origin height when the wheels carry the car on flat ground
 
         Run Spawn(PhysReport rep, IPhysicsPlugin plugin, Vector3 pos, Quaternion rot, Vector3 velocity, bool zeroFrictionHull)
         {
@@ -401,8 +401,8 @@ namespace NightRacer.Game
                 if (!s.Contacts[i].InContact) continue;
                 double x = profile.Spec.Wheels[i].SuspensionRestLengthM - s.Contacts[i].SuspensionLengthM;
                 if (x > 0) e += 0.5 * k * x * x;
-                double b = TestRigPlugin.BumpStopStartM - s.Contacts[i].SuspensionLengthM;
-                if (b > 0) e += 0.5 * TestRigPlugin.BumpStopStiffnessFactor * k * b * b;
+                double b = FixturePlugins.TestRigBumpStopStartM - s.Contacts[i].SuspensionLengthM;
+                if (b > 0) e += 0.5 * FixturePlugins.TestRigBumpStopStiffnessFactor * k * b * b;
             }
             return e;
         }
@@ -414,7 +414,7 @@ namespace NightRacer.Game
         IEnumerator FlatDummy(PhysReport rep)
         {
             Ground(true);
-            var plugin = new DummyPlugin();
+            var plugin = FixturePlugins.Create(FixturePlugins.Dummy);
             float restY = HullRestY();
             Run r = Spawn(rep, plugin, new Vector3(0f, restY + 0.002f, 0f), Quaternion.identity, Vector3.zero, true);
             int nRest = Steps(2f), nDrive = Steps(5f), nCoast = Steps(5f), total = nRest + nDrive + nCoast, nSec = Steps(1f);
@@ -460,11 +460,11 @@ namespace NightRacer.Game
             yield return WaitDone(r);
             EndRun(r);
 
-            double a = (v1 - v0) / (nDrive * (double)dt), aExpected = DummyPlugin.DriveForceN / sp.MassKg;
+            double a = (v1 - v0) / (nDrive * (double)dt), aExpected = FixturePlugins.DummyDriveForceN / sp.MassKg;
             double dE = e1 - e0, rel = Math.Abs(dE) > 0 ? Math.Abs(work - dE) / Math.Abs(dE) : double.NaN;
             double vc0 = v1;
             double pitchMean = pitchN > 0 ? pitchSum / pitchN : 0, arm = pitchN > 0 ? armSum / pitchN : 0;
-            double pitchExpected = DummyPlugin.DriveForceN * arm;
+            double pitchExpected = FixturePlugins.DummyDriveForceN * arm;
             Metric(rep, "acceleration_measured", a, "m/s^2"); Metric(rep, "acceleration_expected", aExpected, "m/s^2");
             Metric(rep, "speed_after_throttle", v1, "m/s"); Metric(rep, "speed_end_of_coast", vc1, "m/s");
             Metric(rep, "work_of_applied_forces", work, "J"); Metric(rep, "energy_change", dE, "J"); Metric(rep, "work_vs_energy_relative_error", rel);
@@ -487,10 +487,10 @@ namespace NightRacer.Game
         IEnumerator FlatTestRig(PhysReport rep)
         {
             Ground(false);
-            var plugin = new TestRigPlugin();
+            var plugin = FixturePlugins.Create(FixturePlugins.TestRig);
             float eqY = StaticY();
             Run r = Spawn(rep, plugin, new Vector3(0f, eqY + 0.10f, 0f), Quaternion.identity, Vector3.zero, false);
-            float k = plugin.SpringStiffnessNPerM;
+            float k = FixturePlugins.InstanceFloat(plugin, "SpringStiffnessNPerM");
             int nSettle = Steps(5f), nDrive = Steps(4f), nBrakeMax = Steps(8f), nHold = Steps(1f);
             var ys = new List<float>(nSettle + 8);
             var energies = new List<double>(nSettle + 8);
@@ -593,7 +593,7 @@ namespace NightRacer.Game
             scenery.Add(cyl);
             UPhysics.SyncTransforms();
 
-            var plugin = new TestRigPlugin();
+            var plugin = FixturePlugins.Create(FixturePlugins.TestRig);
             float eqY = StaticY(), speed = 8f;
             Run r = Spawn(rep, plugin, new Vector3(0f, eqY, -12f), Quaternion.identity, new Vector3(0f, 0f, speed), false);
             int total = Steps(3.5f);
@@ -612,7 +612,7 @@ namespace NightRacer.Game
 
             float comStart = eqY + profile.Spec.CenterOfMassBody.Y;
             float excursion = Mathf.Max(comMax - comStart, comStart - comMin);
-            float staticLen = profile.Spec.Wheels[0].SuspensionRestLengthM - TestRigPlugin.StaticCompressionM(g);
+            float staticLen = profile.Spec.Wheels[0].SuspensionRestLengthM - FixturePlugins.TestRigStaticCompressionM(g);
             Metric(rep, "bump_height", bumpHeight, "m"); Metric(rep, "speed_start", speed, "m/s"); Metric(rep, "speed_end", lastSpeed, "m/s");
             Metric(rep, "suspension_length_min", minLen, "m"); Metric(rep, "suspension_length_max", maxLen, "m"); Metric(rep, "suspension_length_static", staticLen, "m");
             Metric(rep, "com_height_excursion_near_bump", excursion, "m"); Metric(rep, "wheel_force_max", maxF, "N");
@@ -638,7 +638,7 @@ namespace NightRacer.Game
             Box("Ramp", topMid - n * (thick * 0.5f), new Vector3(8f, thick, slope), rot, null);
             UPhysics.SyncTransforms();
 
-            var plugin = new TestRigPlugin();
+            var plugin = FixturePlugins.Create(FixturePlugins.TestRig);
             float eqY = StaticY();
             Run r = Spawn(rep, plugin, new Vector3(0f, eqY, -20f), Quaternion.identity, new Vector3(0f, 0f, speed), false);
             int total = Steps(5f);
@@ -709,7 +709,7 @@ namespace NightRacer.Game
                 UPhysics.SyncTransforms();
                 float frontFace = barrierZ - barrierThick * 0.5f;
                 float y = dummy ? HullRestY() + 0.002f : StaticY();
-                IPhysicsPlugin plugin = dummy ? (IPhysicsPlugin)new DummyPlugin() : new TestRigPlugin();
+                IPhysicsPlugin plugin = FixturePlugins.Create(dummy ? FixturePlugins.Dummy : FixturePlugins.TestRig);
                 Run r = Spawn(rep, plugin, new Vector3(0f, y, 0f), Quaternion.identity, new Vector3(0f, 0f, 10f), dummy);
                 float hullFront = HullFrontZ();
                 float impactSpeed = 0f, hullFrontMax = float.MinValue, zMin = 0f;
@@ -752,7 +752,7 @@ namespace NightRacer.Game
             Ground(true);
             float h = 4f;
             // A: the default policy (zero the force of a wheel without contact)
-            var plugin = new DummyPlugin();
+            var plugin = FixturePlugins.Create(FixturePlugins.Dummy);
             Run r = Spawn(rep, plugin, new Vector3(0f, h, 0f), Quaternion.identity, Vector3.zero, true);
             r.ad.Input = new DriverInput { Throttle = 1f };
             int nA = Steps(0.6f);
@@ -778,14 +778,14 @@ namespace NightRacer.Game
 
             // B: policy off, trusting the plugin: the Dummy pushes the car forward in the air
             Ground(true);
-            Run r2 = Spawn(rep, new DummyPlugin(), new Vector3(0f, h, 0f), Quaternion.identity, Vector3.zero, true);
+            Run r2 = Spawn(rep, FixturePlugins.Create(FixturePlugins.Dummy), new Vector3(0f, h, 0f), Quaternion.identity, Vector3.zero, true);
             r2.ad.ZeroForcesWithoutContact = false;
             r2.ad.Input = new DriverInput { Throttle = 1f };
             float vzB = 0;
             r2.logic = s => { if (s.Step >= nA) { vzB = s.LinearVelocityWorld.z; r2.done = true; } };
             yield return WaitDone(r2);
             EndRun(r2, "policy trust");
-            Metric(rep, "policy_trust_forward_speed", vzB, "m/s"); Metric(rep, "policy_trust_expected_if_force_applied", nA * dt * DummyPlugin.DriveForceN / profile.Spec.MassKg, "m/s");
+            Metric(rep, "policy_trust_forward_speed", vzB, "m/s"); Metric(rep, "policy_trust_expected_if_force_applied", nA * dt * FixturePlugins.DummyDriveForceN / profile.Spec.MassKg, "m/s");
             Check(rep, "documentation of the alternative: trusting the plugin would accelerate the car in the air (Dummy drive force)", vzB > 0.3f, F(vzB) + " m/s after " + F(nA * dt) + " s");
             Check(rep, "all values finite", rep.allFinite, "");
         }
@@ -795,7 +795,7 @@ namespace NightRacer.Game
         IEnumerator TeleportReset(PhysReport rep)
         {
             Ground(false);
-            var wrap = new WrappedTestPlugin(new TestRigPlugin());
+            var wrap = new WrappedTestPlugin(FixturePlugins.Create(FixturePlugins.TestRig));
             float eqY = StaticY();
             Run r = Spawn(rep, wrap, new Vector3(0f, eqY, 0f), Quaternion.identity, new Vector3(0f, 0f, 9f), false);
             int nDrive = Steps(1.5f), nObs = 5, nGap = Steps(1.0f);
@@ -886,7 +886,7 @@ namespace NightRacer.Game
         IEnumerator FaultRun(PhysReport rep, string label, WrappedTestPlugin.FaultMode mode, int fromCall, int calls, float seconds, Action<Run> after = null, Action<Run> during = null)
         {
             Ground(false);
-            var wrap = new WrappedTestPlugin(new TestRigPlugin()) { Mode = mode, FaultFromCall = fromCall, FaultCalls = calls };
+            var wrap = new WrappedTestPlugin(FixturePlugins.Create(FixturePlugins.TestRig)) { Mode = mode, FaultFromCall = fromCall, FaultCalls = calls };
             Run r = Spawn(rep, wrap, new Vector3(0f, StaticY(), 0f), Quaternion.identity, Vector3.zero, false);
             int total = Steps(seconds);
             float yMin = float.MaxValue, yMax = float.MinValue;
@@ -910,7 +910,7 @@ namespace NightRacer.Game
 
             // A: short glitches (< N consecutive): rejected and counted, no reset, no fault, the car survives
             Ground(false);
-            var wrapA = new WrappedTestPlugin(new TestRigPlugin());
+            var wrapA = new WrappedTestPlugin(FixturePlugins.Create(FixturePlugins.TestRig));
             Run a = Spawn(rep, wrapA, new Vector3(0f, eqY, 0f), Quaternion.identity, Vector3.zero, false);
             int nA = Steps(4f);
             float yMinA = float.MaxValue, yMaxA = float.MinValue;
@@ -935,7 +935,7 @@ namespace NightRacer.Game
 
             // B: N + 2 consecutive rejections -> exactly one plugin reset, no fault, recovery
             Ground(false);
-            var wrapB = new WrappedTestPlugin(new TestRigPlugin());
+            var wrapB = new WrappedTestPlugin(FixturePlugins.Create(FixturePlugins.TestRig));
             Run b = Spawn(rep, wrapB, new Vector3(0f, eqY, 0f), Quaternion.identity, Vector3.zero, false);
             int nB = Steps(4f);
             b.logic = s =>
@@ -953,7 +953,7 @@ namespace NightRacer.Game
 
             // C: permanent invalid output -> reset, reset, then fault latch; the plugin is no longer called; teleport reset clears it
             Ground(false);
-            var wrapC = new WrappedTestPlugin(new TestRigPlugin());
+            var wrapC = new WrappedTestPlugin(FixturePlugins.Create(FixturePlugins.TestRig));
             Run c = Spawn(rep, wrapC, new Vector3(0f, eqY, 0f), Quaternion.identity, Vector3.zero, false);
             int fromCall = 50, nFault = Steps(3f), nRecover = Steps(3f);
             long tpStep = -1; float yAtFaultEnd = 0f; bool facesGround = true; int callsAtFault = -1;
@@ -1003,10 +1003,14 @@ namespace NightRacer.Game
             ProfilerRecorder frameGc = ProfilerRecorder.StartNew(ProfilerCategory.Memory, "GC Allocated In Frame");
             Metric(rep, "profiler_recorder_gc_allocated_in_frame_valid", frameGc.Valid ? 1 : 0);
 
-            foreach (string pluginName in new[] { "testrig", "dummy" })
+            // RG-022: every plugin here is loaded from Plugins/Physics; the drive plugins are measured too when they are installed
+            var allocPlugins = new List<string> { "testrig", "dummy" };
+            foreach (string extra in new[] { "arcade-u2", "sim-lite" }) if (PhysicsPluginSource.Catalog.Find(extra) != null) allocPlugins.Add(extra);
+            Metric(rep, "alloc_plugins_measured", allocPlugins.Count);
+            foreach (string pluginName in allocPlugins)
             {
                 Ground(pluginName == "dummy");
-                IPhysicsPlugin plugin = PhysicsPluginSource.Create(pluginName);
+                IPhysicsPlugin plugin = FixturePlugins.Create(pluginName);
                 float y = pluginName == "dummy" ? HullRestY() + 0.002f : StaticY();
                 Run r = Spawn(rep, plugin, new Vector3(0f, y, 0f), Quaternion.identity, Vector3.zero, pluginName == "dummy");
                 r.ad.MeasureAllocations = true;
@@ -1037,13 +1041,85 @@ namespace NightRacer.Game
             UnityEngine.Scripting.GarbageCollector.GCMode = UnityEngine.Scripting.GarbageCollector.Mode.Enabled;
         }
 
+        // ------------------------------------------------------------------ RG-022: physics settings (pure) and plugin exceptions
+
+        IEnumerator PluginSettings(PhysReport rep)
+        {
+            string shipped = null;
+            try { shipped = File.ReadAllText(PhysicsSettingsLoader.DefaultsPath); } catch (Exception e) { Check(rep, "shipped physics.default.json readable", false, e.Message); }
+            PhysicsSettingsResult d = PhysicsSettingsLoader.Parse(shipped, null);
+            Check(rep, "shipped defaults file is accepted and equals the built-in defaults", d.DefaultsFileUsed && JsonUtility.ToJson(d.Settings) == JsonUtility.ToJson(PhysicsSettings.BuiltIn()), JsonUtility.ToJson(d.Settings));
+            Check(rep, "shipped default plugin is arcade-u2 (RG-025 user decision)", d.Settings.plugin == "arcade-u2" && d.DefaultPlugin == "arcade-u2", d.Settings.plugin);
+            PhysicsSettingsResult u = PhysicsSettingsLoader.Parse(shipped, "{ \"version\": 1, \"plugin\": \"sim-lite\" }");
+            Check(rep, "a user file selects another plugin; the fallback default stays the shipped one", u.UserFileUsed && u.Settings.plugin == "sim-lite" && u.DefaultPlugin == "arcade-u2" && u.Source == "defaults-file+user", u.Source + " " + u.Settings.plugin);
+            PhysicsSettingsResult bad = PhysicsSettingsLoader.Parse(shipped, "{ \"version\": 1, \"plugin\": \"Sim Lite\" }");
+            Check(rep, "an invalid plugin id rejects the user layer as a whole", !bad.UserFileUsed && bad.Settings.plugin == "arcade-u2" && bad.Messages.Count == 1, string.Join("; ", bad.Messages));
+            PhysicsSettingsResult junk = PhysicsSettingsLoader.Parse(shipped, "{ not json");
+            Check(rep, "broken JSON in the user file is ignored with a message", !junk.UserFileUsed && junk.Settings.plugin == "arcade-u2" && junk.Messages.Count == 1, string.Join("; ", junk.Messages));
+            PhysicsSettingsResult ver = PhysicsSettingsLoader.Parse(shipped, "{ \"version\": 2, \"plugin\": \"sim-lite\" }");
+            Check(rep, "a wrong version rejects the user layer", !ver.UserFileUsed && ver.Settings.plugin == "arcade-u2", string.Join("; ", ver.Messages));
+            PhysicsSettingsResult h = PhysicsSettingsLoader.Parse(shipped, "{ \"version\": 1, \"plugin\": \"sim-lite\", \"handling\": [ { \"plugin\": \"sim-lite\", \"file\": \"my-sim.json\" } ] }");
+            string hf = h.Settings.HandlingFileFor("sim-lite", PhysicsSettingsLoader.UserDir);
+            Check(rep, "a handling override resolves relative to UserData", h.UserFileUsed && hf != null && hf.Replace('\\', '/').EndsWith("/UserData/my-sim.json") && h.Settings.HandlingFileFor("arcade-u2", PhysicsSettingsLoader.UserDir) == null, hf ?? "null");
+            PhysicsSettingsResult dup = PhysicsSettingsLoader.Parse(shipped, "{ \"version\": 1, \"handling\": [ { \"plugin\": \"a-b\", \"file\": \"x.json\" }, { \"plugin\": \"a-b\", \"file\": \"y.json\" } ] }");
+            Check(rep, "a duplicate handling entry rejects the user layer", !dup.UserFileUsed, string.Join("; ", dup.Messages));
+            PhysicsSettingsResult none = PhysicsSettingsLoader.Parse(null, null);
+            Check(rep, "no defaults file -> built-in arcade-u2 with a message", none.Source == "built-in" && none.Settings.plugin == "arcade-u2" && none.Messages.Count == 1, none.Source + " " + none.Settings.plugin);
+            Check(rep, "the plugins root is <player folder>/Plugins/Physics unless --plugin-root", PhysicsPluginSource.Root.Replace('\\', '/').EndsWith("/Plugins/Physics") || Environment.CommandLine.Contains(PhysicsPluginSource.RootArgument), PhysicsPluginSource.Root);
+            Metric(rep, "plugins_offered", PhysicsPluginSource.Catalog.Offered.Count);
+            Metric(rep, "plugin_failures", PhysicsPluginSource.Catalog.Failures.Count);
+            yield break;
+        }
+
+        // Needs the RG-022 test plugins (fault-step, fault-init) next to the player. The process must survive both and keep stepping.
+        IEnumerator PluginExceptions(PhysReport rep)
+        {
+            Ground(false);
+            float y = HullRestY() + 0.002f;
+            IPhysicsPlugin plugin = FixturePlugins.Create("fault-step");
+            Run r = Spawn(rep, plugin, new Vector3(0f, y, 0f), Quaternion.identity, Vector3.zero, false);
+            int n = r.ad.ConsecutiveRejectionsPerReset, total = Steps(2f), teleportAt = Steps(1f);
+            long exBeforeTeleport = -1;
+            bool faultedBeforeTeleport = false;
+            r.logic = s =>
+            {
+                r.ad.Input = new DriverInput { Throttle = 1f };
+                if (s.Step == teleportAt) { exBeforeTeleport = r.ad.Stats.StepExceptions; faultedBeforeTeleport = r.ad.Faulted; r.ad.RequestTeleport(new Vector3(0f, y, 0f), Quaternion.identity, Vector3.zero, Vector3.zero); }
+                if (s.Step >= total) r.done = true;
+            };
+            yield return WaitDone(r);
+            AdapterStats st = r.ad.Stats;
+            int perLatch = n * (VehiclePhysicsAdapter.MaxAutoResets + 1);
+            Metric(rep, "step_exceptions", st.StepExceptions); Metric(rep, "auto_resets", st.AutoResets); Metric(rep, "faulted_steps", st.FaultedSteps); Metric(rep, "fixed_steps", st.FixedSteps);
+            Check(rep, "fault-step: every throwing Step was caught and counted as a rejected step until the fault latch", exBeforeTeleport == perLatch && faultedBeforeTeleport, exBeforeTeleport + " exceptions before the teleport, expected " + perLatch + ", faulted " + faultedBeforeTeleport);
+            Check(rep, "fault-step: auto-resets happened between (existing reset policy)", st.AutoResets >= VehiclePhysicsAdapter.MaxAutoResets, st.AutoResets + " auto-resets");
+            Check(rep, "fault-step: the teleport cleared the latch and the plugin was called again", st.StepExceptions == 2 * perLatch && st.Teleports == 1, st.StepExceptions + " exceptions in total, " + st.Teleports + " teleports");
+            Check(rep, "fault-step: the game kept stepping (no crash, finite state)", st.FixedSteps >= total && rep.allFinite, st.FixedSteps + " steps");
+            Check(rep, "fault-step: last exception recorded", st.LastPluginException.Contains("InvalidOperationException"), st.LastPluginException);
+            EndRun(r, "fault-step");
+            Cleanup(); yield return null; runs.Clear();
+
+            // Initialize throws: Configure passes the exception to the caller and leaves the adapter idle (the drive mode then withdraws the plugin and falls back).
+            Ground(false);
+            GameObject car = Instantiate(carPrefab, new Vector3(0f, y, 0f), Quaternion.identity);
+            car.transform.Find(profile.Dto.model.colliderNode).GetComponent<MeshCollider>().convex = true;
+            var ad = car.AddComponent<VehiclePhysicsAdapter>();
+            string thrown = "";
+            try { ad.Configure(profile.Spec, FixturePlugins.Create("fault-init")); }
+            catch (Exception e) { thrown = e.GetType().Name + ": " + e.Message; }
+            for (int i = 0; i < 10; i++) yield return null;
+            Check(rep, "fault-init: Configure reports the Initialize exception to the caller", thrown.Contains("Initialize fails on purpose"), thrown);
+            Check(rep, "fault-init: the adapter stays idle (no step, no plugin call)", ad.Stats.FixedSteps == 0, ad.Stats.FixedSteps + " steps");
+            Destroy(car);
+        }
+
         // ------------------------------------------------------------------ 8. catch-up policy (real time, a deliberate main-thread stall)
 
         IEnumerator Catchup(PhysReport rep)
         {
             Time.captureDeltaTime = 0f;   // real time: the stall below must reach the fixed-step catch-up logic
             Ground(false);
-            var plugin = new TestRigPlugin();
+            var plugin = FixturePlugins.Create(FixturePlugins.TestRig);
             float eqY = StaticY();
             Run r = Spawn(rep, plugin, new Vector3(0f, eqY, 0f), Quaternion.identity, Vector3.zero, false);
             int total = Steps(3f);

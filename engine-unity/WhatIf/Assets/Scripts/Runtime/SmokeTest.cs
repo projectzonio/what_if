@@ -3,7 +3,6 @@ using System.Collections;
 using System.Collections.Generic;
 using System.IO;
 using NightRacer.Physics;
-using NightRacer.Physics.Plugins.TestRig;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
@@ -86,8 +85,8 @@ namespace NightRacer.Game
             if (!load.Ok) { report.error = load.Error; return false; }
             profile = load.Profile;
             pluginName = PhysicsPluginSource.NameFromCommandLine();
-            IPhysicsPlugin plugin = PhysicsPluginSource.Create(pluginName);
-            if (plugin == null) { report.error = "unknown plugin '" + pluginName + "'"; Debug.LogError("[NightRacer] " + report.error); return false; }
+            IPhysicsPlugin plugin = PhysicsPluginSource.Create(pluginName);   // RG-022: loaded from Plugins/Physics next to the player
+            if (plugin == null) { report.error = "physics plugin '" + pluginName + "' is not available: " + PhysicsPluginSource.WhyNotOffered(pluginName); Debug.LogError("[NightRacer] " + report.error); return false; }
             Transform colT = carPrefab.transform.Find(profile.Dto.model.colliderNode);
             float hullRestY = -(colT.localPosition.y + colT.GetComponent<MeshCollider>().sharedMesh.bounds.min.y);   // origin height when the hull belly rests on the plane
             // the wheels carry the car: start 2 cm below the design height (a gentle bounce); the dummy has no suspension and starts on its hull
@@ -208,7 +207,7 @@ namespace NightRacer.Game
             report.adapterRejected = (int)adapter.Stats.RejectedSteps;
             report.hullClearanceM = report.colliderWorldMin.y;   // lowest point of the hull collider above the plane (y = 0)
             // testrig: the wheels carry the car at the static spring compression g / (2 pi f)^2 below the design height; dummy: the hull belly rests on the plane
-            report.expectedSettledY = pluginName == "testrig" ? -TestRigPlugin.StaticCompressionM(-Physics_Gravity()) : -report.colliderLocalMin.y;
+            report.expectedSettledY = pluginName == "testrig" ? -FixturePlugins.TestRigStaticCompressionM(-Physics_Gravity()) : -report.colliderLocalMin.y;
 
             Check("simulated about 5 s at 50 Hz", report.simulatedSeconds >= seconds - 0.05f && Mathf.Abs(Time.fixedDeltaTime - 0.02f) < 1e-6f, report.simulatedSeconds + " s, dt " + Time.fixedDeltaTime);
             Check("all position/velocity values finite", finite, "");

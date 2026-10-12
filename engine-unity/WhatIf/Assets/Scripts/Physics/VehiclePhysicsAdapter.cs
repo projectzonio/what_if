@@ -24,6 +24,10 @@ namespace NightRacer.Game
         /// <summary>Managed bytes allocated by the adapter + plugin inside FixedUpdate (GC.GetTotalMemory delta with the GC disabled, only when MeasureAllocations is on), summed over all steps.</summary>
         public long AllocatedBytesInStep;
         public long LastStepAllocatedBytes;
+        /// <summary>RG-022: managed exceptions thrown by the plugin's Step (each also counts as a rejected step) and by Reset (auto-reset / teleport).</summary>
+        public long StepExceptions, ResetExceptions;
+        /// <summary>Type and message of the last plugin exception, or "" (set on the fault path only).</summary>
+        public string LastPluginException = "";
     }
 
     /// <summary>Per-step snapshot handed to <see cref="VehiclePhysicsAdapter.StepObserver"/>. One instance is reused: read it synchronously.</summary>
@@ -66,6 +70,9 @@ namespace NightRacer.Game
     ///   7. no-contact policy: the force of a wheel that is not in contact is set to zero (its point is undefined)
     ///   8. apply: wheel forces with AddForceAtPosition at the contact point, body force at the centre of mass, body torque
     /// A rejected step applies no plugin forces (gravity and collisions still happen), logs the status and counts it.
+    /// A managed exception from Step counts as a rejected step (Stats.StepExceptions); one from Reset is counted and logged (RG-022). Initialize and the
+    /// first Reset run in <see cref="Configure"/>, whose exceptions go to the caller (the drive then falls back to another plugin). This try/catch is
+    /// error reporting, not isolation: a native crash, an endless loop or malicious code inside a plugin is not contained.
     ///
     /// Repeated rejection: after <see cref="ConsecutiveRejectionsPerReset"/> (= ceil(0.1 s / dt)) consecutive rejected steps the plugin is
     /// Reset with the current state; after <see cref="MaxAutoResets"/> such resets without a good step in between the adapter latches
@@ -128,6 +135,7 @@ namespace NightRacer.Game
         Quaternion _tpRot;
         bool _loggedFault;
         readonly int[] _logCounts = new int[32];
+        string _pluginName = "";
 
         public static int CarLayer => LayerMask.NameToLayer(CarLayerName);
 
@@ -137,10 +145,12 @@ namespace NightRacer.Game
         /// <summary>
         /// Applies the VehicleSpec to the Rigidbody (mass, centre of mass, inertia, damping, sleeping, interpolation), puts the body on the Car layer
         /// and initialises the plugin. Call after the hull collider exists (assigning COM/inertia overrides the automatic collider values).
-        /// Throws ArgumentException when the plugin rejects the spec.
+        /// Throws whatever Initialize / Reset throw (ArgumentException when the plugin rejects the spec). Initialize runs inside the handling carrier
+        /// (<see cref="PhysicsPluginSource.BeginInitialize"/>): the plugin's handling file is visible to it only during that call.
         /// </summary>
         public void Configure(VehicleSpec spec, IPhysicsPlugin plugin)
         {
+            _ready = false;   // a failed Configure (Initialize/Reset threw) leaves the adapter idle, never half-configured
             _rb = GetComponent<Rigidbody>();
             _spec = spec;
             _plugin = plugin;
@@ -181,7 +191,9 @@ namespace NightRacer.Game
             }
             _info.Contacts = _contacts; _info.WheelForces = _wheelForces; _info.WorldPoints = _worldPoints; _info.WorldForces = _worldForces;
 
-            plugin.Initialize(_config, spec);
+            try { _pluginName = plugin.Info.Name; }
+            catch (Exception) { _pluginName = plugin.GetType().FullName; }
+            using (PhysicsPluginSource.BeginInitialize(plugin)) plugin.Initialize(_config, spec);
             SampleState();
             plugin.Reset(in _state);
             _simTimeS = 0.0;
@@ -221,7 +233,7 @@ namespace NightRacer.Game
             SampleState();
             _simTimeS = 0.0;
             _state.TimeS = 0.0;
-            _plugin.Reset(in _state);
+            SafeReset();
             Stats.Teleports++;
         }
 
@@ -291,11 +303,39 @@ namespace NightRacer.Game
             _logCounts[k]++;
             if (_logCounts[k] == 1 || _logCounts[k] % 100 == 0)   // log the first occurrence of each code and then every 100th (not allocation free: fault path only)
                 Debug.LogWarning("[NightRacer] physics step rejected: " + status + " (" + _logCounts[k] + " so far, step " + Stats.FixedSteps + ")");
+            AfterRejection();
+        }
+
+        // A managed exception from Step: a rejected step without a PhysicsStatus code (SDK v1 has none for it; no SDK change in RG-022).
+        void CountStepException(Exception e)
+        {
+            Stats.RejectedSteps++;
+            Stats.StepExceptions++;
+            Stats.LastPluginException = e.GetType().Name + ": " + e.Message;
+            if (Stats.StepExceptions == 1 || Stats.StepExceptions % 100 == 0)
+                Debug.LogError("[NightRacer] plugin '" + _pluginName + "' Step threw " + Stats.LastPluginException + " (" + Stats.StepExceptions + " so far, step " + Stats.FixedSteps + "); counted as a rejected step");
+            AfterRejection();
+        }
+
+        void SafeReset()
+        {
+            try { _plugin.Reset(in _state); }
+            catch (Exception e)
+            {
+                Stats.ResetExceptions++;
+                Stats.LastPluginException = e.GetType().Name + ": " + e.Message;
+                if (Stats.ResetExceptions == 1 || Stats.ResetExceptions % 100 == 0)
+                    Debug.LogError("[NightRacer] plugin '" + _pluginName + "' Reset threw " + Stats.LastPluginException + " (" + Stats.ResetExceptions + " so far)");
+            }
+        }
+
+        void AfterRejection()
+        {
             _consecutive++;
             int n = ConsecutiveRejectionsPerReset;
             if (_consecutive >= n * (MaxAutoResets + 1))
             {
-                if (!Stats.Faulted) Debug.LogError("[NightRacer] plugin '" + _plugin.Info.Name + "' faulted after " + _consecutive + " consecutive rejected steps; plugin forces are off until a teleport reset");
+                if (!Stats.Faulted) Debug.LogError("[NightRacer] plugin '" + _pluginName + "' faulted after " + _consecutive + " consecutive rejected steps; plugin forces are off until a teleport reset");
                 Stats.Faulted = true;
             }
             else if (_consecutive % n == 0)
@@ -303,7 +343,7 @@ namespace NightRacer.Game
                 Stats.AutoResets++;
                 _resetsSinceGood++;
                 if (_state.PositionWorld.IsFinite && _state.Orientation.IsFinite && _state.LinearVelocityBody.IsFinite && _state.AngularVelocityBody.IsFinite)
-                    _plugin.Reset(in _state);
+                    SafeReset();
             }
         }
 
@@ -335,14 +375,19 @@ namespace NightRacer.Game
             {
                 _forces = default;
                 _telemetry = default;
-                _plugin.Step(dt, in input, in _state, _contacts, ref _forces, _wheelForces, ref _telemetry);
-                status = PhysicsValidation.ValidateOutput(in _forces, _wheelForces, _config.MaxForceN, _config.MaxTorqueNm);
-                if (PhysicsValidation.IsRejected(status)) CountRejected(status);
-                else
+                bool threw = false;
+                try { _plugin.Step(dt, in input, in _state, _contacts, ref _forces, _wheelForces, ref _telemetry); }
+                catch (Exception e) { threw = true; CountStepException(e); }   // no cost on the normal path (no allocation)
+                if (!threw)
                 {
-                    apply = true;
-                    _consecutive = 0;
-                    _resetsSinceGood = 0;
+                    status = PhysicsValidation.ValidateOutput(in _forces, _wheelForces, _config.MaxForceN, _config.MaxTorqueNm);
+                    if (PhysicsValidation.IsRejected(status)) CountRejected(status);
+                    else
+                    {
+                        apply = true;
+                        _consecutive = 0;
+                        _resetsSinceGood = 0;
+                    }
                 }
             }
 

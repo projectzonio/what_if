@@ -1,12 +1,15 @@
 # Copies everything the game assembly needs before Unity can compile it (all git-ignored; copied from the tools/game-unity sync scripts, not edited there):
 #  - NightRacer.Physics.Sdk.dll and NightRacer.Kn5.dll (Assets/Scripts/Kn5 compiles in the same assembly, RG-041)
-#  - the first-party test plugins Dummy and TestRig (temporary seam of RG-023)
+#  - the RG-022 plugin host (NightRacer.Physics.PluginManifest.dll, NightRacer.Physics.PluginHost.dll); physics plugins are NOT compiled in any more,
+#    build-player.ps1 installs them next to the player (tools/game-unity/package-plugins.ps1)
 #  - the placeholder car (glb + data), after the car validator
 # Only .meta files with fixed GUIDs of these DLLs are committed; the .dll files are forbidden by the hygiene rules.
 . "$PSScriptRoot/env.ps1"
 $dst = Join-Path $script:Project 'Assets/Plugins'
 New-Item -ItemType Directory -Force $dst | Out-Null
-foreach ($item in @(@('NightRacer.Physics.Sdk', 'sdk'), @('NightRacer.Kn5', 'kn5'), @('NightRacer.Physics.Plugins.Dummy', 'plugins/NightRacer.Physics.Plugins.Dummy'), @('NightRacer.Physics.Plugins.TestRig', 'plugins/NightRacer.Physics.Plugins.TestRig'))) {
+# RG-022: remove stale compile-time plugin copies of older builds (git-ignored), so two identities of one plugin assembly never coexist in a player
+Get-ChildItem $dst -Filter 'NightRacer.Physics.Plugins.*' -ErrorAction SilentlyContinue | ForEach-Object { Remove-Item $_.FullName -Force; "removed stale $($_.Name)" }
+foreach ($item in @(@('NightRacer.Physics.Sdk', 'sdk'), @('NightRacer.Kn5', 'kn5'), @('NightRacer.Physics.PluginManifest', 'sdk'), @('NightRacer.Physics.PluginHost', 'sdk'))) {
     $name = $item[0]; $out = Join-Path $script:Art $item[1]
     & dotnet build (Join-Path $script:Root "src/$name/$name.csproj") -c Release -o $out --nologo -v q
     if ($LASTEXITCODE -ne 0) { throw "dotnet build failed for $name ($LASTEXITCODE)" }
