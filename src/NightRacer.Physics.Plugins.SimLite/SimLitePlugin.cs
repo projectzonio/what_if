@@ -54,7 +54,20 @@ namespace NightRacer.Physics.Plugins.SimLite
         /// <summary>The parameters in use (valid after Initialize). Treat as read-only.</summary>
         public SimLiteParams Parameters => _p;
 
-        public void Initialize(PhysicsConfig config, VehicleSpec spec) => Initialize(config, spec, new SimLiteParams());
+        /// <summary>Where the active handling came from: a file path, <see cref="SimLiteHandling.DefaultsSource"/> or "explicit parameters" (valid after Initialize).</summary>
+        public string HandlingSource { get; private set; } = SimLiteHandling.DefaultsSource;
+
+        /// <summary>Why an override file was rejected (empty when none was given or it was accepted). The host cannot see this yet (SDK proposal for RG-028).</summary>
+        public string HandlingError { get; private set; } = "";
+
+        /// <summary>The host's call: handling from the interim carrier (<see cref="SimLiteHandling.Load"/>), compiled defaults without it.</summary>
+        public void Initialize(PhysicsConfig config, VehicleSpec spec)
+        {
+            SimLiteParams p = SimLiteHandling.Load(out string source, out string error);
+            Initialize(config, spec, p);
+            HandlingSource = source;
+            HandlingError = error;
+        }
 
         /// <summary>Initialize with explicit parameters (tests, tools, variants).</summary>
         public void Initialize(PhysicsConfig config, VehicleSpec spec, SimLiteParams parameters)
@@ -65,6 +78,8 @@ namespace NightRacer.Physics.Plugins.SimLite
             if (!spec.Validate(out string reason)) throw new ArgumentException(reason, nameof(spec));
             if (!parameters.Validate(out reason)) throw new ArgumentException(reason, nameof(parameters));
             _p = parameters.Clone();
+            HandlingSource = "explicit parameters";
+            HandlingError = "";
             Setup(config, spec);
         }
 

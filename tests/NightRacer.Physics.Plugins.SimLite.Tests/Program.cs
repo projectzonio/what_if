@@ -5,6 +5,13 @@ using NightRacer.Physics.Plugins.SimLite;
 // Dependency-free tests of the sim-lite plugin (RG-026): exit code 0 = all passed, 1 = a check failed.
 // The first sections mirror the arcade-u2 tests (identity, gearbox, determinism, allocation, same DLL with different data, shipped limits); the last ones are
 // specific to a plugin that integrates wheel spin (assists, lock-up, agreement between 50 and 100 Hz, low sample rates).
+// `--write-defaults <path>` writes the canonical handling.default.json from the compiled defaults and exits.
+if (args.Length == 2 && args[0] == "--write-defaults")
+{
+    File.WriteAllText(args[1], SimLiteHandling.ToJson(new SimLiteParams()));
+    return 0;
+}
+
 var failures = 0;
 
 void Check(string name, bool ok, string detail = "")
@@ -19,6 +26,7 @@ void Check(string name, bool ok, string detail = "")
 string repoRoot = FindRepoRoot();
 string vehiclePath = Path.Combine(repoRoot, "benchmarks", "physics-harness", "vehicles", "reference-car.json");
 string limitsPath = Path.Combine(repoRoot, "benchmarks", "physics-harness", "limits.json");
+string handlingDefaultPath = Path.Combine(repoRoot, "src", "NightRacer.Physics.Plugins.SimLite", "handling.default.json");
 VehicleSpec spec = Inputs.LoadVehicle(vehiclePath);
 string dllPath = typeof(SimLitePlugin).Assembly.Location;
 string tmp = Path.Combine(AppContext.BaseDirectory, "simlite-test-out");
@@ -133,6 +141,77 @@ float SumZ(WheelForce[] wf) => wf.Sum(f => f.ForceBody.Z);
     plugin.Initialize(Config(), spec, held);
     held.PeakTorqueNm = 10f;
     Check("the plugin keeps its own copy of the parameters", plugin.Parameters.PeakTorqueNm == 230f);
+}
+
+// --- 2b. handling JSON (plugin-owned data, interim env carrier, same convention as arcade-u2) ---------------------------------------------
+{
+    Check("every SimLiteParams field has a place in the handling JSON", SimLiteHandling.UnmappedFields().Count == 0, string.Join(",", SimLiteHandling.UnmappedFields()));
+    string defaultsText = SimLiteHandling.ToJson(new SimLiteParams());
+    string text = File.ReadAllText(handlingDefaultPath);
+    bool parsed = SimLiteHandling.TryParse(text, out SimLiteParams? fromFile, out string err);
+    Check("handling.default.json parses", parsed, err);
+    Check("handling.default.json equals the compiled defaults value by value", parsed && SimLiteHandling.ToJson(fromFile!) == defaultsText);
+    Check("handling.default.json is the canonical text of the compiled defaults (regenerate with --write-defaults)", text.Replace("\r\n", "\n") == defaultsText);
+    bool ok = SimLiteHandling.TryParse("{ \"schemaVersion\": 1, \"engine\": { \"peakTorqueNm\": 300 } }", out SimLiteParams? partial, out err);
+    Check("a partial file keeps all other defaults", ok && partial!.PeakTorqueNm == 300f && partial.Mu0 == new SimLiteParams().Mu0 && partial.GearRatios.Length == 5, err);
+    (string Json, string Expect)[] badFiles =
+    {
+        ("{ \"schemaVersion\": 2 }", "schemaVersion"),
+        ("{ \"schemaVersion\": 1, \"tyres\": {} }", "unknown section"),
+        ("{ \"schemaVersion\": 1, \"tyre\": { \"grip\": 1 } }", "tyre.grip"),
+        ("{ \"schemaVersion\": 1, \"tyre\": { \"mu0\": \"high\" } }", "tyre.mu0"),
+        ("{ \"schemaVersion\": 1, \"tyre\": { \"mu0\": 99 } }", "Mu0"),
+        ("{ \"schemaVersion\": 1, \"transmission\": { \"gearRatios\": 3 } }", "transmission.gearRatios"),
+        ("{ \"schemaVersion\": 1, \"transmission\": { \"gearRatios\": [1, 2] } }", "GearRatios"),
+        ("{ \"schemaVersion\": 1, \"tyre\": { \"mu0\": 1, \"mu0\": 1.2 } }", "invalid JSON"),
+        ("{ \"schemaVersion\": 1, ", "invalid JSON"),
+        ("[1]", "object"),
+    };
+    foreach ((string json, string expect) in badFiles)
+    {
+        bool rejected = !SimLiteHandling.TryParse(json, out SimLiteParams? none, out string reason);
+        Check("invalid handling file rejected as a whole, reason names " + expect, rejected && none == null && reason.Contains(expect, StringComparison.Ordinal), reason);
+    }
+
+    string good = Path.Combine(tmp, "handling-low-torque.json");
+    File.WriteAllText(good, "{ \"schemaVersion\": 1, \"name\": \"low torque\", \"engine\": { \"peakTorqueNm\": 150 } }");
+    string broken = Path.Combine(tmp, "handling-broken.json");
+    File.WriteAllText(broken, "{ \"schemaVersion\": 1, \"tyre\": { \"mu0\": 99 } }");
+    string? saved = Environment.GetEnvironmentVariable(SimLiteHandling.EnvVar);
+    try
+    {
+        SimLitePlugin Init()
+        {
+            var p = new SimLitePlugin();
+            p.Initialize(Config(), spec);
+            return p;
+        }
+
+        Environment.SetEnvironmentVariable(SimLiteHandling.EnvVar, good);
+        SimLitePlugin pg = Init();
+        Check("env override is loaded", pg.HandlingSource == good && pg.HandlingError == "" && pg.Parameters.PeakTorqueNm == 150f, pg.HandlingSource + " " + pg.HandlingError);
+        Environment.SetEnvironmentVariable(SimLiteHandling.EnvVar, broken);
+        SimLitePlugin pb = Init();
+        Check("invalid override: defaults are used and the reason is reported", pb.HandlingSource == SimLiteHandling.DefaultsSource && pb.HandlingError.Contains("Mu0") && SimLiteHandling.ToJson(pb.Parameters) == defaultsText, pb.HandlingError);
+        Environment.SetEnvironmentVariable(SimLiteHandling.EnvVar, Path.Combine(tmp, "missing.json"));
+        SimLitePlugin pm = Init();
+        Check("missing override file: defaults are used and the reason is reported", pm.HandlingSource == SimLiteHandling.DefaultsSource && pm.HandlingError.Length > 0, pm.HandlingError);
+        Environment.SetEnvironmentVariable(SimLiteHandling.EnvVar, null);
+        SimLitePlugin pd = Init();
+        Check("no override: compiled defaults, no error", pd.HandlingSource == SimLiteHandling.DefaultsSource && pd.HandlingError == "" && SimLiteHandling.ToJson(pd.Parameters) == defaultsText);
+
+        // the same DLL through the host path (two-argument Initialize, harness scenario) with two handling files
+        var hostCtx = new ScenarioContext { NewPlugin = () => new SimLitePlugin(), Spec = spec, Config = Config(), Support = SupportMode.Suspension };
+        Environment.SetEnvironmentVariable(SimLiteHandling.EnvVar, handlingDefaultPath);
+        double tDefault = Scenarios.Find("accel-0-100")!.Run(hostCtx).Metrics.Items.First(kv => kv.Key == "timeTo100KmhS").Value ?? double.NaN;
+        Environment.SetEnvironmentVariable(SimLiteHandling.EnvVar, good);
+        double tLow = Scenarios.Find("accel-0-100")!.Run(hostCtx).Metrics.Items.First(kv => kv.Key == "timeTo100KmhS").Value ?? double.NaN;
+        Check("same DLL, two handling files through the carrier: 0-100 km/h with the low-torque file is more than 25 % slower", tLow > 1.25 * tDefault, $"{tDefault} -> {tLow}");
+    }
+    finally
+    {
+        Environment.SetEnvironmentVariable(SimLiteHandling.EnvVar, saved);
+    }
 }
 
 // --- 3. gearbox -------------------------------------------------------------------------------------------------------------------

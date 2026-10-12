@@ -4,8 +4,8 @@ namespace NightRacer.Physics.Plugins.SimLite
 {
     /// <summary>
     /// All numbers of the sim-lite plugin (RG-026). The field initialisers are the defaults; a test or tool can hand a modified copy to
-    /// <see cref="SimLitePlugin.Initialize(PhysicsConfig, VehicleSpec, SimLiteParams)"/>. There is deliberately no JSON carrier yet: the handling
-    /// carrier is an SDK/RG-021/022 question (see the RG-025 review), and a second private parser would only duplicate it. SI units except rpm and degrees where named.
+    /// <see cref="SimLitePlugin.Initialize(PhysicsConfig, VehicleSpec, SimLiteParams)"/>. The host path reads them from a handling JSON
+    /// (<see cref="SimLiteHandling"/>, handling.default.json == these defaults). SI units except rpm and degrees where named.
     /// </summary>
     public sealed class SimLiteParams
     {

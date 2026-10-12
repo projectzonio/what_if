@@ -1,0 +1,77 @@
+{
+  "schemaVersion": 1,
+  "name": "sim-lite-default",
+  "tyre": {
+    "mu0": 1.15,
+    "loadSensitivity": 0.1,
+    "nominalLoadN": 3000,
+    "latPeakDeg": 11,
+    "longPeakSlip": 0.11,
+    "shapeC": 1.5,
+    "frontLatScale": 1,
+    "rearLatScale": 1.1,
+    "relaxLengthM": 0.3,
+    "lowSpeedLatMps": 1,
+    "lowSpeedLongMps": 0.5
+  },
+  "wheel": {
+    "wheelInertiaKgM2": 1.1,
+    "diffLockNmsPerRad": 40
+  },
+  "suspension": {
+    "frontHz": 1.5,
+    "rearHz": 1.7,
+    "dampingRatio": 0.5,
+    "bumpStopStartM": 0.03,
+    "bumpStopFactor": 15
+  },
+  "steering": {
+    "steerTimeConstantS": 0.08,
+    "steerScaleStartMps": 25,
+    "steerScaleEndMps": 70,
+    "steerMinScale": 0.3
+  },
+  "engine": {
+    "idleRpm": 850,
+    "redlineRpm": 7200,
+    "limiterHysteresisRpm": 150,
+    "peakTorqueNm": 230,
+    "torqueRpm": [850, 2000, 3000, 4200, 5500, 6500, 7200],
+    "torqueFactor": [0.62, 0.8, 0.93, 1, 0.96, 0.88, 0.78],
+    "engineInertiaKgM2": 0.18,
+    "engineBrakeNm": 45,
+    "launchRpm": 2600
+  },
+  "transmission": {
+    "gearRatios": [3.62, 2.19, 1.54, 1.18, 0.95],
+    "reverseRatio": 3.2,
+    "finalDrive": 4.1,
+    "efficiency": 0.92,
+    "shiftTimeS": 0.22,
+    "launchEngageS": 0.25,
+    "shiftEngageS": 0.08,
+    "upshiftRpm": 6400,
+    "upshiftRpmLight": 3800,
+    "downshiftRpm": 3400,
+    "downshiftRpmLight": 1700,
+    "minShiftIntervalS": 0.35,
+    "manualHoldS": 3,
+    "reverseTorqueScale": 0.45,
+    "maxReverseSpeedMps": 6.5,
+    "standstillSpeedMps": 0.3,
+    "reverseDwellS": 0.2,
+    "neutralDwellS": 0.5
+  },
+  "brakes": {
+    "brakeTorqueFrontNm": 2000,
+    "brakeTorqueRearNm": 1200,
+    "handbrakeTorqueRearNm": 1300,
+    "absLevel": 0.98,
+    "tcLevel": 1
+  },
+  "aero": {
+    "dragArea": 0.65,
+    "downforceArea": 0,
+    "rollingCoefficient": 0.012
+  }
+}
