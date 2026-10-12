@@ -49,6 +49,8 @@ namespace NightRacer.Game
         public HudSettings Settings { get; private set; }
         public HudSettingsResult SettingsResult { get; private set; }
         public readonly HudShown Shown = new HudShown();
+        /// <summary>Optional first-party notice supplied by the current drive mode.</summary>
+        public string Notice = "";
         /// <summary>TEST ONLY: positive control for the allocation test, formats one string per frame.</summary>
         public bool AllocControl;
         /// <summary>TEST ONLY: skip filled rectangles / labels, to find which IMGUI primitive allocates.</summary>
@@ -280,6 +282,11 @@ namespace NightRacer.Game
                 Text(x + 6f * s + 292f * s, yy, 40f * s, lh, HudText.Int(_session.Laps), _small, Color.white);
             }
             // bottom left: keys
+            if (!string.IsNullOrEmpty(Notice))
+            {
+                Fill(10f * s, Screen.height - 52f * s, 700f * s, 20f * s, PanelColor);
+                Text(16f * s, Screen.height - 52f * s, 690f * s, 20f * s, Notice, _small, Orange);
+            }
             float hw = 700f * s;
             Fill(10f * s, Screen.height - 28f * s, hw, 20f * s, PanelColor);
             Text(16f * s, Screen.height - 28f * s, hw, 20f * s, _hint, _small, Dim);
