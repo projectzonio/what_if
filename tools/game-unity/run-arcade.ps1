@@ -1,10 +1,11 @@
-# Starts the exported release Mono player (build-player.ps1 first) for a windowed MANUAL drive of the playground with the arcade-u2 plugin (RG-025).
-# Usage: run-arcade.ps1 [-Exe <NightRacer.exe>] [-OutDir <dir>] [-Plugin arcade-u2] [-Handling <handling.json>]
-#   -Handling sets NIGHTRACER_HANDLING_JSON (interim RG-024 carrier) for the player, so a handling variant needs no recompilation.
-#   Without -Handling the variable is cleared for the player (compiled defaults). The caller's value is restored afterwards, so nothing leaks into the session.
-#   Esc quits and writes <OutDir>/manual.json (the playground report). The drive mode defaults to arcade-u2 anyway; this launcher passes --plugin explicitly.
+# Starts the exported release Mono player (build-player.ps1 first) for a windowed MANUAL drive of the playground (RG-025; RG-022 plugin selection).
+# Usage: run-arcade.ps1 [-Exe <NightRacer.exe>] [-OutDir <dir>] [-Plugin <id>] [-Handling <handling.json>]
+#   -Plugin passes `--plugin <id>`; without it the physics settings choose (Settings/physics.default.json = arcade-u2, UserData/physics.json overrides).
+#   -Handling passes `--handling <file>` (RG-022): the player hands it to the selected plugin's Initialize through the handling carrier, so a handling
+#   variant needs no recompilation. Without it the plugin's manifest config (= its compiled defaults) is used.
+#   Esc quits and writes <OutDir>/manual.json (the playground report).
 # Exit code: the player's exit code.
-param([string]$Exe = '', [string]$OutDir = '', [string]$Plugin = 'arcade-u2', [string]$Handling = '')
+param([string]$Exe = '', [string]$OutDir = '', [string]$Plugin = '', [string]$Handling = '')
 . "$PSScriptRoot/env.ps1"
 if (-not $Exe) { $Exe = Join-Path $script:Art 'build/NightRacer.exe' }
 if (-not $OutDir) { $OutDir = Join-Path $script:Root 'artifacts/rg025/arcade' }
@@ -14,13 +15,10 @@ if ($Handling) {
     if (-not (Test-Path $Handling)) { throw "handling file not found: $Handling" }
     $handlingPath = (Resolve-Path $Handling).Path
 }
-$saved = $env:NIGHTRACER_HANDLING_JSON
-try {
-    $env:NIGHTRACER_HANDLING_JSON = $handlingPath
-    $a = @('--plugin', $Plugin, '--playground-report', $OutDir, '-screen-width', '1280', '-screen-height', '720', '-screen-fullscreen', '0', '-logFile', (Join-Path $OutDir 'arcade-player.log'))
-    $p = Start-Process $Exe -ArgumentList $a -PassThru
-    $p.WaitForExit()
-}
-finally { $env:NIGHTRACER_HANDLING_JSON = $saved }
-"arcade drive ended, exit=$($p.ExitCode); plugin=$Plugin handling=$(if ($handlingPath) { $handlingPath } else { 'compiled defaults' }); report: $(Join-Path $OutDir 'manual.json'); log: $(Join-Path $OutDir 'arcade-player.log')"
+$a = @('--playground-report', $OutDir, '-screen-width', '1280', '-screen-height', '720', '-screen-fullscreen', '0', '-logFile', (Join-Path $OutDir 'arcade-player.log'))
+if ($Plugin) { $a = @('--plugin', $Plugin) + $a }
+if ($handlingPath) { $a = @('--handling', $handlingPath) + $a }
+$p = Start-Process $Exe -ArgumentList $a -PassThru
+$p.WaitForExit()
+"arcade drive ended, exit=$($p.ExitCode); plugin=$(if ($Plugin) { $Plugin } else { 'from the physics settings' }) handling=$(if ($handlingPath) { $handlingPath } else { 'manifest config' }); report: $(Join-Path $OutDir 'manual.json'); log: $(Join-Path $OutDir 'arcade-player.log')"
 exit $p.ExitCode

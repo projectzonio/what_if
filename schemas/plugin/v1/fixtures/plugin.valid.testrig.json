@@ -1,0 +1,10 @@
+{
+  "schemaVersion": 1,
+  "id": "testrig",
+  "name": "TestRig (test fixture)",
+  "version": "1.0.0",
+  "apiVersion": "1.0",
+  "entry": { "assembly": "NightRacer.Physics.Plugins.TestRig.dll", "type": "NightRacer.Physics.Plugins.TestRig.TestRigPlugin" },
+  "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+  "capabilities": ["PerWheelForces", "SurfaceAware", "FixedStep100Hz"]
+}

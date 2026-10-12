@@ -2,7 +2,6 @@ using System;
 using System.Collections;
 using System.IO;
 using NightRacer.Physics;
-using NightRacer.Physics.Plugins.TestRig;
 using UnityEngine;
 using UPhysics = UnityEngine.Physics;   // the bare name `Physics` is the SDK namespace inside NightRacer.*
 
@@ -33,6 +32,40 @@ namespace NightRacer.Game
     }
 
     /// <summary>
+    /// RG-022 scripted run of the drive mode (`--playground-autodrive &lt;s&gt;`): full throttle, straight, for the given seconds, then full brake. Replaces the
+    /// input controller's output (runs after it, before the adapter), so the selected plugin can be compared on identical input. Test aid only.
+    /// </summary>
+    [DefaultExecutionOrder(-50)]
+    public sealed class PgAutoThrottle : MonoBehaviour
+    {
+        public VehiclePhysicsAdapter Adapter;
+        public float Seconds;
+        public float SpeedAtEnd = -1f;
+        public float DistanceAtEnd;
+        float _t;
+        Vector3 _start;
+        void Start() { _start = Adapter.Body.position; }
+        void FixedUpdate()
+        {
+            _t += Time.fixedDeltaTime;
+            bool drive = _t <= Seconds;
+            if (!drive && SpeedAtEnd < 0f) { SpeedAtEnd = Adapter.Body.linearVelocity.magnitude; DistanceAtEnd = Vector3.Distance(_start, Adapter.Body.position); }
+            Adapter.Input = new DriverInput { Throttle = drive ? 1f : 0f, Brake = drive ? 0f : 1f };
+        }
+    }
+
+    /// <summary>RG-022: on-screen notice of a physics plugin fallback. Added only then and removed after <see cref="Seconds"/> (no OnGUI cost otherwise).</summary>
+    public sealed class PgNoticeBox : MonoBehaviour
+    {
+        public string Message = "";
+        public float Seconds = 12f;
+        float _t0;
+        void Start() { _t0 = Time.realtimeSinceStartup; }
+        void Update() { if (Time.realtimeSinceStartup - _t0 > Seconds) Destroy(this); }
+        void OnGUI() { if (!string.IsNullOrEmpty(Message)) GUI.Box(new Rect(8, 52, 900, 40), Message); }
+    }
+
+    /// <summary>
     /// Entry of the Playground scene (RG-036). Started without arguments (the exe double-clicked) it is the drive mode: the car is spawned at Marker_Spawn,
     /// the keyboard / pad drive it through the real input pipeline, R resets to the last checkpoint, Esc quits.
     ///   NightRacer.exe --playground-test &lt;name[,name]|all&gt; --playground-report &lt;dir&gt;   automated tests, one JSON report per test (exit 0 / 1 / 2)
@@ -50,8 +83,15 @@ namespace NightRacer.Game
         public InputSettingsResult SettingsResult { get; private set; }
         public float Dt { get; private set; }
         public float Gravity { get; private set; }
-        /// <summary>Car origin height over flat ground when the TestRig wheels carry the car (negative: the origin sits below the design height).</summary>
+        /// <summary>Spawn / reset height of the car origin over flat ground: as if a <see cref="SpawnSuspensionHz"/> suspension carried it (negative: below the design height).</summary>
         public float StaticY { get; private set; }
+        /// <summary>
+        /// RG-022: the game no longer references the TestRig plugin; this is its former StaticCompressionM rule g / (2 pi f)^2 with f = 1.5 Hz, kept as a
+        /// game constant so spawn heights are unchanged. Every plugin settles the car from there within a few steps.
+        /// </summary>
+        public const float SpawnSuspensionHz = 1.5f;
+        /// <summary>RG-022: the drive mode's plugin choice (null outside the drive mode).</summary>
+        public DrivePluginChoice DriveChoice { get; private set; }
         public PgCar Car { get; private set; }
 
         /// <summary>RG-033: the HUD of the drive mode (null in the automated tests, which do not create one).</summary>
@@ -60,9 +100,13 @@ namespace NightRacer.Game
         public bool UseHudTap;
         /// <summary>RG-033 test seam: when set, SpawnCar uses this plugin instead of the command-line one (the scripted gearbox plugin of the HUD tests).</summary>
         public Func<IPhysicsPlugin> PluginFactory;
+        /// <summary>RG-022: the drive mode's SpawnCar resolves the plugin from the settings with fallback (<see cref="PhysicsPluginSource.ConfigureDrive"/>); this wraps it.</summary>
+        Func<IPhysicsPlugin, IPhysicsPlugin> _driveWrap;
+        bool _driveSelection;
 
         string _error = "";
-        string _drivePlugin = PhysicsPluginSource.DriveDefaultName;
+        string _drivePlugin = "";
+        PgAutoThrottle _auto;
         float _distance, _maxSpeed;
         int _frames;
         float _t0;
@@ -82,7 +126,8 @@ namespace NightRacer.Game
         {
             Dt = Time.fixedDeltaTime;
             Gravity = -UPhysics.gravity.y;
-            StaticY = -TestRigPlugin.StaticCompressionM(Gravity);
+            float w = 2f * Mathf.PI * SpawnSuspensionHz;
+            StaticY = -Gravity / (w * w);
             bool test = HasArg("--playground-test"), bench = HasArg("--playground-bench");
             VehicleLoadResult load = VehicleLoader.Load(Arg("--playground-data", VehicleLoader.DefaultDir));
             if (!load.Ok)
@@ -170,9 +215,31 @@ namespace NightRacer.Game
             c.go.transform.Find(Profile.Dto.model.colliderNode).GetComponent<MeshCollider>().convex = true;
             c.walls = c.go.AddComponent<PgWallCounter>();
             c.ad = c.go.AddComponent<VehiclePhysicsAdapter>();
-            c.plugin = (PluginFactory != null ? PluginFactory() : null) ?? PhysicsPluginSource.Create(PhysicsPluginSource.NameFromCommandLine()) ?? new TestRigPlugin();
-            if (UseHudTap) { c.tap = HudTelemetryTap.Wrap(c.plugin); c.plugin = c.tap; }
-            c.ad.Configure(Profile.Spec, c.plugin);
+            if (_driveSelection)
+            {
+                // drive mode: settings / --plugin with fallback; a plugin whose Initialize/Reset throws is withdrawn and the next one tried (RG-022)
+                c.plugin = PhysicsPluginSource.ConfigureDrive(c.ad, Profile.Spec, p =>
+                {
+                    IPhysicsPlugin q = _driveWrap != null ? _driveWrap(p) : p;
+                    if (UseHudTap) { c.tap = HudTelemetryTap.Wrap(q); q = c.tap; }
+                    return q;
+                }, out DrivePluginChoice choice);
+                DriveChoice = choice;
+                if (c.plugin == null) { Destroy(c.go); return null; }
+            }
+            else
+            {
+                // tests / bench: the test seam, else `--plugin <id>` or the testrig fixture; a missing plugin is an error the runner reports (no substitute)
+                c.plugin = PluginFactory != null ? PluginFactory() : null;
+                if (c.plugin == null)
+                {
+                    string id = PhysicsPluginSource.NameFromCommandLine();
+                    c.plugin = PhysicsPluginSource.Create(id);
+                    if (c.plugin == null) { Destroy(c.go); throw new InvalidOperationException("physics plugin '" + id + "' is not available: " + PhysicsPluginSource.WhyNotOffered(id)); }
+                }
+                if (UseHudTap) { c.tap = HudTelemetryTap.Wrap(c.plugin); c.plugin = c.tap; }
+                c.ad.Configure(Profile.Spec, c.plugin);
+            }
             if (settings != null)
             {
                 if (realInput) c.pipe = InputPipeline.Create(settings);
@@ -223,16 +290,33 @@ namespace NightRacer.Game
             SettingsResult = InputSettingsLoader.LoadDefaultLocations();
             PlaygroundSpec.Pose(Spec.Marker("Marker_Spawn"), StaticY, out Vector3 pos, out Quaternion rot);
             UseHudTap = true;
-            // the drive mode defaults to arcade-u2 (RG-025 integration, user decision); `--plugin` still overrides it, the test runners keep testrig
-            _drivePlugin = PhysicsPluginSource.NameFromCommandLine(PhysicsPluginSource.DriveDefaultName);
-            PluginFactory = () => PhysicsPluginSource.Create(_drivePlugin);
+            // RG-022: the plugin comes from Settings/physics.default.json (arcade-u2, the user's RG-025 choice) + UserData/physics.json, `--plugin` overrides
+            // both; unavailable -> the shipped default -> the first offered plugin, with a notice; none -> the drive refuses to start (no hidden physics)
+            _driveSelection = true;
             // manual HUD review only: a SCRIPTED gear / rpm on top of the chosen plugin (labelled "scripted-gearbox demo" on screen)
-            if (HasArg("--hud-demo-gearbox")) PluginFactory = () => new ScriptedGearboxPlugin(PhysicsPluginSource.Create(_drivePlugin) ?? new TestRigPlugin());
-            Car =SpawnCar(pos, rot, Vector3.zero, true, SettingsResult.Settings, true);
+            if (HasArg("--hud-demo-gearbox")) _driveWrap = p => new ScriptedGearboxPlugin(p);
+            Car = SpawnCar(pos, rot, Vector3.zero, true, SettingsResult.Settings, true);
+            _drivePlugin = DriveChoice != null && DriveChoice.Id != null ? DriveChoice.Id : "";
+            if (Car == null)
+            {
+                string why = DriveChoice != null ? DriveChoice.Selection.Notice : "no physics plugin";
+                ShowError("the drive cannot start: " + why + " (plugins folder " + PhysicsPluginSource.Catalog.Root + ")");
+                WriteManualReport();
+                if (HasArg("-batchmode") || float.Parse(Arg("--playground-seconds", "0"), System.Globalization.CultureInfo.InvariantCulture) > 0f) Application.Quit(3);
+                return;
+            }
+            if (DriveChoice.Selection.Notice.Length > 0)
+            {
+                Debug.LogWarning("[NightRacer] " + DriveChoice.Selection.Notice);
+                PgNoticeBox notice = gameObject.AddComponent<PgNoticeBox>();
+                notice.Message = DriveChoice.Selection.Notice;
+            }
             AttachCamera(Car.go.transform);
             AttachHud(Car);
+            float auto = float.Parse(Arg("--playground-autodrive", "0"), System.Globalization.CultureInfo.InvariantCulture);
+            if (auto > 0f) { _auto = Car.go.AddComponent<PgAutoThrottle>(); _auto.Adapter = Car.ad; _auto.Seconds = auto; }
             _t0 = Time.realtimeSinceStartup;
-            Debug.Log("[NightRacer] playground drive mode, layout " + Spec.LayoutHash + ", input settings: " + SettingsResult.Source);
+            Debug.Log("[NightRacer] playground drive mode, layout " + Spec.LayoutHash + ", input settings: " + SettingsResult.Source + ", physics plugin: " + _drivePlugin);
             StartCoroutine(DriveLoop());
         }
 
@@ -295,12 +379,29 @@ namespace NightRacer.Game
 #else
                 rep.scriptingBackend = "other";
 #endif
+                if (DriveChoice != null && DriveChoice.Selection != null)
+                {
+                    rep.notes.Add("physics plugin '" + _drivePlugin + "' requested '" + DriveChoice.Selection.Requested + "' from " + DriveChoice.Selection.RequestSource
+                                  + "; physics settings " + DriveChoice.Settings.Source + "; offered: " + string.Join(", ", PhysicsPluginSource.Catalog.OfferedIds()));
+                    if (DriveChoice.Selection.Notice.Length > 0) rep.notes.Add("notice: " + DriveChoice.Selection.Notice);
+                    foreach (string f in DriveChoice.Failed) rep.notes.Add("failed: " + f);
+                }
+                if (Car == null)
+                {
+                    rep.status = "refused"; rep.exitCode = 3;
+                    rep.notes.Add("the drive refused to start: no usable physics plugin in " + PhysicsPluginSource.Catalog.Root);
+                    foreach (string line in PhysicsPluginSource.Catalog.DescribeLines()) rep.notes.Add(line);
+                    File.WriteAllText(Path.Combine(Path.GetFullPath(dir), "manual.json"), JsonUtility.ToJson(rep, true));
+                    return;
+                }
                 float wall = Time.realtimeSinceStartup - _t0;
                 PlaygroundSession se = Car.session;
                 rep.Metric("drive_time", wall, "s"); rep.Metric("distance", _distance, "m"); rep.Metric("max_speed", _maxSpeed, "m/s");
                 rep.Metric("average_fps", _frames / Mathf.Max(0.001f, wall)); rep.Metric("laps_completed", se.Laps); rep.Metric("best_lap", se.BestLapS, "s");
                 rep.Metric("gate_touches", se.GateTouches); rep.Metric("manual_resets", Car.ctl.ResetsRequested); rep.Metric("auto_resets_fall", se.FallResets); rep.Metric("auto_resets_roll", se.RollResets);
                 rep.Metric("wall_contact_events", Car.walls.Enter); rep.Metric("adapter_rejected_steps", Car.ad.Stats.RejectedSteps); rep.Metric("device_switches", Car.pipe.Stats.DeviceSwitches);
+                rep.Metric("adapter_step_exceptions", Car.ad.Stats.StepExceptions); rep.Metric("adapter_reset_exceptions", Car.ad.Stats.ResetExceptions); rep.Metric("adapter_faulted_at_end", Car.ad.Faulted ? 1 : 0);
+                if (_auto != null) { rep.Metric("autodrive_seconds", _auto.Seconds, "s"); rep.Metric("autodrive_speed_at_end", _auto.SpeedAtEnd, "m/s"); rep.Metric("autodrive_distance_at_end", _auto.DistanceAtEnd, "m"); }
                 rep.notes.Add("manual drive of the playground with the real devices; settings source: " + SettingsResult.Source);
                 rep.FillMarkers(Spec);
                 File.WriteAllText(Path.Combine(Path.GetFullPath(dir), "manual.json"), JsonUtility.ToJson(rep, true));

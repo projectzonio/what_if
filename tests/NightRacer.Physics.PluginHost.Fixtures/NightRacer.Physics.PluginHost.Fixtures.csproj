@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>netstandard2.1</TargetFramework>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <Nullable>disable</Nullable>
+    <AssemblyName>NightRacer.Physics.PluginHost.Fixtures</AssemblyName>
+    <RootNamespace>NightRacer.Physics.PluginHost.Fixtures</RootNamespace>
+    <AssemblyVersion>1.0.0.0</AssemblyVersion>
+    <FileVersion>1.0.0.0</FileVersion>
+    <Version>1.0.0</Version>
+    <!-- The packaging step may stamp the build time here (dotnet build -p:InformationalVersion=...) so a log shows a plugin built after the player. -->
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- Test-only plugins for the RG-022 loader. Same rule as a real plugin: the SDK ships with the game, never in the plugin folder. -->
+    <ProjectReference Include="..\..\src\NightRacer.Physics.Sdk\NightRacer.Physics.Sdk.csproj">
+      <Private>false</Private>
+      <ExcludeAssets>runtime</ExcludeAssets>
+    </ProjectReference>
+  </ItemGroup>
+</Project>

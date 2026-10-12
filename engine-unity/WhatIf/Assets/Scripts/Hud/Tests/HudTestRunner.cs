@@ -4,7 +4,6 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using NightRacer.Physics;
-using NightRacer.Physics.Plugins.TestRig;
 using UnityEngine;
 using UnityEngine.Scripting;
 
@@ -271,7 +270,7 @@ namespace NightRacer.Game
         {
             Time.captureDeltaTime = dt;
             ScriptedGearboxPlugin scripted = null;
-            PgCar car = SpawnDriven(true, () => scripted = new ScriptedGearboxPlugin(PhysicsPluginSource.Create(pluginName) ?? new TestRigPlugin()));
+            PgCar car = SpawnDriven(true, () => scripted = new ScriptedGearboxPlugin(FixturePlugins.Create(pluginName)));
             HudSettings s = DefaultSettings();
             HudController hud = NewHud(car, s);
             rep.Check("scripted plugin is the one the HUD names", hud.Shown.PluginId == ScriptedGearboxPlugin.PluginName && hud.Shown.PluginVersion.StartsWith("demo"), hud.Shown.PluginId + " " + hud.Shown.PluginVersion);
@@ -360,7 +359,7 @@ namespace NightRacer.Game
             yield return WaitForSize(rep);
             QualitySettings.vSyncCount = 0;
             Application.targetFrameRate = -1;
-            PgCar car = SpawnDriven(true, () => new ScriptedGearboxPlugin(PhysicsPluginSource.Create(pluginName) ?? new TestRigPlugin()));
+            PgCar car = SpawnDriven(true, () => new ScriptedGearboxPlugin(FixturePlugins.Create(pluginName)));
             game.AttachCamera(car.go.transform);
             HudController hud = game.AttachHud(car);
             hud.Configure(DefaultSettings());
@@ -440,7 +439,7 @@ namespace NightRacer.Game
             {
                 Cleanup();
                 yield return null; yield return null;
-                yield return ShotSet(rep, dir, "gearbox-" + size, () => new ScriptedGearboxPlugin(PhysicsPluginSource.Create(pluginName) ?? new TestRigPlugin()), true);
+                yield return ShotSet(rep, dir, "gearbox-" + size, () => new ScriptedGearboxPlugin(FixturePlugins.Create(pluginName)), true);
             }
         }
 

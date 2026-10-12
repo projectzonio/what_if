@@ -5,7 +5,6 @@ using System.IO;
 using System.Runtime.CompilerServices;
 using System.Threading;
 using NightRacer.Physics;
-using NightRacer.Physics.Plugins.TestRig;
 using UnityEngine;
 using UPhysics = UnityEngine.Physics;   // the bare name `Physics` is the SDK namespace inside NightRacer.*
 
@@ -196,7 +195,7 @@ namespace NightRacer.Game
             circuit.CreateScenery(scenery, groundMat, roadMat, wallMatA, wallMatB, lineMat);
         }
 
-        float StaticY() { return -TestRigPlugin.StaticCompressionM(g); }   // body origin height when the wheels carry the car on flat ground
+        float StaticY() { return -FixturePlugins.TestRigStaticCompressionM(g); }   // body origin height when the wheels carry the car on flat ground
 
         Car SpawnCar(InputSettings settings, bool realBackends)
         {
@@ -209,8 +208,7 @@ namespace NightRacer.Game
             c.go.transform.Find(profile.Dto.model.colliderNode).GetComponent<MeshCollider>().convex = true;
             c.walls = c.go.AddComponent<WallContactCounter>();
             c.ad = c.go.AddComponent<VehiclePhysicsAdapter>();
-            c.plugin = PhysicsPluginSource.Create(PhysicsPluginSource.NameFromCommandLine());
-            if (c.plugin == null) c.plugin = new TestRigPlugin();
+            c.plugin = FixturePlugins.FromCommandLine();   // RG-022: loaded from Plugins/Physics; missing = reported error, no silent substitute
             c.ad.Configure(profile.Spec, c.plugin);
             if (realBackends) c.pipe = InputPipeline.Create(settings);
             else
