@@ -1,0 +1,5 @@
+{
+  "schemaVersion": 1, "id": "evil", "name": "Evil", "version": "1.0.0", "apiVersion": "1.0",
+  "entry": { "assembly": "../other/Plugin.dll", "type": "A.B" },
+  "sha256": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef", "capabilities": []
+}
