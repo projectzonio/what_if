@@ -364,6 +364,37 @@ void Settle(StreamingPlanner p, List<SectorId>? unloaded = null)
     Console.WriteLine($"INFO flythrough: {p.Loads} loads, {p.Unloads} unloads, peak {maxLoaded} loaded sectors, peak {maxBytes / 1048576.0:F1} MiB estimated, {p.BudgetOvershoots} budget overshoots");
 }
 
+// --- 12. large maps: the planner looks only at the cells near the car --------------------------------------------------------------------
+{
+    // 300 x 300 = 90 000 sectors (Sierra de Cadiz has about 85 000 at 250 m): 2000 updates along a line must stay cheap and load the same sectors as a small map would
+    var m = new SectorMap(new SectorGrid(100f, 0f, 0f));
+    for (int z = 0; z < 300; z++) for (int x = 0; x < 300; x++) m.Add(new SectorInfo { Id = new SectorId(x, z), MinX = x * 100f, MaxX = x * 100f + 100f, MinZ = z * 100f, MaxZ = z * 100f + 100f, Bytes = 1000, Triangles = 10 });
+    var cfg = new StreamingSettings { LoadRadius = 400f, UnloadRadius = 520f, CollisionRadius = 120f, LookAheadSeconds = 2f };
+    var p = new StreamingPlanner(m, cfg);
+    var sw = System.Diagnostics.Stopwatch.StartNew();
+    for (int i = 0; i < 2000; i++)
+    {
+        p.Update(50f + i * 10f, 15000f, 25f, 0f);
+        SectorId id; int n = 0;
+        while (n++ < 4 && p.TryDequeueLoad(out id)) p.MarkLoaded(id);
+        var un = new List<SectorId>(); p.TakeUnloads(un);
+    }
+    long ms = sw.ElapsedMilliseconds;
+    Check("large map: 2000 updates over 90 000 sectors take well under 2 s (cells near the car only)", ms < 2000, ms + " ms");
+    Check("large map: the loaded set is bounded by the radius, not by the map", p.LoadedCount < 200 && p.LoadedCount > 20, p.LoadedCount + " loaded");
+    Check("large map: the critical sectors are loaded where the car is", p.CriticalReady);
+    // "everything" radius falls back to a full scan and loads every sector
+    var all = new StreamingPlanner(Row(50), new StreamingSettings { LoadRadius = 1e9f, UnloadRadius = 1e9f, CollisionRadius = 100f, LookAheadSeconds = 0f });
+    all.Update(50f, 50f, 0, 0); Settle(all);
+    Check("large radius: LoadRadius 1e9 loads every sector (the 'everything resident' baseline)", all.LoadedCount == 50);
+    // content that overhangs its cell (large triangles) is still found
+    var oh = new SectorMap(new SectorGrid(100f, 0f, 0f));
+    oh.Add(new SectorInfo { Id = new SectorId(10, 0), MinX = 1000f - 150f, MaxX = 1100f, MinZ = 0, MaxZ = 100f, Bytes = 1 });   // reaches 150 m into the cell on its left
+    var ohp = new StreamingPlanner(oh, new StreamingSettings { LoadRadius = 120f, UnloadRadius = 200f, CollisionRadius = 50f, LookAheadSeconds = 0f });
+    ohp.Update(800f, 50f, 0, 0);   // 50 m from the overhanging content, 200 m from its cell
+    Check("overhang: a sector whose content reaches beyond its cell is found by the cell search", oh.MaxOverhang >= 149f && ohp.PendingLoads == 1, "overhang " + oh.MaxOverhang + ", pending " + ohp.PendingLoads);
+}
+
 Console.WriteLine(failures == 0 ? "ALL PASSED" : failures + " FAILED");
 return failures == 0 ? 0 : 1;
 

@@ -55,6 +55,8 @@ namespace NightRacer.Streaming
         readonly List<SectorInfo> ordered = new List<SectorInfo>();
         bool sorted = true;
         public long[] ResourceBytes = new long[0];
+        // how far the content bounds of any sector reach beyond its own cell (large triangles); the planner widens its cell search by this
+        public float MaxOverhang { get; private set; }
 
         public SectorMap(SectorGrid grid) { Grid = grid; }
 
@@ -62,6 +64,8 @@ namespace NightRacer.Streaming
         {
             if (byId.ContainsKey(info.Id)) throw new ArgumentException("duplicate sector " + info.Id);
             foreach (int r in info.Resources) if (r < 0 || r >= ResourceBytes.Length) throw new ArgumentException("sector " + info.Id + " names unknown resource " + r);
+            float ox = Grid.MinX(info.Id), oz = Grid.MinZ(info.Id), cs = Grid.CellSize;
+            MaxOverhang = Math.Max(MaxOverhang, Math.Max(Math.Max(ox - info.MinX, info.MaxX - (ox + cs)), Math.Max(oz - info.MinZ, info.MaxZ - (oz + cs))));
             byId.Add(info.Id, info); ordered.Add(info); sorted = false;
         }
 

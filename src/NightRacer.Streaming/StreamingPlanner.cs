@@ -44,13 +44,14 @@ namespace NightRacer.Streaming
     {
         sealed class Entry
         {
-            public SectorInfo Info; public SectorState State; public float Distance; public bool Critical; public int Lod; public int Loads;
+            public SectorInfo Info; public SectorState State; public float Distance; public bool Critical; public int Lod; public int Loads; public bool InActive;
         }
 
         readonly SectorMap map;
         readonly StreamingSettings cfg;
         readonly Dictionary<SectorId, Entry> entries = new Dictionary<SectorId, Entry>();
         readonly List<Entry> byOrder = new List<Entry>();
+        readonly List<Entry> active = new List<Entry>();   // entries that are not Unloaded: the only ones every update has to look at (a map can have 100 000 sectors)
         readonly int[] refCount;
         readonly HashSet<SectorId> pinned = new HashSet<SectorId>();
         readonly List<SectorId> pendingUnloads = new List<SectorId>();
@@ -76,10 +77,17 @@ namespace NightRacer.Streaming
         public long UsedBytes { get { return usedBytes; } }
         public int LoadCountOf(SectorId id) { Entry e; return entries.TryGetValue(id, out e) ? e.Loads : 0; }
         public int PendingLoads { get { return queue.Count; } }
-        public int LoadedCount { get { int n = 0; foreach (Entry e in byOrder) if (e.State == SectorState.Loaded) n++; return n; } }
-        public int LoadingCount { get { int n = 0; foreach (Entry e in byOrder) if (e.State == SectorState.Loading) n++; return n; } }
+        public int LoadedCount { get { int n = 0; foreach (Entry e in active) if (e.State == SectorState.Loaded) n++; return n; } }
+        public int LoadingCount { get { int n = 0; foreach (Entry e in active) if (e.State == SectorState.Loading) n++; return n; } }
 
-        public IEnumerable<SectorId> Loaded() { foreach (Entry e in byOrder) if (e.State == SectorState.Loaded) yield return e.Info.Id; }
+        // loaded sectors in SectorId order
+        public IEnumerable<SectorId> Loaded()
+        {
+            var l = new List<SectorId>();
+            foreach (Entry e in active) if (e.State == SectorState.Loaded) l.Add(e.Info.Id);
+            l.Sort();
+            return l;
+        }
 
         public void SetPinned(IEnumerable<SectorId> ids)
         {
@@ -90,11 +98,11 @@ namespace NightRacer.Streaming
         // True when every critical sector of the last Update is Loaded.
         public bool CriticalReady
         {
-            get { foreach (Entry e in byOrder) if (e.Critical && e.State != SectorState.Loaded) return false; return true; }
+            get { foreach (Entry e in active) if (e.Critical && e.State != SectorState.Loaded) return false; return true; }
         }
 
         // The critical sectors that are not loaded yet (the road under / around the car is incomplete while this is non-zero).
-        public int CriticalMissing { get { int n = 0; foreach (Entry e in byOrder) if (e.Critical && e.State != SectorState.Loaded) n++; return n; } }
+        public int CriticalMissing { get { int n = 0; foreach (Entry e in active) if (e.Critical && e.State != SectorState.Loaded) n++; return n; } }
 
         public void Update(float x, float z, float vx, float vz)
         {
@@ -102,27 +110,69 @@ namespace NightRacer.Streaming
             bool ahead = (ax - x) * (ax - x) + (az - z) * (az - z) > 1f;
             CarCell = map.Grid.CellOf(x, z);
             queue.Clear();
-            foreach (Entry e in byOrder)
+            // 1. the entries that are already in play (Queued / Loading / Loaded, plus ones evicted since the last update)
+            int w = 0;
+            for (int i = 0; i < active.Count; i++)
             {
-                SectorInfo s = e.Info;
-                float dCar = s.DistanceTo(x, z);
-                e.Distance = ahead ? Math.Min(dCar, s.DistanceTo(ax, az)) : dCar;
-                e.Critical = dCar <= cfg.CollisionRadius || (Math.Abs(s.Id.X - CarCell.X) <= 1 && Math.Abs(s.Id.Z - CarCell.Z) <= 1);
-                bool keep = e.Critical || pinned.Contains(s.Id);
-                switch (e.State)
-                {
-                    case SectorState.Unloaded:
-                    case SectorState.Queued:
-                        if (e.Critical || e.Distance <= cfg.LoadRadius || (e.State == SectorState.Queued && e.Distance <= cfg.UnloadRadius)) { e.State = SectorState.Queued; queue.Add(e); }
-                        else if (e.State == SectorState.Queued) { e.State = SectorState.Unloaded; QueueDrops++; }
-                        break;
-                    case SectorState.Loaded:
-                        if (!keep && e.Distance > cfg.UnloadRadius) Unload(e, false);
-                        else UpdateLod(e);
-                        break;
-                }
+                Entry e = active[i];
+                Evaluate(e, x, z, ax, az, ahead);
+                if (e.State == SectorState.Unloaded) { e.Critical = false; e.InActive = false; continue; }
+                active[w++] = e;
             }
+            active.RemoveRange(w, active.Count - w);
+            // 2. sectors nobody has looked at: only the cells that can be within reach of the car or of the look-ahead point
+            float reach = Math.Max(cfg.LoadRadius, map.Grid.CellSize) + map.MaxOverhang + 1f;
+            Discover(x, z, reach, x, z, ax, az, ahead);
+            if (ahead) Discover(ax, az, reach, x, z, ax, az, ahead);
             queue.Sort(CompareLoad);
+        }
+
+        // distance / critical flag of one entry, and its transition (the rules of the earlier full scan, unchanged)
+        void Evaluate(Entry e, float x, float z, float ax, float az, bool ahead)
+        {
+            SectorInfo s = e.Info;
+            float dCar = s.DistanceTo(x, z);
+            e.Distance = ahead ? Math.Min(dCar, s.DistanceTo(ax, az)) : dCar;
+            e.Critical = dCar <= cfg.CollisionRadius || (Math.Abs(s.Id.X - CarCell.X) <= 1 && Math.Abs(s.Id.Z - CarCell.Z) <= 1);
+            bool keep = e.Critical || pinned.Contains(s.Id);
+            switch (e.State)
+            {
+                case SectorState.Unloaded:
+                case SectorState.Queued:
+                    if (e.Critical || e.Distance <= cfg.LoadRadius || (e.State == SectorState.Queued && e.Distance <= cfg.UnloadRadius)) { e.State = SectorState.Queued; queue.Add(e); }
+                    else if (e.State == SectorState.Queued) { e.State = SectorState.Unloaded; QueueDrops++; }
+                    break;
+                case SectorState.Loaded:
+                    if (!keep && e.Distance > cfg.UnloadRadius) Unload(e, false);
+                    else UpdateLod(e);
+                    break;
+            }
+        }
+
+        // Unloaded entries inside the cells around (px, pz) +- reach become candidates. A radius larger than the map (e.g. "everything") scans all entries.
+        void Discover(float px, float pz, float reach, float x, float z, float ax, float az, bool ahead)
+        {
+            SectorGrid g = map.Grid;
+            SectorId lo = g.CellOf(px - reach, pz - reach), hi = g.CellOf(px + reach, pz + reach);
+            long cells = (long)(hi.X - lo.X + 1) * (hi.Z - lo.Z + 1);
+            if (cells > entries.Count)
+            {
+                foreach (Entry e in byOrder) Consider(e, x, z, ax, az, ahead);
+                return;
+            }
+            for (int cz = lo.Z; cz <= hi.Z; cz++)
+                for (int cx = lo.X; cx <= hi.X; cx++)
+                {
+                    Entry e;
+                    if (entries.TryGetValue(new SectorId(cx, cz), out e)) Consider(e, x, z, ax, az, ahead);
+                }
+        }
+
+        void Consider(Entry e, float x, float z, float ax, float az, bool ahead)
+        {
+            if (e.State != SectorState.Unloaded || e.InActive) return;
+            Evaluate(e, x, z, ax, az, ahead);
+            if (e.State != SectorState.Unloaded) { active.Add(e); e.InActive = true; }
         }
 
         static int CompareLoad(Entry a, Entry b)
@@ -193,7 +243,7 @@ namespace NightRacer.Streaming
                     while (usedBytes + CostOf(e) > cfg.BudgetBytes)
                     {
                         Entry victim = null;
-                        foreach (Entry v in byOrder)
+                        foreach (Entry v in active)
                         {
                             if (v.State != SectorState.Loaded || v.Critical || pinned.Contains(v.Info.Id)) continue;
                             if (!e.Critical && !(v.Distance > e.Distance)) continue;
