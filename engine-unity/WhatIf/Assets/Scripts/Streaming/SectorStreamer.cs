@@ -55,7 +55,7 @@ namespace NightRacer.StreamingRuntime
         SectorId jobId;
         int jobUnits;
         double jobMs, jobMaxUnit;
-        int lastUpdateFrame = int.MinValue;
+        int lastUpdateFrame = -1000000;
         readonly List<SectorId> unloads = new List<SectorId>();
         readonly List<LodChange> lods = new List<LodChange>();
         readonly Stopwatch frameWatch = new Stopwatch();
@@ -104,7 +104,7 @@ namespace NightRacer.StreamingRuntime
         int LoadNowCore(Vector3 pos, Vector3 vel)
         {
             Planner.Update(pos.x, pos.z, vel.x, vel.z);
-            lastUpdateFrame = int.MinValue;
+            lastUpdateFrame = -1000000;
             ApplyDecisions();
             int before = TotalLoaded;
             while (job != null || Planner.PendingLoads > 0)
@@ -128,7 +128,7 @@ namespace NightRacer.StreamingRuntime
             while (job != null) StepOne();
             Planner.SetPinned(null);
             Planner.Update(1e7f, 1e7f, 0, 0);   // far away from every sector: all of them are beyond UnloadRadius and nothing is wanted
-            lastUpdateFrame = int.MinValue;
+            lastUpdateFrame = -1000000;
             ApplyDecisions();
         }
 
