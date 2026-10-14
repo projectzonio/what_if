@@ -192,7 +192,11 @@ namespace NightRacer.Streaming
                 int trisG = 2 * (side - 1) * (side - 1);
                 var info = new SectorInfo
                 {
-                    Id = id, MinX = grid.MinX(id), MinZ = grid.MinZ(id), MaxX = grid.MinX(id) + Settings.CellSize, MaxZ = grid.MinZ(id) + Settings.CellSize,
+                    Id = id,
+                    MinX = grid.MinX(id),
+                    MinZ = grid.MinZ(id),
+                    MaxX = grid.MinX(id) + Settings.CellSize,
+                    MaxZ = grid.MinZ(id) + Settings.CellSize,
                     Triangles = trisG + 2 * own,
                     // visual vertices (32 B) + indices + cooked collider (estimate 40 B / triangle, replaced by measurements in the RG-044 report) + road ribbon + instance matrices
                     Bytes = (long)side * side * 32 + trisG * 6L + trisG * 40L + own * (4L * 32 + 6 * 2 + 6 * 40) + (long)(Settings.BuildingsPerCell + Settings.TreesPerCell) * 64
