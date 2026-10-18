@@ -21,8 +21,9 @@ if ($LASTEXITCODE -ne 0) { throw "dotnet build failed for NightRacer.Kn5 ($LASTE
 Copy-Item (Join-Path $kn5Out 'NightRacer.Kn5.dll') $dst -Force
 $h = (Get-FileHash (Join-Path $dst 'NightRacer.Kn5.dll') -Algorithm SHA256).Hash.ToLower()
 "synced NightRacer.Kn5.dll sha256=$h"
-# RG-027: since RG-044/RG-045 the same game assembly also compiles Assets/Scripts/Streaming and the Kn5 map tools, which reference NightRacer.Streaming and NightRacer.Mods.
-foreach ($name in 'NightRacer.Streaming', 'NightRacer.Mods') {
+# RG-027: since RG-044/RG-045 the same game assembly also compiles Assets/Scripts/Streaming and the Kn5 map tools, which reference NightRacer.Streaming and NightRacer.Mods;
+# RG-034: Assets/Scripts/Input/NitroDrive references NightRacer.Nitro (integration fix: the game build relied on a copy left by the KN5 sync).
+foreach ($name in 'NightRacer.Streaming', 'NightRacer.Mods', 'NightRacer.Nitro') {
     $o = Join-Path $script:Art "plugins/$name"
     & dotnet build (Join-Path $script:Root "src/$name/$name.csproj") -c Release -o $o --nologo -v q
     if ($LASTEXITCODE -ne 0) { throw "dotnet build failed for $name ($LASTEXITCODE)" }
