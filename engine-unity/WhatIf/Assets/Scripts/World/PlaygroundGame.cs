@@ -1,7 +1,9 @@
 using System;
 using System.Collections;
 using System.IO;
+using System.Collections.Generic;
 using NightRacer.Physics;
+using NightRacer.Physics.PluginHost;
 using UnityEngine;
 using UPhysics = UnityEngine.Physics;   // the bare name `Physics` is the SDK namespace inside NightRacer.*
 
@@ -21,6 +23,8 @@ namespace NightRacer.Game
         public FakeKeyboardBackend kb;
         public FakeXInputBackend xi;
         public PgWallCounter walls;
+        /// <summary>RG-027: call-order audit between the adapter and the plugin; set only with `--reset-after`.</summary>
+        public ResetAuditPlugin audit;
         public PlaygroundSession session;
     }
 
@@ -107,6 +111,7 @@ namespace NightRacer.Game
         string _error = "";
         string _drivePlugin = "";
         PgAutoThrottle _auto;
+        ScriptedReset _scriptedReset;   // RG-027 `--reset-after`
         float _distance, _maxSpeed;
         int _frames;
         float _t0;
@@ -221,6 +226,7 @@ namespace NightRacer.Game
                 c.plugin = PhysicsPluginSource.ConfigureDrive(c.ad, Profile.Spec, p =>
                 {
                     IPhysicsPlugin q = _driveWrap != null ? _driveWrap(p) : p;
+                    q = ScriptedReset.WrapIfRequested(q, out c.audit);   // RG-027: inside the tap, so the HUD still sees the tap as the adapter's plugin
                     if (UseHudTap) { c.tap = HudTelemetryTap.Wrap(q); q = c.tap; }
                     return q;
                 }, out DrivePluginChoice choice);
@@ -318,6 +324,9 @@ namespace NightRacer.Game
             AttachHud(Car);
             float auto = float.Parse(Arg("--playground-autodrive", "0"), System.Globalization.CultureInfo.InvariantCulture);
             if (auto > 0f) { _auto = Car.go.AddComponent<PgAutoThrottle>(); _auto.Adapter = Car.ad; _auto.Seconds = auto; }
+            // RG-027: scripted reset to the spawn pose through the same adapter call as the R key (test aid)
+            ResetDiagnostics.Attach(Car.go, Car.ad);   // RG-027: [reset-diag] lines in the player log
+            _scriptedReset = ScriptedReset.Attach(Car.go, Car.ad, Car.audit, () => new KeyValuePair<Vector3, Quaternion>(pos, rot));
             _t0 = Time.realtimeSinceStartup;
             Debug.Log("[NightRacer] playground drive mode, layout " + Spec.LayoutHash + ", input settings: " + SettingsResult.Source + ", physics plugin: " + _drivePlugin);
             StartCoroutine(DriveLoop());
@@ -351,7 +360,7 @@ namespace NightRacer.Game
                 yield return null;
             }
             WriteManualReport();
-            Application.Quit(0);
+            Application.Quit(_scriptedReset != null && !_scriptedReset.AllPassed ? 1 : 0);   // RG-027: a failed scripted reset check is a failed run
         }
 
         // The driver HUD moved to Hud/HudController (RG-033). The error box of a refused start is a separate component added only then:
@@ -405,6 +414,15 @@ namespace NightRacer.Game
                 rep.Metric("wall_contact_events", Car.walls.Enter); rep.Metric("adapter_rejected_steps", Car.ad.Stats.RejectedSteps); rep.Metric("device_switches", Car.pipe.Stats.DeviceSwitches);
                 rep.Metric("adapter_step_exceptions", Car.ad.Stats.StepExceptions); rep.Metric("adapter_reset_exceptions", Car.ad.Stats.ResetExceptions); rep.Metric("adapter_faulted_at_end", Car.ad.Faulted ? 1 : 0);
                 if (_auto != null) { rep.Metric("autodrive_seconds", _auto.Seconds, "s"); rep.Metric("autodrive_speed_at_end", _auto.SpeedAtEnd, "m/s"); rep.Metric("autodrive_distance_at_end", _auto.DistanceAtEnd, "m"); }
+                // RG-027 begin: scripted reset checks (`--reset-after`)
+                if (_scriptedReset != null)
+                {
+                    rep.Check("scripted reset was requested and evaluated", _scriptedReset.Requested && _scriptedReset.Done, "requested " + _scriptedReset.Requested + ", evaluated " + _scriptedReset.Done);
+                    foreach (ResetCheck c in _scriptedReset.Checks) rep.Check(c.Name, c.Pass, c.Detail);
+                    rep.Metric("scripted_reset_at", _scriptedReset.RequestedAtSimS, "s");
+                    if (!_scriptedReset.AllPassed) { rep.status = "fail"; rep.exitCode = 1; }
+                }
+                // RG-027 end
                 rep.notes.Add("manual drive of the playground with the real devices; settings source: " + SettingsResult.Source);
                 rep.FillMarkers(Spec);
                 File.WriteAllText(Path.Combine(Path.GetFullPath(dir), "manual.json"), JsonUtility.ToJson(rep, true));

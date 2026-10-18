@@ -384,6 +384,55 @@ string brokenRoot = Path.Combine(tmp, "broken");
     Check("identity: nothing offered", c.Offered.Count == 0);
 }
 
+// --- 12. RG-027: the scripted drive-reset audit (engine-free part) -----------------------------------------------------------------
+{
+    const float dt = 0.01f;
+    ResetCheck[] Run(bool forgetsGear, bool stepBetween, int teleportsAdded, bool faulted, out ResetAuditPlugin audit)
+    {
+        var plugin = new GearPlugin { ForgetsGearOnReset = forgetsGear };
+        audit = new ResetAuditPlugin(plugin);
+        var forces = new VehicleForces();
+        var wf = new WheelForce[4];
+        var contacts = new WheelContact[4];
+        var tel = new VehicleTelemetry();
+        var input = new DriverInput { Throttle = 1f };
+        var st = new VehicleState();
+        audit.Initialize(new PhysicsConfig(), new VehicleSpec());
+        audit.Reset(in st);                                      // the Configure reset
+        for (int i = 0; i < 60; i++)
+        {
+            st.TimeS = (i + 1) * dt;
+            st.LinearVelocityBody.Z = i * 0.5f;
+            audit.Step(dt, in input, in st, contacts, ref forces, wf, ref tel);
+        }
+
+        var before = new AdapterCounters { Teleports = 0 };
+        audit.MarkRequested();
+        if (stepBetween) audit.Step(dt, in input, in st, contacts, ref forces, wf, ref tel);   // a Step sneaking in before the reset: must be caught
+        st = new VehicleState();                                 // what ApplyTeleport hands to Reset: zero velocity, zero time
+        audit.Reset(in st);
+        st.TimeS = 0.0;                                          // the adapter hands over the time at the START of the step
+        audit.Step(dt, in input, in st, contacts, ref forces, wf, ref tel);
+        var after = new AdapterCounters { Teleports = teleportsAdded, Faulted = faulted };
+        return ResetInvariants.Evaluate(audit, before, after, true).ToArray();
+    }
+
+    ResetCheck[] good = Run(false, false, 1, false, out ResetAuditPlugin a1);
+    Check("reset audit: a correct reset passes every invariant", good.All(c => c.Pass), string.Join("; ", good.Where(c => !c.Pass).Select(c => c.Name + " (" + c.Detail + ")")));
+    Check("reset audit: the baseline was taken after the Configure reset, the first step after the scripted reset matches it", a1.HasBaseline && a1.HasAfter && a1.BaselineTelemetry.Gear == 1 && a1.AfterTelemetry.Gear == 1, a1.BaselineTelemetry.Gear + " -> " + a1.AfterTelemetry.Gear);
+    Check("reset audit: counts 61 steps before and one Reset per request", a1.StepsAtRequest == 60 && a1.StepsAtResetCall == 60 && a1.Steps == 61 && a1.Resets == 2);
+    Check("reset audit: the pre-reset telemetry is recorded (gear above 1 before the reset)", a1.BeforeTelemetry.Gear > 1, a1.BeforeTelemetry.Gear.ToString());
+    ResetCheck[] bad = Run(true, false, 1, false, out _);
+    Check("reset audit: a plugin that keeps its gear over Reset is caught", bad.Any(c => !c.Pass && c.Name.Contains("gear and RPM")), string.Join("; ", bad.Select(c => c.Name + "=" + c.Pass)));
+    bad = Run(false, true, 1, false, out _);
+    Check("reset audit: a Step between the request and the Reset is caught", bad.Any(c => !c.Pass && c.Name.Contains("no plugin Step")), string.Join("; ", bad.Select(c => c.Name + "=" + c.Pass)));
+    bad = Run(false, false, 0, false, out _);
+    Check("reset audit: a missing teleport is caught", bad.Any(c => !c.Pass && c.Name.Contains("one teleport")));
+    bad = Run(false, false, 1, true, out _);
+    Check("reset audit: a set fault latch is caught", bad.Any(c => !c.Pass && c.Name.Contains("fault latch")));
+    Check("reset audit: the decorator is a pass-through (Info is the plugin's own)", a1.Info.Name == "gear-fixture" && a1.Inner is GearPlugin);
+}
+
 // --- 11. the game project carries no plugin at compile time ------------------------------------------------------------------------
 {
     string assets = Path.Combine(repoRoot, "engine-unity", "NightRacer", "Assets");
@@ -411,4 +460,21 @@ static string FindRepoRoot()
     }
 
     return dir ?? throw new InvalidOperationException("NightRacer.sln not found above " + AppContext.BaseDirectory);
+}
+
+/// <summary>Stateful stand-in with a gearbox for the reset audit: gear and RPM follow the steps since the last Reset (optionally buggy: keeps the gear).</summary>
+sealed class GearPlugin : IPhysicsPlugin
+{
+    public bool ForgetsGearOnReset;
+    int _sinceReset, _gear = 1;
+    public PhysicsPluginInfo Info => new PhysicsPluginInfo { Name = "gear-fixture", Version = "1.0.0", RequiredApi = PhysicsSdk.CurrentApi, Provides = PhysicsCapabilities.GearboxTelemetry };
+    public void Initialize(PhysicsConfig config, VehicleSpec spec) { }
+    public void Reset(in VehicleState initial) { _sinceReset = 0; if (!ForgetsGearOnReset) _gear = 1; }
+    public void Step(float dt, in DriverInput input, in VehicleState state, ReadOnlySpan<WheelContact> contacts, ref VehicleForces forces, Span<WheelForce> wheelForces, ref VehicleTelemetry telemetry)
+    {
+        _sinceReset++;
+        _gear = Math.Min(5, 1 + _sinceReset / 10 + (ForgetsGearOnReset ? _gear - 1 : 0));
+        telemetry.Gear = _gear;
+        telemetry.EngineRpm = 900f + 100f * _gear;
+    }
 }
