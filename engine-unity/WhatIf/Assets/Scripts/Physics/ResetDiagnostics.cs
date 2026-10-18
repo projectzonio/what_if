@@ -21,13 +21,42 @@ namespace NightRacer.Game
         float _since = -1f, _nextSample, _stuckFor, _lastSpeed;
         bool _stuckLogged;
         long _rejectedAtReset;
+        // last step as seen through the adapter's StepObserver (KN5 drive sets one; chained, not replaced): wheel forces and spin
+        readonly Vector3[] _wheelForce = new Vector3[8];
+        readonly float[] _wheelSpin = new float[8];
+        int _wheels;
+        bool _stepApplied, _haveStep;
+        PhysicsStatus _stepStatus;
+        Collider _hullHit;
+        int _hullHitFrame = -1;
+        Vector3 _hullHitNormal;
 
         public static ResetDiagnostics Attach(GameObject car, VehiclePhysicsAdapter adapter)
         {
             var d = car.AddComponent<ResetDiagnostics>();
             d._ad = adapter;
             d._tap = adapter.Plugin as HudTelemetryTap;
+            System.Action<StepInfo> prev = adapter.StepObserver;
+            if (prev != null) adapter.StepObserver = d.Observe(prev);   // only where an observer already exists, so the step path is not changed elsewhere
             return d;
+        }
+
+        System.Action<StepInfo> Observe(System.Action<StepInfo> prev)
+        {
+            return s =>
+            {
+                prev(s);
+                int n = s.WheelForces != null ? Mathf.Min(s.WheelForces.Length, _wheelForce.Length) : 0;
+                _wheels = n;
+                for (int i = 0; i < n; i++) { _wheelForce[i] = s.WheelForces[i].ForceBody.X * Vector3.right + s.WheelForces[i].ForceBody.Y * Vector3.up + s.WheelForces[i].ForceBody.Z * Vector3.forward; _wheelSpin[i] = s.WheelForces[i].SpinRateRadS; }
+                _stepApplied = s.PluginForcesApplied; _stepStatus = s.Status; _haveStep = true;
+            };
+        }
+
+        void OnCollisionStay(Collision c)
+        {
+            if (c.contactCount == 0) return;
+            _hullHit = c.collider; _hullHitFrame = Time.frameCount; _hullHitNormal = c.GetContact(0).normal;
         }
 
         static string F(float v) { return v.ToString("F2", CultureInfo.InvariantCulture); }
@@ -82,6 +111,15 @@ namespace NightRacer.Game
                 for (int i = 0; i < c.Length; i++)
                     sb.Append(" | w").Append(i).Append(c[i].InContact ? " contact susp " + F(c[i].SuspensionLengthM) + " n.y " + F(c[i].NormalBody.Y) : " AIR");
                 sb.Append(" | rb drag ").Append(F(rb.linearDamping)).Append(" kinematic ").Append(rb.isKinematic).Append(" angVel ").Append(F(rb.angularVelocity.magnitude));
+                DriverInput di = _ad.Input;
+                sb.Append(" | handbrake ").Append(F(di.Handbrake)).Append(" steer ").Append(F(di.Steer)).Append(" shiftUp ").Append(di.ShiftUp).Append(" shiftDown ").Append(di.ShiftDown);
+                sb.Append(" | hull hit ").Append(_hullHit != null && Time.frameCount - _hullHitFrame < 10 ? _hullHit.name + " n.y " + F(_hullHitNormal.y) : "none");
+                sb.Append(" | slope: up.y ").Append(F(rb.transform.up.y)).Append(" fwd.y ").Append(F(rb.transform.forward.y));
+                if (_haveStep)
+                {
+                    sb.Append(" | step status ").Append(_stepStatus).Append(" pluginForcesApplied ").Append(_stepApplied);
+                    for (int i = 0; i < _wheels; i++) sb.Append(" | f").Append(i).Append(" (").Append(F(_wheelForce[i].x)).Append(' ').Append(F(_wheelForce[i].y)).Append(' ').Append(F(_wheelForce[i].z)).Append(") spin ").Append(F(_wheelSpin[i]));
+                }
                 if (_tap != null) sb.Append(" | slip ratio w0 ").Append(F(_tap.SlipRatio[0])).Append(" throttleApplied ").Append(F(_tap.Telemetry.ThrottleApplied)).Append(" brakeApplied ").Append(F(_tap.Telemetry.BrakeApplied));
                 Debug.LogWarning(sb.ToString());
             }
