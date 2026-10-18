@@ -121,8 +121,22 @@ namespace NightRacer.Game
             string cli = id != null && id == selected ? Arg(HandlingArgument, null) : null;
             string user = id != null && _settings != null ? _settings.Settings.HandlingFileFor(id, PhysicsSettingsLoader.UserDir) : null;
             string path = HandlingCarrier.Choose(cli != null ? Path.GetFullPath(cli) : null, user, lp != null ? lp.ConfigFilePath : null, out string source);
+            // RG-071 begin: the derived car profile's handling for this plugin beats the user setting and the manifest config, but not an explicit --handling
+            string carFile = cli == null ? CarProfileHandlingFile(id) : null;
+            if (carFile != null) { path = carFile; source = "car profile"; }
+            // RG-071 end
             if (lp != null && LoggedHandling.Add(id + "|" + path)) Debug.Log("[NightRacer] physics plugin '" + id + "' handling: " + source + (path != null ? " (" + path + ")" : ""));
             return HandlingCarrier.Begin(path);
+        }
+
+        /// <summary>RG-071: directory of the derived car profile (handling.&lt;plugin&gt;.json files), set by the KN5 drive; null = none.</summary>
+        public static string CarProfileDir;
+
+        static string CarProfileHandlingFile(string pluginId)
+        {
+            if (CarProfileDir == null || pluginId == null) return null;
+            string file = Path.Combine(CarProfileDir, "handling." + pluginId + ".json");
+            return File.Exists(file) ? file : null;
         }
 
         /// <summary>The drive mode's plugin request: `--plugin`, else the settings; resolved against the offered plugins with the fallback rule.</summary>
