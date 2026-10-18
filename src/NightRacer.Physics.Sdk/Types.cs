@@ -102,6 +102,9 @@ namespace NightRacer.Physics
         public float Handbrake;
         public bool ShiftUp;
         public bool ShiftDown;
+        /// <summary>0..1. API 1.1: boost (nitro) request. The host sends > 0 only while its own energy meter allows it; a plugin that does not
+        /// provide <see cref="PhysicsCapabilities.Boost"/> ignores it. Appended last so a 1.0 initialiser or reader is unaffected.</summary>
+        public float Boost;
     }
 
     /// <summary>Rigid-body state owned by the engine adapter, sampled at the start of the step. World frame unless named *Body.</summary>

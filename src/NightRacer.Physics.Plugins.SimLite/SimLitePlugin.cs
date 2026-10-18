@@ -45,10 +45,10 @@ namespace NightRacer.Physics.Plugins.SimLite
         public PhysicsPluginInfo Info => new PhysicsPluginInfo
         {
             Name = PluginName,
-            Version = "1.0.0",
-            RequiredApi = new ApiVersion(1, 0),
+            Version = "1.1.0",
+            RequiredApi = new ApiVersion(1, 1),
             Provides = PhysicsCapabilities.PerWheelForces | PhysicsCapabilities.BodyForces | PhysicsCapabilities.Telemetry | PhysicsCapabilities.SurfaceAware
-                       | PhysicsCapabilities.FixedStep100Hz | PhysicsCapabilities.GearboxTelemetry,
+                       | PhysicsCapabilities.FixedStep100Hz | PhysicsCapabilities.GearboxTelemetry | PhysicsCapabilities.Boost,
         };
 
         /// <summary>The parameters in use (valid after Initialize). Treat as read-only.</summary>

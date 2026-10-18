@@ -145,6 +145,13 @@ PhysicsConfig MakeConfig() => Load<PhysicsConfig>("physics-config.valid");
     Check("contact count mismatch rejected", PhysicsValidation.ValidateStepInputs(0.02f, GoodState(), okCt, n + 1) == PhysicsStatus.ContactCountMismatch);
     var clamp = new DriverInput { Throttle = 7f, Steer = -3f };
     Check("finite out-of-range driver input is clamped", PhysicsValidation.SanitizeDriverInput(ref clamp) == PhysicsStatus.DriverInputSanitized && clamp.Throttle == 1f && clamp.Steer == -1f);
+    var boostBad = new DriverInput { Boost = float.NaN };
+    var boostHigh = new DriverInput { Boost = 4f };
+    var boostOk = new DriverInput { Boost = 0.5f };
+    Check("Boost: NaN becomes 0, > 1 clamps to 1, in range untouched (RG-034)",
+        PhysicsValidation.SanitizeDriverInput(ref boostBad) == PhysicsStatus.DriverInputSanitized && boostBad.Boost == 0f
+        && PhysicsValidation.SanitizeDriverInput(ref boostHigh) == PhysicsStatus.DriverInputSanitized && boostHigh.Boost == 1f
+        && PhysicsValidation.SanitizeDriverInput(ref boostOk) == PhysicsStatus.Ok && boostOk.Boost == 0.5f);
     Check("output over force limit is out of range",
         PhysicsValidation.ValidateOutput(new VehicleForces { ForceBody = new Vec3(2e6f, 0, 0) }, new WheelForce[n], 1e6f, 1e6f) == PhysicsStatus.PluginOutputOutOfRange);
     Check("rejected statuses are flagged, sanitized is not", PhysicsValidation.IsRejected(PhysicsStatus.NonFiniteState) && !PhysicsValidation.IsRejected(PhysicsStatus.DriverInputSanitized) && !PhysicsValidation.IsRejected(PhysicsStatus.Ok));
@@ -186,10 +193,17 @@ PhysicsConfig MakeConfig() => Load<PhysicsConfig>("physics-config.valid");
 {
     var info = new DummyPlugin().Info;
     var host = PhysicsSdk.CurrentApi;
-    Check("SDK API version is 1.0", host.Major == 1 && host.Minor == 0);
+    Check("SDK API version is 1.1 (RG-034: Boost)", host.Major == 1 && host.Minor == 1);
+    Check("1.0 plugin loads on the 1.1 host (RequiredApi 1.0 satisfied, Boost not required)", info.RequiredApi.Equals(new ApiVersion(1, 0))
+        && PhysicsSdk.CheckCompatibility(host, PhysicsCapabilities.None, info) == CompatibilityResult.Compatible);
+    Check("host that requires Boost rejects a 1.0 plugin without it", PhysicsSdk.CheckCompatibility(host, PhysicsCapabilities.Boost, info) == CompatibilityResult.MissingCapabilities);
+    var boostPlugin = info; boostPlugin.RequiredApi = new ApiVersion(1, 1); boostPlugin.Provides |= PhysicsCapabilities.Boost;
+    Check("1.1 plugin loads on the 1.1 host", PhysicsSdk.CheckCompatibility(host, PhysicsCapabilities.Boost, boostPlugin) == CompatibilityResult.Compatible);
+    Check("1.1 plugin is rejected by a 1.0 host", PhysicsSdk.CheckCompatibility(new ApiVersion(1, 0), PhysicsCapabilities.None, boostPlugin) == CompatibilityResult.PluginRequiresNewerMinor);
+    Check("Boost capability value is 64 and distinct", (uint)PhysicsCapabilities.Boost == 64u);
     Check("dummy is compatible with host", PhysicsSdk.CheckCompatibility(host, PhysicsCapabilities.PerWheelForces, info) == CompatibilityResult.Compatible);
     Check("same major, host minor newer: compatible", PhysicsSdk.CheckCompatibility(new ApiVersion(1, 3), PhysicsCapabilities.None, info) == CompatibilityResult.Compatible);
-    var newer = info; newer.RequiredApi = new ApiVersion(1, 1);
+    var newer = info; newer.RequiredApi = new ApiVersion(1, 2);
     Check("plugin needs newer minor than host: rejected", PhysicsSdk.CheckCompatibility(host, PhysicsCapabilities.None, newer) == CompatibilityResult.PluginRequiresNewerMinor);
     var major2 = info; major2.RequiredApi = new ApiVersion(2, 0);
     Check("major mismatch (plugin newer): rejected", PhysicsSdk.CheckCompatibility(host, PhysicsCapabilities.None, major2) == CompatibilityResult.MajorMismatch);

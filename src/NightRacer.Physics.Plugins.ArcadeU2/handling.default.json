@@ -49,7 +49,8 @@
     "maxReverseSpeedMps": 7,
     "standstillSpeedMps": 0.4,
     "reverseDwellS": 0.25,
-    "neutralDwellS": 0.5
+    "neutralDwellS": 0.5,
+    "liftHoldS": 2
   },
   "brakes": {
     "maxTorqueNmFront": 1800,
@@ -68,5 +69,13 @@
   },
   "resistance": {
     "rollingCoefficient": 0.012
+  },
+  "rpmAssist": {
+    "frontGripLossAtIdle": 0.1,
+    "fullGripRpmFraction": 0.7
+  },
+  "boost": {
+    "torqueScale": 1.6,
+    "maxSpeedScale": 1.1
   }
 }

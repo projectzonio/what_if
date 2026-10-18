@@ -37,7 +37,7 @@
     "capabilities": {
       "type": "array",
       "uniqueItems": true,
-      "items": { "enum": ["PerWheelForces", "BodyForces", "Telemetry", "SurfaceAware", "FixedStep100Hz", "GearboxTelemetry"] },
+      "items": { "enum": ["PerWheelForces", "BodyForces", "Telemetry", "SurfaceAware", "FixedStep100Hz", "GearboxTelemetry", "Boost"] },
       "description": "Names equal the PhysicsCapabilities flags."
     },
     "config": { "$ref": "#/$defs/relativePath", "pattern": "^.*\\.[jJ][sS][oO][nN]$", "description": "Optional plugin-owned JSON config, relative to the plugin folder." }

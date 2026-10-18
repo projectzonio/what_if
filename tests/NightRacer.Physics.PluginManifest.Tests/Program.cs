@@ -157,8 +157,8 @@ foreach (string file in Directory.GetFiles(Path.Combine(schemaDir, "fixtures"), 
     string dir = Folder("arcade-u2", null, arcadeDll, "NightRacer.Physics.Plugins.ArcadeU2.dll", "bin");
     File.Copy(arcadeCfg, Path.Combine(dir, "handling.default.json"));
     string sha = Sha(Path.Combine(dir, "bin", "NightRacer.Physics.Plugins.ArcadeU2.dll"));
-    string caps = "\"PerWheelForces\",\"BodyForces\",\"Telemetry\",\"SurfaceAware\",\"FixedStep100Hz\",\"GearboxTelemetry\"";
-    File.WriteAllText(Path.Combine(dir, "plugin.json"), Manifest("arcade-u2", "bin/NightRacer.Physics.Plugins.ArcadeU2.dll", typeof(ArcadeU2Plugin).FullName!, sha, caps, "1.0", ",\"config\":\"handling.default.json\""));
+    string caps = "\"PerWheelForces\",\"BodyForces\",\"Telemetry\",\"SurfaceAware\",\"FixedStep100Hz\",\"GearboxTelemetry\",\"Boost\"";
+    File.WriteAllText(Path.Combine(dir, "plugin.json"), Manifest("arcade-u2", "bin/NightRacer.Physics.Plugins.ArcadeU2.dll", typeof(ArcadeU2Plugin).FullName!, sha, caps, "1.1", ",\"config\":\"handling.default.json\""));
     PluginValidationResult r = Run(dir, PhysicsCapabilities.PerWheelForces | PhysicsCapabilities.Telemetry);
     Check("valid arcade-u2 folder (sub-folder DLL, config, capabilities) passes", r.Ok && r.ConfigFilePath == Path.Combine(dir, "handling.default.json") && r.EntryAssemblyPath!.EndsWith(Path.Combine("bin", "NightRacer.Physics.Plugins.ArcadeU2.dll")), r.Describe());
     Check("declared capabilities match the plugin's own Info.Provides",
@@ -217,6 +217,22 @@ Rejected("duplicate capability", Run(Folder("capdup", Manifest("capdup", "plugin
 // compatibility
 Rejected("API major mismatch", Run(Folder("major", Manifest("major", "plugin.dll", DummyType, dummySha, "", "2.0"), dummyDll)), PluginIssueCode.ApiMajorMismatch);
 Rejected("plugin requires a newer API minor", Run(Folder("newer", Manifest("newer", "plugin.dll", DummyType, dummySha, "", host.Major + "." + (host.Minor + 1)), dummyDll)), PluginIssueCode.ApiMinorTooNew);
+
+// RG-034 (SDK 1.1, Boost): a 1.0 plugin keeps loading on the 1.1 host, a 1.1 plugin needs a 1.1 host, Boost is a declarable capability
+{
+    Check("RG-034: the host is API 1.1", host.Equals(new ApiVersion(1, 1)));
+    PluginValidationResult old10 = Run(Folder("old10", Manifest("old10", "plugin.dll", DummyType, dummySha, "", "1.0"), dummyDll));
+    Check("RG-034: a manifest with apiVersion 1.0 (Dummy) is accepted by the 1.1 host", old10.Ok, old10.Describe());
+    PluginValidationResult old10Req = Run(Folder("old10b", Manifest("old10b", "plugin.dll", DummyType, dummySha, "\"Telemetry\"", "1.0"), dummyDll), PhysicsCapabilities.None);
+    Check("RG-034: a 1.0 plugin is still accepted when the host requires nothing new", old10Req.Ok, old10Req.Describe());
+    string boostDir = Folder("boost11", Manifest("boost11", "plugin.dll", DummyType, dummySha, "\"Boost\"", "1.1"), dummyDll);
+    PluginValidationResult boost11 = Run(boostDir, PhysicsCapabilities.Boost);
+    Check("RG-034: apiVersion 1.1 declaring Boost is accepted by the 1.1 host, also when the host requires Boost", boost11.Ok, boost11.Describe());
+    PluginValidationResult onOldHost = PluginFolderValidator.Validate(boostDir, new ApiVersion(1, 0));
+    Check("RG-034: the same 1.1 plugin is refused by a 1.0 host (ApiMinorTooNew)", !onOldHost.Ok && onOldHost.Has(PluginIssueCode.ApiMinorTooNew), onOldHost.Describe());
+    PluginValidationResult needBoost = Run(Folder("old10c", Manifest("old10c", "plugin.dll", DummyType, dummySha, "", "1.0"), dummyDll), PhysicsCapabilities.Boost);
+    Check("RG-034: a host that requires Boost refuses a plugin that does not declare it (CapabilityMissing)", !needBoost.Ok && needBoost.Has(PluginIssueCode.CapabilityMissing), needBoost.Describe());
+}
 Rejected("host requires a capability the plugin does not declare", Run(Folder("nocap", Manifest("nocap", "plugin.dll", DummyType, dummySha, "\"Telemetry\""), dummyDll), PhysicsCapabilities.Telemetry | PhysicsCapabilities.SurfaceAware), PluginIssueCode.CapabilityMissing);
 Rejected("folder name differs from id", Run(Folder("other-name", Manifest("dummy", "plugin.dll", DummyType, dummySha), dummyDll)), PluginIssueCode.FolderNameMismatch);
 {

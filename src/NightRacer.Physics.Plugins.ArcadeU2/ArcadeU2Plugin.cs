@@ -46,10 +46,10 @@ namespace NightRacer.Physics.Plugins.ArcadeU2
         public PhysicsPluginInfo Info => new PhysicsPluginInfo
         {
             Name = PluginName,
-            Version = "1.0.0",
-            RequiredApi = new ApiVersion(1, 0),
+            Version = "1.1.0",
+            RequiredApi = new ApiVersion(1, 1),
             Provides = PhysicsCapabilities.PerWheelForces | PhysicsCapabilities.BodyForces | PhysicsCapabilities.Telemetry | PhysicsCapabilities.SurfaceAware
-                       | PhysicsCapabilities.FixedStep100Hz | PhysicsCapabilities.GearboxTelemetry,
+                       | PhysicsCapabilities.FixedStep100Hz | PhysicsCapabilities.GearboxTelemetry | PhysicsCapabilities.Boost,
         };
 
         /// <summary>Where the active handling came from: a file path or <see cref="HandlingLoader.DefaultsSource"/> (valid after Initialize).</summary>
@@ -167,6 +167,11 @@ namespace NightRacer.Physics.Plugins.ArcadeU2
             float handbrake = input.Handbrake;
             float wheelBrake = _gb.WheelBrake;
 
+            // RG-034 rpm assist: low engine rpm costs the front axle some lateral grip (mild understeer), full grip from FullGripRpmFraction x redline
+            float rpmFull = _p.FullGripRpmFraction * _p.RedlineRpm;
+            float rpmT = Clamp((_gb.Rpm - _p.IdleRpm) / MathF.Max(rpmFull - _p.IdleRpm, 1f), 0f, 1f);
+            float frontLatScale = 1f - _p.LowRpmFrontGripLoss * (1f - rpmT);
+
             for (int i = 0; i < wheelForces.Length; i++)
             {
                 WheelSpec ws = _wheels[i];
@@ -213,7 +218,7 @@ namespace NightRacer.Physics.Plugins.ArcadeU2
                 float alpha = MathF.Atan2(vt, vref);
                 float a = MathF.Abs(alpha);
                 float shape = MathF.Sin(_gripC * MathF.Atan(_gripB * a));
-                float fLat = -cap * (alpha < 0f ? -shape : shape);
+                float fLat = -(_front[i] ? cap * frontLatScale : cap) * (alpha < 0f ? -shape : shape);
                 float stable = 0.4f * _mass[i] * MathF.Abs(vt) / dt;
                 if (MathF.Abs(fLat) > stable) fLat = fLat < 0f ? -stable : stable;
 

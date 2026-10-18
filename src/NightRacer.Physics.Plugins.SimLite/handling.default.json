@@ -73,5 +73,9 @@
     "dragArea": 0.65,
     "downforceArea": 0,
     "rollingCoefficient": 0.012
+  },
+  "boost": {
+    "boostTorqueScale": 1.6,
+    "boostMaxSpeedScale": 1.1
   }
 }

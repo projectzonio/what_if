@@ -34,11 +34,16 @@ namespace NightRacer.Physics.Plugins.ArcadeU2
         private bool _limiterCut;
         private bool _prevUp;
         private bool _prevDown;
+        private float _thrPeak;
+        private float _thrPeakRemain;
+        private readonly float _boostCapSpeed;
 
         public Gearbox(HandlingProfile profile, float drivenWheelRadiusM)
         {
             _p = profile;
             _wheelRadius = drivenWheelRadiusM;
+            // RG-034: speed at the redline in the top gear; boost torque fades out towards BoostMaxSpeedScale x this
+            _boostCapSpeed = _p.BoostMaxSpeedScale * _p.RedlineRpm / (RadPerSToRpm * _p.GearRatios[_p.GearCount - 1] * _p.FinalDrive) * _wheelRadius;
         }
 
         /// <summary>-1 reverse, 0 neutral, 1..n.</summary>
@@ -64,6 +69,8 @@ namespace NightRacer.Physics.Plugins.ArcadeU2
             _limiterCut = false;
             _prevUp = false;
             _prevDown = false;
+            _thrPeak = 0f;
+            _thrPeakRemain = 0f;
             DriveForceN = 0f;
             DriveDemand = 0f;
             WheelBrake = 0f;
@@ -91,6 +98,12 @@ namespace NightRacer.Physics.Plugins.ArcadeU2
             _prevUp = input.ShiftUp;
             _prevDown = input.ShiftDown;
 
+            // RG-034: recent throttle peak for the upshift point. It follows the throttle up at once and, after a lift, stays for LiftHoldS (then
+            // follows the throttle down), so lifting off never lowers the upshift rpm below the current rpm and shifts the wrong way.
+            if (throttle >= _thrPeak) { _thrPeak = throttle; _thrPeakRemain = _p.LiftHoldS; }
+            else if (_thrPeakRemain > 0f) _thrPeakRemain -= dt;
+            else _thrPeak = throttle;
+
             // reverse, neutral and first
             if (Gear >= 0)
             {
@@ -107,7 +120,7 @@ namespace NightRacer.Physics.Plugins.ArcadeU2
                 else if (downEdge && Gear > 1 && RpmFor(Gear - 1, speed) <= _p.RedlineRpm * 1.02f) { Select(Gear - 1); _manualHold = _p.ManualHoldS; }
                 else if (_manualHold <= 0f && _sinceShift >= _p.MinShiftIntervalS)
                 {
-                    float up = Lerp(_p.UpshiftRpmLight, _p.UpshiftRpm, throttle);
+                    float up = Lerp(_p.UpshiftRpmLight, _p.UpshiftRpm, _thrPeak);
                     float down = Lerp(_p.DownshiftRpmLight, _p.DownshiftRpm, throttle);
                     float now = RpmFor(Gear, speed);
                     if (Gear < n && now > up) Select(Gear + 1);
@@ -145,6 +158,14 @@ namespace NightRacer.Physics.Plugins.ArcadeU2
                 }
                 else
                 {
+                    // RG-034 boost: engine torque multiplier, forward gears only, faded out towards the speed cap
+                    float boost = input.Boost > 0f ? (input.Boost > 1f ? 1f : input.Boost) : 0f;
+                    if (boost > 0f)
+                    {
+                        float fade = Clamp((_boostCapSpeed - speed) / (0.1f * _boostCapSpeed), 0f, 1f);
+                        torque *= 1f + (_p.BoostTorqueScale - 1f) * boost * fade;
+                    }
+
                     float brakeT = (1f - DriveDemand) * _p.EngineBrakeNm * (Rpm / _p.RedlineRpm) * Clamp((rpmWheel - _p.IdleRpm) / 300f, 0f, 1f);
                     DriveForceN = torque * k - brakeT * k * Clamp(vLong / 0.5f, -1f, 1f);
                 }

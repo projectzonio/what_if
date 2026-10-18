@@ -58,6 +58,7 @@ public static class Scenarios
         new("nan-guard", "Injects bad dt, state, contacts, driver input and plugin output at fixed steps; every fault must be caught and nothing may propagate.", PhysicsCapabilities.None, false, NanGuard),
         new("gearbox-accel", "Full throttle to 100 km/h; records gear and RPM (needs the GearboxTelemetry capability).", PhysicsCapabilities.GearboxTelemetry, true, GearboxAccel),
         new("reverse", "10 m/s, brake held to standstill and beyond (the plugin must engage reverse and back up to its speed limit), then full throttle (it must brake the reverse motion and return to first). Needs GearboxTelemetry.", PhysicsCapabilities.GearboxTelemetry, true, Reverse),
+        new("boost", "Full throttle from standstill for 60 s, once with Boost = 1 held and once without (same plugin): compares 0-100 and top speed; no NaN/infinity. Needs the Boost capability (SDK 1.1).", PhysicsCapabilities.Boost, true, BoostRun),
     };
 
     public static ScenarioDef? Find(string name) => Array.Find(All, s => s.Name == name);
@@ -436,6 +437,31 @@ public static class Scenarios
             $"throttle={garbage.Throttle} brake={garbage.Brake} steer={garbage.Steer} handbrake={garbage.Handbrake} called={garbage.PluginCalled}"));
         o.Checks.Add(new CodeCheck("fixture state stayed finite on every step", s.NonFiniteStateSteps == 0, s.NonFiniteStateSteps.ToString()));
         o.Checks.Add(new CodeCheck("exactly the one injected plugin exception was seen", s.PluginExceptions == 1, s.PluginExceptions.ToString()));
+        return o;
+    }
+
+    private static ScenarioOutcome BoostRun(ScenarioContext c)
+    {
+        Session reference = c.NewSession(1f, 0);
+        reference.Run("settle", 3.0, (_, st) => default);
+        List<StepRecord> rr = reference.Run("run", 60.0, (_, st) => new DriverInput { Throttle = 1f });
+        Session s = c.NewSession(1f, 0);
+        s.Run("settle", 3.0, (_, st) => default);
+        List<StepRecord> br = s.Run("run", 60.0, (_, st) => new DriverInput { Throttle = 1f, Boost = 1f });
+        var o = new ScenarioOutcome { Session = s };
+        double? refT = CrossTime(rr, x => x.S.Vz, Kmh100), boostT = CrossTime(br, x => x.S.Vz, Kmh100);
+        double refTop = rr.Max(x => x.S.Vz), boostTop = br.Max(x => x.S.Vz);
+        o.Metrics.Add("timeTo100KmhS", boostT);
+        o.Metrics.Add("refTimeTo100KmhS", refT);
+        o.Metrics.Add("accelGainRatio", refT.HasValue && boostT.HasValue && boostT.Value > 0 ? refT.Value / boostT.Value : null);
+        o.Metrics.Add("boostTopSpeedMps", boostTop);
+        o.Metrics.Add("refTopSpeedMps", refTop);
+        o.Metrics.Add("topSpeedRatio", refTop > 0 ? boostTop / refTop : null);
+        o.Metrics.Add("boostSpeedAtEndMps", br[^1].S.Vz);
+        Straight(o, br);
+        Common(o);
+        o.Checks.Add(new CodeCheck("boost run stayed finite on every step (state, telemetry, no rejected step)", s.NonFiniteStateSteps == 0 && s.TelemetryNonFiniteSteps == 0 && s.RejectedSteps == 0, $"{s.NonFiniteStateSteps}/{s.TelemetryNonFiniteSteps}/{s.RejectedSteps}"));
+        o.Checks.Add(new CodeCheck("the boosted car reaches 100 km/h", boostT.HasValue, boostT?.ToString() ?? "never"));
         return o;
     }
 

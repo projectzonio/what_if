@@ -96,8 +96,8 @@ float SumZ(WheelForce[] wf) => wf.Sum(f => f.ForceBody.Z);
 // --- 1. plugin identity -----------------------------------------------------------------------------------------------------------
 {
     var info = new ArcadeU2Plugin().Info;
-    Check("plugin is named arcade-u2, API 1.0, provides gearbox telemetry and body forces", info.Name == "arcade-u2" && info.RequiredApi.Major == 1 && info.RequiredApi.Minor == 0
-        && info.Provides.HasFlag(PhysicsCapabilities.GearboxTelemetry) && info.Provides.HasFlag(PhysicsCapabilities.BodyForces) && info.Provides.HasFlag(PhysicsCapabilities.FixedStep100Hz));
+    Check("plugin is named arcade-u2, API 1.1, provides gearbox telemetry, body forces and boost", info.Name == "arcade-u2" && info.RequiredApi.Major == 1 && info.RequiredApi.Minor == 1
+        && info.Provides.HasFlag(PhysicsCapabilities.Boost) && info.Provides.HasFlag(PhysicsCapabilities.GearboxTelemetry) && info.Provides.HasFlag(PhysicsCapabilities.BodyForces) && info.Provides.HasFlag(PhysicsCapabilities.FixedStep100Hz));
     Check("plugin references the SDK only (no engine assembly)", typeof(ArcadeU2Plugin).Assembly.GetReferencedAssemblies().All(a => a.Name == "netstandard" || a.Name!.StartsWith("NightRacer.Physics.Sdk") || a.Name.StartsWith("System")));
     Check("compatible with the SDK host", PhysicsSdk.CheckCompatibility(PhysicsSdk.CurrentApi, PhysicsCapabilities.None, info) == CompatibilityResult.Compatible);
 }
@@ -248,6 +248,125 @@ float SumZ(WheelForce[] wf) => wf.Sum(f => f.ForceBody.Z);
     for (int i = 0; i < 40; i++) fadeGear = Gear(r3, In(brake: 1f), 0);
     Drive(r3, In(brake: 1f), -HandlingProfile.Default().MaxReverseSpeed - 0.5, out _, out WheelForce[] wfMax, out _);
     Check("reverse: the drive fades out at the reverse speed limit", fadeGear == -1 && SumZ(wfMax) > -500f, $"fz={SumZ(wfMax)}");
+}
+
+// --- 3b. RG-034: no upshift on a throttle lift, boost, rpm assist, older handling files ------------------------------------------------
+{
+    float rDriven = spec.Wheels.First(w => w.Driven).RadiusM;
+    HandlingProfile def = HandlingProfile.Default();
+    // speed that gives 5000 rpm in 3rd gear
+    double v5000 = 5000.0 / (9.5492966 * def.GearRatios[2] * def.FinalDrive) * rDriven;
+
+    // returns the gear sequence: 1 s full throttle at the speed (gear 3 settles in), then the lift
+    List<int> LiftRun(HandlingProfile profile, float liftThrottle, double liftSeconds)
+    {
+        var p = NewPlugin(profile, 8.0);
+        var gs = new List<int>();
+        for (int i = 0; i < 400; i++) Drive(p, In(1f), 8.0 + (v5000 - 8.0) * Math.Min(1.0, i / 150.0), out _, out _, out _);   // reach 5000 rpm in a gear under power
+        Drive(p, In(1f), v5000, out VehicleTelemetry t0, out _, out _);
+        gs.Add(t0.Gear);
+        for (int i = 0; i < (int)(liftSeconds / 0.02); i++)
+        {
+            Drive(p, In(liftThrottle), v5000, out VehicleTelemetry t, out _, out _);
+            gs.Add(t.Gear);
+        }
+
+        return gs;
+    }
+
+    List<int> lift = LiftRun(def, 0f, 1.8);
+    Check("gearbox (RG-034): 5000 rpm in a held gear, throttle lifted to 0: no upshift within 1.8 s", lift.Distinct().Count() == 1, string.Join(",", lift.Distinct()));
+    List<int> half = LiftRun(def, 0.3f, 1.8);
+    Check("gearbox (RG-034): lifted to 0.3 at 5000 rpm: no upshift within 1.8 s", half.Distinct().Count() == 1, string.Join(",", half.Distinct()));
+    HandlingProfile noHold = def.Clone();
+    noHold.LiftHoldS = 0f;
+    List<int> old = LiftRun(noHold, 0f, 1.8);
+    Check("gearbox (RG-034): without the lift hold (liftHoldS 0) the old behaviour is back: the lift upshifts (the test discriminates)", old.Distinct().Count() > 1 && old[^1] > old[0], string.Join(",", old.Distinct()));
+
+    var brief = NewPlugin(null, v5000);
+    int briefGear = 0, briefChanges = 0;
+    for (int i = 0; i < 400; i++)
+    {
+        float th = (i % 100) < 25 ? 0f : 1f;   // 0.5 s lifts every 2 s
+        Drive(brief, In(th), v5000, out VehicleTelemetry bt, out _, out _);
+        if (briefGear != 0 && bt.Gear != briefGear) briefChanges++;
+        briefGear = bt.Gear;
+    }
+
+    Check("gearbox (RG-034): repeated brief lifts (corner entries) never cause a shift", briefChanges == 0, briefChanges.ToString());
+
+    var hold = NewPlugin(null, 8.0);
+    for (int i = 0; i < 400; i++) Drive(hold, In(1f), 8.0 + (v5000 - 8.0) * Math.Min(1.0, i / 150.0), out _, out _, out _);
+    int g0 = Gear(hold, In(1f), v5000);
+    int gEnd = g0;
+    for (int i = 0; i < 400; i++) gEnd = Gear(hold, In(0f), v5000);   // 8 s of coasting at a (held, unrealistic) constant 5000 rpm
+    Check("gearbox (RG-034): the hold ends: after liftHoldS a long coast at the same rpm upshifts again (no gear stuck forever)", gEnd > g0, $"{g0}->{gEnd}");
+
+    // rpm assist: low rpm costs the front axle lateral grip
+    float FrontLat(HandlingProfile prof, double vz, float rpmPedal)
+    {
+        var p = NewPlugin(prof, vz);
+        var st = new VehicleState { Orientation = Quat.Identity, LinearVelocityBody = new Vec3(3f, 0f, (float)vz) };
+        var wf = new WheelForce[spec.Wheels.Length];
+        VehicleForces f = default;
+        VehicleTelemetry tel = default;
+        var inp = In(rpmPedal);
+        for (int i = 0; i < 20; i++) p.Step(0.02f, in inp, in st, FlatContacts(), ref f, wf, ref tel);
+        float sum = 0f;
+        for (int i = 0; i < wf.Length; i++) if (spec.Wheels[i].AttachmentBody.Z > 0f) sum += MathF.Abs(wf[i].ForceBody.X);
+        return sum;
+    }
+
+    HandlingProfile noAssist = def.Clone();
+    noAssist.LowRpmFrontGripLoss = 0f;
+    float latAssist = FrontLat(def, 30.0, 0f), latNone = FrontLat(noAssist, 30.0, 0f);
+    Check("rpm assist (RG-034): at low engine rpm the front axle gives less lateral force than without the assist", latAssist < latNone * 0.97f, $"{latAssist} vs {latNone}");
+    float highRatio = FrontLat(def, 45.0, 1f) / FrontLat(noAssist, 45.0, 1f), lowRatio = latAssist / latNone;
+    Check("rpm assist (RG-034): the loss is smaller at high rpm than at low rpm", highRatio > lowRatio + 0.02f, $"high {highRatio} low {lowRatio}");
+
+    // boost: more drive force while it is requested, only in forward gears, nothing without the request or beyond the speed cap
+    float Drv(double vz, float boost, float throttle = 1f)
+    {
+        var p = NewPlugin(null, vz);
+        var inp = new DriverInput { Throttle = throttle, Boost = boost };
+        for (int i = 0; i < 30; i++) Drive(p, inp, vz, out _, out _, out _);
+        Drive(p, inp, vz, out _, out WheelForce[] wf, out _);
+        return SumZ(wf);
+    }
+
+    float f0 = Drv(20.0, 0f), f1 = Drv(20.0, 1f), fHalf = Drv(20.0, 0.5f);
+    Check("boost (RG-034): Boost = 1 adds drive force (> 1.3x), Boost = 0.5 lies in between", f1 > f0 * 1.3f && fHalf > f0 && fHalf < f1, $"{f0} {fHalf} {f1}");
+    Check("boost (RG-034): NaN, negative and > 1 requests are harmless (NaN/negative = no boost, > 1 = full)", Drv(20.0, float.NaN) == f0 && Drv(20.0, -3f) == f0 && Drv(20.0, 9f) == f1);
+    double vCap = def.BoostMaxSpeedScale * def.RedlineRpm / (9.5492966 * def.GearRatios[^1] * def.FinalDrive) * rDriven;
+    Check("boost (RG-034): no extra force at or beyond the speed cap", Drv(vCap * 1.01, 1f) == Drv(vCap * 1.01, 0f));
+    Check("boost (RG-034): no extra force without throttle (the multiplier acts on the engine torque)", MathF.Abs(Drv(20.0, 1f, 0f) - Drv(20.0, 0f, 0f)) < 1e-3f);
+    float RevForce(float boost)
+    {
+        var rp = NewPlugin();
+        var reverseIn = new DriverInput { Brake = 1f, Boost = boost };
+        VehicleTelemetry rt = default;
+        WheelForce[] rwf = Array.Empty<WheelForce>();
+        for (int i = 0; i < 60; i++) Drive(rp, reverseIn, 0.0, out rt, out rwf, out _);
+        return rt.Gear == -1 ? SumZ(rwf) : float.NaN;
+    }
+
+    float rv0 = RevForce(0f);
+    Check("boost (RG-034): reverse engages and is not boosted (same force with and without Boost)", !float.IsNaN(rv0) && RevForce(1f) == rv0, rv0.ToString());
+
+    // older handling files load unchanged: the new keys are optional with compiled defaults
+    var files = new List<string> { Path.Combine(repoRoot, "src", "NightRacer.Physics.Plugins.ArcadeU2", "handling.default.json") };
+    files.AddRange(Directory.GetFiles(variantsDir, "*.json"));
+    files.AddRange(Directory.GetFiles(Path.Combine(repoRoot, "schemas", "mod", "v1", "fixtures"), "handling.valid.arcade-u2*.json"));
+    string rg071 = Path.Combine(repoRoot, "artifacts", "rg071", "from-logs");
+    if (Directory.Exists(rg071)) files.AddRange(Directory.GetFiles(rg071, "handling.arcade-u2.json", SearchOption.AllDirectories));
+    foreach (string f in files)
+    {
+        bool ok = HandlingProfile.TryParse(File.ReadAllText(f), out HandlingProfile? loaded, out string e);
+        Check("older handling file loads unchanged (RG-034 keys default): " + Path.GetFileName(f), ok && loaded!.BoostTorqueScale == def.BoostTorqueScale && loaded.LiftHoldS == def.LiftHoldS, e);
+    }
+
+    Check("boost keys parse and are range-checked", HandlingProfile.TryParse("{ \"schemaVersion\": 1, \"boost\": { \"torqueScale\": 2.0, \"maxSpeedScale\": 1.3 } }", out HandlingProfile? b, out _) && b!.BoostTorqueScale == 2f
+        && !HandlingProfile.TryParse("{ \"schemaVersion\": 1, \"boost\": { \"torqueScale\": 9 } }", out _, out string be) && be.Contains("boost.torqueScale"));
 }
 
 // --- 4. determinism and allocation --------------------------------------------------------------------------------------------------

@@ -97,8 +97,8 @@ float SumZ(WheelForce[] wf) => wf.Sum(f => f.ForceBody.Z);
 // --- 1. plugin identity -----------------------------------------------------------------------------------------------------------
 {
     var info = new SimLitePlugin().Info;
-    Check("plugin is named sim-lite, API 1.0, provides gearbox telemetry and body forces", info.Name == "sim-lite" && info.RequiredApi.Major == 1 && info.RequiredApi.Minor == 0
-        && info.Provides.HasFlag(PhysicsCapabilities.GearboxTelemetry) && info.Provides.HasFlag(PhysicsCapabilities.BodyForces) && info.Provides.HasFlag(PhysicsCapabilities.FixedStep100Hz));
+    Check("plugin is named sim-lite, API 1.1, provides gearbox telemetry, body forces and boost", info.Name == "sim-lite" && info.RequiredApi.Major == 1 && info.RequiredApi.Minor == 1
+        && info.Provides.HasFlag(PhysicsCapabilities.Boost) && info.Provides.HasFlag(PhysicsCapabilities.GearboxTelemetry) && info.Provides.HasFlag(PhysicsCapabilities.BodyForces) && info.Provides.HasFlag(PhysicsCapabilities.FixedStep100Hz));
     var refs = typeof(SimLitePlugin).Assembly.GetReferencedAssemblies();
     Check("plugin references the SDK only (no engine assembly, no other plugin)", refs.All(a => a.Name == "netstandard" || a.Name!.StartsWith("NightRacer.Physics.Sdk") || a.Name.StartsWith("System")), string.Join(",", refs.Select(a => a.Name)));
     Check("compatible with the SDK host", PhysicsSdk.CheckCompatibility(PhysicsSdk.CurrentApi, PhysicsCapabilities.None, info) == CompatibilityResult.Compatible);
@@ -298,6 +298,46 @@ float SumZ(WheelForce[] wf) => wf.Sum(f => f.ForceBody.Z);
     for (int i = 0; i < 40; i++) fadeGear = Gear(r3, In(brake: 1f), 0);
     Drive(r3, In(brake: 1f), -new SimLiteParams().MaxReverseSpeedMps - 0.5, out _, out WheelForce[] wfMax, out _);
     Check("reverse: the drive fades out at the reverse speed limit", fadeGear == -1 && SumZ(wfMax) > -500f, $"fz={SumZ(wfMax)}");
+}
+
+// --- 3b. RG-034: boost, older handling files ----------------------------------------------------------------------------------------
+{
+    var def = new SimLiteParams();
+    float Drv(double vz, float boost, float throttle = 1f)
+    {
+        var p = NewPlugin(null, vz);
+        var inp = new DriverInput { Throttle = throttle, Boost = boost };
+        for (int i = 0; i < 30; i++) Drive(p, inp, vz, out _, out _, out _);
+        Drive(p, inp, vz, out _, out WheelForce[] wf, out _);
+        return SumZ(wf);
+    }
+
+    float f0 = Drv(20.0, 0f), f1 = Drv(20.0, 1f), fHalf = Drv(20.0, 0.5f);
+    Check("boost (RG-034): Boost = 1 adds drive force (> 1.2x), Boost = 0.5 lies in between", f1 > f0 * 1.2f && fHalf > f0 && fHalf < f1, $"{f0} {fHalf} {f1}");
+    Check("boost (RG-034): NaN and negative requests are no boost, > 1 equals 1", Drv(20.0, float.NaN) == f0 && Drv(20.0, -3f) == f0 && Drv(20.0, 9f) == f1);
+    double rDriven = spec.Wheels.First(w => w.Driven).RadiusM;
+    double vCap = def.BoostMaxSpeedScale * def.RedlineRpm / (9.5492966 * def.GearRatios[^1] * def.FinalDrive) * rDriven;
+    Check("boost (RG-034): no extra force at or beyond the speed cap", Drv(vCap * 1.01, 1f) == Drv(vCap * 1.01, 0f));
+    Check("boost (RG-034): no extra force without throttle", MathF.Abs(Drv(20.0, 1f, 0f) - Drv(20.0, 0f, 0f)) < 1e-3f);
+
+    var files = new List<string> { handlingDefaultPath };
+    // (the benchmarks/physics-harness/handling presets are arcade-u2 files; the arcade-u2 tests load them)
+    files.AddRange(Directory.GetFiles(Path.Combine(repoRoot, "schemas", "mod", "v1", "fixtures"), "handling.valid.sim-lite*.json"));
+    string rg071 = Path.Combine(repoRoot, "artifacts", "rg071", "from-logs");
+    if (Directory.Exists(rg071)) files.AddRange(Directory.GetFiles(rg071, "handling.sim-lite.json", SearchOption.AllDirectories));
+    foreach (string f in files)
+    {
+        SimLiteParams loaded = SimLiteHandling.LoadFile(f, out string src, out string err);
+        Check("older handling file loads unchanged (RG-034 keys default): " + Path.GetFileName(f), err.Length == 0 && src == f && loaded.BoostTorqueScale == def.BoostTorqueScale && loaded.BoostMaxSpeedScale == def.BoostMaxSpeedScale, err);
+    }
+
+    string bf = Path.Combine(tmp, "boost.json");
+    File.WriteAllText(bf, "{ \"schemaVersion\": 1, \"boost\": { \"boostTorqueScale\": 2.0 } }");
+    SimLiteParams b = SimLiteHandling.LoadFile(bf, out _, out string be);
+    Check("boost key parses from JSON (section 'boost')", be.Length == 0 && b.BoostTorqueScale == 2f, be);
+    File.WriteAllText(bf, "{ \"schemaVersion\": 1, \"boost\": { \"boostTorqueScale\": 9 } }");
+    SimLiteHandling.LoadFile(bf, out _, out string bad);
+    Check("an out-of-range boost value rejects the file as a whole", bad.Length > 0, bad);
 }
 
 // --- 4. determinism and allocation --------------------------------------------------------------------------------------------------

@@ -36,6 +36,7 @@ namespace NightRacer.Physics.Plugins.SimLite
             },
             new[] { "brakes", "BrakeTorqueFrontNm", "BrakeTorqueRearNm", "HandbrakeTorqueRearNm", "AbsLevel", "TcLevel" },
             new[] { "aero", "DragArea", "DownforceArea", "RollingCoefficient" },
+            new[] { "boost", "BoostTorqueScale", "BoostMaxSpeedScale" },
         };
 
         /// <summary>Public fields of <see cref="SimLiteParams"/> that no section lists (a test requires none).</summary>
