@@ -16,7 +16,8 @@ Why a library plus a thin Unity seam: discovery, validation, loading and the ide
 
 - **Discovery** runs once per process, on first use (`PhysicsPluginSource.Catalog`). A plugin copied in while the game runs appears only after a restart.
 - **Loading** uses `Assembly.LoadFrom`, and assemblies are never unloaded (Mono cannot unload them). IL2CPP is not allowed while external plugins exist (ADR-020).
-- **Switching** between offered plugins only happens when a drive starts or is reset: a new instance (`TryCreate`), then `Initialize` + `Reset` in `VehiclePhysicsAdapter.Configure`.
+- **Selection** happens once, when the drive starts: a new instance (`TryCreate`), then `Initialize` + `Reset` in `VehiclePhysicsAdapter.Configure`. The plugin is chosen by `--plugin <id>` (the provisional launcher passes it) or by the settings; an in-game switch belongs to the future game settings (RG-052, user decision 2026-10-18). There is **no runtime switch mid-drive, no hot reload and no unload**: a plugin added, replaced or removed while the game runs takes effect at the next start only.
+- **Drive reset (R, checkpoint reset, playground reset)** is not a switch: `VehiclePhysicsAdapter.RequestTeleport` sets a flag, and the next fixed step applies it *before* any plugin call: pose and zero velocity, `ResetAuditPlugin`-visible plugin `Reset` (gear, RPM, wheel state, timers via `VehicleState.TimeS = 0`), fault latch cleared. No plugin `Step` runs between the request and the `Reset`.
 
 ## Public calls
 
@@ -52,6 +53,10 @@ Load stage (`Stage = Load`, `PluginLoadCode`), checked in this order:
 | `ApiIncompatible` | `PhysicsSdk.CheckCompatibility` on the loaded Info. |
 
 Run-time stage (`Stage = Runtime`): `CreateThrew`, `InitializeThrew` (also covers `Reset` inside `Configure`). A `Step` that throws is not a catalog failure: `VehiclePhysicsAdapter` counts it as a rejected step (`Stats.StepExceptions`), and the existing policy (auto-reset every 0.1 s, fault latch after 2 resets, cleared by a teleport) applies. A `Reset` exception during an auto-reset or teleport is counted in `Stats.ResetExceptions`.
+
+## Scripted reset check (`--reset-after <sim seconds>`, RG-027)
+
+A test aid of the playground drive mode and the KN5 drive mode. After the given simulation time the game requests the same teleport as the R key (to the spawn pose), and `ResetInvariants.Evaluate` checks the result through a `ResetAuditPlugin` that sits between the adapter and the plugin (inside the HUD tap): one plugin `Reset`, no `Step` before it, zero velocity and zero `TimeS` at the `Reset`, one teleport applied, fault latch clear, no rejected step and no exception around it, and gear/RPM of the first step after the reset equal to the first step of the run (only when the plugin reports a gearbox). Without the argument no decorator exists, so the normal path is unchanged (0 B per fixed step). Headless test of the rule: section 12 of `tests/NightRacer.Physics.PluginHost.Tests`.
 
 ## Trust
 

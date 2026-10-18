@@ -125,9 +125,16 @@ namespace NightRacer.Game
             string carFile = cli == null ? CarProfileHandlingFile(id) : null;
             if (carFile != null) { path = carFile; source = "car profile"; }
             // RG-071 end
-            if (lp != null && LoggedHandling.Add(id + "|" + path)) Debug.Log("[NightRacer] physics plugin '" + id + "' handling: " + source + (path != null ? " (" + path + ")" : ""));
+            // RG-027: a car profile without a handling file for this plugin is not an error; the lower layers apply and the report says so
+            if (CarProfileDir != null && carFile == null && cli == null && id != null)
+                LastHandlingNote = "car profile has no handling." + id + ".json; using " + source + (path != null ? " (" + path + ")" : "");
+            else LastHandlingNote = "";
+            if (lp != null && LoggedHandling.Add(id + "|" + path)) Debug.Log("[NightRacer] physics plugin '" + id + "' handling: " + source + (LastHandlingNote.Length > 0 ? " [" + LastHandlingNote + "]" : "") + (path != null ? " (" + path + ")" : ""));
             return HandlingCarrier.Begin(path);
         }
+
+        /// <summary>RG-027: why the last Initialize used a lower handling layer than the car profile (empty when the profile applied or there is none).</summary>
+        public static string LastHandlingNote = "";
 
         /// <summary>RG-071: directory of the derived car profile (handling.&lt;plugin&gt;.json files), set by the KN5 drive; null = none.</summary>
         public static string CarProfileDir;
