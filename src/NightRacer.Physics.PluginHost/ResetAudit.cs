@@ -87,7 +87,7 @@ namespace NightRacer.Physics.PluginHost
     /// (b) the plugin was Reset exactly once, with zero velocity and zero simulation time, (c) the adapter applied one teleport, the fault latch is
     /// clear and no step was rejected and no exception thrown around it, (d) the first Step after the reset starts from the same gearbox state as
     /// the first Step of the run (gear equal, RPM within 10 % + 50 rpm; compared only when the plugin reports a gearbox) and from simulation time
-    /// of one step.
+    /// of about zero (the state time at the start of the step, at most two steps).
     /// </summary>
     public static class ResetInvariants
     {
@@ -108,8 +108,8 @@ namespace NightRacer.Physics.PluginHost
             long rej = after.RejectedSteps - before.RejectedSteps, se = after.StepExceptions - before.StepExceptions, re = after.ResetExceptions - before.ResetExceptions;
             r.Add(new ResetCheck("reset: no rejected step and no exception around it", rej == 0 && se == 0 && re == 0 && after.AutoResets == before.AutoResets,
                 "rejected +" + rej + ", step exceptions +" + se + ", reset exceptions +" + re + ", auto resets +" + (after.AutoResets - before.AutoResets)));
-            bool first = audit.HasAfter && audit.AfterTimeS > 0.0 && audit.AfterTimeS <= 2.0 * Math.Max(audit.Dt, 1e-6f);
-            r.Add(new ResetCheck("reset: the first Step after it starts from simulation time of one step", first, "has step " + audit.HasAfter + ", time " + F(audit.AfterTimeS) + " s, dt " + F(audit.Dt) + " s"));
+            bool first = audit.HasAfter && audit.AfterTimeS >= 0.0 && audit.AfterTimeS <= 2.0 * Math.Max(audit.Dt, 1e-6f);   // the adapter hands the time at the START of the step: 0 for the first one
+            r.Add(new ResetCheck("reset: the first Step after it restarts the simulation time (not the old run time)", first, "has step " + audit.HasAfter + ", time " + F(audit.AfterTimeS) + " s, dt " + F(audit.Dt) + " s"));
             if (hasGearbox)
             {
                 VehicleTelemetry b = audit.BaselineTelemetry, a = audit.AfterTelemetry;

@@ -411,7 +411,7 @@ string brokenRoot = Path.Combine(tmp, "broken");
         if (stepBetween) audit.Step(dt, in input, in st, contacts, ref forces, wf, ref tel);   // a Step sneaking in before the reset: must be caught
         st = new VehicleState();                                 // what ApplyTeleport hands to Reset: zero velocity, zero time
         audit.Reset(in st);
-        st.TimeS = dt;
+        st.TimeS = 0.0;                                          // the adapter hands over the time at the START of the step
         audit.Step(dt, in input, in st, contacts, ref forces, wf, ref tel);
         var after = new AdapterCounters { Teleports = teleportsAdded, Faulted = faulted };
         return ResetInvariants.Evaluate(audit, before, after, true).ToArray();
