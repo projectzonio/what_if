@@ -30,6 +30,7 @@ namespace NightRacer.Physics
             input.Brake = Fix(input.Brake, 0f, 1f, ref changed);
             input.Steer = Fix(input.Steer, -1f, 1f, ref changed);
             input.Handbrake = Fix(input.Handbrake, 0f, 1f, ref changed);
+            input.Boost = Fix(input.Boost, 0f, 1f, ref changed);
             return changed ? PhysicsStatus.DriverInputSanitized : PhysicsStatus.Ok;
         }
 

@@ -14,6 +14,9 @@ namespace NightRacer.Game
     {
         public VehiclePhysicsAdapter Adapter;
         public InputPipeline Pipeline;
+        // RG-034 begin: the nitro of the drive loops. Null = no nitro (tests and automated modes); set by the drive modes via NitroDrive.For(plugin).
+        public NitroDrive Nitro;
+        // RG-034 end
         /// <summary>Number of reset presses that were turned into a teleport request.</summary>
         public int ResetsRequested { get; private set; }
 
@@ -49,6 +52,9 @@ namespace NightRacer.Game
             if (Pipeline == null || Adapter == null) return;
             DriverInput input = default;
             Pipeline.FixedStep(ref input);
+            // RG-034 begin: meter tick + Boost request (0 unless the plugin supports boost and the meter allows it)
+            if (Nitro != null) Nitro.Step(Pipeline.Last.Nitro, Time.fixedDeltaTime, ref input);
+            // RG-034 end
             Adapter.Input = input;
         }
     }

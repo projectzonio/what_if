@@ -85,6 +85,8 @@ namespace NightRacer.Physics.Plugins.ArcadeU2
         [Param("transmission.standstillSpeedMps", 0.05f, 2f)] public float StandstillSpeed = 0.4f;
         [Param("transmission.reverseDwellS", 0f, 3f)] public float ReverseDwellS = 0.25f;
         [Param("transmission.neutralDwellS", 0f, 10f)] public float NeutralDwellS = 0.5f;
+        // RG-034: after a throttle lift the automatic keeps shifting as if the throttle were still at its recent peak for this long (no upshift on a lift)
+        [Param("transmission.liftHoldS", 0f, 10f)] public float LiftHoldS = 2f;
 
         // --- brakes: torque per wheel at full pedal
         [Param("brakes.maxTorqueNmFront", 100f, 10000f)] public float BrakeTorqueFront = 1800f;
@@ -101,6 +103,16 @@ namespace NightRacer.Physics.Plugins.ArcadeU2
         [Param("aero.dragArea", 0f, 5f)] public float DragArea = 0.65f;
         [Param("aero.downforceArea", 0f, 5f)] public float DownforceArea = 0f;
         [Param("resistance.rollingCoefficient", 0f, 0.1f)] public float RollingCoefficient = 0.012f;
+
+        // --- RG-034 rpm assist (arcade feel): the front axle loses this fraction of its lateral grip at idle rpm, linearly back to full at
+        //     FullGripRpmFraction * redline (low rpm = mild understeer, high rpm = the car turns in)
+        [Param("rpmAssist.frontGripLossAtIdle", 0f, 0.5f)] public float LowRpmFrontGripLoss = 0.10f;
+        [Param("rpmAssist.fullGripRpmFraction", 0.3f, 0.95f)] public float FullGripRpmFraction = 0.7f;
+
+        // --- RG-034 boost (nitro): engine torque multiplier at Boost = 1 (linear in the request); the extra torque fades out between
+        //     (MaxSpeedScale - 0.1) x and MaxSpeedScale x the top-gear redline speed, so boost never pushes the car past that
+        [Param("boost.torqueScale", 1f, 4f)] public float BoostTorqueScale = 1.6f;
+        [Param("boost.maxSpeedScale", 1.05f, 2f)] public float BoostMaxSpeedScale = 1.1f;
 
         private static readonly FieldInfo[] ParamFields = FindParamFields();
 

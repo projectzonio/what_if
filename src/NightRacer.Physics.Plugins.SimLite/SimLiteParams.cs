@@ -82,6 +82,11 @@ namespace NightRacer.Physics.Plugins.SimLite
         public float DownforceArea = 0f;
         public float RollingCoefficient = 0.012f;
 
+        // --- RG-034 boost (nitro): engine torque multiplier at Boost = 1 (linear in the request, through the driveline, so TC-lite still applies);
+        //     the extra torque fades out between (BoostMaxSpeedScale - 0.1) x and BoostMaxSpeedScale x the top-gear redline speed
+        public float BoostTorqueScale = 1.6f;
+        public float BoostMaxSpeedScale = 1.1f;
+
         public SimLiteParams Clone()
         {
             var c = (SimLiteParams)MemberwiseClone();
@@ -151,6 +156,7 @@ namespace NightRacer.Physics.Plugins.SimLite
             if (!InRange(BrakeTorqueFrontNm, 0f, 20000f) || !InRange(BrakeTorqueRearNm, 0f, 20000f) || !InRange(HandbrakeTorqueRearNm, 0f, 20000f)) return Fail("Brake torques", out reason);
             if (!InRange(AbsLevel, 0f, 1.2f) || !InRange(TcLevel, 0f, 1.5f)) return Fail("AbsLevel/TcLevel", out reason);
             if (!InRange(DragArea, 0f, 5f) || !InRange(DownforceArea, 0f, 5f) || !InRange(RollingCoefficient, 0f, 0.1f)) return Fail("DragArea/DownforceArea/RollingCoefficient", out reason);
+            if (!InRange(BoostTorqueScale, 1f, 4f) || !InRange(BoostMaxSpeedScale, 1.05f, 2f)) return Fail("BoostTorqueScale/BoostMaxSpeedScale", out reason);
             reason = "";
             return true;
         }

@@ -1,0 +1,7 @@
+{
+  "capacity": 100,
+  "drainPerS": 25,
+  "regenPerS": 8,
+  "regenDelayS": 1.5,
+  "minLevelToStart": 15
+}

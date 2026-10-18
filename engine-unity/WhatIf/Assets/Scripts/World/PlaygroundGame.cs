@@ -252,6 +252,9 @@ namespace NightRacer.Game
                 c.ctl = c.go.AddComponent<InputController>();
                 c.ctl.Init(c.ad, c.pipe);
                 c.ctl.SetResetPose(pos, rot);
+                // RG-034 begin: nitro for the real drive and the scripted input runs (Boost stays 0 for a plugin without the capability)
+                c.ctl.Nitro = NitroDrive.For(c.plugin);
+                // RG-034 end
             }
             if (withSession)
             {

@@ -36,11 +36,14 @@ namespace NightRacer.Physics.Plugins.SimLite
         private bool _cut;
         private bool _prevUp;
         private bool _prevDown;
+        private readonly float _boostCapSpeed;
 
         public Driveline(SimLiteParams profile, float drivenWheelRadiusM)
         {
             _p = profile;
             _wheelRadius = drivenWheelRadiusM;
+            // RG-034: speed at the redline in the top gear; boost torque fades out towards BoostMaxSpeedScale x this
+            _boostCapSpeed = _p.BoostMaxSpeedScale * _p.RedlineRpm / (RadSToRpm * _p.GearRatios[_p.GearRatios.Length - 1] * _p.FinalDrive) * _wheelRadius;
         }
 
         public int Gear { get; private set; }
@@ -158,7 +161,13 @@ namespace NightRacer.Physics.Plugins.SimLite
                 float fade = Clamp(_p.MaxReverseSpeedMps + vLong, 0f, 1f);
                 wheelTorque = torque * ratio * _p.Efficiency * _engage * _p.ReverseTorqueScale * fade;
             }
-            else wheelTorque = torque * ratio * _p.Efficiency * _engage;
+            else
+            {
+                // RG-034 boost: engine torque multiplier in forward gears, faded out towards the speed cap
+                float boost = input.Boost > 0f ? (input.Boost > 1f ? 1f : input.Boost) : 0f;
+                if (boost > 0f) torque *= 1f + (_p.BoostTorqueScale - 1f) * boost * Clamp((_boostCapSpeed - speed) / (0.1f * _boostCapSpeed), 0f, 1f);
+                wheelTorque = torque * ratio * _p.Efficiency * _engage;
+            }
 
             if (locked)
             {

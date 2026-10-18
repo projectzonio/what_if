@@ -36,6 +36,8 @@ namespace NightRacer.Physics
         FixedStep100Hz = 16,
         /// <summary>Plugin reports gear and engine RPM in telemetry.</summary>
         GearboxTelemetry = 32,
+        /// <summary>API 1.1: plugin honours <see cref="DriverInput.Boost"/> (extra drive force or torque inside the plugin).</summary>
+        Boost = 64,
     }
 
     public enum CompatibilityResult
@@ -50,7 +52,7 @@ namespace NightRacer.Physics
     public static class PhysicsSdk
     {
         /// <summary>Current API version. Raise Minor for additive changes only; Major means a breaking change and a new assembly identity.</summary>
-        public static readonly ApiVersion CurrentApi = new ApiVersion(1, 0);
+        public static readonly ApiVersion CurrentApi = new ApiVersion(1, 1);
 
         /// <summary>Fixed for the whole v1 line.</summary>
         public const string AssemblyVersion = "1.0.0.0";

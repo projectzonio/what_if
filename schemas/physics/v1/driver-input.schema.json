@@ -40,6 +40,12 @@
     },
     "shiftDown": {
       "type": "boolean"
+    },
+    "boost": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1,
+      "description": "API 1.1, optional (absent = 0): boost (nitro) request; only plugins with the Boost capability honour it."
     }
   },
   "$defs": {
