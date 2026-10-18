@@ -26,10 +26,13 @@ namespace NightRacer.Physics.PluginHost
         public bool ResetSeenAfterRequest;
         /// <summary>The first Step after a Reset: baseline = after the Configure reset (start of the run), after = after the scripted one.</summary>
         public bool HasBaseline, HasAfter;
-        public VehicleTelemetry BaselineTelemetry, AfterTelemetry;
+        public VehicleTelemetry BaselineTelemetry, AfterTelemetry, BeforeTelemetry;
+        /// <summary>Driver throttle/brake of the baseline step and of the first step after the scripted reset (the gearbox comparison is strict only when they match).</summary>
+        public float BaselineThrottle, BaselineBrake, AfterThrottle, AfterBrake;
         public double BaselineTimeS, AfterTimeS;
         public float Dt;
 
+        VehicleTelemetry _lastTelemetry;
         long _stepsAtRequest = -1, _resetsAtRequest = -1;
         bool _awaitFirstStep, _afterRequest;
 
@@ -37,6 +40,7 @@ namespace NightRacer.Physics.PluginHost
         public void MarkRequested()
         {
             _stepsAtRequest = Steps; _resetsAtRequest = Resets;
+            BeforeTelemetry = _lastTelemetry;
             ResetSeenAfterRequest = false; HasAfter = false;
             _afterRequest = true;
         }
@@ -60,10 +64,11 @@ namespace NightRacer.Physics.PluginHost
             _inner.Step(dt, in input, in state, contacts, ref forces, wheelForces, ref telemetry);
             Steps++;
             Dt = dt;
+            _lastTelemetry = telemetry;
             if (!_awaitFirstStep) return;
             _awaitFirstStep = false;
-            if (_afterRequest) { AfterTelemetry = telemetry; AfterTimeS = state.TimeS; HasAfter = true; }
-            else if (!HasBaseline) { BaselineTelemetry = telemetry; BaselineTimeS = state.TimeS; HasBaseline = true; }
+            if (_afterRequest) { AfterTelemetry = telemetry; AfterTimeS = state.TimeS; AfterThrottle = input.Throttle; AfterBrake = input.Brake; HasAfter = true; }
+            else if (!HasBaseline) { BaselineTelemetry = telemetry; BaselineTimeS = state.TimeS; BaselineThrottle = input.Throttle; BaselineBrake = input.Brake; HasBaseline = true; }
         }
     }
 
@@ -113,9 +118,13 @@ namespace NightRacer.Physics.PluginHost
             if (hasGearbox)
             {
                 VehicleTelemetry b = audit.BaselineTelemetry, a = audit.AfterTelemetry;
-                bool ok = audit.HasBaseline && audit.HasAfter && a.Gear == b.Gear && Math.Abs(a.EngineRpm - b.EngineRpm) <= 0.1 * Math.Abs(b.EngineRpm) + 50.0;
+                VehicleTelemetry p = audit.BeforeTelemetry;
+                bool same = Math.Abs(audit.AfterThrottle - audit.BaselineThrottle) < 0.05f && Math.Abs(audit.AfterBrake - audit.BaselineBrake) < 0.05f;
+                // identical driver input in both first steps: strict (gear equal, RPM within 10 % + 50 rpm); otherwise only 'back at neutral or first gear'
+                bool ok = audit.HasBaseline && audit.HasAfter && (same ? a.Gear == b.Gear && Math.Abs(a.EngineRpm - b.EngineRpm) <= 0.1 * Math.Abs(b.EngineRpm) + 50.0 : a.Gear >= 0 && a.Gear <= 1);
                 r.Add(new ResetCheck("reset: gear and RPM are back at the start-of-run state", ok,
-                    "gear " + b.Gear + " -> " + a.Gear + ", rpm " + F(b.EngineRpm) + " -> " + F(a.EngineRpm)));
+                    "before reset gear " + p.Gear + " rpm " + F(p.EngineRpm) + "; first step of the run gear " + b.Gear + " rpm " + F(b.EngineRpm) + "; after reset gear " + a.Gear + " rpm " + F(a.EngineRpm)
+                    + (same ? " (strict: same driver input)" : " (driver input differed: throttle " + F(audit.BaselineThrottle) + " -> " + F(audit.AfterThrottle) + ", gear 0..1 check only)")));
             }
             return r;
         }

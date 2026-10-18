@@ -421,6 +421,7 @@ string brokenRoot = Path.Combine(tmp, "broken");
     Check("reset audit: a correct reset passes every invariant", good.All(c => c.Pass), string.Join("; ", good.Where(c => !c.Pass).Select(c => c.Name + " (" + c.Detail + ")")));
     Check("reset audit: the baseline was taken after the Configure reset, the first step after the scripted reset matches it", a1.HasBaseline && a1.HasAfter && a1.BaselineTelemetry.Gear == 1 && a1.AfterTelemetry.Gear == 1, a1.BaselineTelemetry.Gear + " -> " + a1.AfterTelemetry.Gear);
     Check("reset audit: counts 61 steps before and one Reset per request", a1.StepsAtRequest == 60 && a1.StepsAtResetCall == 60 && a1.Steps == 61 && a1.Resets == 2);
+    Check("reset audit: the pre-reset telemetry is recorded (gear above 1 before the reset)", a1.BeforeTelemetry.Gear > 1, a1.BeforeTelemetry.Gear.ToString());
     ResetCheck[] bad = Run(true, false, 1, false, out _);
     Check("reset audit: a plugin that keeps its gear over Reset is caught", bad.Any(c => !c.Pass && c.Name.Contains("gear and RPM")), string.Join("; ", bad.Select(c => c.Name + "=" + c.Pass)));
     bad = Run(false, true, 1, false, out _);
