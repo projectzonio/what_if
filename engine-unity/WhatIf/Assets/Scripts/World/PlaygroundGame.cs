@@ -322,6 +322,7 @@ namespace NightRacer.Game
             float auto = float.Parse(Arg("--playground-autodrive", "0"), System.Globalization.CultureInfo.InvariantCulture);
             if (auto > 0f) { _auto = Car.go.AddComponent<PgAutoThrottle>(); _auto.Adapter = Car.ad; _auto.Seconds = auto; }
             // RG-027: scripted reset to the spawn pose through the same adapter call as the R key (test aid)
+            ResetDiagnostics.Attach(Car.go, Car.ad);   // RG-027: [reset-diag] lines in the player log
             _scriptedReset = ScriptedReset.Attach(Car.go, Car.ad, Car.audit, () => new KeyValuePair<Vector3, Quaternion>(pos, rot));
             _t0 = Time.realtimeSinceStartup;
             Debug.Log("[NightRacer] playground drive mode, layout " + Spec.LayoutHash + ", input settings: " + SettingsResult.Source + ", physics plugin: " + _drivePlugin);
