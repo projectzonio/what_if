@@ -252,6 +252,9 @@ namespace NightRacer.Game
 #if !NIGHTRACER_RETAIL
             if (OverlayOn) DrawOverlay(s);
 #endif
+            // RG-034 begin: nitro gauge (one call, same GL pass)
+            if (_ctl != null && _ctl.Nitro != null) NitroGauge.Draw(_ctl.Nitro, s, ref DrawnGlyphs);
+            // RG-034 end
             if (AllocControl) { _allocJunk = "frame " + Time.frameCount; Text(4f, 4f, 100f, 14f, _allocJunk, _tiny, Dim); }
             GL.End();
             GL.PopMatrix();
