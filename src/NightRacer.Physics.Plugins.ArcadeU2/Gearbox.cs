@@ -7,8 +7,11 @@ namespace NightRacer.Physics.Plugins.ArcadeU2
     /// Engine, clutch and gearbox of the arcade-u2 plugin. Allocation-free after construction; no clock, no randomness.
     ///
     /// Gear numbering (also what telemetry reports): -1 reverse, 0 neutral, 1..n forward.
-    ///  - Automatic by default. Upshift above lerp(UpshiftRpmLight, UpshiftRpm, throttle), downshift below lerp(DownshiftRpmLight, DownshiftRpm, throttle).
-    ///    HandlingProfile.Validate guarantees the two thresholds can never ping-pong, and a minimum interval between automatic shifts stops hunting too.
+    ///  - Automatic by default (RG-078). The shift points are target rpm of the selected mode (normal / sport / race), each a calm and an aggressive value
+    ///    blended by the driver aggression 0..1: it jumps to 1 on brake -> throttle, on a throttle blip (lift and back on) or after flat-out throttle, is held
+    ///    AggressionHoldS and then falls to 0 over AggressionDecayS. The throttle position itself does not move the shift points, and no upshift happens while
+    ///    the throttle is lifted. A sudden full throttle kicks down one gear (not in race mode). HandlingProfile.Validate guarantees the thresholds can never
+    ///    ping-pong at either end of the blend, and a minimum interval between automatic shifts stops hunting too.
     ///  - Manual: a rising edge of ShiftUp/ShiftDown shifts exactly one gear and suspends the automatic for ManualHoldS. A manual downshift that would
     ///    push the engine past the redline by more than 2 % is refused.
     ///  - Shift: the gear changes at once (the reported gear is the NEW gear, never a transient 0, so telemetry order stays monotonic), the clutch is open
@@ -24,6 +27,8 @@ namespace NightRacer.Physics.Plugins.ArcadeU2
     {
         private const float RadPerSToRpm = 9.5492966f;
         private const float ReverseExitSpeed = 0.5f;
+        private const float LiftThrottle = 0.05f;
+        private const float KickdownMaxRpmFraction = 0.95f;
 
         private readonly HandlingProfile _p;
         private readonly float _wheelRadius;
@@ -34,14 +39,25 @@ namespace NightRacer.Physics.Plugins.ArcadeU2
         private bool _limiterCut;
         private bool _prevUp;
         private bool _prevDown;
-        private float _thrPeak;
-        private float _thrPeakRemain;
+        private readonly int _mode;
+        private readonly float _upCalm, _upAggr, _downCalm, _downAggr;
+        private float _aggression;
+        private float _aggressionHold;
+        private float _sinceBrake = 10f;
+        private float _sinceBelow06 = 10f;
+        private float _fullFor;
+        private float _prevThrottle;
+        private bool _highSeen;
+        private bool _blipArmed;
+        private float _blipT;
         private readonly float _boostCapSpeed;
 
         public Gearbox(HandlingProfile profile, float drivenWheelRadiusM)
         {
             _p = profile;
             _wheelRadius = drivenWheelRadiusM;
+            _mode = _p.ModeIndex;
+            _p.ShiftPoints(_mode, out _upCalm, out _upAggr, out _downCalm, out _downAggr);
             // RG-034: speed at the redline in the top gear; boost torque fades out towards BoostMaxSpeedScale x this
             _boostCapSpeed = _p.BoostMaxSpeedScale * _p.RedlineRpm / (RadPerSToRpm * _p.GearRatios[_p.GearCount - 1] * _p.FinalDrive) * _wheelRadius;
         }
@@ -69,16 +85,23 @@ namespace NightRacer.Physics.Plugins.ArcadeU2
             _limiterCut = false;
             _prevUp = false;
             _prevDown = false;
-            _thrPeak = 0f;
-            _thrPeakRemain = 0f;
+            _aggression = 0f;
+            _aggressionHold = 0f;
+            _sinceBrake = 10f;
+            _sinceBelow06 = 10f;
+            _fullFor = 0f;
+            _prevThrottle = 0f;
+            _highSeen = false;
+            _blipArmed = false;
+            _blipT = 0f;
             DriveForceN = 0f;
             DriveDemand = 0f;
             WheelBrake = 0f;
             float speed = MathF.Abs(vLong);
             if (speed < _p.StandstillSpeed) { Gear = 0; Rpm = _p.IdleRpm; return; }
-            // pick the lowest gear that keeps the rpm below the light-throttle upshift point
+            // pick the lowest gear that keeps the rpm below the calm upshift point
             int g = 1;
-            while (g < _p.GearCount && RpmFor(g, speed) > _p.UpshiftRpmLight) g++;
+            while (g < _p.GearCount && RpmFor(g, speed) > _upCalm) g++;
             Gear = g;
             Rpm = Clamp(RpmFor(g, speed), _p.IdleRpm, _p.RedlineRpm);
         }
@@ -98,11 +121,7 @@ namespace NightRacer.Physics.Plugins.ArcadeU2
             _prevUp = input.ShiftUp;
             _prevDown = input.ShiftDown;
 
-            // RG-034: recent throttle peak for the upshift point. It follows the throttle up at once and, after a lift, stays for LiftHoldS (then
-            // follows the throttle down), so lifting off never lowers the upshift rpm below the current rpm and shifts the wrong way.
-            if (throttle >= _thrPeak) { _thrPeak = throttle; _thrPeakRemain = _p.LiftHoldS; }
-            else if (_thrPeakRemain > 0f) _thrPeakRemain -= dt;
-            else _thrPeak = throttle;
+            UpdateAggression(dt, throttle, brake);
 
             // reverse, neutral and first
             if (Gear >= 0)
@@ -120,11 +139,14 @@ namespace NightRacer.Physics.Plugins.ArcadeU2
                 else if (downEdge && Gear > 1 && RpmFor(Gear - 1, speed) <= _p.RedlineRpm * 1.02f) { Select(Gear - 1); _manualHold = _p.ManualHoldS; }
                 else if (_manualHold <= 0f && _sinceShift >= _p.MinShiftIntervalS)
                 {
-                    float up = Lerp(_p.UpshiftRpmLight, _p.UpshiftRpm, _thrPeak);
-                    float down = Lerp(_p.DownshiftRpmLight, _p.DownshiftRpm, throttle);
+                    // sudden full throttle (it was below 0.6 within the last 0.4 s): the driver wants power now, so go down one gear (not in race mode)
+                    bool kickdown = _mode != 2 && throttle > 0.9f && _sinceBelow06 < 0.4f;
+                    float up = Lerp(_upCalm, _upAggr, _aggression);
+                    float down = Lerp(_downCalm, _downAggr, _aggression);
                     float now = RpmFor(Gear, speed);
-                    if (Gear < n && now > up) Select(Gear + 1);
+                    if (Gear < n && now > up && throttle >= LiftThrottle) Select(Gear + 1);
                     else if (Gear > 1 && now < down && RpmFor(Gear - 1, speed) < up - 300f) Select(Gear - 1);
+                    else if (kickdown && Gear > 1 && _sinceShift >= 0.5f * _p.MinShiftIntervalS && RpmFor(Gear - 1, speed) < KickdownMaxRpmFraction * _p.RedlineRpm && RpmFor(Gear - 1, speed) < _upAggr - 300f) { Select(Gear - 1); _sinceBelow06 = 10f; _aggression = 1f; _aggressionHold = _p.AggressionHoldS; }
                 }
             }
 
@@ -170,6 +192,42 @@ namespace NightRacer.Physics.Plugins.ArcadeU2
                     DriveForceN = torque * k - brakeT * k * Clamp(vLong / 0.5f, -1f, 1f);
                 }
             }
+        }
+
+        /// <summary>RG-078 driver aggression 0..1 from the pedal pattern only (never from the throttle position as such).</summary>
+        private void UpdateAggression(float dt, float throttle, float brake)
+        {
+            bool trigger = false;
+            _sinceBrake = brake > 0.1f ? 0f : _sinceBrake + dt;
+            _sinceBelow06 = throttle < 0.6f ? 0f : _sinceBelow06 + dt;
+            // brake -> throttle: throttle goes above 0.5 within 1 s of the brake being released
+            if (throttle > 0.5f && _prevThrottle <= 0.5f && _sinceBrake > 0f && _sinceBrake < 1f) trigger = true;
+            // throttle blip: full-ish throttle, a lift below 0.2 and back above 0.7 within 0.6 s
+            if (throttle >= 0.7f)
+            {
+                if (_blipArmed) trigger = true;
+                _blipArmed = false;
+                _highSeen = true;
+            }
+            else if (throttle < 0.2f && _highSeen)
+            {
+                _blipArmed = true;
+                _blipT = 0f;
+                _highSeen = false;
+            }
+            else if (_blipArmed)
+            {
+                _blipT += dt;
+                if (_blipT > 0.6f) _blipArmed = false;
+            }
+
+            // flat out: throttle above 0.9 for 0.7 s
+            _fullFor = throttle > 0.9f ? _fullFor + dt : 0f;
+            if (_fullFor >= 0.7f) trigger = true;
+            _prevThrottle = throttle;
+            if (trigger) { _aggression = 1f; _aggressionHold = _p.AggressionHoldS; }
+            else if (_aggressionHold > 0f) _aggressionHold -= dt;
+            else _aggression = MathF.Max(0f, _aggression - dt / _p.AggressionDecayS);
         }
 
         private void Select(int gear)

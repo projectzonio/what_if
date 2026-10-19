@@ -50,7 +50,14 @@
     "standstillSpeedMps": 0.4,
     "reverseDwellS": 0.25,
     "neutralDwellS": 0.5,
-    "liftHoldS": 2
+    "liftHoldS": 2,
+    "mode": 0,
+    "upshiftCalmFraction": [0.714, 0.857],
+    "upshiftAggressiveFraction": [0.943, 0.971],
+    "downshiftCalmFraction": [0.371, 0.471],
+    "downshiftAggressiveFraction": [0.514, 0.557],
+    "aggressionHoldS": 4,
+    "aggressionDecayS": 3
   },
   "brakes": {
     "maxTorqueNmFront": 1800,

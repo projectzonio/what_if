@@ -281,26 +281,26 @@ float SumZ(WheelForce[] wf) => wf.Sum(f => f.ForceBody.Z);
     HandlingProfile noHold = def.Clone();
     noHold.LiftHoldS = 0f;
     List<int> old = LiftRun(noHold, 0f, 1.8);
-    Check("gearbox (RG-034): without the lift hold (liftHoldS 0) the old behaviour is back: the lift upshifts (the test discriminates)", old.Distinct().Count() > 1 && old[^1] > old[0], string.Join(",", old.Distinct()));
+    Check("gearbox (RG-078): liftHoldS is accepted but ignored (the throttle does not move the shift points): liftHoldS 0 still never upshifts on a lift", old.Distinct().Count() == 1, string.Join(",", old.Distinct()));
 
     var brief = NewPlugin(null, v5000);
     int briefGear = 0, briefChanges = 0;
     for (int i = 0; i < 400; i++)
     {
-        float th = (i % 100) < 25 ? 0f : 1f;   // 0.5 s lifts every 2 s
+        float th = i >= 50 && ((i - 50) % 100) < 25 ? 0f : 1f;   // 1 s full throttle, then 0.5 s lifts every 2 s
         Drive(brief, In(th), v5000, out VehicleTelemetry bt, out _, out _);
-        if (briefGear != 0 && bt.Gear != briefGear) briefChanges++;
+        if (i >= 50 && briefGear != 0 && bt.Gear != briefGear) { if (bt.Gear > briefGear) briefChanges++; }
         briefGear = bt.Gear;
     }
 
-    Check("gearbox (RG-034): repeated brief lifts (corner entries) never cause a shift", briefChanges == 0, briefChanges.ToString());
+    Check("gearbox (RG-034/078): repeated brief lifts (corner entries) never cause an upshift (the sudden throttle on the way out may kick down)", briefChanges == 0, briefChanges.ToString());
 
     var hold = NewPlugin(null, 8.0);
     for (int i = 0; i < 400; i++) Drive(hold, In(1f), 8.0 + (v5000 - 8.0) * Math.Min(1.0, i / 150.0), out _, out _, out _);
     int g0 = Gear(hold, In(1f), v5000);
     int gEnd = g0;
-    for (int i = 0; i < 400; i++) gEnd = Gear(hold, In(0f), v5000);   // 8 s of coasting at a (held, unrealistic) constant 5000 rpm
-    Check("gearbox (RG-034): the hold ends: after liftHoldS a long coast at the same rpm upshifts again (no gear stuck forever)", gEnd > g0, $"{g0}->{gEnd}");
+    for (int i = 0; i < 500; i++) gEnd = Gear(hold, In(0.1f), v5000);   // 10 s of light throttle at a (held, unrealistic) constant 5000 rpm
+    Check("gearbox (RG-078): the aggression ends: after aggressionHoldS + aggressionDecayS light throttle at the same rpm upshifts again (no gear stuck forever)", gEnd > g0, $"{g0}->{gEnd}");
 
     // rpm assist: low rpm costs the front axle lateral grip
     float FrontLat(HandlingProfile prof, double vz, float rpmPedal)
@@ -367,6 +367,110 @@ float SumZ(WheelForce[] wf) => wf.Sum(f => f.ForceBody.Z);
 
     Check("boost keys parse and are range-checked", HandlingProfile.TryParse("{ \"schemaVersion\": 1, \"boost\": { \"torqueScale\": 2.0, \"maxSpeedScale\": 1.3 } }", out HandlingProfile? b, out _) && b!.BoostTorqueScale == 2f
         && !HandlingProfile.TryParse("{ \"schemaVersion\": 1, \"boost\": { \"torqueScale\": 9 } }", out _, out string be) && be.Contains("boost.torqueScale"));
+}
+
+// --- 3c. RG-078: gearbox modes (target rpm, driver aggression, kickdown) -----------------------------------------------------------------
+{
+    float rDriven = spec.Wheels.First(w => w.Driven).RadiusM;
+    HandlingProfile def = HandlingProfile.Default();
+    string[] modeNames = { "normal", "sport", "race" };
+    HandlingProfile WithMode(int m) { HandlingProfile c = def.Clone(); c.Mode = m; return c; }
+
+    // mode parsing: names and numbers, junk rejected, an older file without the key keeps the normal mode
+    bool okSport = HandlingProfile.TryParse("{ \"schemaVersion\": 1, \"transmission\": { \"mode\": \"sport\" } }", out HandlingProfile? ps, out _);
+    Check("handling (RG-078): transmission.mode \"sport\" parses to mode 1", okSport && ps!.ModeIndex == 1);
+    bool okNum = HandlingProfile.TryParse("{ \"schemaVersion\": 1, \"transmission\": { \"mode\": 2 } }", out HandlingProfile? pr, out _);
+    Check("handling (RG-078): transmission.mode 2 parses to race", okNum && pr!.ModeIndex == 2);
+    bool badName = HandlingProfile.TryParse("{ \"schemaVersion\": 1, \"transmission\": { \"mode\": \"turbo\" } }", out _, out string badNameErr);
+    bool badFrac = HandlingProfile.TryParse("{ \"schemaVersion\": 1, \"transmission\": { \"mode\": 1.5 } }", out _, out string badFracErr);
+    Check("handling (RG-078): an unknown mode name and a fractional mode are rejected with a reason", !badName && badNameErr.Contains("mode") && !badFrac && badFracErr.Contains("mode"), badNameErr + " | " + badFracErr);
+    bool okOld = HandlingProfile.TryParse("{ \"schemaVersion\": 1, \"transmission\": { \"liftHoldS\": 3 } }", out HandlingProfile? po, out string oldErr);
+    Check("handling (RG-078): the RG-034 key liftHoldS still loads, the mode stays normal", okOld && po!.ModeIndex == 0, oldErr);
+    foreach (int m in new[] { 1, 2 })
+    {
+        HandlingProfile c = WithMode(m);
+        bool ok = c.Validate(out string why);
+        Check("handling (RG-078): the default " + modeNames[m] + " mode passes the no-hunting validation on the default gear ratios", ok, why);
+        Check("handling (RG-078): " + modeNames[m] + " mode shift points scale with the redline", Math.Abs(HandlingProfile.Default().UpshiftAggressiveFraction[m - 1] * def.RedlineRpm - ShiftUpAggr(c)) < 0.01f);
+    }
+
+    float ShiftUpAggr(HandlingProfile c) { c.ShiftPoints(c.ModeIndex, out _, out float ua, out _, out _); return ua; }
+
+    // environment override (mode selection without UI)
+    try
+    {
+        Environment.SetEnvironmentVariable(HandlingLoader.EnvVar, null);
+        Environment.SetEnvironmentVariable(HandlingLoader.ModeEnvVar, "Race");
+        HandlingProfile viaEnv = HandlingLoader.Load(out _, out string envErr);
+        Check("loader (RG-078): NIGHTRACER_GEARBOX_MODE=Race selects the race mode on the compiled defaults", viaEnv.ModeIndex == 2 && envErr.Length == 0, envErr);
+        Environment.SetEnvironmentVariable(HandlingLoader.ModeEnvVar, "warp");
+        HandlingProfile viaBad = HandlingLoader.Load(out _, out string badEnvErr);
+        Check("loader (RG-078): an unknown NIGHTRACER_GEARBOX_MODE is ignored with a notice", viaBad.ModeIndex == 0 && badEnvErr.Contains("ignored"), badEnvErr);
+    }
+    finally
+    {
+        Environment.SetEnvironmentVariable(HandlingLoader.ModeEnvVar, null);
+    }
+
+    // wheel rpm at which the first upshift happens on a speed ramp (4 m/s^2 from 3 m/s, an imposed speed, no dynamics)
+    double RampUpshiftRpm(HandlingProfile prof, Func<int, float> throttleAt, Func<int, float> brakeAt)
+    {
+        var p = NewPlugin(prof, 3.0);
+        for (int i = 0; i < 600; i++)
+        {
+            double v = 3.0 + 0.08 * i;
+            Drive(p, In(throttleAt(i), brakeAt(i)), v, out VehicleTelemetry t, out _, out _);
+            if (t.Gear == 2) return v / rDriven * 9.5492966 * prof.GearRatios[0] * prof.FinalDrive;
+        }
+
+        return double.NaN;
+    }
+
+    for (int m = 0; m < 3; m++)
+    {
+        HandlingProfile prof = WithMode(m);
+        prof.ShiftPoints(m, out float upCalm, out float upAggr, out _, out _);
+        double full = RampUpshiftRpm(prof, _ => 1f, _ => 0f);
+        double calm = RampUpshiftRpm(prof, _ => 0.3f, _ => 0f);
+        Check("gearbox (RG-078): " + modeNames[m] + " mode upshifts at its aggressive target rpm " + upAggr.ToString("0") + " at flat-out throttle", Math.Abs(full - upAggr) < 150.0, full.ToString("0"));
+        Check("gearbox (RG-078): " + modeNames[m] + " mode upshifts at its calm target rpm " + upCalm.ToString("0") + " at 0.3 throttle", Math.Abs(calm - upCalm) < 150.0, calm.ToString("0"));
+    }
+
+    // the pedal pattern, not the throttle position, raises the shift point (normal mode, throttle 0.6 throughout: calm 3600 vs aggressive 6300)
+    HandlingProfile normal = WithMode(0);
+    double plain = RampUpshiftRpm(normal, _ => 0.6f, _ => 0f);
+    double afterBrake = RampUpshiftRpm(normal, i => i < 15 ? 0f : 0.6f, i => i < 15 ? 0.5f : 0f);
+    double afterBlip = RampUpshiftRpm(normal, i => i < 30 ? 1f : (i < 45 ? 0f : 0.75f), _ => 0f);
+    Check("gearbox (RG-078): steady 0.6 throttle upshifts at the calm point", Math.Abs(plain - 3600.0) < 150.0, plain.ToString("0"));
+    Check("gearbox (RG-078): brake -> throttle raises the upshift point to the aggressive one", Math.Abs(afterBrake - 6300.0) < 150.0, afterBrake.ToString("0"));
+    Check("gearbox (RG-078): a throttle blip (lift and back on within 0.6 s) raises the upshift point", Math.Abs(afterBlip - 6300.0) < 150.0, afterBlip.ToString("0"));
+
+    // no upshift on a lift in any mode: 5000 rpm in a held gear (reached under full throttle), then the throttle goes to 0 / 0.3
+    double v5000 = 5000.0 / (9.5492966 * def.GearRatios[2] * def.FinalDrive) * rDriven;
+    for (int m = 0; m < 3; m++)
+    {
+        foreach (float liftTo in new[] { 0f, 0.3f })
+        {
+            var p = NewPlugin(WithMode(m), 8.0);
+            for (int i = 0; i < 400; i++) Drive(p, In(1f), 8.0 + (v5000 - 8.0) * Math.Min(1.0, i / 150.0), out _, out _, out _);
+            int g0 = Gear(p, In(1f), v5000);
+            int maxG = g0;
+            for (int i = 0; i < 100; i++) maxG = Math.Max(maxG, Gear(p, In(liftTo), v5000));
+            Check("gearbox (RG-078): " + modeNames[m] + " mode, lift to " + liftTo.ToString("0.0") + " at 5000 rpm: no upshift within 2 s", maxG == g0, $"{g0}->{maxG}");
+        }
+    }
+
+    // kickdown: cruise at 22 m/s on light throttle, then a sudden full throttle (normal and sport kick down, race does not)
+    for (int m = 0; m < 3; m++)
+    {
+        var p = NewPlugin(WithMode(m), 22.0);
+        for (int i = 0; i < 100; i++) Drive(p, In(0f), 22.0, out _, out _, out _);
+        int before = 0;
+        for (int i = 0; i < 150; i++) before = Gear(p, In(0.25f), 22.0);
+        int after = before;
+        for (int i = 0; i < 25; i++) after = Math.Min(after, Gear(p, In(1f), 22.0));
+        Check("gearbox (RG-078): " + modeNames[m] + " mode, sudden full throttle at 22 m/s " + (m == 2 ? "does not kick down" : "kicks down one gear"), m == 2 ? after == before : after == before - 1, $"{before}->{after}");
+    }
 }
 
 // --- 4. determinism and allocation --------------------------------------------------------------------------------------------------
