@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- RG-076: dependency-free tests of the graphics lab preset parser/validator, requested-vs-effective comparison and frame statistics.
+       The sources are the player's own files (no copy); they have no UnityEngine dependency. Unity-style code: nullable annotations off. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <Nullable>disable</Nullable>
+    <AssemblyName>graphics-lab-tests</AssemblyName>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="..\..\..\engine-unity\NightRacer\Assets\Scripts\GraphicsLab\GraphicsLabConfig.cs" Link="GraphicsLabConfig.cs" />
+    <Compile Include="..\..\..\engine-unity\NightRacer\Assets\Scripts\GraphicsLab\GraphicsLabStats.cs" Link="GraphicsLabStats.cs" />
+  </ItemGroup>
+</Project>
