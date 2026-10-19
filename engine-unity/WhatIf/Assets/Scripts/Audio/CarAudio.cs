@@ -3,6 +3,7 @@ using System.Globalization;
 using System.IO;
 using System.Text;
 using NightRacer.Audio;
+using NightRacer.Physics;
 using UnityEngine;
 
 namespace NightRacer.Game
@@ -359,6 +360,53 @@ namespace NightRacer.Game
             if (!_quitDone) { _quitDone = true; WriteReport(); }
             if (_source != null) _source.Stop();
             if (_silence != null) Destroy(_silence);
+        }
+    }
+
+    /// <summary>Smoke aid (`--audio-autodrive &lt;seconds&gt;`, replaces the keyboard): full throttle, a brake lift, a gentle weave at full throttle, a final brake.
+    /// It exercises the RPM sweep, gear changes, the throttle on/off layers and the skid without a driver. When a route is given, a pure-pursuit steer keeps the car
+    /// on the centre line (speed capped at <see cref="MaxSpeed"/>); without one it drives straight. Same adapter input path as a human.</summary>
+    public sealed class CarAudioAutoDrive : MonoBehaviour
+    {
+        public VehiclePhysicsAdapter Adapter;
+        public System.Collections.Generic.IList<Vector3> Route;
+        public float Seconds = 40f;
+        public float MaxSpeed = 22f;
+        public float LookAheadM = 18f;
+        float _t;
+        int _near;
+        void FixedUpdate()
+        {
+            _t += Time.fixedDeltaTime;
+            float f = _t / Mathf.Max(1f, Seconds);
+            Rigidbody body = Adapter.Body;
+            float speed = body.linearVelocity.magnitude;
+            var input = new DriverInput();
+            if (f < 0.35f) input.Throttle = 1f;
+            else if (f < 0.45f) input.Brake = 0.8f;
+            else if (f < 0.9f) { input.Throttle = 1f; }
+            else input.Brake = 1f;
+            if (input.Throttle > 0f && speed > MaxSpeed) { input.Throttle = 0f; input.Brake = 0.3f; }
+            input.Steer = PursuitSteer(body);
+            if (f >= 0.45f && f < 0.9f) input.Steer = Mathf.Clamp(input.Steer + 0.3f * Mathf.Sin(_t * 2.1f), -1f, 1f);
+            Adapter.Input = input;
+        }
+
+        float PursuitSteer(Rigidbody body)
+        {
+            if (Route == null || Route.Count < 3) return 0f;
+            Vector3 p = body.position;
+            float best = float.MaxValue;
+            for (int i = Mathf.Max(0, _near - 20); i < Mathf.Min(Route.Count, _near + 80); i++)
+            {
+                float d = (Route[i] - p).sqrMagnitude;
+                if (d < best) { best = d; _near = i; }
+            }
+            int j = _near;
+            float acc = 0f;
+            while (j + 1 < Route.Count && acc < LookAheadM) { acc += (Route[j + 1] - Route[j]).magnitude; j++; }
+            Vector3 local = body.transform.InverseTransformPoint(Route[j]);
+            return Mathf.Clamp(Mathf.Atan2(local.x, Mathf.Max(0.1f, local.z)) * 1.5f, -1f, 1f);
         }
     }
 }
