@@ -26,14 +26,18 @@ namespace NightRacer.Audio
             return IdleRpm + (RedlineRpm - IdleRpm) * (0.25f + 0.55f * within);
         }
 
-        /// <summary>Worst-wheel slip -> 0..1 skid. Slip ratio ramps in at 0.18..0.6 (lock-up / wheelspin), slip angle at 0.12..0.45 rad (cornering), faded out below 1.5 m/s.</summary>
+        /// <summary>Worst-wheel slip -> 0..1 skid. Slip ratio ramps in at 0.18..0.6 (lock-up / wheelspin), slip angle at 0.12..0.45 rad (cornering), faded out below 1.5 m/s.
+        /// The slip-ratio part is faded out between 6 and 14 m/s: arcade-u2 reports <c>SlipRatio</c> as friction utilisation (force / grip limit), which is ~1 in every full-throttle
+        /// pull, so at speed it is not a tyre sliding (user verdict 2026-10-20: endless burnout squeal while accelerating). Cornering slides still come from the slip angle.
+        /// Revisit when the SDK reports true wheel slip (RG-028 proposal).</summary>
         public static float SlipToSkid(float slipRatio, float slipAngleRad, float speedMps)
         {
             float a = Smooth(Math.Abs(slipRatio), 0.18f, 0.6f);
             float b = Smooth(Math.Abs(slipAngleRad), 0.12f, 0.45f);
             float speedGate = Smooth(Math.Abs(speedMps), 0.5f, 3f);
             // a wheelspin launch from standstill should still hiss a little, so the gate only half-applies to the slip-ratio part
-            return Clamp01(Math.Max(a * (0.5f + 0.5f * speedGate), b * speedGate));
+            float launch = 1f - Smooth(Math.Abs(speedMps), 6f, 14f);
+            return Clamp01(Math.Max(a * launch * (0.5f + 0.5f * speedGate), b * speedGate));
         }
 
         /// <summary>Tyre noise centre rises with speed: 900 Hz crawling, 2200 Hz fast.</summary>

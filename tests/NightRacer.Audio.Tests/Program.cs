@@ -74,12 +74,14 @@ Check("rpm -> Hz: 900 rpm = 30 Hz, 7200 rpm = 240 Hz", Math.Abs(AudioMapping.Rpm
 }
 Check("no slip -> no skid", AudioMapping.SlipToSkid(0f, 0f, 30f) == 0f);
 Check("small slip stays below the skid threshold", AudioMapping.SlipToSkid(0.1f, 0.05f, 30f) == 0f);
-Check("heavy slip ratio -> skid 1", AudioMapping.SlipToSkid(0.9f, 0f, 30f) > 0.99f);
+Check("heavy slip ratio in a launch (3 m/s) -> skid 1", AudioMapping.SlipToSkid(0.9f, 0f, 3f) > 0.99f);
+Check("heavy slip ratio alone at speed is friction utilisation, not a skid", AudioMapping.SlipToSkid(1.0f, 0.02f, 20f) == 0f && AudioMapping.SlipToSkid(0.9f, 0f, 30f) == 0f);
+Check("heavy slip angle still skids at speed with a full slip ratio", AudioMapping.SlipToSkid(1.0f, 0.6f, 25f) > 0.99f);
 Check("heavy slip angle at speed -> skid 1", AudioMapping.SlipToSkid(0f, 0.6f, 30f) > 0.99f);
 Check("slip angle at standstill is silent", AudioMapping.SlipToSkid(0f, 0.6f, 0f) == 0f);
 {
     bool mono = true; float prev = -1;
-    for (float s = 0; s <= 1.2f; s += 0.02f) { float g = AudioMapping.SlipToSkid(s, 0f, 20f); if (g < prev - 1e-6f) mono = false; prev = g; }
+    for (float s = 0; s <= 1.2f; s += 0.02f) { float g = AudioMapping.SlipToSkid(s, 0f, 3f); if (g < prev - 1e-6f) mono = false; prev = g; }
     Check("slip ratio -> skid is monotone", mono);
 }
 Check("skid centre frequency rises with speed", AudioMapping.SkidHz(5f) < AudioMapping.SkidHz(40f) && AudioMapping.SkidHz(40f) <= 2200f);
