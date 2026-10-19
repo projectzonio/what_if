@@ -511,6 +511,37 @@ double Metric(ScenarioOutcome o, string name) => o.Metrics.Items.First(kv => kv.
     Check("harness on the sim-lite DLL: every scenario passes at 50 and 100 Hz (strict: no skips, no expected failures), exit 0", exit == 0, "exit=" + exit);
 }
 
+// --- 8. RG-077: throttle that comes in after a throttle-free reset on a slope must move the car ---------------------------------------
+{
+    // A slope is the flat fixture ground in a rotated world: gravity tilted by the side (roll) and longitudinal (pitch, positive = nose uphill) slope.
+    // Zero speed, no pedals for `delay` seconds (the car settles and rolls back downhill), then full throttle; the report is how far the car got in 3 s.
+    // Before the fix an uphill car stayed in a creeping balance with gravity (rear force ~0.3 kN instead of ~3.4 kN) and moved ~0.15 m.
+    (double Dist, double Unused) Launch(double sideSlope, double longSlope, double delay)
+    {
+        PhysicsConfig cfg = Config();
+        float g = 9.81f;
+        float gx = -g * (float)Math.Sin(Math.Atan(sideSlope));
+        float gz = -g * (float)Math.Sin(Math.Atan(longSlope));
+        cfg.Gravity = new Vec3(gx, -MathF.Sqrt(g * g - gx * gx - gz * gz), gz);
+        var s = new Session(new WithParams(new SimLiteParams()), spec, cfg, SupportMode.Suspension, 1f, 0);
+        s.Run("settle", delay, (_, st) => default);
+        List<StepRecord> run = s.Run("run", 3.0, (_, st) => new DriverInput { Throttle = 1f });
+        return (Math.Sqrt(Math.Pow(run[^1].S.X - run[0].S.X, 2) + Math.Pow(run[^1].S.Z - run[0].S.Z, 2)), 0);
+    }
+
+    foreach (double side in new[] { 0.0, 0.03, 0.05 })
+    {
+        foreach (double lng in new[] { -0.05, 0.0, 0.02, 0.03, 0.05 })
+        {
+            foreach (double delay in new[] { 0.0, 0.25, 0.5, 1.0 })
+            {
+                (double dist, _) = Launch(side, lng, delay);
+                Check($"RG-077 repro: side slope {side:F2}, nose-uphill slope {lng:F2}, throttle after {delay:F2} s: the car moves more than 8 m in 3 s", dist > 8.0, $"{dist:F2} m");
+            }
+        }
+    }
+}
+
 Console.WriteLine(failures == 0 ? "ALL PASSED" : $"{failures} FAILED");
 return failures == 0 ? 0 : 1;
 
