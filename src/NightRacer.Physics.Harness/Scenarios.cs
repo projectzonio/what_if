@@ -58,6 +58,7 @@ public static class Scenarios
         new("nan-guard", "Injects bad dt, state, contacts, driver input and plugin output at fixed steps; every fault must be caught and nothing may propagate.", PhysicsCapabilities.None, false, NanGuard),
         new("gearbox-accel", "Full throttle to 100 km/h; records gear and RPM (needs the GearboxTelemetry capability).", PhysicsCapabilities.GearboxTelemetry, true, GearboxAccel),
         new("reverse", "10 m/s, brake held to standstill and beyond (the plugin must engage reverse and back up to its speed limit), then full throttle (it must brake the reverse motion and return to first). Needs GearboxTelemetry.", PhysicsCapabilities.GearboxTelemetry, true, Reverse),
+        new("gearbox-modes", "RG-078: for each automatic gearbox mode (normal, sport, race; selected through " + ModeEnvVar + "): full-throttle 0-100 with the pre-upshift rpm, a calm 0.3-throttle run, a throttle lift at 20 m/s (no upshift allowed) and a sudden full throttle at 22 m/s (kickdown). Needs GearboxTelemetry; only arcade-u2 defines the modes.", PhysicsCapabilities.GearboxTelemetry, true, GearboxModes),
         new("boost", "Full throttle from standstill for 60 s, once with Boost = 1 held and once without (same plugin): compares 0-100 and top speed; no NaN/infinity. Needs the Boost capability (SDK 1.1).", PhysicsCapabilities.Boost, true, BoostRun),
     };
 
@@ -503,6 +504,99 @@ public static class Scenarios
         o.Metrics.Add("maxLateralDeviationM", MaxAbs(all, x => x.S.X - all[0].S.X));
         Common(o);
         return o;
+    }
+
+    /// <summary>Plugin-owned carrier of the gearbox mode (arcade-u2, RG-078); the harness only sets it around session creation.</summary>
+    public const string ModeEnvVar = "NIGHTRACER_GEARBOX_MODE";
+
+    private static ScenarioOutcome GearboxModes(ScenarioContext c)
+    {
+        string? saved = Environment.GetEnvironmentVariable(ModeEnvVar);
+        var all = new MetricSet();
+        var checks = new List<CodeCheck>();
+        Session? last = null;
+        try
+        {
+            foreach (string mode in new[] { "normal", "sport", "race" })
+            {
+                Environment.SetEnvironmentVariable(ModeEnvVar, mode);
+                string n = mode;
+                Session full = c.NewSession(1f, 0);
+                full.Run("settle", 2.0, (_, st) => default);
+                List<StepRecord> rf = full.Run("full", 30.0, (_, st) => new DriverInput { Throttle = 1f }, rec => rec.S.Vz >= Kmh100);
+                List<double> fullUp = PreUpshiftRpm(rf, 0, rf.Count);
+                MetricSet m = all;
+                last = full;
+                m.Add(n + "TimeTo100KmhS", CrossTime(rf, x => x.S.Vz, Kmh100));
+                m.Add(n + "FullUpshiftMinRpm", fullUp.Count > 0 ? fullUp.Min() : null);
+                m.Add(n + "FullUpshiftMaxRpm", fullUp.Count > 0 ? fullUp.Max() : null);
+                m.Add(n + "FullDownshifts", Downshifts(rf, 0, rf.Count));
+
+                Session calm = c.NewSession(1f, 0);
+                calm.Run("settle", 2.0, (_, st) => default);
+                List<StepRecord> rc = calm.Run("calm", 40.0, (_, st) => new DriverInput { Throttle = 0.3f });
+                List<double> calmUp = PreUpshiftRpm(rc, 0, rc.Count);
+                m.Add(n + "CalmUpshiftMinRpm", calmUp.Count > 0 ? calmUp.Min() : null);
+                m.Add(n + "CalmUpshiftMaxRpm", calmUp.Count > 0 ? calmUp.Max() : null);
+
+                Session lift = c.NewSession(1f, 0);
+                lift.Run("settle", 2.0, (_, st) => default);
+                lift.Run("accel", 30.0, (_, st) => new DriverInput { Throttle = 1f }, rec => rec.S.Vz >= 20.0);
+                List<StepRecord> rl = lift.Run("lift", 3.0, (_, st) => default);
+                m.Add(n + "LiftUpshifts", PreUpshiftRpm(rl, 0, rl.Count).Count);
+
+                Session kick = c.NewSession(1f, 22.0);   // 22 m/s: sport and race sit in 3rd/2nd, so a kickdown has a gear to go to below 95 % of the redline
+                kick.Run("settle", 2.0, (_, st) => default);
+                List<StepRecord> rcruise = kick.Run("cruise", 3.0, (_, st) => new DriverInput { Throttle = 0.25f });
+                List<StepRecord> rk = kick.Run("kickdown", 0.5, (_, st) => new DriverInput { Throttle = 1f });
+                rk.Insert(0, rcruise[^1]);   // a shift in the very first step of the phase must count
+                m.Add(n + "KickdownDownshifts", Downshifts(rk, 0, rk.Count));
+                checks.Add(new CodeCheck(n + ": all runs stayed finite", full.NonFiniteStateSteps + calm.NonFiniteStateSteps + lift.NonFiniteStateSteps + kick.NonFiniteStateSteps == 0, "state"));
+            }
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable(ModeEnvVar, saved);
+        }
+
+        var o = new ScenarioOutcome { Session = last! };
+        foreach (KeyValuePair<string, double?> kv in all.Items)
+        {
+            o.Metrics.Add(kv.Key, kv.Value);
+        }
+
+        o.Checks.AddRange(checks);
+        Common(o);
+        return o;
+    }
+
+    /// <summary>Reported rpm in the step before each forward upshift (gear >= 1 before and after).</summary>
+    private static List<double> PreUpshiftRpm(List<StepRecord> r, int from, int to)
+    {
+        var l = new List<double>();
+        for (int i = Math.Max(1, from); i < to; i++)
+        {
+            if (r[i - 1].Gear >= 1 && r[i].Gear > r[i - 1].Gear)
+            {
+                l.Add(r[i - 1].Rpm);
+            }
+        }
+
+        return l;
+    }
+
+    private static int Downshifts(List<StepRecord> r, int from, int to)
+    {
+        int d = 0;
+        for (int i = Math.Max(1, from); i < to; i++)
+        {
+            if (r[i].Gear >= 1 && r[i].Gear < r[i - 1].Gear)
+            {
+                d++;
+            }
+        }
+
+        return d;
     }
 
     private static ScenarioOutcome GearboxAccel(ScenarioContext c)

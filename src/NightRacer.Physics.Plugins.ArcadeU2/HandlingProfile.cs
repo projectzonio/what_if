@@ -85,8 +85,18 @@ namespace NightRacer.Physics.Plugins.ArcadeU2
         [Param("transmission.standstillSpeedMps", 0.05f, 2f)] public float StandstillSpeed = 0.4f;
         [Param("transmission.reverseDwellS", 0f, 3f)] public float ReverseDwellS = 0.25f;
         [Param("transmission.neutralDwellS", 0f, 10f)] public float NeutralDwellS = 0.5f;
-        // RG-034: after a throttle lift the automatic keeps shifting as if the throttle were still at its recent peak for this long (no upshift on a lift)
+        // RG-034 key, ignored since RG-078 (the shift points no longer depend on the throttle); kept so every older handling file still loads
         [Param("transmission.liftHoldS", 0f, 10f)] public float LiftHoldS = 2f;
+        // RG-078 gearbox mode: 0 normal, 1 sport, 2 race (JSON: the number or "normal"/"sport"/"race"). Normal uses the four upshiftRpm/downshiftRpm keys above:
+        // the Light pair is the calm point, the plain pair the aggressive one. Sport and race use these fractions of the redline, index 0 = sport, 1 = race.
+        [Param("transmission.mode", 0f, 2f)] public float Mode = 0f;
+        [Param("transmission.upshiftCalmFraction", 0.2f, 0.98f, 2, 2)] public float[] UpshiftCalmFraction = { 0.714f, 0.857f };
+        [Param("transmission.upshiftAggressiveFraction", 0.2f, 0.98f, 2, 2)] public float[] UpshiftAggressiveFraction = { 0.943f, 0.971f };
+        [Param("transmission.downshiftCalmFraction", 0.1f, 0.9f, 2, 2)] public float[] DownshiftCalmFraction = { 0.371f, 0.471f };
+        [Param("transmission.downshiftAggressiveFraction", 0.1f, 0.9f, 2, 2)] public float[] DownshiftAggressiveFraction = { 0.514f, 0.557f };
+        // RG-078 driver aggression (brake -> throttle, throttle blip or flat out raise it to 1): held for this long, then falls to 0 over the decay time
+        [Param("transmission.aggressionHoldS", 0f, 30f)] public float AggressionHoldS = 4f;
+        [Param("transmission.aggressionDecayS", 0.1f, 30f)] public float AggressionDecayS = 3f;
 
         // --- brakes: torque per wheel at full pedal
         [Param("brakes.maxTorqueNmFront", 100f, 10000f)] public float BrakeTorqueFront = 1800f;
@@ -189,6 +199,14 @@ namespace NightRacer.Physics.Plugins.ArcadeU2
                 {
                     if (!fields.TryGetValue(item.Key, out FieldInfo f)) { error = "unknown value '" + kv.Key + "." + item.Key + "'"; return false; }
                     ParamAttribute a = f.GetCustomAttribute<ParamAttribute>();
+                    if (a.Path == "transmission.mode" && item.Value is string modeName)
+                    {
+                        int mi = Array.IndexOf(ModeNames, modeName);
+                        if (mi < 0) { error = a.Path + " must be a number 0..2 or one of \"normal\", \"sport\", \"race\""; return false; }
+                        p.Mode = mi;
+                        continue;
+                    }
+
                     if (a.IsArray)
                     {
                         if (!(item.Value is List<object> list) || list.Count < a.MinLen || list.Count > a.MaxLen)
@@ -209,6 +227,22 @@ namespace NightRacer.Physics.Plugins.ArcadeU2
             if (!p.Validate(out error)) return false;
             profile = p;
             return true;
+        }
+
+        public static readonly string[] ModeNames = { "normal", "sport", "race" };
+
+        /// <summary>Gearbox mode index 0..2 (a fractional or out-of-range Mode is rejected by Validate).</summary>
+        public int ModeIndex => (int)Mode;
+
+        /// <summary>Calm and aggressive upshift/downshift rpm of a mode (RG-078). Normal reads the four legacy keys, sport and race scale with the redline.</summary>
+        public void ShiftPoints(int mode, out float upCalm, out float upAggr, out float downCalm, out float downAggr)
+        {
+            if (mode <= 0) { upCalm = UpshiftRpmLight; upAggr = UpshiftRpm; downCalm = DownshiftRpmLight; downAggr = DownshiftRpm; return; }
+            int i = mode - 1;
+            upCalm = UpshiftCalmFraction[i] * RedlineRpm;
+            upAggr = UpshiftAggressiveFraction[i] * RedlineRpm;
+            downCalm = DownshiftCalmFraction[i] * RedlineRpm;
+            downAggr = DownshiftAggressiveFraction[i] * RedlineRpm;
         }
 
         private static bool InRange(object o, ParamAttribute a, out float v)
@@ -236,8 +270,9 @@ namespace NightRacer.Physics.Plugins.ArcadeU2
             if (UpshiftRpmLight > UpshiftRpm) { reason = "transmission.upshiftRpmLight must not exceed upshiftRpm"; return false; }
             if (DownshiftRpmLight > DownshiftRpm) { reason = "transmission.downshiftRpmLight must not exceed downshiftRpm"; return false; }
             if (DownshiftRpmLight < IdleRpm) { reason = "transmission.downshiftRpmLight must not be below engine.idleRpm"; return false; }
+            if (Mode != MathF.Floor(Mode)) { reason = "transmission.mode must be 0, 1 or 2"; return false; }
             // no hunting: right after an upshift the rpm must stay clear of the downshift point and right after a downshift clear of the upshift point,
-            // at both ends of the throttle range (both thresholds are linear in throttle, so the end points are enough)
+            // at both ends of the aggression range (the thresholds are linear in it, so the end points are enough), for normal and the selected mode
             double minStep = 1.0;
             for (int i = 1; i < GearRatios.Length; i++)
             {
@@ -245,12 +280,25 @@ namespace NightRacer.Physics.Plugins.ArcadeU2
                 if (s < minStep) minStep = s;
             }
 
-            for (int t = 0; t <= 1; t++)
+            for (int m = 0; m < ModeNames.Length; m++)
             {
-                double up = t == 0 ? UpshiftRpmLight : UpshiftRpm;
-                double down = t == 0 ? DownshiftRpmLight : DownshiftRpm;
-                if (GearRatios.Length > 1 && up * minStep < down + 200.0) { reason = "gearbox would hunt: rpm after an upshift (" + (up * minStep).ToString("0", CultureInfo.InvariantCulture) + ") is within 200 rpm of the downshift point (" + down.ToString("0", CultureInfo.InvariantCulture) + ")"; return false; }
-                if (GearRatios.Length > 1 && down / minStep > up - 300.0) { reason = "gearbox would hunt: rpm after a downshift is within 300 rpm of the upshift point"; return false; }
+                if (m != 0 && m != ModeIndex) continue;   // an unused mode is not validated: older files must keep loading whatever their gear ratios
+                ShiftPoints(m, out float upCalm, out float upAggr, out float downCalm, out float downAggr);
+                string tag = m == 0 ? "" : ModeNames[m] + " mode: ";
+                if (m > 0)
+                {
+                    if (upCalm > upAggr || downCalm > downAggr) { reason = tag + "the calm shift points must not exceed the aggressive ones"; return false; }
+                    if (upAggr > RedlineRpm - 200f) { reason = tag + "the aggressive upshift point must be at least 200 below engine.redlineRpm"; return false; }
+                    if (downCalm < IdleRpm) { reason = tag + "the calm downshift point must not be below engine.idleRpm"; return false; }
+                }
+
+                for (int t = 0; t <= 1; t++)
+                {
+                    double up = t == 0 ? upCalm : upAggr;
+                    double down = t == 0 ? downCalm : downAggr;
+                    if (GearRatios.Length > 1 && up * minStep < down + 200.0) { reason = tag + "gearbox would hunt: rpm after an upshift (" + (up * minStep).ToString("0", CultureInfo.InvariantCulture) + ") is within 200 rpm of the downshift point (" + down.ToString("0", CultureInfo.InvariantCulture) + ")"; return false; }
+                    if (GearRatios.Length > 1 && down / minStep > up - 300.0) { reason = tag + "gearbox would hunt: rpm after a downshift is within 300 rpm of the upshift point"; return false; }
+                }
             }
 
             return true;
