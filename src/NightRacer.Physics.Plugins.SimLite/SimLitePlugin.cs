@@ -261,7 +261,10 @@ namespace NightRacer.Physics.Plugins.SimLite
                 float cm = _mass[i] * halfOverDt;
                 float capLat = cm * MathF.Abs(vt);
                 if (MathF.Abs(fy) > capLat) fy = fy < 0f ? -capLat : capLat;
-                if (fx * vl < 0f)
+                // a force against the contact velocity may not reverse it within a step (brake, engine brake, rolling), but the pedal-driven torque may:
+                // a car rolling back on a slope must be able to turn round, where the cap (proportional to the creep speed) would hold it in a creeping balance with gravity (RG-077)
+                bool drivingAgainstRoll = _dl.DriveDemand > 0.05f && td * vl < 0f;
+                if (fx * vl < 0f && !drivingAgainstRoll)
                 {
                     float capLong = cm * MathF.Abs(vl);
                     if (MathF.Abs(fx) > capLong) fx = fx < 0f ? -capLong : capLong;
