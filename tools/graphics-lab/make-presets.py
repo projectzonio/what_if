@@ -36,6 +36,13 @@ SCREENING = {
     'r3-scale-150': {'renderScale': 1.5},
 }
 
+# series 3: combined candidates chosen from the screening (user approved 2026-10-19); measured against s0-baseline
+CANDIDATES = {
+    'c1-fhd-balanced60': {'msaa': 2, 'anisoTrack': 16, 'anisoCar': 16, 'shadowResolution': 2048, 'shadowDistance': 100},
+    'c2-fhd-max-visual': {'msaa': 4, 'anisoTrack': 16, 'anisoCar': 16, 'shadowResolution': 2048, 'shadowDistance': 150, 'shadowCascades': 4, 'renderScale': 1.25},
+    'c3-fhd-detail30': {'msaa': 4, 'anisoTrack': 16, 'anisoCar': 16, 'shadowResolution': 2048, 'shadowDistance': 150, 'shadowCascades': 4, 'renderScale': 1.5},
+}
+
 # not a measurement: exercises apply + restore of many settings at once (no resolution change, keeps the selftest short)
 SELFTEST = {'light': True, 'lightIntensity': 1.5, 'shadows': 'hard', 'shadowResolution': 2048, 'shadowDistance': 100, 'shadowCascades': 4,
             'msaa': 4, 'renderScale': 1.25, 'anisoTrack': 8, 'anisoCar': 16, 'vsync': 0, 'frameCap': 50, 'textureTrack': 'high', 'textureCar': 'high'}
@@ -56,6 +63,8 @@ def main():
     OUT.mkdir(exist_ok=True)
     for name, over in SCREENING.items():
         write(name, {**BASE, **over})
+    for name, over in CANDIDATES.items():
+        write(name, {**BASE, **over})
     write('selftest', SELFTEST)
     for name, values in {**BAD, **DRIVE}.items():
         write(name, values)
@@ -63,7 +72,10 @@ def main():
             'runs': list(SCREENING) + ['s0-baseline']}
     (OUT.parent / 'plans').mkdir(exist_ok=True)
     (OUT.parent / 'plans' / 'screening.json').write_text(json.dumps(plan, indent=2) + '\n', encoding='utf-8')
-    print('wrote', len(SCREENING) + 1 + len(BAD) + len(DRIVE), 'presets and plans/screening.json to', OUT.parent)
+    cand = {'name': 'candidates', 'kind': 'candidates', 'preconditionPreset': 's0-baseline', 'preconditionS': 600, 'warmupS': 30, 'durationS': 120, 'repeats': 3,
+            'runs': ['s0-baseline'] + list(CANDIDATES)}
+    (OUT.parent / 'plans' / 'candidates.json').write_text(json.dumps(cand, indent=2) + '\n', encoding='utf-8')
+    print('wrote', len(SCREENING) + len(CANDIDATES) + 1 + len(BAD) + len(DRIVE), 'presets and plans/screening.json to', OUT.parent)
 
 
 if __name__ == '__main__':
