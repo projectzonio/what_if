@@ -188,9 +188,11 @@ namespace NightRacer.GraphicsLab
                 string name = "shot-" + ctx.Series + "-s" + s.ToString("F0", CultureInfo.InvariantCulture) + ".png";
                 string path = Path.Combine(outDir, name);
                 if (File.Exists(path)) File.Delete(path);
-                ScreenCapture.CaptureScreenshot(path);
-                t0 = Time.realtimeSinceStartup;
-                while (!File.Exists(path) && Time.realtimeSinceStartup - t0 < 5f) yield return null;
+                yield return new WaitForEndOfFrame();   // the ScreenCapture module is not enabled in this project: read the back buffer
+                var image = new Texture2D(Screen.width, Screen.height, TextureFormat.RGB24, false);
+                try { image.ReadPixels(new Rect(0, 0, Screen.width, Screen.height), 0, 0); image.Apply(); File.WriteAllBytes(path, image.EncodeToPNG()); }
+                catch (Exception e) { Debug.LogWarning("graphics lab: screenshot failed: " + e.Message); }
+                finally { Destroy(image); }
                 bool ok = File.Exists(path);
                 report.shots.Add(name);
                 ctx.AddCheck("graphics lab: screenshot at " + s.ToString("F0", CultureInfo.InvariantCulture) + " m", ok, ok ? name : "not written");
