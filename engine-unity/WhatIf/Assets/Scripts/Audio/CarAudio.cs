@@ -325,7 +325,8 @@ namespace NightRacer.Game
                     sb.Append("  \"callbacks\": { \"count\": ").Append(m.Callbacks).Append(", \"sample_rate\": ").Append(_sampleRate).Append(", \"dsp_buffer_size\": ").Append(cfg.dspBufferSize)
                         .Append(", \"avg_buffer_ms\": ").Append(F(bufMs)).Append(", \"mean_us\": ").Append(F(m.MeanUs)).Append(", \"p99_us\": ").Append(F(m.PercentileUs(0.99)))
                         .Append(", \"max_us\": ").Append(F(m.MaxUs)).Append(", \"min_lead_ms\": ").Append(F(m.MinLeadMs)).Append(", \"starved\": ").Append(m.Starved).Append(", \"over_budget\": ").Append(m.OverBudget)
-                        .Append(", \"missed\": ").Append(m.Missed).Append(" },\n");
+                        .Append(", \"missed\": ").Append(m.Missed).Append(", \"max_gap_ms\": ").Append(F(m.MaxGapMs)).Append(", \"late_gaps\": ").Append(m.LateGaps)
+                        .Append(", \"end_lead_ms\": ").Append(F(m.EndLeadMs)).Append(" },\n");
                     sb.Append("  \"latency\": { \"publish_to_callback_count\": ").Append(lat.Count).Append(", \"mean_ms\": ").Append(F(lat.MeanMs)).Append(", \"p99_ms\": ").Append(F(lat.PercentileMs(0.99)))
                         .Append(", \"max_ms\": ").Append(F(lat.MaxMs)).Append(", \"one_buffer_ms\": ").Append(F(bufMs)).Append(", \"tap_age_at_publish_mean_ms\": ").Append(F(_ageN > 0 ? _ageSum / _ageN : double.NaN))
                         .Append(", \"tap_age_at_publish_max_ms\": ").Append(F(_ageMax)).Append(" },\n");

@@ -299,6 +299,12 @@ foreach (float rpm in new[] { 900f, 2000f, 3500f, 5200f, 7000f })
     m2.Record(t, t + ms / 10, 1024, SR);
     t += buf; m2.Record(t, t + 30 * ms, 1024, SR);   // and one callback that took 30 ms for a 21 ms buffer
     Check("monitor: a 300 ms hole is starved, a 30 ms callback is over budget", m2.Starved >= 1 && m2.OverBudget == 1 && m2.Missed >= 2 && m2.MinLeadMs < 0.0, $"starved {m2.Starved} over {m2.OverBudget} lead {m2.MinLeadMs:F1}");
+    Check("monitor: the 300 ms hole shows as a late gap of about 300 ms", m2.LateGaps == 1 && m2.MaxGapMs > 290.0 && m2.MaxGapMs < 330.0, $"late {m2.LateGaps} max gap {m2.MaxGapMs:F1}");
+    // filter-read pacing without a pre-fill: jitter under +-3 ms puts the lead below zero, but there is no hole and nothing is lost over the run
+    var mf = new CallbackMonitor(f);
+    t = 1000 * ms;
+    for (int i = 0; i < 1000; i++) { mf.Record(t + (i % 2 == 0 ? -3 * ms : 3 * ms), t + (i % 2 == 0 ? -3 * ms : 3 * ms) + ms / 10, 1024, SR); t += buf; }
+    Check("monitor: a jittery pre-fill-less filter callback has no late gap and ends near lead 0", mf.LateGaps == 0 && mf.MaxGapMs < 1.5 * 1024.0 * 1000.0 / SR && Math.Abs(mf.EndLeadMs) < 30.0, $"late {mf.LateGaps} max gap {mf.MaxGapMs:F1} end lead {mf.EndLeadMs:F1} starved {mf.Starved}");
 }
 
 // =====================================================================================================================================================
