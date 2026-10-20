@@ -322,6 +322,9 @@ namespace NightRacer.Game
             }
             AttachCamera(Car.go.transform);
             AttachHud(Car);
+            // RG-035 begin: car audio on the player car (reads the HUD tap and the nitro state; the placeholder car has no bank, so this is the procedural voice)
+            CarAudio.Attach(Car.go, Car.tap, Car.rb, _drivePlugin, Profile, Car.ctl != null ? Car.ctl.Nitro : null);
+            // RG-035 end
             float auto = float.Parse(Arg("--playground-autodrive", "0"), System.Globalization.CultureInfo.InvariantCulture);
             if (auto > 0f) { _auto = Car.go.AddComponent<PgAutoThrottle>(); _auto.Adapter = Car.ad; _auto.Seconds = auto; }
             // RG-027: scripted reset to the spawn pose through the same adapter call as the R key (test aid)

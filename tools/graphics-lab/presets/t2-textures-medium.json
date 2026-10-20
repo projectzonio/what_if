@@ -1,0 +1,22 @@
+{
+  "schema": "nightracer.graphics-lab.v1",
+  "name": "t2-textures-medium",
+  "resolution": "1920x1080",
+  "fullscreen": "exclusive",
+  "vsync": 0,
+  "frameCap": -1,
+  "light": true,
+  "shadows": "hard",
+  "shadowResolution": 1024,
+  "shadowDistance": 60,
+  "shadowCascades": 1,
+  "msaa": 1,
+  "postAA": "none",
+  "postProcessing": "off",
+  "hdr": false,
+  "anisoTrack": 0,
+  "anisoCar": 0,
+  "textureTrack": "medium",
+  "textureCar": "medium",
+  "renderScale": 1.0
+}
