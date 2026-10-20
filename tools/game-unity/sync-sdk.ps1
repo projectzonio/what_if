@@ -23,7 +23,8 @@ $h = (Get-FileHash (Join-Path $dst 'NightRacer.Kn5.dll') -Algorithm SHA256).Hash
 "synced NightRacer.Kn5.dll sha256=$h"
 # RG-027: since RG-044/RG-045 the same game assembly also compiles Assets/Scripts/Streaming and the Kn5 map tools, which reference NightRacer.Streaming and NightRacer.Mods;
 # RG-034: Assets/Scripts/Input/NitroDrive references NightRacer.Nitro (integration fix: the game build relied on a copy left by the KN5 sync).
-foreach ($name in 'NightRacer.Streaming', 'NightRacer.Mods', 'NightRacer.Nitro') {
+# RG-035: Assets/Scripts/Audio references NightRacer.Audio (FSB5 reader, sample mixer, procedural fallback).
+foreach ($name in 'NightRacer.Streaming', 'NightRacer.Mods', 'NightRacer.Nitro', 'NightRacer.Audio') {
     $o = Join-Path $script:Art "plugins/$name"
     & dotnet build (Join-Path $script:Root "src/$name/$name.csproj") -c Release -o $o --nologo -v q
     if ($LASTEXITCODE -ne 0) { throw "dotnet build failed for $name ($LASTEXITCODE)" }
