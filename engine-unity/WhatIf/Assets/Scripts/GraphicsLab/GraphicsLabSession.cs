@@ -61,6 +61,7 @@ namespace NightRacer.GraphicsLab
             public int vsync, cap;
             public AnisotropicFiltering aniso;
             public readonly Dictionary<Texture, int> anisoLevels = new Dictionary<Texture, int>();
+            public string reflMode; public int reflRes, reflInterval;   // RG-082 (null mode = no Kn5Reflections in this run)
             public GraphicsLabState state;
         }
 
@@ -170,6 +171,10 @@ namespace NightRacer.GraphicsLab
             if (ctx.Sun != null) { o.sunEnabled = ctx.Sun.enabled; o.sunIntensity = ctx.Sun.intensity; o.sunShadows = ctx.Sun.shadows; }
             o.vsync = QualitySettings.vSyncCount; o.cap = Application.targetFrameRate; o.aniso = QualitySettings.anisotropicFiltering;
             trackTextures = Textures(ctx.TrackRoot); carTextures = Textures(ctx.Car);
+            // RG-082: material switches do not change after load; counted once here (a renderer walk during the measured part would be a hitch)
+            matTrack = Kn5FidelityReport.Count("track", ctx.TrackRoot != null ? ctx.TrackRoot.transform : null);
+            matCar = Kn5FidelityReport.Count("car", ctx.Car != null ? ctx.Car.transform : null);
+            if (Kn5Reflections.Instance != null) { o.reflMode = Kn5Reflections.Instance.Mode; o.reflRes = Kn5Reflections.Instance.Resolution; o.reflInterval = Kn5Reflections.Instance.Interval; }
             foreach (Texture t in trackTextures) o.anisoLevels[t] = t.anisoLevel;
             foreach (Texture t in carTextures) o.anisoLevels[t] = t.anisoLevel;
             o.state = ReadState();
@@ -207,6 +212,17 @@ namespace NightRacer.GraphicsLab
             }
             if (cfg.vsync.HasValue) QualitySettings.vSyncCount = cfg.vsync.Value;
             if (cfg.frameCap.HasValue) Application.targetFrameRate = cfg.frameCap.Value;
+            // RG-082: reflection source at run time (the materials' reflection inputs are load-time: --kn5-materials ...,refl)
+            if (cfg.reflections != null)
+            {
+                Kn5Reflections r = Kn5Reflections.Instance;
+                if (r == null) { if (cfg.reflections != "off") return "graphics lab: reflections '" + cfg.reflections + "' need the RG-082 materials (pass --kn5-materials ...,refl)"; }
+                else
+                {
+                    string why = r.Apply(cfg.reflections, cfg.reflectionResolution ?? r.Resolution, cfg.reflectionInterval ?? r.Interval);
+                    if (why != null) return "graphics lab: " + why;
+                }
+            }
             return null;
         }
 
@@ -259,8 +275,20 @@ namespace NightRacer.GraphicsLab
             Group(carTextures, out s.texturesCar, out s.anisoCarMin, out s.anisoCarMax, out s.texturesCarWithoutMips, out s.textureCarMaxSide, out s.textureCarMiB);
             s.textureTrack = ctx.TrackTextureProfile ?? ""; s.textureCar = ctx.CarTextureProfile ?? "";
             s.vsync = QualitySettings.vSyncCount; s.frameCap = Application.targetFrameRate;
+            // RG-082 (counts cached in CaptureOriginal; the first call, from CaptureOriginal itself, sees them null and counts 0)
+            s.materials = Kn5MaterialFeatures.Effective();
+            s.materialNormal = Kn5MaterialFeatures.Normal; s.materialSpecular = Kn5MaterialFeatures.Spec; s.materialDetail = Kn5MaterialFeatures.Detail;
+            if (matTrack != null && matCar != null)
+            {
+                s.materialsNormal = matTrack.normal + matCar.normal; s.materialsSpecular = matTrack.spec + matCar.spec; s.materialsDetail = matTrack.detail + matCar.detail;
+                s.materialsReflection = matTrack.refl + matCar.refl; s.materialsReflectionProbe = matTrack.reflProbe + matCar.reflProbe;
+            }
+            Kn5Reflections rf = Kn5Reflections.Instance;
+            s.reflections = rf != null ? rf.Mode : "unavailable";
+            s.reflectionResolution = rf != null ? rf.Resolution : 0; s.reflectionInterval = rf != null ? rf.Interval : 0;
             return s;
         }
+        Kn5FidelityReport.Group matTrack, matCar;   // RG-082
 
         // effective anisotropic level of a texture: Disable -> 1; Enable -> its level; ForceEnable -> at least 9 (Unity default limits, the lab never changes them)
         static int EffectiveAniso(Texture t)
@@ -330,6 +358,7 @@ namespace NightRacer.GraphicsLab
             if (ctx.Sun != null) { ctx.Sun.enabled = original.sunEnabled; ctx.Sun.intensity = original.sunIntensity; ctx.Sun.shadows = original.sunShadows; }
             QualitySettings.vSyncCount = original.vsync; Application.targetFrameRate = original.cap; QualitySettings.anisotropicFiltering = original.aniso;
             foreach (KeyValuePair<Texture, int> kv in original.anisoLevels) if (kv.Key != null) kv.Key.anisoLevel = kv.Value;
+            if (original.reflMode != null && Kn5Reflections.Instance != null) Kn5Reflections.Instance.Apply(original.reflMode, original.reflRes, original.reflInterval);   // RG-082
             if (GraphicsSettings.currentRenderPipeline != (original.pipeline ?? GraphicsSettings.defaultRenderPipeline)) diff.Add("active pipeline is not the original asset");
             string fp = Fingerprint(original.source);
             if (fp != original.sourceFingerprint) diff.Add("project URP asset changed: " + original.sourceFingerprint + " -> " + fp);
@@ -352,7 +381,8 @@ namespace NightRacer.GraphicsLab
         {
             return s.width + "x" + s.height + " " + s.fullscreen + " scale " + s.renderScale.ToString("0.##", CultureInfo.InvariantCulture) + ", msaa " + s.msaa + ", light " + (s.light ? "on" : "off")
                 + ", shadows " + s.shadows + " " + s.shadowResolution + "/" + s.shadowDistance.ToString("0.#", CultureInfo.InvariantCulture) + " m/" + s.shadowCascades + " casc., aniso " + s.anisoMode
-                + " track " + s.anisoTrackMin + ".." + s.anisoTrackMax + " car " + s.anisoCarMin + ".." + s.anisoCarMax + ", textures " + s.textureTrack + "/" + s.textureCar + ", vsync " + s.vsync + ", cap " + s.frameCap;
+                + " track " + s.anisoTrackMin + ".." + s.anisoTrackMax + " car " + s.anisoCarMin + ".." + s.anisoCarMax + ", textures " + s.textureTrack + "/" + s.textureCar + ", vsync " + s.vsync + ", cap " + s.frameCap
+                + ", materials " + s.materials + " (normal " + s.materialsNormal + ", spec " + s.materialsSpecular + ", detail " + s.materialsDetail + ", refl " + s.materialsReflection + "), reflections " + s.reflections;   // RG-082
         }
 
         void WriteReport()

@@ -31,6 +31,11 @@ namespace NightRacer.GraphicsLab
         public double? renderScale;          // 0.5..2.0
         public int? vsync;                   // 0 | 1 | 2
         public int? frameCap;                // -1 (uncapped) | 15..240
+        // RG-082 (additive): material features are load-time (run-lab.ps1 passes --kn5-materials), reflections are applied at run time (Kn5Reflections)
+        public bool? materialNormal, materialSpecular, materialDetail;
+        public string reflections;           // off | sky | car (car = sky for the track + a probe that follows the car)
+        public int? reflectionResolution;    // 64 | 128 | 256 (car only)
+        public int? reflectionInterval;      // 0..60 idle frames between probe updates (car only)
 
         public int Width, Height;            // parsed resolution (0 = keep)
 
@@ -38,6 +43,7 @@ namespace NightRacer.GraphicsLab
         {
             "schema", "name", "resolution", "fullscreen", "light", "lightIntensity", "shadows", "shadowResolution", "shadowDistance", "shadowCascades",
             "msaa", "postAA", "postProcessing", "hdr", "anisoTrack", "anisoCar", "textureTrack", "textureCar", "renderScale", "vsync", "frameCap",
+            "materialNormal", "materialSpecular", "materialDetail", "reflections", "reflectionResolution", "reflectionInterval",   // RG-082
         };
         public static readonly int[] AnisoLevels = { 0, 2, 4, 8, 16 };
         public static readonly string[] TextureProfiles = { "baseline", "high", "medium", "low" };
@@ -60,6 +66,8 @@ namespace NightRacer.GraphicsLab
             c.anisoTrack = Int(obj, "anisoTrack", errors); c.anisoCar = Int(obj, "anisoCar", errors);
             c.textureTrack = Str(obj, "textureTrack", errors); c.textureCar = Str(obj, "textureCar", errors);
             c.renderScale = Num(obj, "renderScale", errors); c.vsync = Int(obj, "vsync", errors); c.frameCap = Int(obj, "frameCap", errors);
+            c.materialNormal = Bool(obj, "materialNormal", errors); c.materialSpecular = Bool(obj, "materialSpecular", errors); c.materialDetail = Bool(obj, "materialDetail", errors);   // RG-082
+            c.reflections = Str(obj, "reflections", errors); c.reflectionResolution = Int(obj, "reflectionResolution", errors); c.reflectionInterval = Int(obj, "reflectionInterval", errors);
             if (errors.Count == before) c.Validate(caps, errors);
             return errors.Count == before ? c : null;
         }
@@ -95,6 +103,11 @@ namespace NightRacer.GraphicsLab
             // hidden interaction: Unity ignores targetFrameRate while vSyncCount > 0; a preset asking for both would measure something else than it says
             if ((vsync ?? 0) > 0 && frameCap.HasValue && frameCap.Value != -1) e.Add("frameCap " + frameCap.Value + " with vsync " + vsync + " is refused: Unity ignores the frame cap while VSync is on");
             if (light == false && (shadows == "hard" || shadows == "soft")) e.Add("shadows '" + shadows + "' need the light on");
+            // RG-082
+            OneOf(e, "reflections", reflections, "off", "sky", "car");
+            Member(e, "reflectionResolution", reflectionResolution, 64, 128, 256);
+            if (reflectionInterval.HasValue && (reflectionInterval.Value < 0 || reflectionInterval.Value > 60)) e.Add("reflectionInterval must be 0..60, got " + reflectionInterval.Value);
+            if ((reflectionResolution.HasValue || reflectionInterval.HasValue) && reflections != "car") e.Add("reflectionResolution / reflectionInterval need reflections 'car'");
             if (caps == null) return;
             // capabilities of the running player (an exported setting that renders nothing different is refused, not silently accepted)
             if (shadows == "soft" && !caps.SoftShadows) e.Add("shadows 'soft' unsupported in this player: " + caps.SoftShadowsWhy);
@@ -127,7 +140,22 @@ namespace NightRacer.GraphicsLab
             if (renderScale.HasValue && Math.Abs(s.renderScale - renderScale.Value) > 1e-4) m.Add("renderScale requested " + F(renderScale.Value) + ", effective " + F(s.renderScale));
             if (vsync.HasValue && s.vsync != vsync.Value) m.Add("vsync requested " + vsync.Value + ", effective " + s.vsync);
             if (frameCap.HasValue && s.frameCap != frameCap.Value) m.Add("frameCap requested " + frameCap.Value + ", effective " + s.frameCap);
+            // RG-082: the load-time switch AND at least one material that uses it (track or car)
+            Feature(m, "materialNormal", materialNormal, s.materialNormal, s.materialsNormal);
+            Feature(m, "materialSpecular", materialSpecular, s.materialSpecular, s.materialsSpecular);
+            Feature(m, "materialDetail", materialDetail, s.materialDetail, s.materialsDetail);
+            if (reflections != null && s.reflections != reflections) m.Add("reflections requested " + reflections + ", effective " + s.reflections + (s.reflections == "unavailable" ? " (pass --kn5-materials ...,refl)" : ""));
+            if (reflections != null && reflections != "off" && s.materialsReflection == 0) m.Add("reflections " + reflections + ": no material reads a reflection (pass --kn5-materials ...,refl)");
+            if (reflectionResolution.HasValue && s.reflectionResolution != reflectionResolution.Value) m.Add("reflectionResolution requested " + reflectionResolution.Value + ", effective " + s.reflectionResolution);
+            if (reflectionInterval.HasValue && s.reflectionInterval != reflectionInterval.Value) m.Add("reflectionInterval requested " + reflectionInterval.Value + ", effective " + s.reflectionInterval);
             return m;
+        }
+
+        static void Feature(List<string> m, string key, bool? want, bool flag, int materials)
+        {
+            if (!want.HasValue) return;
+            if (flag != want.Value) m.Add(key + " requested " + want.Value + ", effective " + flag + " (pass --kn5-materials)");
+            else if (want.Value && materials == 0) m.Add(key + " requested true, but no loaded material uses it");
         }
 
         // aniso off = per-texture level <= 1 or the global mode Disable; N = global mode Enable (or ForceEnable) and every texture of the group at N
@@ -206,6 +234,12 @@ namespace NightRacer.GraphicsLab
         public double renderScale;
         public int vsync, frameCap;
         public string pipelineAsset = "", qualityLevel = "";
+        // RG-082
+        public string materials = "";
+        public bool materialNormal, materialSpecular, materialDetail;
+        public int materialsNormal, materialsSpecular, materialsDetail, materialsReflection, materialsReflectionProbe;
+        public string reflections = "";
+        public int reflectionResolution, reflectionInterval;
     }
 
     // strict, small JSON reader for the preset: one object; values are string, number (double), true/false, null; nested values and duplicate keys are refused

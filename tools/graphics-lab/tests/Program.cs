@@ -154,5 +154,43 @@ foreach (var (name, json, expect) in new (string, string, string)[]
     Check("input order irrelevant", unsorted.p50Ms == 20 && unsorted.maxMs == 30);
 }
 
+// --- 5. RG-082 material / reflection keys (additive) -----------------------------------------------------------------------------
+{
+    var c = Ok(Head + ",\"materialNormal\":true,\"materialSpecular\":true,\"materialDetail\":false,\"reflections\":\"car\",\"reflectionResolution\":128,\"reflectionInterval\":2}", player, out var e);
+    Check("RG-082 keys accepted", c != null && c.materialNormal == true && c.materialDetail == false && c.reflections == "car" && c.reflectionResolution == 128 && c.reflectionInterval == 2, string.Join("; ", e));
+    foreach (var (name, json, expect) in new (string, string, string)[]
+    {
+        ("reflections bad value", Head + ",\"reflections\":\"ssr\"}", "reflections must be one of"),
+        ("reflection resolution 512", Head + ",\"reflections\":\"car\",\"reflectionResolution\":512}", "reflectionResolution must be one of"),
+        ("reflection interval 99", Head + ",\"reflections\":\"car\",\"reflectionInterval\":99}", "reflectionInterval must be 0..60"),
+        ("probe resolution without car", Head + ",\"reflections\":\"sky\",\"reflectionResolution\":128}", "need reflections 'car'"),
+        ("probe interval without reflections", Head + ",\"reflectionInterval\":2}", "need reflections 'car'"),
+        ("material key not a bool", Head + ",\"materialNormal\":\"yes\"}", "materialNormal must be true or false"),
+    })
+    {
+        var r = Ok(json, player, out var re);
+        Check("RG-082 refused: " + name, r == null && re.Exists(x => x.Contains(expect)), string.Join("; ", re));
+    }
+    var good = new GraphicsLabState { materials = "normal,spec,refl", materialNormal = true, materialSpecular = true, materialsNormal = 30, materialsSpecular = 200, materialsReflection = 20, reflections = "car", reflectionResolution = 128, reflectionInterval = 2 };
+    Check("RG-082 matching state: no mismatch", c != null && c.Mismatches(good).Count == 0, c == null ? "" : string.Join(" | ", c.Mismatches(good)));
+    foreach (var (name, mut, expect) in new (string, Action<GraphicsLabState>, string)[]
+    {
+        ("normal switch off at load", st => st.materialNormal = false, "pass --kn5-materials"),
+        ("normal on but no material uses it", st => st.materialsNormal = 0, "no loaded material uses it"),
+        ("reflections not attached", st => st.reflections = "unavailable", "reflections requested car"),
+        ("no material reads a reflection", st => st.materialsReflection = 0, "no material reads a reflection"),
+        ("probe resolution differs", st => st.reflectionResolution = 64, "reflectionResolution requested 128"),
+        ("probe interval differs", st => st.reflectionInterval = 0, "reflectionInterval requested 2"),
+    })
+    {
+        var s5 = new GraphicsLabState { materials = good.materials, materialNormal = true, materialSpecular = true, materialsNormal = 30, materialsSpecular = 200, materialsReflection = 20, reflections = "car", reflectionResolution = 128, reflectionInterval = 2 };
+        mut(s5);
+        var mm = c!.Mismatches(s5);
+        Check("RG-082 mismatch: " + name, mm.Exists(x => x.Contains(expect)), string.Join(" | ", mm));
+    }
+    var none = Ok(Head + "}", player, out _);
+    Check("RG-082 keys absent: nothing compared", none!.Mismatches(new GraphicsLabState { reflections = "unavailable" }).Count == 0);
+}
+
 Console.WriteLine(failures == 0 ? "ALL PASS" : $"{failures} FAILED");
 return failures == 0 ? 0 : 1;

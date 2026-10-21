@@ -43,6 +43,22 @@ CANDIDATES = {
     'c3-fhd-detail30': {'msaa': 4, 'anisoTrack': 16, 'anisoCar': 16, 'shadowResolution': 2048, 'shadowDistance': 150, 'shadowCascades': 4, 'renderScale': 1.5},
 }
 
+# RG-082 (additive): material fidelity + reflections. One feature at a time on top of c2 (the expensive base = worst case per feature), then the
+# proposed launcher mixes. Any material key in a preset selects the RG-082 path (run-lab.ps1: --kn5-materials <features> or 'lit' when all are false).
+C1 = {**BASE, **CANDIDATES['c1-fhd-balanced60']}
+C2 = {**BASE, **CANDIDATES['c2-fhd-max-visual']}
+OFF = {'materialNormal': False, 'materialSpecular': False, 'materialDetail': False, 'reflections': 'off'}
+RG082 = {
+    'c2-lit0': {**C2, **OFF},
+    'c2-normal': {**C2, **OFF, 'materialNormal': True},
+    'c2-spec': {**C2, **OFF, 'materialSpecular': True},
+    'c2-detail': {**C2, **OFF, 'materialDetail': True},
+    'c2-refl-sky': {**C2, **OFF, 'reflections': 'sky'},
+    'c2-refl-car': {**C2, **OFF, 'reflections': 'car', 'reflectionResolution': 128, 'reflectionInterval': 2},
+    'mix-medium': {**C1, 'materialNormal': True, 'materialSpecular': True, 'materialDetail': False, 'reflections': 'sky'},
+    'mix-high': {**C2, 'materialNormal': True, 'materialSpecular': True, 'materialDetail': True, 'reflections': 'car', 'reflectionResolution': 128, 'reflectionInterval': 2},
+}
+
 # not a measurement: exercises apply + restore of many settings at once (no resolution change, keeps the selftest short)
 SELFTEST = {'light': True, 'lightIntensity': 1.5, 'shadows': 'hard', 'shadowResolution': 2048, 'shadowDistance': 100, 'shadowCascades': 4,
             'msaa': 4, 'renderScale': 1.25, 'anisoTrack': 8, 'anisoCar': 16, 'vsync': 0, 'frameCap': 50, 'textureTrack': 'high', 'textureCar': 'high'}
@@ -66,7 +82,7 @@ def main():
     for name, over in CANDIDATES.items():
         write(name, {**BASE, **over})
     write('selftest', SELFTEST)
-    for name, values in {**BAD, **DRIVE}.items():
+    for name, values in {**BAD, **DRIVE, **RG082}.items():
         write(name, values)
     plan = {'name': 'screening', 'kind': 'screening', 'preconditionPreset': 's0-baseline', 'preconditionS': 300, 'warmupS': 20, 'durationS': 60, 'repeats': 1,
             'runs': list(SCREENING) + ['s0-baseline']}
@@ -75,7 +91,15 @@ def main():
     cand = {'name': 'candidates', 'kind': 'candidates', 'preconditionPreset': 's0-baseline', 'preconditionS': 600, 'warmupS': 30, 'durationS': 120, 'repeats': 3,
             'runs': ['s0-baseline'] + list(CANDIDATES)}
     (OUT.parent / 'plans' / 'candidates.json').write_text(json.dumps(cand, indent=2) + '\n', encoding='utf-8')
-    print('wrote', len(SCREENING) + len(CANDIDATES) + 1 + len(BAD) + len(DRIVE), 'presets and plans/screening.json to', OUT.parent)
+    for map_name in ('kanazawa', 'gunsai'):   # RG-082 plans (series: run-lab-series.ps1 -Plan rg082-<kind>-<map>)
+        scr = {'name': 'rg082-screening-' + map_name, 'kind': 'screening', 'map': map_name, 'preconditionPreset': 'c2-fhd-max-visual', 'preconditionS': 300,
+               'warmupS': 30, 'durationS': 120, 'repeats': 2 if map_name == 'kanazawa' else 1,
+               'runs': ['c2-fhd-max-visual', 'c2-lit0', 'c2-normal', 'c2-spec', 'c2-detail', 'c2-refl-sky', 'c2-refl-car']}
+        (OUT.parent / 'plans' / (scr['name'] + '.json')).write_text(json.dumps(scr, indent=2) + '\n', encoding='utf-8')
+        mix = {'name': 'rg082-mixes-' + map_name, 'kind': 'candidates', 'map': map_name, 'preconditionPreset': 'c1-fhd-balanced60', 'preconditionS': 300,
+               'warmupS': 30, 'durationS': 120, 'repeats': 3, 'runs': ['c1-fhd-balanced60', 'mix-medium', 'c2-fhd-max-visual', 'mix-high']}
+        (OUT.parent / 'plans' / (mix['name'] + '.json')).write_text(json.dumps(mix, indent=2) + '\n', encoding='utf-8')
+    print('wrote', len(SCREENING) + len(CANDIDATES) + 1 + len(BAD) + len(DRIVE) + len(RG082), 'presets and plans/screening.json to', OUT.parent)
 
 
 if __name__ == '__main__':
