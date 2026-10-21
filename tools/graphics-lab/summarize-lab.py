@@ -30,6 +30,19 @@ def telemetry(path):
     return out
 
 
+def over_ms(path, limit):
+    """RG-082: share of measured frames above `limit` ms from the raw frame CSV (the lab writes only post-warmup frames); None without the CSV."""
+    if not path.exists():
+        return None
+    n = k = 0
+    with open(path, encoding='utf-8-sig') as f:
+        for r in csv.DictReader(f):
+            n += 1
+            if float(r['frame_time_ms']) > limit:
+                k += 1
+    return round(100.0 * k / n, 2) if n else None
+
+
 def main():
     args = sys.argv[1:]
     if len(args) < 2:
@@ -53,10 +66,11 @@ def main():
             gm = (load(osj).get('gpu_memory') or {})
             gpu = gm.get('peak_dedicated_plus_shared_mib')
         t = telemetry(d / f'graphics-lab-{series}-telemetry.csv')
+        o25 = over_ms(d / f'graphics-lab-{series}-frames.csv', 25.0)   # RG-082: 40 fps line
         runs.append({
             'series': series, 'preset': r.get('configName', ''), 'status': r.get('status', ''), 'valid': bool(m.get('valid')), 'invalid_reason': m.get('invalidReason', ''),
             'frames': st.get('frames', 0), 'p50_ms': st.get('p50Ms'), 'p95_ms': st.get('p95Ms'), 'p99_ms': st.get('p99Ms'), 'max_ms': st.get('maxMs'),
-            'over_16_67': st.get('over16_67'), 'over_33_33': st.get('over33_33'), 'over_50': st.get('over50'), 'fps_mean': st.get('fpsMean'),
+            'over_16_67': st.get('over16_67'), 'over_33_33': st.get('over33_33'), 'over_50': st.get('over50'), 'over_25_pct': o25, 'over_16_67_pct': st.get('over16_67Pct'), 'fps_mean': st.get('fpsMean'),
             'render': f"{a.get('width')}x{a.get('height')} {a.get('fullscreen')} -> {a.get('renderWidth')}x{a.get('renderHeight')}", 'render_scale': a.get('renderScale'),
             'msaa': a.get('msaa'), 'shadows': f"{a.get('shadows')} {a.get('shadowResolution')}/{a.get('shadowDistance')}m/{a.get('shadowCascades')}c",
             'aniso': f"{a.get('anisoMode')} t{a.get('anisoTrackMin')}-{a.get('anisoTrackMax')} c{a.get('anisoCarMin')}-{a.get('anisoCarMax')}",
@@ -77,19 +91,21 @@ def main():
     by = {}
     for r in runs:
         by.setdefault(r['preset'], []).append(r)
-    lines = ['| preset | valid runs | worst P95 ms | P95 spread % | worst P99 ms | worst max ms | >16.67 | >33.33 | GPU 3D util med % | GPU mem MiB | peak private MiB |',
-             '|---|---|---|---|---|---|---|---|---|---|---|']
+    lines = ['| preset | valid runs | worst P95 ms | P95 spread % | worst P99 ms | worst max ms | >16.67 | >33.33 | worst >25 ms % | GPU 3D util med % | GPU mem MiB | peak private MiB |',
+             '|---|---|---|---|---|---|---|---|---|---|---|---|']
     for preset, rs in by.items():
         v = [r for r in rs if r['valid'] and r['p95_ms'] is not None]
         if not v:
-            lines.append(f'| {preset} | 0 of {len(rs)} | - | - | - | - | - | - | - | - | - |')
+            lines.append(f'| {preset} | 0 of {len(rs)} | - | - | - | - | - | - | - | - | - | - |')
             continue
         p95 = [r['p95_ms'] for r in v]
         spread = 100 * (max(p95) - min(p95)) / min(p95) if len(p95) > 1 and min(p95) > 0 else 0
         util = [r['gpu_3d_util_med'] for r in v if r['gpu_3d_util_med'] is not None]
         gm = [r['gpu_mem_peak_mib'] for r in v if r['gpu_mem_peak_mib'] is not None]
+        o25s = [r['over_25_pct'] for r in v if r['over_25_pct'] is not None]
+        o25w = f'{max(o25s):.2f}' if o25s else 'n/a'
         lines.append(f"| {preset} | {len(v)} of {len(rs)} | {max(p95):.2f} | {spread:.1f} | {max(r['p99_ms'] for r in v):.2f} | {max(r['max_ms'] for r in v):.1f} | "
-                     f"{max(r['over_16_67'] for r in v)} | {max(r['over_33_33'] for r in v)} | {statistics.median(util) if util else 'n/a'} | {round(max(gm)) if gm else 'n/a'} | {max(r['peak_private_mib'] for r in v)} |")
+                     f"{max(r['over_16_67'] for r in v)} | {max(r['over_33_33'] for r in v)} | {o25w} | {statistics.median(util) if util else 'n/a'} | {round(max(gm)) if gm else 'n/a'} | {max(r['peak_private_mib'] for r in v)} |")
     text = '\n'.join(lines)
     print(text)
     if md_out:
