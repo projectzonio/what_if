@@ -55,8 +55,9 @@ RG082 = {
     'c2-detail': {**C2, **OFF, 'materialDetail': True},
     'c2-refl-sky': {**C2, **OFF, 'reflections': 'sky'},
     'c2-refl-car': {**C2, **OFF, 'reflections': 'car', 'reflectionResolution': 128, 'reflectionInterval': 2},
+    'c2-refl-car64': {**C2, **OFF, 'reflections': 'car', 'reflectionResolution': 64, 'reflectionInterval': 6},   # k1 follow-up: the 128/2 probe cost +6 ms P95
     'mix-medium': {**C1, 'materialNormal': True, 'materialSpecular': True, 'materialDetail': False, 'reflections': 'sky'},
-    'mix-high': {**C2, 'materialNormal': True, 'materialSpecular': True, 'materialDetail': True, 'reflections': 'car', 'reflectionResolution': 128, 'reflectionInterval': 2},
+    'mix-high': {**C2, 'materialNormal': True, 'materialSpecular': True, 'materialDetail': True, 'reflections': 'sky'},   # k1: the car probe costs +5.5..6 ms P95 on c2 (budget 2): sky instead, probe stays optional
 }
 
 # not a measurement: exercises apply + restore of many settings at once (no resolution change, keeps the selftest short)

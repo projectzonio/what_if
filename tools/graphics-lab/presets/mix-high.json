@@ -22,7 +22,5 @@
   "materialNormal": true,
   "materialSpecular": true,
   "materialDetail": true,
-  "reflections": "car",
-  "reflectionResolution": 128,
-  "reflectionInterval": 2
+  "reflections": "sky"
 }
