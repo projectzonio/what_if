@@ -1,6 +1,8 @@
 using System;
+using System.Diagnostics;
 using NightRacer.Physics;
 using UnityEngine;
+using Debug = UnityEngine.Debug;   // System.Diagnostics also has a Debug
 using UPhysics = UnityEngine.Physics;   // the bare name `Physics` is the SDK namespace inside NightRacer.*
 
 namespace NightRacer.Game
@@ -28,6 +30,31 @@ namespace NightRacer.Game
         public long StepExceptions, ResetExceptions;
         /// <summary>Type and message of the last plugin exception, or "" (set on the fault path only).</summary>
         public string LastPluginException = "";
+
+        /// <summary>RG-028 in-engine CPU cost: Stopwatch ticks of plugin.Step alone (<see cref="PluginStepTicks"/>, calls, max, and the first <see cref="SampleCapacity"/> calls for percentiles)
+        /// and of the whole adapter FixedUpdate (contacts, validation, plugin, force application). Two timestamp reads per step, no allocation.</summary>
+        public long PluginStepCalls, PluginStepTicks, PluginStepMaxTicks, AdapterStepTicks, AdapterStepMaxTicks;
+        public const int SampleCapacity = 16384;
+        public readonly long[] PluginStepSamples = new long[SampleCapacity];
+
+        /// <summary>Plugin Step time in microseconds at the given percentiles (0..100) over the recorded samples (allocates; report time only). Empty when nothing was recorded.</summary>
+        public double[] PluginStepMicroseconds(params double[] percentiles)
+        {
+            int n = (int)Math.Min(PluginStepCalls, SampleCapacity);
+            var r = new double[percentiles.Length];
+            if (n == 0) return r;
+            var copy = new long[n];
+            Array.Copy(PluginStepSamples, copy, n);
+            Array.Sort(copy);
+            for (int i = 0; i < r.Length; i++)
+            {
+                int rank = Math.Max(0, Math.Min(n - 1, (int)Math.Ceiling(percentiles[i] / 100.0 * n) - 1));
+                r[i] = copy[rank] * 1e6 / Stopwatch.Frequency;
+            }
+            return r;
+        }
+
+        public double TicksToMicroseconds(long ticks) { return ticks * 1e6 / Stopwatch.Frequency; }
     }
 
     /// <summary>Per-step snapshot handed to <see cref="VehiclePhysicsAdapter.StepObserver"/>. One instance is reused: read it synchronously.</summary>
@@ -350,6 +377,7 @@ namespace NightRacer.Game
         void FixedUpdate()
         {
             if (!_ready) return;
+            long fixedUpdateStart = Stopwatch.GetTimestamp();   // RG-028 CPU measurement
             long alloc0 = MeasureAllocations ? GC.GetTotalMemory(false) : 0L;
             float dt = Time.fixedDeltaTime;
             if (Time.frameCount != _lastFrame) { _lastFrame = Time.frameCount; _stepsThisFrame = 0; }
@@ -376,8 +404,14 @@ namespace NightRacer.Game
                 _forces = default;
                 _telemetry = default;
                 bool threw = false;
+                long stepStart = Stopwatch.GetTimestamp();
                 try { _plugin.Step(dt, in input, in _state, _contacts, ref _forces, _wheelForces, ref _telemetry); }
                 catch (Exception e) { threw = true; CountStepException(e); }   // no cost on the normal path (no allocation)
+                long stepTicks = Stopwatch.GetTimestamp() - stepStart;
+                if (Stats.PluginStepCalls < AdapterStats.SampleCapacity) Stats.PluginStepSamples[(int)Stats.PluginStepCalls] = stepTicks;
+                Stats.PluginStepCalls++;
+                Stats.PluginStepTicks += stepTicks;
+                if (stepTicks > Stats.PluginStepMaxTicks) Stats.PluginStepMaxTicks = stepTicks;
                 if (!threw)
                 {
                     status = PhysicsValidation.ValidateOutput(in _forces, _wheelForces, _config.MaxForceN, _config.MaxTorqueNm);
@@ -421,6 +455,9 @@ namespace NightRacer.Game
             long allocated = MeasureAllocations ? GC.GetTotalMemory(false) - alloc0 : 0L;
             Stats.LastStepAllocatedBytes = allocated;
             Stats.AllocatedBytesInStep += allocated;
+            long fixedUpdateTicks = Stopwatch.GetTimestamp() - fixedUpdateStart;
+            Stats.AdapterStepTicks += fixedUpdateTicks;
+            if (fixedUpdateTicks > Stats.AdapterStepMaxTicks) Stats.AdapterStepMaxTicks = fixedUpdateTicks;
 
             if (StepObserver != null)
             {

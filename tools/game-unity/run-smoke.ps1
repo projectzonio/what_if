@@ -1,8 +1,9 @@
 # Runs the exported player's spawn smoke test and samples its network connections.
-# Usage: run-smoke.ps1 [-Exe <NightRacer.exe>] [-Report <json>] [-DataDir <dir>] [-Seconds 5]
+# Usage: run-smoke.ps1 [-Exe <NightRacer.exe>] [-Report <json>] [-DataDir <dir>] [-Seconds 5] [-Plugin <id>]
+#   -Plugin passes `--plugin <id>` (RG-028 gate: smoke of each packaged plugin; default = SmokeTest's fixture testrig). The report carries the in-engine plugin Step cost (pluginStep*Us).
 # The player writes the smoke report; this script adds process_exit_code and network evidence (Get-NetTCPConnection / Get-NetUDPEndpoint
 # for the player's PID every 250 ms; any non-loopback remote endpoint = failure) into <Report>.network.json and merges the verdict.
-param([string]$Exe = '', [string]$Report = '', [string]$DataDir = '', [double]$Seconds = 5, [int]$TimeoutS = 120)
+param([string]$Exe = '', [string]$Report = '', [string]$DataDir = '', [double]$Seconds = 5, [int]$TimeoutS = 120, [string]$Plugin = '')
 . "$PSScriptRoot/env.ps1"
 if (-not $Exe) { $Exe = Join-Path $script:Art 'build/NightRacer.exe' }
 if (-not $Report) { $Report = Join-Path $script:Art 'smoke/smoke-report.json' }
@@ -10,6 +11,7 @@ New-Item -ItemType Directory -Force (Split-Path $Report) | Out-Null
 Remove-Item $Report -ErrorAction SilentlyContinue
 $args_ = @('--smoke', $Report, '--smoke-seconds', "$Seconds", '-screen-width', '1280', '-screen-height', '720', '-screen-fullscreen', '0', '-logFile', "$Report.player.log")
 if ($DataDir) { $args_ += @('--smoke-data', $DataDir) }
+if ($Plugin) { $args_ += @('--plugin', $Plugin) }
 $p = Start-Process $Exe -ArgumentList $args_ -PassThru
 $tcp = @{}; $udp = @{}; $samples = 0
 $sw = [Diagnostics.Stopwatch]::StartNew()

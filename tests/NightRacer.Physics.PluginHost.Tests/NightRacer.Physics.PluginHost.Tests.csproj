@@ -12,6 +12,7 @@
     <ProjectReference Include="..\..\src\NightRacer.Physics.PluginTool\NightRacer.Physics.PluginTool.csproj" ReferenceOutputAssembly="false" />
     <ProjectReference Include="..\NightRacer.Physics.PluginHost.Fixtures\NightRacer.Physics.PluginHost.Fixtures.csproj" ReferenceOutputAssembly="false" />
     <ProjectReference Include="..\..\src\NightRacer.Physics.Plugins.Dummy\NightRacer.Physics.Plugins.Dummy.csproj" ReferenceOutputAssembly="false" />
+    <ProjectReference Include="..\..\src\NightRacer.Physics.Plugins.Dummy3\NightRacer.Physics.Plugins.Dummy3.csproj" ReferenceOutputAssembly="false" />
     <ProjectReference Include="..\..\src\NightRacer.Physics.Plugins.TestRig\NightRacer.Physics.Plugins.TestRig.csproj" ReferenceOutputAssembly="false" />
     <ProjectReference Include="..\..\src\NightRacer.Physics.Plugins.ArcadeU2\NightRacer.Physics.Plugins.ArcadeU2.csproj" ReferenceOutputAssembly="false" />
     <ProjectReference Include="..\..\src\NightRacer.Physics.Plugins.SimLite\NightRacer.Physics.Plugins.SimLite.csproj" ReferenceOutputAssembly="false" />

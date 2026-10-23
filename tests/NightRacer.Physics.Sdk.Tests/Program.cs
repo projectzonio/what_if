@@ -346,6 +346,33 @@ PhysicsConfig MakeConfig() => Load<PhysicsConfig>("physics-config.valid");
     }
 }
 
+// --- 9. RG-028 SDK v1 freeze: the public surface is a committed snapshot; any change fails here until the orchestrator re-freezes it -----
+{
+    string snapshotPath = Path.Combine(repoRoot, "src", "NightRacer.Physics.Sdk", "api-surface.v1.txt");
+    string current = ApiSurface.Describe(typeof(IPhysicsPlugin).Assembly);
+    if (args.Contains("--update-api-surface"))
+    {
+        File.WriteAllText(snapshotPath, current);
+        Console.WriteLine("     api-surface.v1.txt rewritten (" + current.Split('\n').Length + " lines)");
+    }
+
+    string frozen = File.Exists(snapshotPath) ? File.ReadAllText(snapshotPath).Replace("\r\n", "\n") : "";
+    string firstDiff = "";
+    if (frozen != current)
+    {
+        string[] a = frozen.Split('\n'), b = current.Split('\n');
+        for (int i = 0; i < Math.Max(a.Length, b.Length); i++)
+        {
+            if (i >= a.Length || i >= b.Length || a[i] != b[i]) { firstDiff = "line " + (i + 1) + ": frozen '" + (i < a.Length ? a[i] : "<end>") + "' vs current '" + (i < b.Length ? b[i] : "<end>") + "'"; break; }
+        }
+    }
+
+    Check("freeze: the public API of NightRacer.Physics.Sdk equals src/NightRacer.Physics.Sdk/api-surface.v1.txt (" + current.Split('\n').Length + " lines)", frozen == current && frozen.Length > 0);
+    if (firstDiff.Length > 0) Console.WriteLine("     " + firstDiff);
+    Check("freeze: API 1.1 and assembly identity 1.0.0.0 are the frozen v1 line", PhysicsSdk.CurrentApi.Major == 1 && PhysicsSdk.CurrentApi.Minor == 1 && typeof(IPhysicsPlugin).Assembly.GetName().Version == new Version(1, 0, 0, 0));
+    Check("freeze: the snapshot lists the plugin interface and the validation entry points", current.Contains("interface NightRacer.Physics.IPhysicsPlugin") && current.Contains("PhysicsValidation") && current.Contains("DriverInput"));
+}
+
 Console.WriteLine(failures == 0 ? "ALL PASSED" : $"{failures} FAILED");
 return failures == 0 ? 0 : 1;
 
@@ -466,5 +493,50 @@ string Evaluate(string path, out object? parsed)
     catch (JsonException ex)
     {
         return "json: " + ex.Message;
+    }
+}
+
+/// <summary>Deterministic text description of an assembly's public surface (types, members, signatures, enum values), sorted ordinally.</summary>
+static class ApiSurface
+{
+    public static string Describe(Assembly asm)
+    {
+        var lines = new List<string>();
+        foreach (Type t in asm.GetExportedTypes().OrderBy(x => x.FullName, StringComparer.Ordinal))
+        {
+            string kind = t.IsEnum ? "enum" : t.IsInterface ? "interface" : t.IsValueType ? "struct" : t.IsAbstract && t.IsSealed ? "static class" : t.IsSealed ? "sealed class" : t.IsAbstract ? "abstract class" : "class";
+            var bases = new List<string>();
+            if (t.BaseType != null && t.BaseType != typeof(object) && t.BaseType != typeof(ValueType) && t.BaseType != typeof(Enum)) bases.Add(t.BaseType.FullName!);
+            bases.AddRange(t.GetInterfaces().Where(i => i.Namespace == "NightRacer.Physics").Select(i => i.FullName!).OrderBy(x => x, StringComparer.Ordinal));   // runtime interfaces (IConvertible, ISpanFormattable...) differ per runtime
+            string flags = t.IsEnum && t.GetCustomAttribute<FlagsAttribute>() != null ? " [Flags]" : "";
+            lines.Add(kind + " " + t.FullName + (bases.Count > 0 ? " : " + string.Join(", ", bases) : "") + flags);
+            BindingFlags bf = BindingFlags.Public | BindingFlags.Instance | BindingFlags.Static | BindingFlags.DeclaredOnly;
+            if (t.IsEnum)
+            {
+                foreach (FieldInfo f in t.GetFields(BindingFlags.Public | BindingFlags.Static).OrderBy(x => Convert.ToInt64(x.GetRawConstantValue()))) lines.Add("  " + f.Name + " = " + f.GetRawConstantValue());
+                continue;
+            }
+
+            foreach (FieldInfo f in t.GetFields(bf).OrderBy(x => x.MetadataToken))   // declaration order: it is the layout / positional order
+                lines.Add("  field " + (f.IsStatic ? "static " : "") + (f.IsLiteral ? "const " : f.IsInitOnly ? "readonly " : "") + TypeName(f.FieldType) + " " + f.Name + (f.IsLiteral ? " = " + Convert.ToString(f.GetRawConstantValue(), System.Globalization.CultureInfo.InvariantCulture) : ""));
+            foreach (PropertyInfo p in t.GetProperties(bf).OrderBy(x => x.Name, StringComparer.Ordinal))
+                lines.Add("  property " + TypeName(p.PropertyType) + " " + p.Name + " { " + (p.GetMethod?.IsPublic == true ? "get; " : "") + (p.SetMethod?.IsPublic == true ? "set; " : "") + "}");
+            foreach (ConstructorInfo c in t.GetConstructors(BindingFlags.Public | BindingFlags.Instance).OrderBy(x => x.GetParameters().Length))
+                lines.Add("  ctor(" + Params(c.GetParameters()) + ")");
+            foreach (MethodInfo m in t.GetMethods(bf).Where(x => !x.IsSpecialName).OrderBy(x => x.Name, StringComparer.Ordinal).ThenBy(x => Params(x.GetParameters()), StringComparer.Ordinal))
+                lines.Add("  method " + (m.IsStatic ? "static " : "") + TypeName(m.ReturnType) + " " + m.Name + "(" + Params(m.GetParameters()) + ")");
+        }
+
+        return string.Join("\n", lines) + "\n";
+    }
+
+    static string Params(ParameterInfo[] ps) => string.Join(", ", ps.Select(p => (p.IsIn ? "in " : p.IsOut ? "out " : p.ParameterType.IsByRef ? "ref " : "") + TypeName(p.ParameterType) + " " + p.Name));
+
+    static string TypeName(Type t)
+    {
+        if (t.IsByRef) t = t.GetElementType()!;
+        if (t.IsArray) return TypeName(t.GetElementType()!) + "[]";
+        if (t.IsGenericType) return t.Name.Split('`')[0] + "<" + string.Join(",", t.GetGenericArguments().Select(TypeName)) + ">";
+        return t.Namespace == "System" || t.Namespace == "NightRacer.Physics" ? t.Name : t.FullName ?? t.Name;
     }
 }

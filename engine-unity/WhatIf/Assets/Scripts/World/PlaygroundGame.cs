@@ -416,6 +416,13 @@ namespace NightRacer.Game
                 rep.Metric("gate_touches", se.GateTouches); rep.Metric("manual_resets", Car.ctl.ResetsRequested); rep.Metric("auto_resets_fall", se.FallResets); rep.Metric("auto_resets_roll", se.RollResets);
                 rep.Metric("wall_contact_events", Car.walls.Enter); rep.Metric("adapter_rejected_steps", Car.ad.Stats.RejectedSteps); rep.Metric("device_switches", Car.pipe.Stats.DeviceSwitches);
                 rep.Metric("adapter_step_exceptions", Car.ad.Stats.StepExceptions); rep.Metric("adapter_reset_exceptions", Car.ad.Stats.ResetExceptions); rep.Metric("adapter_faulted_at_end", Car.ad.Faulted ? 1 : 0);
+                // RG-028: in-engine plugin cost in the real drive scene (Stopwatch around plugin.Step and the whole adapter FixedUpdate)
+                if (Car.ad.Stats.PluginStepCalls > 0)
+                {
+                    double[] pc = Car.ad.Stats.PluginStepMicroseconds(50, 95, 99);
+                    rep.Metric("plugin_step_mean_us", Car.ad.Stats.TicksToMicroseconds(Car.ad.Stats.PluginStepTicks) / Car.ad.Stats.PluginStepCalls); rep.Metric("plugin_step_p50_us", pc[0]); rep.Metric("plugin_step_p95_us", pc[1]); rep.Metric("plugin_step_p99_us", pc[2]);
+                    rep.Metric("plugin_step_max_us", Car.ad.Stats.TicksToMicroseconds(Car.ad.Stats.PluginStepMaxTicks)); rep.Metric("adapter_step_mean_us", Car.ad.Stats.TicksToMicroseconds(Car.ad.Stats.AdapterStepTicks) / Math.Max(1L, Car.ad.Stats.FixedSteps));
+                }
                 if (_auto != null) { rep.Metric("autodrive_seconds", _auto.Seconds, "s"); rep.Metric("autodrive_speed_at_end", _auto.SpeedAtEnd, "m/s"); rep.Metric("autodrive_distance_at_end", _auto.DistanceAtEnd, "m"); }
                 // RG-027 begin: scripted reset checks (`--reset-after`)
                 if (_scriptedReset != null)

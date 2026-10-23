@@ -29,6 +29,9 @@ namespace NightRacer.Game
         public float settledY, expectedSettledY, minYSeen, maxSpeedLastHalfSecond;
         public string plugin, interpolation;
         public int adapterSteps, adapterRejected;
+        /// <summary>RG-028 in-engine CPU cost of the plugin (Stopwatch, release Mono player): plugin Step alone and the whole adapter FixedUpdate, microseconds.</summary>
+        public long pluginStepCalls;
+        public double pluginStepMeanUs, pluginStepP50Us, pluginStepP95Us, pluginStepP99Us, pluginStepMaxUs, adapterStepMeanUs, adapterStepMaxUs;
         public float hullClearanceM;
         public bool allFinite;
         public int lodCount;
@@ -205,6 +208,17 @@ namespace NightRacer.Game
             report.interpolation = rb.interpolation.ToString();
             report.adapterSteps = (int)adapter.Stats.FixedSteps;
             report.adapterRejected = (int)adapter.Stats.RejectedSteps;
+            AdapterStats st = adapter.Stats;
+            if (st.PluginStepCalls > 0)
+            {
+                double[] pc = st.PluginStepMicroseconds(50, 95, 99);
+                report.pluginStepCalls = st.PluginStepCalls;
+                report.pluginStepMeanUs = st.TicksToMicroseconds(st.PluginStepTicks) / st.PluginStepCalls;
+                report.pluginStepP50Us = pc[0]; report.pluginStepP95Us = pc[1]; report.pluginStepP99Us = pc[2];
+                report.pluginStepMaxUs = st.TicksToMicroseconds(st.PluginStepMaxTicks);
+                report.adapterStepMeanUs = st.TicksToMicroseconds(st.AdapterStepTicks) / Math.Max(1L, st.FixedSteps);
+                report.adapterStepMaxUs = st.TicksToMicroseconds(st.AdapterStepMaxTicks);
+            }
             report.hullClearanceM = report.colliderWorldMin.y;   // lowest point of the hull collider above the plane (y = 0)
             // testrig: the wheels carry the car at the static spring compression g / (2 pi f)^2 below the design height; dummy: the hull belly rests on the plane
             report.expectedSettledY = pluginName == "testrig" ? -FixturePlugins.TestRigStaticCompressionM(-Physics_Gravity()) : -report.colliderLocalMin.y;
@@ -212,10 +226,19 @@ namespace NightRacer.Game
             Check("simulated about 5 s at 50 Hz", report.simulatedSeconds >= seconds - 0.05f && Mathf.Abs(Time.fixedDeltaTime - 0.02f) < 1e-6f, report.simulatedSeconds + " s, dt " + Time.fixedDeltaTime);
             Check("all position/velocity values finite", finite, "");
             Check("no fall-through (min y above the expected rest height - 0.15 m)", minY > report.expectedSettledY - 0.15f, "min y " + minY.ToString("F4"));
-            Check("settled on the plane (|y - expected| < 0.02 m with wheels, 0.05 m on the hull; tail speed < 0.05 m/s)",
-                Mathf.Abs(report.settledY - report.expectedSettledY) < (pluginName == "testrig" ? 0.02f : 0.05f) && maxSpeedTail < 0.05f,
-                "y " + report.settledY.ToString("F4") + " expected " + report.expectedSettledY.ToString("F4") + ", tail speed " + maxSpeedTail.ToString("F4"));
-            if (pluginName == "testrig")
+            // RG-028: dummy / dummy-3 have no vertical force (the hull rests on the plane), testrig has a known spring, every other plugin (arcade-u2, sim-lite) is a real
+            // suspension model whose ride height is its own business: there the car must stand on its wheels (clear of the hull rest height, below a sane ceiling) and be at rest.
+            bool hullRest = pluginName == "dummy" || pluginName == "dummy-3";
+            bool ownSuspension = pluginName != "testrig" && !hullRest;
+            if (ownSuspension)
+                Check("settled on its wheels (hull rest height + 0.02 m < y < + 0.6 m; tail speed < 0.05 m/s)",
+                    report.settledY > report.expectedSettledY + 0.02f && report.settledY < report.expectedSettledY + 0.6f && maxSpeedTail < 0.05f,
+                    "y " + report.settledY.ToString("F4") + " hull rest " + report.expectedSettledY.ToString("F4") + ", tail speed " + maxSpeedTail.ToString("F4"));
+            else
+                Check("settled on the plane (|y - expected| < 0.02 m with wheels, 0.05 m on the hull; tail speed < 0.05 m/s)",
+                    Mathf.Abs(report.settledY - report.expectedSettledY) < (pluginName == "testrig" ? 0.02f : 0.05f) && maxSpeedTail < 0.05f,
+                    "y " + report.settledY.ToString("F4") + " expected " + report.expectedSettledY.ToString("F4") + ", tail speed " + maxSpeedTail.ToString("F4"));
+            if (pluginName == "testrig" || ownSuspension)
                 Check("wheels carry the car: the hull collider stays above the plane (clearance > 0.05 m at the end)", report.hullClearanceM > 0.05f, "lowest hull point y " + report.hullClearanceM.ToString("F4"));
             Check("adapter ran one plugin step per fixed step and rejected none", report.adapterSteps >= report.fixedSteps && report.adapterRejected == 0, report.adapterSteps + " steps, " + report.adapterRejected + " rejected");
             Check("rigidbody interpolation is Interpolate and the car is on the Car layer", rb.interpolation == RigidbodyInterpolation.Interpolate && car.layer == VehiclePhysicsAdapter.CarLayer, rb.interpolation + ", layer " + LayerMask.LayerToName(car.layer));

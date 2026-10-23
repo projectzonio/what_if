@@ -5,13 +5,14 @@
 # Usage: package-plugins.ps1 -BuildOut <player folder> [-Ids dummy,testrig,arcade-u2,sim-lite] [-Clean] [-Stamp <text>]
 #   -Clean  empties Plugins/Physics first (the post-build proof starts from an empty folder)
 #   -Stamp  AssemblyInformationalVersion for the built plugins (e.g. a time stamp: shows in the player log which build was loaded)
-# Ids: dummy, testrig (test fixtures), arcade-u2, sim-lite, probe (RG-022 test plugin from tests/NightRacer.Physics.PluginHost.Fixtures).
+# Ids: dummy, testrig, dummy-3 (test fixtures; dummy-3 = RG-028 third DLL), arcade-u2, sim-lite, probe (RG-022 test plugin from tests/NightRacer.Physics.PluginHost.Fixtures).
 # Exit code: 0 packaged and valid, 1 a build/pack/validation failed.
 param([Parameter(Mandatory = $true)][string]$BuildOut, [string[]]$Ids = @('dummy', 'testrig', 'arcade-u2', 'sim-lite'), [switch]$Clean, [string]$Stamp = '')
 . "$PSScriptRoot/env.ps1"
 $table = @{
     'dummy'     = @{ Project = 'src/NightRacer.Physics.Plugins.Dummy'; Name = 'Dummy (test fixture)' }
     'testrig'   = @{ Project = 'src/NightRacer.Physics.Plugins.TestRig'; Name = 'TestRig (test fixture)' }
+    'dummy-3'   = @{ Project = 'src/NightRacer.Physics.Plugins.Dummy3'; Name = 'Dummy 3 (RG-028 gate: third DLL)' }
     'arcade-u2' = @{ Project = 'src/NightRacer.Physics.Plugins.ArcadeU2'; Name = 'Arcade U2'; Config = 'src/NightRacer.Physics.Plugins.ArcadeU2/handling.default.json' }
     'sim-lite'  = @{ Project = 'src/NightRacer.Physics.Plugins.SimLite'; Name = 'Simulation Lite'; Config = 'src/NightRacer.Physics.Plugins.SimLite/handling.default.json' }
     'probe'     = @{ Project = 'tests/NightRacer.Physics.PluginHost.Fixtures'; Name = 'Probe (RG-022 test plugin)' }

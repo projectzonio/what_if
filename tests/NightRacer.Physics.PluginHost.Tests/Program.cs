@@ -448,6 +448,163 @@ string brokenRoot = Path.Combine(tmp, "broken");
     Check("shipped physics settings default to arcade-u2", File.Exists(settings) && Regex.IsMatch(File.ReadAllText(settings), "\"plugin\"\\s*:\\s*\"arcade-u2\""));
 }
 
+// --- 12. RG-028 interoperability gate: a THIRD DLL joins without touching the core; every plugin meets the contract at 50 and 100 Hz ---
+{
+    // The core = the assemblies the game and the host run on. Their bytes must be identical before and after a new plugin is packaged and loaded.
+    string[] coreDlls = { sdkDll, typeof(PluginCatalog).Assembly.Location, typeof(ManifestParser).Assembly.Location, typeof(PluginFolderValidator).Assembly.Location, toolDll };
+    string[] before = coreDlls.Select(PluginFolderValidator.Sha256Hex).ToArray();
+    var p3 = new List<string> { "pack", "--dll", Built("NightRacer.Physics.Plugins.Dummy3"), "--id", "dummy-3", "--name", "Dummy 3 (RG-028 gate)", "--out", packaged };
+    (int exit3, string out3) = Tool(p3.ToArray());
+    Check("gate: the third DLL (dummy-3) packs with the unchanged CLI", exit3 == 0, out3);
+    (exit3, out3) = Tool("validate", Path.Combine(packaged, "dummy-3"));
+    Check("gate: dummy-3 validates with the unchanged loader", exit3 == 0 && out3.TrimEnd().EndsWith("VALID", StringComparison.Ordinal), out3);
+    CopyDir(Path.Combine(packaged, "dummy-3"), Path.Combine(game, "dummy-3"));
+    PluginCatalog boot3 = PluginCatalog.Discover(game);
+    Check("gate: the next start offers arcade-u2, dummy-3, sim-lite (ordinal), no failure", string.Join(",", boot3.OfferedIds()) == "arcade-u2,dummy-3,sim-lite" && boot3.Failures.Count == 0, string.Join("\n", boot3.DescribeLines()));
+    Check("gate: dummy-3 carries no SDK copy and declares its own identity", !File.Exists(Path.Combine(game, "dummy-3", "NightRacer.Physics.Sdk.dll")) && boot3.Find("dummy-3")!.Info.Name == "dummy-3");
+    Check("gate: selecting dummy-3 works without code (the settings string is the only input)", PluginSelection.Resolve("dummy-3", "settings", "arcade-u2", boot3.OfferedIds()).Id == "dummy-3");
+    string[] after = coreDlls.Select(PluginFolderValidator.Sha256Hex).ToArray();
+    Check("gate: core assemblies (SDK, host, manifest, validator, CLI) are byte-identical before and after adding the third DLL", before.SequenceEqual(after), string.Join(" ", before.Zip(after, (b, a) => b == a ? "=" : "CHANGED")));
+    Console.WriteLine("     core sha256: " + string.Join(" ", coreDlls.Select((d, i) => Path.GetFileName(d) + "=" + before[i][..12])));
+
+    // Contract conformance for three independent implementations.
+    string[] ids = { "arcade-u2", "sim-lite", "dummy-3" };
+    float[] dts = { 0.02f, 0.01f };
+    var rng = new Random(28);
+    foreach (string id in ids)
+    {
+        foreach (float dt in dts)
+        {
+            string tag = "gate " + id + " @" + (int)Math.Round(1f / dt) + " Hz";
+            bool created = boot3.TryCreate(id, out IPhysicsPlugin? pl, out string perr);
+            Check(tag + ": instantiates and is API-compatible", created && PhysicsSdk.CheckCompatibility(PhysicsSdk.CurrentApi, default, pl!.Info) != CompatibilityResult.MajorMismatch, perr);
+            if (pl == null) continue;
+            IPhysicsPlugin plug = pl;
+            int n = spec.Wheels.Length;
+
+            WheelContact[] Contacts(bool inContact)
+            {
+                var c = new WheelContact[n];
+                for (int i = 0; i < n; i++)
+                {
+                    WheelSpec w = spec.Wheels[i];
+                    c[i] = new WheelContact
+                    {
+                        InContact = inContact,
+                        PointBody = new Vec3(w.AttachmentBody.X, w.AttachmentBody.Y - w.SuspensionRestLengthM - w.RadiusM, w.AttachmentBody.Z),
+                        NormalBody = new Vec3(0f, 1f, 0f),
+                        SuspensionLengthM = w.SuspensionRestLengthM * 0.8f,
+                        Surface = new SurfaceInfo { Kind = SurfaceKind.Asphalt, FrictionScale = 1f, RollingResistance = 0.015f },
+                    };
+                }
+
+                return c;
+            }
+
+            // One closed-loop run: crude longitudinal/yaw integration of the state, scripted inputs incl. brake, handbrake, shifts and out-of-range values.
+            (string Log, int Bad, int Sanitized, int Gears, float MaxSpeed) Run()
+            {
+                var cfg = new PhysicsConfig { FixedDt = dt };
+                plug.Initialize(cfg, spec);
+                var st = new VehicleState { Orientation = new Quat(0f, 0f, 0f, 1f), PositionWorld = new Vec3(0f, 0.5f, 0f) };
+                plug.Reset(in st);
+                WheelContact[] air = Contacts(false), ground = Contacts(true);
+                var wf = new WheelForce[n];
+                var sb = new StringBuilder();
+                int bad = 0, sanitized = 0, gears = 0;
+                float maxSpeed = 0f;
+                int steps = (int)(30f / dt);
+                for (int s = 0; s < steps; s++)
+                {
+                    float t = s * dt;
+                    var di = new DriverInput
+                    {
+                        Throttle = t < 10f ? 1f : t < 14f ? 0f : t < 20f ? 0.6f : 0f,
+                        Brake = t >= 10f && t < 14f ? 1f : t >= 24f ? 1f : 0f,
+                        Steer = MathF.Sin(t * 0.8f),
+                        Handbrake = t >= 18f && t < 19f ? 1f : 0f,
+                        ShiftUp = s % 97 == 0,
+                        ShiftDown = s % 131 == 0,
+                    };
+                    if (s % 53 == 0) di.Throttle = float.NaN;                   // non-finite -> 0
+                    if (s % 59 == 0) di.Steer = float.PositiveInfinity;          // -> 0
+                    if (s % 61 == 0) di.Brake = 7f;                              // finite out of range -> clamped
+                    if (s % 67 == 0) di.Handbrake = -3f;
+                    if (PhysicsValidation.SanitizeDriverInput(ref di) == PhysicsStatus.DriverInputSanitized) sanitized++;
+                    bool airborne = t >= 21f && t < 22f;                         // all wheels in the air for one second
+                    WheelContact[] cs = airborne ? air : ground;
+                    PhysicsStatus vs = PhysicsValidation.ValidateStepInputs(dt, in st, cs, n);
+                    if (PhysicsValidation.IsRejected(vs)) { bad++; continue; }
+                    var forces = default(VehicleForces);
+                    var tel = default(VehicleTelemetry);
+                    plug.Step(dt, in di, in st, cs, ref forces, wf, ref tel);
+                    PhysicsStatus os = PhysicsValidation.ValidateOutput(in forces, wf, cfg.MaxForceN, cfg.MaxTorqueNm);
+                    bool finiteTel = float.IsFinite(tel.SpeedMps) && float.IsFinite(tel.EngineRpm) && float.IsFinite(tel.ThrottleApplied) && float.IsFinite(tel.BrakeApplied);
+                    if (PhysicsValidation.IsRejected(os) || !finiteTel) bad++;
+                    if (airborne) foreach (WheelForce f in wf) if (f.ForceBody.Length > 1e-3f) bad++;   // contract: no contact -> no force
+                    if (tel.Gear > 0) gears = Math.Max(gears, tel.Gear);
+                    float fz = forces.ForceBody.Z;
+                    foreach (WheelForce f in wf) fz += f.ForceBody.Z;
+                    float vz = Math.Clamp(st.LinearVelocityBody.Z + fz / spec.MassKg * dt, -120f, 120f);
+                    st.LinearVelocityBody = new Vec3(0f, 0f, vz);
+                    st.AngularVelocityBody = new Vec3(0f, di.Steer * vz * 0.05f, 0f);
+                    st.TimeS = t;
+                    maxSpeed = Math.Max(maxSpeed, MathF.Abs(vz));
+                    sb.Append(fz.ToString("R", System.Globalization.CultureInfo.InvariantCulture)).Append(',').Append(tel.Gear).Append(';');
+                }
+
+                return (sb.ToString(), bad, sanitized, gears, maxSpeed);
+            }
+
+            var r1 = Run();
+            var r2 = Run();                                                      // same instance, Initialize + Reset again: state must be cleared
+            Check(tag + ": 30 s closed loop - every output finite and within limits, telemetry finite, no force without contact", r1.Bad == 0, r1.Bad + " bad steps");
+            Check(tag + ": driver edge cases (NaN/Inf/out of range) were sanitised and the steps still ran", r1.Sanitized > 0 && r1.Log.Length > 0, r1.Sanitized + " sanitised");
+            Check(tag + ": Initialize + Reset clear internal state (second run bit-identical to the first)", r1.Log == r2.Log);
+            Check(tag + ": the car moves (max speed " + r1.MaxSpeed.ToString("F1") + " m/s)", r1.MaxSpeed > 5f);
+            bool providesGear = (plug.Info.Provides & PhysicsCapabilities.GearboxTelemetry) != 0;
+            Check(tag + ": a plugin that declares GearboxTelemetry reports a gear > 0 (declares: " + providesGear + ")", !providesGear || r1.Gears > 0, "max gear " + r1.Gears);
+
+            // rejections happen in the host, before the plugin: wrong contact count, dt 0, dt > MaxDt, NaN state, NaN contact
+            var good = new VehicleState { Orientation = new Quat(0f, 0f, 0f, 1f) };
+            WheelContact[] gc = Contacts(true);
+            WheelContact[] nanContact = Contacts(true);
+            nanContact[0].PointBody = new Vec3(float.PositiveInfinity, 0f, 0f);
+            var nanState = new VehicleState { Orientation = new Quat(0f, 0f, 0f, 1f), LinearVelocityBody = new Vec3(float.NaN, 0f, 0f) };
+            Check(tag + ": host rejects wrong contact count, dt 0, dt > MaxDt, non-finite state / contact",
+                  PhysicsValidation.ValidateStepInputs(dt, in good, gc.AsSpan(1), n) == PhysicsStatus.ContactCountMismatch
+                  && PhysicsValidation.ValidateStepInputs(0f, in good, gc, n) == PhysicsStatus.InvalidDt
+                  && PhysicsValidation.ValidateStepInputs(PhysicsSdk.MaxDt * 1.01f, in good, gc, n) == PhysicsStatus.InvalidDt
+                  && PhysicsValidation.ValidateStepInputs(dt, in nanState, gc, n) == PhysicsStatus.NonFiniteState
+                  && PhysicsValidation.ValidateStepInputs(dt, in good, nanContact, n) == PhysicsStatus.NonFiniteContact);
+
+            // extreme but finite inputs and the dt range the host may pass (including MaxDt and 1e-4): output stays finite
+            int extremeBad = 0;
+            foreach (float xdt in new[] { 1e-4f, dt, PhysicsSdk.MaxDt })
+            {
+                plug.Initialize(new PhysicsConfig { FixedDt = xdt }, spec);
+                foreach (float v in new[] { 0f, 1e-6f, -8f, 90f, 400f, -400f })
+                {
+                    var st = new VehicleState { Orientation = new Quat(0f, 0f, 0f, 1f), LinearVelocityBody = new Vec3(v * 0.1f, 0f, v), AngularVelocityBody = new Vec3(0f, 25f, 0f) };
+                    plug.Reset(in st);
+                    var wf = new WheelForce[n];
+                    for (int k = 0; k < 20; k++)
+                    {
+                        var di = new DriverInput { Throttle = rng.NextSingle(), Brake = rng.NextSingle() < 0.3f ? 1f : 0f, Steer = rng.NextSingle() * 2f - 1f, Handbrake = rng.NextSingle() < 0.2f ? 1f : 0f, Boost = rng.NextSingle() };
+                        var forces = default(VehicleForces);
+                        var tel = default(VehicleTelemetry);
+                        plug.Step(xdt, in di, in st, gc, ref forces, wf, ref tel);
+                        PhysicsStatus os = PhysicsValidation.ValidateOutput(in forces, wf, 1000000f, 1000000f);
+                        if (PhysicsValidation.IsRejected(os) || !float.IsFinite(tel.SpeedMps) || !float.IsFinite(tel.EngineRpm)) extremeBad++;
+                    }
+                }
+            }
+
+            Check(tag + ": extreme speeds (0, 1e-6, -8, 90, +-400 m/s), dt 1e-4 / " + dt + " / MaxDt: output finite and in range", extremeBad == 0, extremeBad + " bad outputs");
+        }
+    }
+}
+
 Console.WriteLine(failures == 0 ? "ALL PASSED" : $"{failures} FAILED");
 return failures == 0 ? 0 : 1;
 
