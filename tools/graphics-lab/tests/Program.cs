@@ -82,6 +82,8 @@ foreach (var (name, json, expect) in new (string, string, string)[]
     ("fog mode", Head + ",\"fog\":\"thick\"}", "fog must be one of"),
     ("fog distance 10", Head + ",\"fog\":\"exp2\",\"fogDistance\":10}", "fogDistance must be 30..5000"),
     ("fog distance without fog", Head + ",\"fogDistance\":500}", "fogDistance needs fog"),
+    ("clouds mode", Head + ",\"sky\":\"gradient\",\"clouds\":\"storm\"}", "clouds must be one of"),   // RG-083 rework 1
+    ("clouds without gradient sky", Head + ",\"clouds\":\"drift\"}", "clouds 'drift' need sky 'gradient'"),
     ("trailing content", Head + "} x", "trailing content"),
     ("NaN text", Head + ",\"renderScale\":NaN}", "invalid JSON"),
 })
@@ -113,6 +115,9 @@ foreach (var (name, json, expect) in new (string, string, string)[]
     good.sunHeading = 10; good.fog = "exp2"; good.sky = "off";
     var mm = c == null ? new List<string>() : c.Mismatches(good);
     Check("atmosphere: heading / fog / sky differences reported", mm.Exists(x => x.StartsWith("sunHeading")) && mm.Exists(x => x.StartsWith("fog requested")) && mm.Exists(x => x.StartsWith("sky ")), string.Join(" | ", mm));
+    c = Ok(Head + ",\"sky\":\"gradient\",\"clouds\":\"drift\"}", null, out e);
+    Check("clouds preset accepted, read-back compared", c != null && c.HasAtmosphere && c.Mismatches(new GraphicsLabState { sky = "gradient", clouds = "drift", postAA = "none" }).Count == 0
+        && c.Mismatches(new GraphicsLabState { sky = "gradient", clouds = "off", postAA = "none" }).Exists(x => x.StartsWith("clouds requested")), string.Join("; ", e));
     c = Ok(Head + ",\"sunHeading\":359.99}", null, out e);
     Check("heading wrap: 359.99 vs 0.0 differ by 0.01", c != null && c.Mismatches(new GraphicsLabState { sunHeading = 0.0, postAA = "none" }).Count == 0);
     Check("no atmosphere key: HasAtmosphere false", Ok(Head + "}", null, out e).HasAtmosphere == false);

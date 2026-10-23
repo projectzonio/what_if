@@ -44,6 +44,7 @@ namespace NightRacer.GraphicsLab
         public string ambient;               // flat | sky (trilight from the sky gradient)
         public string fog;                   // off | linear | exp2
         public double? fogDistance;          // 30..5000 m (linear: end distance; exp2: distance with ~10 % visibility)
+        public string clouds;                // off | static | drift (procedural cloud layer in the gradient sky; rework 1)
 
         public int Width, Height;            // parsed resolution (0 = keep)
 
@@ -52,7 +53,7 @@ namespace NightRacer.GraphicsLab
             "schema", "name", "resolution", "fullscreen", "light", "lightIntensity", "shadows", "shadowResolution", "shadowDistance", "shadowCascades",
             "msaa", "postAA", "postProcessing", "hdr", "anisoTrack", "anisoCar", "textureTrack", "textureCar", "renderScale", "vsync", "frameCap",
             "materialNormal", "materialSpecular", "materialDetail", "reflections", "reflectionResolution", "reflectionInterval",   // RG-082
-            "sky", "sunPitch", "sunHeading", "sunColor", "ambient", "fog", "fogDistance",   // RG-083
+            "sky", "sunPitch", "sunHeading", "sunColor", "ambient", "fog", "fogDistance", "clouds",   // RG-083
         };
         public static readonly int[] AnisoLevels = { 0, 2, 4, 8, 16 };
         public static readonly string[] TextureProfiles = { "baseline", "high", "medium", "low" };
@@ -78,7 +79,7 @@ namespace NightRacer.GraphicsLab
             c.materialNormal = Bool(obj, "materialNormal", errors); c.materialSpecular = Bool(obj, "materialSpecular", errors); c.materialDetail = Bool(obj, "materialDetail", errors);   // RG-082
             c.reflections = Str(obj, "reflections", errors); c.reflectionResolution = Int(obj, "reflectionResolution", errors); c.reflectionInterval = Int(obj, "reflectionInterval", errors);
             c.sky = Str(obj, "sky", errors); c.sunPitch = Num(obj, "sunPitch", errors); c.sunHeading = Num(obj, "sunHeading", errors); c.sunColor = Str(obj, "sunColor", errors);   // RG-083
-            c.ambient = Str(obj, "ambient", errors); c.fog = Str(obj, "fog", errors); c.fogDistance = Num(obj, "fogDistance", errors);
+            c.ambient = Str(obj, "ambient", errors); c.fog = Str(obj, "fog", errors); c.fogDistance = Num(obj, "fogDistance", errors); c.clouds = Str(obj, "clouds", errors);
             if (errors.Count == before) c.Validate(caps, errors);
             return errors.Count == before ? c : null;
         }
@@ -128,6 +129,8 @@ namespace NightRacer.GraphicsLab
             OneOf(e, "fog", fog, "off", "linear", "exp2");
             Range(e, "fogDistance", fogDistance, 30, 5000);
             if (fogDistance.HasValue && (fog == null || fog == "off")) e.Add("fogDistance needs fog 'linear' or 'exp2'");
+            OneOf(e, "clouds", clouds, "off", "static", "drift");
+            if (clouds != null && clouds != "off" && sky != "gradient") e.Add("clouds '" + clouds + "' need sky 'gradient'");
             if (caps == null) return;
             // capabilities of the running player (an exported setting that renders nothing different is refused, not silently accepted)
             if (shadows == "soft" && !caps.SoftShadows) e.Add("shadows 'soft' unsupported in this player: " + caps.SoftShadowsWhy);
@@ -176,6 +179,7 @@ namespace NightRacer.GraphicsLab
             if (ambient != null && s.ambient != ambient) m.Add("ambient requested " + ambient + ", effective " + s.ambient);
             if (fog != null && s.fog != fog) m.Add("fog requested " + fog + ", effective " + s.fog);
             if (fogDistance.HasValue && Math.Abs(s.fogDistance - fogDistance.Value) > 0.5) m.Add("fogDistance requested " + F(fogDistance.Value) + ", effective " + F(s.fogDistance));
+            if (clouds != null && s.clouds != clouds) m.Add("clouds requested " + clouds + ", effective " + s.clouds);
             return m;
         }
 
@@ -198,7 +202,7 @@ namespace NightRacer.GraphicsLab
         }
 
         static bool IsHex6(string s) { if (s.Length != 6) return false; foreach (char ch in s) if (!(ch >= '0' && ch <= '9' || ch >= 'A' && ch <= 'F' || ch >= 'a' && ch <= 'f')) return false; return true; }
-        public bool HasAtmosphere { get { return sky != null || sunPitch.HasValue || sunHeading.HasValue || sunColor != null || ambient != null || fog != null; } }
+        public bool HasAtmosphere { get { return sky != null || sunPitch.HasValue || sunHeading.HasValue || sunColor != null || ambient != null || fog != null || clouds != null; } }
         static string F(double v) { return v.ToString("0.####", CultureInfo.InvariantCulture); }
         static bool SafeName(string s) { foreach (char ch in s) if (!(ch >= 'a' && ch <= 'z' || ch >= '0' && ch <= '9' || ch == '.' || ch == '_' || ch == '-')) return false; return true; }
         static void OneOf(List<string> e, string key, string v, params string[] allowed) { if (v != null && Array.IndexOf(allowed, v) < 0) e.Add(key + " must be one of " + string.Join("|", allowed) + ", got '" + v + "'"); }
@@ -273,7 +277,7 @@ namespace NightRacer.GraphicsLab
         public string reflections = "";
         public int reflectionResolution, reflectionInterval;
         // RG-083
-        public string sky = "off", sunColor = "", ambient = "flat", fog = "off";
+        public string sky = "off", sunColor = "", ambient = "flat", fog = "off", clouds = "off";
         public double sunPitch, sunHeading, fogDistance;
         public bool softShadowsSupported;
     }

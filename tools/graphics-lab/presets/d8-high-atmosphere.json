@@ -26,6 +26,7 @@
   "sky": "gradient",
   "ambient": "sky",
   "fog": "exp2",
+  "clouds": "drift",
   "fogDistance": 900,
   "sunPitch": 38,
   "sunHeading": 40,

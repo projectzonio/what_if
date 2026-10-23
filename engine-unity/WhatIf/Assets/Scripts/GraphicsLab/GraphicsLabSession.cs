@@ -209,7 +209,7 @@ namespace NightRacer.GraphicsLab
             if (cfg.HasAtmosphere)
             {
                 atmosphere = gameObject.AddComponent<Kn5Atmosphere>();
-                string aw = atmosphere.Apply(ctx.Sun, ctx.Cam, cfg.sky, cfg.sunPitch, cfg.sunHeading, cfg.sunColor, cfg.ambient, cfg.fog, cfg.fogDistance);
+                string aw = atmosphere.Apply(ctx.Sun, ctx.Cam, cfg.sky, cfg.sunPitch, cfg.sunHeading, cfg.sunColor, cfg.ambient, cfg.fog, cfg.fogDistance, cfg.clouds);
                 if (aw != null) return "graphics lab: " + aw;
             }
             if (cfg.anisoTrack.HasValue || cfg.anisoCar.HasValue)
@@ -293,7 +293,7 @@ namespace NightRacer.GraphicsLab
                 s.materialsNormal = matTrack.normal + matCar.normal; s.materialsSpecular = matTrack.spec + matCar.spec; s.materialsDetail = matTrack.detail + matCar.detail;
                 s.materialsReflection = matTrack.refl + matCar.refl; s.materialsReflectionProbe = matTrack.reflProbe + matCar.reflProbe;
             }
-            if (atmosphere != null) atmosphere.ReadBack(out s.sky, out s.sunPitch, out s.sunHeading, out s.sunColor, out s.ambient, out s.fog, out s.fogDistance);   // RG-083
+            if (atmosphere != null) atmosphere.ReadBack(out s.sky, out s.sunPitch, out s.sunHeading, out s.sunColor, out s.ambient, out s.fog, out s.fogDistance, out s.clouds);   // RG-083
             else
             {
                 s.sky = ctx.Cam.clearFlags == CameraClearFlags.Skybox && RenderSettings.skybox != null ? "other" : "off";

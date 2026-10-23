@@ -71,14 +71,21 @@ RG083 = {
     'd4-sun-low': {**MM, 'sunPitch': 28, 'sunHeading': 40, 'sunColor': 'FFE6BF'},
     'd5-msaa4': {**MM, 'msaa': 4},
     'd6-cascades2': {**MM, 'shadowCascades': 2},
-    'd7-atmosphere': {**MM, 'shadows': 'soft', 'sky': 'gradient', 'ambient': 'sky', 'fog': 'exp2', 'fogDistance': 900, 'sunPitch': 38, 'sunHeading': 40, 'sunColor': 'FFEBC8'},
-    'd8-high-atmosphere': {**RG082['mix-high'], 'shadows': 'soft', 'sky': 'gradient', 'ambient': 'sky', 'fog': 'exp2', 'fogDistance': 900, 'sunPitch': 38, 'sunHeading': 40, 'sunColor': 'FFEBC8'},
+    'd7-atmosphere': {**MM, 'shadows': 'soft', 'sky': 'gradient', 'ambient': 'sky', 'fog': 'exp2', 'clouds': 'drift', 'fogDistance': 900, 'sunPitch': 38, 'sunHeading': 40, 'sunColor': 'FFEBC8'},
+    'd8-high-atmosphere': {**RG082['mix-high'], 'shadows': 'soft', 'sky': 'gradient', 'ambient': 'sky', 'fog': 'exp2', 'clouds': 'drift', 'fogDistance': 900, 'sunPitch': 38, 'sunHeading': 40, 'sunColor': 'FFEBC8'},
+}
+
+# RG-083 rework 1 diagnosis (road reflections too strong): d7 with one suspect removed, same cameras as the d-shots
+D7 = RG083['d7-atmosphere']
+RG083_DIAG = {
+    'x1-d7-refl-off': {**D7, 'reflections': 'off'},
+    'x2-d7-ambient-flat': {**D7, 'ambient': 'flat'},
 }
 
 # not a measurement: exercises apply + restore of many settings at once (no resolution change, keeps the selftest short)
 SELFTEST = {'light': True, 'lightIntensity': 1.5, 'shadows': 'hard', 'shadowResolution': 2048, 'shadowDistance': 100, 'shadowCascades': 4,
             'msaa': 4, 'renderScale': 1.25, 'anisoTrack': 8, 'anisoCar': 16, 'vsync': 0, 'frameCap': 50, 'textureTrack': 'high', 'textureCar': 'high',
-            'sky': 'gradient', 'sunPitch': 33, 'sunHeading': 100, 'sunColor': 'FFD9A0', 'ambient': 'sky', 'fog': 'linear', 'fogDistance': 700}   # RG-083 keys
+            'sky': 'gradient', 'clouds': 'drift', 'sunPitch': 33, 'sunHeading': 100, 'sunColor': 'FFD9A0', 'ambient': 'sky', 'fog': 'linear', 'fogDistance': 700}   # RG-083 keys
 
 # refusal evidence: must exit 2 with a reason (the renderer has no post-processing; RG-083 made soft shadows supported, so they are no longer refused)
 BAD = {'bad-postaa-fxaa': {**BASE, 'postAA': 'fxaa'}}
@@ -99,7 +106,7 @@ def main():
     for name, over in CANDIDATES.items():
         write(name, {**BASE, **over})
     write('selftest', SELFTEST)
-    for name, values in {**BAD, **DRIVE, **RG082, **RG083}.items():
+    for name, values in {**BAD, **DRIVE, **RG082, **RG083, **RG083_DIAG}.items():
         write(name, values)
     plan = {'name': 'screening', 'kind': 'screening', 'preconditionPreset': 's0-baseline', 'preconditionS': 300, 'warmupS': 20, 'durationS': 60, 'repeats': 1,
             'runs': list(SCREENING) + ['s0-baseline']}
@@ -120,7 +127,7 @@ def main():
         d = {'name': 'rg083-' + map_name, 'kind': 'candidates', 'map': map_name, 'preconditionPreset': 'd0-mix-medium', 'preconditionS': 300,
              'warmupS': 30, 'durationS': 120, 'repeats': 3, 'runs': list(RG083)}
         (OUT.parent / 'plans' / (d['name'] + '.json')).write_text(json.dumps(d, indent=2) + '\n', encoding='utf-8')
-    print('wrote', len(SCREENING) + len(CANDIDATES) + 1 + len(BAD) + len(DRIVE) + len(RG082) + len(RG083), 'presets and plans/screening.json to', OUT.parent)
+    print('wrote', len(SCREENING) + len(CANDIDATES) + 1 + len(BAD) + len(DRIVE) + len(RG082) + len(RG083) + len(RG083_DIAG), 'presets and plans/screening.json to', OUT.parent)
 
 
 if __name__ == '__main__':

@@ -16,6 +16,7 @@
   "textureTrack": "high",
   "textureCar": "high",
   "sky": "gradient",
+  "clouds": "drift",
   "sunPitch": 33,
   "sunHeading": 100,
   "sunColor": "FFD9A0",
