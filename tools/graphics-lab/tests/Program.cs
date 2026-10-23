@@ -75,6 +75,15 @@ foreach (var (name, json, expect) in new (string, string, string)[]
     ("smaa in this player", Head + ",\"postAA\":\"smaa\"}", "unsupported in this player"),
     ("post-processing in this player", Head + ",\"postProcessing\":\"on\"}", "unsupported in this player"),
     ("hdr in this player", Head + ",\"hdr\":true}", "hdr true unsupported"),
+    ("sky dome", Head + ",\"sky\":\"dome\"}", "sky must be one of"),   // RG-083
+    ("sun pitch 120", Head + ",\"sunPitch\":120}", "sunPitch must be -10..90"),
+    ("sun heading 400", Head + ",\"sunHeading\":400}", "sunHeading must be 0..360"),
+    ("sun colour name", Head + ",\"sunColor\":\"orange\"}", "sunColor must be 6 hex digits"),
+    ("fog mode", Head + ",\"fog\":\"thick\"}", "fog must be one of"),
+    ("fog distance 10", Head + ",\"fog\":\"exp2\",\"fogDistance\":10}", "fogDistance must be 30..5000"),
+    ("fog distance without fog", Head + ",\"fogDistance\":500}", "fogDistance needs fog"),
+    ("clouds mode", Head + ",\"sky\":\"gradient\",\"clouds\":\"storm\"}", "clouds must be one of"),   // RG-083 rework 1
+    ("clouds without gradient sky", Head + ",\"clouds\":\"drift\"}", "clouds 'drift' need sky 'gradient'"),
     ("trailing content", Head + "} x", "trailing content"),
     ("NaN text", Head + ",\"renderScale\":NaN}", "invalid JSON"),
 })
@@ -94,6 +103,24 @@ foreach (var (name, json, expect) in new (string, string, string)[]
     Check("capability-gated values accepted when the player supports them", c != null, string.Join("; ", e));
     c = Ok(Head + ",\"bloom\":1,\"msaa\":3,\"vsync\":7}", player, out e);
     Check("structural errors (unknown key) refuse before value validation", c == null && e.Count == 1 && e[0].Contains("bloom"), string.Join("; ", e));
+}
+
+// --- 2b. RG-083 atmosphere keys ---------------------------------------------------------------------------------------------------
+{
+    var c = Ok(Head + ",\"sky\":\"gradient\",\"sunPitch\":-5,\"sunHeading\":350,\"sunColor\":\"ffe6bf\",\"ambient\":\"sky\",\"fog\":\"linear\",\"fogDistance\":800,\"shadows\":\"soft\"}",
+        new GraphicsLabCapabilities { SoftShadows = true, MaxMsaa = 8 }, out var e);
+    Check("atmosphere preset accepted", c != null && c.HasAtmosphere, string.Join("; ", e));
+    var good = new GraphicsLabState { sky = "gradient", sunPitch = -5, sunHeading = 350.02, sunColor = "FFE6BF", ambient = "sky", fog = "linear", fogDistance = 800.2, shadows = "soft", postAA = "none" };
+    Check("atmosphere: matching state has no mismatch", c != null && c.Mismatches(good).Count == 0, c == null ? "" : string.Join(" | ", c.Mismatches(good)));
+    good.sunHeading = 10; good.fog = "exp2"; good.sky = "off";
+    var mm = c == null ? new List<string>() : c.Mismatches(good);
+    Check("atmosphere: heading / fog / sky differences reported", mm.Exists(x => x.StartsWith("sunHeading")) && mm.Exists(x => x.StartsWith("fog requested")) && mm.Exists(x => x.StartsWith("sky ")), string.Join(" | ", mm));
+    c = Ok(Head + ",\"sky\":\"gradient\",\"clouds\":\"drift\"}", null, out e);
+    Check("clouds preset accepted, read-back compared", c != null && c.HasAtmosphere && c.Mismatches(new GraphicsLabState { sky = "gradient", clouds = "drift", postAA = "none" }).Count == 0
+        && c.Mismatches(new GraphicsLabState { sky = "gradient", clouds = "off", postAA = "none" }).Exists(x => x.StartsWith("clouds requested")), string.Join("; ", e));
+    c = Ok(Head + ",\"sunHeading\":359.99}", null, out e);
+    Check("heading wrap: 359.99 vs 0.0 differ by 0.01", c != null && c.Mismatches(new GraphicsLabState { sunHeading = 0.0, postAA = "none" }).Count == 0);
+    Check("no atmosphere key: HasAtmosphere false", Ok(Head + "}", null, out e).HasAtmosphere == false);
 }
 
 // --- 3. requested vs effective -------------------------------------------------------------------------------------------------
