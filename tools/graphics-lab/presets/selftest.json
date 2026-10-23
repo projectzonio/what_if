@@ -14,5 +14,12 @@
   "vsync": 0,
   "frameCap": 50,
   "textureTrack": "high",
-  "textureCar": "high"
+  "textureCar": "high",
+  "sky": "gradient",
+  "sunPitch": 33,
+  "sunHeading": 100,
+  "sunColor": "FFD9A0",
+  "ambient": "sky",
+  "fog": "linear",
+  "fogDistance": 700
 }

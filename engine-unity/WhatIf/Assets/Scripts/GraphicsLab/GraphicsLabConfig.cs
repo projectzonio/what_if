@@ -37,6 +37,14 @@ namespace NightRacer.GraphicsLab
         public int? reflectionResolution;    // 64 | 128 | 256 (car only)
         public int? reflectionInterval;      // 0..60 idle frames between probe updates (car only)
 
+        // RG-083 (additive, day only): atmosphere, applied by Kn5Atmosphere
+        public string sky;                   // off | gradient
+        public double? sunPitch, sunHeading; // degrees: pitch -10..90 (above the horizon = positive), heading 0..360
+        public string sunColor;              // RRGGBB
+        public string ambient;               // flat | sky (trilight from the sky gradient)
+        public string fog;                   // off | linear | exp2
+        public double? fogDistance;          // 30..5000 m (linear: end distance; exp2: distance with ~10 % visibility)
+
         public int Width, Height;            // parsed resolution (0 = keep)
 
         static readonly string[] Keys =
@@ -44,6 +52,7 @@ namespace NightRacer.GraphicsLab
             "schema", "name", "resolution", "fullscreen", "light", "lightIntensity", "shadows", "shadowResolution", "shadowDistance", "shadowCascades",
             "msaa", "postAA", "postProcessing", "hdr", "anisoTrack", "anisoCar", "textureTrack", "textureCar", "renderScale", "vsync", "frameCap",
             "materialNormal", "materialSpecular", "materialDetail", "reflections", "reflectionResolution", "reflectionInterval",   // RG-082
+            "sky", "sunPitch", "sunHeading", "sunColor", "ambient", "fog", "fogDistance",   // RG-083
         };
         public static readonly int[] AnisoLevels = { 0, 2, 4, 8, 16 };
         public static readonly string[] TextureProfiles = { "baseline", "high", "medium", "low" };
@@ -68,6 +77,8 @@ namespace NightRacer.GraphicsLab
             c.renderScale = Num(obj, "renderScale", errors); c.vsync = Int(obj, "vsync", errors); c.frameCap = Int(obj, "frameCap", errors);
             c.materialNormal = Bool(obj, "materialNormal", errors); c.materialSpecular = Bool(obj, "materialSpecular", errors); c.materialDetail = Bool(obj, "materialDetail", errors);   // RG-082
             c.reflections = Str(obj, "reflections", errors); c.reflectionResolution = Int(obj, "reflectionResolution", errors); c.reflectionInterval = Int(obj, "reflectionInterval", errors);
+            c.sky = Str(obj, "sky", errors); c.sunPitch = Num(obj, "sunPitch", errors); c.sunHeading = Num(obj, "sunHeading", errors); c.sunColor = Str(obj, "sunColor", errors);   // RG-083
+            c.ambient = Str(obj, "ambient", errors); c.fog = Str(obj, "fog", errors); c.fogDistance = Num(obj, "fogDistance", errors);
             if (errors.Count == before) c.Validate(caps, errors);
             return errors.Count == before ? c : null;
         }
@@ -108,6 +119,15 @@ namespace NightRacer.GraphicsLab
             Member(e, "reflectionResolution", reflectionResolution, 64, 128, 256);
             if (reflectionInterval.HasValue && (reflectionInterval.Value < 0 || reflectionInterval.Value > 60)) e.Add("reflectionInterval must be 0..60, got " + reflectionInterval.Value);
             if ((reflectionResolution.HasValue || reflectionInterval.HasValue) && reflections != "car") e.Add("reflectionResolution / reflectionInterval need reflections 'car'");
+            // RG-083
+            OneOf(e, "sky", sky, "off", "gradient");
+            Range(e, "sunPitch", sunPitch, -10, 90);
+            Range(e, "sunHeading", sunHeading, 0, 360);
+            if (sunColor != null && !IsHex6(sunColor)) e.Add("sunColor must be 6 hex digits RRGGBB, got '" + sunColor + "'");
+            OneOf(e, "ambient", ambient, "flat", "sky");
+            OneOf(e, "fog", fog, "off", "linear", "exp2");
+            Range(e, "fogDistance", fogDistance, 30, 5000);
+            if (fogDistance.HasValue && (fog == null || fog == "off")) e.Add("fogDistance needs fog 'linear' or 'exp2'");
             if (caps == null) return;
             // capabilities of the running player (an exported setting that renders nothing different is refused, not silently accepted)
             if (shadows == "soft" && !caps.SoftShadows) e.Add("shadows 'soft' unsupported in this player: " + caps.SoftShadowsWhy);
@@ -148,8 +168,18 @@ namespace NightRacer.GraphicsLab
             if (reflections != null && reflections != "off" && s.materialsReflection == 0) m.Add("reflections " + reflections + ": no material reads a reflection (pass --kn5-materials ...,refl)");
             if (reflectionResolution.HasValue && s.reflectionResolution != reflectionResolution.Value) m.Add("reflectionResolution requested " + reflectionResolution.Value + ", effective " + s.reflectionResolution);
             if (reflectionInterval.HasValue && s.reflectionInterval != reflectionInterval.Value) m.Add("reflectionInterval requested " + reflectionInterval.Value + ", effective " + s.reflectionInterval);
+            // RG-083
+            if (sky != null && s.sky != sky) m.Add("sky requested " + sky + ", effective " + s.sky);
+            if (sunPitch.HasValue && Math.Abs(s.sunPitch - sunPitch.Value) > 0.05) m.Add("sunPitch requested " + F(sunPitch.Value) + ", effective " + F(s.sunPitch));
+            if (sunHeading.HasValue && Math.Abs(Delta360(s.sunHeading, sunHeading.Value)) > 0.05) m.Add("sunHeading requested " + F(sunHeading.Value) + ", effective " + F(s.sunHeading));
+            if (sunColor != null && !string.Equals(s.sunColor, sunColor, StringComparison.OrdinalIgnoreCase)) m.Add("sunColor requested " + sunColor + ", effective " + s.sunColor);
+            if (ambient != null && s.ambient != ambient) m.Add("ambient requested " + ambient + ", effective " + s.ambient);
+            if (fog != null && s.fog != fog) m.Add("fog requested " + fog + ", effective " + s.fog);
+            if (fogDistance.HasValue && Math.Abs(s.fogDistance - fogDistance.Value) > 0.5) m.Add("fogDistance requested " + F(fogDistance.Value) + ", effective " + F(s.fogDistance));
             return m;
         }
+
+        static double Delta360(double a, double b) { double d = (a - b) % 360.0; if (d > 180) d -= 360; if (d < -180) d += 360; return d; }
 
         static void Feature(List<string> m, string key, bool? want, bool flag, int materials)
         {
@@ -167,6 +197,8 @@ namespace NightRacer.GraphicsLab
             if (mode == "Disable" || min != want || max != want) m.Add(key + " requested " + want + ", effective mode " + mode + " levels " + min + ".." + max);
         }
 
+        static bool IsHex6(string s) { if (s.Length != 6) return false; foreach (char ch in s) if (!(ch >= '0' && ch <= '9' || ch >= 'A' && ch <= 'F' || ch >= 'a' && ch <= 'f')) return false; return true; }
+        public bool HasAtmosphere { get { return sky != null || sunPitch.HasValue || sunHeading.HasValue || sunColor != null || ambient != null || fog != null; } }
         static string F(double v) { return v.ToString("0.####", CultureInfo.InvariantCulture); }
         static bool SafeName(string s) { foreach (char ch in s) if (!(ch >= 'a' && ch <= 'z' || ch >= '0' && ch <= '9' || ch == '.' || ch == '_' || ch == '-')) return false; return true; }
         static void OneOf(List<string> e, string key, string v, params string[] allowed) { if (v != null && Array.IndexOf(allowed, v) < 0) e.Add(key + " must be one of " + string.Join("|", allowed) + ", got '" + v + "'"); }
@@ -240,6 +272,10 @@ namespace NightRacer.GraphicsLab
         public int materialsNormal, materialsSpecular, materialsDetail, materialsReflection, materialsReflectionProbe;
         public string reflections = "";
         public int reflectionResolution, reflectionInterval;
+        // RG-083
+        public string sky = "off", sunColor = "", ambient = "flat", fog = "off";
+        public double sunPitch, sunHeading, fogDistance;
+        public bool softShadowsSupported;
     }
 
     // strict, small JSON reader for the preset: one object; values are string, number (double), true/false, null; nested values and duplicate keys are refused

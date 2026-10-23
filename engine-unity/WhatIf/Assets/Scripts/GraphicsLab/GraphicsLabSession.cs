@@ -9,6 +9,7 @@ using System.Security.Cryptography;
 using System.Text;
 using NightRacer.Game;
 using NightRacer.Kn5Test;
+using NightRacer.Kn5Test.Atmosphere;
 using UnityEngine;
 using UnityEngine.Experimental.Rendering;
 using UnityEngine.Rendering;
@@ -201,8 +202,16 @@ namespace NightRacer.GraphicsLab
                 if (cfg.lightIntensity.HasValue) ctx.Sun.intensity = (float)cfg.lightIntensity.Value;
                 if (cfg.shadows == "off") ctx.Sun.shadows = LightShadows.None;
                 else if (cfg.shadows == "hard") ctx.Sun.shadows = LightShadows.Hard;
+                else if (cfg.shadows == "soft") ctx.Sun.shadows = LightShadows.Soft;   // RG-083: the project URP asset supports soft shadows now (variants kept)
             }
             else if (cfg.light == true || cfg.lightIntensity.HasValue || cfg.shadows != null) return "graphics lab: the scene has no sun light";
+            // RG-083: day atmosphere (sky / sun direction + colour / ambient / fog), restored by Kn5Atmosphere.OnDestroy
+            if (cfg.HasAtmosphere)
+            {
+                atmosphere = gameObject.AddComponent<Kn5Atmosphere>();
+                string aw = atmosphere.Apply(ctx.Sun, ctx.Cam, cfg.sky, cfg.sunPitch, cfg.sunHeading, cfg.sunColor, cfg.ambient, cfg.fog, cfg.fogDistance);
+                if (aw != null) return "graphics lab: " + aw;
+            }
             if (cfg.anisoTrack.HasValue || cfg.anisoCar.HasValue)
             {
                 bool any = (cfg.anisoTrack ?? 0) > 0 || (cfg.anisoCar ?? 0) > 0;
@@ -263,6 +272,7 @@ namespace NightRacer.GraphicsLab
                 s.shadowResolution = a.mainLightShadowmapResolution; s.shadowDistance = a.shadowDistance; s.shadowCascades = a.shadowCascadeCount;
                 s.msaa = ctx.Cam.allowMSAA ? a.msaaSampleCount : 1;
                 s.renderScale = a.renderScale;
+                s.softShadowsSupported = a.supportsSoftShadows;   // RG-083
                 s.hdr = a.supportsHDR && ctx.Cam.allowHDR;
             }
             s.renderWidth = Mathf.RoundToInt(ctx.Cam.pixelWidth * (float)s.renderScale); s.renderHeight = Mathf.RoundToInt(ctx.Cam.pixelHeight * (float)s.renderScale);
@@ -283,12 +293,21 @@ namespace NightRacer.GraphicsLab
                 s.materialsNormal = matTrack.normal + matCar.normal; s.materialsSpecular = matTrack.spec + matCar.spec; s.materialsDetail = matTrack.detail + matCar.detail;
                 s.materialsReflection = matTrack.refl + matCar.refl; s.materialsReflectionProbe = matTrack.reflProbe + matCar.reflProbe;
             }
+            if (atmosphere != null) atmosphere.ReadBack(out s.sky, out s.sunPitch, out s.sunHeading, out s.sunColor, out s.ambient, out s.fog, out s.fogDistance);   // RG-083
+            else
+            {
+                s.sky = ctx.Cam.clearFlags == CameraClearFlags.Skybox && RenderSettings.skybox != null ? "other" : "off";
+                s.ambient = RenderSettings.ambientMode == AmbientMode.Trilight ? "sky" : "flat";
+                s.fog = RenderSettings.fog ? RenderSettings.fogMode.ToString() : "off";
+                if (ctx.Sun != null) { s.sunPitch = Kn5Atmosphere.Wrap180(ctx.Sun.transform.eulerAngles.x); s.sunHeading = ctx.Sun.transform.eulerAngles.y; s.sunColor = Kn5Atmosphere.Hex(ctx.Sun.color); }
+            }
             Kn5Reflections rf = Kn5Reflections.Instance;
             s.reflections = rf != null ? rf.Mode : "unavailable";
             s.reflectionResolution = rf != null ? rf.Resolution : 0; s.reflectionInterval = rf != null ? rf.Interval : 0;
             return s;
         }
         Kn5FidelityReport.Group matTrack, matCar;   // RG-082
+        Kn5Atmosphere atmosphere;   // RG-083
 
         // effective anisotropic level of a texture: Disable -> 1; Enable -> its level; ForceEnable -> at least 9 (Unity default limits, the lab never changes them)
         static int EffectiveAniso(Texture t)
@@ -356,6 +375,7 @@ namespace NightRacer.GraphicsLab
             QualitySettings.renderPipeline = original.pipeline;
             if (clone != null) { Destroy(clone); clone = null; }
             if (ctx.Sun != null) { ctx.Sun.enabled = original.sunEnabled; ctx.Sun.intensity = original.sunIntensity; ctx.Sun.shadows = original.sunShadows; }
+            if (atmosphere != null) atmosphere.Restore();   // RG-083
             QualitySettings.vSyncCount = original.vsync; Application.targetFrameRate = original.cap; QualitySettings.anisotropicFiltering = original.aniso;
             foreach (KeyValuePair<Texture, int> kv in original.anisoLevels) if (kv.Key != null) kv.Key.anisoLevel = kv.Value;
             if (original.reflMode != null && Kn5Reflections.Instance != null) Kn5Reflections.Instance.Apply(original.reflMode, original.reflRes, original.reflInterval);   // RG-082

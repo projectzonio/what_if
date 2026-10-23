@@ -32,7 +32,10 @@ namespace NightRacer.GraphicsLab
             { "texture profile ultra", Head + ",\"textureCar\":\"ultra\"}" },
             { "frame cap with vsync", Head + ",\"vsync\":1,\"frameCap\":60}" },
             { "shadows without light", Head + ",\"light\":false,\"shadows\":\"hard\"}" },
-            { "soft shadows (capability)", Head + ",\"shadows\":\"soft\"}" },
+            { "sky dome", Head + ",\"sky\":\"dome\"}" },   // RG-083
+            { "sun pitch 120", Head + ",\"sunPitch\":120}" },
+            { "sun colour not hex", Head + ",\"sunColor\":\"orange\"}" },
+            { "fog distance without fog", Head + ",\"fogDistance\":500}" },
             { "fxaa (capability)", Head + ",\"postAA\":\"fxaa\"}" },
             { "smaa (capability)", Head + ",\"postAA\":\"smaa\"}" },
             { "post-processing on (capability)", Head + ",\"postProcessing\":\"on\"}" },
