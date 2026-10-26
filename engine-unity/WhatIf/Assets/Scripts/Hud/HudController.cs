@@ -384,7 +384,9 @@ namespace NightRacer.Game
             Text(x + 6f * s, yy, 140f * s, lh, "fps", _small, Dim);
             Text(vx, yy, 60f * s, lh, HudText.Int(FpsAverage), _small, Color.white);
             Text(vx + 60f * s, yy, 30f * s, lh, "ms", _small, Dim);
-            Text(vx + 95f * s, yy, 50f * s, lh, HudText.Tenths(FrameMsAverage), _small, Color.white); yy += lh;
+            Text(vx + 95f * s, yy, 50f * s, lh, HudText.Tenths(FrameMsAverage), _small, Color.white);
+            if (FrameCap.Active > 0) Text(vx + 150f * s, yy, 80f * s, lh, "(cap " + FrameCap.Active + ")", _small, Accent);   // RG-097
+            yy += lh;
             Text(x + 6f * s, yy, 140f * s, lh, "frame P95 ms", _small, Dim);
             Text(vx, yy, 60f * s, lh, HudText.Tenths(FrameMsP95), _small, Color.white); yy += lh;
             if (_tap != null)

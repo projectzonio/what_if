@@ -295,6 +295,14 @@ namespace NightRacer.Game
 
         void StartDrive()
         {
+            string capWhy = FrameCap.Validate(Environment.GetCommandLineArgs());   // RG-097
+            if (capWhy != null)
+            {
+                ShowError(capWhy);
+                WriteManualReport();
+                if (HasArg("-batchmode") || float.Parse(Arg("--playground-seconds", "0"), System.Globalization.CultureInfo.InvariantCulture) > 0f) Application.Quit(2);
+                return;
+            }
             QualitySettings.vSyncCount = 1;    // interactive: no tearing, no wasted power; the S1 bench keeps vsync off
             SettingsResult = InputSettingsLoader.LoadDefaultLocations();
             PlaygroundSpec.Pose(Spec.Marker("Marker_Spawn"), StaticY, out Vector3 pos, out Quaternion rot);
@@ -332,6 +340,7 @@ namespace NightRacer.Game
             _scriptedReset = ScriptedReset.Attach(Car.go, Car.ad, Car.audit, () => new KeyValuePair<Vector3, Quaternion>(pos, rot));
             // RG-037: F4 picks the next physics plugin, the next reset (R) restarts the drive with it
             gameObject.AddComponent<PgPluginSwitch>().Init(_drivePlugin, () => Car.ctl != null ? Car.ctl.ResetsRequested : 0, RestartWithPlugin);
+            FrameCap.ApplyForDrive(gameObject, "playground-drive");   // RG-097
             _t0 = Time.realtimeSinceStartup;
             Debug.Log("[NightRacer] playground drive mode, layout " + Spec.LayoutHash + ", input settings: " + SettingsResult.Source + ", physics plugin: " + _drivePlugin);
             StartCoroutine(DriveLoop());
