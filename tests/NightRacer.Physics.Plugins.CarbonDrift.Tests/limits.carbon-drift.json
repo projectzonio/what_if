@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "notes": [
+    "RG-029 limits for the carbon-drift plugin. HONEST ORDER: unlike the shared benchmarks/physics-harness/limits.json these bands were written AFTER the first measured run of the tuned plugin (the plugin was tuned against the A/B table in Program.cs first). They are regression bands around the measured values (about +-15 % or an absolute margin), not an independent prediction.",
+    "The shared limits.json is outside RG-029's write ownership and has no carbon-drift entries; this file is the plugin's own limits file, used by the test project (Runner --limits, strict, 50 and 100 Hz, determinism).",
+    "Hard invariants (the clean-run counters = 0, nan-guard checks) are enforced by the harness itself and are not repeated here. The drift-recovery bands say: the car breaks away at friction 0.6 (side-slip > 25 deg), turns clearly further than a grip car, and still straightens out within 6 s with yaw rate 0 at the end.",
+    "Gearbox/boost/reverse code is a verbatim copy of arcade-u2 (same numbers), so those bands match the arcade-u2 ones where the harness measured them."
+  ],
+  "scenarios": {
+    "accel-0-100": { "carbon-drift": { "metrics": { "timeTo100KmhS": { "min": 5.2, "max": 7.0 }, "distanceToEndM": { "min": 82, "max": 112 }, "maxLateralDeviationM": { "max": 0.2 }, "maxAbsYawRateRadS": { "max": 0.02 }, "maxAbsPitchDeg": { "max": 3.0 }, "maxAbsRollDeg": { "max": 0.5 } } } },
+    "brake-100-0-dry": { "carbon-drift": { "metrics": { "stopDistanceM": { "min": 30, "max": 40 }, "meanDecelMps2": { "min": 9.0, "max": 12.0 }, "maxLateralDeviationM": { "max": 0.2 }, "maxAbsYawRateRadS": { "max": 0.02 }, "maxAbsPitchDeg": { "max": 4.0 } } } },
+    "brake-100-0-wet": { "carbon-drift": { "metrics": { "stopDistanceM": { "min": 42, "max": 56 }, "maxLateralDeviationM": { "max": 0.2 }, "maxAbsYawRateRadS": { "max": 0.02 } } } },
+    "constant-radius": { "carbon-drift": { "metrics": { "meanRadiusM": { "min": 45, "max": 65 }, "meanSideslipDeg": { "max": 3.0 }, "speedErrorMps": { "max": 1.0 } } } },
+    "step-steer": { "carbon-drift": { "metrics": { "steadyYawRateRadS": { "min": 0.15, "max": 0.26 }, "overshootPct": { "max": 25 }, "peakLateralAccelMps2": { "min": 3.0, "max": 5.0 } } } },
+    "drift-recovery": { "carbon-drift": { "metrics": { "peakSideslipDeg": { "min": 25, "max": 70 }, "peakYawRotationDeg": { "min": 55, "max": 150 }, "recoveryTimeS": { "min": 0.5, "max": 6.0 }, "finalYawRateRadS": { "min": -0.05, "max": 0.05 } } } },
+    "nan-guard": { "carbon-drift": { "metrics": { "faultsDetected": { "min": 10, "max": 10 }, "unexpectedFlaggedSteps": { "max": 0 } } } },
+    "gearbox-accel": { "carbon-drift": { "metrics": { "timeTo100KmhS": { "min": 5.2, "max": 7.0 }, "downshiftsUnderFullThrottle": { "max": 0 } } } },
+    "reverse": { "carbon-drift": { "metrics": { "maxReverseSpeedMps": { "min": 5.5, "max": 7.5 }, "returnToFirstTimeS": { "max": 1.5 } } } },
+    "gearbox-modes": { "carbon-drift": { "metrics": { "normalLiftUpshifts": { "max": 0 }, "sportLiftUpshifts": { "max": 0 }, "raceLiftUpshifts": { "max": 0 }, "normalFullDownshifts": { "max": 0 }, "sportFullDownshifts": { "max": 0 }, "raceFullDownshifts": { "max": 0 } } } },
+    "boost": { "carbon-drift": { "metrics": { "accelGainRatio": { "min": 1.1, "max": 1.4 }, "topSpeedRatio": { "min": 1.0, "max": 1.15 } } } }
+  }
+}
