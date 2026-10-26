@@ -13,6 +13,33 @@ function Get-MeasureLockPath {
     Join-Path $common 'nightracer-measure.lock'
 }
 
+# Scheduled tasks that steal the focus and so cost the exclusive fullscreen of a series (2026-10-24: the Zonio autosnapshot, an interactive
+# powershell every ~15 min). The user decided 2026-10-26: the measurement lock pauses them for the series and enables them again afterwards.
+# The paused names are kept in the lock file, so a killed series is repaired by the next stale-lock cleanup. Skipped for the lock tests (NR_LOCK_DIR)
+# and with NR_NO_TASK_PAUSE=1.
+$script:FocusThiefTasks = @('\Zonio Project Autosnapshot')
+
+function Suspend-FocusThieves {
+    if ($env:NR_LOCK_DIR -or $env:NR_NO_TASK_PAUSE) { return @() }
+    $paused = @()
+    foreach ($full in $script:FocusThiefTasks) {
+        $name = Split-Path $full -Leaf; $tp = $full.Substring(0, $full.Length - $name.Length)
+        try {
+            $t = Get-ScheduledTask -TaskName $name -TaskPath $tp -ErrorAction Stop
+            if ($t.State -ne 'Disabled') { Disable-ScheduledTask -TaskName $name -TaskPath $tp -ErrorAction Stop | Out-Null; $paused += $full; Write-Host "paused scheduled task for the series: $full" }
+        } catch { Write-Warning "could not pause scheduled task $full ($($_.Exception.Message)); the series may lose exclusive fullscreen" }
+    }
+    , $paused
+}
+
+function Resume-FocusThieves($names) {
+    foreach ($full in @($names | Where-Object { $_ })) {
+        $name = Split-Path $full -Leaf; $tp = $full.Substring(0, $full.Length - $name.Length)
+        try { Enable-ScheduledTask -TaskName $name -TaskPath $tp -ErrorAction Stop | Out-Null; Write-Host "re-enabled scheduled task: $full" }
+        catch { Write-Warning "could not re-enable scheduled task $full ($($_.Exception.Message)); enable it by hand: Enable-ScheduledTask -TaskName '$name' -TaskPath '$tp'" }
+    }
+}
+
 function Get-MeasureLock {
     $path = Get-MeasureLockPath
     if (-not (Test-Path $path)) { return $null }
@@ -20,6 +47,7 @@ function Get-MeasureLock {
     $proc = if ($lock) { Get-Process -Id $lock.pid -ErrorAction SilentlyContinue } else { $null }
     if (-not $proc -or $proc.StartTime.ToString('s') -ne $lock.process_start) {
         Write-Warning "removing stale measurement lock (process gone): $path $(if ($lock) { "$($lock.name) since $($lock.started)" })"
+        if ($lock -and $lock.paused_tasks) { Resume-FocusThieves $lock.paused_tasks }
         Remove-Item $path -Force -ErrorAction SilentlyContinue
         return $null
     }
@@ -34,7 +62,8 @@ function Enter-MeasureLock([Parameter(Mandatory)][string]$Name, [int]$TimeoutMin
     if ($lock -and "$($lock.pid)" -eq $env:NR_MEASURE_LOCK_PID) { return $false }
     if ($lock) { throw "measurement lock held by '$($lock.name)' since $($lock.started) (pid $($lock.pid), $($lock.worktree)); wait for it to finish" }
     $me = Get-Process -Id $PID
-    [ordered]@{ name = $Name; pid = $PID; process_start = $me.StartTime.ToString('s'); started = (Get-Date).ToString('s'); worktree = (Resolve-Path "$PSScriptRoot/../..").Path } |
+    $paused = Suspend-FocusThieves
+    [ordered]@{ name = $Name; pid = $PID; process_start = $me.StartTime.ToString('s'); started = (Get-Date).ToString('s'); worktree = (Resolve-Path "$PSScriptRoot/../..").Path; paused_tasks = @($paused) } |
         ConvertTo-Json | Set-Content (Get-MeasureLockPath) -Encoding utf8
     $env:NR_MEASURE_LOCK_PID = "$PID"
     Write-Host "measurement lock taken: $Name ($(Get-MeasureLockPath))"
@@ -43,7 +72,7 @@ function Enter-MeasureLock([Parameter(Mandatory)][string]$Name, [int]$TimeoutMin
 
 function Exit-MeasureLock {
     $lock = Get-MeasureLock
-    if ($lock -and $lock.pid -eq $PID) { Remove-Item (Get-MeasureLockPath) -Force; Write-Host 'measurement lock released' }
+    if ($lock -and $lock.pid -eq $PID) { Resume-FocusThieves $lock.paused_tasks; Remove-Item (Get-MeasureLockPath) -Force; Write-Host 'measurement lock released' }
     Remove-Item Env:NR_MEASURE_LOCK_PID -ErrorAction SilentlyContinue
 }
 
