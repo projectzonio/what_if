@@ -43,6 +43,33 @@ def over_ms(path, limit):
     return round(100.0 * k / n, 2) if n else None
 
 
+def counter(m, name, field='p50'):
+    """RG-090: one render counter of the measure report (None when unavailable)."""
+    for c in ((m.get('counters') or {}).get('stats') or []):
+        if c.get('name') == name and c.get('availability') == 'available':
+            return c.get(field)
+    return None
+
+
+def renderers(m, field):
+    rs = (m.get('counters') or {}).get('renderers') or []
+    return round(statistics.median([r[field] for r in rs])) if rs else None
+
+
+def verdict(frame_p50, gpu_p50, cpu_p50):
+    """RG-090: CPU- or GPU-bound from the per-frame timers. Uncapped (vsync 0): the frame time is about max(CPU, GPU). GPU share >= 0.85 of the frame -> GPU-bound;
+    main-thread share >= 0.85 -> CPU-bound; else neither timer explains the frame (render thread, driver or present wait): mixed / unresolved."""
+    if not frame_p50 or not gpu_p50:
+        return 'unknown (no gpu_ms)'
+    g = gpu_p50 / frame_p50
+    c = (cpu_p50 or 0) / frame_p50
+    if g >= 0.85:
+        return f'GPU-bound (gpu {g:.0%}, main {c:.0%} of frame)'
+    if c >= 0.85:
+        return f'CPU-bound (main {c:.0%}, gpu {g:.0%} of frame)'
+    return f'mixed (gpu {g:.0%}, main {c:.0%} of frame)'
+
+
 def main():
     args = sys.argv[1:]
     if len(args) < 2:
@@ -54,6 +81,8 @@ def main():
     runs = []
     for p in sorted(d.glob(f'graphics-lab-{tag}-*.json')):
         if p.name.endswith(('-env.json',)):
+            continue
+        if '-pre-' in p.name:   # RG-090: run-chunk.ps1 preconditioning runs are not results
             continue
         series = p.stem[len('graphics-lab-'):]
         r = load(p)
@@ -77,6 +106,9 @@ def main():
             'textures': f"{a.get('textureTrack')}/{a.get('textureCar')} ({a.get('texturesTrack')}+{a.get('texturesCar')}, no-mip {a.get('texturesTrackWithoutMips')}+{a.get('texturesCarWithoutMips')}, {round((a.get('textureTrackMiB') or 0) + (a.get('textureCarMiB') or 0))} MiB)",
             'vsync_cap': f"{a.get('vsync')}/{a.get('frameCap')}", 'peak_private_mib': round(m.get('peakPrivateMiB') or 0), 'gpu_mem_peak_mib': gpu,
             'gpu_3d_util_med': t.get('gpu_3d_util_pct'), 'cpu_mhz_med': t.get('cpu_freq_mhz'), 'cpu_perf_limit_max': t.get('cpu_perf_limit_pct_max'),
+            'gpu_p50_ms': m.get('gpuP50Ms'), 'gpu_p95_ms': m.get('gpuP95Ms'), 'cpu_main_p50_ms': m.get('cpuMainP50Ms'), 'cpu_main_p95_ms': m.get('cpuMainP95Ms'),
+            'draw_calls_p50': counter(m, 'Draw Calls Count'), 'batches_p50': counter(m, 'Batches Count'), 'setpass_p50': counter(m, 'SetPass Calls Count'),
+            'triangles_p50': counter(m, 'Triangles Count'), 'renderers_enabled': renderers(m, 'enabled'), 'renderers_visible': renderers(m, 'visible'),
             'thermal_zone_max_c': t.get('thermal_zone_c_max'), 'player_cpu_med': t.get('player_cpu_pct'), 'cpu_timing': m.get('cpuMainThread', ''), 'gpu_timing': m.get('gpuFrameTime', ''),
         })
     if not runs:
@@ -106,6 +138,24 @@ def main():
         o25w = f'{max(o25s):.2f}' if o25s else 'n/a'
         lines.append(f"| {preset} | {len(v)} of {len(rs)} | {max(p95):.2f} | {spread:.1f} | {max(r['p99_ms'] for r in v):.2f} | {max(r['max_ms'] for r in v):.1f} | "
                      f"{max(r['over_16_67'] for r in v)} | {max(r['over_33_33'] for r in v)} | {o25w} | {statistics.median(util) if util else 'n/a'} | {round(max(gm)) if gm else 'n/a'} | {max(r['peak_private_mib'] for r in v)} |")
+    # RG-090: per preset, medians over the valid runs: frame P50, gpu_ms, main-thread ms, render counters, CPU/GPU verdict
+    lines += ['', '| preset | valid | frame P50 ms | gpu P50 / P95 ms | main thread P50 ms | draw calls | batches | SetPass | triangles k | renderers enabled / visible | verdict |',
+              '|---|---|---|---|---|---|---|---|---|---|---|']
+
+    def med(rs, k):
+        v = [r[k] for r in rs if r.get(k) is not None]
+        return statistics.median(v) if v else None
+
+    def f(x, n=1):
+        return 'n/a' if x is None else f'{x:.{n}f}'
+    for preset, rs in by.items():
+        v = [r for r in rs if r['valid'] and r['p50_ms'] is not None]
+        if not v:
+            continue
+        tri = med(v, 'triangles_p50')
+        lines.append(f"| {preset} | {len(v)} | {f(med(v, 'p50_ms'), 2)} | {f(med(v, 'gpu_p50_ms'), 2)} / {f(med(v, 'gpu_p95_ms'), 2)} | {f(med(v, 'cpu_main_p50_ms'), 2)} | {f(med(v, 'draw_calls_p50'), 0)} | "
+                     f"{f(med(v, 'batches_p50'), 0)} | {f(med(v, 'setpass_p50'), 0)} | {f(tri / 1000 if tri else None, 0)} | {f(med(v, 'renderers_enabled'), 0)} / {f(med(v, 'renderers_visible'), 0)} | "
+                     f"{verdict(med(v, 'p50_ms'), med(v, 'gpu_p50_ms'), med(v, 'cpu_main_p50_ms'))} |")
     text = '\n'.join(lines)
     print(text)
     if md_out:

@@ -46,6 +46,10 @@ namespace NightRacer.GraphicsLab
         public double? fogDistance;          // 30..5000 m (linear: end distance; exp2: distance with ~10 % visibility)
         public string clouds;                // off | static | drift (procedural cloud layer in the gradient sky; rework 1)
 
+        // RG-090 (additive, load-time like the material features: run-lab.ps1 passes --kn5-cull / --kn5-optimize merge, the lab verifies what is in effect)
+        public double? cullDistance;         // 0 = off, 50..5000 m: renderers farther than this from the camera are switched off (Kn5DistanceCull)
+        public bool? mergeMeshes;            // true: --kn5-optimize merge (opaque meshes merged by material / 200 m cell / shadow mode), false: none
+
         public int Width, Height;            // parsed resolution (0 = keep)
 
         static readonly string[] Keys =
@@ -54,6 +58,7 @@ namespace NightRacer.GraphicsLab
             "msaa", "postAA", "postProcessing", "hdr", "anisoTrack", "anisoCar", "textureTrack", "textureCar", "renderScale", "vsync", "frameCap",
             "materialNormal", "materialSpecular", "materialDetail", "reflections", "reflectionResolution", "reflectionInterval",   // RG-082
             "sky", "sunPitch", "sunHeading", "sunColor", "ambient", "fog", "fogDistance", "clouds",   // RG-083
+            "cullDistance", "mergeMeshes",   // RG-090
         };
         public static readonly int[] AnisoLevels = { 0, 2, 4, 8, 16 };
         public static readonly string[] TextureProfiles = { "baseline", "high", "medium", "low" };
@@ -80,6 +85,7 @@ namespace NightRacer.GraphicsLab
             c.reflections = Str(obj, "reflections", errors); c.reflectionResolution = Int(obj, "reflectionResolution", errors); c.reflectionInterval = Int(obj, "reflectionInterval", errors);
             c.sky = Str(obj, "sky", errors); c.sunPitch = Num(obj, "sunPitch", errors); c.sunHeading = Num(obj, "sunHeading", errors); c.sunColor = Str(obj, "sunColor", errors);   // RG-083
             c.ambient = Str(obj, "ambient", errors); c.fog = Str(obj, "fog", errors); c.fogDistance = Num(obj, "fogDistance", errors); c.clouds = Str(obj, "clouds", errors);
+            c.cullDistance = Num(obj, "cullDistance", errors); c.mergeMeshes = Bool(obj, "mergeMeshes", errors);   // RG-090
             if (errors.Count == before) c.Validate(caps, errors);
             return errors.Count == before ? c : null;
         }
@@ -131,6 +137,8 @@ namespace NightRacer.GraphicsLab
             if (fogDistance.HasValue && (fog == null || fog == "off")) e.Add("fogDistance needs fog 'linear' or 'exp2'");
             OneOf(e, "clouds", clouds, "off", "static", "drift");
             if (clouds != null && clouds != "off" && sky != "gradient") e.Add("clouds '" + clouds + "' need sky 'gradient'");
+            // RG-090
+            if (cullDistance.HasValue && cullDistance.Value != 0 && (cullDistance.Value < 50 || cullDistance.Value > 5000)) e.Add("cullDistance must be 0 (off) or 50..5000 m, got " + cullDistance.Value.ToString(CultureInfo.InvariantCulture));
             if (caps == null) return;
             // capabilities of the running player (an exported setting that renders nothing different is refused, not silently accepted)
             if (shadows == "soft" && !caps.SoftShadows) e.Add("shadows 'soft' unsupported in this player: " + caps.SoftShadowsWhy);
@@ -180,6 +188,9 @@ namespace NightRacer.GraphicsLab
             if (fog != null && s.fog != fog) m.Add("fog requested " + fog + ", effective " + s.fog);
             if (fogDistance.HasValue && Math.Abs(s.fogDistance - fogDistance.Value) > 0.5) m.Add("fogDistance requested " + F(fogDistance.Value) + ", effective " + F(s.fogDistance));
             if (clouds != null && s.clouds != clouds) m.Add("clouds requested " + clouds + ", effective " + s.clouds);
+            // RG-090 (load-time: pass --kn5-cull / --kn5-optimize merge)
+            if (cullDistance.HasValue && Math.Abs(s.cullDistance - cullDistance.Value) > 0.5) m.Add("cullDistance requested " + F(cullDistance.Value) + ", effective " + F(s.cullDistance) + " (pass --kn5-cull)");
+            if (mergeMeshes.HasValue && (s.mergedMeshes > 0) != mergeMeshes.Value) m.Add("mergeMeshes requested " + mergeMeshes.Value + ", effective " + (s.mergedMeshes > 0) + " (pass --kn5-optimize merge)");
             return m;
         }
 
@@ -280,6 +291,9 @@ namespace NightRacer.GraphicsLab
         public string sky = "off", sunColor = "", ambient = "flat", fog = "off", clouds = "off";
         public double sunPitch, sunHeading, fogDistance;
         public bool softShadowsSupported;
+        // RG-090
+        public double cullDistance;
+        public int mergedMeshes;
     }
 
     // strict, small JSON reader for the preset: one object; values are string, number (double), true/false, null; nested values and duplicate keys are refused

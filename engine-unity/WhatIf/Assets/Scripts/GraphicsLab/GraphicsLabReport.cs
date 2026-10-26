@@ -60,6 +60,7 @@ namespace NightRacer.GraphicsLab
         public bool frameTimingManagerEnabled;
         public string instrumentation = "";
         public int firstMeasuredFrame;                 // Time.frameCount of CSV index 0
+        public NightRacer.Kn5Test.RenderCountersReport counters;   // RG-090: draw calls / batches / SetPass / triangles / vertices per frame + renderer counts
     }
 
     [Serializable]

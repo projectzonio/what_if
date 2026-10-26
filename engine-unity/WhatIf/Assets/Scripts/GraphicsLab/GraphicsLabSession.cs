@@ -304,6 +304,7 @@ namespace NightRacer.GraphicsLab
             Kn5Reflections rf = Kn5Reflections.Instance;
             s.reflections = rf != null ? rf.Mode : "unavailable";
             s.reflectionResolution = rf != null ? rf.Resolution : 0; s.reflectionInterval = rf != null ? rf.Interval : 0;
+            s.cullDistance = Kn5DistanceCull.Instance != null ? Kn5DistanceCull.Instance.DistanceM : 0; s.mergedMeshes = Kn5Optimize.MergedMeshes;   // RG-090
             return s;
         }
         Kn5FidelityReport.Group matTrack, matCar;   // RG-082

@@ -75,6 +75,38 @@ RG083 = {
     'd8-high-atmosphere': {**RG082['mix-high'], 'shadows': 'soft', 'sky': 'gradient', 'ambient': 'sky', 'fog': 'exp2', 'clouds': 'drift', 'fogDistance': 900, 'sunPitch': 38, 'sunHeading': 40, 'sunColor': 'FFEBC8'},
 }
 
+# RG-090 (additive): launcher levels as measured (Low s0-baseline, Medium d7-atmosphere, High d8-high-atmosphere, Ultra = d8 + renderScale 1.5), the cost
+# breakdown of High/Ultra one factor at a time from d8, and the opt-in CPU-side keys (cullDistance, mergeMeshes) on Medium and High.
+D8 = RG083['d8-high-atmosphere']
+RG090 = {
+    'u1-ultra': {**D8, 'renderScale': 1.5},
+    'b-scale-100': {**D8, 'renderScale': 1.0},
+    'b-scale-110': {**D8, 'renderScale': 1.1},
+    'b-msaa-2': {**D8, 'msaa': 2},
+    'b-msaa-1': {**D8, 'msaa': 1},
+    'b-casc-2': {**D8, 'shadowCascades': 2},
+    'b-casc-1': {**D8, 'shadowCascades': 1},
+    'b-shadow-dist-80': {**D8, 'shadowDistance': 80},
+    'b-shadowmap-1024': {**D8, 'shadowResolution': 1024},
+    'b-shadows-hard': {**D8, 'shadows': 'hard'},
+    'b-shadows-off': {**D8, 'shadows': 'off'},
+    'b-aniso-4': {**D8, 'anisoTrack': 4, 'anisoCar': 4},
+    'b-aniso-0': {**D8, 'anisoTrack': 0, 'anisoCar': 0},
+    'b-detail-off': {**D8, 'materialDetail': False},
+    'b-refl-off': {**D8, 'reflections': 'off'},
+    'b-normal-spec-off': {**D8, 'materialNormal': False, 'materialSpecular': False, 'materialDetail': False},
+    'o-d7-cull400': {**RG083['d7-atmosphere'], 'cullDistance': 400},
+    'o-d7-cull250': {**RG083['d7-atmosphere'], 'cullDistance': 250},
+    'o-d7-merge': {**RG083['d7-atmosphere'], 'mergeMeshes': True},
+    'o-d7-merge-cull400': {**RG083['d7-atmosphere'], 'mergeMeshes': True, 'cullDistance': 400},
+    'o-d8-cull400': {**D8, 'cullDistance': 400},
+    'o-d8-merge': {**D8, 'mergeMeshes': True},
+    'o-d8-merge-cull400': {**D8, 'mergeMeshes': True, 'cullDistance': 400},
+    # proposed ladder step between Medium and High (shadows stay soft, 4 cascades): one combined candidate, not a sum of single factors
+    'p-high-lite': {**D8, 'renderScale': 1.0, 'msaa': 2},
+    'p-high-lite-opt': {**D8, 'renderScale': 1.0, 'msaa': 2, 'mergeMeshes': True, 'cullDistance': 400},
+}
+
 # RG-083 rework 1 diagnosis (road reflections too strong): d7 with one suspect removed, same cameras as the d-shots
 D7 = RG083['d7-atmosphere']
 RG083_DIAG = {
@@ -106,7 +138,7 @@ def main():
     for name, over in CANDIDATES.items():
         write(name, {**BASE, **over})
     write('selftest', SELFTEST)
-    for name, values in {**BAD, **DRIVE, **RG082, **RG083, **RG083_DIAG}.items():
+    for name, values in {**BAD, **DRIVE, **RG082, **RG083, **RG083_DIAG, **RG090}.items():
         write(name, values)
     plan = {'name': 'screening', 'kind': 'screening', 'preconditionPreset': 's0-baseline', 'preconditionS': 300, 'warmupS': 20, 'durationS': 60, 'repeats': 1,
             'runs': list(SCREENING) + ['s0-baseline']}
@@ -127,7 +159,16 @@ def main():
         d = {'name': 'rg083-' + map_name, 'kind': 'candidates', 'map': map_name, 'preconditionPreset': 'd0-mix-medium', 'preconditionS': 300,
              'warmupS': 30, 'durationS': 120, 'repeats': 3, 'runs': list(RG083)}
         (OUT.parent / 'plans' / (d['name'] + '.json')).write_text(json.dumps(d, indent=2) + '\n', encoding='utf-8')
-    print('wrote', len(SCREENING) + len(CANDIDATES) + 1 + len(BAD) + len(DRIVE) + len(RG082) + len(RG083) + len(RG083_DIAG), 'presets and plans/screening.json to', OUT.parent)
+    for map_name in ('kanazawa', 'gunsai'):   # RG-090 plans (series: run-lab-series.ps1 -Plan rg090-<kind>-<map>)
+        base = {'kind': 'candidates', 'map': map_name, 'preconditionPreset': 'd7-atmosphere', 'preconditionS': 300, 'warmupS': 30, 'durationS': 120}
+        plans = {
+            'rg090-baseline-' + map_name: {**base, 'repeats': 3 if map_name == 'kanazawa' else 1, 'runs': ['d7-atmosphere', 'd8-high-atmosphere', 'u1-ultra']},
+            'rg090-breakdown-' + map_name: {**base, 'repeats': 2 if map_name == 'kanazawa' else 1, 'runs': ['d8-high-atmosphere'] + [k for k in RG090 if k.startswith('b-')] + ['u1-ultra']},
+            'rg090-opt-' + map_name: {**base, 'repeats': 3 if map_name == 'kanazawa' else 1, 'runs': ['d7-atmosphere', 'o-d7-cull400', 'o-d7-cull250', 'o-d7-merge', 'o-d7-merge-cull400', 'd8-high-atmosphere', 'o-d8-cull400', 'o-d8-merge', 'o-d8-merge-cull400']},
+        }
+        for name, body in plans.items():
+            (OUT.parent / 'plans' / (name + '.json')).write_text(json.dumps({'name': name, **body}, indent=2) + '\n', encoding='utf-8')
+    print('wrote', len(SCREENING) + len(CANDIDATES) + 1 + len(BAD) + len(DRIVE) + len(RG082) + len(RG083) + len(RG083_DIAG) + len(RG090), 'presets and plans/screening.json to', OUT.parent)
 
 
 if __name__ == '__main__':

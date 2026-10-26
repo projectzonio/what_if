@@ -56,6 +56,8 @@ namespace NightRacer.GraphicsLab
             ProfilerRecorder cpuRec = ProfilerRecorder.StartNew(ProfilerCategory.Internal, "CPU Main Thread Frame Time");
             ProfilerRecorder gpuRec = ProfilerRecorder.StartNew(ProfilerCategory.Render, "GPU Frame Time");
             m.frameTimingManagerEnabled = FrameTimingManager.IsFeatureEnabled();
+            var counters = new Kn5RenderCounters(ctx.TrackRoot != null ? ctx.TrackRoot.transform : null, (int)(duration * 300));   // RG-090
+            int rendererSamples = 0;
 
             var clock = Stopwatch.StartNew();
             while (clock.Elapsed.TotalSeconds < warmup) yield return null;
@@ -76,6 +78,8 @@ namespace NightRacer.GraphicsLab
                 if (now >= duration) break;
                 frames.Add((now - prev) * 1000.0); prev = now;
                 cpu.Add(cpuRec.Valid ? cpuRec.LastValue / 1e6 : -1); gpu.Add(gpuRec.Valid ? gpuRec.LastValue / 1e6 : -1);
+                counters.Sample();
+                if (rendererSamples < 4 && now >= duration * (rendererSamples + 1) / 5.0) { counters.SampleRenderers((float)now); rendererSamples++; }   // RG-090
                 if (now >= nextSample)
                 {
                     nextSample = now + 1;
@@ -95,6 +99,7 @@ namespace NightRacer.GraphicsLab
             m.cpuMainThread = RecorderVerdict(cpuRec, cpu, out m.cpuMainP50Ms, out m.cpuMainP95Ms);
             m.gpuFrameTime = RecorderVerdict(gpuRec, gpu, out m.gpuP50Ms, out m.gpuP95Ms);
             cpuRec.Dispose(); gpuRec.Dispose();
+            m.counters = counters.Finish();   // RG-090
             Destroy(walk);
             if (diag) PauseResetDiagnostics(false);
             m.instrumentation = "Stopwatch between coroutine resumes (same as the KN5 bench), one List<double> append per frame, 1 Hz process memory sample; external 2 s perf-counter sampler of run-lab.ps1";
