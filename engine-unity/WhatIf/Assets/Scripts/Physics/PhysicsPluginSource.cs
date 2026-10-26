@@ -108,6 +108,9 @@ namespace NightRacer.Game
         /// <summary>RG-037: forget the cached settings so the next drive start re-reads UserData/physics.json (the plugin catalog stays, it is per process).</summary>
         public static void ReloadSettings() { _settings = null; }
 
+        /// <summary>RG-096: print the 'physics plugin ... handling:' line again at the next Initialize (a hot swap back to an earlier plugin must leave a log line too).</summary>
+        public static void ResetHandlingLog() { LoggedHandling.Clear(); }
+
         static PhysicsSettingsResult Settings
         {
             get { return _settings ?? (_settings = PhysicsSettingsLoader.LoadDefaultLocations()); }
