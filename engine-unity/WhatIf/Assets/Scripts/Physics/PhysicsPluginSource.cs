@@ -102,6 +102,12 @@ namespace NightRacer.Game
             return null;
         }
 
+        /// <summary>RG-037: the in-game plugin switch (F4 + reset). Beats `--plugin` and the settings for the rest of the process; null = not used.</summary>
+        public static string SessionPlugin;
+
+        /// <summary>RG-037: forget the cached settings so the next drive start re-reads UserData/physics.json (the plugin catalog stays, it is per process).</summary>
+        public static void ReloadSettings() { _settings = null; }
+
         static PhysicsSettingsResult Settings
         {
             get { return _settings ?? (_settings = PhysicsSettingsLoader.LoadDefaultLocations()); }
@@ -117,8 +123,8 @@ namespace NightRacer.Game
             try { id = plugin.Info.Name; }
             catch (Exception) { id = null; }
             LoadedPlugin lp = id != null ? Catalog.Find(id) : null;
-            string selected = HasPluginArgument() ? NameFromCommandLine() : (_settings != null ? _settings.Settings.plugin : null);
-            string cli = id != null && id == selected ? Arg(HandlingArgument, null) : null;
+            string selected = SessionPlugin ?? (HasPluginArgument() ? NameFromCommandLine() : (_settings != null ? _settings.Settings.plugin : null));
+            string cli = id != null && id == selected && SessionPlugin == null ? Arg(HandlingArgument, null) : null;
             string user = id != null && _settings != null ? _settings.Settings.HandlingFileFor(id, PhysicsSettingsLoader.UserDir) : null;
             string path = HandlingCarrier.Choose(cli != null ? Path.GetFullPath(cli) : null, user, lp != null ? lp.ConfigFilePath : null, out string source);
             // RG-071 begin: the derived car profile's handling for this plugin beats the user setting and the manifest config, but not an explicit --handling
@@ -150,8 +156,8 @@ namespace NightRacer.Game
         public static DrivePluginChoice SelectForDrive()
         {
             var choice = new DrivePluginChoice { Settings = Settings };
-            string requested = HasPluginArgument() ? NameFromCommandLine() : choice.Settings.Settings.plugin;
-            string source = HasPluginArgument() ? "command line" : choice.Settings.UserFileUsed ? "user settings " + PhysicsSettingsLoader.UserPath : "settings " + choice.Settings.Source;
+            string requested = SessionPlugin ?? (HasPluginArgument() ? NameFromCommandLine() : choice.Settings.Settings.plugin);
+            string source = SessionPlugin != null ? "in-game switch" : HasPluginArgument() ? "command line" : choice.Settings.UserFileUsed ? "user settings " + PhysicsSettingsLoader.UserPath : "settings " + choice.Settings.Source;
             choice.Selection = PluginSelection.Resolve(requested, source, choice.Settings.DefaultPlugin, Catalog.OfferedIds());
             return choice;
         }
