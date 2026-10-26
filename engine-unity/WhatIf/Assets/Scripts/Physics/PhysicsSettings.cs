@@ -142,6 +142,29 @@ namespace NightRacer.Game
             return res;
         }
 
+        /// <summary>
+        /// RG-037: stores <paramref name="plugin"/> as the user's plugin choice in UserData/physics.json (the other user keys, e.g. handling overrides, are kept).
+        /// Returns "" on success, else the reason. Never throws; an unreadable or invalid existing user file is replaced as a whole by the new choice.
+        /// </summary>
+        public static string SaveUserPlugin(string plugin)
+        {
+            try
+            {
+                if (!PhysicsSettings.ValidId(plugin)) return "not a plugin id: " + plugin;
+                PhysicsSettings s = PhysicsSettings.BuiltIn();
+                if (File.Exists(UserPath))
+                {
+                    PhysicsSettings old = Layer(s, File.ReadAllText(UserPath), "user file", out string err);
+                    if (old != null) s = old;
+                }
+                s.plugin = plugin;
+                Directory.CreateDirectory(UserDir);
+                File.WriteAllText(UserPath, JsonUtility.ToJson(s, true));
+                return "";
+            }
+            catch (Exception e) { return e.Message; }
+        }
+
         public static PhysicsSettingsResult LoadDefaultLocations() { return Load(DefaultsPath, UserPath); }
     }
 }

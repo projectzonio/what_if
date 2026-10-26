@@ -330,9 +330,20 @@ namespace NightRacer.Game
             // RG-027: scripted reset to the spawn pose through the same adapter call as the R key (test aid)
             ResetDiagnostics.Attach(Car.go, Car.ad);   // RG-027: [reset-diag] lines in the player log
             _scriptedReset = ScriptedReset.Attach(Car.go, Car.ad, Car.audit, () => new KeyValuePair<Vector3, Quaternion>(pos, rot));
+            // RG-037: F4 picks the next physics plugin, the next reset (R) restarts the drive with it
+            gameObject.AddComponent<PgPluginSwitch>().Init(_drivePlugin, () => Car.ctl != null ? Car.ctl.ResetsRequested : 0, RestartWithPlugin);
             _t0 = Time.realtimeSinceStartup;
             Debug.Log("[NightRacer] playground drive mode, layout " + Spec.LayoutHash + ", input settings: " + SettingsResult.Source + ", physics plugin: " + _drivePlugin);
             StartCoroutine(DriveLoop());
+        }
+
+        /// <summary>RG-037: the drive restarts from the spawn pad with <paramref name="id"/> (scene reload; the plugin catalog is per process and stays).</summary>
+        void RestartWithPlugin(string id)
+        {
+            Debug.Log("[NightRacer] physics plugin switch: " + _drivePlugin + " -> " + id + " (reset, drive restarts at the spawn pad)");
+            PhysicsPluginSource.SessionPlugin = id;
+            PhysicsPluginSource.ReloadSettings();
+            UnityEngine.SceneManagement.SceneManager.LoadScene(UnityEngine.SceneManagement.SceneManager.GetActiveScene().buildIndex);
         }
 
         IEnumerator DriveLoop()
