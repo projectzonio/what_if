@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- RG-110: command line for the road-graph generator (see worldgen-generator.md for the arguments). -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>NightRacer.WorldGen.Cli</AssemblyName>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\src\NightRacer.WorldGen\NightRacer.WorldGen.csproj" />
+  </ItemGroup>
+</Project>
