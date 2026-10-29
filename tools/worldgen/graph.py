@@ -333,6 +333,7 @@ def apply_heights(edges, height_fn, step=STEP_M):
     for e in edges:
         e["_xz"], e["_s"], e["step_m"] = resample(e["pts"], step)
         e["_y"] = [height_fn(x, z) for x, z in e["_xz"]]
+        e["_dem"] = list(e["_y"])  # raw surface height, kept for the span cover depth / clearance
     for ch in chains(edges, lambda e: None if e["span"] == "ground" else (e["span"], e["class"])):
         first = edges[ch["edges"][0][0]]
         last = edges[ch["edges"][-1][0]]
@@ -407,8 +408,13 @@ def span_records(nodes, edges):
         if e0["span"] == "ground":
             continue
         first, last = edges[ch["edges"][0][0]], edges[ch["edges"][-1][0]]
+        # centreline minus DEM over every sample of the chain: tunnel cover depth = -median (DEM above the road), bridge clearance = +median
+        diffs = sorted(y - d for eid, _ in ch["edges"] for y, d in zip(edges[eid]["_y"], edges[eid]["_dem"]))
+        mid = (diffs[len(diffs) // 2] + diffs[(len(diffs) - 1) // 2]) / 2.0
         out.append({"id": len(out), "kind": e0["span"], "class": e0["class"], "edges": [i for i, _ in ch["edges"]], "start_node": ch["a"],
-                    "end_node": ch["b"], "length_m": round(ch["length"], 1), "clearance_m": None,
+                    "end_node": ch["b"], "length_m": round(ch["length"], 1),
+                    "cover_depth_m": round(-mid, 1) if e0["span"] == "tunnel" else None,
+                    "clearance_m": round(mid, 1) if e0["span"] == "bridge" else None,
                     "portal_heights_m": [round(first["_y"][0] if ch["edges"][0][1] else first["_y"][-1], 1),
                                          round(last["_y"][-1] if ch["edges"][-1][1] else last["_y"][0], 1)],
                     "layer": e0["layer"]})

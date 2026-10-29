@@ -156,7 +156,7 @@ def build_dataset(window, osm_metas, dem_metas, osm_dir, dem_dir, out_dir, tiles
     spans = graph.span_records(nodes, edges)
     log("dem: %d height queries, %d voids; %d junctions, %d spans (%.0f s)" % (demset.queries, demset.voids, len(juncs), len(spans), time.time() - t0))
     for e in edges:
-        for k in ("pts", "_xz", "_s", "_y"):
+        for k in ("pts", "_xz", "_s", "_y", "_dem"):
             del e[k]
     os.makedirs(out_dir, exist_ok=True)
     sch = graph.SCHEMA

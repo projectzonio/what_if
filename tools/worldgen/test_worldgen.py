@@ -200,7 +200,7 @@ def full_dataset():
     juncs = graph.junction_records(nodes, edges)
     spans = graph.span_records(nodes, edges)
     for e in edges:
-        for k in ("pts", "_xz", "_s", "_y"):
+        for k in ("pts", "_xz", "_s", "_y", "_dem"):
             e.pop(k, None)
     sha = "a" * 64
     prov = {"schema": graph.SCHEMA, "adr": "x", "extractor": {"version": "t"}, "date": "2026-10-29", "window": {"size_km": 60.0}, "parameters": {},
