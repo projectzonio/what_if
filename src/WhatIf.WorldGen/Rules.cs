@@ -172,9 +172,14 @@ namespace NightRacer.WorldGen
             {
                 w.Classes[c] = new ClassRules
                 {
-                    Name = c, MinRadiusM = minR, MaxGradePct = grade,
-                    CurveRadius = new Dist3(minR, r50, 1000), StraightRun = new Dist3(s05, s50, s95), CurveRun = new Dist3(c05, c50, c95),
-                    Spacing = new Dist3(sp, sp * 4, sp * 20), LegAngle = new Dist3(20, 60, 90),
+                    Name = c,
+                    MinRadiusM = minR,
+                    MaxGradePct = grade,
+                    CurveRadius = new Dist3(minR, r50, 1000),
+                    StraightRun = new Dist3(s05, s50, s95),
+                    CurveRun = new Dist3(c05, c50, c95),
+                    Spacing = new Dist3(sp, sp * 4, sp * 20),
+                    LegAngle = new Dist3(10, 60, 90),
                     BridgeLength = new Dist3(c == RoadClass.Motorway || c == RoadClass.Link ? 20 : 8, 40, 200),
                     TunnelLength = new Dist3(20, 80, 500, 10),
                 };

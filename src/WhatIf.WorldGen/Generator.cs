@@ -206,7 +206,7 @@ namespace NightRacer.WorldGen
                 pos = pos + V2.FromHeading(h) * straight;
                 V2 aim = (Math.Abs(pos.X) > lim || Math.Abs(pos.Z) > lim) ? new V2(0, 0) : target;
                 double err = V2.AngDiff((aim - pos).Heading, h);
-                double sg = Math.Abs(err) > delta ? Math.Sign(err) : (rng.Chance(0.55) ? Math.Sign(err == 0 ? 1 : err) : -Math.Sign(err == 0 ? 1 : err));
+                double sg = (Math.Abs(err) > delta || Math.Abs(err) > 0.45) ? Math.Sign(err) : (rng.Chance(0.55) ? Math.Sign(err == 0 ? 1 : err) : -Math.Sign(err == 0 ? 1 : err));
                 h += sg * delta;
                 pis.Add(pos);
             }
@@ -755,8 +755,14 @@ namespace NightRacer.WorldGen
                     {
                         _g.Spans.Add(new GSpan
                         {
-                            Id = _g.Spans.Count, Kind = "bridge", Class = r.Class, StartNode = a.Node, EndNode = b.Node, LengthM = e.LengthM,
-                            ClearanceM = DeckHeight, Layer = 1,
+                            Id = _g.Spans.Count,
+                            Kind = "bridge",
+                            Class = r.Class,
+                            StartNode = a.Node,
+                            EndNode = b.Node,
+                            LengthM = e.LengthM,
+                            ClearanceM = DeckHeight,
+                            Layer = 1,
                         });
                         _g.Spans[_g.Spans.Count - 1].Edges.Add(e.Id);
                     }

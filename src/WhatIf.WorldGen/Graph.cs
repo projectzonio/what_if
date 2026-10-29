@@ -69,8 +69,19 @@ namespace NightRacer.WorldGen
             for (int i = 1; i < pts.Length; i++) len += V2.Dist(pts[i], pts[i - 1]);
             var e = new GEdge
             {
-                Id = Edges.Count, A = a, B = b, Class = cls, Pts = pts, H = h, Curv = curv, LengthM = len, Layer = layer, Span = span,
-                Lanes = RoadClass.Lanes(cls), WidthM = RoadClass.Width(cls), MaxSpeedKmh = (int)Math.Round(RoadClass.DesignSpeedMs(cls) * 3.6),
+                Id = Edges.Count,
+                A = a,
+                B = b,
+                Class = cls,
+                Pts = pts,
+                H = h,
+                Curv = curv,
+                LengthM = len,
+                Layer = layer,
+                Span = span,
+                Lanes = RoadClass.Lanes(cls),
+                WidthM = RoadClass.Width(cls),
+                MaxSpeedKmh = (int)Math.Round(RoadClass.DesignSpeedMs(cls) * 3.6),
             };
             Edges.Add(e);
             return e;
