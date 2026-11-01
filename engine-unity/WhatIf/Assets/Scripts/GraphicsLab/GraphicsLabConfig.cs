@@ -22,6 +22,7 @@ namespace NightRacer.GraphicsLab
         public int? shadowResolution;        // 512 | 1024 | 2048
         public double? shadowDistance;       // 10..300 m
         public int? shadowCascades;          // 1 | 2 | 4
+        public double? shadowCascade2Split;  // RG-111: 0.05..0.9, fraction of shadowDistance where cascade 1 ends; needs shadowCascades 2
         public int? msaa;                    // 1 | 2 | 4 | 8 (checked against the adapter)
         public string postAA;                // none | fxaa | smaa (fxaa/smaa: unsupported, the renderer has no post-processing)
         public string postProcessing;        // off | on (on: unsupported)
@@ -59,6 +60,7 @@ namespace NightRacer.GraphicsLab
             "materialNormal", "materialSpecular", "materialDetail", "reflections", "reflectionResolution", "reflectionInterval",   // RG-082
             "sky", "sunPitch", "sunHeading", "sunColor", "ambient", "fog", "fogDistance", "clouds",   // RG-083
             "cullDistance", "mergeMeshes",   // RG-090
+            "shadowCascade2Split",   // RG-111
         };
         public static readonly int[] AnisoLevels = { 0, 2, 4, 8, 16 };
         public static readonly string[] TextureProfiles = { "baseline", "high", "medium", "low" };
@@ -77,6 +79,7 @@ namespace NightRacer.GraphicsLab
             c.light = Bool(obj, "light", errors); c.lightIntensity = Num(obj, "lightIntensity", errors);
             c.shadows = Str(obj, "shadows", errors); c.shadowResolution = Int(obj, "shadowResolution", errors); c.shadowDistance = Num(obj, "shadowDistance", errors);
             c.shadowCascades = Int(obj, "shadowCascades", errors); c.msaa = Int(obj, "msaa", errors);
+            c.shadowCascade2Split = Num(obj, "shadowCascade2Split", errors);   // RG-111
             c.postAA = Str(obj, "postAA", errors); c.postProcessing = Str(obj, "postProcessing", errors); c.hdr = Bool(obj, "hdr", errors);
             c.anisoTrack = Int(obj, "anisoTrack", errors); c.anisoCar = Int(obj, "anisoCar", errors);
             c.textureTrack = Str(obj, "textureTrack", errors); c.textureCar = Str(obj, "textureCar", errors);
@@ -108,6 +111,8 @@ namespace NightRacer.GraphicsLab
             Member(e, "shadowResolution", shadowResolution, 512, 1024, 2048);
             Range(e, "shadowDistance", shadowDistance, 10, 300);
             Member(e, "shadowCascades", shadowCascades, 1, 2, 4);
+            Range(e, "shadowCascade2Split", shadowCascade2Split, 0.05, 0.9);   // RG-111
+            if (shadowCascade2Split.HasValue && shadowCascades != 2) e.Add("shadowCascade2Split needs shadowCascades 2");   // RG-111: nothing is ignored
             Member(e, "msaa", msaa, 1, 2, 4, 8);
             OneOf(e, "postAA", postAA, "none", "fxaa", "smaa");
             OneOf(e, "postProcessing", postProcessing, "off", "on");
@@ -160,6 +165,7 @@ namespace NightRacer.GraphicsLab
             if (shadowResolution.HasValue && s.shadowResolution != shadowResolution.Value) m.Add("shadowResolution requested " + shadowResolution.Value + ", effective " + s.shadowResolution);
             if (shadowDistance.HasValue && Math.Abs(s.shadowDistance - shadowDistance.Value) > 1e-3) m.Add("shadowDistance requested " + F(shadowDistance.Value) + ", effective " + F(s.shadowDistance));
             if (shadowCascades.HasValue && s.shadowCascades != shadowCascades.Value) m.Add("shadowCascades requested " + shadowCascades.Value + ", effective " + s.shadowCascades);
+            if (shadowCascade2Split.HasValue && Math.Abs(s.shadowCascade2Split - shadowCascade2Split.Value) > 1e-4) m.Add("shadowCascade2Split requested " + F(shadowCascade2Split.Value) + ", effective " + F(s.shadowCascade2Split));   // RG-111
             if (msaa.HasValue && s.msaa != msaa.Value) m.Add("msaa requested " + msaa.Value + ", effective " + s.msaa);
             if (postAA != null && s.postAA != postAA) m.Add("postAA requested " + postAA + ", effective " + s.postAA);
             if (postProcessing != null && (s.postProcessing ? "on" : "off") != postProcessing) m.Add("postProcessing requested " + postProcessing + ", effective " + (s.postProcessing ? "on" : "off"));
@@ -270,6 +276,7 @@ namespace NightRacer.GraphicsLab
         public string shadows = "";
         public int shadowResolution, shadowCascades;
         public double shadowDistance;
+        public double shadowCascade2Split;   // RG-111
         public int msaa;
         public string postAA = "";
         public bool postProcessing, hdr;

@@ -192,6 +192,7 @@ namespace NightRacer.GraphicsLab
             if (cfg.shadowResolution.HasValue) clone.mainLightShadowmapResolution = cfg.shadowResolution.Value;
             if (cfg.shadowDistance.HasValue) clone.shadowDistance = (float)cfg.shadowDistance.Value;
             if (cfg.shadowCascades.HasValue) clone.shadowCascadeCount = cfg.shadowCascades.Value;
+            if (cfg.shadowCascade2Split.HasValue) clone.cascade2Split = (float)cfg.shadowCascade2Split.Value;   // RG-111
             if (cfg.msaa.HasValue) { clone.msaaSampleCount = cfg.msaa.Value; if (cfg.msaa.Value > 1) ctx.Cam.allowMSAA = true; }
             if (cfg.renderScale.HasValue) clone.renderScale = (float)cfg.renderScale.Value;
             if (cfg.hdr.HasValue) clone.supportsHDR = cfg.hdr.Value;
@@ -270,6 +271,7 @@ namespace NightRacer.GraphicsLab
             if (a != null)
             {
                 s.shadowResolution = a.mainLightShadowmapResolution; s.shadowDistance = a.shadowDistance; s.shadowCascades = a.shadowCascadeCount;
+                s.shadowCascade2Split = a.cascade2Split;   // RG-111
                 s.msaa = ctx.Cam.allowMSAA ? a.msaaSampleCount : 1;
                 s.renderScale = a.renderScale;
                 s.softShadowsSupported = a.supportsSoftShadows;   // RG-083

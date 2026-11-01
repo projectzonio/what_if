@@ -27,6 +27,7 @@ namespace NightRacer.GraphicsLab
             { "shadow resolution 4096", Head + ",\"shadowResolution\":4096}" },
             { "shadow distance 1000", Head + ",\"shadowDistance\":1000}" },
             { "cascades 3", Head + ",\"shadowCascades\":3}" },
+            { "cascade 2 split 0.95", Head + ",\"shadowCascades\":2,\"shadowCascade2Split\":0.95}" },   // RG-111
             { "render scale 3", Head + ",\"renderScale\":3}" },
             { "aniso 3", Head + ",\"anisoTrack\":3}" },
             { "texture profile ultra", Head + ",\"textureCar\":\"ultra\"}" },
