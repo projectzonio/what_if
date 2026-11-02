@@ -79,7 +79,8 @@ namespace NightRacer.WorldGen
             t = u = 0;
             V2 r = b - a, s = d - c;
             double den = V2.Cross(r, s);
-            if (Math.Abs(den) < 1e-12) return false;
+            // parallel or (numerically) collinear: a head-on join of two roads at a shared node must not read as a crossing (RG-116)
+            if (Math.Abs(den) < 1e-12 || Math.Abs(den) < 1e-9 * r.Len * s.Len) return false;
             V2 ac = c - a;
             t = V2.Cross(ac, s) / den;
             u = V2.Cross(ac, r) / den;

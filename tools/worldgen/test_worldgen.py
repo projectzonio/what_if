@@ -19,6 +19,7 @@ import dataset_stats  # noqa: E402
 import dem  # noqa: E402
 import graph  # noqa: E402
 import osm_extract  # noqa: E402
+import street_stats  # noqa: E402
 import validate_dataset  # noqa: E402
 
 WIN = graph.Window("test", 50.0, 14.0, 60.0)
@@ -401,6 +402,34 @@ class TestStats(unittest.TestCase):
         st = dataset_stats.compute(nodes, [dict(e, lanes=None, width_m=None, maxspeed=None) for e in edges], [], [], [], {})
         sp = st["classes"]["local"]["junction_spacing_m"]
         self.assertEqual((sp["n"], sp["p50"]), (1, 300.0))
+
+
+class TestStreetStats(unittest.TestCase):
+    """RG-116: orientation order phi (Boeing 2019) and the T share / spacing on a tiny crafted grid and a star."""
+
+    @staticmethod
+    def seg(i, a, b, p, q):
+        return {"id": i, "a": a, "b": b, "class": "local", "length_m": math.hypot(q[0] - p[0], q[1] - p[1]),
+                "centreline": [p[0], 0.0, p[1], q[0], 0.0, q[1]]}
+
+    def test_phi_grid_is_one_and_uniform_is_near_zero(self):
+        grid = [self.seg(i, 0, 1, (0, 0), (100 * math.cos(math.radians(a)), 100 * math.sin(math.radians(a)))) for i, a in enumerate((0, 90, 180, 270))]
+        self.assertAlmostEqual(street_stats.orientation_phi(grid), 1.0, places=6)
+        # 36 bins of 10 deg: one street per 10 deg bin centre (counted both ways) = uniform -> phi well below 0.1
+        uni = [self.seg(i, 0, 1, (0, 0), (100 * math.cos(math.radians(5 + 10 * i)), 100 * math.sin(math.radians(5 + 10 * i)))) for i in range(36)]
+        self.assertLess(street_stats.orientation_phi(uni), 0.1)
+        self.assertIsNone(street_stats.orientation_phi([]))
+
+    def test_t_share_spacing_and_dead_ends(self):
+        # H shape: nodes 0..5; 0-1 and 2-3 vertical bars, 4 / 5 on the crossbar: T junctions at 4 and 5, four dead ends
+        pos = {0: (0, 0), 1: (0, 200), 4: (0, 100), 5: (100, 100), 2: (100, 0), 3: (100, 200)}
+        nodes = [{"id": i, "degree": d} for i, d in enumerate((1, 1, 1, 1, 3, 3))]
+        mk = lambda i, a, b: self.seg(i, a, b, pos[a], pos[b])
+        edges = [mk(0, 0, 4), mk(1, 4, 1), mk(2, 2, 5), mk(3, 5, 3), mk(4, 4, 5)]
+        res = street_stats.compute(nodes, edges)["all"]
+        self.assertEqual((res["junction_nodes"], res["t_share"], res["spacing_p50"]), (2, 1.0, 100.0))
+        self.assertAlmostEqual(res["dead_end_share"], 4 / 6, places=3)
+        self.assertEqual(res["phi"], round(street_stats.orientation_phi(edges), 4))
 
 
 if __name__ == "__main__":

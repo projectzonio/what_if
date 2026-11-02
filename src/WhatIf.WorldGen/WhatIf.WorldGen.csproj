@@ -13,4 +13,7 @@
     <Version>1.0.0</Version>
     <InformationalVersion>1.0.0</InformationalVersion>
   </PropertyGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="NightRacer.WorldGen.Tests" />
+  </ItemGroup>
 </Project>

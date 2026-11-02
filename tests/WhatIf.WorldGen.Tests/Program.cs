@@ -205,5 +205,51 @@ GNode N(RoadGraph g, double x, double z, string kind = NodeKind.Joint) => g.AddN
     Check("export parses back as JSON", json is JObj);
 }
 
+// ---- street growth (RG-116): the local constraints, one case each, on a hand-made street set ----
+{
+    var gspec = WorldSpec.FromJson("{\"seed\":1,\"size_km\":10,\"city\":{\"x\":0,\"z\":0,\"radius_m\":1000},\"villages\":0,\"motorway\":{\"entry_x\":-5000,\"entry_z\":-2200,\"exit_x\":5000,\"exit_z\":1600}}");
+    var gen = Generator.ForTest(gspec, WorldRules.Synthetic());
+    var city = gen.TestSettlement(new V2(0, 0), 1000);
+    var small = gen.TestSettlement(new V2(0, 0), 150);
+    int[] main = gen.TestStreet(city, new V2(-200, 0), new V2(200, 0));        // E-W street, free ends
+    int[] stubY = gen.TestStreet(city, new V2(0, -300), new V2(0, -200));      // street ending at (0,-200)
+    int[] stubY2 = gen.TestStreet(city, new V2(200, -300), new V2(200, -200)); // street ending at (200,-200)
+
+    // crossing -> T: a proposal that would run through the E-W street is cut at the crossing and stops there
+    var cross = gen.ProbeSegment(city, stubY[1], new V2(0, 100));
+    Check("growth: crossing a street cuts the segment at the crossing", cross.Reject == null && cross.Kind == Generator.EndKind.Cross && V2.Dist(cross.Pt, new V2(0, 0)) < 0.5, cross.Reject + " " + cross.Kind);
+    int roadsBefore = gen.TestRoadCount;
+    int endN = gen.ApplySegment(city, stubY[1], cross, "city-street");
+    Check("growth: the crossed street gets a T node (one cut more) and the new street ends there", gen.TestRoadCount == roadsBefore + 1 && V2.Dist(gen.TestGraph.Nodes[endN].P, new V2(0, 0)) < 0.5
+        && cross.Target.Cuts.Count == 3 && cross.Target.Cuts.Any(c => c.Node == endN), "roads " + gen.TestRoadCount + ", cuts " + cross.Target.Cuts.Count);
+
+    // snap: an end within 25 m of an existing node lands exactly on that node
+    var snap = gen.ProbeSegment(city, stubY2[1], new V2(205, 10));
+    Check("growth: an end within 25 m of a node snaps to it", snap.Reject == null && snap.Kind == Generator.EndKind.Snap && snap.Node == main[1] && V2.Dist(snap.Pt, new V2(200, 0)) < 1e-9, snap.Reject + " " + snap.Kind);
+
+    // reject below 70 degrees: at the start node (50 degrees off its only leg) and at a crossing (45 degrees)
+    var sharp = gen.ProbeSegment(city, stubY[0], new V2(0, -300) + new V2(Math.Sin(50 * Math.PI / 180), Math.Cos(50 * Math.PI / 180)) * 100);
+    Check("growth: a leg angle below 70 degrees at the start node is rejected", sharp.Reject != null && sharp.Reject.Contains("leg angle"), sharp.Reject + " " + sharp.Kind);
+    var diag = gen.ProbeSegment(city, gen.TestStreet(city, new V2(-250, -250), new V2(-350, -250))[0], new V2(103.6, 103.6));
+    Check("growth: crossing a street at 45 degrees is rejected", diag.Reject != null && diag.Reject.Contains("angle"), diag.Reject + " " + diag.Kind);
+
+    // radius: a free end beyond the settlement radius is rejected
+    var out1 = gen.ProbeSegment(small, main[1], new V2(300, 0));
+    Check("growth: an end outside the settlement radius is rejected", out1.Reject != null && out1.Reject.Contains("radius"), out1.Reject + " " + out1.Kind);
+    var in1 = gen.ProbeSegment(city, main[1], new V2(300, 0));
+    Check("growth: the same segment inside the radius is a free end", in1.Reject == null && in1.Kind == Generator.EndKind.Free);
+
+    // whole routine: same seed -> same streets, mostly T junctions, no grid left
+    var sp = WorldSpec.FromJson("{\"seed\":11,\"size_km\":10,\"city\":{\"x\":0,\"z\":0,\"radius_m\":1400},\"villages\":2,\"motorway\":{\"entry_x\":-5000,\"entry_z\":-2200,\"exit_x\":5000,\"exit_z\":1600}}");
+    var ga = Generator.Run(sp, WorldRules.Synthetic()); var gb = Generator.Run(WorldSpec.FromJson(sp.Raw), WorldRules.Synthetic());
+    Func<GenResult, string> sig = r => string.Join(";", r.Graph.Edges.Where(e => e.Class == RoadClass.Local).Select(e => e.A + ">" + e.B + ":" + e.LengthM.ToString("0.000", System.Globalization.CultureInfo.InvariantCulture)));
+    Check("growth: same seed gives identical streets", sig(ga) == sig(gb) && sig(ga).Length > 1000);
+    var inc = ga.Graph.Incident(); var deg = ga.Graph.Degrees();
+    var jn = ga.Graph.Nodes.Where(n => deg[n.Id] >= 3 && inc[n.Id].Any(ei => ga.Graph.Edges[ei].Class == RoadClass.Local)).ToList();
+    double tShare = jn.Count == 0 ? 0 : jn.Count(n => deg[n.Id] == 3) / (double)jn.Count;
+    Check("growth: at least 70 % of local junctions are T", tShare >= 0.7, tShare.ToString("0.00"));
+    Check("growth: the streets pass every validator", Validators.All(ga.Graph, WorldRules.Synthetic()).Count == 0 && ga.Unconnected == 0);
+}
+
 Console.WriteLine(failures == 0 ? "ALL PASSED" : failures + " FAILED");
 return failures == 0 ? 0 : 1;

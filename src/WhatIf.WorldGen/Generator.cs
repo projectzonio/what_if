@@ -19,9 +19,9 @@ namespace NightRacer.WorldGen
     /// One RNG stream per stage (and per routing attempt), so a change in one stage never reshuffles the others.</summary>
     public sealed class Generator
     {
-        sealed class Cut { public double S; public int Node; }
+        internal sealed class Cut { public double S; public int Node; }
 
-        sealed class Road
+        internal sealed class Road
         {
             public int Id;
             public string Class, Tag;
@@ -32,12 +32,13 @@ namespace NightRacer.WorldGen
             public double ZoneA = 1, ZoneB = 0; // protected station range (crossing roads rejected), empty when ZoneA > ZoneB
         }
 
-        sealed class Settlement
+        internal sealed class Settlement
         {
             public string Name;
             public V2 C;
             public double Radius;
             public bool IsCity;
+            public double P1, P2, A1, A2;   // seeded radius noise (street growth)
             public List<Road> Streets = new List<Road>();
         }
 
@@ -108,15 +109,21 @@ namespace NightRacer.WorldGen
             if (inner != null) r.Cuts.AddRange(inner);
             r.Cuts.Add(new Cut { S = c.Length, Node = endNode });
             _roads.Add(r);
+            foreach (var cut in r.Cuts) CountCut(cut.Node);
             for (int i = 0; i < c.P.Length - 1; i++) _idx.Add(c.P[i], c.P[i + 1], (r.Id << Shift) | i);
             return r;
         }
+
+        readonly Dictionary<int, int> _cutCount = new Dictionary<int, int>();   // cuts per node over all roads (degree before assembly)
+
+        void CountCut(int node) { int d; _cutCount.TryGetValue(node, out d); _cutCount[node] = d + 1; }
 
         int NodeOn(Road r, double s)
         {
             foreach (var c in r.Cuts) if (Math.Abs(c.S - s) < 1.0) return c.Node;
             var n = _g.AddNode(r.C.At(s), 0, NodeKind.Joint);
             r.Cuts.Add(new Cut { S = s, Node = n.Id });
+            CountCut(n.Id);
             return n.Id;
         }
 
@@ -293,100 +300,311 @@ namespace NightRacer.WorldGen
 
         int NewNode(V2 p) { return _g.AddNode(p, 0, NodeKind.Joint).Id; }
 
-        void BuildStreets(Settlement s)
+        // Street growth (RG-116, W3.1): one seeded segment-growth routine for the city and the villages (Parish & Mueller 2001, simplified).
+        // Every accepted segment is a straight local Road between two nodes; crossings, snaps and T joins go through NodeOn/AddRoad like every other road.
+        // ProbeSegment applies the local constraints without changing anything; ApplySegment commits the result. Tests drive both directly.
+        const double GrowLenMin = 60, GrowLenMax = 140, GrowDriftDeg = 8, BranchDevDeg = 15;
+        const double SnapNodeM = 25, SnapStreetM = 20, MinSegM = 40, RadiusNoise = 0.15;
+        const double PContinue = 0.95, PBranch = 0.8, PBranchBoth = 0.22;
+        // grid-equivalent street density of the old generator: two line families 112.5 m apart -> 2 / 112.5 m of street per m2 of disk
+        const double GridEquivSpacingM = 112.5;
+
+        sealed class Prop
         {
-            var rng = Stage("streets/" + s.Name);
-            string cls = RoadClass.Local;
-            if (s.IsCity)
+            public int Gen, Id, From;
+            public double Heading, Dist;
+        }
+
+        sealed class PropOrder : IComparer<Prop>
+        {
+            public int Compare(Prop a, Prop b)
             {
-                double theta = rng.Range(0, Math.PI / 2);
-                V2 dA = V2.FromHeading(theta), dB = dA.Left;
-                double a = rng.Range(100, 125), R = s.Radius;
-                var tA = Offsets(rng, a, R); var tB = Offsets(rng, a, R);
-                var nodeAt = new Dictionary<long, int>();
-                // family A lines run along dA at offset tA[i] along dB; family B lines run along dB at offset tB[j] along dA
-                var linesA = new List<Road>(); var linesB = new List<Road>();
-                var crossA = new List<List<KeyValuePair<double, int>>>(); // per A line: (u, j)
-                var crossB = new List<List<KeyValuePair<double, int>>>();
-                for (int i = 0; i < tA.Count; i++) crossA.Add(new List<KeyValuePair<double, int>>());
-                for (int j = 0; j < tB.Count; j++) crossB.Add(new List<KeyValuePair<double, int>>());
-                for (int i = 0; i < tA.Count; i++)
-                    for (int j = 0; j < tB.Count; j++)
-                        if (tA[i] * tA[i] + tB[j] * tB[j] < R * R)
-                        {
-                            crossA[i].Add(new KeyValuePair<double, int>(tB[j], j));
-                            crossB[j].Add(new KeyValuePair<double, int>(tA[i], i));
-                        }
-                var nodeOf = new Dictionary<int, int>(); // i*10000+j -> node
-                Func<int, int, int> NodeFor = (i, j) =>
+                int c = a.Gen.CompareTo(b.Gen);
+                if (c != 0) return c;
+                c = a.Dist.CompareTo(b.Dist);
+                return c != 0 ? c : a.Id.CompareTo(b.Id);
+            }
+        }
+
+        /// <summary>How a proposed segment ends after the local constraints.</summary>
+        internal enum EndKind { Free, Cross, Extend, Snap }
+
+        /// <summary>Result of ProbeSegment: Reject is null when the segment is accepted.</summary>
+        internal sealed class Probe
+        {
+            public EndKind Kind = EndKind.Free;
+            public V2 Pt;
+            public Road Target; public double Station;   // Cross / Extend: the street that gets a T and where
+            public int Node = -1;                        // Snap: the node the segment ends on
+            public string Reject;
+        }
+
+        readonly Dictionary<int, List<V2>> _legs = new Dictionary<int, List<V2>>();   // outgoing leg directions per node (growth stage only)
+        readonly HashSet<long> _joined = new HashSet<long>();                          // node pairs already joined by a growth segment
+
+        static long PairKey(int a, int b) { return ((long)Math.Min(a, b) << 32) | (uint)Math.Max(a, b); }
+
+        void AddLeg(int node, V2 dir)
+        {
+            List<V2> l;
+            if (!_legs.TryGetValue(node, out l)) { l = new List<V2>(); _legs[node] = l; }
+            l.Add(dir.Unit);
+        }
+
+        /// <summary>True when direction d makes at least LegAngleMinDeg with every leg already at the node.</summary>
+        bool LegsOk(int node, V2 d)
+        {
+            List<V2> l;
+            if (!_legs.TryGetValue(node, out l)) return true;
+            double min = Math.Cos(_rules.LegAngleMinDeg * Math.PI / 180.0);
+            foreach (var v in l) if (V2.Dot(v, d.Unit) > min) return false;
+            return true;
+        }
+
+        /// <summary>Settlement radius with seeded +-15 % low-frequency noise (two sines of the bearing).</summary>
+        static double NoisyRadius(Settlement s, V2 p)
+        {
+            double th = (p - s.C).Heading;
+            return s.Radius * (1.0 + RadiusNoise * (s.A1 * Math.Sin(2 * th + s.P1) + s.A2 * Math.Sin(3 * th + s.P2)));
+        }
+
+        int NearestNode(V2 p, double within, int except)
+        {
+            // nodes are found through the segment index: every node is an end or a cut of some street or road
+            var hits = new List<int>();
+            V2 pad = new V2(within, within);
+            _idx.Query(p - pad, p + pad, hits);
+            int best = -1; double bd = within;
+            foreach (int h in hits)
+            {
+                var r = _roads[_idx.Owner[h] >> Shift];
+                foreach (var cut in r.Cuts)
                 {
-                    int key = i * 10000 + j; int nid;
-                    if (!nodeOf.TryGetValue(key, out nid)) { nid = NewNode(s.C + dB * tA[i] + dA * tB[j]); nodeOf[key] = nid; }
-                    return nid;
-                };
-                var made = new List<Road>();
-                for (int fam = 0; fam < 2; fam++)
+                    if (cut.Node == except) continue;
+                    double d = V2.Dist(_g.Nodes[cut.Node].P, p);
+                    if (d < bd || (d == bd && best >= 0 && cut.Node < best)) { bd = d; best = cut.Node; }
+                }
+            }
+            return best;
+        }
+
+        bool CrossesAnything(V2 a, V2 pt)
+        {
+            var hits = new List<int>();
+            _idx.Query(a, pt, hits);
+            foreach (int h in hits)
+            {
+                double t, u;
+                if (Geo.SegCross(a, pt, _idx.A[h], _idx.B[h], out t, out u, true) && V2.Dist(pt, a + (pt - a) * t) > 0.5 && V2.Dist(a, a + (pt - a) * t) > 0.5) return true;
+            }
+            return false;
+        }
+
+        /// <summary>Local constraints for a proposed segment from node 'from' toward b, checked in this order: (a) crossing an existing street -> cut there and stop,
+        /// (b) end within 25 m of a node -> snap, (c) end within 20 m of a street -> extend onto it as a T, (d) reject: too short, outside the noisy radius,
+        /// a leg angle below the validator minimum, a repeated pair of nodes, a snap or T that would cross something, a cut too close to another node.</summary>
+        internal Probe ProbeSegment(Settlement s, int from, V2 b)
+        {
+            string cls = RoadClass.Local;
+            var pb = new Probe { Pt = b };
+            V2 a = _g.Nodes[from].P;
+            var hits = new List<int>();
+
+            double bestT = double.MaxValue;
+            _idx.Query(a, b, hits);
+            foreach (int h in hits)
+            {
+                double t, u;
+                if (!Geo.SegCross(a, b, _idx.A[h], _idx.B[h], out t, out u, true)) continue;   // half-open: a hit exactly on a street vertex counts once
+                if (V2.Dist(a, a + (b - a) * t) < 0.5) continue;                                // touching at the own start node is no crossing
+                if (t < bestT)
                 {
-                    var cross = fam == 0 ? crossA : crossB; var off = fam == 0 ? tA : tB;
-                    V2 along = fam == 0 ? dA : dB, perp = fam == 0 ? dB : dA;
-                    for (int k = 0; k < off.Count; k++)
+                    int own = _idx.Owner[h]; var r = _roads[own >> Shift]; int li = own & ((1 << Shift) - 1);
+                    bestT = t; pb.Target = r; pb.Station = r.C.S[li] + u * (r.C.S[li + 1] - r.C.S[li]); pb.Pt = a + (b - a) * t; pb.Kind = EndKind.Cross;
+                }
+            }
+            if (pb.Kind == EndKind.Cross && pb.Target.Class != cls) { pb.Reject = "crosses a " + pb.Target.Class + " road"; return pb; }
+            {
+                // a node the path passes within the snap distance of ends the segment there, if it comes before the crossing (no street may graze a node it does not join)
+                V2 ab = pb.Pt - a; double l2 = V2.Dot(ab, ab);
+                var near = new List<int>();
+                V2 pad = new V2(SnapNodeM, SnapNodeM);
+                V2 lo = new V2(Math.Min(a.X, pb.Pt.X), Math.Min(a.Z, pb.Pt.Z)) - pad, hi = new V2(Math.Max(a.X, pb.Pt.X), Math.Max(a.Z, pb.Pt.Z)) + pad;
+                _idx.Query(lo, hi, near);
+                int bestN = -1; double bestAlong = double.MaxValue;
+                foreach (int h in near)
+                {
+                    foreach (var cut in _roads[_idx.Owner[h] >> Shift].Cuts)
                     {
-                        var list = cross[k];
-                        if (list.Count < 2) continue;
-                        list.Sort((p, q) => p.Key.CompareTo(q.Key));
-                        double u0 = list[0].Key - rng.Range(40, 75), u1 = list[list.Count - 1].Key + rng.Range(40, 75);
-                        V2 pa = s.C + perp * off[k] + along * u0, pb = s.C + perp * off[k] + along * u1;
-                        var inner = new List<Cut>();
-                        foreach (var kv in list)
-                        {
-                            int nid = fam == 0 ? NodeFor(k, kv.Value) : NodeFor(kv.Value, k);
-                            inner.Add(new Cut { S = kv.Key - u0, Node = nid });
-                        }
-                        var road = AddRoad(cls, "city-street", Line(pa, pb), -1, -1, inner);
-                        s.Streets.Add(road);
+                        if (cut.Node == from) continue;
+                        V2 np = _g.Nodes[cut.Node].P;
+                        double along = V2.Dot(np - a, ab) / l2;
+                        if (along <= 0 || along >= 1) continue;
+                        if (V2.Dist(np, a + ab * along) >= SnapNodeM) continue;
+                        if (along < bestAlong || (along == bestAlong && cut.Node < bestN)) { bestAlong = along; bestN = cut.Node; }
+                    }
+                }
+                if (bestN >= 0) { pb.Kind = EndKind.Snap; pb.Node = bestN; pb.Pt = _g.Nodes[bestN].P; pb.Target = null; }
+            }
+            if (pb.Kind == EndKind.Free)
+            {
+                int n = NearestNode(b, SnapNodeM, from);
+                if (n >= 0) { pb.Kind = EndKind.Snap; pb.Node = n; pb.Pt = _g.Nodes[n].P; }
+                else
+                {
+                    var hits2 = new List<int>();
+                    V2 pad = new V2(SnapStreetM, SnapStreetM);
+                    _idx.Query(b - pad, b + pad, hits2);
+                    double bd = SnapStreetM;
+                    foreach (int h in hits2)
+                    {
+                        V2 sa = _idx.A[h], sb = _idx.B[h], ab = sb - sa;
+                        double tt = Math.Max(0, Math.Min(1, V2.Dot(b - sa, ab) / V2.Dot(ab, ab)));
+                        V2 q = sa + ab * tt; double d = V2.Dist(q, b);
+                        if (d >= bd) continue;
+                        int own = _idx.Owner[h]; var r = _roads[own >> Shift]; int li = own & ((1 << Shift) - 1);
+                        if (r.Class != cls) continue;
+                        bd = d; pb.Target = r; pb.Station = r.C.S[li] + tt * (r.C.S[li + 1] - r.C.S[li]); pb.Pt = q; pb.Kind = EndKind.Extend;
                     }
                 }
             }
-            else
+            if (pb.Kind == EndKind.Cross || pb.Kind == EndKind.Extend)
             {
-                double th = rng.Range(0, Math.PI);
-                V2 d = V2.FromHeading(th), nrm = d.Left;
-                double lm = rng.Range(320, 520);
-                V2 ma = s.C - d * (lm / 2), mb = s.C + d * (lm / 2);
-                int k = 1 + rng.Int(3);
-                var stations = new List<double>();
-                double slot = (lm * 0.6) / k;
-                for (int i = 0; i < k; i++) stations.Add(lm * 0.2 + slot * (i + 0.5) + rng.Range(-slot * 0.2, slot * 0.2));
-                var mainInner = new List<Cut>();
-                var crossings = new List<KeyValuePair<int, Road>>();
-                var side = new List<Tuple<double, int, double, bool>>();
-                foreach (double st in stations)
-                {
-                    int nid = NewNode(ma + d * st);
-                    mainInner.Add(new Cut { S = st, Node = nid });
-                    double h = rng.Range(90, 150);
-                    bool full = rng.Chance(0.5);
-                    int sg = rng.Chance(0.5) ? 1 : -1;
-                    V2 c0 = ma + d * st;
-                    Centreline cl = full ? Line(c0 - nrm * h, c0 + nrm * h) : Line(c0, c0 + nrm * (h * sg));
-                    var inner = new List<Cut>();
-                    if (full) inner.Add(new Cut { S = h, Node = nid });
-                    var cross = AddRoad(cls, "village-street", cl, full ? -1 : nid, -1, inner);
-                    s.Streets.Add(cross);
-                }
-                var main = AddRoad(cls, "village-street", Line(ma, mb), -1, -1, mainInner);
-                s.Streets.Add(main);
+                // a crossing or T that lands within the snap distance of a node becomes a snap onto that node
+                int n = NearestNode(pb.Pt, SnapNodeM, from);
+                if (n >= 0) { pb.Kind = EndKind.Snap; pb.Node = n; pb.Pt = _g.Nodes[n].P; pb.Target = null; }
             }
-            Log("streets " + s.Name + ": " + s.Streets.Count + " roads");
+
+            double seg = V2.Dist(a, pb.Pt);
+            if (seg < Math.Max(MinSegM, Floor(cls))) { pb.Reject = "too short"; return pb; }
+            if (V2.Dist(pb.Pt, s.C) > NoisyRadius(s, pb.Pt)) { pb.Reject = "outside the settlement radius"; return pb; }
+            V2 dn = (pb.Pt - a).Unit;
+            if (!LegsOk(from, dn)) { pb.Reject = "leg angle below minimum at the start node"; return pb; }
+            if (pb.Kind == EndKind.Snap)
+            {
+                if (_joined.Contains(PairKey(from, pb.Node))) { pb.Reject = "nodes already joined"; return pb; }
+                if (!LegsOk(pb.Node, dn * -1.0)) { pb.Reject = "leg angle below minimum at the snapped node"; return pb; }
+                if (CrossesAnything(a, pb.Pt)) { pb.Reject = "snapped segment crosses a street"; return pb; }
+            }
+            else if (pb.Kind == EndKind.Extend)
+            {
+                if (CrossesAnything(a, pb.Pt)) { pb.Reject = "extended segment crosses a street"; return pb; }
+            }
+            if (pb.Kind == EndKind.Cross || pb.Kind == EndKind.Extend)
+            {
+                if (pb.Target.NoCross || !CutClear(pb.Target, pb.Station, Floor(cls))) { pb.Reject = "T too close to another node of the street"; return pb; }
+                if (Math.Abs(V2.Dot(pb.Target.C.Tangent(pb.Station), dn)) > Math.Cos(_rules.LegAngleMinDeg * Math.PI / 180.0)) { pb.Reject = "crossing angle below minimum"; return pb; }
+            }
+            return pb;
         }
 
-        static List<double> Offsets(Rng rng, double a, double r)
+        /// <summary>Creates the end node (or reuses one), the street Road and the legs for an accepted probe. Returns the new end node.</summary>
+        internal int ApplySegment(Settlement s, int from, Probe pb, string tag)
         {
-            var l = new List<double>();
-            double t = -r + rng.Range(0, a);
-            while (t < r) { l.Add(t); t += a * rng.Range(0.85, 1.2); }
-            return l;
+            int endNode;
+            if (pb.Kind == EndKind.Snap) endNode = pb.Node;
+            else if (pb.Kind == EndKind.Cross || pb.Kind == EndKind.Extend)
+            {
+                endNode = NodeOn(pb.Target, pb.Station);
+                AddLeg(endNode, pb.Target.C.Tangent(pb.Station)); AddLeg(endNode, pb.Target.C.Tangent(pb.Station) * -1.0);
+            }
+            else endNode = NewNode(pb.Pt);
+            V2 a = _g.Nodes[from].P;
+            var road = AddRoad(RoadClass.Local, tag, Line(a, _g.Nodes[endNode].P), from, endNode, null);
+            s.Streets.Add(road);
+            _joined.Add(PairKey(from, endNode));
+            V2 dn = (_g.Nodes[endNode].P - a).Unit;
+            AddLeg(from, dn); AddLeg(endNode, dn * -1.0);
+            return endNode;
         }
+
+        void BuildStreets(Settlement s)
+        {
+            var rng = Stage("streets/" + s.Name);
+            string tag = s.IsCity ? "city-street" : "village-street";
+            s.P1 = rng.Range(0, 2 * Math.PI); s.P2 = rng.Range(0, 2 * Math.PI); s.A1 = rng.Range(0.4, 0.7); s.A2 = 1.0 - s.A1;
+            double budget = s.IsCity ? 2.0 * Math.PI * s.Radius * s.Radius / GridEquivSpacingM : rng.Range(550, 900);
+            double total = 0;
+            var queue = new SortedSet<Prop>(new PropOrder());
+            int nextId = 0, accepted = 0, rejected = 0, snaps = 0, crosses = 0, exts = 0;
+
+            int centre = NewNode(s.C);
+            var headings = new List<double>();
+            if (s.IsCity)
+            {
+                // 3-5 arterial seeds, at least LegAngleMinDeg apart (the validator needs 70 degrees at the junction they meet in)
+                int k = 3 + rng.Int(3);
+                double th = rng.Range(0, 2 * Math.PI), step = 2 * Math.PI / k;
+                double jit = Math.Max(0, (step - (_rules.LegAngleMinDeg + 1) * Math.PI / 180.0) / 2) * 0.9;
+                for (int i = 0; i < k; i++) headings.Add(th + i * step + rng.Range(-jit, jit));
+            }
+            else
+            {
+                // main street through the centre toward the nearest other settlement (the road that will reach the village)
+                double best = double.MaxValue; V2 to = _set[0].C;
+                foreach (var o in _set) if (o != s && V2.Dist(o.C, s.C) < best) { best = V2.Dist(o.C, s.C); to = o.C; }
+                double h = (to - s.C).Heading + rng.Range(-0.3, 0.3);
+                headings.Add(h); headings.Add(h + Math.PI);
+            }
+            foreach (double h in headings)
+                queue.Add(new Prop { Gen = 0, Id = nextId++, From = centre, Heading = h, Dist = 0 });
+
+            while (queue.Count > 0 && total < budget)
+            {
+                var pr = queue.Min; queue.Remove(pr);
+                V2 a = _g.Nodes[pr.From].P;
+                double len = rng.Range(GrowLenMin, GrowLenMax);
+                var pb = ProbeSegment(s, pr.From, a + V2.FromHeading(pr.Heading) * len);
+                if (pb.Reject != null) { rejected++; continue; }
+                int endNode = ApplySegment(s, pr.From, pb, tag);
+                total += s.Streets[s.Streets.Count - 1].C.Length; accepted++;
+                if (pb.Kind == EndKind.Snap) snaps++; else if (pb.Kind == EndKind.Cross) crosses++; else if (pb.Kind == EndKind.Extend) exts++;
+                if (pb.Kind != EndKind.Free) continue;   // a street that ends on another street stops growing
+
+                // propose from the new end: continue (drift +-8 deg) and side branches (90 +- 15 deg)
+                double hd = (pb.Pt - a).Heading;
+                double dist = V2.Dist(pb.Pt, s.C);
+                if (rng.Chance(PContinue))
+                    queue.Add(new Prop { Gen = pr.Gen + 1, Id = nextId++, From = endNode, Heading = hd + rng.Range(-GrowDriftDeg, GrowDriftDeg) * Math.PI / 180.0, Dist = dist });
+                if (rng.Chance(PBranch))
+                {
+                    int sg = rng.Chance(0.5) ? 1 : -1;
+                    int nb = rng.Chance(PBranchBoth / PBranch) ? 2 : 1;
+                    for (int i = 0; i < nb; i++)
+                    {
+                        int side = i == 0 ? sg : -sg;
+                        queue.Add(new Prop { Gen = pr.Gen + 2, Id = nextId++, From = endNode, Heading = hd + side * (Math.PI / 2 + rng.Range(-BranchDevDeg, BranchDevDeg) * Math.PI / 180.0), Dist = dist });
+                    }
+                }
+            }
+            Log("streets " + s.Name + ": " + s.Streets.Count + " segments, " + (total / 1000).ToString("0.0", CultureInfo.InvariantCulture) + " km of "
+                + (budget / 1000).ToString("0.0", CultureInfo.InvariantCulture) + " km budget (grid-equivalent), " + rejected + " rejected, "
+                + snaps + " snaps, " + crosses + " crossings, " + exts + " T extensions");
+        }
+
+        // ---- test hooks (internal, visible to NightRacer.WorldGen.Tests only) ----
+
+        internal static Generator ForTest(WorldSpec spec, WorldRules rules) { return new Generator(spec, rules); }
+
+        internal Settlement TestSettlement(V2 c, double radius)
+        {
+            var s = new Settlement { Name = "test", C = c, Radius = radius, IsCity = true, A1 = 0, A2 = 0 };
+            _set.Add(s);
+            return s;
+        }
+
+        /// <summary>Adds a street between two new nodes at a and b (free ends), registering legs so later probes see them.</summary>
+        internal int[] TestStreet(Settlement s, V2 a, V2 b)
+        {
+            int na = NewNode(a), nb = NewNode(b);
+            var r = AddRoad(RoadClass.Local, "test-street", Line(a, b), na, nb, null);
+            s.Streets.Add(r); _joined.Add(PairKey(na, nb));
+            AddLeg(na, (b - a)); AddLeg(nb, (a - b));
+            return new[] { na, nb };
+        }
+
+        internal RoadGraph TestGraph { get { return _g; } }
+        internal int TestRoadCount { get { return _roads.Count; } }
 
         // ---------------------------------------------------------------- crossings and routing
 
@@ -487,9 +705,8 @@ namespace NightRacer.WorldGen
 
         bool DegreeOne(int node)
         {
-            int d = 0;
-            foreach (var r in _roads) foreach (var c in r.Cuts) if (c.Node == node) d++;
-            return d == 1;
+            int d;
+            return _cutCount.TryGetValue(node, out d) && d == 1;
         }
 
         void Commit(string cls, string tag, Centreline c, Attach a, Attach b, List<Crossing> junctions, List<double> bridges, bool free2 = false)
@@ -499,6 +716,7 @@ namespace NightRacer.WorldGen
             {
                 var n = _g.AddNode(x.P, 0, NodeKind.Junction);
                 x.R.Cuts.Add(new Cut { S = x.SR, Node = n.Id });
+                CountCut(n.Id);
                 inner.Add(new Cut { S = x.SNew, Node = n.Id });
             }
             int sn = a == null ? -1 : (a.IsEnd ? a.Node : NodeOn(a.R, a.S));
