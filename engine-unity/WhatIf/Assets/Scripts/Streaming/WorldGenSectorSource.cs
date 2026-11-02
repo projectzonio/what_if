@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Threading.Tasks;
 using NightRacer.Game;
 using NightRacer.Physics;
 using NightRacer.Streaming;
@@ -17,7 +18,7 @@ namespace NightRacer.StreamingRuntime
     // to the sector of its node. Junction rule: each ribbon incident to a node of degree >= 3 is cut back by R = widest half width + 2 m; the patch is the
     // convex hull of the cut ends' corner points, fanned around the node. Corner heights are the edges' own heights (a flat patch at node height left
     // steps of up to 0.35 m on ramps), the centre is node height + 0.05 m.
-    public sealed class WorldGenMap
+    public sealed partial class WorldGenMap
     {
         public static bool LegacyGeometry;   // RG-117: --worldgen-legacy-geo 1 = RG-115 geometry without fixes A / B (before / after shots, mesh hash comparison)
         public const float CellSize = 256f, ShoulderM = 1.5f, Lift = 0.05f, DeckThickM = 0.6f, ShoulderY = 0.02f;
@@ -52,9 +53,9 @@ namespace NightRacer.StreamingRuntime
         readonly Dictionary<SectorId, List<int>> patches = new Dictionary<SectorId, List<int>>();
         readonly List<int>[] incident;
 
-        public WorldGenMap(WG.WorldSpec spec, WG.RoadGraph graph)
+        public WorldGenMap(WG.WorldSpec spec, WG.RoadGraph graph, WG.TerrainModel terrain = null)
         {
-            Spec = spec; Graph = graph;
+            Spec = spec; Graph = graph; Terrain = terrain;
             degree = graph.Degrees(); incident = graph.Incident();
             var trim = new double[graph.Nodes.Count];
             foreach (WG.GNode n in graph.Nodes)
@@ -225,7 +226,8 @@ namespace NightRacer.StreamingRuntime
             }
             else
             {
-                Vector3 sL0 = Pt(g, k, h + ShoulderM, ShoulderY), sR0 = Pt(g, k, -h - ShoulderM, ShoulderY), sL1 = Pt(g, k + 1, h + ShoulderM, ShoulderY), sR1 = Pt(g, k + 1, -h - ShoulderM, ShoulderY);
+                float sy0 = y0 - Lift + ShoulderY, sy1 = y1 - Lift + ShoulderY;   // RG-119: shoulder = terrain/road height + 2 cm, not absolute
+                Vector3 sL0 = Pt(g, k, h + ShoulderM, sy0), sR0 = Pt(g, k, -h - ShoulderM, sy0), sL1 = Pt(g, k + 1, h + ShoulderM, sy1), sR1 = Pt(g, k + 1, -h - ShoulderM, sy1);
                 float us = ShoulderM / (2f * h);
                 Quad(c, sL0, eL0, eL1, sL1, Vector3.up, new Vector2(-us, v0), new Vector2(0, v0), new Vector2(0, v1), new Vector2(-us, v1));
                 Quad(c, eR0, sR0, sR1, eR1, Vector3.up, new Vector2(1, v0), new Vector2(1 + us, v0), new Vector2(1 + us, v1), new Vector2(1, v1));
@@ -274,7 +276,8 @@ namespace NightRacer.StreamingRuntime
                 float h = (float)g.Half, sh = g.Bridge ? 0f : ShoulderM;
                 var l = new Leg { Angle = Math.Atan2(g.Z[k] - gn.P.Z, g.X[k] - gn.P.X) };
                 l.RoadL = Pt(g, k, sg * h, (float)g.Y[k]); l.RoadR = Pt(g, k, -sg * h, (float)g.Y[k]);
-                l.ShL = sh > 0f ? Pt(g, k, sg * (h + sh), ShoulderY) : l.RoadL; l.ShR = sh > 0f ? Pt(g, k, -sg * (h + sh), ShoulderY) : l.RoadR;
+                float shy = (float)g.Y[k] - Lift + ShoulderY;
+                l.ShL = sh > 0f ? Pt(g, k, sg * (h + sh), shy) : l.RoadL; l.ShR = sh > 0f ? Pt(g, k, -sg * (h + sh), shy) : l.RoadR;
                 legs.Add(l);
             }
             if (legs.Count < 3) return;
@@ -400,6 +403,24 @@ namespace NightRacer.StreamingRuntime
             return target;
         }
 
+        // RG-119: the village feature is the junction nearest to the centre of the village that holds the old route's end (the farthest non-boundary ground node,
+        // a dead end of ~330 m route in RG-117). The spec carries no village centres, so the centre = mean of the ground junctions (degree >= 3) within 400 m of that end node.
+        int VillageCentreNode()
+        {
+            int start = CityNode();
+            int far = PickTarget(Dijkstra(start, true, null), start, "village");
+            if (far < 0) return -1;
+            WG.V2 e = Graph.Nodes[far].P; double sx = 0, sz = 0; int cnt = 0;
+            foreach (WG.GNode gn in Graph.Nodes)
+                if (degree[gn.Id] >= 3 && gn.Layer == 0 && !gn.Boundary && WG.V2.Dist(gn.P, e) < 400.0) { sx += gn.P.X; sz += gn.P.Z; cnt++; }
+            if (cnt == 0) return far;
+            var c = new WG.V2(sx / cnt, sz / cnt);
+            int best = far; double bd = double.MaxValue;
+            foreach (WG.GNode gn in Graph.Nodes)
+                if (degree[gn.Id] >= 3 && gn.Layer == 0 && !gn.Boundary && WG.V2.Dist(gn.P, e) < 400.0 && WG.V2.Dist(gn.P, c) < bd) { bd = WG.V2.Dist(gn.P, c); best = gn.Id; }
+            return best;
+        }
+
         public RouteInfo BuildRoute(string kind)
         {
             int start = CityNode();
@@ -448,7 +469,7 @@ namespace NightRacer.StreamingRuntime
         // One selection per feature, shared by --worldgen-spawn and --stream-run shots, by rule from the graph (never by coordinates):
         //   t-junction / x-junction / interchange: the node of that kind nearest to the city centre; bridge: the first bridge edge; city: the local edge nearest the origin with >= 4 points;
         //   village: the farthest non-boundary ground node by road distance from the city (the end of the old village route).
-        public static readonly string[] FeatureNames = { "bridge", "interchange", "t-junction", "x-junction", "city", "village" };
+        public static readonly string[] FeatureNames = { "bridge", "interchange", "t-junction", "x-junction", "city", "village", "viaduct" };
 
         public sealed class Feature
         {
@@ -476,9 +497,15 @@ namespace NightRacer.StreamingRuntime
                 case "t-junction": f.Node = nearest(gn => degree[gn.Id] == 3 && !gn.Boundary && gn.Kind == WG.NodeKind.Junction); break;
                 case "x-junction": f.Node = nearest(gn => degree[gn.Id] == 4 && gn.Kind == WG.NodeKind.Junction); break;
                 case "interchange": f.Node = nearest(gn => gn.Kind == WG.NodeKind.Interchange); break;
-                case "bridge":
-                    foreach (WG.GEdge e in Graph.Edges) if (e.Span == "bridge" && e.Pts.Length >= 3) { f.Edge = e.Id; f.Mid = e.Pts.Length / 2; break; }
+                case "bridge":   // RG-119: a crossing bridge (Layer 1); a viaduct (Layer 0) is its own feature
+                    foreach (WG.GEdge e in Graph.Edges) if (e.Span == "bridge" && e.Layer == 1 && e.Pts.Length >= 3) { f.Edge = e.Id; f.Mid = e.Pts.Length / 2; break; }
                     break;
+                case "viaduct":   // the longest Layer-0 bridge span
+                {
+                    double best = 0;
+                    foreach (WG.GEdge e in Graph.Edges) if (e.Span == "bridge" && e.Layer == 0 && e.Pts.Length >= 3 && e.LengthM > best) { best = e.LengthM; f.Edge = e.Id; f.Mid = e.Pts.Length / 2; }
+                    break;
+                }
                 case "city":
                 {
                     double sd = double.MaxValue;
@@ -493,8 +520,7 @@ namespace NightRacer.StreamingRuntime
                 }
                 case "village":
                 {
-                    int start = CityNode();
-                    f.Node = PickTarget(Dijkstra(start, true, null), start, "village");
+                    f.Node = VillageCentreNode();
                     break;
                 }
                 default: return null;
@@ -579,13 +605,42 @@ namespace NightRacer.StreamingRuntime
                 WG.V2 p = bridge.Pts[m], t = (bridge.Pts[Math.Min(m + 1, bridge.Pts.Length - 1)] - bridge.Pts[Math.Max(m - 1, 0)]).Unit;
                 float y = (float)bridge.H[m];
                 r.Add(new KeyValuePair<string, Vector3[]>("bridge-on-deck", new[] { new Vector3((float)(p.X - t.X * 30), y + 4f, (float)(p.Z - t.Z * 30)), new Vector3((float)(p.X + t.X * 30), y, (float)(p.Z + t.Z * 30)) }));
-                r.Add(new KeyValuePair<string, Vector3[]>("bridge-from-below", new[] { new Vector3((float)(p.X - t.Z * 22), 1.7f, (float)(p.Z + t.X * 22)), new Vector3((float)p.X, y - 0.6f, (float)p.Z) }));
+                r.Add(new KeyValuePair<string, Vector3[]>("bridge-from-below", new[] { new Vector3((float)(p.X - t.Z * 22), GroundY(p.X - t.Z * 22, p.Z + t.X * 22) + 1.7f, (float)(p.Z + t.X * 22)), new Vector3((float)p.X, y - 0.6f, (float)p.Z) }));
                 r.Add(new KeyValuePair<string, Vector3[]>("bridge-side", new[] { new Vector3((float)(p.X - t.Z * 70 - t.X * 30), y + 12f, (float)(p.Z + t.X * 70 - t.Z * 30)), new Vector3((float)p.X, y, (float)p.Z) }));
                 // RG-117: the span end seen from the road beyond it (open box end before fix A)
                 WG.V2 pe = bridge.Pts[bridge.Pts.Length - 1], te = (bridge.Pts[bridge.Pts.Length - 1] - bridge.Pts[bridge.Pts.Length - 3]).Unit;
                 float ye = (float)bridge.H[bridge.H.Length - 1];
-                r.Add(new KeyValuePair<string, Vector3[]>("bridge-end", new[] { new Vector3((float)(pe.X + te.X * 14 - te.Z * 9), Mathf.Max(ye - 4f, 1.2f), (float)(pe.Z + te.Z * 14 + te.X * 9)), new Vector3((float)pe.X, ye - 0.3f, (float)pe.Z) }));
+                r.Add(new KeyValuePair<string, Vector3[]>("bridge-end", new[] { new Vector3((float)(pe.X + te.X * 14 - te.Z * 9), Mathf.Max(ye - 4f, GroundY(pe.X + te.X * 14 - te.Z * 9, pe.Z + te.Z * 14 + te.X * 9) + 1.2f), (float)(pe.Z + te.Z * 14 + te.X * 9)), new Vector3((float)pe.X, ye - 0.3f, (float)pe.Z) }));
                 notes.Add("shot bridge: edge " + bridge.Id + " " + bridge.Class + ", deck y " + y.ToString("F1", CultureInfo.InvariantCulture) + " at (" + p.X.ToString("F0", CultureInfo.InvariantCulture) + ", " + p.Z.ToString("F0", CultureInfo.InvariantCulture) + ")");
+            }
+            Feature fv = FindFeature("viaduct");
+            if (fv != null)
+            {
+                WG.GEdge via = Graph.Edges[fv.Edge];
+                int m = fv.Mid;
+                WG.V2 p = via.Pts[m], t = (via.Pts[Math.Min(m + 1, via.Pts.Length - 1)] - via.Pts[Math.Max(m - 1, 0)]).Unit;
+                float y = (float)via.H[m];
+                double bx = p.X - t.Z * 160, bz = p.Z + t.X * 160;
+                r.Add(new KeyValuePair<string, Vector3[]>("viaduct-side", new[] { new Vector3((float)bx, Mathf.Max(GroundY(bx, bz) + 3f, y - 15f), (float)bz), new Vector3((float)p.X, y, (float)p.Z) }));
+                notes.Add("shot viaduct: edge " + via.Id + ", " + via.LengthM.ToString("F0", CultureInfo.InvariantCulture) + " m, deck y " + y.ToString("F1", CultureInfo.InvariantCulture) + " at (" + p.X.ToString("F0", CultureInfo.InvariantCulture) + ", " + p.Z.ToString("F0", CultureInfo.InvariantCulture) + ")");
+            }
+            if (TerrainOn && Spec.Terrain.HasMountain)
+            {
+                // RG-119 ridge: from the city edge towards the nearest point of the ridge band, at eye height; the target is the ridge centre line at its own height
+                WG.V2 a = Spec.Terrain.MountainA, b = Spec.Terrain.MountainB, ab = b - a;
+                double tt = Math.Max(0, Math.Min(1, ((Spec.City.X - a.X) * ab.X + (Spec.City.Z - a.Z) * ab.Z) / (ab.X * ab.X + ab.Z * ab.Z)));
+                var q = new WG.V2(a.X + ab.X * tt, a.Z + ab.Z * tt);
+                float qh = GroundY(q.X, q.Z);
+                for (int i = 0; i <= 100; i++)   // the highest point of the centre line within 2 km of the nearest point: the view should show the ridge, not a dip
+                {
+                    var c = new WG.V2(a.X + ab.X * i / 100.0, a.Z + ab.Z * i / 100.0);
+                    float ch = GroundY(c.X, c.Z);
+                    if (WG.V2.Dist(c, q) < 2000.0 && ch > qh) { qh = ch; q = c; }
+                }
+                WG.V2 dir = (q - Spec.City).Unit;
+                double ex = Spec.City.X + dir.X * Spec.CityRadiusM, ez = Spec.City.Z + dir.Z * Spec.CityRadiusM;
+                r.Add(new KeyValuePair<string, Vector3[]>("ridge", new[] { new Vector3((float)ex, GroundY(ex, ez) + 2f, (float)ez), new Vector3((float)q.X, qh, (float)q.Z) }));
+                notes.Add("shot ridge: from (" + ex.ToString("F0", CultureInfo.InvariantCulture) + ", " + ez.ToString("F0", CultureInfo.InvariantCulture) + ") towards the ridge centre (" + q.X.ToString("F0", CultureInfo.InvariantCulture) + ", " + q.Z.ToString("F0", CultureInfo.InvariantCulture) + "), height " + qh.ToString("F0", CultureInfo.InvariantCulture) + " m");
             }
             Feature fc = FindFeature("city");
             if (fc != null)
@@ -632,6 +687,68 @@ namespace NightRacer.StreamingRuntime
         readonly HashSet<Collider> roadColliders = new HashSet<Collider>();
         readonly SortedDictionary<SectorId, ulong> builtHashes = new SortedDictionary<SectorId, ulong>();
         readonly Plane[] planes = new Plane[6];
+        // RG-119: far ring of coarse ground (null on a flat spec or with FarRadiusM = 0); the tile build time of every near sector (worker thread, ms)
+        public static float FarRadiusM = 4000f;
+        public static bool CheckGroundOn;
+        public readonly double[] StageSumMs = new double[8], StageMaxMs = new double[8]; public readonly int[] StageCount = new int[8];   // RG-119: main-thread cost per job stage (0 roads, 1 ground mesh, 2 road mesh, 3 ground collider, 4 road collider)
+        public int CheckSamples, CheckOverGround, CheckOverBridge; public float CheckMaxOver; public string CheckWorst = "";
+        public FarRing Far;
+        public readonly List<double> GroundTileMs = new List<double>();
+        readonly Dictionary<SectorId, Task<WorldGenMap.GroundData>> groundCache = new Dictionary<SectorId, Task<WorldGenMap.GroundData>>();
+        readonly List<SectorId> cacheDrop = new List<SectorId>();
+        public int PrefetchHits, PrefetchMisses;
+        public static float PrefetchRadiusM = 800f;
+
+        Task<WorldGenMap.GroundData> TakeGround(SectorId id)
+        {
+            Task<WorldGenMap.GroundData> t;
+            if (groundCache.TryGetValue(id, out t)) { groundCache.Remove(id); PrefetchHits++; return t; }
+            PrefetchMisses++;
+            var w = World;
+            return Task.Run(() => w.BuildGround(id));
+        }
+
+        // all tiles within radiusM of c at once (start of a run, shots): the thread pool works on them in parallel while the main thread builds the first sectors
+        public void PrefetchAround(Vector3 c, float radiusM)
+        {
+            if (!World.TerrainOn) return;
+            float cs = WorldGenMap.CellSize; SectorInfo sinfo;
+            int ring = Mathf.CeilToInt(radiusM / cs) + 1, cx = Mathf.FloorToInt(c.x / cs), cz = Mathf.FloorToInt(c.z / cs);
+            for (int dz = -ring; dz <= ring; dz++)
+                for (int dx = -ring; dx <= ring; dx++)
+                {
+                    var id = new SectorId(cx + dx, cz + dz);
+                    float ex = (id.X + 0.5f) * cs - c.x, ez = (id.Z + 0.5f) * cs - c.z;
+                    if (ex * ex + ez * ez > radiusM * radiusM || loaded.ContainsKey(id) || groundCache.ContainsKey(id) || !World.Map.TryGet(id, out sinfo)) continue;
+                    var w = World; groundCache[id] = Task.Run(() => w.BuildGround(id));
+                }
+        }
+
+        // tile data of the sectors around the camera is computed ahead on the thread pool (a few per frame, nearest first), so a sector job finds it ready
+        void Prefetch(Vector3 c)
+        {
+            if (!World.TerrainOn || PrefetchRadiusM <= 0f) return;
+            float cs = WorldGenMap.CellSize;
+            int ring = Mathf.CeilToInt(PrefetchRadiusM / cs) + 1, cx = Mathf.FloorToInt(c.x / cs), cz = Mathf.FloorToInt(c.z / cs);
+            int started = 0; SectorInfo sinfo;
+            for (int r = 0; r <= ring && started < 3; r++)
+                for (int dz = -r; dz <= r && started < 3; dz++)
+                    for (int dx = -r; dx <= r && started < 3; dx++)
+                    {
+                        if (Mathf.Max(Mathf.Abs(dx), Mathf.Abs(dz)) != r) continue;
+                        var id = new SectorId(cx + dx, cz + dz);
+                        float ex = (id.X + 0.5f) * cs - c.x, ez = (id.Z + 0.5f) * cs - c.z;
+                        if (ex * ex + ez * ez > PrefetchRadiusM * PrefetchRadiusM || loaded.ContainsKey(id) || groundCache.ContainsKey(id) || !World.Map.TryGet(id, out sinfo)) continue;
+                        var w = World; groundCache[id] = Task.Run(() => w.BuildGround(id)); started++;
+                    }
+            cacheDrop.Clear();
+            foreach (SectorId id in groundCache.Keys)
+            {
+                float ex = (id.X + 0.5f) * cs - c.x, ez = (id.Z + 0.5f) * cs - c.z;
+                if (loaded.ContainsKey(id) || ex * ex + ez * ez > (PrefetchRadiusM + 400f) * (PrefetchRadiusM + 400f)) cacheDrop.Add(id);
+            }
+            foreach (SectorId id in cacheDrop) groundCache.Remove(id);
+        }
         void Kill(UnityEngine.Object o) { if (DestroyImmediately) UnityEngine.Object.DestroyImmediate(o); else UnityEngine.Object.Destroy(o); }
 
         sealed class Loaded
@@ -640,7 +757,7 @@ namespace NightRacer.StreamingRuntime
             public Mesh ground, road;
             public MeshCollider groundCol, roadCol;
             public Bounds bounds;
-            public int roadTris;
+            public int roadTris, groundTris;
         }
 
         public WorldGenSectorSource(WorldGenMap world, Transform parent)
@@ -648,6 +765,7 @@ namespace NightRacer.StreamingRuntime
             World = world; this.parent = parent; Counters = new SourceCounters();
             groundMat = Make(new Color(0.30f, 0.40f, 0.22f));
             roadMat = Make(new Color(0.18f, 0.18f, 0.19f));
+            if (world.TerrainOn && FarRadiusM > 0f) Far = new FarRing(world, parent, groundMat, FarRadiusM, id => loaded.ContainsKey(id));
         }
 
         static Material Make(Color col)
@@ -673,9 +791,23 @@ namespace NightRacer.StreamingRuntime
         {
             readonly WorldGenSectorSource s; readonly SectorId id;
             int stage; WorldGenMap.Content c; Loaded l;
-            public Job(WorldGenSectorSource s, SectorId id) { this.s = s; this.id = id; }
+            Task<WorldGenMap.GroundData> groundTask; WorldGenMap.GroundData gd; Task bakeTask; long waitStart;
+            public Job(WorldGenSectorSource s, SectorId id)
+            {
+                this.s = s; this.id = id;
+                if (s.World.TerrainOn) groundTask = s.TakeGround(id);   // RG-119: tile data off the main thread (usually prefetched by Draw)
+            }
 
             public bool Step()
+            {
+                int st = stage; long t0 = System.Diagnostics.Stopwatch.GetTimestamp();
+                bool done = StepCore();
+                double ms = (System.Diagnostics.Stopwatch.GetTimestamp() - t0) * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
+                if (st < s.StageSumMs.Length) { s.StageSumMs[st] += ms; s.StageCount[st]++; if (ms > s.StageMaxMs[st]) s.StageMaxMs[st] = ms; }
+                return done;
+            }
+
+            bool StepCore()
             {
                 switch (stage++)
                 {
@@ -690,7 +822,21 @@ namespace NightRacer.StreamingRuntime
                     }
                     case 1:   // ground mesh
                     {
-                        l.ground = new Mesh { name = "ground " + id };
+                        if (groundTask != null)
+                        {
+                            if (!groundTask.IsCompleted) { stage--; return false; }   // the pump retries until its budget is spent
+                            if (groundTask.IsFaulted) throw groundTask.Exception;
+                            gd = groundTask.Result;
+                            c.GroundPos = gd.Pos; c.GroundNor = gd.Nor; c.GroundUv = gd.Uv; c.GroundIdx = gd.Idx;
+                            s.GroundTileMs.Add(gd.Ms);
+                            if (CheckGroundOn)   // RG-119 --worldgen-check-ground 1
+                            {
+                                WorldGenMap.GroundCheckResult cr = s.World.CheckGround(id, gd);
+                                s.CheckSamples += cr.Samples; s.CheckOverGround += cr.OverGround; s.CheckOverBridge += cr.OverBridge;
+                                if (cr.MaxOver > s.CheckMaxOver) { s.CheckMaxOver = cr.MaxOver; s.CheckWorst = cr.Worst; }
+                            }
+                        }
+                        l.ground = new Mesh { name = "ground " + id, indexFormat = c.GroundPos.Length > 65000 ? IndexFormat.UInt32 : IndexFormat.UInt16 };
                         l.ground.SetVertices(c.GroundPos); l.ground.SetNormals(c.GroundNor); l.ground.SetUVs(0, c.GroundUv); l.ground.SetIndices(c.GroundIdx, MeshTopology.Triangles, 0);
                         l.ground.RecalculateBounds();
                         l.bounds = l.ground.bounds;
@@ -699,15 +845,12 @@ namespace NightRacer.StreamingRuntime
                         var mr = go.AddComponent<MeshRenderer>(); mr.sharedMaterial = s.groundMat; mr.shadowCastingMode = ShadowCastingMode.Off; mr.receiveShadows = true;
                         l.groundCol = go.AddComponent<MeshCollider>();
                         var tag = go.AddComponent<SurfaceTag>(); tag.kind = SurfaceKind.Grass; tag.frictionScale = 0.6f; tag.rollingResistance = 0.08f;
-                        s.Counters.meshesBuilt++; s.Counters.trianglesBuilt += 2;
+                        int gt = c.GroundIdx.Length / 3;
+                        s.Counters.meshesBuilt++; s.Counters.trianglesBuilt += gt; l.groundTris = gt;
+                        if (gd != null) { int mid = l.ground.GetInstanceID(); bakeTask = Task.Run(() => UnityEngine.Physics.BakeMesh(mid, false)); }   // collider cooking off the main thread
                         return false;
                     }
-                    case 2:   // ground collider
-                        l.groundCol.sharedMesh = l.ground;
-                        s.Counters.collidersBuilt++; s.Counters.collisionTrianglesBuilt += 2;
-                        s.colliderSector[l.groundCol] = id;
-                        return false;
-                    case 3:   // road mesh
+                    case 2:   // road mesh (before the ground collider: the bake runs meanwhile)
                     {
                         if (c.RoadIdx.Count == 0) return false;
                         l.road = new Mesh { name = "road " + id, indexFormat = c.RoadPos.Count > 65000 ? IndexFormat.UInt32 : IndexFormat.UInt16 };
@@ -724,6 +867,12 @@ namespace NightRacer.StreamingRuntime
                         s.Counters.meshRuntimeBytesBuilt += Profiler.GetRuntimeMemorySizeLong(l.road);
                         return false;
                     }
+                    case 3:   // ground collider
+                        if (bakeTask != null && !bakeTask.IsCompleted) { stage--; return false; }
+                        l.groundCol.sharedMesh = l.ground;
+                        s.Counters.collidersBuilt++; s.Counters.collisionTrianglesBuilt += l.groundTris;
+                        s.colliderSector[l.groundCol] = id;
+                        return false;
                     default:  // road collider, publish
                         if (l.roadCol != null)
                         {
@@ -755,20 +904,32 @@ namespace NightRacer.StreamingRuntime
 
         public void SetLod(SectorId id, int lod) { }
         public bool TryGetSector(Collider c, out SectorId id) { return colliderSector.TryGetValue(c, out id); }
-        public bool IsRoad(Collider c) { return c != null && roadColliders.Contains(c); }
+        public bool IsRoad(Collider c)
+        {
+            bool road = c != null && roadColliders.Contains(c);
+            if (!road && CheckGroundOn && c != null)   // RG-119 diagnostics: which sector's ground collider the PathBot stands on
+            {
+                SectorId sid; string key = colliderSector.TryGetValue(c, out sid) ? sid.ToString() : c.name;
+                int cnt; NotRoadBySector.TryGetValue(key, out cnt); NotRoadBySector[key] = cnt + 1;
+            }
+            return road;
+        }
+        public readonly Dictionary<string, int> NotRoadBySector = new Dictionary<string, int>();
         public int LoadedSectors { get { return loaded.Count; } }
 
         // no instanced decoration; counts what the world itself puts in the camera view (one draw call per ground / road renderer, shadows off)
         public void Draw(Camera cam)
         {
             if (cam == null) return;
+            if (Far != null) Far.Update(cam.transform.position, 8);
+            Prefetch(cam.transform.position);
             GeometryUtility.CalculateFrustumPlanes(cam, planes);
             int calls = 0, tris = 0;
             foreach (KeyValuePair<SectorId, Loaded> kv in loaded)
             {
                 Loaded l = kv.Value;
                 if (!GeometryUtility.TestPlanesAABB(planes, l.bounds)) continue;
-                calls += l.road != null ? 2 : 1; tris += 2 + l.roadTris;
+                calls += l.road != null ? 2 : 1; tris += l.groundTris + l.roadTris;
             }
             if (calls > DrawCallsInViewMax) DrawCallsInViewMax = calls;
             if (tris > TrianglesInViewMax) TrianglesInViewMax = tris;

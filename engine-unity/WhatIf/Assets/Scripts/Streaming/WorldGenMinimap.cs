@@ -78,7 +78,7 @@ namespace NightRacer.StreamingRuntime
                 icons.Add(new Icon { X = (float)p.X, Z = (float)p.Z, Label = "S", Col = new Color(0.3f, 1f, 0.4f) });
             }
             foreach (WG.GEdge e in g.Edges)
-                if (e.Span == "bridge" && e.Pts.Length > 1) icons.Add(new Icon { X = (float)e.Pts[e.Pts.Length / 2].X, Z = (float)e.Pts[e.Pts.Length / 2].Z, Label = "B", Col = new Color(1f, 0.27f, 0.75f) });
+                if (e.Span == "bridge" && e.Pts.Length > 1) icons.Add(new Icon { X = (float)e.Pts[e.Pts.Length / 2].X, Z = (float)e.Pts[e.Pts.Length / 2].Z, Label = e.Layer == 0 ? "V" : "B", Col = new Color(1f, 0.27f, 0.75f) });
             WorldGenMap.Feature ic = world.FindFeature("interchange");
             if (ic != null && ic.Node >= 0) icons.Add(new Icon { X = (float)g.Nodes[ic.Node].P.X, Z = (float)g.Nodes[ic.Node].P.Z, Label = "IC", Col = new Color(1f, 0.6f, 0.2f) });
             BuildMs = sw.Elapsed.TotalMilliseconds;
