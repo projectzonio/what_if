@@ -12,12 +12,14 @@ namespace NightRacer.WorldGen
         public readonly List<string> Log = new List<string>();
         public double Seconds;
         public int Unconnected;
+        /// <summary>Natural and carved terrain (RG-118). Never null; with a flat spec every height is 0 and there are no holes.</summary>
+        public TerrainModel Terrain;
     }
 
     /// <summary>Road graph generator on flat terrain (RG-110, W3). Stages: settlements, motorway corridor, local street sets, diamond interchange
     /// with its primary spine, primary MST + loops, secondary roads, then assembly (bridges, vertical profile, nodes, edges).
     /// One RNG stream per stage (and per routing attempt), so a change in one stage never reshuffles the others.</summary>
-    public sealed class Generator
+    public sealed partial class Generator
     {
         internal sealed class Cut { public double S; public int Node; }
 
@@ -47,6 +49,8 @@ namespace NightRacer.WorldGen
         sealed class Attach { public Road R; public double S; public bool IsEnd; public V2 Q, N; public double Score; public int Node = -1; }
 
         const int Shift = 20;
+        const int RouteAttempts = 160;
+        const double RouteLegMarginDeg = 0.3;   // RG-118: tolerance on top of the chord angle (seed 9 had 69.5 deg on the chords where the dense polyline said 70+)
         // interchange dimensions (design values, metres)
         const double GoreD = 380, RampLead = 110, RampEBefore = 90, RampEAfter = 140;
         const double RampLen = 200, DeckHeight = 5.0;
@@ -68,6 +72,7 @@ namespace NightRacer.WorldGen
         Generator(WorldSpec spec, WorldRules rules)
         {
             _spec = spec; _rules = rules;
+            _terrain = new TerrainModel(spec);
             foreach (var s in spec.AllowProvisional) rules.AllowProvisional.Add(s);
         }
 
@@ -77,6 +82,8 @@ namespace NightRacer.WorldGen
             var gen = new Generator(spec, rules);
             gen.Execute();
             gen._res.Graph = gen._g;
+            gen._terrain.Bind(gen._g);
+            gen._res.Terrain = gen._terrain;
             gen._res.Seconds = sw.Elapsed.TotalSeconds;
             return gen._res;
         }
@@ -164,7 +171,7 @@ namespace NightRacer.WorldGen
                 placed++;
             }
             if (placed < _spec.Villages) Log("WARNING: placed " + placed + " of " + _spec.Villages + " villages (spacing/corridor constraints)");
-            Log("settlements: city + " + placed + " villages");
+            Log("settlements: city + " + placed + " villages" + string.Concat(_set.Skip(1).Select(s => "; " + s.Name + " (" + s.C.X.ToString("0", CultureInfo.InvariantCulture) + "," + s.C.Z.ToString("0", CultureInfo.InvariantCulture) + ")")));
         }
 
         // corridor waypoints E, S0, S1, X (nominal motorway chord) and the interchange frame
@@ -639,31 +646,48 @@ namespace NightRacer.WorldGen
         bool Evaluate(Centreline c, string cls, bool allowZone, out List<Crossing> junctions, out List<double> bridges)
         {
             junctions = new List<Crossing>(); bridges = new List<double>();
-            if (!InsideWorld(c, 60) || Selfcross(c)) return false;
+            if (!InsideWorld(c, 60)) return Why("outside-world");
+            if (Selfcross(c)) return Why("selfcross");
             double fl = Floor(cls);
             foreach (var x in FindCrossings(c))
             {
-                if (x.R.NoCross) return false;
+                if (x.R.NoCross) return Why("crosses-nocross-road");
                 if (x.R.Class == RoadClass.Motorway)
                 {
-                    if (x.Angle < 30) return false;
-                    if (x.SR < 300 || x.SR > x.R.C.Length - 300) return false;
-                    if (!allowZone && x.SR >= x.R.ZoneA && x.SR <= x.R.ZoneB) return false;
+                    if (x.Angle < 30) return Why("motorway-angle");
+                    if (x.SR < 300 || x.SR > x.R.C.Length - 300) return Why("motorway-near-end");
+                    if (!allowZone && x.SR >= x.R.ZoneA && x.SR <= x.R.ZoneB) return Why("motorway-zone");
                     bridges.Add(x.SR);
                     continue;
                 }
-                if (x.Angle < _rules.LegAngleMinDeg) return false;
-                if (x.SNew < fl || x.SNew > c.Length - fl) return false;
-                if (!CutClear(x.R, x.SR, Floor(x.R.Class))) return false;
+                if (x.Angle < _rules.LegAngleMinDeg || ChordLegAngleDeg(c, x.SNew, x.R.C, x.SR) < _rules.LegAngleMinDeg + RouteLegMarginDeg) return Why("leg-angle");
+                if (x.SNew < fl || x.SNew > c.Length - fl) return Why("junction-near-end");
+                if (!CutClear(x.R, x.SR, Floor(x.R.Class))) return Why("junction-near-node");
                 foreach (var j in junctions)
                 {
-                    if (Math.Abs(j.SNew - x.SNew) < fl) return false;
-                    if (j.R == x.R && Math.Abs(j.SR - x.SR) < Floor(x.R.Class)) return false;
+                    if (Math.Abs(j.SNew - x.SNew) < fl) return Why("junctions-too-close");
+                    if (j.R == x.R && Math.Abs(j.SR - x.SR) < Floor(x.R.Class)) return Why("junctions-too-close-on-road");
                 }
                 junctions.Add(x);
             }
             return true;
         }
+
+        /// <summary>Smallest angle between a leg of road a and a leg of road b at a crossing, measured on chords of 15 m and 20 m along the centrelines (the validator uses the edge samples, 10 m apart).</summary>
+        static double ChordLegAngleDeg(Centreline a, double sa, Centreline b, double sb)
+        {
+            double min = 180;
+            foreach (double look in new[] { 15.0, 20.0 })
+            {
+                var la = new[] { (a.At(Math.Min(a.Length, sa + look)) - a.At(sa)).Heading, (a.At(Math.Max(0, sa - look)) - a.At(sa)).Heading };
+                var lb = new[] { (b.At(Math.Min(b.Length, sb + look)) - b.At(sb)).Heading, (b.At(Math.Max(0, sb - look)) - b.At(sb)).Heading };
+                foreach (double ha in la) foreach (double hb in lb) min = Math.Min(min, Math.Abs(V2.AngDiff(ha, hb)) * 180 / Math.PI);
+            }
+            return min;
+        }
+
+        readonly Dictionary<string, int> _routeWhy = new Dictionary<string, int>();
+        bool Why(string k) { int n; _routeWhy.TryGetValue(k, out n); _routeWhy[k] = n + 1; return false; }
 
         List<Attach> Candidates(Settlement s, V2 toward, int max)
         {
@@ -730,11 +754,11 @@ namespace NightRacer.WorldGen
         bool TryRoute(string cls, Settlement a, Settlement b, int attempt, string tag)
         {
             var ca = Candidates(a, b.C, 10); var cb = Candidates(b, a.C, 10);
-            if (ca.Count == 0 || cb.Count == 0) return false;
+            if (ca.Count == 0 || cb.Count == 0) return Why("no-candidates");
             var A = ca[attempt % ca.Count]; var B = cb[(attempt / ca.Count) % cb.Count];
             double stub = Math.Min(300, Math.Max(60, 2.5 * _rules.Of(cls).MinRadiusM));
             V2 s1 = A.Q + A.N * stub, t2 = B.Q + B.N * stub;
-            if (V2.Dist(s1, t2) < 3 * stub) return false;
+            if (V2.Dist(s1, t2) < 3 * stub) return Why("stubs-too-close");
             var rng = Stage("route/" + tag + "/" + attempt);
             var walk = Walk(rng, cls, s1, A.N.Heading, t2);
             var pis = new List<V2> { A.Q }; pis.AddRange(walk); pis.Add(B.Q);
@@ -742,19 +766,21 @@ namespace NightRacer.WorldGen
             fx[1] = true; fx[pis.Count - 2] = true;
             var cr = _rules.Of(cls);
             Centreline cl; string err;
-            if (!AlignmentBuilder.Build(pis.ToArray(), fx, cls, _rules, () => cr.CurveRadius.Present ? cr.CurveRadius.Sample(rng) : cr.MinRadiusM * 2, out cl, out err)) return false;
+            if (!AlignmentBuilder.Build(pis.ToArray(), fx, cls, _rules, () => cr.CurveRadius.Present ? cr.CurveRadius.Sample(rng) : cr.MinRadiusM * 2, out cl, out err)) return Why("align:" + err);
             List<Crossing> js; List<double> bs;
             if (!Evaluate(cl, cls, false, out js, out bs)) return false;
             Commit(cls, tag, cl, A, B, js, bs);
             return true;
         }
 
-        void Connect(string cls, Settlement a, Settlement b, string tag)
+        /// <summary>Tries up to RouteAttempts routes between two settlements. Logs the outcome; the caller decides whether a failure matters.</summary>
+        bool Connect(string cls, Settlement a, Settlement b, string tag)
         {
-            for (int attempt = 0; attempt < 160; attempt++)
-                if (TryRoute(cls, a, b, attempt, tag)) { Log(tag + ": connected after " + (attempt + 1) + " attempt(s)"); return; }
-            Log("WARNING: " + tag + " could not be routed in 160 attempts");
-            _res.Unconnected++;
+            _routeWhy.Clear();
+            for (int attempt = 0; attempt < RouteAttempts; attempt++)
+                if (TryRoute(cls, a, b, attempt, tag)) { Log(tag + ": connected after " + (attempt + 1) + " attempt(s)"); return true; }
+            Log("no route " + tag + " in " + RouteAttempts + " attempts: " + string.Join(", ", _routeWhy.OrderBy(kv => kv.Key).Select(kv => kv.Key + " x" + kv.Value)));
+            return false;
         }
 
         // ---------------------------------------------------------------- stage 4: interchange
@@ -863,17 +889,31 @@ namespace NightRacer.WorldGen
                         }
                 inTree.Add(bj); pairs.Add(Tuple.Create(bi, bj));
             }
-            foreach (var p in pairs) Connect(RoadClass.Primary, prim[p.Item1], prim[p.Item2], "primary-" + prim[p.Item1].Name + "-" + prim[p.Item2].Name);
+            // RG-118: when a tree pair cannot be routed (seed 9: village2-village4), the village is joined to the nearest other connected primary settlement instead
+            var made = new List<Tuple<int, int>>();
+            var linked = new List<int> { 0 };
+            foreach (var p in pairs)
+            {
+                bool ok = Connect(RoadClass.Primary, prim[p.Item1], prim[p.Item2], "primary-" + prim[p.Item1].Name + "-" + prim[p.Item2].Name);
+                int from = p.Item1;
+                if (!ok)
+                {
+                    foreach (int m in linked.Where(m => m != p.Item1).OrderBy(m => V2.Dist(prim[m].C, prim[p.Item2].C)).ThenBy(m => m))
+                        if (Connect(RoadClass.Primary, prim[m], prim[p.Item2], "primary-" + prim[m].Name + "-" + prim[p.Item2].Name)) { ok = true; from = m; break; }
+                }
+                if (ok) { made.Add(Tuple.Create(from, p.Item2)); linked.Add(p.Item2); }
+                else { Log("WARNING: " + prim[p.Item2].Name + " could not be joined to the primary network"); _res.Unconnected++; }
+            }
             // loop edges: shortest non-tree pairs
             var extra = new List<Tuple<double, int, int>>();
             for (int i = 0; i < prim.Count; i++)
                 for (int j = i + 1; j < prim.Count; j++)
-                    if (!pairs.Any(p => (p.Item1 == i && p.Item2 == j) || (p.Item1 == j && p.Item2 == i)))
+                    if (!made.Any(p => (p.Item1 == i && p.Item2 == j) || (p.Item1 == j && p.Item2 == i)))
                         extra.Add(Tuple.Create(V2.Dist(prim[i].C, prim[j].C), i, j));
             extra.Sort((p, q) => p.Item1.CompareTo(q.Item1));
             int loops = Math.Min(extra.Count, 1 + Stage("loops").Int(2));
             for (int i = 0; i < loops; i++)
-                Connect(RoadClass.Primary, prim[extra[i].Item2], prim[extra[i].Item3], "primary-loop-" + prim[extra[i].Item2].Name + "-" + prim[extra[i].Item3].Name);
+                Connect(RoadClass.Primary, prim[extra[i].Item2], prim[extra[i].Item3], "primary-loop-" + prim[extra[i].Item2].Name + "-" + prim[extra[i].Item3].Name);   // a loop is optional: no route is only logged
             _primarySet = prim;
         }
 
@@ -947,10 +987,12 @@ namespace NightRacer.WorldGen
         void Assemble()
         {
             PlanBridges();
+            foreach (var st in _set) _terrain.AddSettlement(st.C, st.Radius);
             var motorNodes = new HashSet<int>();
             var portalNodes = new HashSet<int>();
             foreach (var b in _bridges) { portalNodes.Add(NodeOn(_motorway, b.Key)); portalNodes.Add(NodeOn(_motorway, b.Value)); }
-            foreach (var r in _roads)
+            if (_terrain.Enabled) AssembleTerrain(portalNodes);
+            else foreach (var r in _roads)
             {
                 r.Cuts.Sort((p, q) => p.S.CompareTo(q.S));
                 for (int i = 0; i + 1 < r.Cuts.Count; i++)

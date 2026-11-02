@@ -140,6 +140,14 @@ namespace NightRacer.WorldGen
             return r.BridgeLength.Present ? r.BridgeLength.P05 : 10.0;
         }
 
+        /// <summary>Minimum tunnel length for the class (RG-118): motorway 150 m, else the fitted p05 or 60 m, never below 30 m.</summary>
+        public double TunnelMin(string c)
+        {
+            if (c == RoadClass.Motorway) return TunnelMinM;
+            var r = Of(c);
+            return Math.Max(30.0, r.TunnelLength.Present ? r.TunnelLength.P05 : 60.0);
+        }
+
         public static WorldRules FromJson(string text, string sha256)
         {
             var root = Json.Parse(text);
@@ -204,6 +212,7 @@ namespace NightRacer.WorldGen
         public double VillageMinKm = 3, VillageMaxKm = 8;
         public V2 MotorwayEntry = new V2(-5000, -2200), MotorwayExit = new V2(5000, 1600);
         public List<string> AllowProvisional = new List<string>();
+        public TerrainSpec Terrain = new TerrainSpec();
         public string Raw = "";
 
         public double Half { get { return SizeKm * 500.0; } }
@@ -223,6 +232,7 @@ namespace NightRacer.WorldGen
             s.MotorwayExit = new V2(Json.Num(root, 5000, "motorway", "exit_x"), Json.Num(root, 1600, "motorway", "exit_z"));
             if (Json.Path(root, "allow_provisional") is List<object> l)
                 foreach (var x in l) if (x is string str) s.AllowProvisional.Add(str);
+            s.Terrain = TerrainSpec.FromJson(root);
             return s;
         }
 

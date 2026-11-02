@@ -1,0 +1,407 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+
+namespace NightRacer.WorldGen
+{
+    /// <summary>W5a (RG-118): road vertical profiles, tunnels and viaducts. Runs only when the spec has a terrain block with relief; otherwise the W3.1 flat assembly is used unchanged.</summary>
+    public sealed partial class Generator
+    {
+        // design constants (metres)
+        const double TunnelCore = 12.0, TunnelFlank = 7.5, TunnelRefit = 11.5, LiningM = 7.0;
+        const double ViaductCore = 6.0, ViaductFlank = 2.0, ViaductRefit = 5.5, ViaductMinM = 30.0;
+        const double GradeUse = 0.9, JunctionGrade = 0.03, JunctionZoneM = 15.0, DeckThicknessAndClearance = 5.3, CrossingZoneM = 15.0;
+        const int RefitPasses = 8;
+        const double BasinCut = 4.0, BasinFill = 3.0;
+
+        TerrainModel _terrain;
+
+        sealed class SpanRun { public int I0, I1; public bool Tunnel, Cross; }
+
+        sealed class RoadSamples
+        {
+            public Road R;
+            public int M;
+            public double[] S, K, Y, Nat;
+            public V2[] P;
+            public List<int> CutIdx = new List<int>(), CutNode = new List<int>();
+            public List<SpanRun> Runs = new List<SpanRun>();
+            public List<int[]> CrossRanges = new List<int[]>();   // sample ranges of the motorway's crossing bridges (deck over another road)
+        }
+
+        static int ClassOrder(string c)
+        {
+            switch (c) { case RoadClass.Motorway: return 0; case RoadClass.Primary: return 1; case RoadClass.Link: return 2; case RoadClass.Secondary: return 3; case RoadClass.Local: return 4; default: return 5; }
+        }
+
+        static double SmoothWindow(string c)
+        {
+            switch (c) { case RoadClass.Motorway: return 400; case RoadClass.Link: return 150; case RoadClass.Primary: return 200; case RoadClass.Secondary: return 120; default: return 60; }
+        }
+
+        static bool SpansAllowed(string c) { return c == RoadClass.Motorway || c == RoadClass.Link || c == RoadClass.Primary || c == RoadClass.Secondary; }
+
+        RoadSamples BuildSamples(Road r)
+        {
+            r.Cuts.Sort((p, q) => p.S.CompareTo(q.S));
+            var rs = new RoadSamples { R = r };
+            var s = new List<double>(); var pts = new List<V2>(); var k = new List<double>();
+            for (int i = 0; i < r.Cuts.Count; i++)
+            {
+                if (i == 0)
+                {
+                    s.Add(r.Cuts[0].S); pts.Add(r.C.At(r.Cuts[0].S)); k.Add(r.C.KAt(r.Cuts[0].S));
+                }
+                else
+                {
+                    var a = r.Cuts[i - 1]; var b = r.Cuts[i];
+                    if (b.S - a.S < 1.0) throw new InvalidOperationException("road " + r.Tag + ": cuts closer than 1 m at station " + a.S);
+                    int n = Math.Max(1, (int)Math.Round((b.S - a.S) / _rules.StepM));
+                    for (int j = 1; j <= n; j++)
+                    {
+                        double st = a.S + (b.S - a.S) * j / n;
+                        s.Add(st); pts.Add(r.C.At(st)); k.Add(r.C.KAt(st));
+                    }
+                }
+                rs.CutIdx.Add(s.Count - 1); rs.CutNode.Add(r.Cuts[i].Node);
+                pts[s.Count - 1] = _g.Nodes[r.Cuts[i].Node].P;
+            }
+            rs.M = s.Count; rs.S = s.ToArray(); rs.P = pts.ToArray(); rs.K = k.ToArray();
+            rs.Nat = new double[rs.M]; rs.Y = new double[rs.M];
+            for (int i = 0; i < rs.M; i++) rs.Nat[i] = _terrain.Natural(rs.P[i].X, rs.P[i].Z);
+            return rs;
+        }
+
+        static double[] SmoothValues(double[] s, double[] v, double win)
+        {
+            int m = s.Length;
+            var o = new double[m];
+            var w = new double[m];
+            for (int i = 0; i < m; i++)
+            {
+                double a = i > 0 ? s[i - 1] : s[i], b = i + 1 < m ? s[i + 1] : s[i];
+                w[i] = Math.Max(0.5, (b - a) * 0.5);
+            }
+            double half = win * 0.5;
+            for (int i = 0; i < m; i++)
+            {
+                double sum = 0, ws = 0;
+                for (int j = i; j >= 0 && s[i] - s[j] <= half; j--) { sum += w[j] * v[j]; ws += w[j]; }
+                for (int j = i + 1; j < m && s[j] - s[i] <= half; j++) { sum += w[j] * v[j]; ws += w[j]; }
+                o[i] = sum / ws;
+            }
+            return o;
+        }
+
+        /// <summary>Closest profile to target with |dy| &lt;= g * ds per segment and lo &lt;= y &lt;= hi. Bounds are propagated along the chain first, so the two clamping sweeps
+        /// stay inside them; where the bounds contradict each other the upper bound wins. Returns the number of contradicting samples.</summary>
+        static int SolveProfile(double[] s, double[] target, double[] lo, double[] hi, double[] g, double[] y)
+        {
+            int m = s.Length;
+            var lo2 = (double[])lo.Clone(); var hi2 = (double[])hi.Clone();
+            for (int k = 1; k < m; k++)
+            {
+                double d = g[k - 1] * (s[k] - s[k - 1]);
+                lo2[k] = Math.Max(lo2[k], lo2[k - 1] - d); hi2[k] = Math.Min(hi2[k], hi2[k - 1] + d);
+            }
+            for (int k = m - 2; k >= 0; k--)
+            {
+                double d = g[k] * (s[k + 1] - s[k]);
+                lo2[k] = Math.Max(lo2[k], lo2[k + 1] - d); hi2[k] = Math.Min(hi2[k], hi2[k + 1] + d);
+            }
+            int bad = 0;
+            for (int k = 0; k < m; k++)
+            {
+                if (lo2[k] > hi2[k] + 1e-9) bad++;
+                y[k] = Math.Min(Math.Max(target[k], lo2[k]), hi2[k]);
+            }
+            for (int k = 1; k < m; k++)
+            {
+                double d = g[k - 1] * (s[k] - s[k - 1]);
+                double v = Math.Min(Math.Max(y[k], y[k - 1] - d), y[k - 1] + d);
+                y[k] = Math.Min(Math.Max(v, lo2[k]), hi2[k]);
+            }
+            for (int k = m - 2; k >= 0; k--)
+            {
+                double d = g[k] * (s[k + 1] - s[k]);
+                double v = Math.Min(Math.Max(y[k], y[k + 1] - d), y[k + 1] + d);
+                y[k] = Math.Min(Math.Max(v, lo2[k]), hi2[k]);
+            }
+            return bad;
+        }
+
+        /// <summary>Maximal runs of samples with val &gt; flank that contain at least one sample with val &gt; core.</summary>
+        static List<int[]> FindRuns(double[] val, double core, double flank)
+        {
+            var l = new List<int[]>();
+            int m = val.Length;
+            for (int i = 0; i < m;)
+            {
+                if (val[i] <= flank) { i++; continue; }
+                int j = i; bool hasCore = false;
+                while (j < m && val[j] > flank) { if (val[j] > core) hasCore = true; j++; }
+                if (hasCore) l.Add(new[] { i, j - 1 });
+                i = j;
+            }
+            return l;
+        }
+
+        void AssembleTerrain(HashSet<int> portalNodes)
+        {
+            var rss = new Dictionary<int, RoadSamples>();
+            foreach (var r in _roads) rss[r.Id] = BuildSamples(r);
+
+            var deg = new Dictionary<int, int>();
+            foreach (var r in _roads)
+                for (int i = 0; i < r.Cuts.Count; i++)
+                {
+                    int d; deg.TryGetValue(r.Cuts[i].Node, out d);
+                    deg[r.Cuts[i].Node] = d + (i == 0 || i == r.Cuts.Count - 1 ? 1 : 2);
+                }
+
+            var nodeY = new Dictionary<int, double>();
+            SegIndex motorIdx = null; RoadSamples motor = null;
+            int infeasible = 0, tunnels = 0, viaducts = 0, unresolved = 0;
+            foreach (var r in _roads.OrderBy(q => ClassOrder(q.Class)).ThenBy(q => q.Id))
+            {
+                var rs = rss[r.Id];
+                int bad = ProfileRoad(rs, deg, nodeY, motorIdx, motor, ref unresolved);
+                infeasible += bad;
+                if (bad > 0) Log("terrain: road " + r.Tag + " (" + r.Class + ", id " + r.Id + ") has " + bad + " contradicting bound sample(s)");
+                if (r == _motorway)
+                {
+                    motor = rs;
+                    motorIdx = new SegIndex(50);
+                    for (int i = 0; i + 1 < rs.M; i++) motorIdx.Add(rs.P[i], rs.P[i + 1], i);
+                }
+                foreach (var run in rs.Runs) { if (run.Tunnel) tunnels++; else viaducts++; }
+            }
+
+            // boundary nodes of the spans, then the edges
+            foreach (var r in _roads)
+            {
+                var rs = rss[r.Id];
+                foreach (var run in rs.Runs)
+                    foreach (int idx in new[] { run.I0, run.I1 })
+                    {
+                        if (rs.CutIdx.Contains(idx)) continue;
+                        var n = _g.AddNode(rs.P[idx], rs.Y[idx], NodeKind.Joint);
+                        nodeY[n.Id] = rs.Y[idx];
+                        int at = rs.CutIdx.FindIndex(c => c > idx);
+                        rs.CutIdx.Insert(at, idx); rs.CutNode.Insert(at, n.Id);
+                    }
+            }
+            foreach (var r in _roads)
+            {
+                var rs = rss[r.Id];
+                var runOf = new int[rs.M];
+                for (int i = 0; i < rs.M; i++) runOf[i] = -1;
+                for (int q = 0; q < rs.Runs.Count; q++)
+                    for (int i = rs.Runs[q].I0; i < rs.Runs[q].I1; i++) runOf[i] = q;   // segment i..i+1
+                var spanOfRun = new Dictionary<int, GSpan>();
+                for (int c = 0; c + 1 < rs.CutIdx.Count; c++)
+                {
+                    int a = rs.CutIdx[c], b = rs.CutIdx[c + 1];
+                    int q = runOf[a];
+                    for (int i = a; i < b; i++)
+                        if (runOf[i] != q) throw new InvalidOperationException("road " + r.Tag + ": span boundary inside an edge at sample " + i);
+                    int len = b - a + 1;
+                    var pts = new V2[len]; var h = new double[len]; var k = new double[len];
+                    for (int i = 0; i < len; i++) { pts[i] = rs.P[a + i]; h[i] = rs.Y[a + i]; k[i] = rs.K[a + i]; }
+                    var run = q >= 0 ? rs.Runs[q] : null;
+                    string kind = run == null ? "ground" : (run.Tunnel ? "tunnel" : "bridge");
+                    var e = _g.AddEdge(rs.CutNode[c], rs.CutNode[c + 1], r.Class, pts, h, k, InCross(rs, a, b) ? 1 : 0, kind);
+                    if (run != null)
+                    {
+                        GSpan sp;
+                        if (!spanOfRun.TryGetValue(q, out sp))
+                        {
+                            sp = new GSpan { Id = _g.Spans.Count, Kind = kind, Class = r.Class, StartNode = rs.CutNode[c], Layer = run.Cross ? 1 : 0 };
+                            double metric = double.MaxValue;
+                            for (int i = run.I0; i <= run.I1; i++)
+                                metric = Math.Min(metric, run.Tunnel ? rs.Nat[i] - rs.Y[i] - LiningM : rs.Y[i] - rs.Nat[i]);
+                            if (run.Tunnel) sp.CoverDepthM = metric; else sp.ClearanceM = run.Cross ? DeckHeight : metric;
+                            _g.Spans.Add(sp); spanOfRun[q] = sp;
+                        }
+                        sp.EndNode = rs.CutNode[c + 1]; sp.LengthM += e.LengthM; sp.Edges.Add(e.Id);
+                        if (run.Cross) { portalNodes.Add(sp.StartNode); portalNodes.Add(sp.EndNode); }
+                    }
+                }
+            }
+            foreach (var kv in nodeY) _g.Nodes[kv.Key].Y = kv.Value;
+            Log("terrain: " + tunnels + " tunnel run(s), " + viaducts + " viaduct run(s), " + infeasible + " contradicting bound sample(s), " + unresolved + " unresolved refit run(s)");
+        }
+
+        /// <summary>Vertical profile of one road. Returns the number of samples whose bounds contradict each other (pins, ceilings and grade limits not reconcilable).</summary>
+        int ProfileRoad(RoadSamples rs, Dictionary<int, int> deg, Dictionary<int, double> nodeY, SegIndex motorIdx, RoadSamples motor, ref int unresolved)
+        {
+            var r = rs.R; int m = rs.M;
+            var rule = _rules.Of(r.Class);
+            double gBase = GradeUse * rule.MaxGradePct / 100.0;
+            var target = SmoothValues(rs.S, rs.Nat, SmoothWindow(r.Class));
+            bool motorway = r == _motorway;
+            if (motorway) for (int i = 0; i < m; i++) target[i] += MotorwayY(rs.S[i]);
+
+            var lo = new double[m]; var hi = new double[m]; var pinned = new bool[m]; var g = new double[Math.Max(0, m - 1)];
+            bool allowed = SpansAllowed(r.Class);
+            for (int i = 0; i < m; i++)
+            {
+                lo[i] = allowed ? double.NegativeInfinity : rs.Nat[i] - TunnelRefit;
+                hi[i] = allowed ? double.PositiveInfinity : rs.Nat[i] + ViaductRefit;
+            }
+            // inside a settlement basin every road hugs the natural surface (no tunnel, no viaduct): cut at most BasinCut, fill at most BasinFill
+            for (int i = 0; i < m; i++)
+                if (_terrain.InBasin(rs.P[i].X, rs.P[i].Z)) { lo[i] = Math.Max(lo[i], rs.Nat[i] - BasinCut); hi[i] = Math.Min(hi[i], rs.Nat[i] + BasinFill); }
+            for (int i = 0; i < g.Length; i++) g[i] = gBase;
+            for (int c = 0; c < rs.CutIdx.Count; c++)
+            {
+                int idx = rs.CutIdx[c], node = rs.CutNode[c];
+                double ny;
+                if (nodeY.TryGetValue(node, out ny)) { lo[idx] = hi[idx] = ny; pinned[idx] = true; }
+                int d; deg.TryGetValue(node, out d);
+                if (d >= 3)
+                    for (int i = 0; i < g.Length; i++)
+                        if (Math.Abs(rs.S[i] - rs.S[idx]) <= JunctionZoneM || Math.Abs(rs.S[i + 1] - rs.S[idx]) <= JunctionZoneM) g[i] = Math.Min(g[i], JunctionGrade);
+            }
+            // crossing under a motorway bridge: the lower road stays 5 m + deck below
+            if (!motorway && motor != null)
+            {
+                var hits = new List<int>();
+                for (int i = 0; i + 1 < m; i++)
+                {
+                    motorIdx.Query(rs.P[i], rs.P[i + 1], hits);
+                    foreach (int h in hits)
+                    {
+                        double t, u;
+                        if (!Geo.SegCross(rs.P[i], rs.P[i + 1], motor.P[h], motor.P[h + 1], out t, out u, true)) continue;   // half-open: a hit on a sample vertex counts once
+                        double deck = motor.Y[h] + (motor.Y[h + 1] - motor.Y[h]) * u;
+                        V2 x = rs.P[i] + (rs.P[i + 1] - rs.P[i]) * t;
+                        bool atNode = false;
+                        foreach (int cn in rs.CutNode) if (V2.Dist(_g.Nodes[cn].P, x) < 0.5) atNode = true;
+                        if (atNode) continue;   // a ramp that starts on the motorway is a junction, not a crossing
+                        for (int j = Math.Max(0, i - 3); j <= Math.Min(m - 1, i + 4); j++)
+                            if (j == i || j == i + 1 || V2.Dist(rs.P[j], x) <= CrossingZoneM)
+                                hi[j] = Math.Min(hi[j], deck - DeckThicknessAndClearance);
+                    }
+                }
+            }
+
+            if (motorway)
+                foreach (var br in _bridges)
+                {
+                    int i0 = -1, i1 = -1;
+                    for (int c = 0; c < rs.CutIdx.Count; c++)
+                    {
+                        if (Math.Abs(r.Cuts[c].S - br.Key) < 1.0) i0 = rs.CutIdx[c];
+                        if (Math.Abs(r.Cuts[c].S - br.Value) < 1.0) i1 = rs.CutIdx[c];
+                    }
+                    if (i0 >= 0 && i1 > i0) rs.CrossRanges.Add(new[] { i0, i1 });
+                }
+
+            int bad = 0;
+            List<SpanRun> runs = new List<SpanRun>();
+            var y = rs.Y;
+            var d2 = new double[m];
+            for (int pass = 0; pass <= RefitPasses; pass++)
+            {
+                bad = SolveProfile(rs.S, target, lo, hi, g, y);
+                runs.Clear();
+                bool changed = false;
+                if (allowed)
+                {
+                    for (int i = 0; i < m; i++) d2[i] = rs.Nat[i] - y[i];     // depth below the natural surface
+                    foreach (var rr in FindRuns(d2, TunnelCore, TunnelFlank))
+                    {
+                        bool ok = rs.S[rr[1]] - rs.S[rr[0]] >= _rules.TunnelMin(r.Class) && !HasInteriorJunction(rs, rr, deg) && !StraddlesCrossBridge(rs, rr);
+                        if (ok) runs.Add(new SpanRun { I0 = rr[0], I1 = rr[1], Tunnel = true });
+                        else if (pass < RefitPasses)
+                        {
+                            for (int i = rr[0]; i <= rr[1]; i++) if (!pinned[i]) lo[i] = Math.Max(lo[i], rs.Nat[i] - TunnelRefit);
+                            changed = true;
+                        }
+                        else unresolved++;
+                    }
+                    for (int i = 0; i < m; i++) d2[i] = y[i] - rs.Nat[i];      // height above the natural surface
+                    double vmin = Math.Max(ViaductMinM, _rules.BridgeMin(r.Class));
+                    foreach (var rr in FindRuns(d2, ViaductCore, ViaductFlank))
+                    {
+                        bool ok = rs.S[rr[1]] - rs.S[rr[0]] >= vmin && !HasInteriorJunction(rs, rr, deg);
+                        if (ok) runs.Add(new SpanRun { I0 = rr[0], I1 = rr[1], Tunnel = false });
+                        else if (pass < RefitPasses)
+                        {
+                            for (int i = rr[0]; i <= rr[1]; i++) if (!pinned[i]) hi[i] = Math.Min(hi[i], rs.Nat[i] + ViaductRefit);
+                            changed = true;
+                        }
+                        else unresolved++;
+                    }
+                }
+                if (!changed) break;
+            }
+
+            // the crossing bridges of the motorway (W3) join the viaduct runs; overlapping or touching bridge runs merge into one span.
+            // A crossing inside a tunnel run stays part of the tunnel (two tunnels crossing); only its edges get layer 1.
+            foreach (var cr in rs.CrossRanges)
+            {
+                bool inTunnel = false;
+                foreach (var t in runs) if (t.Tunnel && t.I0 <= cr[0] && cr[1] <= t.I1) inTunnel = true;
+                if (!inTunnel) runs.Add(new SpanRun { I0 = cr[0], I1 = cr[1], Tunnel = false, Cross = true });
+            }
+            rs.Runs = MergeBridgeRuns(runs);
+            for (int c = 0; c < rs.CutIdx.Count; c++)
+                if (!nodeY.ContainsKey(rs.CutNode[c])) nodeY[rs.CutNode[c]] = y[rs.CutIdx[c]];
+            return bad;
+        }
+
+        static bool InCross(RoadSamples rs, int a, int b)
+        {
+            foreach (var cr in rs.CrossRanges) if (cr[0] <= a && b <= cr[1]) return true;
+            return false;
+        }
+
+        static List<SpanRun> MergeBridgeRuns(List<SpanRun> runs)
+        {
+            var tun = runs.Where(q => q.Tunnel).OrderBy(q => q.I0).ToList();
+            var br = runs.Where(q => !q.Tunnel).OrderBy(q => q.I0).ToList();
+            var merged = new List<SpanRun>();
+            foreach (var q in br)
+            {
+                if (merged.Count > 0 && q.I0 <= merged[merged.Count - 1].I1)
+                {
+                    var p = merged[merged.Count - 1];
+                    p.I1 = Math.Max(p.I1, q.I1); p.Cross |= q.Cross;
+                }
+                else merged.Add(new SpanRun { I0 = q.I0, I1 = q.I1, Cross = q.Cross });
+            }
+            // a tunnel never shares a segment with a bridge: the bridge loses the overlapping samples (cannot happen for valid runs, kept as a guard)
+            var all = new List<SpanRun>(tun);
+            foreach (var b in merged)
+            {
+                bool clash = false;
+                foreach (var t in tun) if (b.I0 < t.I1 && t.I0 < b.I1) clash = true;
+                if (!clash) all.Add(b);
+            }
+            all.Sort((p, q) => p.I0.CompareTo(q.I0));
+            return all;
+        }
+
+        bool HasInteriorJunction(RoadSamples rs, int[] run, Dictionary<int, int> deg)
+        {
+            for (int c = 0; c < rs.CutIdx.Count; c++)
+            {
+                int idx = rs.CutIdx[c];
+                if (idx <= run[0] || idx >= run[1]) continue;
+                int d; deg.TryGetValue(rs.CutNode[c], out d);
+                if (d >= 3) return true;
+            }
+            return false;
+        }
+
+        /// <summary>True when a crossing bridge sticks out of the tunnel run (a portal would sit on the deck). A bridge fully inside the run is fine.</summary>
+        static bool StraddlesCrossBridge(RoadSamples rs, int[] run)
+        {
+            foreach (var cr in rs.CrossRanges)
+                if (cr[0] < run[1] && run[0] < cr[1] && !(run[0] <= cr[0] && cr[1] <= run[1])) return true;
+            return false;
+        }
+    }
+}

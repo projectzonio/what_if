@@ -1,0 +1,328 @@
+using System;
+using System.Collections.Generic;
+
+namespace NightRacer.WorldGen
+{
+    /// <summary>Spec block "terrain" (RG-118, W5a). All fields optional; relief_m = 0 means flat and the generator output is bit-identical to W3.1.</summary>
+    public sealed class TerrainSpec
+    {
+        public double ReliefM;                       // hill relief (peak to peak, nominal); 0 = flat
+        public double BaseWavelengthM = 1400;
+        public int Octaves = 5;
+        public bool HasMountain;
+        public V2 MountainA, MountainB;              // centre line of the ridge band
+        public double MountainWidthM = 2400;         // full width of the band (the profile reaches 0 at +-width/2)
+        public double MountainReliefM;
+        public double SettlementFlatMarginM = 300;   // flat basin radius = settlement radius + margin
+        public double BasinTransitionM = 800;
+
+        public bool Enabled { get { return ReliefM > 0 || (HasMountain && MountainReliefM > 0); } }
+
+        public static TerrainSpec FromJson(object root)
+        {
+            var t = new TerrainSpec();
+            if (!(Json.Path(root, "terrain") is JObj)) return t;
+            t.ReliefM = Json.Num(root, 0, "terrain", "relief_m");
+            t.BaseWavelengthM = Json.Num(root, 1400, "terrain", "base_wavelength_m");
+            t.Octaves = (int)Json.Num(root, 5, "terrain", "octaves");
+            t.SettlementFlatMarginM = Json.Num(root, 300, "terrain", "settlement_flat_margin_m");
+            t.BasinTransitionM = Json.Num(root, 800, "terrain", "basin_transition_m");
+            if (Json.Path(root, "terrain", "mountain") is JObj)
+            {
+                t.HasMountain = true;
+                t.MountainA = new V2(Json.Num(root, 0, "terrain", "mountain", "x0"), Json.Num(root, 0, "terrain", "mountain", "z0"));
+                t.MountainB = new V2(Json.Num(root, 0, "terrain", "mountain", "x1"), Json.Num(root, 0, "terrain", "mountain", "z1"));
+                t.MountainWidthM = Json.Num(root, 2400, "terrain", "mountain", "width_m");
+                t.MountainReliefM = Json.Num(root, 0, "terrain", "mountain", "relief_m");
+            }
+            return t;
+        }
+    }
+
+    /// <summary>Samples of one terrain tile: (N+1)^2 heights and hole flags, row-major with z as the slow index (index = iz * (N+1) + ix).</summary>
+    public sealed class TerrainTile
+    {
+        public int N;
+        public float[] Heights;
+        public bool[] Holes;
+    }
+
+    /// <summary>Natural height N(x,z) (pure function of seed and spec, double math, no clock) and the carved terrain T(x,z) the roads shape.
+    /// With the spec relief 0 the model is disabled: Natural = Height = 0 and Hole = false.</summary>
+    public sealed class TerrainModel
+    {
+        // ---- road influence (design values, metres) ----
+        public const double ShoulderM = 1.5, SlopeRun = 1.5, HoleLeadM = 8.0, HoleMarginM = 1.0, MaxDiffM = 20.0;
+
+        sealed class Seg
+        {
+            public V2 A, B;
+            public double YA, YB, Hw;
+            public bool CapA, CapB;
+        }
+
+        public readonly TerrainSpec Spec;
+        readonly bool _enabled;
+        readonly byte[] _perm = new byte[512];
+        readonly double _offX, _offZ, _offX2, _offZ2;
+        readonly List<V2> _setC = new List<V2>();
+        readonly List<double> _setR = new List<double>();
+        readonly List<Seg> _segs = new List<Seg>();
+        readonly SegIndex _segIdx = new SegIndex(64);
+        readonly List<Seg> _holeSegs = new List<Seg>();
+        readonly SegIndex _holeIdx = new SegIndex(32);
+        [ThreadStatic] static List<int> _scratch;
+
+        public bool Enabled { get { return _enabled; } }
+
+        public TerrainModel(WorldSpec spec)
+        {
+            Spec = spec.Terrain;
+            _enabled = Spec.Enabled;
+            var rng = Rng.ForStage(spec.Seed, "terrain");
+            var p = new byte[256];
+            for (int i = 0; i < 256; i++) p[i] = (byte)i;
+            for (int i = 255; i > 0; i--) { int j = rng.Int(i + 1); byte t = p[i]; p[i] = p[j]; p[j] = t; }
+            for (int i = 0; i < 512; i++) _perm[i] = p[i & 255];
+            _offX = rng.Range(0, 1000); _offZ = rng.Range(0, 1000);
+            _offX2 = rng.Range(0, 1000); _offZ2 = rng.Range(0, 1000);
+        }
+
+        internal void AddSettlement(V2 c, double radius) { _setC.Add(c); _setR.Add(radius); }
+
+        // ---------------------------------------------------------------- natural height
+
+        static double Fade(double t) { return t * t * t * (t * (t * 6 - 15) + 10); }
+        static double Lerp(double a, double b, double t) { return a + (b - a) * t; }
+        static double Smooth(double t) { t = t < 0 ? 0 : (t > 1 ? 1 : t); return t * t * (3 - 2 * t); }
+
+        double Grad(int h, double x, double z)
+        {
+            switch (h & 7)
+            {
+                case 0: return x + z;
+                case 1: return -x + z;
+                case 2: return x - z;
+                case 3: return -x - z;
+                case 4: return x * 1.4142135623730951;
+                case 5: return -x * 1.4142135623730951;
+                case 6: return z * 1.4142135623730951;
+                default: return -z * 1.4142135623730951;
+            }
+        }
+
+        /// <summary>Gradient noise, about [-1, 1].</summary>
+        double Noise(double x, double z)
+        {
+            double fx = Math.Floor(x), fz = Math.Floor(z);
+            int xi = (int)(((long)fx) & 255), zi = (int)(((long)fz) & 255);
+            double dx = x - fx, dz = z - fz;
+            double u = Fade(dx), v = Fade(dz);
+            int aa = _perm[_perm[xi] + zi], ab = _perm[_perm[xi] + zi + 1], ba = _perm[_perm[xi + 1] + zi], bb = _perm[_perm[xi + 1] + zi + 1];
+            double x1 = Lerp(Grad(aa, dx, dz), Grad(ba, dx - 1, dz), u);
+            double x2 = Lerp(Grad(ab, dx, dz - 1), Grad(bb, dx - 1, dz - 1), u);
+            return Lerp(x1, x2, v) * 0.7;
+        }
+
+        double Fbm(double x, double z, int octaves)
+        {
+            double sum = 0, amp = 1, norm = 0, f = 1;
+            for (int o = 0; o < octaves; o++)
+            {
+                sum += amp * Noise(x * f + _offX + o * 17.0, z * f + _offZ + o * 31.0);
+                norm += amp; amp *= 0.5; f *= 2.0;
+            }
+            return norm > 0 ? sum / norm : 0;
+        }
+
+        /// <summary>1 far from every settlement, 0 inside radius + margin, smooth in between.</summary>
+        double BasinFactor(double x, double z)
+        {
+            double f = 1;
+            for (int i = 0; i < _setC.Count; i++)
+            {
+                double d = Math.Sqrt((x - _setC[i].X) * (x - _setC[i].X) + (z - _setC[i].Z) * (z - _setC[i].Z));
+                double u = (d - (_setR[i] + Spec.SettlementFlatMarginM)) / Math.Max(1.0, Spec.BasinTransitionM);
+                f = Math.Min(f, Smooth(u));
+            }
+            return f;
+        }
+
+        /// <summary>True inside the flat basin of a settlement (radius + margin): roads there follow the natural surface closely, no tunnel or viaduct.</summary>
+        public bool InBasin(double x, double z)
+        {
+            for (int i = 0; i < _setC.Count; i++)
+            {
+                double dx = x - _setC[i].X, dz = z - _setC[i].Z, r = _setR[i] + Spec.SettlementFlatMarginM;
+                if (dx * dx + dz * dz < r * r) return true;
+            }
+            return false;
+        }
+
+        double Mountain(double x, double z)
+        {
+            V2 a = Spec.MountainA, ab = Spec.MountainB - a;
+            double l2 = V2.Dot(ab, ab);
+            double t = l2 < 1e-9 ? 0 : Math.Max(0, Math.Min(1, ((x - a.X) * ab.X + (z - a.Z) * ab.Z) / l2));
+            double px = a.X + ab.X * t - x, pz = a.Z + ab.Z * t - z;
+            double d = Math.Sqrt(px * px + pz * pz);
+            double u = d / Math.Max(1.0, Spec.MountainWidthM * 0.5);
+            if (u >= 1) return 0;
+            double q = 1 - u * u;
+            double rough = 0.75 + 0.25 * Math.Max(-1, Math.Min(1, 1.6 * Noise(x / 2200.0 + _offX2, z / 2200.0 + _offZ2)));
+            return Spec.MountainReliefM * q * q * q * rough;
+        }
+
+        /// <summary>Natural terrain height in metres; 0 when the spec is flat.</summary>
+        public double Natural(double x, double z)
+        {
+            if (!_enabled) return 0;
+            double b = BasinFactor(x, z);
+            double hills = Spec.ReliefM * 0.5 * (0.12 + 0.88 * b) * Fbm(x / Math.Max(10.0, Spec.BaseWavelengthM), z / Math.Max(10.0, Spec.BaseWavelengthM), Math.Max(1, Spec.Octaves)) * 1.6;
+            double m = Spec.HasMountain ? Mountain(x, z) * b : 0;
+            return hills + m;
+        }
+
+        // ---------------------------------------------------------------- carved terrain
+
+        /// <summary>Registers the ground edges (road y is the authority) and the tunnel portal footprints. Called once, after the graph is final.</summary>
+        internal void Bind(RoadGraph g)
+        {
+            if (!_enabled) return;
+            var tunnelEnds = new Dictionary<int, int>();
+            foreach (var e in g.Edges)
+            {
+                if (e.Span == "tunnel")
+                {
+                    int c;
+                    tunnelEnds.TryGetValue(e.A, out c); tunnelEnds[e.A] = c + 1;
+                    tunnelEnds.TryGetValue(e.B, out c); tunnelEnds[e.B] = c + 1;
+                }
+            }
+            foreach (var e in g.Edges)
+            {
+                double hw = e.WidthM * 0.5;
+                if (e.Span == "ground")
+                {
+                    bool capA = g.Nodes[e.A].Kind != NodeKind.Portal, capB = g.Nodes[e.B].Kind != NodeKind.Portal;
+                    for (int i = 0; i + 1 < e.Pts.Length; i++)
+                    {
+                        var s = new Seg { A = e.Pts[i], B = e.Pts[i + 1], YA = e.H[i], YB = e.H[i + 1], Hw = hw, CapA = i > 0 || capA, CapB = i + 2 < e.Pts.Length || capB };
+                        _segIdx.Add(s.A, s.B, _segs.Count);
+                        _segs.Add(s);
+                    }
+                }
+                else if (e.Span == "tunnel")
+                {
+                    // the first / last HoleLeadM metres of a tunnel (measured from the portal node) are open
+                    if (tunnelEnds[e.A] == 1) AddHole(e, true, hw + HoleMarginM);
+                    if (tunnelEnds[e.B] == 1) AddHole(e, false, hw + HoleMarginM);
+                }
+            }
+        }
+
+        void AddHole(GEdge e, bool fromA, double r)
+        {
+            double left = HoleLeadM;
+            int n = e.Pts.Length;
+            for (int k = 0; k + 1 < n && left > 1e-9; k++)
+            {
+                V2 p = fromA ? e.Pts[k] : e.Pts[n - 1 - k], q = fromA ? e.Pts[k + 1] : e.Pts[n - 2 - k];
+                double len = V2.Dist(p, q);
+                if (len < 1e-9) continue;
+                double use = Math.Min(len, left);
+                V2 q2 = p + (q - p) * (use / len);
+                var s = new Seg { A = p, B = q2, Hw = r };
+                _holeIdx.Add(p, q2, _holeSegs.Count);
+                _holeSegs.Add(s);
+                left -= use;
+            }
+        }
+
+        static double Clamp(double v, double lo, double hi) { return v < lo ? lo : (v > hi ? hi : v); }
+
+        double HeightWith(double x, double z, List<int> cand)
+        {
+            double n = Natural(x, z);
+            if (!_enabled) return n;
+            double bestD = double.MaxValue, bestY = 0; int bestId = -1;
+            for (int ci = 0; ci < cand.Count; ci++)
+            {
+                int id = cand[ci];
+                var s = _segs[id];
+                double abx = s.B.X - s.A.X, abz = s.B.Z - s.A.Z;
+                double l2 = abx * abx + abz * abz;
+                double t = l2 < 1e-12 ? 0 : ((x - s.A.X) * abx + (z - s.A.Z) * abz) / l2;
+                if (t < 0) { if (!s.CapA) continue; t = 0; }
+                else if (t > 1) { if (!s.CapB) continue; t = 1; }
+                double qx = s.A.X + abx * t - x, qz = s.A.Z + abz * t - z;
+                double deff = Math.Sqrt(qx * qx + qz * qz) - s.Hw;
+                if (deff < bestD || (deff == bestD && id < bestId)) { bestD = deff; bestId = id; bestY = s.YA + (s.YB - s.YA) * t; }
+            }
+            if (bestId < 0) return n;
+            double k = Math.Max(0, (bestD - ShoulderM) / SlopeRun);
+            return bestY + Clamp(n - bestY, -k, k);
+        }
+
+        static List<int> Scratch() { return _scratch ?? (_scratch = new List<int>()); }
+
+        /// <summary>Carved height T(x,z): the road is the authority inside half width + 1.5 m, then cut / fill at 1:1.5 back to the natural height.</summary>
+        public double Height(double x, double z)
+        {
+            if (!_enabled) return 0;
+            var c = Scratch();
+            double pad = MaxDiffM * SlopeRun + ShoulderM + 12.0;
+            _segIdx.Query(new V2(x - pad, z - pad), new V2(x + pad, z + pad), c);
+            return HeightWith(x, z, c);
+        }
+
+        /// <summary>True where the terrain is open for a tunnel mouth: the footprint (width + 1 m each side) within 8 m of a portal.</summary>
+        public bool Hole(double x, double z)
+        {
+            if (!_enabled || _holeSegs.Count == 0) return false;
+            var c = Scratch();
+            _holeIdx.Query(new V2(x - 20, z - 20), new V2(x + 20, z + 20), c);
+            return HoleWith(x, z, c);
+        }
+
+        bool HoleWith(double x, double z, List<int> cand)
+        {
+            for (int i = 0; i < cand.Count; i++)
+            {
+                var s = _holeSegs[cand[i]];
+                double abx = s.B.X - s.A.X, abz = s.B.Z - s.A.Z;
+                double l2 = abx * abx + abz * abz;
+                double t = l2 < 1e-12 ? 0 : Clamp(((x - s.A.X) * abx + (z - s.A.Z) * abz) / l2, 0, 1);
+                double qx = s.A.X + abx * t - x, qz = s.A.Z + abz * t - z;
+                if (qx * qx + qz * qz < s.Hw * s.Hw) return true;
+            }
+            return false;
+        }
+
+        /// <summary>Heights and hole flags on an (n+1)^2 grid, n = round(sizeM / stepM). Sample (ix, iz) lies at x0 + sizeM * ix / n, z0 + sizeM * iz / n, so the
+        /// border samples of two adjacent tiles are the same point and the same value, bit for bit.</summary>
+        public TerrainTile SampleTile(double x0, double z0, double sizeM, double stepM)
+        {
+            int n = Math.Max(1, (int)Math.Round(sizeM / stepM));
+            int w = n + 1;
+            var tile = new TerrainTile { N = n, Heights = new float[w * w], Holes = new bool[w * w] };
+            if (!_enabled) return tile;
+            var cand = new List<int>();
+            double pad = MaxDiffM * SlopeRun + ShoulderM + 12.0;
+            _segIdx.Query(new V2(x0 - pad, z0 - pad), new V2(x0 + sizeM + pad, z0 + sizeM + pad), cand);
+            var hc = new List<int>();
+            _holeIdx.Query(new V2(x0 - 20, z0 - 20), new V2(x0 + sizeM + 20, z0 + sizeM + 20), hc);
+            for (int iz = 0; iz < w; iz++)
+            {
+                double z = z0 + sizeM * ((double)iz / n);
+                for (int ix = 0; ix < w; ix++)
+                {
+                    double x = x0 + sizeM * ((double)ix / n);
+                    tile.Heights[iz * w + ix] = (float)HeightWith(x, z, cand);
+                    if (hc.Count > 0) tile.Holes[iz * w + ix] = HoleWith(x, z, hc);
+                }
+            }
+            return tile;
+        }
+    }
+}

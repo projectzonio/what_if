@@ -16,6 +16,39 @@ namespace NightRacer.WorldGen
     {
         static string F(double v) { return v.ToString("0.###", CultureInfo.InvariantCulture); }
 
+        /// <summary>All validators including the terrain checks (RG-118). With a flat terrain model it equals All(g, rules).</summary>
+        public static List<Finding> All(RoadGraph g, WorldRules rules, TerrainModel terrain)
+        {
+            var l = All(g, rules);
+            if (terrain != null && terrain.Enabled) l.AddRange(Terrain(g, rules, terrain));
+            return l;
+        }
+
+        public const double MaxCutM = 12.0, MaxFillM = 6.0, MinTunnelCoverM = 7.5, MinViaductClearanceM = 2.0;
+
+        /// <summary>Terrain checks (RG-118): ground samples cut at most 12 m and fill at most 6 m, tunnel samples at least 7.5 m below the natural surface,
+        /// no tunnel or viaduct on a class that may not have one (local, track).</summary>
+        public static List<Finding> Terrain(RoadGraph g, WorldRules rules, TerrainModel terrain)
+        {
+            var l = new List<Finding>();
+            foreach (var e in g.Edges)
+            {
+                double worstCut = 0, worstFill = 0, minCover = double.MaxValue;
+                for (int i = 0; i < e.Pts.Length; i++)
+                {
+                    double d = terrain.Natural(e.Pts[i].X, e.Pts[i].Z) - e.H[i];   // positive = road below the natural surface
+                    if (e.Span == "ground") { worstCut = Math.Max(worstCut, d); worstFill = Math.Max(worstFill, -d); }
+                    else if (e.Span == "tunnel") minCover = Math.Min(minCover, d);
+                }
+                if (worstCut > MaxCutM + 1e-6) l.Add(new Finding("cut-depth", "edge " + e.Id + " (" + e.Class + ") cut " + F(worstCut) + " m > " + F(MaxCutM) + " m"));
+                if (worstFill > MaxFillM + 1e-6) l.Add(new Finding("fill-height", "edge " + e.Id + " (" + e.Class + ") fill " + F(worstFill) + " m > " + F(MaxFillM) + " m"));
+                if (e.Span == "tunnel" && minCover < MinTunnelCoverM - 1e-6) l.Add(new Finding("tunnel-cover", "edge " + e.Id + " (" + e.Class + ") surface only " + F(minCover) + " m above the road < " + F(MinTunnelCoverM) + " m"));
+                if (e.Span != "ground" && (e.Class == RoadClass.Local || e.Class == RoadClass.Track))
+                    l.Add(new Finding("span-on-local", "edge " + e.Id + " (" + e.Class + ") is a " + e.Span + ": local streets never get a tunnel or a viaduct"));
+            }
+            return l;
+        }
+
         public static List<Finding> All(RoadGraph g, WorldRules rules)
         {
             var l = new List<Finding>();
@@ -201,10 +234,11 @@ namespace NightRacer.WorldGen
                 {
                     double min = rules.BridgeMin(s.Class);
                     if (s.LengthM < min) l.Add(new Finding("bridge-length", "span " + s.Id + " (" + s.Class + ") " + F(s.LengthM) + " m < " + F(min) + " m"));
-                    if (s.ClearanceM < rules.ClearanceM - 1e-9) l.Add(new Finding("bridge-clearance", "span " + s.Id + " clearance " + F(s.ClearanceM) + " m < " + F(rules.ClearanceM) + " m"));
+                    double minClear = s.Layer == 0 ? MinViaductClearanceM : rules.ClearanceM;   // layer 0 = viaduct over ground (RG-118), layer 1 = bridge over a road
+                    if (s.ClearanceM < minClear - 1e-9) l.Add(new Finding("bridge-clearance", "span " + s.Id + " clearance " + F(s.ClearanceM) + " m < " + F(minClear) + " m"));
                 }
-                else if (s.Kind == "tunnel" && s.Class == RoadClass.Motorway && s.LengthM < rules.TunnelMinM)
-                    l.Add(new Finding("tunnel-length", "span " + s.Id + " " + F(s.LengthM) + " m < " + F(rules.TunnelMinM) + " m"));
+                else if (s.Kind == "tunnel" && s.LengthM < rules.TunnelMin(s.Class))
+                    l.Add(new Finding("tunnel-length", "span " + s.Id + " (" + s.Class + ") " + F(s.LengthM) + " m < " + F(rules.TunnelMin(s.Class)) + " m"));
             }
             return l;
         }
