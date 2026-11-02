@@ -251,5 +251,142 @@ GNode N(RoadGraph g, double x, double z, string kind = NodeKind.Joint) => g.AddN
     Check("growth: the streets pass every validator", Validators.All(ga.Graph, WorldRules.Synthetic()).Count == 0 && ga.Unconnected == 0);
 }
 
+// ---- terrain (RG-118, W5a) ----
+{
+    string baseSpec(long seed, string terrain) => "{\"seed\":" + seed + ",\"size_km\":10,\"city\":{\"x\":0,\"z\":0,\"radius_m\":1400},\"villages\":4,\"motorway\":{\"entry_x\":-5000,\"entry_z\":-2200,\"exit_x\":5000,\"exit_z\":1600}"
+        + (terrain.Length > 0 ? ",\"terrain\":" + terrain : "") + "}";
+    const string hilly = "{\"relief_m\":60,\"base_wavelength_m\":1400,\"octaves\":5,\"mountain\":{\"x0\":-3300,\"z0\":-5000,\"x1\":-2700,\"z1\":5000,\"width_m\":2400,\"relief_m\":350},\"settlement_flat_margin_m\":300}";
+    var syn = WorldRules.Synthetic();
+
+    // relief 0 -> identical graph (the five geometry files are byte-identical; provenance carries the spec text, so only it may differ)
+    var flatA = WorldSpec.FromJson(baseSpec(3, "")); var flatB = WorldSpec.FromJson(baseSpec(3, "{\"relief_m\":0}"));
+    var fa = Generator.Run(flatA, syn); var fb = Generator.Run(flatB, syn);
+    string ha, hb;
+    var filesA = Export.Build(fa.Graph, flatA, syn, null, out ha); var filesB = Export.Build(fb.Graph, flatB, syn, null, out hb);
+    Check("terrain: relief 0 gives the identical graph (nodes, edges, profiles, junctions, spans)", new[] { "nodes", "edges", "profiles", "junctions", "spans" }.All(n => filesA[n] == filesB[n]));
+    Check("terrain: a flat spec has a disabled terrain model with height 0 and no holes", !fb.Terrain.Enabled && fb.Terrain.Height(123.4, -567.8) == 0 && fb.Terrain.Natural(10, 10) == 0 && !fb.Terrain.Hole(0, 0));
+    Check("terrain: a flat spec has only the 5 m bridge decks and their ramps as heights", fb.Graph.Spans.All(s => s.Kind == "bridge" && !s.Viaduct) && fb.Graph.Edges.All(e => e.H.All(h => h >= 0 && h <= 5.0 + 1e-9) && (e.Class == RoadClass.Motorway || e.H.All(h => h == 0))));
+
+    // crafted graph: ground road with a cut deepening from 3 to 8 m, then a tunnel 10 m below the surface, then ground again
+    var ts = WorldSpec.FromJson(baseSpec(1, hilly));
+    var tm = new TerrainModel(ts);
+    var cg = new RoadGraph();
+    Func<double, double> nat = x => tm.Natural(x, 0);
+    GEdge Road(int a, int b, double x0, double x1, double below, string span)
+    {
+        int n = (int)Math.Round((x1 - x0) / 10);
+        var pts = new V2[n + 1]; var h = new double[n + 1]; var k = new double[n + 1];
+        for (int i = 0; i <= n; i++) { double x = x0 + (x1 - x0) * i / n; pts[i] = new V2(x, 0); h[i] = nat(x) - below; }
+        return cg.AddEdge(a, b, RoadClass.Primary, pts, h, k, 0, span);
+    }
+    var n0 = cg.AddNode(new V2(0, 0), nat(0) - 3, NodeKind.End); var n1 = cg.AddNode(new V2(200, 0), nat(200) - 8, NodeKind.Portal);
+    var n2 = cg.AddNode(new V2(600, 0), nat(600) - 10, NodeKind.Portal); var n3 = cg.AddNode(new V2(800, 0), nat(800) - 3, NodeKind.End);
+    var ground = Road(n0.Id, n1.Id, 0, 200, 3, "ground");
+    for (int i = 0; i < ground.H.Length; i++) ground.H[i] = nat(ground.Pts[i].X) - 3 - 5.0 * i / (ground.H.Length - 1);
+    var tun = Road(n1.Id, n2.Id, 200, 600, 10, "tunnel");
+    tun.H[0] = nat(200) - 8;
+    var out2 = Road(n2.Id, n3.Id, 600, 800, 3, "ground");
+    out2.H[0] = nat(600) - 10;
+    tm.Bind(cg);
+    double hw = ground.WidthM * 0.5;
+
+    double worst = 0;
+    foreach (var e in new[] { ground, out2 })
+        for (int i = 0; i < e.Pts.Length; i++) worst = Math.Max(worst, Math.Abs(tm.Height(e.Pts[i].X, e.Pts[i].Z) - e.H[i]));
+    Check("terrain: carved height equals the road height on the centreline (<= 1 cm)", worst <= 0.01, worst.ToString());
+    double xq = 50, yRoad = ground.H[5];
+    bool shoulderOk = true, slopeOk = true;
+    for (double off = 0; off <= hw + 1.5 + 1e-9; off += 0.5) shoulderOk &= Math.Abs(tm.Height(xq, off) - yRoad) < 1e-6;
+    foreach (double d in new[] { 0.5, 1.5, 3.0, 4.5, 9.0, 20.0 })
+    {
+        double zq = hw + 1.5 + d, nq = tm.Natural(xq, zq), k = d / 1.5;
+        double want = yRoad + Math.Max(-k, Math.Min(k, nq - yRoad));
+        slopeOk &= Math.Abs(tm.Height(xq, zq) - want) < 1e-6;
+    }
+    Check("terrain: flat shoulder of half width + 1.5 m at road level", shoulderOk);
+    Check("terrain: cut slope 1:1.5 from the shoulder back to the natural height", slopeOk);
+    Check("terrain: far from any road the carved height is the natural height", Math.Abs(tm.Height(400, 300) - tm.Natural(400, 300)) < 1e-12);
+    Check("terrain: no carving over the tunnel (the natural height stays)", Math.Abs(tm.Height(400, 0) - nat(400)) < 1e-12);
+    Check("terrain: ground ends at a portal without a cap (no ledge beyond it)", Math.Abs(tm.Height(203, 0) - tm.Natural(203, 0)) < 1e-12, tm.Height(203, 0) + " vs " + tm.Natural(203, 0));
+    Check("terrain: hole mask opens the tunnel mouth within 8 m of the portal", tm.Hole(204, 0) && tm.Hole(596, 0) && tm.Hole(204, hw + 0.5));
+    Check("terrain: no hole beyond 8 m, beside the footprint or over the open road", !tm.Hole(211, 0) && !tm.Hole(589, 0) && !tm.Hole(204, hw + 1.5) && !tm.Hole(400, 0) && !tm.Hole(100, 0));
+    int holeScan = 0, holeAway = 0;
+    for (double x = -20; x <= 820; x += 2) for (double z = -40; z <= 40; z += 2) if (tm.Hole(x, z)) { holeScan++; if (Math.Min(Math.Abs(x - 200), Math.Abs(x - 600)) > 8.01) holeAway++; }
+    Check("terrain: hole samples exist and lie only within 8 m of a portal", holeScan > 0 && holeAway == 0, holeScan + " / " + holeAway);
+
+    // terrain validators on crafted cases
+    bool Fails(RoadGraph g2, string check) => Validators.Terrain(g2, syn, tm).Any(f => f.Check == check);
+    Check("terrain validator: the crafted graph (cut up to 8 m, tunnel 10 m deep) is clean", Validators.Terrain(cg, syn, tm).Count == 0, string.Join("; ", Validators.Terrain(cg, syn, tm)));
+    RoadGraph Single(string cls, string span, Func<int, double> below, int n = 10)
+    {
+        var g2 = new RoadGraph();
+        var a = g2.AddNode(new V2(0, 0), 0, NodeKind.End); var c = g2.AddNode(new V2(10 * n, 0), 0, NodeKind.End);
+        var pts = new V2[n + 1]; var h = new double[n + 1];
+        for (int i = 0; i <= n; i++) { pts[i] = new V2(10 * i, 0); h[i] = nat(pts[i].X) - below(i); }
+        g2.AddEdge(a.Id, c.Id, cls, pts, h, new double[n + 1], 0, span);
+        return g2;
+    }
+    Check("terrain validator: a tunnel 6 m below the surface (cover < 7.5 m) fails", Fails(Single(RoadClass.Primary, "tunnel", i => 6.0, 40), "tunnel-cover"));
+    Check("terrain validator: a tunnel 8 m below the surface passes", !Fails(Single(RoadClass.Primary, "tunnel", i => 8.0, 40), "tunnel-cover"));
+    Check("terrain validator: a ground sample 13 m below the surface fails the 12 m cut limit", Fails(Single(RoadClass.Secondary, "ground", i => i == 4 ? 13.0 : 2.0), "cut-depth"));
+    Check("terrain validator: a ground sample 6.5 m above the surface fails the 6 m fill limit", Fails(Single(RoadClass.Secondary, "ground", i => i == 4 ? -6.5 : -1.0), "fill-height"));
+    Check("terrain validator: a viaduct on a local street fails", Fails(Single(RoadClass.Local, "bridge", i => -8.0), "span-on-local"));
+
+    // generated worlds on the terrain spec: validators, determinism, tiles
+    var tsp = WorldSpec.FromJson(baseSpec(1, hilly));
+    var g1 = Generator.Run(tsp, syn); var g2r = Generator.Run(WorldSpec.FromJson(baseSpec(1, hilly)), syn);
+    var fnd = Validators.All(g1.Graph, syn, g1.Terrain);
+    Check("terrain: a generated hilly world passes every validator including the terrain checks", fnd.Count == 0 && g1.Unconnected == 0, string.Join("; ", fnd.Take(5)));
+    Check("terrain: the hilly world has tunnels and viaducts", g1.Graph.Spans.Any(s => s.Kind == "tunnel") && g1.Graph.Spans.Any(s => s.Kind == "bridge" && s.Layer == 0), g1.Graph.Spans.Count + " spans");
+    Check("terrain: tunnel cover >= 7.5 m below the surface at every tunnel sample", g1.Graph.Edges.Where(e => e.Span == "tunnel").All(e => Enumerable.Range(0, e.Pts.Length).All(i => g1.Terrain.Natural(e.Pts[i].X, e.Pts[i].Z) - e.H[i] >= 7.5 - 1e-9)));
+    Check("terrain: no tunnel or viaduct on a local street", g1.Graph.Edges.Where(e => e.Class == RoadClass.Local).All(e => e.Span == "ground"));
+    Check("terrain: ground samples cut <= 12 m and fill <= 6 m", g1.Graph.Edges.Where(e => e.Span == "ground").All(e => Enumerable.Range(0, e.Pts.Length).All(i => { double d = g1.Terrain.Natural(e.Pts[i].X, e.Pts[i].Z) - e.H[i]; return d <= 12 + 1e-9 && d >= -6 - 1e-9; })));
+    string ea, eb; Export.Build(g1.Graph, tsp, syn, null, out ea); Export.Build(g2r.Graph, tsp, syn, null, out eb);
+    Check("terrain: same seed and spec give the same graph hash", ea == eb);
+    var t1 = g1.Terrain.SampleTile(-128, -128, 256, 4); var t2 = g2r.Terrain.SampleTile(-128, -128, 256, 4);
+    Check("terrain: same seed gives the same terrain samples", t1.Heights.SequenceEqual(t2.Heights) && t1.Holes.SequenceEqual(t2.Holes));
+    var other = Generator.Run(WorldSpec.FromJson(baseSpec(2, hilly)), syn);
+    Check("terrain: another seed gives another terrain", !other.Terrain.SampleTile(-128, -128, 256, 4).Heights.SequenceEqual(t1.Heights));
+
+    // tiles: shared borders are bit-identical, a tile sample equals the point query, ground road centrelines carve to the road height
+    bool seamE = true, seamN = true, seamHole = true;
+    foreach (var (tx, tz) in new[] { (0.0, 0.0), (-3328.0, -1024.0), (-2816.0, 768.0) })
+    {
+        var tw = g1.Terrain.SampleTile(tx, tz, 256, 4); var te = g1.Terrain.SampleTile(tx + 256, tz, 256, 4); var tn = g1.Terrain.SampleTile(tx, tz + 256, 256, 4);
+        int w = tw.N + 1;
+        for (int i = 0; i < w; i++)
+        {
+            seamE &= BitConverter.DoubleToInt64Bits(tw.Heights[i * w + tw.N]) == BitConverter.DoubleToInt64Bits(te.Heights[i * w]);
+            seamN &= BitConverter.DoubleToInt64Bits(tw.Heights[tw.N * w + i]) == BitConverter.DoubleToInt64Bits(tn.Heights[i]);
+            seamHole &= tw.Holes[i * w + tw.N] == te.Holes[i * w] && tw.Holes[tw.N * w + i] == tn.Holes[i];
+        }
+    }
+    Check("terrain: adjacent tiles share bit-identical border samples (east and north, heights and holes)", seamE && seamN && seamHole);
+    {
+        var tw = g1.Terrain.SampleTile(-3328, -1024, 256, 4); int w = tw.N + 1;
+        var rnd = new Rng(5); bool pointOk = true;
+        for (int i = 0; i < 200; i++) { int ix = rnd.Int(w), iz = rnd.Int(w); pointOk &= tw.Heights[iz * w + ix] == (float)g1.Terrain.Height(-3328 + 4.0 * ix, -1024 + 4.0 * iz); }
+        Check("terrain: a tile sample equals the point query", pointOk);
+    }
+    double wr = 0; int nr = 0;
+    foreach (var e in g1.Graph.Edges.Where(q => q.Span == "ground"))
+        for (int i = 0; i < e.Pts.Length; i++) { wr = Math.Max(wr, Math.Abs(g1.Terrain.Height(e.Pts[i].X, e.Pts[i].Z) - e.H[i])); nr++; }
+    Check("terrain: carved height under every ground road sample equals the road height (<= 1 cm)", nr > 1000 && wr <= 0.01, nr + " samples, worst " + wr);
+    int holesNearPortal = 0, holesElsewhere = 0;
+    var portals = g1.Graph.Nodes.Where(n => n.Kind == NodeKind.Portal && g1.Graph.Edges.Any(e => e.Span == "tunnel" && (e.A == n.Id || e.B == n.Id))).ToList();
+    foreach (var p in portals)
+    {
+        var tl = g1.Terrain.SampleTile(Math.Floor(p.P.X / 64) * 64 - 64, Math.Floor(p.P.Z / 64) * 64 - 64, 192, 2); int w = tl.N + 1;
+        for (int iz = 0; iz < w; iz++) for (int ix = 0; ix < w; ix++)
+            if (tl.Holes[iz * w + ix])
+            {
+                V2 q = new V2(Math.Floor(p.P.X / 64) * 64 - 64 + 2.0 * ix, Math.Floor(p.P.Z / 64) * 64 - 64 + 2.0 * iz);
+                double dmin = portals.Min(o => V2.Dist(o.P, q));
+                if (dmin <= 8 + 12.5 + 1.0 + 0.1) holesNearPortal++; else holesElsewhere++;
+            }
+    }
+    Check("terrain: in the generated world holes are only within 8 m + footprint of a tunnel portal", portals.Count > 0 && holesNearPortal > 0 && holesElsewhere == 0, portals.Count + " portals, " + holesNearPortal + " near, " + holesElsewhere + " elsewhere");
+}
+
 Console.WriteLine(failures == 0 ? "ALL PASSED" : failures + " FAILED");
 return failures == 0 ? 0 : 1;

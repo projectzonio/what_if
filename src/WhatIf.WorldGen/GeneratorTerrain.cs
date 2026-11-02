@@ -216,7 +216,7 @@ namespace NightRacer.WorldGen
                         GSpan sp;
                         if (!spanOfRun.TryGetValue(q, out sp))
                         {
-                            sp = new GSpan { Id = _g.Spans.Count, Kind = kind, Class = r.Class, StartNode = rs.CutNode[c], Layer = run.Cross ? 1 : 0 };
+                            sp = new GSpan { Id = _g.Spans.Count, Kind = kind, Class = r.Class, StartNode = rs.CutNode[c], Layer = run.Cross ? 1 : 0, Viaduct = !run.Tunnel && !run.Cross };
                             double metric = double.MaxValue;
                             for (int i = run.I0; i <= run.I1; i++)
                                 metric = Math.Min(metric, run.Tunnel ? rs.Nat[i] - rs.Y[i] - LiningM : rs.Y[i] - rs.Nat[i]);

@@ -103,7 +103,9 @@ namespace NightRacer.WorldGen
                 .Add("purpose", "generated road network (W3): no real road shape; rules learned from open data (ADR-032)")
                 .Add("generator", new JObj().Add("seed", spec.Seed).Add("spec", specObj).Add("rules_sha256", rules.Sha256))
                 .Add("window", new JObj().Add("name", "generated").Add("size_km", spec.SizeKm).Add("frame", "x east, y up, z north, metres, origin at the world centre"))
-                .Add("parameters", new JObj().Add("step_m", rules.StepM).Add("flat_terrain", true).Add("tunnels", "none (no terrain until W5)"))
+                .Add("parameters", spec.Terrain.Enabled
+                    ? new JObj().Add("step_m", rules.StepM).Add("flat_terrain", false).Add("tunnels", "from the road vertical profile on the procedural terrain (RG-118, W5a)")
+                    : new JObj().Add("step_m", rules.StepM).Add("flat_terrain", true).Add("tunnels", "none (no terrain until W5)"))
                 .Add("osm", osm).Add("dem", dem).Add("sources", sources ?? new List<object>());
         }
 

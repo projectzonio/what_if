@@ -47,6 +47,7 @@ namespace NightRacer.WorldGen
         public double LengthM;
         public double ClearanceM;        // bridge: deck above the crossed road (design 5 m)
         public double CoverDepthM;       // tunnel
+        public bool Viaduct;             // bridge over ground with no crossed road (RG-118): clearance above the terrain, not above a road
         public int Layer;
     }
 

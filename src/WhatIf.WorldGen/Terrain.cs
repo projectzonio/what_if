@@ -58,7 +58,8 @@ namespace NightRacer.WorldGen
         {
             public V2 A, B;
             public double YA, YB, Hw;
-            public bool CapA, CapB;
+            public bool CapA, CapB;   // round cap at the segment ends of an edge (false at a portal: the road continues in a tunnel or on a bridge)
+            public int Prev = -1, Next = -1;   // neighbouring segments of the same edge
         }
 
         public readonly TerrainSpec Spec;
@@ -205,9 +206,11 @@ namespace NightRacer.WorldGen
                 if (e.Span == "ground")
                 {
                     bool capA = g.Nodes[e.A].Kind != NodeKind.Portal, capB = g.Nodes[e.B].Kind != NodeKind.Portal;
-                    for (int i = 0; i + 1 < e.Pts.Length; i++)
+                    int first = _segs.Count, count = e.Pts.Length - 1;
+                    for (int i = 0; i < count; i++)
                     {
-                        var s = new Seg { A = e.Pts[i], B = e.Pts[i + 1], YA = e.H[i], YB = e.H[i + 1], Hw = hw, CapA = i > 0 || capA, CapB = i + 2 < e.Pts.Length || capB };
+                        var s = new Seg { A = e.Pts[i], B = e.Pts[i + 1], YA = e.H[i], YB = e.H[i + 1], Hw = hw, CapA = i == 0 ? capA : true, CapB = i + 1 == count ? capB : true };
+                        s.Prev = i > 0 ? first + i - 1 : -1; s.Next = i + 1 < count ? first + i + 1 : -1;
                         _segIdx.Add(s.A, s.B, _segs.Count);
                         _segs.Add(s);
                     }
@@ -241,26 +244,43 @@ namespace NightRacer.WorldGen
 
         static double Clamp(double v, double lo, double hi) { return v < lo ? lo : (v > hi ? hi : v); }
 
+        static double Param(Seg s, double x, double z)
+        {
+            double abx = s.B.X - s.A.X, abz = s.B.Z - s.A.Z, l2 = abx * abx + abz * abz;
+            return l2 < 1e-12 ? 0 : ((x - s.A.X) * abx + (z - s.A.Z) * abz) / l2;
+        }
+
         double HeightWith(double x, double z, List<int> cand)
         {
             double n = Natural(x, z);
             if (!_enabled) return n;
-            double bestD = double.MaxValue, bestY = 0; int bestId = -1;
+            double bestD = double.MaxValue, bestY = 0, bestEff = 0; int bestId = -1;
             for (int ci = 0; ci < cand.Count; ci++)
             {
                 int id = cand[ci];
                 var s = _segs[id];
-                double abx = s.B.X - s.A.X, abz = s.B.Z - s.A.Z;
-                double l2 = abx * abx + abz * abz;
-                double t = l2 < 1e-12 ? 0 : ((x - s.A.X) * abx + (z - s.A.Z) * abz) / l2;
-                if (t < 0) { if (!s.CapA) continue; t = 0; }
-                else if (t > 1) { if (!s.CapB) continue; t = 1; }
-                double qx = s.A.X + abx * t - x, qz = s.A.Z + abz * t - z;
-                double deff = Math.Sqrt(qx * qx + qz * qz) - s.Hw;
-                if (deff < bestD || (deff == bestD && id < bestId)) { bestD = deff; bestId = id; bestY = s.YA + (s.YB - s.YA) * t; }
+                double t = Param(s, x, z);
+                // beyond an end the segment counts only as a round cap: at an edge end when the road goes on there, and at a joint only inside the wedge of a bend
+                // (the point lies behind the next segment's start), never behind a portal
+                if (t < 0)
+                {
+                    if (s.Prev >= 0) { if (Param(_segs[s.Prev], x, z) <= 1) continue; }
+                    else if (!s.CapA) continue;
+                    t = 0;
+                }
+                else if (t > 1)
+                {
+                    if (s.Next >= 0) { if (Param(_segs[s.Next], x, z) >= 0) continue; }
+                    else if (!s.CapB) continue;
+                    t = 1;
+                }
+                double qx = s.A.X + (s.B.X - s.A.X) * t - x, qz = s.A.Z + (s.B.Z - s.A.Z) * t - z;
+                double dist = Math.Sqrt(qx * qx + qz * qz);
+                // the nearest centreline decides (a stem's own centreline always wins over the wider road it joins, so T = road y under every centreline)
+                if (dist < bestD || (dist == bestD && id < bestId)) { bestD = dist; bestId = id; bestY = s.YA + (s.YB - s.YA) * t; bestEff = dist - s.Hw; }
             }
             if (bestId < 0) return n;
-            double k = Math.Max(0, (bestD - ShoulderM) / SlopeRun);
+            double k = Math.Max(0, (bestEff - ShoulderM) / SlopeRun);
             return bestY + Clamp(n - bestY, -k, k);
         }
 
@@ -290,10 +310,9 @@ namespace NightRacer.WorldGen
             for (int i = 0; i < cand.Count; i++)
             {
                 var s = _holeSegs[cand[i]];
-                double abx = s.B.X - s.A.X, abz = s.B.Z - s.A.Z;
-                double l2 = abx * abx + abz * abz;
-                double t = l2 < 1e-12 ? 0 : Clamp(((x - s.A.X) * abx + (z - s.A.Z) * abz) / l2, 0, 1);
-                double qx = s.A.X + abx * t - x, qz = s.A.Z + abz * t - z;
+                double t = Param(s, x, z);
+                if (t < 0 || t > 1) continue;     // an oriented strip along the first 8 m of the tunnel: no round ends
+                double qx = s.A.X + (s.B.X - s.A.X) * t - x, qz = s.A.Z + (s.B.Z - s.A.Z) * t - z;
                 if (qx * qx + qz * qz < s.Hw * s.Hw) return true;
             }
             return false;

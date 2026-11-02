@@ -234,7 +234,7 @@ namespace NightRacer.WorldGen
                 {
                     double min = rules.BridgeMin(s.Class);
                     if (s.LengthM < min) l.Add(new Finding("bridge-length", "span " + s.Id + " (" + s.Class + ") " + F(s.LengthM) + " m < " + F(min) + " m"));
-                    double minClear = s.Layer == 0 ? MinViaductClearanceM : rules.ClearanceM;   // layer 0 = viaduct over ground (RG-118), layer 1 = bridge over a road
+                    double minClear = s.Viaduct ? MinViaductClearanceM : rules.ClearanceM;   // a viaduct over ground (RG-118) needs 2 m above the terrain, a bridge over a road 5 m
                     if (s.ClearanceM < minClear - 1e-9) l.Add(new Finding("bridge-clearance", "span " + s.Id + " clearance " + F(s.ClearanceM) + " m < " + F(minClear) + " m"));
                 }
                 else if (s.Kind == "tunnel" && s.LengthM < rules.TunnelMin(s.Class))
