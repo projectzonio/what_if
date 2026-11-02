@@ -1,0 +1,594 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using NightRacer.Game;
+using NightRacer.Physics;
+using NightRacer.Streaming;
+using UnityEngine;
+using UnityEngine.Profiling;
+using UnityEngine.Rendering;
+using WG = NightRacer.WorldGen;
+
+namespace NightRacer.StreamingRuntime
+{
+    // RG-115 (W4): the third sector source next to kn5 and long. NightRacer.WorldGen road graph -> road ribbon + junction patches + bridge decks
+    // as one mesh/MeshCollider per sector (asphalt), a flat ground quad + MeshCollider per sector (grass). Pure data first (WorldGenMap), Unity objects second.
+    // Ownership: every edge sample belongs to the sector of its position (the segment sample k -> k+1 is built by the sector of k), every junction patch
+    // to the sector of its node. Junction rule: each ribbon incident to a node of degree >= 3 is cut back by R = widest half width + 2 m; the patch is the
+    // convex hull of the cut ends' corner points, fanned around the node. Corner heights are the edges' own heights (a flat patch at node height left
+    // steps of up to 0.35 m on ramps), the centre is node height + 0.05 m.
+    public sealed class WorldGenMap
+    {
+        public const float CellSize = 256f, ShoulderM = 1.5f, Lift = 0.05f, DeckThickM = 0.6f, ShoulderY = 0.02f;
+
+        sealed class Geo
+        {
+            public int Edge, N;
+            public double Half;
+            public bool Bridge;
+            public double[] X, Z, Y, Nx, Nz, S;   // stations after trimming; N = left normal, S = metres along the whole edge (UV v)
+        }
+
+        public sealed class Content
+        {
+            public List<Vector3> RoadPos = new List<Vector3>(), RoadNor = new List<Vector3>();
+            public List<Vector2> RoadUv = new List<Vector2>();
+            public List<int> RoadIdx = new List<int>();
+            public Vector3[] GroundPos = new Vector3[4], GroundNor = new Vector3[4];
+            public Vector2[] GroundUv = new Vector2[4];
+            public int[] GroundIdx = new int[6];
+            public ulong RoadHash = 14695981039346656037UL;
+        }
+
+        public readonly WG.WorldSpec Spec;
+        public readonly WG.RoadGraph Graph;
+        public readonly SectorGrid Grid = new SectorGrid(CellSize, 0f, 0f);
+        public readonly SectorMap Map;
+        public int ShortEdgesCapped, SkippedEdges, PatchesBuilt;
+        readonly Geo[] geo;
+        readonly int[] degree;
+        readonly Dictionary<SectorId, List<long>> segs = new Dictionary<SectorId, List<long>>();
+        readonly Dictionary<SectorId, List<int>> patches = new Dictionary<SectorId, List<int>>();
+        readonly List<int>[] incident;
+
+        public WorldGenMap(WG.WorldSpec spec, WG.RoadGraph graph)
+        {
+            Spec = spec; Graph = graph;
+            degree = graph.Degrees(); incident = graph.Incident();
+            var trim = new double[graph.Nodes.Count];
+            foreach (WG.GNode n in graph.Nodes)
+            {
+                if (degree[n.Id] < 3) continue;
+                double half = 0;
+                foreach (int ei in incident[n.Id]) half = Math.Max(half, graph.Edges[ei].WidthM * 0.5);
+                trim[n.Id] = half + 2.0;
+            }
+            geo = new Geo[graph.Edges.Count];
+            foreach (WG.GEdge e in graph.Edges)
+            {
+                geo[e.Id] = MakeGeo(e, trim[e.A], trim[e.B]);
+                if (geo[e.Id] == null) SkippedEdges++;
+            }
+            foreach (Geo g in geo)
+            {
+                if (g == null) continue;
+                for (int k = 0; k < g.N - 1; k++)
+                {
+                    SectorId id = Grid.CellOf((float)g.X[k], (float)g.Z[k]);
+                    List<long> l;
+                    if (!segs.TryGetValue(id, out l)) segs[id] = l = new List<long>();
+                    l.Add(((long)g.Edge << 20) | (long)k);
+                }
+            }
+            foreach (WG.GNode n in graph.Nodes)
+            {
+                if (degree[n.Id] < 3) continue;
+                SectorId id = Grid.CellOf((float)n.P.X, (float)n.P.Z);
+                List<int> l;
+                if (!patches.TryGetValue(id, out l)) patches[id] = l = new List<int>();
+                l.Add(n.Id);
+            }
+            Map = new SectorMap(Grid);
+            Index();
+        }
+
+        Geo MakeGeo(WG.GEdge e, double trimA, double trimB)
+        {
+            int m = e.Pts.Length;
+            if (m < 2) return null;
+            var s = new double[m];
+            for (int i = 1; i < m; i++) s[i] = s[i - 1] + WG.V2.Dist(e.Pts[i], e.Pts[i - 1]);
+            double len = s[m - 1];
+            if (len < 1.0) return null;
+            double cap = Math.Max(0.0, (len - 1.0) * 0.5);
+            if (trimA > cap || trimB > cap) ShortEdgesCapped++;
+            double a = Math.Min(trimA, cap), b = len - Math.Min(trimB, cap);
+            var xs = new List<double>(); var zs = new List<double>(); var ys = new List<double>(); var ss = new List<double>();
+            Action<double> add = d =>
+            {
+                int i = 0;
+                while (i < m - 2 && s[i + 1] < d) i++;
+                double t = s[i + 1] > s[i] ? (d - s[i]) / (s[i + 1] - s[i]) : 0.0;
+                xs.Add(e.Pts[i].X + (e.Pts[i + 1].X - e.Pts[i].X) * t); zs.Add(e.Pts[i].Z + (e.Pts[i + 1].Z - e.Pts[i].Z) * t);
+                ys.Add(e.H[i] + (e.H[i + 1] - e.H[i]) * t + Lift); ss.Add(d);
+            };
+            add(a);
+            for (int i = 0; i < m; i++) if (s[i] > a + 1e-6 && s[i] < b - 1e-6) add(s[i]);
+            add(b);
+            int n = xs.Count;
+            var g = new Geo { Edge = e.Id, N = n, Half = e.WidthM * 0.5, Bridge = e.Span == "bridge", X = xs.ToArray(), Z = zs.ToArray(), Y = ys.ToArray(), S = ss.ToArray(), Nx = new double[n], Nz = new double[n] };
+            for (int k = 0; k < n; k++)
+            {
+                double tx = 0, tz = 0;
+                if (k > 0) Dir(g.X[k] - g.X[k - 1], g.Z[k] - g.Z[k - 1], ref tx, ref tz);
+                if (k < n - 1) Dir(g.X[k + 1] - g.X[k], g.Z[k + 1] - g.Z[k], ref tx, ref tz);
+                double l = Math.Sqrt(tx * tx + tz * tz);
+                if (l < 1e-9) { tx = 1; tz = 0; l = 1; }
+                g.Nx[k] = -tz / l; g.Nz[k] = tx / l;
+            }
+            return g;
+        }
+
+        static void Dir(double dx, double dz, ref double tx, ref double tz)
+        {
+            double l = Math.Sqrt(dx * dx + dz * dz);
+            if (l < 1e-9) return;
+            tx += dx / l; tz += dz / l;
+        }
+
+        // ------------------------------------------------------------------------------------------------------------------------------ index
+        void Index()
+        {
+            var cells = new HashSet<SectorId>();
+            foreach (SectorId id in segs.Keys) cells.Add(id);
+            foreach (SectorId id in patches.Keys) cells.Add(id);
+            var ring = new HashSet<SectorId>(cells);
+            foreach (SectorId id in cells)
+                for (int dz = -1; dz <= 1; dz++)
+                    for (int dx = -1; dx <= 1; dx++) ring.Add(new SectorId(id.X + dx, id.Z + dz));
+            foreach (SectorId id in ring)
+            {
+                float x0 = Grid.MinX(id), z0 = Grid.MinZ(id), x1 = x0 + CellSize, z1 = z0 + CellSize;
+                var info = new SectorInfo { Id = id, MinX = x0, MinZ = z0, MaxX = x1, MaxZ = z1 };
+                int nSeg = 0;
+                List<long> l;
+                if (segs.TryGetValue(id, out l))
+                {
+                    nSeg = l.Count;
+                    foreach (long p in l)
+                    {
+                        Geo g = geo[(int)(p >> 20)]; int k = (int)(p & 0xFFFFF);
+                        float m = (float)g.Half + ShoulderM + 0.5f;
+                        info.MinX = Math.Min(info.MinX, (float)Math.Min(g.X[k], g.X[k + 1]) - m); info.MaxX = Math.Max(info.MaxX, (float)Math.Max(g.X[k], g.X[k + 1]) + m);
+                        info.MinZ = Math.Min(info.MinZ, (float)Math.Min(g.Z[k], g.Z[k + 1]) - m); info.MaxZ = Math.Max(info.MaxZ, (float)Math.Max(g.Z[k], g.Z[k + 1]) + m);
+                    }
+                }
+                int nPatch = patches.TryGetValue(id, out var pl) ? pl.Count : 0;
+                info.Triangles = 2 + nSeg * 6 + nPatch * 8;
+                info.Bytes = 4096 + nSeg * 3200L + nPatch * 1600L;   // meshes + cooked colliders, estimate (the planner only needs the order of magnitude)
+                Map.Add(info);
+            }
+        }
+
+        // ------------------------------------------------------------------------------------------------------------------------------ sector content
+        public Content BuildSector(SectorId id)
+        {
+            var c = new Content();
+            float x0 = Grid.MinX(id), z0 = Grid.MinZ(id), x1 = x0 + CellSize, z1 = z0 + CellSize;
+            c.GroundPos[0] = new Vector3(x0, 0, z0); c.GroundPos[1] = new Vector3(x0, 0, z1); c.GroundPos[2] = new Vector3(x1, 0, z1); c.GroundPos[3] = new Vector3(x1, 0, z0);
+            for (int i = 0; i < 4; i++) { c.GroundNor[i] = Vector3.up; c.GroundUv[i] = new Vector2(c.GroundPos[i].x / 4f, c.GroundPos[i].z / 4f); }
+            c.GroundIdx = new[] { 0, 1, 2, 0, 2, 3 };   // clockwise seen from above: front face up
+            List<long> l;
+            if (segs.TryGetValue(id, out l))
+                foreach (long p in l) Segment(c, geo[(int)(p >> 20)], (int)(p & 0xFFFFF));
+            List<int> pl;
+            if (patches.TryGetValue(id, out pl))
+                foreach (int node in pl) Patch(c, node);
+            ulong h = c.RoadHash;
+            foreach (Vector3 v in c.RoadPos) { h = Fold(h, Mm(v.x)); h = Fold(h, Mm(v.y)); h = Fold(h, Mm(v.z)); }
+            c.RoadHash = Fold(h, c.RoadIdx.Count);
+            return c;
+        }
+
+        static long Mm(float v) { return (long)Math.Round(v * 1000.0); }
+        static ulong Fold(ulong h, long v) { unchecked { return (h ^ (ulong)v) * 1099511628211UL; } }
+
+        static Vector3 Pt(Geo g, int k, double off, float y) { return new Vector3((float)(g.X[k] + g.Nx[k] * off), y, (float)(g.Z[k] + g.Nz[k] * off)); }
+
+        void Segment(Content c, Geo g, int k)
+        {
+            float h = (float)g.Half, y0 = (float)g.Y[k], y1 = (float)g.Y[k + 1];
+            float u0 = 0f, u1 = 1f, v0 = (float)g.S[k], v1 = (float)g.S[k + 1];
+            Vector3 eL0 = Pt(g, k, h, y0), eR0 = Pt(g, k, -h, y0), eL1 = Pt(g, k + 1, h, y1), eR1 = Pt(g, k + 1, -h, y1);
+            Quad(c, eL0, eR0, eR1, eL1, Vector3.up, new Vector2(u0, v0), new Vector2(u1, v0), new Vector2(u1, v1), new Vector2(u0, v1));
+            Vector3 left = new Vector3((float)g.Nx[k], 0, (float)g.Nz[k]);
+            if (g.Bridge)
+            {
+                // closed underside box of the deck: both sides and the bottom (no piers, W5)
+                Vector3 d = Vector3.down * DeckThickM;
+                Vector3 bL0 = eL0 + d, bR0 = eR0 + d, bL1 = eL1 + d, bR1 = eR1 + d;
+                Quad(c, eL0, bL0, bL1, eL1, left, new Vector2(-1, v0), new Vector2(-1.5f, v0), new Vector2(-1.5f, v1), new Vector2(-1, v1));
+                Quad(c, eR0, bR0, bR1, eR1, -left, new Vector2(2, v0), new Vector2(2.5f, v0), new Vector2(2.5f, v1), new Vector2(2, v1));
+                Quad(c, bL0, bR0, bR1, bL1, Vector3.down, new Vector2(u0, v0), new Vector2(u1, v0), new Vector2(u1, v1), new Vector2(u0, v1));
+            }
+            else
+            {
+                Vector3 sL0 = Pt(g, k, h + ShoulderM, ShoulderY), sR0 = Pt(g, k, -h - ShoulderM, ShoulderY), sL1 = Pt(g, k + 1, h + ShoulderM, ShoulderY), sR1 = Pt(g, k + 1, -h - ShoulderM, ShoulderY);
+                float us = ShoulderM / (2f * h);
+                Quad(c, sL0, eL0, eL1, sL1, Vector3.up, new Vector2(-us, v0), new Vector2(0, v0), new Vector2(0, v1), new Vector2(-us, v1));
+                Quad(c, eR0, sR0, sR1, eR1, Vector3.up, new Vector2(1, v0), new Vector2(1 + us, v0), new Vector2(1 + us, v1), new Vector2(1, v1));
+            }
+        }
+
+        // one junction patch: convex hull (x, z) of the corner points of the cut-back ribbon ends, fanned around the node
+        void Patch(Content c, int node)
+        {
+            var pts = new List<Vector3>();
+            foreach (int ei in incident[node])
+            {
+                WG.GEdge e = Graph.Edges[ei]; Geo g = geo[ei];
+                if (g == null) continue;
+                if (e.A == node) { pts.Add(Pt(g, 0, g.Half, (float)g.Y[0])); pts.Add(Pt(g, 0, -g.Half, (float)g.Y[0])); }
+                if (e.B == node) { int k = g.N - 1; pts.Add(Pt(g, k, g.Half, (float)g.Y[k])); pts.Add(Pt(g, k, -g.Half, (float)g.Y[k])); }
+            }
+            if (pts.Count < 6) return;
+            List<Vector3> hull = Hull(pts);
+            if (hull.Count < 3) return;
+            WG.GNode gn = Graph.Nodes[node];
+            var centre = new Vector3((float)gn.P.X, (float)gn.Y + Lift, (float)gn.P.Z);
+            for (int i = 0; i < hull.Count; i++)
+            {
+                Vector3 a = hull[i], b = hull[(i + 1) % hull.Count];
+                Tri(c, centre, a, b, Vector3.up, Vector2.zero, Vector2.zero, Vector2.zero);
+            }
+            PatchesBuilt++;
+        }
+
+        static List<Vector3> Hull(List<Vector3> pts)
+        {
+            var p = new List<Vector3>(pts);
+            p.Sort((a, b) => a.x != b.x ? a.x.CompareTo(b.x) : a.z.CompareTo(b.z));
+            var r = new List<Vector3>();
+            for (int pass = 0; pass < 2; pass++)
+            {
+                int start = r.Count;
+                foreach (Vector3 q in p)
+                {
+                    while (r.Count >= start + 2 && Cross(r[r.Count - 2], r[r.Count - 1], q) <= 1e-6f) r.RemoveAt(r.Count - 1);
+                    r.Add(q);
+                }
+                r.RemoveAt(r.Count - 1);
+                p.Reverse();
+            }
+            return r;
+        }
+
+        static float Cross(Vector3 o, Vector3 a, Vector3 b) { return (a.x - o.x) * (b.z - o.z) - (a.z - o.z) * (b.x - o.x); }
+
+        // Unity front face = cross(b - a, c - a) towards the viewer; `hint` is the side the face must show to
+        static void Tri(Content c, Vector3 a, Vector3 b, Vector3 d, Vector3 hint, Vector2 ua, Vector2 ub, Vector2 ud)
+        {
+            if (Vector3.Dot(Vector3.Cross(b - a, d - a), hint) < 0f) { Vector3 t = b; b = d; d = t; Vector2 tu = ub; ub = ud; ud = tu; }
+            int o = c.RoadPos.Count;
+            c.RoadPos.Add(a); c.RoadPos.Add(b); c.RoadPos.Add(d);
+            Vector3 n = hint.normalized;
+            c.RoadNor.Add(n); c.RoadNor.Add(n); c.RoadNor.Add(n);
+            c.RoadUv.Add(ua); c.RoadUv.Add(ub); c.RoadUv.Add(ud);
+            c.RoadIdx.Add(o); c.RoadIdx.Add(o + 1); c.RoadIdx.Add(o + 2);
+        }
+
+        static void Quad(Content c, Vector3 a, Vector3 b, Vector3 d, Vector3 e, Vector3 hint, Vector2 ua, Vector2 ub, Vector2 ud, Vector2 ue)
+        {
+            Tri(c, a, b, d, hint, ua, ub, ud);
+            Tri(c, a, d, e, hint, ua, ud, ue);
+        }
+
+        // ------------------------------------------------------------------------------------------------------------------------------ route
+        public sealed class RouteInfo
+        {
+            public List<Vector3> Points = new List<Vector3>();
+            public int Junctions, TJunctions, XJunctions, BridgeEdges;
+            public double LengthM, BridgeM;
+            public string Description = "";
+            public List<string> Classes = new List<string>();
+        }
+
+        // Dijkstra from the node nearest to the city centre (non-oneway edges both ways, oneway edges in their direction).
+        // kind "village": the farthest non-boundary ground node by road distance; "bridge": the farthest boundary node whose shortest path crosses a bridge span.
+        public RouteInfo BuildRoute(string kind)
+        {
+            int n = Graph.Nodes.Count;
+            int start = 0; double best = double.MaxValue;
+            foreach (WG.GNode gn in Graph.Nodes)
+            {
+                double d = (gn.P.X - Spec.City.X) * (gn.P.X - Spec.City.X) + (gn.P.Z - Spec.City.Z) * (gn.P.Z - Spec.City.Z);
+                if (d < best) { best = d; start = gn.Id; }
+            }
+            var dist = new double[n]; var prevNode = new int[n]; var prevEdge = new int[n]; var done = new bool[n];
+            for (int i = 0; i < n; i++) { dist[i] = double.MaxValue; prevNode[i] = -1; prevEdge[i] = -1; }
+            dist[start] = 0;
+            for (int iter = 0; iter < n; iter++)
+            {
+                int u = -1;
+                for (int i = 0; i < n; i++) if (!done[i] && dist[i] < double.MaxValue && (u < 0 || dist[i] < dist[u])) u = i;
+                if (u < 0) break;
+                done[u] = true;
+                foreach (int ei in incident[u])
+                {
+                    WG.GEdge e = Graph.Edges[ei];
+                    int v;
+                    if (e.A == u) v = e.B; else if (!e.Oneway) v = e.A; else continue;
+                    if (dist[u] + e.LengthM < dist[v]) { dist[v] = dist[u] + e.LengthM; prevNode[v] = u; prevEdge[v] = ei; }
+                }
+            }
+            int target = -1;
+            for (int i = 0; i < n; i++)
+            {
+                if (dist[i] == double.MaxValue || i == start) continue;
+                WG.GNode gn = Graph.Nodes[i];
+                bool ok = kind == "bridge" ? gn.Boundary && PathHasBridge(i, prevNode, prevEdge) : !gn.Boundary && gn.Layer == 0;
+                if (ok && (target < 0 || dist[i] > dist[target])) target = i;
+            }
+            if (target < 0) return null;
+            var path = new List<int>();   // edge ids, start -> target
+            for (int u = target; u != start; u = prevNode[u]) path.Add(prevEdge[u]);
+            path.Reverse();
+            var r = new RouteInfo { LengthM = dist[target] };
+            int at = start;
+            var seen = new HashSet<string>();
+            for (int pi = 0; pi < path.Count; pi++)
+            {
+                WG.GEdge e = Graph.Edges[path[pi]];
+                bool fwd = e.A == at;
+                int m = e.Pts.Length;
+                for (int j = 0; j < m - 1; j++)
+                {
+                    int i0 = fwd ? j : m - 1 - j, i1 = fwd ? j + 1 : m - 2 - j;
+                    double len = WG.V2.Dist(e.Pts[i0], e.Pts[i1]);
+                    int steps = Math.Max(1, (int)Math.Ceiling(len / 2.5));
+                    for (int s = (pi == 0 && j == 0) ? 0 : 1; s <= steps; s++)   // the first point of every later piece repeats the previous end
+                    {
+                        double t = (double)s / steps;
+                        r.Points.Add(new Vector3((float)(e.Pts[i0].X + (e.Pts[i1].X - e.Pts[i0].X) * t), (float)(e.H[i0] + (e.H[i1] - e.H[i0]) * t + Lift), (float)(e.Pts[i0].Z + (e.Pts[i1].Z - e.Pts[i0].Z) * t)));
+                    }
+                }
+                int next = fwd ? e.B : e.A;
+                if (seen.Add(e.Class)) r.Classes.Add(e.Class);
+                if (e.Span == "bridge") { r.BridgeEdges++; r.BridgeM += e.LengthM; }
+                if (pi < path.Count - 1 && degree[next] >= 3) { r.Junctions++; if (degree[next] == 3) r.TJunctions++; else r.XJunctions++; }
+                at = next;
+            }
+            WG.GNode a = Graph.Nodes[start], b = Graph.Nodes[target];
+            r.Description = kind + " route: node " + start + " (" + a.P.X.ToString("F0", CultureInfo.InvariantCulture) + ", " + a.P.Z.ToString("F0", CultureInfo.InvariantCulture) + ") -> node " + target + " (" + b.P.X.ToString("F0", CultureInfo.InvariantCulture) + ", " + b.P.Z.ToString("F0", CultureInfo.InvariantCulture) + ", " + b.Kind + "), "
+                + r.LengthM.ToString("F0", CultureInfo.InvariantCulture) + " m, " + path.Count + " edges, " + r.Junctions + " junctions (" + r.TJunctions + " T / " + r.XJunctions + " X+), bridge edges " + r.BridgeEdges + " (" + r.BridgeM.ToString("F0", CultureInfo.InvariantCulture) + " m), classes " + string.Join("+", r.Classes);
+            return r;
+        }
+
+        // ------------------------------------------------------------------------------------------------------------------------------ shot poses (--stream-run shots)
+        // each pose: name, camera position, target; chosen by rule from the graph (nearest to the city centre), so the same seed gives the same shots
+        public List<KeyValuePair<string, Vector3[]>> ShotPoses(List<string> notes)
+        {
+            var r = new List<KeyValuePair<string, Vector3[]>>();
+            Func<WG.GNode, double> d2 = gn => (gn.P.X - Spec.City.X) * (gn.P.X - Spec.City.X) + (gn.P.Z - Spec.City.Z) * (gn.P.Z - Spec.City.Z);
+            Action<string, Func<WG.GNode, bool>> junction = (name, pick) =>
+            {
+                WG.GNode best = null;
+                foreach (WG.GNode gn in Graph.Nodes) if (pick(gn) && (best == null || d2(gn) < d2(best))) best = gn;
+                if (best == null) { notes.Add("shot " + name + ": no such node in this graph"); return; }
+                WG.GEdge e = Graph.Edges[incident[best.Id][0]];
+                int k = Math.Min(3, e.Pts.Length - 1);
+                WG.V2 leg = (e.A == best.Id ? e.Pts[k] : e.Pts[e.Pts.Length - 1 - k]) - best.P;
+                leg = leg.Unit;
+                var c = new Vector3((float)(best.P.X + leg.X * 35), (float)best.Y + 7f, (float)(best.P.Z + leg.Z * 35));
+                r.Add(new KeyValuePair<string, Vector3[]>(name, new[] { c, new Vector3((float)best.P.X, (float)best.Y, (float)best.P.Z) }));
+                notes.Add("shot " + name + ": node " + best.Id + " at (" + best.P.X.ToString("F0", CultureInfo.InvariantCulture) + ", " + best.P.Z.ToString("F0", CultureInfo.InvariantCulture) + "), " + degree[best.Id] + " legs");
+            };
+            junction("t-junction", gn => degree[gn.Id] == 3 && !gn.Boundary && gn.Kind == WG.NodeKind.Junction);
+            junction("x-junction", gn => degree[gn.Id] == 4 && gn.Kind == WG.NodeKind.Junction);
+            junction("interchange-node", gn => gn.Kind == WG.NodeKind.Interchange);
+            WG.GEdge bridge = null;
+            foreach (WG.GEdge e in Graph.Edges) if (e.Span == "bridge") { bridge = e; break; }
+            if (bridge != null)
+            {
+                int m = bridge.Pts.Length / 2;
+                WG.V2 p = bridge.Pts[m], t = (bridge.Pts[Math.Min(m + 1, bridge.Pts.Length - 1)] - bridge.Pts[Math.Max(m - 1, 0)]).Unit;
+                float y = (float)bridge.H[m];
+                r.Add(new KeyValuePair<string, Vector3[]>("bridge-on-deck", new[] { new Vector3((float)(p.X - t.X * 30), y + 4f, (float)(p.Z - t.Z * 30)), new Vector3((float)(p.X + t.X * 30), y, (float)(p.Z + t.Z * 30)) }));
+                r.Add(new KeyValuePair<string, Vector3[]>("bridge-from-below", new[] { new Vector3((float)(p.X - t.Z * 22), 1.7f, (float)(p.Z + t.X * 22)), new Vector3((float)p.X, y - 0.6f, (float)p.Z) }));
+                r.Add(new KeyValuePair<string, Vector3[]>("bridge-side", new[] { new Vector3((float)(p.X - t.Z * 70 - t.X * 30), y + 12f, (float)(p.Z + t.X * 70 - t.Z * 30)), new Vector3((float)p.X, y, (float)p.Z) }));
+                notes.Add("shot bridge: edge " + bridge.Id + " " + bridge.Class + ", deck y " + y.ToString("F1", CultureInfo.InvariantCulture) + " at (" + p.X.ToString("F0", CultureInfo.InvariantCulture) + ", " + p.Z.ToString("F0", CultureInfo.InvariantCulture) + ")");
+            }
+            WG.GEdge street = null; double sd = double.MaxValue;
+            foreach (WG.GEdge e in Graph.Edges)
+            {
+                if (e.Class != "local" || e.Pts.Length < 4) continue;
+                WG.V2 mid = e.Pts[e.Pts.Length / 2];
+                double d = mid.X * mid.X + mid.Z * mid.Z;
+                if (d < sd) { sd = d; street = e; }
+            }
+            if (street != null)
+            {
+                int m = street.Pts.Length / 2;
+                WG.V2 p = street.Pts[m], t = (street.Pts[m + 1] - street.Pts[m - 1]).Unit;
+                r.Add(new KeyValuePair<string, Vector3[]>("city-street", new[] { new Vector3((float)(p.X - t.X * 18), (float)street.H[m] + 3f, (float)(p.Z - t.Z * 18)), new Vector3((float)(p.X + t.X * 30), (float)street.H[m], (float)(p.Z + t.Z * 30)) }));
+            }
+            WG.GEdge curve = null; int ci = 0; double cmax = 0;
+            foreach (WG.GEdge e in Graph.Edges)
+            {
+                if (e.Class != "primary") continue;
+                for (int i = 2; i < e.Pts.Length - 2; i++) if (Math.Abs(e.Curv[i]) > cmax) { cmax = Math.Abs(e.Curv[i]); curve = e; ci = i; }
+            }
+            if (curve != null)
+            {
+                WG.V2 p = curve.Pts[ci], t = (curve.Pts[ci + 1] - curve.Pts[ci - 1]).Unit, back = curve.Pts[Math.Max(ci - 2, 0)];
+                r.Add(new KeyValuePair<string, Vector3[]>("primary-curve", new[] { new Vector3((float)back.X, (float)curve.H[ci] + 4f, (float)back.Z), new Vector3((float)(p.X + t.X * 25), (float)curve.H[ci], (float)(p.Z + t.Z * 25)) }));
+                notes.Add("shot primary-curve: edge " + curve.Id + " sample " + ci + ", radius " + (1.0 / cmax).ToString("F0", CultureInfo.InvariantCulture) + " m");
+            }
+            return r;
+        }
+
+        bool PathHasBridge(int node, int[] prevNode, int[] prevEdge)
+        {
+            for (int u = node; prevNode[u] >= 0; u = prevNode[u]) if (Graph.Edges[prevEdge[u]].Span == "bridge") return true;
+            return false;
+        }
+    }
+
+    public sealed class WorldGenSectorSource : ISectorSource
+    {
+        public readonly WorldGenMap World;
+        public SourceCounters Counters { get; private set; }
+        public SectorMap Map { get { return World.Map; } }
+        public bool DestroyImmediately { get; set; }
+        public int DrawCallsInViewMax, TrianglesInViewMax;
+
+        readonly Transform parent;
+        readonly Material groundMat, roadMat;
+        readonly Dictionary<SectorId, Loaded> loaded = new Dictionary<SectorId, Loaded>();
+        readonly Dictionary<Collider, SectorId> colliderSector = new Dictionary<Collider, SectorId>();
+        readonly HashSet<Collider> roadColliders = new HashSet<Collider>();
+        readonly SortedDictionary<SectorId, ulong> builtHashes = new SortedDictionary<SectorId, ulong>();
+        readonly Plane[] planes = new Plane[6];
+        void Kill(UnityEngine.Object o) { if (DestroyImmediately) UnityEngine.Object.DestroyImmediate(o); else UnityEngine.Object.Destroy(o); }
+
+        sealed class Loaded
+        {
+            public GameObject root;
+            public Mesh ground, road;
+            public MeshCollider groundCol, roadCol;
+            public Bounds bounds;
+            public int roadTris;
+        }
+
+        public WorldGenSectorSource(WorldGenMap world, Transform parent)
+        {
+            World = world; this.parent = parent; Counters = new SourceCounters();
+            groundMat = Make(new Color(0.30f, 0.40f, 0.22f));
+            roadMat = Make(new Color(0.18f, 0.18f, 0.19f));
+        }
+
+        static Material Make(Color col)
+        {
+            Material t = Resources.Load<Material>("Kn5/Kn5_Opaque");
+            var m = new Material(t) { name = "worldgen" };
+            m.color = col;
+            return m;
+        }
+
+        // hash of the road meshes of every sector built so far (vertex positions in mm), folded in SectorId order: independent of the build order and of reloads
+        public ulong RoadMeshHash()
+        {
+            ulong h = 14695981039346656037UL;
+            unchecked { foreach (KeyValuePair<SectorId, ulong> kv in builtHashes) { h = (h ^ (ulong)(long)kv.Key.X) * 1099511628211UL; h = (h ^ (ulong)(long)kv.Key.Z) * 1099511628211UL; h = (h ^ kv.Value) * 1099511628211UL; } }
+            return h;
+        }
+        public int HashedSectors { get { return builtHashes.Count; } }
+
+        public ISectorJob Begin(SectorId id) { return new Job(this, id); }
+
+        sealed class Job : ISectorJob
+        {
+            readonly WorldGenSectorSource s; readonly SectorId id;
+            int stage; WorldGenMap.Content c; Loaded l;
+            public Job(WorldGenSectorSource s, SectorId id) { this.s = s; this.id = id; }
+
+            public bool Step()
+            {
+                switch (stage++)
+                {
+                    case 0:   // pure data
+                    {
+                        long t0 = System.Diagnostics.Stopwatch.GetTimestamp();
+                        c = s.World.BuildSector(id);
+                        s.Counters.contentGenerationMs += (System.Diagnostics.Stopwatch.GetTimestamp() - t0) * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
+                        l = new Loaded { root = new GameObject("Sector " + id) };
+                        l.root.transform.SetParent(s.parent, false);
+                        return false;
+                    }
+                    case 1:   // ground mesh
+                    {
+                        l.ground = new Mesh { name = "ground " + id };
+                        l.ground.SetVertices(c.GroundPos); l.ground.SetNormals(c.GroundNor); l.ground.SetUVs(0, c.GroundUv); l.ground.SetIndices(c.GroundIdx, MeshTopology.Triangles, 0);
+                        l.ground.RecalculateBounds();
+                        l.bounds = l.ground.bounds;
+                        var go = new GameObject("Ground"); go.transform.SetParent(l.root.transform, false);
+                        go.AddComponent<MeshFilter>().sharedMesh = l.ground;
+                        var mr = go.AddComponent<MeshRenderer>(); mr.sharedMaterial = s.groundMat; mr.shadowCastingMode = ShadowCastingMode.Off; mr.receiveShadows = true;
+                        l.groundCol = go.AddComponent<MeshCollider>();
+                        var tag = go.AddComponent<SurfaceTag>(); tag.kind = SurfaceKind.Grass; tag.frictionScale = 0.6f; tag.rollingResistance = 0.08f;
+                        s.Counters.meshesBuilt++; s.Counters.trianglesBuilt += 2;
+                        return false;
+                    }
+                    case 2:   // ground collider
+                        l.groundCol.sharedMesh = l.ground;
+                        s.Counters.collidersBuilt++; s.Counters.collisionTrianglesBuilt += 2;
+                        s.colliderSector[l.groundCol] = id;
+                        return false;
+                    case 3:   // road mesh
+                    {
+                        if (c.RoadIdx.Count == 0) return false;
+                        l.road = new Mesh { name = "road " + id, indexFormat = c.RoadPos.Count > 65000 ? IndexFormat.UInt32 : IndexFormat.UInt16 };
+                        l.road.SetVertices(c.RoadPos); l.road.SetNormals(c.RoadNor); l.road.SetUVs(0, c.RoadUv); l.road.SetIndices(c.RoadIdx, MeshTopology.Triangles, 0);
+                        l.road.RecalculateBounds();
+                        l.bounds.Encapsulate(l.road.bounds);
+                        var go = new GameObject("Road"); go.transform.SetParent(l.root.transform, false);
+                        go.AddComponent<MeshFilter>().sharedMesh = l.road;
+                        var mr = go.AddComponent<MeshRenderer>(); mr.sharedMaterial = s.roadMat; mr.shadowCastingMode = ShadowCastingMode.Off; mr.receiveShadows = true;
+                        l.roadCol = go.AddComponent<MeshCollider>();
+                        var tag = go.AddComponent<SurfaceTag>(); tag.kind = SurfaceKind.Asphalt; tag.frictionScale = 1f; tag.rollingResistance = 0.015f;
+                        l.roadTris = c.RoadIdx.Count / 3;
+                        s.Counters.meshesBuilt++; s.Counters.trianglesBuilt += l.roadTris;
+                        s.Counters.meshRuntimeBytesBuilt += Profiler.GetRuntimeMemorySizeLong(l.road);
+                        return false;
+                    }
+                    default:  // road collider, publish
+                        if (l.roadCol != null)
+                        {
+                            l.roadCol.sharedMesh = l.road;
+                            s.Counters.collidersBuilt++; s.Counters.collisionTrianglesBuilt += l.roadTris;
+                            s.colliderSector[l.roadCol] = id; s.roadColliders.Add(l.roadCol);
+                            s.builtHashes[id] = c.RoadHash;
+                        }
+                        s.Counters.sectorsBuilt++;
+                        s.loaded[id] = l;
+                        c = null;
+                        return true;
+                }
+            }
+        }
+
+        public void Unload(SectorId id)
+        {
+            Loaded l;
+            if (!loaded.TryGetValue(id, out l)) return;
+            loaded.Remove(id);
+            if (l.groundCol != null) colliderSector.Remove(l.groundCol);
+            if (l.roadCol != null) { colliderSector.Remove(l.roadCol); roadColliders.Remove(l.roadCol); }
+            Kill(l.root);
+            if (l.ground != null) Kill(l.ground);
+            if (l.road != null) Kill(l.road);
+            Counters.sectorsDestroyed++;
+        }
+
+        public void SetLod(SectorId id, int lod) { }
+        public bool TryGetSector(Collider c, out SectorId id) { return colliderSector.TryGetValue(c, out id); }
+        public bool IsRoad(Collider c) { return c != null && roadColliders.Contains(c); }
+        public int LoadedSectors { get { return loaded.Count; } }
+
+        // no instanced decoration; counts what the world itself puts in the camera view (one draw call per ground / road renderer, shadows off)
+        public void Draw(Camera cam)
+        {
+            if (cam == null) return;
+            GeometryUtility.CalculateFrustumPlanes(cam, planes);
+            int calls = 0, tris = 0;
+            foreach (KeyValuePair<SectorId, Loaded> kv in loaded)
+            {
+                Loaded l = kv.Value;
+                if (!GeometryUtility.TestPlanesAABB(planes, l.bounds)) continue;
+                calls += l.road != null ? 2 : 1; tris += 2 + l.roadTris;
+            }
+            if (calls > DrawCallsInViewMax) DrawCallsInViewMax = calls;
+            if (tris > TrianglesInViewMax) TrianglesInViewMax = tris;
+        }
+    }
+}

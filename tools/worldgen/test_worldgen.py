@@ -249,6 +249,34 @@ class TestValidator(unittest.TestCase):
         self._fails(lambda d: d["edges"]["items"][0].__setitem__("class", "autobahn"), "class")
         self._fails(lambda d: d["nodes"].__setitem__("schema", "nope"), "schema")
 
+    # RG-115: a W3 export (generator block, no source tiles) validates without --source-provenance; each reproducibility field is required
+    @staticmethod
+    def generator_dataset():
+        d = copy.deepcopy(full_dataset())
+        d["provenance"] = {"schema": graph.SCHEMA, "adr": "ADR-030/031/032", "extractor": {"version": "rg110-1"}, "date": "not recorded", "purpose": "generated road network",
+                           "generator": {"seed": 1, "spec": {"seed": 1, "size_km": 10}, "rules_sha256": "b" * 64}, "window": {"name": "generated", "size_km": 60.0},
+                           "parameters": {"step_m": 10}, "osm": {"licence": "ODbL 1.0 (rules learned only)"}, "dem": {"credit": "provided under COPERNICUS by the EU and ESA"}, "sources": []}
+        return d
+
+    def test_generator_provenance_passes_without_sources(self):
+        errs, _ = validate_dataset.validate(self.generator_dataset())
+        self.assertEqual(errs, [])
+
+    def _generator_fails(self, mutate, needle):
+        d = self.generator_dataset()
+        mutate(d)
+        errs, _ = validate_dataset.validate(d)
+        self.assertTrue(any(needle in m for m in errs), "expected %r in %r" % (needle, errs))
+
+    def test_generator_provenance_negative(self):
+        self._generator_fails(lambda d: d["provenance"]["generator"].pop("rules_sha256"), "rules_sha256")
+        self._generator_fails(lambda d: d["provenance"]["generator"].__setitem__("rules_sha256", "xyz"), "rules_sha256")
+        self._generator_fails(lambda d: d["provenance"]["generator"].pop("seed"), "seed")
+        self._generator_fails(lambda d: d["provenance"]["generator"].pop("spec"), "spec")
+        self._generator_fails(lambda d: d["provenance"].pop("purpose"), "missing purpose")
+        self._generator_fails(lambda d: d["provenance"]["dem"].pop("credit"), "Copernicus DEM credit")
+        self._generator_fails(lambda d: d["provenance"].__setitem__("source_kind", "bogus"), "source_kind")
+
     def test_cli_exit_codes(self):
         with tempfile.TemporaryDirectory() as td:
             self.assertEqual(validate_dataset.main(["--dir", td]), 1)  # nothing there

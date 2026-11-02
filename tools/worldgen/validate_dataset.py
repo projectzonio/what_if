@@ -11,6 +11,8 @@ reported), extractor commit, parameters with class_source / lanes_source, no ODb
 right) whereas it is optional for osm. For kn5 the report adds the unknown shares by sample (width none, surface missing, cross, open sides) and the class / lanes sources; shares
 are reported, not failed (the ticket acceptance bounds them).
 
+RG-115: a provenance with a "generator" block (W3 export, no source_kind) is checked as source_kind "generator": seed, spec, rules sha256, ODbL / Copernicus texts; source tiles are optional.
+
 Usage: python -X utf8 -I tools/worldgen/validate_dataset.py --dir artifacts/worldgen/osm-ustinad
 """
 import argparse
@@ -76,6 +78,33 @@ def _provenance_osm(prov, err):
     for k in ("overpass-tile", "dem-tile"):
         if k not in kinds:
             err("provenance: no %s source" % k)
+
+
+def _provenance_generator(prov, err):
+    """RG-115: a dataset exported by src/NightRacer.WorldGen (W3). No OSM geometry is inside, so no source tiles are required; what is required is the
+    reproducibility block (seed, spec, sha256 of the rules) and the licence / credit texts of the open data the rules were learned from (ODbL, Copernicus).
+    When the source provenance was supplied (--source-provenance), its sources are checked like an OSM dataset."""
+    for k in ("adr", "extractor", "date", "purpose", "window", "parameters", "osm", "dem", "sources", "generator"):
+        if k not in prov:
+            err("provenance: missing %s" % k)
+    gen = prov.get("generator") or {}
+    sha = gen.get("rules_sha256", "")
+    if not (isinstance(sha, str) and len(sha) == 64 and set(sha) <= HEX):
+        err("provenance.generator: bad rules_sha256")
+    if not is_int(gen.get("seed")):
+        err("provenance.generator: seed missing or not an integer")
+    if not isinstance(gen.get("spec"), dict):
+        err("provenance.generator: spec missing")
+    if "ODbL" not in str((prov.get("osm") or {}).get("licence", "")):
+        err("provenance: OSM licence (ODbL) missing")
+    if "copernicus" not in str((prov.get("dem") or {}).get("credit", "")).lower():
+        err("provenance: Copernicus DEM credit text missing")
+    for i, s in enumerate(prov.get("sources") or []):
+        s_sha = s.get("sha256", "")
+        if not (isinstance(s_sha, str) and len(s_sha) == 64 and set(s_sha) <= HEX):
+            err("provenance.sources[%d]: bad sha256" % i)
+        if not (is_int(s.get("bytes")) and s["bytes"] > 0):
+            err("provenance.sources[%d]: bad bytes" % i)
 
 
 def _provenance_kn5(prov, err, rep):
@@ -157,11 +186,13 @@ def validate(data):
         if name != "stats" and doc.get("schema") != graph.SCHEMA:
             err("%s.json: schema is %r, expected %r" % (name, doc.get("schema"), graph.SCHEMA))
     prov = data.get("provenance", {})
-    kind_src = prov.get("source_kind", "osm")
-    if kind_src not in ("osm", "kn5"):
+    kind_src = prov.get("source_kind") or ("generator" if "generator" in prov else "osm")   # RG-115: a W3 export carries a generator block instead of source_kind
+    if kind_src not in ("osm", "kn5", "generator"):
         err("provenance: source_kind %r" % (kind_src,))
     if kind_src == "kn5":
         _provenance_kn5(prov, err, rep)
+    elif kind_src == "generator":
+        _provenance_generator(prov, err)
     else:
         _provenance_osm(prov, err)
     half = float(prov.get("window", {}).get("size_km", 0)) * 500.0 + 50.0
