@@ -378,12 +378,12 @@ GNode N(RoadGraph g, double x, double z, string kind = NodeKind.Joint) => g.AddN
     {
         var tl = g1.Terrain.SampleTile(Math.Floor(p.P.X / 64) * 64 - 64, Math.Floor(p.P.Z / 64) * 64 - 64, 192, 2); int w = tl.N + 1;
         for (int iz = 0; iz < w; iz++) for (int ix = 0; ix < w; ix++)
-            if (tl.Holes[iz * w + ix])
-            {
-                V2 q = new V2(Math.Floor(p.P.X / 64) * 64 - 64 + 2.0 * ix, Math.Floor(p.P.Z / 64) * 64 - 64 + 2.0 * iz);
-                double dmin = portals.Min(o => V2.Dist(o.P, q));
-                if (dmin <= 8 + 12.5 + 1.0 + 0.1) holesNearPortal++; else holesElsewhere++;
-            }
+                if (tl.Holes[iz * w + ix])
+                {
+                    V2 q = new V2(Math.Floor(p.P.X / 64) * 64 - 64 + 2.0 * ix, Math.Floor(p.P.Z / 64) * 64 - 64 + 2.0 * iz);
+                    double dmin = portals.Min(o => V2.Dist(o.P, q));
+                    if (dmin <= 8 + 12.5 + 1.0 + 0.1) holesNearPortal++; else holesElsewhere++;
+                }
     }
     Check("terrain: in the generated world holes are only within 8 m + footprint of a tunnel portal", portals.Count > 0 && holesNearPortal > 0 && holesElsewhere == 0, portals.Count + " portals, " + holesNearPortal + " near, " + holesElsewhere + " elsewhere");
 }

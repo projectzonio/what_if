@@ -993,45 +993,45 @@ namespace NightRacer.WorldGen
             foreach (var b in _bridges) { portalNodes.Add(NodeOn(_motorway, b.Key)); portalNodes.Add(NodeOn(_motorway, b.Value)); }
             if (_terrain.Enabled) AssembleTerrain(portalNodes);
             else foreach (var r in _roads)
-            {
-                r.Cuts.Sort((p, q) => p.S.CompareTo(q.S));
-                for (int i = 0; i + 1 < r.Cuts.Count; i++)
                 {
-                    var a = r.Cuts[i]; var b = r.Cuts[i + 1];
-                    if (b.S - a.S < 1.0) throw new InvalidOperationException("road " + r.Tag + ": cuts closer than 1 m at station " + a.S);
-                    bool motor = r == _motorway;
-                    int n = Math.Max(1, (int)Math.Round((b.S - a.S) / _rules.StepM));
-                    var pts = new V2[n + 1]; var h = new double[n + 1]; var k = new double[n + 1];
-                    for (int j = 0; j <= n; j++)
+                    r.Cuts.Sort((p, q) => p.S.CompareTo(q.S));
+                    for (int i = 0; i + 1 < r.Cuts.Count; i++)
                     {
-                        double s = a.S + (b.S - a.S) * j / n;
-                        pts[j] = r.C.At(s); k[j] = r.C.KAt(s); h[j] = motor ? MotorwayY(s) : 0;
-                    }
-                    // exact node positions
-                    pts[0] = _g.Nodes[a.Node].P; pts[n] = _g.Nodes[b.Node].P;
-                    bool bridge = motor && InBridge(a.S, b.S);
-                    var e = _g.AddEdge(a.Node, b.Node, r.Class, pts, h, k, bridge ? 1 : 0, bridge ? "bridge" : "ground");
-                    if (bridge)
-                    {
-                        _g.Spans.Add(new GSpan
+                        var a = r.Cuts[i]; var b = r.Cuts[i + 1];
+                        if (b.S - a.S < 1.0) throw new InvalidOperationException("road " + r.Tag + ": cuts closer than 1 m at station " + a.S);
+                        bool motor = r == _motorway;
+                        int n = Math.Max(1, (int)Math.Round((b.S - a.S) / _rules.StepM));
+                        var pts = new V2[n + 1]; var h = new double[n + 1]; var k = new double[n + 1];
+                        for (int j = 0; j <= n; j++)
                         {
-                            Id = _g.Spans.Count,
-                            Kind = "bridge",
-                            Class = r.Class,
-                            StartNode = a.Node,
-                            EndNode = b.Node,
-                            LengthM = e.LengthM,
-                            ClearanceM = DeckHeight,
-                            Layer = 1,
-                        });
-                        _g.Spans[_g.Spans.Count - 1].Edges.Add(e.Id);
-                    }
-                    if (motor)
-                    {
-                        _g.Nodes[a.Node].Y = MotorwayY(a.S); _g.Nodes[b.Node].Y = MotorwayY(b.S);
+                            double s = a.S + (b.S - a.S) * j / n;
+                            pts[j] = r.C.At(s); k[j] = r.C.KAt(s); h[j] = motor ? MotorwayY(s) : 0;
+                        }
+                        // exact node positions
+                        pts[0] = _g.Nodes[a.Node].P; pts[n] = _g.Nodes[b.Node].P;
+                        bool bridge = motor && InBridge(a.S, b.S);
+                        var e = _g.AddEdge(a.Node, b.Node, r.Class, pts, h, k, bridge ? 1 : 0, bridge ? "bridge" : "ground");
+                        if (bridge)
+                        {
+                            _g.Spans.Add(new GSpan
+                            {
+                                Id = _g.Spans.Count,
+                                Kind = "bridge",
+                                Class = r.Class,
+                                StartNode = a.Node,
+                                EndNode = b.Node,
+                                LengthM = e.LengthM,
+                                ClearanceM = DeckHeight,
+                                Layer = 1,
+                            });
+                            _g.Spans[_g.Spans.Count - 1].Edges.Add(e.Id);
+                        }
+                        if (motor)
+                        {
+                            _g.Nodes[a.Node].Y = MotorwayY(a.S); _g.Nodes[b.Node].Y = MotorwayY(b.S);
+                        }
                     }
                 }
-            }
             foreach (int n in portalNodes) _g.Nodes[n].Layer = 1;
             // node kinds from degree, spans and flags
             var deg = _g.Degrees();
