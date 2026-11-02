@@ -19,13 +19,14 @@ namespace NightRacer.StreamingRuntime
     // steps of up to 0.35 m on ramps), the centre is node height + 0.05 m.
     public sealed class WorldGenMap
     {
+        public static bool LegacyGeometry;   // RG-117: --worldgen-legacy-geo 1 = RG-115 geometry without fixes A / B (before / after shots, mesh hash comparison)
         public const float CellSize = 256f, ShoulderM = 1.5f, Lift = 0.05f, DeckThickM = 0.6f, ShoulderY = 0.02f;
 
         sealed class Geo
         {
             public int Edge, N;
             public double Half;
-            public bool Bridge;
+            public bool Bridge, CapStart, CapEnd;   // RG-117: a bridge span end (no other bridge edge at that node) gets an end face on the box
             public double[] X, Z, Y, Nx, Nz, S;   // stations after trimming; N = left normal, S = metres along the whole edge (UV v)
         }
 
@@ -117,6 +118,7 @@ namespace NightRacer.StreamingRuntime
             add(b);
             int n = xs.Count;
             var g = new Geo { Edge = e.Id, N = n, Half = e.WidthM * 0.5, Bridge = e.Span == "bridge", X = xs.ToArray(), Z = zs.ToArray(), Y = ys.ToArray(), S = ss.ToArray(), Nx = new double[n], Nz = new double[n] };
+            if (g.Bridge) { g.CapStart = !OtherBridgeAt(e, e.A); g.CapEnd = !OtherBridgeAt(e, e.B); }
             for (int k = 0; k < n; k++)
             {
                 double tx = 0, tz = 0;
@@ -127,6 +129,12 @@ namespace NightRacer.StreamingRuntime
                 g.Nx[k] = -tz / l; g.Nz[k] = tx / l;
             }
             return g;
+        }
+
+        bool OtherBridgeAt(WG.GEdge e, int node)
+        {
+            foreach (int ei in incident[node]) if (ei != e.Id && Graph.Edges[ei].Span == "bridge") return true;
+            return false;
         }
 
         static void Dir(double dx, double dz, ref double tx, ref double tz)
@@ -210,6 +218,10 @@ namespace NightRacer.StreamingRuntime
                 Quad(c, eL0, bL0, bL1, eL1, left, new Vector2(-1, v0), new Vector2(-1.5f, v0), new Vector2(-1.5f, v1), new Vector2(-1, v1));
                 Quad(c, eR0, bR0, bR1, eR1, -left, new Vector2(2, v0), new Vector2(2.5f, v0), new Vector2(2.5f, v1), new Vector2(2, v1));
                 Quad(c, bL0, bR0, bR1, bL1, Vector3.down, new Vector2(u0, v0), new Vector2(u1, v0), new Vector2(u1, v1), new Vector2(u0, v1));
+                // RG-117 fix A: one rule, every bridge span end is closed with an end face (it was an open box end)
+                Vector3 fwd = new Vector3((float)(g.X[k + 1] - g.X[k]), 0f, (float)(g.Z[k + 1] - g.Z[k])).normalized;
+                if (!LegacyGeometry && k == 0 && g.CapStart) Quad(c, eL0, eR0, bR0, bL0, -fwd, new Vector2(u0, v0), new Vector2(u1, v0), new Vector2(u1, v0 + 0.6f), new Vector2(u0, v0 + 0.6f));
+                if (!LegacyGeometry && k == g.N - 2 && g.CapEnd) Quad(c, eL1, eR1, bR1, bL1, fwd, new Vector2(u0, v1), new Vector2(u1, v1), new Vector2(u1, v1 + 0.6f), new Vector2(u0, v1 + 0.6f));
             }
             else
             {
@@ -232,6 +244,7 @@ namespace NightRacer.StreamingRuntime
                 if (e.B == node) { int k = g.N - 1; pts.Add(Pt(g, k, g.Half, (float)g.Y[k])); pts.Add(Pt(g, k, -g.Half, (float)g.Y[k])); }
             }
             if (pts.Count < 6) return;
+            if (!LegacyGeometry) ShoulderFill(c, node);
             List<Vector3> hull = Hull(pts);
             if (hull.Count < 3) return;
             WG.GNode gn = Graph.Nodes[node];
@@ -243,6 +256,38 @@ namespace NightRacer.StreamingRuntime
             }
             PatchesBuilt++;
         }
+
+        // RG-117 fix B, one rule for every junction: the hull only covers the road corners, so where two neighbouring legs' shoulders stop at the cut line a notch of grass was left
+        // between them. For every pair of angularly adjacent legs fill the quad (road corner of leg i, its shoulder corner, the shoulder corner of leg i+1, road corner of leg i+1)
+        // with the corner heights of the legs' own ends. A bridge leg has no shoulder (its shoulder corner = its road corner).
+        void ShoulderFill(Content c, int node)
+        {
+            WG.GNode gn = Graph.Nodes[node];
+            var legs = new List<Leg>();
+            foreach (int ei in incident[node])
+            {
+                WG.GEdge e = Graph.Edges[ei]; Geo g = geo[ei];
+                if (g == null) continue;
+                bool atA = e.A == node;
+                int k = atA ? 0 : g.N - 1;
+                double sg = atA ? 1.0 : -1.0;   // offset sign of "left when leaving the node"
+                float h = (float)g.Half, sh = g.Bridge ? 0f : ShoulderM;
+                var l = new Leg { Angle = Math.Atan2(g.Z[k] - gn.P.Z, g.X[k] - gn.P.X) };
+                l.RoadL = Pt(g, k, sg * h, (float)g.Y[k]); l.RoadR = Pt(g, k, -sg * h, (float)g.Y[k]);
+                l.ShL = sh > 0f ? Pt(g, k, sg * (h + sh), ShoulderY) : l.RoadL; l.ShR = sh > 0f ? Pt(g, k, -sg * (h + sh), ShoulderY) : l.RoadR;
+                legs.Add(l);
+            }
+            if (legs.Count < 3) return;
+            legs.Sort((a, b) => a.Angle.CompareTo(b.Angle));
+            for (int i = 0; i < legs.Count; i++)
+            {
+                Leg a = legs[i], b = legs[(i + 1) % legs.Count];   // counter-clockwise order: a's left side faces b's right side
+                if (a.ShL == a.RoadL && b.ShR == b.RoadR) continue;
+                Quad(c, a.RoadL, a.ShL, b.ShR, b.RoadR, Vector3.up, Vector2.zero, Vector2.zero, Vector2.zero, Vector2.zero);
+            }
+        }
+
+        struct Leg { public double Angle; public Vector3 RoadL, RoadR, ShL, ShR; }
 
         static List<Vector3> Hull(List<Vector3> pts)
         {
@@ -536,6 +581,10 @@ namespace NightRacer.StreamingRuntime
                 r.Add(new KeyValuePair<string, Vector3[]>("bridge-on-deck", new[] { new Vector3((float)(p.X - t.X * 30), y + 4f, (float)(p.Z - t.Z * 30)), new Vector3((float)(p.X + t.X * 30), y, (float)(p.Z + t.Z * 30)) }));
                 r.Add(new KeyValuePair<string, Vector3[]>("bridge-from-below", new[] { new Vector3((float)(p.X - t.Z * 22), 1.7f, (float)(p.Z + t.X * 22)), new Vector3((float)p.X, y - 0.6f, (float)p.Z) }));
                 r.Add(new KeyValuePair<string, Vector3[]>("bridge-side", new[] { new Vector3((float)(p.X - t.Z * 70 - t.X * 30), y + 12f, (float)(p.Z + t.X * 70 - t.Z * 30)), new Vector3((float)p.X, y, (float)p.Z) }));
+                // RG-117: the span end seen from the road beyond it (open box end before fix A)
+                WG.V2 pe = bridge.Pts[bridge.Pts.Length - 1], te = (bridge.Pts[bridge.Pts.Length - 1] - bridge.Pts[bridge.Pts.Length - 3]).Unit;
+                float ye = (float)bridge.H[bridge.H.Length - 1];
+                r.Add(new KeyValuePair<string, Vector3[]>("bridge-end", new[] { new Vector3((float)(pe.X + te.X * 14 - te.Z * 9), Mathf.Max(ye - 4f, 1.2f), (float)(pe.Z + te.Z * 14 + te.X * 9)), new Vector3((float)pe.X, ye - 0.3f, (float)pe.Z) }));
                 notes.Add("shot bridge: edge " + bridge.Id + " " + bridge.Class + ", deck y " + y.ToString("F1", CultureInfo.InvariantCulture) + " at (" + p.X.ToString("F0", CultureInfo.InvariantCulture) + ", " + p.Z.ToString("F0", CultureInfo.InvariantCulture) + ")");
             }
             Feature fc = FindFeature("city");
