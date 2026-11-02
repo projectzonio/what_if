@@ -19,13 +19,14 @@ namespace NightRacer.StreamingRuntime
     // steps of up to 0.35 m on ramps), the centre is node height + 0.05 m.
     public sealed class WorldGenMap
     {
+        public static bool LegacyGeometry;   // RG-117: --worldgen-legacy-geo 1 = RG-115 geometry without fixes A / B (before / after shots, mesh hash comparison)
         public const float CellSize = 256f, ShoulderM = 1.5f, Lift = 0.05f, DeckThickM = 0.6f, ShoulderY = 0.02f;
 
         sealed class Geo
         {
             public int Edge, N;
             public double Half;
-            public bool Bridge;
+            public bool Bridge, CapStart, CapEnd;   // RG-117: a bridge span end (no other bridge edge at that node) gets an end face on the box
             public double[] X, Z, Y, Nx, Nz, S;   // stations after trimming; N = left normal, S = metres along the whole edge (UV v)
         }
 
@@ -117,6 +118,7 @@ namespace NightRacer.StreamingRuntime
             add(b);
             int n = xs.Count;
             var g = new Geo { Edge = e.Id, N = n, Half = e.WidthM * 0.5, Bridge = e.Span == "bridge", X = xs.ToArray(), Z = zs.ToArray(), Y = ys.ToArray(), S = ss.ToArray(), Nx = new double[n], Nz = new double[n] };
+            if (g.Bridge) { g.CapStart = !OtherBridgeAt(e, e.A); g.CapEnd = !OtherBridgeAt(e, e.B); }
             for (int k = 0; k < n; k++)
             {
                 double tx = 0, tz = 0;
@@ -127,6 +129,12 @@ namespace NightRacer.StreamingRuntime
                 g.Nx[k] = -tz / l; g.Nz[k] = tx / l;
             }
             return g;
+        }
+
+        bool OtherBridgeAt(WG.GEdge e, int node)
+        {
+            foreach (int ei in incident[node]) if (ei != e.Id && Graph.Edges[ei].Span == "bridge") return true;
+            return false;
         }
 
         static void Dir(double dx, double dz, ref double tx, ref double tz)
@@ -210,6 +218,10 @@ namespace NightRacer.StreamingRuntime
                 Quad(c, eL0, bL0, bL1, eL1, left, new Vector2(-1, v0), new Vector2(-1.5f, v0), new Vector2(-1.5f, v1), new Vector2(-1, v1));
                 Quad(c, eR0, bR0, bR1, eR1, -left, new Vector2(2, v0), new Vector2(2.5f, v0), new Vector2(2.5f, v1), new Vector2(2, v1));
                 Quad(c, bL0, bR0, bR1, bL1, Vector3.down, new Vector2(u0, v0), new Vector2(u1, v0), new Vector2(u1, v1), new Vector2(u0, v1));
+                // RG-117 fix A: one rule, every bridge span end is closed with an end face (it was an open box end)
+                Vector3 fwd = new Vector3((float)(g.X[k + 1] - g.X[k]), 0f, (float)(g.Z[k + 1] - g.Z[k])).normalized;
+                if (!LegacyGeometry && k == 0 && g.CapStart) Quad(c, eL0, eR0, bR0, bL0, -fwd, new Vector2(u0, v0), new Vector2(u1, v0), new Vector2(u1, v0 + 0.6f), new Vector2(u0, v0 + 0.6f));
+                if (!LegacyGeometry && k == g.N - 2 && g.CapEnd) Quad(c, eL1, eR1, bR1, bL1, fwd, new Vector2(u0, v1), new Vector2(u1, v1), new Vector2(u1, v1 + 0.6f), new Vector2(u0, v1 + 0.6f));
             }
             else
             {
@@ -232,6 +244,7 @@ namespace NightRacer.StreamingRuntime
                 if (e.B == node) { int k = g.N - 1; pts.Add(Pt(g, k, g.Half, (float)g.Y[k])); pts.Add(Pt(g, k, -g.Half, (float)g.Y[k])); }
             }
             if (pts.Count < 6) return;
+            if (!LegacyGeometry) ShoulderFill(c, node);
             List<Vector3> hull = Hull(pts);
             if (hull.Count < 3) return;
             WG.GNode gn = Graph.Nodes[node];
@@ -243,6 +256,38 @@ namespace NightRacer.StreamingRuntime
             }
             PatchesBuilt++;
         }
+
+        // RG-117 fix B, one rule for every junction: the hull only covers the road corners, so where two neighbouring legs' shoulders stop at the cut line a notch of grass was left
+        // between them. For every pair of angularly adjacent legs fill the quad (road corner of leg i, its shoulder corner, the shoulder corner of leg i+1, road corner of leg i+1)
+        // with the corner heights of the legs' own ends. A bridge leg has no shoulder (its shoulder corner = its road corner).
+        void ShoulderFill(Content c, int node)
+        {
+            WG.GNode gn = Graph.Nodes[node];
+            var legs = new List<Leg>();
+            foreach (int ei in incident[node])
+            {
+                WG.GEdge e = Graph.Edges[ei]; Geo g = geo[ei];
+                if (g == null) continue;
+                bool atA = e.A == node;
+                int k = atA ? 0 : g.N - 1;
+                double sg = atA ? 1.0 : -1.0;   // offset sign of "left when leaving the node"
+                float h = (float)g.Half, sh = g.Bridge ? 0f : ShoulderM;
+                var l = new Leg { Angle = Math.Atan2(g.Z[k] - gn.P.Z, g.X[k] - gn.P.X) };
+                l.RoadL = Pt(g, k, sg * h, (float)g.Y[k]); l.RoadR = Pt(g, k, -sg * h, (float)g.Y[k]);
+                l.ShL = sh > 0f ? Pt(g, k, sg * (h + sh), ShoulderY) : l.RoadL; l.ShR = sh > 0f ? Pt(g, k, -sg * (h + sh), ShoulderY) : l.RoadR;
+                legs.Add(l);
+            }
+            if (legs.Count < 3) return;
+            legs.Sort((a, b) => a.Angle.CompareTo(b.Angle));
+            for (int i = 0; i < legs.Count; i++)
+            {
+                Leg a = legs[i], b = legs[(i + 1) % legs.Count];   // counter-clockwise order: a's left side faces b's right side
+                if (a.ShL == a.RoadL && b.ShR == b.RoadR) continue;
+                Quad(c, a.RoadL, a.ShL, b.ShR, b.RoadR, Vector3.up, Vector2.zero, Vector2.zero, Vector2.zero, Vector2.zero);
+            }
+        }
+
+        struct Leg { public double Angle; public Vector3 RoadL, RoadR, ShL, ShR; }
 
         static List<Vector3> Hull(List<Vector3> pts)
         {
@@ -288,52 +333,86 @@ namespace NightRacer.StreamingRuntime
         {
             public List<Vector3> Points = new List<Vector3>();
             public int Junctions, TJunctions, XJunctions, BridgeEdges;
-            public double LengthM, BridgeM;
+            public double LengthM, BridgeM, FeatureM;
             public string Description = "";
             public List<string> Classes = new List<string>();
         }
 
-        // Dijkstra from the node nearest to the city centre (non-oneway edges both ways, oneway edges in their direction).
-        // kind "village": the farthest non-boundary ground node by road distance; "bridge": the farthest boundary node whose shortest path crosses a bridge span.
-        public RouteInfo BuildRoute(string kind)
+        // Dijkstra over the graph. respectOneway: oneway edges only in their direction (the old village / bridge routes); otherwise every edge both ways (feature approach / tail).
+        // blocked nodes are never entered (so the tail of a feature route cannot turn back along the approach).
+        sealed class Tree { public double[] Dist; public int[] PrevNode, PrevEdge; }
+
+        Tree Dijkstra(int start, bool respectOneway, bool[] blocked)
         {
             int n = Graph.Nodes.Count;
-            int start = 0; double best = double.MaxValue;
-            foreach (WG.GNode gn in Graph.Nodes)
-            {
-                double d = (gn.P.X - Spec.City.X) * (gn.P.X - Spec.City.X) + (gn.P.Z - Spec.City.Z) * (gn.P.Z - Spec.City.Z);
-                if (d < best) { best = d; start = gn.Id; }
-            }
-            var dist = new double[n]; var prevNode = new int[n]; var prevEdge = new int[n]; var done = new bool[n];
-            for (int i = 0; i < n; i++) { dist[i] = double.MaxValue; prevNode[i] = -1; prevEdge[i] = -1; }
-            dist[start] = 0;
+            var t = new Tree { Dist = new double[n], PrevNode = new int[n], PrevEdge = new int[n] };
+            var done = new bool[n];
+            for (int i = 0; i < n; i++) { t.Dist[i] = double.MaxValue; t.PrevNode[i] = -1; t.PrevEdge[i] = -1; }
+            t.Dist[start] = 0;
             for (int iter = 0; iter < n; iter++)
             {
                 int u = -1;
-                for (int i = 0; i < n; i++) if (!done[i] && dist[i] < double.MaxValue && (u < 0 || dist[i] < dist[u])) u = i;
+                for (int i = 0; i < n; i++) if (!done[i] && t.Dist[i] < double.MaxValue && (u < 0 || t.Dist[i] < t.Dist[u])) u = i;
                 if (u < 0) break;
                 done[u] = true;
                 foreach (int ei in incident[u])
                 {
                     WG.GEdge e = Graph.Edges[ei];
                     int v;
-                    if (e.A == u) v = e.B; else if (!e.Oneway) v = e.A; else continue;
-                    if (dist[u] + e.LengthM < dist[v]) { dist[v] = dist[u] + e.LengthM; prevNode[v] = u; prevEdge[v] = ei; }
+                    if (e.A == u) v = e.B; else if (!respectOneway || !e.Oneway) v = e.A; else continue;
+                    if (blocked != null && blocked[v]) continue;
+                    if (t.Dist[u] + e.LengthM < t.Dist[v]) { t.Dist[v] = t.Dist[u] + e.LengthM; t.PrevNode[v] = u; t.PrevEdge[v] = ei; }
                 }
             }
-            int target = -1;
-            for (int i = 0; i < n; i++)
+            return t;
+        }
+
+        int CityNode()
+        {
+            int start = 0; double best = double.MaxValue;
+            foreach (WG.GNode gn in Graph.Nodes)
             {
-                if (dist[i] == double.MaxValue || i == start) continue;
-                WG.GNode gn = Graph.Nodes[i];
-                bool ok = kind == "bridge" ? gn.Boundary && PathHasBridge(i, prevNode, prevEdge) : !gn.Boundary && gn.Layer == 0;
-                if (ok && (target < 0 || dist[i] > dist[target])) target = i;
+                double d = (gn.P.X - Spec.City.X) * (gn.P.X - Spec.City.X) + (gn.P.Z - Spec.City.Z) * (gn.P.Z - Spec.City.Z);
+                if (d < best) { best = d; start = gn.Id; }
             }
-            if (target < 0) return null;
-            var path = new List<int>();   // edge ids, start -> target
-            for (int u = target; u != start; u = prevNode[u]) path.Add(prevEdge[u]);
+            return start;
+        }
+
+        static List<int> PathTo(Tree t, int root, int target)   // edge ids root -> target
+        {
+            var path = new List<int>();
+            for (int u = target; u != root; u = t.PrevNode[u]) path.Add(t.PrevEdge[u]);
             path.Reverse();
-            var r = new RouteInfo { LengthM = dist[target] };
+            return path;
+        }
+
+        // kind "village": the farthest non-boundary ground node by road distance; "bridge": the farthest boundary node whose shortest path crosses a bridge span.
+        int PickTarget(Tree t, int start, string kind)
+        {
+            int target = -1;
+            for (int i = 0; i < t.Dist.Length; i++)
+            {
+                if (t.Dist[i] == double.MaxValue || i == start) continue;
+                WG.GNode gn = Graph.Nodes[i];
+                bool ok = kind == "bridge" ? gn.Boundary && PathHasBridge(i, t.PrevNode, t.PrevEdge) : !gn.Boundary && gn.Layer == 0;
+                if (ok && (target < 0 || t.Dist[i] > t.Dist[target])) target = i;
+            }
+            return target;
+        }
+
+        public RouteInfo BuildRoute(string kind)
+        {
+            int start = CityNode();
+            Tree t = Dijkstra(start, true, null);
+            int target = PickTarget(t, start, kind);
+            if (target < 0) return null;
+            return RouteFromPath(start, PathTo(t, start, target), kind + " route");
+        }
+
+        // the polyline (a point every <= 2.5 m) and the statistics of an edge path that starts at node `start`
+        RouteInfo RouteFromPath(int start, List<int> path, string label)
+        {
+            var r = new RouteInfo();
             int at = start;
             var seen = new HashSet<string>();
             for (int pi = 0; pi < path.Count; pi++)
@@ -348,33 +427,139 @@ namespace NightRacer.StreamingRuntime
                     int steps = Math.Max(1, (int)Math.Ceiling(len / 2.5));
                     for (int s = (pi == 0 && j == 0) ? 0 : 1; s <= steps; s++)   // the first point of every later piece repeats the previous end
                     {
-                        double t = (double)s / steps;
-                        r.Points.Add(new Vector3((float)(e.Pts[i0].X + (e.Pts[i1].X - e.Pts[i0].X) * t), (float)(e.H[i0] + (e.H[i1] - e.H[i0]) * t + Lift), (float)(e.Pts[i0].Z + (e.Pts[i1].Z - e.Pts[i0].Z) * t)));
+                        double tt = (double)s / steps;
+                        r.Points.Add(new Vector3((float)(e.Pts[i0].X + (e.Pts[i1].X - e.Pts[i0].X) * tt), (float)(e.H[i0] + (e.H[i1] - e.H[i0]) * tt + Lift), (float)(e.Pts[i0].Z + (e.Pts[i1].Z - e.Pts[i0].Z) * tt)));
                     }
                 }
                 int next = fwd ? e.B : e.A;
+                r.LengthM += e.LengthM;
                 if (seen.Add(e.Class)) r.Classes.Add(e.Class);
                 if (e.Span == "bridge") { r.BridgeEdges++; r.BridgeM += e.LengthM; }
                 if (pi < path.Count - 1 && degree[next] >= 3) { r.Junctions++; if (degree[next] == 3) r.TJunctions++; else r.XJunctions++; }
                 at = next;
             }
-            WG.GNode a = Graph.Nodes[start], b = Graph.Nodes[target];
-            r.Description = kind + " route: node " + start + " (" + a.P.X.ToString("F0", CultureInfo.InvariantCulture) + ", " + a.P.Z.ToString("F0", CultureInfo.InvariantCulture) + ") -> node " + target + " (" + b.P.X.ToString("F0", CultureInfo.InvariantCulture) + ", " + b.P.Z.ToString("F0", CultureInfo.InvariantCulture) + ", " + b.Kind + "), "
+            WG.GNode a = Graph.Nodes[start], b = Graph.Nodes[at];
+            r.Description = label + ": node " + start + " (" + a.P.X.ToString("F0", CultureInfo.InvariantCulture) + ", " + a.P.Z.ToString("F0", CultureInfo.InvariantCulture) + ") -> node " + at + " (" + b.P.X.ToString("F0", CultureInfo.InvariantCulture) + ", " + b.P.Z.ToString("F0", CultureInfo.InvariantCulture) + ", " + b.Kind + "), "
                 + r.LengthM.ToString("F0", CultureInfo.InvariantCulture) + " m, " + path.Count + " edges, " + r.Junctions + " junctions (" + r.TJunctions + " T / " + r.XJunctions + " X+), bridge edges " + r.BridgeEdges + " (" + r.BridgeM.ToString("F0", CultureInfo.InvariantCulture) + " m), classes " + string.Join("+", r.Classes);
             return r;
         }
 
+        // ------------------------------------------------------------------------------------------------------------------------------ features (RG-117)
+        // One selection per feature, shared by --worldgen-spawn and --stream-run shots, by rule from the graph (never by coordinates):
+        //   t-junction / x-junction / interchange: the node of that kind nearest to the city centre; bridge: the first bridge edge; city: the local edge nearest the origin with >= 4 points;
+        //   village: the farthest non-boundary ground node by road distance from the city (the end of the old village route).
+        public static readonly string[] FeatureNames = { "bridge", "interchange", "t-junction", "x-junction", "city", "village" };
+
+        public sealed class Feature
+        {
+            public string Name;
+            public int Node = -1, Edge = -1;   // a node feature or an edge feature (Mid = sample index in the middle of the edge)
+            public int Mid;
+        }
+
+        public Feature FindFeature(string name)
+        {
+            Func<Func<WG.GNode, bool>, int> nearest = pick =>
+            {
+                WG.GNode best = null; double bd = 0;
+                foreach (WG.GNode gn in Graph.Nodes)
+                {
+                    if (!pick(gn)) continue;
+                    double d = (gn.P.X - Spec.City.X) * (gn.P.X - Spec.City.X) + (gn.P.Z - Spec.City.Z) * (gn.P.Z - Spec.City.Z);
+                    if (best == null || d < bd) { best = gn; bd = d; }
+                }
+                return best == null ? -1 : best.Id;
+            };
+            var f = new Feature { Name = name };
+            switch (name)
+            {
+                case "t-junction": f.Node = nearest(gn => degree[gn.Id] == 3 && !gn.Boundary && gn.Kind == WG.NodeKind.Junction); break;
+                case "x-junction": f.Node = nearest(gn => degree[gn.Id] == 4 && gn.Kind == WG.NodeKind.Junction); break;
+                case "interchange": f.Node = nearest(gn => gn.Kind == WG.NodeKind.Interchange); break;
+                case "bridge":
+                    foreach (WG.GEdge e in Graph.Edges) if (e.Span == "bridge" && e.Pts.Length >= 3) { f.Edge = e.Id; f.Mid = e.Pts.Length / 2; break; }
+                    break;
+                case "city":
+                {
+                    double sd = double.MaxValue;
+                    foreach (WG.GEdge e in Graph.Edges)
+                    {
+                        if (e.Class != "local" || e.Pts.Length < 4) continue;
+                        WG.V2 mid = e.Pts[e.Pts.Length / 2];
+                        double d = mid.X * mid.X + mid.Z * mid.Z;
+                        if (d < sd) { sd = d; f.Edge = e.Id; f.Mid = e.Pts.Length / 2; }
+                    }
+                    break;
+                }
+                case "village":
+                {
+                    int start = CityNode();
+                    f.Node = PickTarget(Dijkstra(start, true, null), start, "village");
+                    break;
+                }
+                default: return null;
+            }
+            return f.Node < 0 && f.Edge < 0 ? null : f;
+        }
+
+        // Route for a feature spawn: from a node 250-400 m (road distance, closest to 325 m) before the feature, through it, on to the farthest node reachable without turning back.
+        // Oneway flags are ignored (no traffic yet; the car is the only user). FeatureM = route metres at the feature (the edge middle for an edge feature).
+        public RouteInfo BuildFeatureRoute(string name, List<string> notes)
+        {
+            Feature f = FindFeature(name);
+            if (f == null) { notes.Add("spawn " + name + ": no such feature in this graph"); return null; }
+            int inNode, outNode; double lead0 = 0; var through = new List<int>();
+            if (f.Edge >= 0)
+            {
+                WG.GEdge fe = Graph.Edges[f.Edge];
+                inNode = fe.A; outNode = fe.B; lead0 = fe.LengthM * 0.5; through.Add(fe.Id);
+            }
+            else inNode = outNode = f.Node;
+            var blockedA = new bool[Graph.Nodes.Count];
+            if (outNode != inNode) blockedA[outNode] = true;
+            Tree ta = Dijkstra(inNode, false, blockedA);
+            int s = -1;
+            for (int i = 0; i < ta.Dist.Length; i++)
+            {
+                if (ta.Dist[i] == double.MaxValue) continue;
+                double lead = ta.Dist[i] + lead0;
+                if (lead > 400.0) continue;
+                bool inRange = lead >= 250.0;
+                bool sInRange = s >= 0 && ta.Dist[s] + lead0 >= 250.0;
+                double score = Math.Abs(lead - 325.0);
+                if (s < 0 || (inRange && !sInRange) || (inRange == sInRange && (inRange ? score < Math.Abs(ta.Dist[s] + lead0 - 325.0) : lead > ta.Dist[s] + lead0))) s = i;
+            }
+            if (s < 0) s = inNode;
+            var path = PathTo(ta, inNode, s); path.Reverse();   // s -> inNode
+            var onApproach = new bool[Graph.Nodes.Count];
+            for (int u = s; u != inNode; u = ta.PrevNode[u]) onApproach[u] = true;
+            onApproach[inNode] = true;
+            double approachM = ta.Dist[s];
+            path.AddRange(through);
+            var blockedB = new bool[Graph.Nodes.Count];
+            for (int i = 0; i < blockedB.Length; i++) blockedB[i] = onApproach[i] && i != outNode;
+            Tree tb = Dijkstra(outNode, false, blockedB);
+            int far = outNode;
+            for (int i = 0; i < tb.Dist.Length; i++) if (tb.Dist[i] != double.MaxValue && tb.Dist[i] > tb.Dist[far]) far = i;
+            path.AddRange(PathTo(tb, outNode, far));
+            RouteInfo r = RouteFromPath(s, path, "spawn " + name);
+            r.FeatureM = approachM + lead0;
+            r.Description += "; feature at route " + r.FeatureM.ToString("F0", CultureInfo.InvariantCulture) + " m";
+            if (r.LengthM < 2000.0) notes.Add("spawn " + name + ": route only " + r.LengthM.ToString("F0", CultureInfo.InvariantCulture) + " m (< 2 km: graph has no longer path)");
+            if (approachM + lead0 < 250.0) notes.Add("spawn " + name + ": only " + (approachM + lead0).ToString("F0", CultureInfo.InvariantCulture) + " m of road before the feature");
+            return r;
+        }
+
         // ------------------------------------------------------------------------------------------------------------------------------ shot poses (--stream-run shots)
-        // each pose: name, camera position, target; chosen by rule from the graph (nearest to the city centre), so the same seed gives the same shots
+        // each pose: name, camera position, target; the features come from FindFeature (the same selection as --worldgen-spawn), so the same seed gives the same shots
         public List<KeyValuePair<string, Vector3[]>> ShotPoses(List<string> notes)
         {
             var r = new List<KeyValuePair<string, Vector3[]>>();
-            Func<WG.GNode, double> d2 = gn => (gn.P.X - Spec.City.X) * (gn.P.X - Spec.City.X) + (gn.P.Z - Spec.City.Z) * (gn.P.Z - Spec.City.Z);
-            Action<string, Func<WG.GNode, bool>> junction = (name, pick) =>
+            Action<string, string> junction = (name, feature) =>
             {
-                WG.GNode best = null;
-                foreach (WG.GNode gn in Graph.Nodes) if (pick(gn) && (best == null || d2(gn) < d2(best))) best = gn;
-                if (best == null) { notes.Add("shot " + name + ": no such node in this graph"); return; }
+                Feature f = FindFeature(feature);
+                if (f == null || f.Node < 0) { notes.Add("shot " + name + ": no such node in this graph"); return; }
+                WG.GNode best = Graph.Nodes[f.Node];
                 WG.GEdge e = Graph.Edges[incident[best.Id][0]];
                 int k = Math.Min(3, e.Pts.Length - 1);
                 WG.V2 leg = (e.A == best.Id ? e.Pts[k] : e.Pts[e.Pts.Length - 1 - k]) - best.P;
@@ -383,32 +568,30 @@ namespace NightRacer.StreamingRuntime
                 r.Add(new KeyValuePair<string, Vector3[]>(name, new[] { c, new Vector3((float)best.P.X, (float)best.Y, (float)best.P.Z) }));
                 notes.Add("shot " + name + ": node " + best.Id + " at (" + best.P.X.ToString("F0", CultureInfo.InvariantCulture) + ", " + best.P.Z.ToString("F0", CultureInfo.InvariantCulture) + "), " + degree[best.Id] + " legs");
             };
-            junction("t-junction", gn => degree[gn.Id] == 3 && !gn.Boundary && gn.Kind == WG.NodeKind.Junction);
-            junction("x-junction", gn => degree[gn.Id] == 4 && gn.Kind == WG.NodeKind.Junction);
-            junction("interchange-node", gn => gn.Kind == WG.NodeKind.Interchange);
-            WG.GEdge bridge = null;
-            foreach (WG.GEdge e in Graph.Edges) if (e.Span == "bridge") { bridge = e; break; }
-            if (bridge != null)
+            junction("t-junction", "t-junction");
+            junction("x-junction", "x-junction");
+            junction("interchange-node", "interchange");
+            Feature fb = FindFeature("bridge");
+            if (fb != null)
             {
-                int m = bridge.Pts.Length / 2;
+                WG.GEdge bridge = Graph.Edges[fb.Edge];
+                int m = fb.Mid;
                 WG.V2 p = bridge.Pts[m], t = (bridge.Pts[Math.Min(m + 1, bridge.Pts.Length - 1)] - bridge.Pts[Math.Max(m - 1, 0)]).Unit;
                 float y = (float)bridge.H[m];
                 r.Add(new KeyValuePair<string, Vector3[]>("bridge-on-deck", new[] { new Vector3((float)(p.X - t.X * 30), y + 4f, (float)(p.Z - t.Z * 30)), new Vector3((float)(p.X + t.X * 30), y, (float)(p.Z + t.Z * 30)) }));
                 r.Add(new KeyValuePair<string, Vector3[]>("bridge-from-below", new[] { new Vector3((float)(p.X - t.Z * 22), 1.7f, (float)(p.Z + t.X * 22)), new Vector3((float)p.X, y - 0.6f, (float)p.Z) }));
                 r.Add(new KeyValuePair<string, Vector3[]>("bridge-side", new[] { new Vector3((float)(p.X - t.Z * 70 - t.X * 30), y + 12f, (float)(p.Z + t.X * 70 - t.Z * 30)), new Vector3((float)p.X, y, (float)p.Z) }));
+                // RG-117: the span end seen from the road beyond it (open box end before fix A)
+                WG.V2 pe = bridge.Pts[bridge.Pts.Length - 1], te = (bridge.Pts[bridge.Pts.Length - 1] - bridge.Pts[bridge.Pts.Length - 3]).Unit;
+                float ye = (float)bridge.H[bridge.H.Length - 1];
+                r.Add(new KeyValuePair<string, Vector3[]>("bridge-end", new[] { new Vector3((float)(pe.X + te.X * 14 - te.Z * 9), Mathf.Max(ye - 4f, 1.2f), (float)(pe.Z + te.Z * 14 + te.X * 9)), new Vector3((float)pe.X, ye - 0.3f, (float)pe.Z) }));
                 notes.Add("shot bridge: edge " + bridge.Id + " " + bridge.Class + ", deck y " + y.ToString("F1", CultureInfo.InvariantCulture) + " at (" + p.X.ToString("F0", CultureInfo.InvariantCulture) + ", " + p.Z.ToString("F0", CultureInfo.InvariantCulture) + ")");
             }
-            WG.GEdge street = null; double sd = double.MaxValue;
-            foreach (WG.GEdge e in Graph.Edges)
+            Feature fc = FindFeature("city");
+            if (fc != null)
             {
-                if (e.Class != "local" || e.Pts.Length < 4) continue;
-                WG.V2 mid = e.Pts[e.Pts.Length / 2];
-                double d = mid.X * mid.X + mid.Z * mid.Z;
-                if (d < sd) { sd = d; street = e; }
-            }
-            if (street != null)
-            {
-                int m = street.Pts.Length / 2;
+                WG.GEdge street = Graph.Edges[fc.Edge];
+                int m = fc.Mid;
                 WG.V2 p = street.Pts[m], t = (street.Pts[m + 1] - street.Pts[m - 1]).Unit;
                 r.Add(new KeyValuePair<string, Vector3[]>("city-street", new[] { new Vector3((float)(p.X - t.X * 18), (float)street.H[m] + 3f, (float)(p.Z - t.Z * 18)), new Vector3((float)(p.X + t.X * 30), (float)street.H[m], (float)(p.Z + t.Z * 30)) }));
             }
