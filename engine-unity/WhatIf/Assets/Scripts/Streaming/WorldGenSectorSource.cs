@@ -530,20 +530,12 @@ namespace NightRacer.StreamingRuntime
 
         // Route for a feature spawn: from a node 250-400 m (road distance, closest to 325 m) before the feature, through it, on to the farthest node reachable without turning back.
         // Oneway flags are ignored (no traffic yet; the car is the only user). FeatureM = route metres at the feature (the edge middle for an edge feature).
-        public RouteInfo BuildFeatureRoute(string name, List<string> notes)
+        // the node 250-400 m (road distance + lead0) before the feature, closest to 325 m; the entrance node itself when nothing qualifies
+        int ApproachNode(int inNode, int outNode, double lead0, out Tree ta)
         {
-            Feature f = FindFeature(name);
-            if (f == null) { notes.Add("spawn " + name + ": no such feature in this graph"); return null; }
-            int inNode, outNode; double lead0 = 0; var through = new List<int>();
-            if (f.Edge >= 0)
-            {
-                WG.GEdge fe = Graph.Edges[f.Edge];
-                inNode = fe.A; outNode = fe.B; lead0 = fe.LengthM * 0.5; through.Add(fe.Id);
-            }
-            else inNode = outNode = f.Node;
             var blockedA = new bool[Graph.Nodes.Count];
             if (outNode != inNode) blockedA[outNode] = true;
-            Tree ta = Dijkstra(inNode, false, blockedA);
+            ta = Dijkstra(inNode, false, blockedA);
             int s = -1;
             for (int i = 0; i < ta.Dist.Length; i++)
             {
@@ -555,7 +547,28 @@ namespace NightRacer.StreamingRuntime
                 double score = Math.Abs(lead - 325.0);
                 if (s < 0 || (inRange && !sInRange) || (inRange == sInRange && (inRange ? score < Math.Abs(ta.Dist[s] + lead0 - 325.0) : lead > ta.Dist[s] + lead0))) s = i;
             }
-            if (s < 0) s = inNode;
+            return s < 0 ? inNode : s;
+        }
+
+        public RouteInfo BuildFeatureRoute(string name, List<string> notes)
+        {
+            Feature f = FindFeature(name);
+            if (f == null) { notes.Add("spawn " + name + ": no such feature in this graph"); return null; }
+            int inNode, outNode; double lead0 = 0; var through = new List<int>();
+            int s = -1; Tree ta = null;
+            if (f.Edge >= 0)
+            {
+                WG.GEdge fe = Graph.Edges[f.Edge];
+                inNode = fe.A; outNode = fe.B; lead0 = fe.LengthM * 0.5 > 400.0 ? 0.0 : fe.LengthM * 0.5; through.Add(fe.Id);   // RG-119: an edge longer than 800 m (a viaduct) is the feature at its START: the ride begins 250-400 m before the entrance
+            }
+            else inNode = outNode = f.Node;
+            s = ApproachNode(inNode, outNode, lead0, out ta);
+            if (f.Edge >= 0 && ta.Dist[s] + lead0 < 250.0)
+            {
+                // RG-119: too little road before this end (seed 1: a tunnel precedes the viaduct): try the other direction of the edge
+                Tree tb2; int s2 = ApproachNode(outNode, inNode, lead0, out tb2);
+                if (tb2.Dist[s2] + lead0 > ta.Dist[s] + lead0) { int t = inNode; inNode = outNode; outNode = t; s = s2; ta = tb2; }
+            }
             var path = PathTo(ta, inNode, s); path.Reverse();   // s -> inNode
             var onApproach = new bool[Graph.Nodes.Count];
             for (int u = s; u != inNode; u = ta.PrevNode[u]) onApproach[u] = true;
@@ -696,14 +709,15 @@ namespace NightRacer.StreamingRuntime
         public readonly List<double> GroundTileMs = new List<double>();
         readonly Dictionary<SectorId, Task<WorldGenMap.GroundData>> groundCache = new Dictionary<SectorId, Task<WorldGenMap.GroundData>>();
         readonly List<SectorId> cacheDrop = new List<SectorId>();
-        public int PrefetchHits, PrefetchMisses;
-        public static float PrefetchRadiusM = 800f;
+        public int PrefetchHits, PrefetchMisses; Vector3 lastCam; public readonly List<string> MissLog = new List<string>();
+        public static float PrefetchRadiusM = 950f;
 
         Task<WorldGenMap.GroundData> TakeGround(SectorId id)
         {
             Task<WorldGenMap.GroundData> t;
             if (groundCache.TryGetValue(id, out t)) { groundCache.Remove(id); PrefetchHits++; return t; }
             PrefetchMisses++;
+            if (MissLog.Count < 12) { float cs = WorldGenMap.CellSize; MissLog.Add("miss " + id + " frame " + Time.frameCount + " dist " + Mathf.Sqrt(((id.X + 0.5f) * cs - lastCam.x) * ((id.X + 0.5f) * cs - lastCam.x) + ((id.Z + 0.5f) * cs - lastCam.z) * ((id.Z + 0.5f) * cs - lastCam.z)).ToString("F0") + " cache " + groundCache.Count); }
             var w = World;
             return Task.Run(() => w.BuildGround(id));
         }
@@ -728,6 +742,7 @@ namespace NightRacer.StreamingRuntime
         void Prefetch(Vector3 c)
         {
             if (!World.TerrainOn || PrefetchRadiusM <= 0f) return;
+            lastCam = c;
             float cs = WorldGenMap.CellSize;
             int ring = Mathf.CeilToInt(PrefetchRadiusM / cs) + 1, cx = Mathf.FloorToInt(c.x / cs), cz = Mathf.FloorToInt(c.z / cs);
             int started = 0; SectorInfo sinfo;
