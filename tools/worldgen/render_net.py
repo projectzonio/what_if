@@ -4,11 +4,16 @@
   (Pillow lives in the user site-packages: no -I)
   python -X utf8 tools/worldgen/render_net.py --dir artifacts/worldgen/gen-1 [--out gen-1.png] [--px 1600] [--centre X,Z --span-m 3000]  (zoom, RG-116)
 
+RG-118: --terrain-dump <file> (written by the CLI: --terrain-dump <file> [--window x0,z0,size,step]) puts a hillshade of the carved terrain under the roads and
+uses the dump window as the view. Tunnels are drawn black with a cyan outline (dashed look), viaducts with an orange outline, crossing bridges keep the blue one.
+
 Colours: motorway red, primary orange, secondary yellow, local light grey, link magenta; bridge edges are drawn thicker with a blue outline;
 junction nodes (degree >= 3) are white dots (interchange nodes green); ends of roads are small grey squares. Scale bar 1 km bottom left.
 """
 import argparse
+import array
 import json
+import math
 import os
 import sys
 
@@ -23,6 +28,53 @@ def load(d, name):
         return json.load(f)
 
 
+def read_dump(path):
+    """Header line 'x0 z0 size step n', then (n+1)^2 float32 heights (z slow, x fast), then (n+1)^2 hole bytes."""
+    with open(path, "rb") as f:
+        head = f.readline().decode("ascii").split()
+        x0, z0, size, step = (float(v) for v in head[:4])
+        n = int(head[4])
+        w = n + 1
+        h = array.array("f")
+        h.fromfile(f, w * w)
+        holes = f.read(w * w)
+    return x0, z0, size, step, n, h, holes
+
+
+def hillshade(dump, px):
+    """Hypsometric tint times a NW-lit relief shade (pure Python, 1 sample = 1 pixel, then resized to px)."""
+    x0, z0, size, step, n, h, holes = dump
+    w = n + 1
+    lo, hi = min(h), max(h)
+    span = max(hi - lo, 1.0)
+    az, alt = math.radians(315.0), math.radians(45.0)
+    lx, lz, ly = math.cos(alt) * math.sin(az), math.cos(alt) * math.cos(az), math.sin(alt)
+    img = Image.new("RGB", (w, w))
+    pix = img.load()
+    for iz in range(w):
+        row = iz * w
+        for ix in range(w):
+            i0, i1 = max(ix - 1, 0), min(ix + 1, n)
+            j0, j1 = max(iz - 1, 0), min(iz + 1, n)
+            dx = (h[row + i1] - h[row + i0]) / ((i1 - i0) * step)
+            dz = (h[j1 * w + ix] - h[j0 * w + ix]) / ((j1 - j0) * step)
+            nl = math.sqrt(dx * dx + dz * dz + 1.0)
+            s = (-dx * lx - dz * lz + ly) / nl
+            s = 0.35 + 0.65 * max(0.0, min(1.0, s * 1.15))
+            t = (h[row + ix] - lo) / span
+            if t < 0.35:
+                u = t / 0.35
+                c = (70 + 60 * u, 105 + 20 * u, 60 + 10 * u)
+            elif t < 0.75:
+                u = (t - 0.35) / 0.4
+                c = (130 + 40 * u, 125 - 15 * u, 70 + 30 * u)
+            else:
+                u = (t - 0.75) / 0.25
+                c = (170 + 70 * u, 110 + 120 * u, 100 + 135 * u)
+            pix[ix, w - 1 - iz] = (int(c[0] * s), int(c[1] * s), int(c[2] * s))
+    return img.resize((px, px), Image.BILINEAR)
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--dir", required=True)
@@ -30,6 +82,7 @@ def main(argv=None):
     ap.add_argument("--px", type=int, default=1600)
     ap.add_argument("--centre", help="x,z of the view centre in metres (zoom); default the world centre")
     ap.add_argument("--span-m", type=float, help="side of the square view in metres; default the whole world")
+    ap.add_argument("--terrain-dump", help="hillshade base from the CLI dump (RG-118); its window becomes the view")
     a = ap.parse_args(argv)
     prov = load(a.dir, "provenance")
     nodes = load(a.dir, "nodes")["items"]
@@ -38,12 +91,17 @@ def main(argv=None):
     half = (a.span_m / 2) if a.span_m else size / 2 + 100
     cx, cz = (float(v) for v in a.centre.split(",")) if a.centre else (0.0, 0.0)
     px = a.px
+    dump = None
+    if a.terrain_dump:
+        dump = read_dump(a.terrain_dump)
+        half = dump[2] / 2
+        cx, cz = dump[0] + half, dump[1] + half
     sc = px / (2 * half)
 
     def tf(x, z):
         return ((x - cx + half) * sc, (cz + half - z) * sc)
 
-    img = Image.new("RGB", (px, px), (24, 28, 34))
+    img = hillshade(dump, px) if dump else Image.new("RGB", (px, px), (24, 28, 34))
     dr = ImageDraw.Draw(img)
     # world frame
     x0, y0 = tf(-size / 2, size / 2)
@@ -57,7 +115,11 @@ def main(argv=None):
             c = e["centreline"]
             pts = [tf(c[i], c[i + 2]) for i in range(0, len(c), 3)]
             if e["span"] == "bridge":
-                dr.line(pts, fill=(60, 130, 255), width=WIDTH[cls] + 6)
+                dr.line(pts, fill=(60, 130, 255) if e["layer"] == 1 else (255, 140, 0), width=WIDTH[cls] + 6)   # layer 1: deck over a road, layer 0: viaduct over ground
+            if e["span"] == "tunnel":
+                dr.line(pts, fill=(0, 220, 230), width=WIDTH[cls] + 6)
+                dr.line(pts, fill=(10, 10, 10), width=WIDTH[cls])
+                continue
             dr.line(pts, fill=COLOURS.get(cls, (255, 255, 255)), width=WIDTH[cls])
     for n in nodes:
         x, y = tf(n["pos"][0], n["pos"][2])
