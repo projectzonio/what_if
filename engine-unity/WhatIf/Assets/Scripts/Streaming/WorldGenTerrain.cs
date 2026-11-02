@@ -22,11 +22,15 @@ namespace NightRacer.StreamingRuntime
         public bool TerrainOn { get { return Terrain != null && Terrain.Enabled; } }
         public float GroundY(double x, double z) { return TerrainOn ? (float)Terrain.Height(x, z) : 0f; }
 
+        [System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Sequential)]
+        public struct GVert { public Vector3 P, N; public Vector2 Uv; }
+
         public sealed class GroundData
         {
             public Vector3[] Pos, Nor;
             public Vector2[] Uv;
             public int[] Idx;
+            public GVert[] Verts; public ushort[] Idx16; public Bounds Box;   // ready for Mesh.SetVertexBufferData / SetIndexBufferData (no per-array conversion, no bounds recalculation on the main thread)
             public int Tris, HoleVerts, FlatVerts;
             public double Ms;
         }
@@ -153,6 +157,16 @@ namespace NightRacer.StreamingRuntime
                 }
             }
             gd.Idx = idx.ToArray(); gd.Tris = gd.Idx.Length / 3;
+            gd.Idx16 = new ushort[gd.Idx.Length];
+            for (int i = 0; i < gd.Idx.Length; i++) gd.Idx16[i] = (ushort)gd.Idx[i];
+            gd.Verts = new GVert[nv];
+            Vector3 lo = gd.Pos[0], hi = gd.Pos[0];
+            for (int i = 0; i < nv; i++)
+            {
+                gd.Verts[i] = new GVert { P = gd.Pos[i], N = gd.Nor[i], Uv = gd.Uv[i] };
+                lo = Vector3.Min(lo, gd.Pos[i]); hi = Vector3.Max(hi, gd.Pos[i]);
+            }
+            gd.Box = new Bounds((lo + hi) * 0.5f, hi - lo);
             gd.Ms = (Stopwatch.GetTimestamp() - t0) * 1000.0 / Stopwatch.Frequency;
             return gd;
         }
@@ -218,7 +232,7 @@ namespace NightRacer.StreamingRuntime
     // Coarse ground for the horizon: one 256 m chunk per sector at 32 m, built lazily around the camera on the main thread (121 height samples + a small mesh each).
     public sealed class FarRing
     {
-        public const float Step = 32f, SkirtM = 6f;
+        public const float Step = 32f, FarStep = 64f, FarFromM = 1500f, SkirtM = 6f;   // 32 m chunks up to 1.5 km, 64 m beyond (fewer triangles)
         sealed class Chunk { public GameObject go; public Mesh mesh; }
         readonly WorldGenMap world; readonly Transform parent; readonly Material mat; readonly Func<SectorId, bool> isLoaded;
         readonly Dictionary<SectorId, Chunk> chunks = new Dictionary<SectorId, Chunk>();
@@ -288,6 +302,8 @@ namespace NightRacer.StreamingRuntime
         {
             long t0 = Stopwatch.GetTimestamp();
             float x0 = world.Grid.MinX(id), z0 = world.Grid.MinZ(id);
+            float cdx = x0 + WorldGenMap.CellSize * 0.5f - planFrom.x, cdz = z0 + WorldGenMap.CellSize * 0.5f - planFrom.z;
+            float Step = cdx * cdx + cdz * cdz > FarFromM * FarFromM ? FarStep : FarRing.Step;
             int n = (int)(WorldGenMap.CellSize / Step), w = n + 1, rw = n + 3;
             var h = new float[rw * rw];
             for (int j = 0; j < rw; j++) for (int i = 0; i < rw; i++) h[j * rw + i] = world.GroundY(x0 + (i - 1) * Step, z0 + (j - 1) * Step);

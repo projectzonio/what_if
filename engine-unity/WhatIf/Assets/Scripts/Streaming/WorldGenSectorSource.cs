@@ -851,9 +851,25 @@ namespace NightRacer.StreamingRuntime
                                 if (cr.MaxOver > s.CheckMaxOver) { s.CheckMaxOver = cr.MaxOver; s.CheckWorst = cr.Worst; }
                             }
                         }
-                        l.ground = new Mesh { name = "ground " + id, indexFormat = c.GroundPos.Length > 65000 ? IndexFormat.UInt32 : IndexFormat.UInt16 };
-                        l.ground.SetVertices(c.GroundPos); l.ground.SetNormals(c.GroundNor); l.ground.SetUVs(0, c.GroundUv); l.ground.SetIndices(c.GroundIdx, MeshTopology.Triangles, 0);
-                        l.ground.RecalculateBounds();
+                        if (gd != null)
+                        {
+                            // terrain tile: one interleaved vertex buffer + 16-bit index buffer prepared on the worker, bounds known (RG-119: the generic SetVertices / SetNormals / SetUVs / RecalculateBounds path cost ~3 ms)
+                            var fl = MeshUpdateFlags.DontRecalculateBounds | MeshUpdateFlags.DontValidateIndices | MeshUpdateFlags.DontNotifyMeshUsers;
+                            l.ground = new Mesh { name = "ground " + id };
+                            l.ground.SetVertexBufferParams(gd.Verts.Length, new VertexAttributeDescriptor(VertexAttribute.Position, VertexAttributeFormat.Float32, 3), new VertexAttributeDescriptor(VertexAttribute.Normal, VertexAttributeFormat.Float32, 3), new VertexAttributeDescriptor(VertexAttribute.TexCoord0, VertexAttributeFormat.Float32, 2));
+                            l.ground.SetVertexBufferData(gd.Verts, 0, 0, gd.Verts.Length, 0, fl);
+                            l.ground.SetIndexBufferParams(gd.Idx16.Length, IndexFormat.UInt16);
+                            l.ground.SetIndexBufferData(gd.Idx16, 0, 0, gd.Idx16.Length, fl);
+                            l.ground.subMeshCount = 1;
+                            l.ground.SetSubMesh(0, new SubMeshDescriptor(0, gd.Idx16.Length, MeshTopology.Triangles) { bounds = gd.Box, firstVertex = 0, vertexCount = gd.Verts.Length }, fl);
+                            l.ground.bounds = gd.Box;
+                        }
+                        else
+                        {
+                            l.ground = new Mesh { name = "ground " + id };
+                            l.ground.SetVertices(c.GroundPos); l.ground.SetNormals(c.GroundNor); l.ground.SetUVs(0, c.GroundUv); l.ground.SetIndices(c.GroundIdx, MeshTopology.Triangles, 0);
+                            l.ground.RecalculateBounds();
+                        }
                         l.bounds = l.ground.bounds;
                         var go = new GameObject("Ground"); go.transform.SetParent(l.root.transform, false);
                         go.AddComponent<MeshFilter>().sharedMesh = l.ground;
