@@ -872,9 +872,9 @@ namespace NightRacer.StreamingRuntime
                         }
                         l.bounds = l.ground.bounds;
                         var go = new GameObject("Ground"); go.transform.SetParent(l.root.transform, false);
+                        l.groundCol = go.AddComponent<MeshCollider>();   // RG-119: BEFORE the MeshFilter gets its mesh, or Unity cooks the 8k-triangle tile right here (~2.5 ms); the baked mesh is assigned in stage 3
                         go.AddComponent<MeshFilter>().sharedMesh = l.ground;
                         var mr = go.AddComponent<MeshRenderer>(); mr.sharedMaterial = s.groundMat; mr.shadowCastingMode = ShadowCastingMode.Off; mr.receiveShadows = true;
-                        l.groundCol = go.AddComponent<MeshCollider>();
                         var tag = go.AddComponent<SurfaceTag>(); tag.kind = SurfaceKind.Grass; tag.frictionScale = 0.6f; tag.rollingResistance = 0.08f;
                         int gt = c.GroundIdx.Length / 3;
                         s.Counters.meshesBuilt++; s.Counters.trianglesBuilt += gt; l.groundTris = gt;
