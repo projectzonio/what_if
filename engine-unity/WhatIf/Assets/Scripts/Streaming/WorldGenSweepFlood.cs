@@ -62,6 +62,7 @@ namespace NightRacer.StreamingRuntime
                     if (ni == -2 && !Covered(c, cx, cc.Y, cz)) continue;
                     if (ni < 0)
                     {
+                        if (Barrier(c, cx, cc.Y, cz, nx, nz)) continue;   // RG-120: tube wall / railing between the cells: a car cannot leave that way
                         if (centre && !cc.Fell)
                         {
                             cc.Fell = true; cells[ci] = cc;
@@ -100,7 +101,22 @@ namespace NightRacer.StreamingRuntime
             if (cells.Count > MaxCellsPerStep) MaxCellsPerStep = cells.Count;
         }
 
-        static bool Covered(SweepCtx c, float x, float y, float z) { return c.World.TerrainOn && c.World.Terrain.Height(x, z) > y + 3f; }
+        // RG-120: a tunnel wall or a viaduct barrier at the empty neighbour cell: a ray from the cell centre towards the neighbour (0.6 m past its centre) or a 0.8 m ray in any of the 8 directions
+        // hits a structure face (the wall is only centimetres from the cell centre when the cell sits on the deck / shoulder edge; Physics.Overlap* and sphere casts do not see such a barrier).
+        static bool Barrier(SweepCtx c, float cx, float cy, float cz, float nx, float nz)
+        {
+            Vector3 o = new Vector3(cx, cy + 0.5f, cz), d = new Vector3(nx - cx, 0f, nz - cz);
+            RaycastHit h;
+            if (UnityEngine.Physics.Raycast(o, d.normalized, out h, d.magnitude + 0.6f, c.Mask, QueryTriggerInteraction.Ignore) && WorldGenSweepRain.IsStructure(h.collider) && Mathf.Abs(h.normal.y) < 0.7f) return true;
+            for (int k = 0; k < 8; k++)
+            {
+                float a = k * Mathf.PI / 4f;
+                if (UnityEngine.Physics.Raycast(o, new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a)), out h, 0.8f, c.Mask, QueryTriggerInteraction.Ignore) && WorldGenSweepRain.IsStructure(h.collider) && Mathf.Abs(h.normal.y) < 0.7f) return true;
+            }
+            return false;
+        }
+
+        static bool Covered(SweepCtx c, float x, float y, float z) { return c.World.TerrainOn && c.World.Terrain.Height(x, z) > y + 3f && UnityEngine.Physics.Raycast(new Vector3(x, y + 1f, z), Vector3.up, 120f, c.Mask, QueryTriggerInteraction.Ignore); }   // RG-120: the model says terrain above, and something is really there (not the open portal pit)
 
         void FallOff(SweepCtx c, float cx, float cy, float cz, float nx, float nz)
         {

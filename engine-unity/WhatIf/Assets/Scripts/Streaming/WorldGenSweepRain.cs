@@ -35,7 +35,7 @@ namespace NightRacer.StreamingRuntime
             {
                 WorldGenMap.GroundData gd = world.BuildGround(c.Centre);   // pure data, the same tile the sector job built
                 for (int i = 0; i < W * W; i++) th[i] = gd.Pos[i].y;
-                for (int j = 0; j < W; j++) for (int i = 0; i < W; i++) thole[j * W + i] = world.Terrain.Hole(x0 + i * Step, z0 + j * Step);
+                for (int j = 0; j < W; j++) for (int i = 0; i < W; i++) thole[j * W + i] = gd.Omit != null ? gd.Omit[j * W + i] : world.Terrain.Hole(x0 + i * Step, z0 + j * Step);   // RG-120: the mask the tile was really cut with
                 gMin = gd.Box.min.y; gMax = gd.Box.max.y;
             }
             else { Array.Clear(th, 0, th.Length); Array.Clear(thole, 0, thole.Length); }
@@ -88,7 +88,7 @@ namespace NightRacer.StreamingRuntime
             float low = ty;
             foreach (SweepRoads.Hit h in vis) low = Mathf.Min(low, h.Y);
             RaycastHit rh;
-            bool got = UnityEngine.Physics.Raycast(new Vector3(x, top, z), Vector3.down, out rh, len, c.Mask, QueryTriggerInteraction.Ignore);
+            bool got = RayNoStruct(c, new Vector3(x, top, z), len, out rh);   // RG-120: the rain tests ground and road; tube, railing and piers are structures it passes through
             if (!got || rh.point.y < low - FallM)
             {
                 if (removed) { PortalDrops++; c.Sink.Add("portal_hole", c, x, ty, z, inner >= 0 ? vis[inner].Edge : -1, inner >= 0 ? vis[inner].S : -1f, got ? rh.point.y - low : -99f, "tile triangle left out at the portal, nothing below"); }
@@ -116,12 +116,12 @@ namespace NightRacer.StreamingRuntime
             {
                 BandDrops++;   // the outline edge (+-EdgeBand): road or ground may be the first hit
                 float best = Mathf.Min(RoadDev(hy), removed ? float.MaxValue : Mathf.Abs(hy - ty));
-                if (best > Tol) c.Sink.Add("surface_mismatch", c, x, hy, z, vis[0].Edge, vis[0].S, hy - ty, "outline edge: neither road nor tile");
+                if (best > Tol && !(removed && !isRoad)) c.Sink.Add("surface_mismatch", c, x, hy, z, vis[0].Edge, vis[0].S, hy - ty, "outline edge: neither road nor tile");
             }
             else
             {
                 OffDrops++;
-                if (removed) { PortalDrops++; c.Sink.Add("portal_hole", c, x, hy, z, -1, -1f, hy - ty, "tile triangle left out at the portal, hit below on " + rh.collider.name); return; }
+                if (removed) { PitHits++; return; }   // RG-120: the left-out triangles are a pit floor now; a hit there is the closed pit, nothing below is the defect (handled above)
                 if (isRoad)
                 {
                     c.Roads.Query(x, z, 1.0f, hits);   // a ribbon overhang just outside the modelled outline (curve joints)
@@ -131,6 +131,22 @@ namespace NightRacer.StreamingRuntime
                 }
                 else if (Mathf.Abs(hy - ty) > Tol) c.Sink.Add("surface_mismatch", c, x, hy, z, -1, -1f, hy - ty, "ground hit " + (hy - ty).ToString("F2", System.Globalization.CultureInfo.InvariantCulture) + " m off the designed tile (" + rh.collider.name + ")");
             }
+        }
+
+        public long PitHits;
+
+        public static bool IsStructure(Collider col) { return col != null && (col.name == "Tunnel" || col.name == "Viaduct"); }
+
+        static bool RayNoStruct(SweepCtx c, Vector3 origin, float len, out RaycastHit rh)
+        {
+            float left = len; rh = default(RaycastHit);
+            for (int k = 0; k < 8; k++)
+            {
+                if (!UnityEngine.Physics.Raycast(origin, Vector3.down, out rh, left, c.Mask, QueryTriggerInteraction.Ignore)) return false;
+                if (!IsStructure(rh.collider)) return true;
+                origin = rh.point + Vector3.down * 0.01f; left -= rh.distance + 0.01f; if (left <= 0f) return false;
+            }
+            return false;
         }
 
         float RoadDev(float hy)
