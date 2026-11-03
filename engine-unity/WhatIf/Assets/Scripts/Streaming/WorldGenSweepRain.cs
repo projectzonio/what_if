@@ -63,6 +63,9 @@ namespace NightRacer.StreamingRuntime
             int i = Mathf.Clamp(Mathf.FloorToInt(fx), 0, W - 2), j = Mathf.Clamp(Mathf.FloorToInt(fz), 0, W - 2);
             float u = fx - i, v = fz - j;
             int a = j * W + i, b = (j + 1) * W + i, cc = (j + 1) * W + i + 1, d = j * W + i + 1;
+            // RG-128: a drop on the cell diagonal lies on both triangles; it is left out only when both are (the 1 m rain columns at offsets 0.5..3.5 put 4 of 16 drops on
+            // the diagonal: with only (a, b, c) consulted, a kept (a, c, d) next to an omitted one was reported as portal_lid - every portal_lid of seeds 1-3, 8+ m inside the mouth)
+            if (Mathf.Abs(u - v) < 1e-5f) { removed = (thole[a] || thole[b] || thole[cc]) && (thole[a] || thole[cc] || thole[d]); return th[a] + (th[cc] - th[a]) * u; }
             if (u <= v) { removed = thole[a] || thole[b] || thole[cc]; return th[a] + (th[b] - th[a]) * v + (th[cc] - th[b]) * u; }
             removed = thole[a] || thole[cc] || thole[d];
             return th[a] + (th[d] - th[a]) * u + (th[cc] - th[d]) * v;

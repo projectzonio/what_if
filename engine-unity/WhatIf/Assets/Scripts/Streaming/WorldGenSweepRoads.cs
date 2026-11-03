@@ -167,6 +167,10 @@ namespace NightRacer.StreamingRuntime
                 double sl = Math.Sqrt(l2);
                 // no round cap beyond the END of an edge (the next edge / the junction patch / nothing at a dead end takes over); joints inside an edge keep the cap (outer side of a bend)
                 if ((i == 0 && t * sl < -0.05) || (i == e.Pts.Length - 2 && (t - 1) * sl > 0.05)) continue;
+                // RG-128: nor does an inner joint's cap reach behind the edge's end planes (a motorway outline of 13 m with joints every 10 m: the second joint's cap
+                // claimed 3 m of grass behind a dead end at the map border), and at a dead end (degree 1) the outline stops at the end plane: the 5 cm tolerance is
+                // for the joint with the next edge / the patch, nothing continues at a dead end (1 m rain columns on that 5 cm line were 86 of 138 ground_over_road, seed 1)
+                if (PastEnd(e, x, z, st[ei][i], st[ei][i + 1])) continue;
                 if (t < 0) t = 0; else if (t > 1) t = 1;
                 double ex = x - (ax + dx * t), ez = z - (az + dz * t);
                 float d = (float)Math.Sqrt(ex * ex + ez * ez), ol = OutlineOf(e);
@@ -182,6 +186,26 @@ namespace NightRacer.StreamingRuntime
                 };
                 if (found >= 0) into[found] = h; else into.Add(h);
             }
+        }
+
+        // behind the start plane / beyond the end plane of the edge (the planes through its end points, normal to the first / last segment). Only for a segment
+        // whose cap can reach there (starting within outline + 1 m of that end): a curved edge's later segments may lie behind its start plane legitimately.
+        bool PastEnd(WG.GEdge e, double x, double z, double s0, double s1)
+        {
+            int m = e.Pts.Length;
+            double reach = OutlineOf(e) + 1.0, len = st[e.Id][m - 1];
+            double tolA = Degree[e.A] <= 1 ? 0.0 : 0.05, tolB = Degree[e.B] <= 1 ? 0.0 : 0.05;
+            if (s0 <= reach)
+            {
+                double ax = e.Pts[0].X, az = e.Pts[0].Z, dx = e.Pts[1].X - ax, dz = e.Pts[1].Z - az, l = Math.Sqrt(dx * dx + dz * dz);
+                if (l > 1e-9 && ((x - ax) * dx + (z - az) * dz) / l < -tolA) return true;
+            }
+            if (s1 >= len - reach)
+            {
+                double bx = e.Pts[m - 1].X, bz = e.Pts[m - 1].Z, dx = bx - e.Pts[m - 2].X, dz = bz - e.Pts[m - 2].Z, l = Math.Sqrt(dx * dx + dz * dz);
+                if (l > 1e-9 && ((x - bx) * dx + (z - bz) * dz) / l > tolB) return true;
+            }
+            return false;
         }
 
         // point, left normal and road y at station s of an edge (s clamped to the edge)

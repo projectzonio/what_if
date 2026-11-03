@@ -73,6 +73,7 @@ namespace NightRacer.StreamingRuntime
                 geo[e.Id] = MakeGeo(e, trim[e.A], trim[e.B]);
                 if (geo[e.Id] == null) SkippedEdges++;
             }
+            if (!LegacyGeometry) UntrimNested(trim);
             foreach (WG.GEdge e in graph.Edges) if (geo[e.Id] != null) TunnelFlags(e, geo[e.Id]);
             if (!LegacyGeometry) MitreDegree2();
             foreach (Geo g in geo)
@@ -97,6 +98,54 @@ namespace NightRacer.StreamingRuntime
             if (!LegacyGeometry) BuildTunnelLamps();
             Map = new SectorMap(Grid);
             Index();
+        }
+
+        // RG-128: a leg whose cut ends lie inside a sibling's strip at the same junction (an interchange ramp leaving the motorway at ~27 deg) is not cut back: its own
+        // ribbon starts at the node, where its profile equals the node height, and runs on its own profile. Cut back, it started 13.5 m out on top of the patch,
+        // whose surface there follows the sibling (the motorway): the 0.4 m step at the ramp start was the invisible blocker of RG-126 (interchange 935, link 1184).
+        // Such a leg gives no strip to the patch. Ends: key = edge * 2 + (0 = A, 1 = B).
+        public int NestedLegs;
+        readonly HashSet<int> nestedEnds = new HashSet<int>();
+
+        void UntrimNested(double[] trim)
+        {
+            foreach (WG.GNode n in Graph.Nodes)
+            {
+                if (degree[n.Id] < 3) continue;
+                var strips = new List<KeyValuePair<int, Strip>>();
+                foreach (int ei in incident[n.Id])
+                {
+                    if (Graph.Edges[ei].Span == "tunnel") continue;
+                    Strip s = MakeStrip(n.Id, ei);
+                    if (s != null) strips.Add(new KeyValuePair<int, Strip>(ei, s));
+                }
+                foreach (var a in strips)
+                {
+                    bool nested = false;
+                    foreach (var b in strips)
+                        if (b.Key != a.Key && Inside(b.Value, a.Value.Corners[1]) && Inside(b.Value, a.Value.Corners[2])) { nested = true; break; }
+                    if (!nested) continue;
+                    WG.GEdge e = Graph.Edges[a.Key];
+                    nestedEnds.Add(a.Key * 2 + (e.A == n.Id ? 0 : 1));
+                    NestedLegs++;
+                }
+            }
+            if (nestedEnds.Count == 0) return;
+            var redo = new HashSet<int>();
+            foreach (int k in nestedEnds) redo.Add(k / 2);
+            foreach (int ei in redo)
+            {
+                WG.GEdge e = Graph.Edges[ei];
+                geo[ei] = MakeGeo(e, nestedEnds.Contains(ei * 2) ? 0.0 : trim[e.A], nestedEnds.Contains(ei * 2 + 1) ? 0.0 : trim[e.B]);
+            }
+        }
+
+        static bool Inside(Strip s, Vector3 p)
+        {
+            double a = ((p.x - s.Px) * s.Dx + (p.z - s.Pz) * s.Dz) / s.Len;
+            if (a < 0) return false;   // beyond the cut the sibling goes on as its ribbon (straight near the node): over the sibling's road counts, patch or ribbon
+            double ax = s.Px + (s.Cx - s.Px) * a, az = s.Pz + (s.Cz - s.Pz) * a;
+            return Math.Abs((p.x - ax) * s.Nx + (p.z - az) * s.Nz) <= s.W;
         }
 
         Geo MakeGeo(WG.GEdge e, double trimA, double trimB)
@@ -323,9 +372,14 @@ namespace NightRacer.StreamingRuntime
             }
         }
 
-        // one junction patch: convex hull (x, z) of the corner points of the cut-back ribbon ends, fanned around the node
+        // one junction patch. RG-128: the patch is the exact union of the legs' strips (road + shoulder, from the node to the cut line) with the cut corners of the
+        // ribbons as its own vertices, so no notch can open between the patch and a ribbon or between two neighbouring legs' shoulders (the RG-117 hull + shoulder
+        // fill left 0.25-1 m notches on the outer side of a bent through road and at narrow leg angles: ground_over_road / seam_gap "first hit Ground").
+        // Every strip is a convex quad with the node on its node-side edge, so the union is star-shaped around the node: boundary radius r(theta) = max over the
+        // quads, exact between the breakpoints (quad vertices, ribbon road corners, pairwise edge intersections), fanned from the node.
         void Patch(Content c, int node)
         {
+            if (!LegacyGeometry) { StarPatch(c, node); return; }
             var pts = new List<Vector3>();
             foreach (int ei in incident[node])
             {
@@ -380,6 +434,221 @@ namespace NightRacer.StreamingRuntime
         }
 
         struct Leg { public double Angle; public Vector3 RoadL, RoadR, ShL, ShR; }
+
+        // RG-128: one leg's strip from the node to its cut line (plan, double). n = unit left normal when leaving the node (the ribbon's own end normal),
+        // d = unit direction away from the node (perpendicular to n), W = outline half width (road + shoulder; a bridge deck has no shoulder).
+        sealed class Strip
+        {
+            public double Px, Pz, Cx, Cz, Nx, Nz, Dx, Dz, Len, Half, Sh, W, Y0, Y1;
+            public readonly double[] Vx = new double[4], Vz = new double[4];   // node right, cut right, cut left, node left
+            public Vector3[] Corners;                                          // the ribbon's own cut corners (ShR, RoadR, RoadL, ShL), bit-equal to Segment()
+        }
+
+        Strip MakeStrip(int node, int ei)
+        {
+            WG.GEdge e = Graph.Edges[ei]; Geo g = geo[ei];
+            if (g == null) return null;
+            WG.GNode gn = Graph.Nodes[node];
+            bool atA = e.A == node;
+            int k = atA ? 0 : g.N - 1;
+            double sg = atA ? 1.0 : -1.0;
+            var s = new Strip { Px = gn.P.X, Pz = gn.P.Z, Cx = g.X[k], Cz = g.Z[k], Half = g.Half, Sh = g.Bridge ? 0.0 : ShoulderM };
+            double nl = Math.Sqrt(g.Nx[k] * g.Nx[k] + g.Nz[k] * g.Nz[k]);
+            if (nl < 1e-9) return null;
+            s.Nx = sg * g.Nx[k] / nl; s.Nz = sg * g.Nz[k] / nl;
+            s.Dx = s.Nz; s.Dz = -s.Nx;   // left normal n = (-d.z, d.x)  ->  d = (n.z, -n.x)
+            s.Len = (s.Cx - s.Px) * s.Dx + (s.Cz - s.Pz) * s.Dz;
+            if (s.Len < 0.05) return null;
+            s.W = s.Half + s.Sh;
+            s.Y0 = (atA ? e.H[0] : e.H[e.H.Length - 1]) + Lift;   // RG-128: the leg's own profile at the joint (interchange legs differ from the node)
+            s.Y1 = g.Y[k];
+            s.Vx[0] = s.Px - s.Nx * s.W; s.Vz[0] = s.Pz - s.Nz * s.W;
+            s.Vx[1] = s.Cx - s.Nx * s.W; s.Vz[1] = s.Cz - s.Nz * s.W;
+            s.Vx[2] = s.Cx + s.Nx * s.W; s.Vz[2] = s.Cz + s.Nz * s.W;
+            s.Vx[3] = s.Px + s.Nx * s.W; s.Vz[3] = s.Pz + s.Nz * s.W;
+            float h = (float)g.Half, shy = (float)g.Y[k] - Lift + ShoulderY;
+            Vector3 roadL = Pt(g, k, sg * h, (float)g.Y[k]), roadR = Pt(g, k, -sg * h, (float)g.Y[k]);
+            Vector3 shL = s.Sh > 0 ? Pt(g, k, sg * (h + ShoulderM), shy) : roadL, shR = s.Sh > 0 ? Pt(g, k, -sg * (h + ShoulderM), shy) : roadR;
+            s.Corners = new[] { shR, roadR, roadL, shL };
+            return s;
+        }
+
+        // exit distance of the ray node + t * (ux, uz) from the strip (0 when the ray leaves the strip at once)
+        static double StripExit(Strip s, double ux, double uz)
+        {
+            if (ux * s.Dx + uz * s.Dz < -1e-9) return 0.0;
+            double best = 0.0;
+            for (int q = 0; q < 3; q++)   // the three edges away from the node: node R -> cut R, cut R -> cut L, cut L -> node L
+            {
+                double ax = s.Vx[q], az = s.Vz[q], ex = s.Vx[q + 1] - ax, ez = s.Vz[q + 1] - az;
+                double den = ux * ez - uz * ex;
+                if (Math.Abs(den) < 1e-12) continue;
+                double wx = ax - s.Px, wz = az - s.Pz;
+                double t = (wx * ez - wz * ex) / den, sp = (wx * uz - wz * ux) / den;
+                if (sp < -1e-9 || sp > 1 + 1e-9 || t < 0) continue;
+                if (t > best) best = t;
+            }
+            return best;
+        }
+
+        static void SegHit(double ax, double az, double bx, double bz, double cx, double cz, double dx, double dz, List<double> outX, List<double> outZ)
+        {
+            double ex = bx - ax, ez = bz - az, fx = dx - cx, fz = dz - cz, den = ex * fz - ez * fx;
+            if (Math.Abs(den) < 1e-12) return;
+            double wx = cx - ax, wz = cz - az, t = (wx * fz - wz * fx) / den, u = (wx * ez - wz * ex) / den;
+            if (t < -1e-9 || t > 1 + 1e-9 || u < -1e-9 || u > 1 + 1e-9) return;
+            outX.Add(ax + ex * t); outZ.Add(az + ez * t);
+        }
+
+        const double CutOverlapM = 0.02;
+
+        void StarPatch(Content c, int node)
+        {
+            WG.GNode gn = Graph.Nodes[node];
+            var strips = new List<Strip>();
+            foreach (int ei in incident[node]) { Strip s = MakeStrip(node, ei); if (s != null) strips.Add(s); }   // a nested leg (not cut back) gives none
+            if (strips.Count == 0) return;
+            double px = gn.P.X, pz = gn.P.Z;
+            // breakpoints: quad vertices, the road corners on the cut lines, pairwise intersections of the outer edges
+            var bx = new List<double>(); var bz = new List<double>();
+            foreach (Strip s in strips)
+            {
+                for (int q = 0; q < 4; q++) { bx.Add(s.Vx[q]); bz.Add(s.Vz[q]); }
+                bx.Add(s.Cx + s.Nx * s.Half); bz.Add(s.Cz + s.Nz * s.Half); bx.Add(s.Cx - s.Nx * s.Half); bz.Add(s.Cz - s.Nz * s.Half);
+            }
+            for (int i = 0; i < strips.Count; i++)
+                for (int j = i + 1; j < strips.Count; j++)
+                    for (int qi = 0; qi < 3; qi++)
+                        for (int qj = 0; qj < 3; qj++)
+                        {
+                            Strip a = strips[i], b = strips[j];
+                            SegHit(a.Vx[qi], a.Vz[qi], a.Vx[qi + 1], a.Vz[qi + 1], b.Vx[qj], b.Vz[qj], b.Vx[qj + 1], b.Vz[qj + 1], bx, bz);
+                        }
+            var ang = new List<double>();
+            for (int i = 0; i < bx.Count; i++)
+            {
+                double dx = bx[i] - px, dz = bz[i] - pz;
+                if (dx * dx + dz * dz < 1e-10) continue;
+                ang.Add(Math.Atan2(dz, dx));
+            }
+            ang.Sort();
+            var boundary = new List<Vector3>(); var owner = new List<Strip>();
+            double last = double.NegativeInfinity;
+            const double eps = 1e-7;
+            foreach (double th in ang)
+            {
+                if (th - last < 1e-9) continue;
+                last = th;
+                double ux = Math.Cos(th), uz = Math.Sin(th);
+                for (int side = -1; side <= 1; side += 2)   // the boundary may jump at a breakpoint (a strip's range ends there): the value just before, then just after
+                {
+                    double vx = Math.Cos(th + side * eps), vz = Math.Sin(th + side * eps);
+                    double r = 0; Strip own = null;
+                    foreach (Strip s in strips)
+                    {
+                        if (vx * s.Dx + vz * s.Dz < 0) continue;
+                        double t = StripExit(s, ux, uz);
+                        if (t > r) { r = t; own = s; }
+                    }
+                    Vector3 p = StarPoint(strips, own, px + ux * r, pz + uz * r, (float)gn.Y + Lift);
+                    if (boundary.Count > 0 && (boundary[boundary.Count - 1] - p).sqrMagnitude < 1e-10f) continue;
+                    boundary.Add(p); owner.Add(own);
+                }
+            }
+            if (boundary.Count > 1 && (boundary[0] - boundary[boundary.Count - 1]).sqrMagnitude < 1e-10f) { boundary.RemoveAt(boundary.Count - 1); owner.RemoveAt(owner.Count - 1); }
+            // outer side of a bend: two neighbouring legs more than 180 deg apart leave a wedge no strip covers (the boundary runs through the node). Close it like
+            // a degree-2 mitre: the corner where the two outer shoulder lines meet (wedge <= 60 deg), else the chord between the strips' node corners.
+            for (int i = 0; i < boundary.Count && boundary.Count >= 3; i++)
+            {
+                if (owner[i] != null) continue;
+                int ip = (i + boundary.Count - 1) % boundary.Count, inx = (i + 1) % boundary.Count;
+                Strip sa = owner[ip], sb = owner[inx];
+                if (sa == null || sb == null || sa == sb) continue;
+                Vector3 pa = boundary[ip], pb = boundary[inx];
+                // lines pa + t * (-da) and pb + u * (-db): back from the node corners, away from the strips
+                double ex = -sa.Dx, ez = -sa.Dz, fx = -sb.Dx, fz = -sb.Dz, den = ex * fz - ez * fx;
+                double cosGap = -(sa.Dx * sb.Dx + sa.Dz * sb.Dz);   // gap = angle between the legs - 180 deg
+                if (Math.Abs(den) > 1e-9 && cosGap >= 0.5)
+                {
+                    double wx = pb.x - pa.x, wz = pb.z - pa.z, t = (wx * fz - wz * fx) / den;
+                    if (t >= 0 && t < 2 * Math.Max(sa.W, sb.W))
+                    {
+                        boundary[i] = new Vector3((float)(pa.x + ex * t), (pa.y + pb.y) * 0.5f, (float)(pa.z + ez * t));
+                        owner[i] = sa;
+                        continue;
+                    }
+                }
+                boundary.RemoveAt(i); owner.RemoveAt(i); i--;
+            }
+            // a boundary point inside a run along one cut line (both neighbours on the same line) is dropped: the patch edge then runs between the ribbon's own corner
+            // vertices, so patch and ribbon share the exact float edge (a double-computed point 0.1 mm off that line let seam rays through)
+            for (int i = 0; i < boundary.Count && boundary.Count > 3; i++)
+            {
+                int ip = (i + boundary.Count - 1) % boundary.Count, inx = (i + 1) % boundary.Count;
+                foreach (Strip s in strips)
+                {
+                    if (IsCorner(s, boundary[i]) || !OnCut(s, boundary[i]) || !OnCut(s, boundary[ip]) || !OnCut(s, boundary[inx])) continue;
+                    boundary.RemoveAt(i); owner.RemoveAt(i); i--;
+                    break;
+                }
+            }
+            // a point left on a cut line that is not a ribbon corner (where another strip's edge leaves the line) is computed in double and cast: it lies up to
+            // ~0.5 mm off the ribbon's float edge. Pushed 2 cm past the cut, the patch overlaps the ribbon start there instead of leaving a hairline crack.
+            for (int i = 0; i < boundary.Count; i++)
+                foreach (Strip s in strips)
+                {
+                    if (IsCorner(s, boundary[i]) || !OnCut(s, boundary[i])) continue;
+                    boundary[i] += new Vector3((float)(s.Dx * CutOverlapM), 0f, (float)(s.Dz * CutOverlapM));
+                    break;
+                }
+            if (boundary.Count < 3) return;
+            var centre = new Vector3((float)px, (float)gn.Y + Lift, (float)pz);
+            for (int i = 0; i < boundary.Count; i++)
+            {
+                Vector3 a = boundary[i], b = boundary[(i + 1) % boundary.Count];
+                float area = (a.x - centre.x) * (b.z - centre.z) - (a.z - centre.z) * (b.x - centre.x);
+                if (Math.Abs(area) < 1e-5f) continue;
+                Tri(c, centre, a, b, Vector3.up, Vector2.zero, Vector2.zero, Vector2.zero);
+            }
+            PatchesBuilt++;
+        }
+
+        static bool IsCorner(Strip s, Vector3 p)
+        {
+            foreach (Vector3 v in s.Corners) if (v.x == p.x && v.z == p.z) return true;
+            return false;
+        }
+
+        // within 1 mm of the strip's cut line segment (ribbon corner ShR -> ShL), in plan
+        static bool OnCut(Strip s, Vector3 p)
+        {
+            Vector3 a = s.Corners[0], b = s.Corners[3];
+            double ex = b.x - a.x, ez = b.z - a.z, l2 = ex * ex + ez * ez;
+            if (l2 < 1e-12) return false;
+            double t = ((p.x - a.x) * ex + (p.z - a.z) * ez) / l2;
+            if (t < -1e-4 || t > 1 + 1e-4) return false;
+            double dx = p.x - (a.x + ex * t), dz = p.z - (a.z + ez * t);
+            return dx * dx + dz * dz < 1e-6;
+        }
+
+        // a boundary point: a ribbon's own cut corner when it is one (bit-equal, watertight with the ribbon), else the owning strip's height there
+        // (its profile from the joint to the cut, the shoulder falling linearly to shoulder height as on the ribbon)
+        static Vector3 StarPoint(List<Strip> strips, Strip own, double x, double z, float centreY)
+        {
+            foreach (Strip s in strips)
+                foreach (Vector3 v in s.Corners)
+                    if ((v.x - x) * (v.x - x) + (v.z - z) * (v.z - z) < 1e-6) return v;   // 1 mm: float vertices at |x| ~ 5 km have ~0.5 mm resolution
+            // on a ribbon's cut line the ribbon's own end height wins over the strip with the larger radius (a crossing leg's profile left 8 cm steps, seed 2 node 209)
+            foreach (Strip s in strips) if (OnCut(s, new Vector3((float)x, 0f, (float)z))) { own = s; break; }
+            if (own == null) return new Vector3((float)x, centreY, (float)z);
+            double a = ((x - own.Px) * own.Dx + (z - own.Pz) * own.Dz) / own.Len;
+            if (a < 0) a = 0; else if (a > 1) a = 1;
+            double axx = own.Px + (own.Cx - own.Px) * a, axz = own.Pz + (own.Cz - own.Pz) * a;
+            double lat = Math.Abs((x - axx) * own.Nx + (z - axz) * own.Nz);
+            double y = own.Y0 + (own.Y1 - own.Y0) * a;
+            if (own.Sh > 0 && lat > own.Half) y -= Math.Min(1.0, (lat - own.Half) / own.Sh) * (Lift - ShoulderY);
+            return new Vector3((float)x, (float)y, (float)z);
+        }
 
         static List<Vector3> Hull(List<Vector3> pts)
         {
