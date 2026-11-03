@@ -66,7 +66,7 @@ namespace NightRacer.StreamingRuntime
         {
             switch (type)
             {
-                case "portal_hole": case "portal_lid": case "bridge_edge": case "tunnel_edge": return "RG-120";
+                case "portal_hole": case "portal_lid": case "bridge_edge": case "tunnel_edge": case "ground_in_tunnel": return "RG-120";
                 case "low_clearance": return "RG-120 (structures)";
                 default: return "RG-119";
             }
@@ -227,7 +227,7 @@ namespace NightRacer.StreamingRuntime
                 Rep.peakAllocMiB = Math.Max(Rep.peakAllocMiB, step.allocMiB); Rep.peakPrivateMiB = Math.Max(Rep.peakPrivateMiB, step.privateMiB);
                 Rep.steps.Add(step); buildMs.Add(step.buildMs); testMs.Add(step.testMs);
                 if (k + 1 < ids.Count) u.Src.PrefetchAround(new Vector3(world.Grid.MinX(ids[k + 1]) + cs * 0.5f, 0f, world.Grid.MinZ(ids[k + 1]) + cs * 0.5f), cs * 1.6f);
-                if ((k & 15) == 0) Debug.Log("[sweep] step " + (k + 1) + "/" + ids.Count + " sector " + id + " loaded " + step.loaded + " build " + step.buildMs.ToString("F0") + " ms test " + step.testMs.ToString("F0") + " ms defects " + ctx.Sink.Added);
+                if ((k & 15) == 0) Debug.Log("[sweep] step " + (k + 1) + "/" + ids.Count + " sector " + id + " loaded " + step.loaded + " build " + step.buildMs.ToString("F0", System.Globalization.CultureInfo.InvariantCulture) + " ms test " + step.testMs.ToString("F0", System.Globalization.CultureInfo.InvariantCulture) + " ms defects " + ctx.Sink.Added);
                 yield return null;   // deferred Destroy of the unloaded sectors happens at the end of this frame
             }
             Rep.walkSeconds = walk.Elapsed.TotalSeconds;
@@ -300,7 +300,7 @@ namespace NightRacer.StreamingRuntime
                 var r = new SweepInjectResult { kind = p.Kind, expect = p.Expect, sector = p.Sector, detail = p.Detail, applied = p.Applied, x = p.At.x, z = p.At.z, radius = p.Radius, nearestM = -1f };
                 foreach (SweepDefect d in all)
                 {
-                    if (d.type != p.Expect) continue;
+                    if (Array.IndexOf(p.Expect.Split('|'), d.type) < 0) continue;
                     r.expectTypeTotal += d.drops;
                     float dist = Mathf.Sqrt((d.x - p.At.x) * (d.x - p.At.x) + (d.z - p.At.z) * (d.z - p.At.z));
                     if (p.Kind == "collider") dist = d.sector == p.Sector ? 0f : dist;

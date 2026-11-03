@@ -109,7 +109,7 @@ namespace NightRacer.StreamingRuntime
                 else
                 {
                     float best = RoadDev(hy);
-                    if (best > Tol) c.Sink.Add("surface_mismatch", c, x, hy, z, top0.Edge, top0.S, hy - top0.Y, "road hit " + best.ToString("F2") + " m off the road profile");
+                    if (best > Tol) c.Sink.Add("surface_mismatch", c, x, hy, z, top0.Edge, top0.S, hy - top0.Y, "road hit " + best.ToString("F2", System.Globalization.CultureInfo.InvariantCulture) + " m off the road profile");
                 }
             }
             else if (vis.Count > 0)
@@ -129,7 +129,7 @@ namespace NightRacer.StreamingRuntime
                     foreach (SweepRoads.Hit h in hits) best = Mathf.Min(best, Mathf.Abs(hy - h.Y));
                     if (best > Tol && Mathf.Abs(hy - ty) > Tol) c.Sink.Add("surface_mismatch", c, x, hy, z, -1, -1f, hy - ty, "road collider outside every road outline");
                 }
-                else if (Mathf.Abs(hy - ty) > Tol) c.Sink.Add("surface_mismatch", c, x, hy, z, -1, -1f, hy - ty, "ground hit " + (hy - ty).ToString("F2") + " m off the designed tile (" + rh.collider.name + ")");
+                else if (Mathf.Abs(hy - ty) > Tol) c.Sink.Add("surface_mismatch", c, x, hy, z, -1, -1f, hy - ty, "ground hit " + (hy - ty).ToString("F2", System.Globalization.CultureInfo.InvariantCulture) + " m off the designed tile (" + rh.collider.name + ")");
             }
         }
 
@@ -156,7 +156,7 @@ namespace NightRacer.StreamingRuntime
             if (Mathf.Abs(d) <= Tol) return;
             DevOver++;
             if (c.Roads.EdgeDist(x, z) <= BenchZoneM) DevOverBench++;
-            if (Mathf.Abs(d) > Mathf.Abs(DevMax)) { DevMax = d; DevWorst = "(" + x.ToString("F0") + ", " + z.ToString("F0") + ") tile " + ty.ToString("F2") + " model " + (ty - d).ToString("F2") + ", road edge " + c.Roads.EdgeDist(x, z).ToString("F1") + " m"; }
+            if (Mathf.Abs(d) > Mathf.Abs(DevMax)) { DevMax = d; DevWorst = "(" + x.ToString("F0", System.Globalization.CultureInfo.InvariantCulture) + ", " + z.ToString("F0", System.Globalization.CultureInfo.InvariantCulture) + ") tile " + ty.ToString("F2", System.Globalization.CultureInfo.InvariantCulture) + " model " + (ty - d).ToString("F2", System.Globalization.CultureInfo.InvariantCulture) + ", road edge " + c.Roads.EdgeDist(x, z).ToString("F1", System.Globalization.CultureInfo.InvariantCulture) + " m"; }
         }
 
         // ---------------------------------------------------------------------------------------------------- seams
@@ -225,7 +225,7 @@ namespace NightRacer.StreamingRuntime
                     bool got = UnityEngine.Physics.Raycast(new Vector3(q.x, y + 2f, q.z), Vector3.down, out rh, 4f, c.Mask, QueryTriggerInteraction.Ignore);
                     if (got && c.Src.IsRoad(rh.collider) && Mathf.Abs(rh.point.y - y) <= Tol) continue;
                     bool portalGround = portal && got && Mathf.Abs(rh.point.y - y) <= Tol;
-                    c.Sink.Add("seam_gap", c, q.x, got ? rh.point.y : y, q.z, ei, (float)s, got ? rh.point.y - y : -99f, what + (got ? ", first hit " + rh.collider.name : ", no hit within 2 m") + ", lateral " + lat.ToString("F1") + (portalGround ? " (terrain over the tunnel shoulder at the mouth)" : ""), portalGround, portalGround ? "RG-120" : null);
+                    c.Sink.Add("seam_gap", c, q.x, got ? rh.point.y : y, q.z, ei, (float)s, got ? rh.point.y - y : -99f, what + (got ? ", first hit " + rh.collider.name : ", no hit within 2 m") + ", lateral " + lat.ToString("F1", System.Globalization.CultureInfo.InvariantCulture) + (portalGround ? " (terrain over the tunnel shoulder at the mouth)" : ""), portalGround, portalGround ? "RG-120" : null);
                 }
             }
         }

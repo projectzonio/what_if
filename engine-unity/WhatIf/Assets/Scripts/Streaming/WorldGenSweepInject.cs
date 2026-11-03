@@ -23,7 +23,7 @@ namespace NightRacer.StreamingRuntime
             var want = new List<string>(list == "all" ? Kinds : list.Split(','));
             foreach (string k in Kinds)
                 if (want.Contains(k))
-                    Plants.Add(new Plant { Kind = k, Expect = k == "collider" ? "ground_over_road" : k == "wall" ? "wall_in_lane" : k == "seam" ? "seam_gap" : k, Id = k == "collider" ? colliderTarget : target, Sector = (k == "collider" ? colliderTarget : target).ToString() });
+                    Plants.Add(new Plant { Kind = k, Expect = k == "collider" ? "ground_over_road|road_missing" : k == "wall" ? "wall_in_lane" : k == "seam" ? "seam_gap" : k, Id = k == "collider" ? colliderTarget : target, Sector = (k == "collider" ? colliderTarget : target).ToString() });
             foreach (string k in want) if (System.Array.IndexOf(Kinds, k) < 0) Plants.Add(new Plant { Kind = k, Expect = "?", Detail = "unknown inject kind (step|collider|wall|seam|hole|all)" });
         }
 
@@ -31,9 +31,13 @@ namespace NightRacer.StreamingRuntime
 
         public void Apply(SweepCtx c, Transform holder)
         {
+            // the collider plant goes to its own sector; every other kind is tried in each walked sector (walk order, never the collider's sector) until it applies:
+            // a window centred on a bridge or a tunnel has no ground segment or degree-2 node in its centre sector (i1, 2026-11-03)
             foreach (Plant p in Plants)
             {
-                if (p.Applied || p.Expect == "?" || !(p.Id == c.Centre)) continue;
+                if (p.Applied || p.Expect == "?") continue;
+                if (p.Kind == "collider" ? !(p.Id == c.Centre) : c.Centre == ColliderTarget) continue;
+                p.Id = c.Centre; p.Sector = c.Centre.ToString();
                 Transform root = SectorRoot(holder, c.Centre);
                 if (root == null) { p.Detail = "sector " + c.Centre + " has no built root"; continue; }
                 switch (p.Kind)
@@ -55,6 +59,8 @@ namespace NightRacer.StreamingRuntime
         }
 
         static void Recook(MeshCollider mc, Mesh m) { mc.sharedMesh = null; mc.sharedMesh = m; }
+        static string F0(double d) { return d.ToString("F0", System.Globalization.CultureInfo.InvariantCulture); }
+        static string F1(double d) { return d.ToString("F1", System.Globalization.CultureInfo.InvariantCulture); }
 
         // a ground edge segment i -> i+1 with both points in the sector, >= 30 m from both edge ends; skip = how many to pass over (step 0, wall 1, hole 2)
         static bool PickSegment(SweepCtx c, int skip, out int edge, out int seg)
@@ -90,23 +96,54 @@ namespace NightRacer.StreamingRuntime
             MeshFilter mf = road != null ? road.GetComponent<MeshFilter>() : null;
             if (mf == null) { p.Detail = "no road mesh"; return; }
             Mesh m = mf.sharedMesh;
-            Vector3[] v = m.vertices; int[] t = m.triangles;
             float ax = (float)e.Pts[i].X, az = (float)e.Pts[i].Z, bx = (float)e.Pts[i + 1].X, bz = (float)e.Pts[i + 1].Z, dx = bx - ax, dz = bz - az, l2 = dx * dx + dz * dz;
             float ol = SweepRoads.OutlineOf(e) + 0.1f;
-            int moved = 0; var done = new HashSet<int>();
-            for (int k = 0; k < t.Length; k += 3)
+            // a real step: the segment's triangles get their own vertex copies lowered 15 cm, the neighbours keep the shared ones (lowering the shared vertices
+            // only tilted the next quads, ~3 cm per 2 m, and stayed under the 5 cm tolerance: i2, 2026-11-03)
+            var v = new List<Vector3>(); var nrm = new List<Vector3>(); var uv = new List<Vector2>(); var tan = new List<Vector4>(); var col = new List<Color>();
+            m.GetVertices(v); m.GetNormals(nrm); m.GetUVs(0, uv); m.GetTangents(tan); m.GetColors(col);
+            int n0 = v.Count, moved = 0, tris = 0;
+            var copy = new Dictionary<int, int>();
+            var subs = new List<List<int>>();
+            for (int sub = 0; sub < m.subMeshCount; sub++)
             {
-                Vector3 cen = (v[t[k]] + v[t[k + 1]] + v[t[k + 2]]) / 3f;
-                float u = ((cen.x - ax) * dx + (cen.z - az) * dz) / l2;
-                if (u <= 0f || u >= 1f) continue;
-                float ex = cen.x - (ax + dx * u), ez = cen.z - (az + dz * u);
-                if (ex * ex + ez * ez > ol * ol) continue;
-                for (int q = 0; q < 3; q++) if (done.Add(t[k + q])) { v[t[k + q]].y -= 0.15f; moved++; }
+                var t = new List<int>(); m.GetTriangles(t, sub);
+                for (int k = 0; k < t.Count; k += 3)
+                {
+                    Vector3 cen = (v[t[k]] + v[t[k + 1]] + v[t[k + 2]]) / 3f;
+                    float u = ((cen.x - ax) * dx + (cen.z - az) * dz) / l2;
+                    if (u <= 0f || u >= 1f) continue;
+                    float ex = cen.x - (ax + dx * u), ez = cen.z - (az + dz * u);
+                    if (ex * ex + ez * ez > ol * ol) continue;
+                    tris++;
+                    for (int q = 0; q < 3; q++)
+                    {
+                        int src = t[k + q], dst;
+                        if (!copy.TryGetValue(src, out dst))
+                        {
+                            dst = v.Count; copy[src] = dst; moved++;
+                            v.Add(v[src] + Vector3.down * 0.15f);
+                            if (nrm.Count == n0) nrm.Add(nrm[src]);
+                            if (uv.Count == n0) uv.Add(uv[src]);
+                            if (tan.Count == n0) tan.Add(tan[src]);
+                            if (col.Count == n0) col.Add(col[src]);
+                        }
+                        t[k + q] = dst;
+                    }
+                }
+                subs.Add(t);
             }
-            m.vertices = v; m.RecalculateBounds();
+            if (v.Count > 65535) m.indexFormat = UnityEngine.Rendering.IndexFormat.UInt32;
+            m.SetVertices(v);
+            if (nrm.Count == v.Count) m.SetNormals(nrm);
+            if (uv.Count == v.Count) m.SetUVs(0, uv);
+            if (tan.Count == v.Count) m.SetTangents(tan);
+            if (col.Count == v.Count) m.SetColors(col);
+            for (int sub = 0; sub < subs.Count; sub++) m.SetTriangles(subs[sub], sub);
+            m.RecalculateBounds();
             Recook(road.GetComponent<MeshCollider>(), m);
-            p.At = new Vector3((ax + bx) * 0.5f, (float)e.H[i], (az + bz) * 0.5f); p.Radius = Mathf.Sqrt(l2) * 0.5f + 3f; p.Applied = moved > 0;
-            p.Detail = "edge " + ei + " segment " + i + " (s " + c.Roads.Station(ei, i).ToString("F0") + "-" + c.Roads.Station(ei, i + 1).ToString("F0") + " m) lowered 15 cm, " + moved + " vertices";
+            p.At = new Vector3((ax + bx) * 0.5f, (float)e.H[i], (az + bz) * 0.5f); p.Radius = Mathf.Sqrt(l2) * 0.5f + 3f; p.Applied = tris > 0;
+            p.Detail = "edge " + ei + " segment " + i + " (s " + F0(c.Roads.Station(ei, i)) + "-" + F0(c.Roads.Station(ei, i + 1)) + " m): " + tris + " triangles detached and lowered 15 cm (" + moved + " vertex copies)";
         }
 
         void Collider(SweepCtx c, Transform root, Plant p)
@@ -128,68 +165,127 @@ namespace NightRacer.StreamingRuntime
             double s = (c.Roads.Station(ei, i) + c.Roads.Station(ei, i + 1)) * 0.5;
             Vector3 at, left;
             c.Roads.At(ei, s, out at, out left);
-            float lane = (float)e.WidthM * 0.25f;
+            // a block 2 m long (a barrier element): the lane probes stand every 2 m, a 0.4 m slab could fall between two of them (i2, 2026-11-03);
+            // its near face stays >= 0.5 m off the lane centre so the 0.3 m probe sphere does not start inside it (a sphere cast ignores an overlapped collider)
+            float lane = Mathf.Max((float)e.WidthM * 0.25f, 1.0f);
             var g = GameObject.CreatePrimitive(PrimitiveType.Cube);
             g.name = "RG-122 inject wall";
             g.transform.position = at + left * lane + Vector3.up * 0.55f;
             g.transform.rotation = Quaternion.LookRotation(Vector3.Cross(left, Vector3.up), Vector3.up);
-            g.transform.localScale = new Vector3(1.0f, 1.3f, 0.4f);
+            g.transform.localScale = new Vector3(1.0f, 1.3f, 2.0f);
             temp.Add(g);
             p.At = at + left * lane; p.Radius = 2.5f; p.Applied = true;
-            p.Detail = "box 1.0 x 1.3 x 0.4 m in the left lane of edge " + ei + " at s " + s.ToString("F0") + " m";
+            p.Detail = "box 1.0 x 1.3 x 2.0 m (across x up x along) " + F1(lane) + " m left of the centre line of edge " + ei + " at s " + F0(s) + " m";
         }
 
         void Seam(SweepCtx c, Transform root, Plant p)
         {
+            // a degree-2 node between two non-tunnel edges (either orientation) first; seed 1 has few ground-ground degree-2 nodes (i3, i5: none in two windows),
+            // so the fallback is the patch border of a junction leg - the rain's seam cross-check covers both (node +-1 m, patch border +-1 m)
             List<int> nodes;
             if (!c.Roads.NodeCells.TryGetValue(c.Centre, out nodes)) { p.Detail = "no node in the sector"; return; }
-            foreach (int node in nodes)
-            {
-                if (c.Roads.Degree[node] != 2) continue;
-                List<int> inc = c.Roads.Incident[node];
-                if (inc.Count != 2 || inc[0] == inc[1]) continue;
-                WG.GEdge e1 = c.Graph.Edges[inc[0]], e2 = c.Graph.Edges[inc[1]];
-                if (e1.Span != "ground" || e2.Span != "ground") continue;
-                if (e2.A != node) { WG.GEdge t = e1; e1 = e2; e2 = t; }
-                if (e2.A != node || e2.Pts.Length < 3) continue;   // e2 starts at the node: its first segment belongs to the node's sector
-                double seg2 = WG.V2.Dist(e2.Pts[0], e2.Pts[1]);
-                if (seg2 < 4.0 || c.Roads.LengthOf(e1.Id) < 10 || c.Roads.LengthOf(e2.Id) < 10) continue;
-                WG.V2 d2v = (e2.Pts[1] - e2.Pts[0]).Unit;
-                WG.V2 d1v = (e1.A == node ? e1.Pts[1] - e1.Pts[0] : e1.Pts[e1.Pts.Length - 2] - e1.Pts[e1.Pts.Length - 1]).Unit;
-                double defl = 180.0 - System.Math.Acos(System.Math.Max(-1.0, System.Math.Min(1.0, WG.V2.Dot(d1v, d2v)))) * 180.0 / System.Math.PI;
-                if (defl < 2.0 || defl > 30.0) continue;
-                Transform road = root.Find("Road");
-                MeshFilter mf = road != null ? road.GetComponent<MeshFilter>() : null;
-                if (mf == null) { p.Detail = "no road mesh"; return; }
-                Mesh m = mf.sharedMesh;
-                Vector3[] v = m.vertices; int[] t3 = m.triangles;
-                WG.GNode gn = c.Graph.Nodes[node];
-                Vector3 n0 = new Vector3((float)gn.P.X, 0f, (float)gn.P.Z), d2 = new Vector3((float)d2v.X, 0f, (float)d2v.Z), d1 = new Vector3((float)d1v.X, 0f, (float)d1v.Z), l2 = new Vector3(-d2.z, 0f, d2.x);
-                float ol = SweepRoads.OutlineOf(e2);
-                int moved = 0; var done = new HashSet<int>();
-                for (int k = 0; k < t3.Length; k += 3)
+            Transform road = root.Find("Road");
+            MeshFilter mf = road != null ? road.GetComponent<MeshFilter>() : null;
+            if (mf == null) { p.Detail = "no road mesh"; return; }
+            float x0 = c.World.Grid.MinX(c.Centre), z0 = c.World.Grid.MinZ(c.Centre), cs = WorldGenMap.CellSize;
+            int candidates = 0;
+            for (int pass = 0; pass < 2; pass++)
+                foreach (int node in nodes)
                 {
-                    Vector3 cen = (v[t3[k]] + v[t3[k + 1]] + v[t3[k + 2]]) / 3f - n0; cen.y = 0f;
-                    if (cen.magnitude > (float)seg2 + ol || Vector3.Dot(cen, d2) <= Vector3.Dot(cen, d1)) continue;   // a triangle of e2's first quad, not of e1's last one
-                    for (int q = 0; q < 3; q++)
+                    int deg = c.Roads.Degree[node];
+                    if (pass == 0 ? deg != 2 : deg < 3) continue;
+                    List<int> inc = c.Roads.Incident[node];
+                    if (pass == 0 && (inc.Count != 2 || inc[0] == inc[1])) continue;
+                    foreach (int ei in inc)
                     {
-                        int vi = t3[k + q];
-                        Vector3 r = v[vi] - n0; r.y = 0f;
-                        if (Vector3.Dot(r, d2) >= 0.5f * (float)seg2 || r.magnitude > ol * 1.6f + 0.5f || !done.Add(vi)) continue;   // the node end line only
-                        float lat = Vector3.Dot(r, l2);
-                        if (lat <= 0f) continue;
-                        v[vi] += d2 * (0.3f * Mathf.Clamp01(lat / ol));
-                        moved++;
+                        WG.GEdge e = c.Graph.Edges[ei];
+                        if (e.Span == "tunnel" || e.Pts.Length < 2) continue;
+                        double len = c.Roads.LengthOf(ei);
+                        bool fromA = e.A == node;
+                        if (!fromA && e.B != node) continue;
+                        float r = pass == 0 ? 0f : (float)System.Math.Min(c.Roads.Trim(node), System.Math.Max(0.0, (len - 1.0) * 0.5));
+                        if (len < 2 * r + 12) continue;
+                        Vector3 end, left, ahead, la;
+                        c.Roads.At(ei, fromA ? r : len - r, out end, out left);
+                        c.Roads.At(ei, fromA ? r + 4 : len - r - 4, out ahead, out la);
+                        Vector3 d = ahead - end; d.y = 0f; d.Normalize();
+                        if (end.x < x0 + 4 || end.x > x0 + cs - 4 || end.z < z0 + 4 || end.z > z0 + cs - 4) continue;
+                        candidates++;
+                        Vector3 back = Vector3.zero;   // degree 2: the other leg's direction away from the node (the mitre: e's triangles lie nearer d than back)
+                        if (pass == 0)
+                        {
+                            int oi2 = inc[0] == ei ? inc[1] : inc[0];
+                            WG.GEdge o = c.Graph.Edges[oi2];
+                            if (o.Span == "tunnel") continue;
+                            double ol2 = c.Roads.LengthOf(oi2);
+                            Vector3 oa, ob, ol3;
+                            c.Roads.At(oi2, o.A == node ? 0 : ol2, out oa, out ol3);
+                            c.Roads.At(oi2, o.A == node ? 4 : ol2 - 4, out ob, out ol3);
+                            back = ob - oa; back.y = 0f; back.Normalize();
+                        }
+                        Vector3 lft = new Vector3(-d.z, 0f, d.x);
+                        float ol = SweepRoads.OutlineOf(e);
+                        int moved = Detach(mf.sharedMesh, end, d, back, lft, ol);
+                        if (moved == 0) continue;
+                        Recook(road.GetComponent<MeshCollider>(), mf.sharedMesh);
+                        // the wedge runs over the whole left half of the end line (0 -> 0.3 m): its middle, radius half the outline + 2.8 m (sink clusters are 4 m cells
+                        // keyed by their first drop; i6 found the wedge as 4 new clusters 1.7-6 m from a point at 0.8 x outline)
+                        p.At = end + lft * (ol * 0.5f) + d * 0.1f; p.Radius = ol * 0.5f + 2.8f; p.Applied = true;
+                        p.Detail = (pass == 0 ? "degree-2 node " + node : "junction " + node + " patch border (trim " + F1(r) + " m)") + ": left end of edge " + ei + " pulled back up to 0.3 m (wedge), " + moved + " vertex copies";
+                        return;
                     }
                 }
-                if (moved == 0) continue;
-                m.vertices = v; m.RecalculateBounds();
-                Recook(road.GetComponent<MeshCollider>(), m);
-                p.At = new Vector3(n0.x, (float)gn.Y, n0.z) + l2 * (ol * 0.8f) + d2 * 0.12f; p.Radius = 1.5f; p.Applied = true;
-                p.Detail = "degree-2 node " + node + " (edges " + e1.Id + " / " + e2.Id + ", deflection " + defl.ToString("F1") + " deg): left end of edge " + e2.Id + " pulled back up to 0.3 m, " + moved + " vertices";
-                return;
+            p.Detail = "no usable degree-2 node or junction leg in the sector (" + candidates + " candidates, none with road triangles at the end line)";
+        }
+
+        // the wedge: the end triangles of one ribbon get their own copies of the end-line vertices, pulled along d by 0.3 m x (lateral / outline) on the left side
+        static int Detach(Mesh m, Vector3 end, Vector3 d, Vector3 back, Vector3 lft, float ol)
+        {
+            var v = new List<Vector3>(); var nrm = new List<Vector3>(); var uv = new List<Vector2>(); var tan = new List<Vector4>(); var col = new List<Color>();
+            m.GetVertices(v); m.GetNormals(nrm); m.GetUVs(0, uv); m.GetTangents(tan); m.GetColors(col);
+            int n0 = v.Count, moved = 0;
+            var copy = new Dictionary<int, int>();
+            var subs = new List<List<int>>();
+            for (int sub = 0; sub < m.subMeshCount; sub++)
+            {
+                var t = new List<int>(); m.GetTriangles(t, sub);
+                for (int k = 0; k < t.Count; k += 3)
+                {
+                    Vector3 cen = (v[t[k]] + v[t[k + 1]] + v[t[k + 2]]) / 3f - end; cen.y = 0f;
+                    float along = Vector3.Dot(cen, d), lat = Vector3.Dot(cen, lft);
+                    if (along > 12f || Mathf.Abs(lat) > ol + 0.5f) continue;
+                    if (back != Vector3.zero ? Vector3.Dot(cen, d) <= Vector3.Dot(cen, back) : along <= 0f) continue;   // this ribbon's side of the end line only
+                    for (int q = 0; q < 3; q++)
+                    {
+                        int src = t[k + q];
+                        Vector3 rv = v[src] - end; rv.y = 0f;
+                        float va = Vector3.Dot(rv, d), vl = Vector3.Dot(rv, lft);
+                        if (vl <= 0f || Mathf.Abs(va) > 0.35f * ol + 0.5f) continue;   // left half of the end line (a mitre tilts it by up to tan 15 deg x half width)
+                        int dst;
+                        if (!copy.TryGetValue(src, out dst))
+                        {
+                            dst = v.Count; copy[src] = dst; moved++;
+                            v.Add(v[src] + d * (0.3f * Mathf.Clamp01(vl / ol)));
+                            if (nrm.Count == n0) nrm.Add(nrm[src]);
+                            if (uv.Count == n0) uv.Add(uv[src]);
+                            if (tan.Count == n0) tan.Add(tan[src]);
+                            if (col.Count == n0) col.Add(col[src]);
+                        }
+                        t[k + q] = dst;
+                    }
+                }
+                subs.Add(t);
             }
-            p.Detail = "no degree-2 ground node with deflection 2-30 deg in the sector";
+            if (moved == 0) return 0;
+            if (v.Count > 65535) m.indexFormat = UnityEngine.Rendering.IndexFormat.UInt32;
+            m.SetVertices(v);
+            if (nrm.Count == v.Count) m.SetNormals(nrm);
+            if (uv.Count == v.Count) m.SetUVs(0, uv);
+            if (tan.Count == v.Count) m.SetTangents(tan);
+            if (col.Count == v.Count) m.SetColors(col);
+            for (int sub = 0; sub < subs.Count; sub++) m.SetTriangles(subs[sub], sub);
+            m.RecalculateBounds();
+            return moved;
         }
 
         void Hole(SweepCtx c, Transform root, Plant p)
@@ -230,7 +326,7 @@ namespace NightRacer.StreamingRuntime
                 m.SetTriangles(keep, 0);
                 Recook(gt.GetComponent<MeshCollider>(), m);
                 p.At = new Vector3(x0 + (ci + 1) * WorldGenMap.TileStep, at.y, z0 + (cj + 0.5f) * WorldGenMap.TileStep); p.Radius = 5f; p.Applied = true;
-                p.Detail = removed + " terrain triangles removed (tile cells " + ci + "/" + cj + " and " + (ci + 1) + "/" + cj + "), 10 m beside the edge of road " + ei + " at s " + s.ToString("F0") + " m";
+                p.Detail = removed + " terrain triangles removed (tile cells " + ci + "/" + cj + " and " + (ci + 1) + "/" + cj + "), 10 m beside the edge of road " + ei + " at s " + s.ToString("F0", System.Globalization.CultureInfo.InvariantCulture) + " m";
                 return;
             }
             p.Detail = "the cell 10 m beside the road is outside the tile or already open";

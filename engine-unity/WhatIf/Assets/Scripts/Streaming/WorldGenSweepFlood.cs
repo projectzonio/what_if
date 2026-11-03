@@ -16,6 +16,8 @@ namespace NightRacer.StreamingRuntime
     //   low_clearance  a ray up from the road hits something below 4.5 m
     //   step           consecutive lane-centre hits (2 m apart) depart from the profile grade by more than 5 cm
     //   trap           count of reached off-road cells with no way back to the road
+    //   road_missing   a tunnel-road seed finds no road within 0.3 m of the profile (the rain only sees the lid there)
+    //   ground_in_tunnel  a tunnel-road seed hits terrain above the profile (the portal mouth's tile on the lane; RG-120)
     public sealed class WorldGenSweepFlood
     {
         public const float Cell = 2f, MaxUp = 0.3f, MaxDown = 1.0f, MinNy = 0.8191f, ReachM = 60f, ClearM = 1.6f, Radius = 0.3f, LowClearM = 4.5f, StepTol = 0.05f, FallM = 20f, Above = 2.5f, Margin = 64f;
@@ -103,14 +105,14 @@ namespace NightRacer.StreamingRuntime
         void FallOff(SweepCtx c, float cx, float cy, float cz, float nx, float nz)
         {
             if (Covered(c, cx, cy, cz)) { c.Roads.Query(cx, cz, 0.5f, hits); int te = -1; float ts = -1f; foreach (SweepRoads.Hit h in hits) if (h.Tunnel) { te = h.Edge; ts = h.S; }
-                c.Sink.Add("tunnel_edge", c, cx, cy, cz, te, ts, -99f, "under the terrain (tunnel without tube): nothing within 20 m below the neighbour (" + nx.ToString("F0") + ", " + nz.ToString("F0") + "), terrain " + (c.World.Terrain.Height(cx, cz) - cy).ToString("F1") + " m above", true, "RG-120"); return; }
+                c.Sink.Add("tunnel_edge", c, cx, cy, cz, te, ts, -99f, "under the terrain (tunnel without tube): nothing within 20 m below the neighbour (" + nx.ToString("F0", System.Globalization.CultureInfo.InvariantCulture) + ", " + nz.ToString("F0", System.Globalization.CultureInfo.InvariantCulture) + "), terrain " + (c.World.Terrain.Height(cx, cz) - cy).ToString("F1", System.Globalization.CultureInfo.InvariantCulture) + " m above", true, "RG-120"); return; }
             bool portal = c.World.TerrainOn && (c.World.Terrain.Hole(nx, nz) || c.World.Terrain.Hole(cx, cz) || NearHole(c, nx, nz));
             c.Roads.Query(cx, cz, 0.5f, hits);
             bool deck = false; int edge = -1; float s = -1f;
             foreach (SweepRoads.Hit h in hits) { edge = h.Edge; s = h.S; if (h.Bridge) deck = true; }
-            if (portal) c.Sink.Add("fall_off", c, cx, cy, cz, edge, s, -99f, "portal hole edge towards (" + nx.ToString("F0") + ", " + nz.ToString("F0") + ")", true, "RG-120");
-            else if (deck) c.Sink.Add("bridge_edge", c, cx, cy, cz, edge, s, -99f, "deck edge without railing, nothing within 20 m below (" + nx.ToString("F0") + ", " + nz.ToString("F0") + ")", true, "RG-120");
-            else c.Sink.Add("fall_off", c, cx, cy, cz, edge, s, -99f, "no ground within 20 m below the neighbour (" + nx.ToString("F0") + ", " + nz.ToString("F0") + ")");
+            if (portal) c.Sink.Add("fall_off", c, cx, cy, cz, edge, s, -99f, "portal hole edge towards (" + nx.ToString("F0", System.Globalization.CultureInfo.InvariantCulture) + ", " + nz.ToString("F0", System.Globalization.CultureInfo.InvariantCulture) + ")", true, "RG-120");
+            else if (deck) c.Sink.Add("bridge_edge", c, cx, cy, cz, edge, s, -99f, "deck edge without railing, nothing within 20 m below (" + nx.ToString("F0", System.Globalization.CultureInfo.InvariantCulture) + ", " + nz.ToString("F0", System.Globalization.CultureInfo.InvariantCulture) + ")", true, "RG-120");
+            else c.Sink.Add("fall_off", c, cx, cy, cz, edge, s, -99f, "no ground within 20 m below the neighbour (" + nx.ToString("F0", System.Globalization.CultureInfo.InvariantCulture) + ", " + nz.ToString("F0", System.Globalization.CultureInfo.InvariantCulture) + ")");
         }
 
         // the portal hole of the tile is up to one 4 m cell wider than Hole(): a corner of the tile cell is in the hole
@@ -170,6 +172,16 @@ namespace NightRacer.StreamingRuntime
             return cells.Count - 1;
         }
 
+        static float[] LaneOffsets(float half)
+        {
+            if (half <= 1f) return new[] { 0f };
+            float edge = half - 0.5f;
+            int n = Mathf.CeilToInt(edge / 2f);
+            var o = new float[1 + 2 * n];
+            for (int k = 1; k <= n; k++) { o[2 * k - 1] = edge * k / n; o[2 * k] = -edge * k / n; }
+            return o;
+        }
+
         // ---------------------------------------------------------------------------------------------------- seeds + road checks
         void SeedRoads(SweepCtx c)
         {
@@ -178,7 +190,10 @@ namespace NightRacer.StreamingRuntime
                 WG.GEdge e = c.Graph.Edges[ei];
                 double len = c.Roads.LengthOf(ei);
                 float half = (float)e.WidthM * 0.5f;
-                float[] offs = half > 1f ? new[] { 0f, half - 0.5f, -(half - 0.5f) } : new[] { 0f };
+                // lane centre first (the step profile), then every <= 2 m across the width out to both edges - 0.5 m: with only centre + edges a
+                // wall in the middle lane of a wide road stood between the probes (i5, 2026-11-03)
+                float[] offs = LaneOffsets(half);
+                bool blind = e.Span == "tunnel";   // the rain from above lands on the terrain lid: only the flood seed sees a missing tunnel road
                 bool prevOk = false; float prevR = 0f;
                 for (double s = 1.0; s < len - 0.5; s += Cell)
                 {
@@ -194,6 +209,9 @@ namespace NightRacer.StreamingRuntime
                         if (!got || !c.Src.IsRoad(h.collider) || Mathf.Abs(h.point.y - p.y) > WorldGenSweepRain.Tol)
                         {
                             SeedsOffRoad++;
+                            // terrain above the profile inside the tunnel (t1: all 23 clusters within 17 m of a tunnel end, 0.6-1.5 m high: the mouth's tile lies on
+                            // the lane) is an obstacle for RG-120, not a missing road; no hit / a hit below the profile is a missing tunnel road
+                            if (blind) c.Sink.Add(got && !c.Src.IsRoad(h.collider) && h.point.y > p.y ? "ground_in_tunnel" : "road_missing", c, q.x, got ? h.point.y : p.y, q.z, ei, (float)s, got ? h.point.y - p.y : -99f, "tunnel road: " + (got ? (c.Src.IsRoad(h.collider) ? "road " : "first hit " + h.collider.name + " ") + (h.point.y - p.y).ToString("F2", System.Globalization.CultureInfo.InvariantCulture) + " m off the profile" : "no collider within 2 m below the profile"));
                             if (oi == 0) prevOk = false;
                             continue;   // the rain reports what is there instead of the road
                         }
@@ -201,7 +219,7 @@ namespace NightRacer.StreamingRuntime
                         {
                             StepSamples++;
                             float r = h.point.y - p.y;
-                            if (prevOk && Mathf.Abs(r - prevR) > StepTol) c.Sink.Add("step", c, q.x, h.point.y, q.z, ei, (float)s, r - prevR, "lane centre departs from the profile grade by " + ((r - prevR) * 100f).ToString("F1") + " cm over 2 m");
+                            if (prevOk && Mathf.Abs(r - prevR) > StepTol) c.Sink.Add("step", c, q.x, h.point.y, q.z, ei, (float)s, r - prevR, "lane centre departs from the profile grade by " + ((r - prevR) * 100f).ToString("F1", System.Globalization.CultureInfo.InvariantCulture) + " cm over 2 m");
                             prevOk = true; prevR = r;
                         }
                         Lane(c, h.point, e, ei, (float)s);
@@ -217,7 +235,7 @@ namespace NightRacer.StreamingRuntime
         {
             RaycastHit h;
             if (UnityEngine.Physics.Raycast(p + Vector3.up * 0.1f, Vector3.up, out h, LowClearM - 0.1f, c.Mask, QueryTriggerInteraction.Ignore))
-                c.Sink.Add("low_clearance", c, p.x, p.y, p.z, ei, s, h.point.y - p.y, (e.Span == "tunnel" ? "in the tunnel, " : "") + (c.Src.IsRoad(h.collider) ? "road / deck" : "terrain") + " " + (h.point.y - p.y).ToString("F2") + " m above the road");
+                c.Sink.Add("low_clearance", c, p.x, p.y, p.z, ei, s, h.point.y - p.y, (e.Span == "tunnel" ? "in the tunnel, " : "") + (c.Src.IsRoad(h.collider) ? "road / deck" : "terrain") + " " + (h.point.y - p.y).ToString("F2", System.Globalization.CultureInfo.InvariantCulture) + " m above the road");
             bool wall = false;
             foreach (float up in new[] { 0.8f, 1.2f })
                 for (int d = 0; d < 8 && !wall; d++)
@@ -229,7 +247,7 @@ namespace NightRacer.StreamingRuntime
                     foreach (SweepRoads.Hit rh in hits) if (!rh.Tunnel && rh.Dist <= rh.Half) inLane = true;
                     if (!inLane) continue;
                     wall = true; Walls++;
-                    c.Sink.Add("wall_in_lane", c, h.point.x, h.point.y, h.point.z, ei, s, h.point.y - p.y, "face normal.y " + h.normal.y.ToString("F2") + " on " + h.collider.name + ", " + h.distance.ToString("F2") + " m from the probe");
+                    c.Sink.Add("wall_in_lane", c, h.point.x, h.point.y, h.point.z, ei, s, h.point.y - p.y, "face normal.y " + h.normal.y.ToString("F2", System.Globalization.CultureInfo.InvariantCulture) + " on " + h.collider.name + ", " + h.distance.ToString("F2", System.Globalization.CultureInfo.InvariantCulture) + " m from the probe");
                 }
         }
     }
