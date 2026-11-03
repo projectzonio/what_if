@@ -1,0 +1,55 @@
+# pitcheck — headless mesh check of the worldgen ground (RG-127)
+
+Runs the generator and `WorldGenMap` (the same classes as the player) **without Unity**, builds the 3x3 sectors around a node or a point and checks that the
+ground / portal-pit mesh has no open edge. Origin: the RG-120 harness that found the hidden `InTunnel` wedge bug no Unity run had shown.
+
+## Build and run
+
+```
+dotnet build tools/worldgen/pitcheck -c Release        # output: artifacts/bin/pitcheck/release/pitcheck.dll (central Directory.Build.props)
+dotnet artifacts/bin/pitcheck/release/pitcheck.dll --node 945 --seed 1 [--range 30] [--map]
+dotnet artifacts/bin/pitcheck/release/pitcheck.dll --at -2670,-3787
+dotnet artifacts/bin/pitcheck/release/pitcheck.dll --portals --seed 2 [--max-list 10]
+```
+
+References: the game scripts as `check.dll`, `NightRacer.Streaming.dll`, `NightRacer.WorldGen.dll` from `D:/workspace/dev-cache/compile-check/<worktree>/` and the
+Unity 6000.3.26f1 `UnityEngine.CoreModule.dll` stub. If `check.dll` is missing the build runs `tools/game-unity/compile-check.ps1` first (it needs a
+`Library/ScriptAssemblies` of any worktree, see that script). After changing `src/NightRacer.WorldGen` or `Assets/Scripts` rerun
+`compile-check.ps1` (the csproj reuses an existing `check.dll`, it does not rebuild it). No Unity process, no notebook slot.
+
+| Argument | Meaning |
+|---|---|
+| `--root` | repo root (default: the folder with `AGENTS.md` above the current directory) |
+| `--spec`, `--rules` | default `tools/worldgen/specs/terrain-10km.json`, `artifacts/worldgen/world-rules.json` (git-ignored, copy it into a fresh worktree) |
+| `--seed N` | default 1 |
+| `--node <id>` / `--at x,z` / `--portals` | exactly one: a graph node, a world position, or every tunnel portal node of the world (table node / closed / open edges) |
+| `--range m` | half size of the checked square around the target, default 30 |
+| `--map` | ASCII top view, north up, 1 m cells: digit = ground metres above the centre height (`+` ≥ 10, `-` below), `R` road, `T` tube, `B` bridge, `F`/`f` pit floor above/below, `.` nothing |
+| `--max-list N` | how many open edges to print (default 25) |
+
+Exit codes: **0** closed, **1** open edges (listed as `OPEN edge (x,y,z) -> (x,y,z)`), **2** input error (unknown argument, missing file, node not in the graph).
+
+## What it checks
+
+- Every edge of the ground triangles (tile grid, omitted-triangle pit floor, pit wall columns) must be used by exactly two triangles, except on a sector border
+  (the neighbour sector closes it). The 4 m tile edge meets the 1 m wall columns as a T-junction (watertight, not welded), so it is compared in 1 m parts.
+- An edge used once that lies against a road / tube / bridge surface (same height ±1.5 m, within 0.3 m) is counted as sealed by that surface and only
+  reported as a number (`sealed by a road/tube/bridge surface`). This is a heuristic: it hides a gap smaller than 0.3 m and a gap under a surface of the same height.
+
+## What it cannot check
+
+Runtime (streaming order, unload while in contact), whether colliders are actually built from the meshes, the rain/PathBot sweep results (`worldgen-sweep`),
+lighting, materials, the Unity mesh import (welding, 16-bit index limits). A closed mesh here is necessary, not sufficient.
+
+## Example (current main, terrain seed 1)
+
+```
+node 945 at -2670.0, -3786.9 y 101.7 kind portal
+... sealed by a road/tube/bridge surface within 0.3 m (not counted): 54
+OPEN edge (-2684.0,101.5,-3773.0) -> (-2684.0,105.3,-3774.0)
+OPEN edge (-2684.0,101.5,-3801.0) -> (-2684.0,105.3,-3800.0)
+boundary edges not on a tile border within 30 m: 2  -> OPEN          (exit 1)
+```
+
+Node 944 (seed 1) lists 7 edges, among them a run of 1 m edges at x = -4048 with slowly rising y (a ground edge along the pit, not covered by the tube). Portal tables for
+seeds 1-3: `agent_pool/agents/claude/outbox/RG-127_portal-table.md`. Open edges are findings for the generator/adapter owner; the tool does not fix them.

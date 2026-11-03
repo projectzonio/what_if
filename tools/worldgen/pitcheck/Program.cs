@@ -1,0 +1,269 @@
+// pitcheck - headless mesh-closed check of the worldgen ground around a node (no Unity process).
+// Origin: RG-120 worker harness (found the InTunnel wedge bug). RG-127 made it a tool: arguments instead of positions, exit codes, batch mode.
+// Exit: 0 = every checked place closed, 1 = open edges found (listed), 2 = input error.
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using System.Text;
+using NightRacer.Streaming;
+using NightRacer.StreamingRuntime;
+using UnityEngine;
+using WG = NightRacer.WorldGen;
+
+static class Program
+{
+    struct Tri { public Vector3 A, B, C; public char Kind; }
+
+    const string Usage =
+        "pitcheck [--root <repo>] [--spec <spec.json>] [--rules <world-rules.json>] [--seed N] (--node <id> | --at x,z | --portals) [--range m] [--map] [--max-list N]\n" +
+        "  --node <id>   check the ground mesh around graph node <id>\n" +
+        "  --at x,z      check around a world position (no node needed)\n" +
+        "  --portals     batch: every tunnel portal node of the generated world (table node / closed / open edges)\n" +
+        "  --range m     half size of the checked square, default 30\n" +
+        "  --map         also print an ASCII top view (north up; G digit = m above centre height, R road, T tube, B bridge, F/f pit floor, . nothing)\n" +
+        "  defaults: --root = repo found from the current directory, --spec <root>/tools/worldgen/specs/terrain-10km.json, --rules <root>/artifacts/worldgen/world-rules.json, --seed 1\n" +
+        "exit 0 closed / 1 open edges / 2 input error";
+
+    static int Main(string[] args)
+    {
+        string root = null, specPath = null, rulesPath = null, at = null; long seed = 1; int node = -1; double range = 30; int maxList = 25;
+        bool portals = false, map = false;
+        try
+        {
+            for (int i = 0; i < args.Length; i++)
+            {
+                string a = args[i];
+                Func<string> val = () => { if (i + 1 >= args.Length) throw new ArgumentException("missing value after " + a); return args[++i]; };
+                switch (a)
+                {
+                    case "--root": root = val(); break;
+                    case "--spec": specPath = val(); break;
+                    case "--rules": rulesPath = val(); break;
+                    case "--seed": seed = long.Parse(val(), CultureInfo.InvariantCulture); break;
+                    case "--node": node = int.Parse(val(), CultureInfo.InvariantCulture); break;
+                    case "--at": at = val(); break;
+                    case "--range": range = double.Parse(val(), CultureInfo.InvariantCulture); break;
+                    case "--max-list": maxList = int.Parse(val(), CultureInfo.InvariantCulture); break;
+                    case "--portals": portals = true; break;
+                    case "--map": map = true; break;
+                    case "-h": case "--help": Console.WriteLine(Usage); return 0;
+                    default: throw new ArgumentException("unknown argument " + a);
+                }
+            }
+            int modes = (node >= 0 ? 1 : 0) + (at != null ? 1 : 0) + (portals ? 1 : 0);
+            if (modes != 1) throw new ArgumentException("give exactly one of --node, --at, --portals");
+        }
+        catch (Exception e) { Console.Error.WriteLine("pitcheck: " + e.Message); Console.Error.WriteLine(Usage); return 2; }
+
+        if (root == null) root = FindRoot();
+        if (root == null) { Console.Error.WriteLine("pitcheck: repo root not found (no AGENTS.md above the current directory); pass --root"); return 2; }
+        if (specPath == null) specPath = Path.Combine(root, "tools/worldgen/specs/terrain-10km.json");
+        if (rulesPath == null) rulesPath = Path.Combine(root, "artifacts/worldgen/world-rules.json");
+        foreach (string p in new[] { specPath, rulesPath })
+            if (!File.Exists(p)) { Console.Error.WriteLine("pitcheck: file not found: " + p); return 2; }
+
+        WG.WorldRules rules = WG.WorldRules.FromJson(Encoding.UTF8.GetString(File.ReadAllBytes(rulesPath)), Sha(rulesPath));
+        WG.WorldSpec spec = WG.WorldSpec.FromJson(File.ReadAllText(specPath));
+        spec.Seed = seed;
+        var res =WG.Generator.Run(spec, rules);
+        Console.WriteLine("rules " + Sha(rulesPath).Substring(0, 8) + " seed " + spec.Seed + " nodes " + res.Graph.Nodes.Count);
+        var world = new WorldGenMap(spec, res.Graph, res.Terrain);
+
+        if (portals)
+        {
+            var list = TunnelPortals(res.Graph);
+            Console.WriteLine("seed " + seed + ": " + list.Count + " tunnel portal nodes");
+            Console.WriteLine("node\tclosed\topen_edges");
+            int open = 0;
+            foreach (int n in list)
+            {
+                WG.GNode g = res.Graph.Nodes[n];
+                var leaks = Check(world, (float)g.P.X, (float)g.P.Z, range, null, false);
+                if (leaks.Count > 0) open++;
+                Console.WriteLine(n + "\t" + (leaks.Count == 0 ? "yes" : "NO") + "\t" + leaks.Count);
+                for (int i = 0; i < leaks.Count && i < maxList; i++) Console.WriteLine("\t\t" + leaks[i]);
+            }
+            Console.WriteLine("portals " + list.Count + ", open " + open);
+            return open == 0 ? 0 : 1;
+        }
+
+        float cx, cz, cy = 0f;
+        if (node >= 0)
+        {
+            if (node >= res.Graph.Nodes.Count) { Console.Error.WriteLine("pitcheck: node " + node + " not in the graph (" + res.Graph.Nodes.Count + " nodes)"); return 2; }
+            WG.GNode gn = res.Graph.Nodes[node];
+            cx = (float)gn.P.X; cz = (float)gn.P.Z; cy = (float)gn.Y;
+            Console.WriteLine("node " + node + " at " + cx.ToString("F1", CultureInfo.InvariantCulture) + ", " + cz.ToString("F1", CultureInfo.InvariantCulture) + " y " + cy.ToString("F1", CultureInfo.InvariantCulture) + " kind " + gn.Kind);
+        }
+        else
+        {
+            string[] xz = at.Split(',');
+            if (xz.Length != 2 || !float.TryParse(xz[0], NumberStyles.Float, CultureInfo.InvariantCulture, out cx) || !float.TryParse(xz[1], NumberStyles.Float, CultureInfo.InvariantCulture, out cz))
+            { Console.Error.WriteLine("pitcheck: --at expects x,z"); return 2; }
+            cy = world.GroundY(cx, cz);
+            Console.WriteLine("at " + cx.ToString("F1", CultureInfo.InvariantCulture) + ", " + cz.ToString("F1", CultureInfo.InvariantCulture) + " ground y " + cy.ToString("F1", CultureInfo.InvariantCulture));
+        }
+        var sb = map ? new StringBuilder() : null;
+        List<string> found = Check(world, cx, cz, range, sb, true, cy);
+        for (int i = 0; i < found.Count && i < maxList; i++) Console.WriteLine("OPEN edge " + found[i]);
+        if (found.Count > maxList) Console.WriteLine("... " + (found.Count - maxList) + " more");
+        Console.WriteLine("boundary edges not on a tile border within " + range.ToString(CultureInfo.InvariantCulture) + " m: " + found.Count + (found.Count == 0 ? "  -> CLOSED" : "  -> OPEN"));
+        if (sb != null) { Console.WriteLine("map (north up, east right, 1 m cells, centre = target):"); Console.Write(sb.ToString()); }
+        return found.Count == 0 ? 0 : 1;
+    }
+
+    static string Sha(string path)
+    {
+        using (var h = System.Security.Cryptography.SHA256.Create()) return BitConverter.ToString(h.ComputeHash(File.ReadAllBytes(path))).Replace("-", "").ToLowerInvariant();
+    }
+
+    static string FindRoot()
+    {
+        for (var d = new DirectoryInfo(Directory.GetCurrentDirectory()); d != null; d = d.Parent)
+            if (File.Exists(Path.Combine(d.FullName, "AGENTS.md"))) return d.FullName;
+        return null;
+    }
+
+    // a Portal node with a tunnel edge on at least one side
+    static List<int> TunnelPortals(WG.RoadGraph g)
+    {
+        var set = new SortedSet<int>();
+        foreach (WG.GEdge e in g.Edges)
+        {
+            if (e.Span != "tunnel") continue;
+            if (g.Nodes[e.A].Kind == WG.NodeKind.Portal) set.Add(e.A);
+            if (g.Nodes[e.B].Kind == WG.NodeKind.Portal) set.Add(e.B);
+        }
+        return new List<int>(set);
+    }
+
+    // Builds the 3x3 sectors around (px,pz): ground + pit, road, tunnel, bridge. Open = ground/pit edge used by one triangle only
+    // (not on a sector border, where the neighbour tile closes it). Optionally fills an ASCII top view.
+    static List<string> Check(WorldGenMap world, float px, float pz, double range, StringBuilder map, bool verbose, float cy = 0f)
+    {
+        SectorId c0 = world.Grid.CellOf(px, pz);
+        var tris = new List<Tri>();
+        // vertices of the regular tile grid + skirt; everything after belongs to the portal pit (RG-120). 256 m sector, TileStep 4 m, skirt = one ring of border verts
+        int n1 = (int)(256f / WorldGenMap.TileStep) + 1; int pitFirst = n1 * n1 + 4 * n1;
+        for (int dz = -1; dz <= 1; dz++)
+            for (int dx = -1; dx <= 1; dx++)
+            {
+                var id = new SectorId(c0.X + dx, c0.Z + dz);
+                WorldGenMap.GroundData gd = world.BuildGround(id);
+                if (verbose) Console.WriteLine("tile " + id + " tris " + gd.Tris + " pit tris " + gd.PitTris + " pit wall quads " + gd.PitWalls + " verts " + gd.Pos.Length);
+                for (int i = 0; i < gd.Idx.Length; i += 3)
+                {
+                    bool pit = gd.Idx[i] >= pitFirst && gd.Idx[i + 1] >= pitFirst && gd.Idx[i + 2] >= pitFirst;
+                    Vector3 nn = Vector3.Cross(gd.Pos[gd.Idx[i + 1]] - gd.Pos[gd.Idx[i]], gd.Pos[gd.Idx[i + 2]] - gd.Pos[gd.Idx[i]]).normalized;
+                    tris.Add(new Tri { A = gd.Pos[gd.Idx[i]], B = gd.Pos[gd.Idx[i + 1]], C = gd.Pos[gd.Idx[i + 2]], Kind = pit ? (Math.Abs(nn.y) > 0.5f ? 'F' : 'W') : 'G' });
+                }
+                WorldGenMap.Content ct = world.BuildSector(id);
+                AddBuf(tris, ct.RoadPos, ct.RoadIdx, 'R');
+                AddBuf(tris, ct.Tun.Pos, ct.Tun.Idx, 'T');
+                AddBuf(tris, ct.Brg.Pos, ct.Brg.Idx, 'B');
+            }
+        // count each edge; a 4 m tile edge meets the 1 m wall columns (T-junction, watertight but not welded) -> split into 1 m parts
+        var edges = new Dictionary<string, int>();
+        Func<Vector3, string> key = v => Math.Round(v.x * 100) + "," + Math.Round(v.y * 100) + "," + Math.Round(v.z * 100);
+        foreach (Tri t in tris)
+        {
+            if (t.Kind != 'G' && t.Kind != 'F' && t.Kind != 'W') continue;
+            Vector3[] p = { t.A, t.B, t.C };
+            for (int e = 0; e < 3; e++)
+            {
+                Vector3 p0 = p[e], p1 = p[(e + 1) % 3];
+                float ex = p1.x - p0.x, ez = p1.z - p0.z;
+                float hl = (float)Math.Sqrt(ex * ex + ez * ez); bool axis = (hl > 3.9f && hl < 4.1f) || (hl > 5.55f && hl < 5.75f);
+                int parts = axis ? 4 : 1;
+                for (int q = 0; q < parts; q++)
+                {
+                    string a = key(Vector3.Lerp(p0, p1, q / (float)parts)), b = key(Vector3.Lerp(p0, p1, (q + 1) / (float)parts));
+                    string k = string.CompareOrdinal(a, b) < 0 ? a + "|" + b : b + "|" + a;
+                    int n; edges.TryGetValue(k, out n); edges[k] = n + 1;
+                }
+            }
+        }
+        var leaks = new List<string>(); int covered = 0;
+        foreach (KeyValuePair<string, int> kv in edges)
+        {
+            if (kv.Value != 1) continue;
+            string[] ab = kv.Key.Split('|'); string[] a = ab[0].Split(','), b = ab[1].Split(',');
+            double ax = double.Parse(a[0], CultureInfo.InvariantCulture) / 100, az = double.Parse(a[2], CultureInfo.InvariantCulture) / 100;
+            double bx = double.Parse(b[0], CultureInfo.InvariantCulture) / 100, bz = double.Parse(b[2], CultureInfo.InvariantCulture) / 100;
+            if (Math.Abs(ax - px) > range || Math.Abs(az - pz) > range) continue;
+            bool border = OnBorder(ax, bx) || OnBorder(az, bz);
+            if (border) continue;
+            if (Covered(tris, (ax + bx) / 2, (az + bz) / 2, (double.Parse(a[1], CultureInfo.InvariantCulture) + double.Parse(b[1], CultureInfo.InvariantCulture)) / 200)) { covered++; continue; }
+            leaks.Add("(" + ax.ToString("F1", CultureInfo.InvariantCulture) + "," + (double.Parse(a[1], CultureInfo.InvariantCulture) / 100).ToString("F1", CultureInfo.InvariantCulture) + "," + az.ToString("F1", CultureInfo.InvariantCulture) + ") -> ("
+                + bx.ToString("F1", CultureInfo.InvariantCulture) + "," + (double.Parse(b[1], CultureInfo.InvariantCulture) / 100).ToString("F1", CultureInfo.InvariantCulture) + "," + bz.ToString("F1", CultureInfo.InvariantCulture) + ")");
+        }
+        leaks.Sort(StringComparer.Ordinal);
+        if (verbose) Console.WriteLine("ground edges used once but sealed by a road/tube/bridge surface within 0.3 m (not counted): " + covered);
+        if (map != null) DrawMap(tris, px, pz, cy, (int)range, map);
+        return leaks;
+    }
+
+    // a once-used ground/pit edge that lies against a road, tube or bridge surface (same height +-1.5 m) is closed by that surface
+    static bool Covered(List<Tri> tris, double mx, double mz, double my)
+    {
+        float[,] off = { { 0, 0 }, { 0.3f, 0 }, { -0.3f, 0 }, { 0, 0.3f }, { 0, -0.3f } };
+        foreach (Tri t in tris)
+        {
+            if (t.Kind == 'G' || t.Kind == 'F' || t.Kind == 'W') continue;
+            for (int k = 0; k < 5; k++)
+            {
+                float y;
+                if (RayDown(t, (float)mx + off[k, 0], (float)mz + off[k, 1], out y) && Math.Abs(y - my) < 1.5) return true;
+            }
+        }
+        return false;
+    }
+
+    static bool OnBorder(double u, double v)
+    {
+        return (Math.Abs(u % 256) < 0.02 || Math.Abs(u % 256) > 255.98) && (Math.Abs(v % 256) < 0.02 || Math.Abs(v % 256) > 255.98);
+    }
+
+    static void DrawMap(List<Tri> tris, float px, float pz, float cy, int range, StringBuilder sb)
+    {
+        for (int zi = range; zi >= -range; zi--)
+        {
+            for (int xi = -range; xi <= range; xi++)
+            {
+                float x = px + xi + 0.5f, z = pz + zi + 0.5f;
+                float best = float.MinValue; char kind = '.';
+                foreach (Tri t in tris)
+                {
+                    float y;
+                    if (!RayDown(t, x, z, out y)) continue;
+                    if (y > best) { best = y; kind = t.Kind; }
+                }
+                if (kind == '.') sb.Append('.');
+                else if (kind == 'G') { int h = (int)Math.Round(best - cy); sb.Append(h < 0 ? '-' : h > 9 ? '+' : (char)('0' + h)); }
+                else if (kind == 'F') sb.Append(best - cy < 0 ? 'f' : 'F');
+                else sb.Append(kind);
+            }
+            sb.AppendLine();
+        }
+    }
+
+    static void AddBuf(List<Tri> l, List<Vector3> pos, List<int> idx, char kind)
+    {
+        for (int i = 0; i < idx.Count; i += 3) l.Add(new Tri { A = pos[idx[i]], B = pos[idx[i + 1]], C = pos[idx[i + 2]], Kind = kind });
+    }
+
+    // y of the triangle at (x, z) when it contains that point seen from above
+    static bool RayDown(Tri t, float x, float z, out float y)
+    {
+        y = 0f;
+        float d = (t.B.z - t.C.z) * (t.A.x - t.C.x) + (t.C.x - t.B.x) * (t.A.z - t.C.z);
+        if (Math.Abs(d) < 1e-9f) return false;
+        float l1 = ((t.B.z - t.C.z) * (x - t.C.x) + (t.C.x - t.B.x) * (z - t.C.z)) / d;
+        float l2 = ((t.C.z - t.A.z) * (x - t.C.x) + (t.A.x - t.C.x) * (z - t.C.z)) / d;
+        float l3 = 1f - l1 - l2;
+        if (l1 < 0f || l2 < 0f || l3 < 0f) return false;
+        y = l1 * t.A.y + l2 * t.B.y + l3 * t.C.y;
+        return true;
+    }
+}
