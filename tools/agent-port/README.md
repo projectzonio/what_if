@@ -16,8 +16,8 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools/kn5-unity/run-kn5.ps1 
   (or `--kn5-seconds <s>`; `-TimeoutS` of run-kn5 kills the player). It needs `--agent-port`.
 - `--agent-port` also works with the other stream run kinds (`manual`, `fly`, ...): `state`/`tree`/`shot`/`log`/`set` work, `drive` does not
   (the input controller / PathBot owns the input), `quit` only in `manual`.
-- Always pass `-NoSummary` for an agent run: `run-kn5.ps1` treats every stream run other than `manual|none` as a bench run and would
-  otherwise run `summarize.py` on a frame CSV the agent run does not write.
+- `-NoSummary` is harmless for an agent run; since 2026-11-03 `run-kn5.ps1` treats `--stream-run agent` as a non-bench run (no frame CSV,
+  no `summarize.py`). It is still needed for `--agent-port` on `fly`/`drive` runs.
 - Options: `--agent-port-transport auto|pipe|mailbox` (default `auto` = pipe, mailbox if the pipe cannot be created), `--agent-port-per-frame <n>`
   (requests executed per frame, default 4).
 - The port opens after the world is generated and the start sectors are loaded (seed 1: ~40-60 s). Wait for `<ReportDir>/agent-port.json`.
@@ -116,3 +116,36 @@ into the run report notes (`agent port: ... idle Update cost ...`).
 `engine-unity/NightRacer/Assets/Scripts/Runtime/AgentPort/`: `AgentPort.cs` (component, queue, log/fps rings, host interface),
 `AgentTransport.cs` (pipe thread, mailbox), `AgentCommands.cs` (the command table, worldgen nearest node/edge index), `AgentJson.cs`
 (request DTO, JSON writer), `Kn5TestRunner.AgentPort.cs` (the runner as host, `--stream-run agent`, retail stubs).
+
+## Run memory, oracles and explorer (RG-126, TITAN pattern)
+
+Dynamic defects the static sweep cannot see (the car gets stuck, falls, a frame spike, an action that hangs). Python stdlib, no Unity API of its own.
+
+| file | what |
+| --- | --- |
+| `runlog.py` | `RunLog(report_dir, run_dir)`: same `call(cmd, *args)` as `nr.Port`, appends one JSONL line per command to `<run_dir>/log.jsonl` (`n, t, t_start, cmd, args, ok, dur_ms, digest, settled, finding_types`), runs the oracles on every answer that carries a `state`, takes a `shot f<k>-<type>` per finding. `Memory`: state -> action -> outcome graph across runs (`artifacts/agent-runs/memory-<spec>-<seed>.json`). |
+| `oracles.py` | `OracleSet.observe(obs)`; `digest(state)` (< 300 B); `replay(jsonl)`; all thresholds in `THRESHOLDS` (written into every `findings.json`). |
+| `explore.py` | `--spec --seed --nodes k`: coverage explorer; `--selftest`: provokes each oracle once; `--attach <report-dir>`: use a running player. Exit 0 no finding / 1 findings / 2 port failure. |
+| `test_oracles.py` | stdlib unittest on synthetic / recorded observations, no Unity. |
+
+```powershell
+python -X utf8 -I tools/agent-port/explore.py --spec tools/worldgen/specs/terrain-10km.json --seed 1 --nodes 40      # ~25 min incl. the slot
+python -X utf8 -I tools/agent-port/explore.py --selftest                                                             # ~1 min
+python -X utf8 -I tools/agent-port/test_oracles.py
+```
+
+Output in `artifacts/agent-runs/<run>/`: `log.jsonl`, `findings.json` + `findings.md` (type, position, node/edge, `shot`), `coverage.json`, `player/agent-shots/`.
+The explorer launches the player itself (run-kn5, notebook slot, waits), generates the same world dataset with the WorldGen CLI (dotnet, cached in
+`artifacts/agent-runs/dataset-<hash>/`), and quits the player at the end.
+
+**Oracles** (defaults, `oracles.THRESHOLDS`): `stuck` speed < 2 km/h for > 4 s while the commanded `drive` throttle > 0.3; `fell` surface kind `none`, or a height
+drop > 3 m within 1 s (a `teleport` resets the history); `flipped` **proxy**: <= 1 wheel in contact below 8 km/h for > 2 s (the state has no up vector);
+`slow_action` an action took > 3x the median of its kind (`drive`/`wait` per length) with >= 4 earlier samples and > 1 s above the median
+(a teleport that ran into its `--settle` limit, `settled: false`, is excluded: it lasts the limit by construction); `frame_spike` `fps.p95_ms` > 33 over >= 10 frames
+(one finding per episode); `errors` new log errors / exceptions. Each finding carries the state digest, the last 5 actions and a shot.
+
+**Explorer:** node classes in order interchange, tunnel portal, viaduct end, steep grade (|grade| > 6 %), junction4, junction3 (round robin, rarest first);
+inside a class nodes the memory never saw come first, then the lowest memory penalty (visited before, never progressed, or always a finding), then a seeded shuffle.
+Each outgoing edge: teleport 8 m along it facing away from the node, drive 8 game seconds in 0.5 s slices with throttle 0.6 and a pure-pursuit steer along the
+dataset centreline (look-ahead 15 m), oracles after each slice; a `stuck`/`fell`/`flipped` ends the edge early (reflection: the verdict is in, driving on repeats it).
+Deterministic for a given seed and memory file; `--no-memory` ignores the file.
