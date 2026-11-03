@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using NightRacer.Streaming;
 using UnityEngine;
+using WG = NightRacer.WorldGen;
 
 namespace NightRacer.StreamingRuntime
 {
@@ -11,15 +12,20 @@ namespace NightRacer.StreamingRuntime
     public sealed partial class WorldGenMap
     {
         public const float RailH = 1.0f, RailT = 0.25f, PierSpacingM = 35f, PierMinClearM = 2f, PierSizeM = 1.2f, PierFootM = 0.5f;
-        public int PiersBuilt, PiersSkippedClear, PiersSkippedRoad;
+        public int RailsSkipped, PiersBuilt, PiersSkippedClear, PiersSkippedRoad;
 
         void BridgeSegment(Content c, Geo g, int k)
         {
             float h = (float)g.Half, y0 = (float)g.Y[k], y1 = (float)g.Y[k + 1];
             Vector3 left = new Vector3((float)g.Nx[k], 0, (float)g.Nz[k]).normalized;
             Buf b = c.Brg;
+            WG.GEdge be = Graph.Edges[g.Edge];
+            bool junctionEnd = (k == 0 && degree[be.A] >= 3) || (k == g.N - 2 && degree[be.B] >= 3);   // ramps join here: a barrier would stand in their lane
             for (int side = -1; side <= 1; side += 2)
             {
+                if (junctionEnd) break;
+                Vector3 mid = Pt(g, k, side * h, y0) + Pt(g, k + 1, side * h, y1);
+                if (RoadBelow(g.Edge, mid.x * 0.5, mid.z * 0.5, true, 0.3) || RoadBelow(g.Edge, g.X[k] + g.Nx[k] * side * h, g.Z[k] + g.Nz[k] * side * h, true, 0.3) || RoadBelow(g.Edge, g.X[k + 1] + g.Nx[k + 1] * side * h, g.Z[k + 1] + g.Nz[k + 1] * side * h, true, 0.3)) { RailsSkipped++; continue; }   // another road's lane (a ramp merging onto the deck) reaches this edge: no barrier there
                 float oIn = side * (h + 0.02f), oOut = side * (h + 0.02f + RailT);   // the barrier sits just OUTSIDE the deck width: the lane stays free (the sweep's wall probe counts everything inside the road width)
                 Vector3 inward = -left * side;
                 Vector3 o0 = Pt(g, k, oOut, y0), o1 = Pt(g, k + 1, oOut, y1), i0 = Pt(g, k, oIn, y0), i1 = Pt(g, k + 1, oIn, y1);
@@ -50,8 +56,14 @@ namespace NightRacer.StreamingRuntime
             }
         }
 
+        bool ContinuesAt(int e1, int e2)
+        {
+            WG.GEdge a = Graph.Edges[e1], b = Graph.Edges[e2];
+            return (degree[a.A] == 2 && (b.A == a.A || b.B == a.A)) || (degree[a.B] == 2 && (b.A == a.B || b.B == a.B));
+        }
+
         // a ground road (not a bridge) of another edge passes within its half width + shoulder + 1.5 m of the column: the column would stand in or next to that road
-        bool RoadBelow(int edge, double x, double z)
+        bool RoadBelow(int edge, double x, double z, bool withBridges = false, double extra = 1.5)
         {
             SectorId c0 = Grid.CellOf((float)x, (float)z);
             for (int dz = -1; dz <= 1; dz++)
@@ -62,10 +74,11 @@ namespace NightRacer.StreamingRuntime
                     foreach (long p in l)
                     {
                         Geo o = geo[(int)(p >> 20)]; int k = (int)(p & 0xFFFFF);
-                        if (o.Edge == edge || o.Bridge) continue;
+                        if (o.Edge == edge || (o.Bridge && !withBridges)) continue;
+                        if (withBridges && ContinuesAt(edge, o.Edge)) continue;   // the next span of the same road at a plain joint is not an obstacle
                         double ax = o.X[k], az = o.Z[k], bx = o.X[k + 1], bz = o.Z[k + 1], ex = bx - ax, ez = bz - az, l2 = ex * ex + ez * ez;
                         double t = l2 > 1e-9 ? Math.Max(0.0, Math.Min(1.0, ((x - ax) * ex + (z - az) * ez) / l2)) : 0.0;
-                        double qx = ax + ex * t - x, qz = az + ez * t - z, r = o.Half + ShoulderM + 1.5;
+                        double qx = ax + ex * t - x, qz = az + ez * t - z, r = withBridges ? o.Half + extra : o.Half + ShoulderM + extra;
                         if (qx * qx + qz * qz < r * r) return true;
                     }
                 }
