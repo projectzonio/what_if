@@ -37,7 +37,10 @@ namespace NightRacer.StreamingRuntime
 
         struct FlatSeg { public float Ax, Az, Bx, Bz, Ya, Yb, R; public bool Cap; }   // Cap: a bridge span, the terrain is only kept below the deck underside
 
-        void CollectFlat(SectorId id, List<FlatSeg> l)
+        // RG-119 rework 2: a tunnel segment; a grid vertex whose nearest point on the tunnel polyline is inside the tunnel (not the portal end point) is never benched (the bench would lift the tile over the descending tunnel road).
+        struct TunSeg { public float Ax, Az, Bx, Bz, R; public bool FirstOfEdge, LastOfEdge; }
+
+        void CollectFlat(SectorId id, List<FlatSeg> l, List<TunSeg> tun)
         {
             for (int dz = -1; dz <= 1; dz++)
                 for (int dx = -1; dx <= 1; dx++)
@@ -48,7 +51,11 @@ namespace NightRacer.StreamingRuntime
                         foreach (long p in sl)
                         {
                             Geo g = geo[(int)(p >> 20)]; int k = (int)(p & 0xFFFFF);
-                            if (Graph.Edges[g.Edge].Span == "tunnel") continue;
+                            if (Graph.Edges[g.Edge].Span == "tunnel")
+                            {
+                                tun.Add(new TunSeg { Ax = (float)g.X[k], Az = (float)g.Z[k], Bx = (float)g.X[k + 1], Bz = (float)g.Z[k + 1], R = (float)g.Half + ShoulderM + FlatMarginM, FirstOfEdge = k == 0, LastOfEdge = k + 2 >= g.X.Length });
+                                continue;
+                            }
                             bool bridge = g.Bridge;
                             l.Add(new FlatSeg { Ax = (float)g.X[k], Az = (float)g.Z[k], Bx = (float)g.X[k + 1], Bz = (float)g.Z[k + 1], Ya = (float)g.Y[k] - Lift - (bridge ? DeckThickM + 0.1f : 0f), Yb = (float)g.Y[k + 1] - Lift - (bridge ? DeckThickM + 0.1f : 0f), R = (float)g.Half + (bridge ? 0.6f : ShoulderM), Cap = bridge });
                         }
@@ -66,10 +73,35 @@ namespace NightRacer.StreamingRuntime
         }
 
         // heights h of a w x w grid with origin (ox, oz) and spacing TileStep; returns the number of vertices changed
-        static int Flatten(float[] h, int w, double ox, double oz, List<FlatSeg> segList)
+        static int Flatten(float[] h, int w, double ox, double oz, List<FlatSeg> segList, List<TunSeg> tun)
         {
             var bestD = new float[w * w]; var bestY = new float[w * w]; var capY = new float[w * w];
             for (int i = 0; i < bestD.Length; i++) { bestD[i] = float.MaxValue; capY[i] = float.MaxValue; }
+            // vertices on the tunnel side of a portal keep the carved height: nearest point on the WHOLE tunnel polyline (all segments), not a portal end point and deeper than one cell
+            var tunD2 = new float[w * w]; var tunR2 = new float[w * w]; var tunEnd = new bool[w * w];
+            for (int i = 0; i < tunD2.Length; i++) tunD2[i] = float.MaxValue;
+            foreach (TunSeg s in tun)
+            {
+                float reach = s.R;
+                int ix0 = Math.Max(0, (int)Math.Floor((Math.Min(s.Ax, s.Bx) - reach - ox) / TileStep)), ix1 = Math.Min(w - 1, (int)Math.Ceiling((Math.Max(s.Ax, s.Bx) + reach - ox) / TileStep));
+                int iz0 = Math.Max(0, (int)Math.Floor((Math.Min(s.Az, s.Bz) - reach - oz) / TileStep)), iz1 = Math.Min(w - 1, (int)Math.Ceiling((Math.Max(s.Az, s.Bz) + reach - oz) / TileStep));
+                float dx = s.Bx - s.Ax, dz = s.Bz - s.Az, l2 = dx * dx + dz * dz, len = (float)Math.Sqrt(l2);
+                for (int iz = iz0; iz <= iz1; iz++)
+                    for (int ix = ix0; ix <= ix1; ix++)
+                    {
+                        float px = (float)(ox + ix * TileStep), pz = (float)(oz + iz * TileStep);
+                        float raw = l2 > 1e-6f ? ((px - s.Ax) * dx + (pz - s.Az) * dz) / l2 : 0f;
+                        float t = Mathf.Clamp01(raw);
+                        float ex = px - (s.Ax + dx * t), ez = pz - (s.Az + dz * t), d2 = ex * ex + ez * ez;
+                        int i = iz * w + ix;
+                        if (d2 >= tunD2[i]) continue;
+                        tunD2[i] = d2; tunR2[i] = s.R * s.R;
+                        // portal end point, or the first cell inside the portal (a vetoed vertex right at the plane leaves a chord ramp across the road corner of the approach road)
+                        tunEnd[i] = (s.FirstOfEdge && raw * len < TileStep) || (s.LastOfEdge && (1f - raw) * len < TileStep);
+                    }
+            }
+            var inTunnel = new bool[w * w];
+            for (int i = 0; i < inTunnel.Length; i++) inTunnel[i] = tunD2[i] < tunR2[i] && !tunEnd[i];
             foreach (FlatSeg s in segList)
             {
                 float reach = s.R + FlatMarginM, r2 = reach * reach;
@@ -83,6 +115,7 @@ namespace NightRacer.StreamingRuntime
                         float t = l2 > 1e-6f ? Mathf.Clamp01(((px - s.Ax) * dx + (pz - s.Az) * dz) / l2) : 0f;
                         float ex = px - (s.Ax + dx * t), ez = pz - (s.Az + dz * t), d2 = ex * ex + ez * ez;
                         int i = iz * w + ix;
+                        if (inTunnel[i]) continue;
                         if (d2 < r2)
                         {
                             float y = s.Ya + (s.Yb - s.Ya) * t;
@@ -109,9 +142,10 @@ namespace NightRacer.StreamingRuntime
             WG.TerrainTile tile = Terrain.SampleTile(x0 - TileStep, z0 - TileStep, CellSize + 2 * TileStep, TileStep);
             float[] h = tile.Heights;
             var fs = new List<FlatSeg>();
-            CollectFlat(id, fs);
+            var tun = new List<TunSeg>();
+            CollectFlat(id, fs, tun);
             var gd = new GroundData();
-            gd.FlatVerts = fs.Count > 0 ? Flatten(h, rw, x0 - TileStep, z0 - TileStep, fs) : 0;
+            gd.FlatVerts = fs.Count > 0 ? Flatten(h, rw, x0 - TileStep, z0 - TileStep, fs, tun) : 0;
             bool[] holes = tile.Holes;
             int nv = w * w + 4 * w;
             gd.Pos = new Vector3[nv]; gd.Nor = new Vector3[nv]; gd.Uv = new Vector2[nv];
