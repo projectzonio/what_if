@@ -31,14 +31,15 @@ namespace NightRacer.StreamingRuntime
             public Vector2[] Uv;
             public int[] Idx;
             public GVert[] Verts; public ushort[] Idx16; public Bounds Box;   // ready for Mesh.SetVertexBufferData / SetIndexBufferData (no per-array conversion, no bounds recalculation on the main thread)
-            public int Tris, HoleVerts, FlatVerts;
+            public bool[] Omit;   // RG-120: per grid vertex, a tile triangle with this vertex is left out (portal pit)
+            public int Tris, HoleVerts, FlatVerts, PitTris, PitWalls;   // RG-120: pit floor triangles / wall column quads at the portals
             public double Ms;
         }
 
         struct FlatSeg { public float Ax, Az, Bx, Bz, Ya, Yb, R; public bool Cap; }   // Cap: a bridge span, the terrain is only kept below the deck underside
 
         // RG-119 rework 2: a tunnel segment; a grid vertex whose nearest point on the tunnel polyline is inside the tunnel (not the portal end point) is never benched (the bench would lift the tile over the descending tunnel road).
-        struct TunSeg { public float Ax, Az, Bx, Bz, R; public bool FirstOfEdge, LastOfEdge; }
+        struct TunSeg { public float Ax, Az, Bx, Bz, R, Ya, Yb, Half; public bool FirstOfEdge, LastOfEdge, Portal; }   // RG-120: Ya / Yb = ribbon centre y (Lift included), Half = road half width
 
         void CollectFlat(SectorId id, List<FlatSeg> l, List<TunSeg> tun)
         {
@@ -53,7 +54,7 @@ namespace NightRacer.StreamingRuntime
                             Geo g = geo[(int)(p >> 20)]; int k = (int)(p & 0xFFFFF);
                             if (Graph.Edges[g.Edge].Span == "tunnel")
                             {
-                                tun.Add(new TunSeg { Ax = (float)g.X[k], Az = (float)g.Z[k], Bx = (float)g.X[k + 1], Bz = (float)g.Z[k + 1], R = (float)g.Half + ShoulderM + FlatMarginM, FirstOfEdge = k == 0, LastOfEdge = k + 2 >= g.X.Length });
+                                tun.Add(new TunSeg { Ax = (float)g.X[k], Az = (float)g.Z[k], Bx = (float)g.X[k + 1], Bz = (float)g.Z[k + 1], R = (float)g.Half + ShoulderM + FlatMarginM, Ya = (float)g.Y[k], Yb = (float)g.Y[k + 1], Half = (float)g.Half, FirstOfEdge = k == 0, LastOfEdge = k + 2 >= g.X.Length, Portal = (k == 0 && g.PortalA) || (k + 2 >= g.X.Length && g.PortalB) });
                                 continue;
                             }
                             bool bridge = g.Bridge;
@@ -147,8 +148,14 @@ namespace NightRacer.StreamingRuntime
             var gd = new GroundData();
             gd.FlatVerts = fs.Count > 0 ? Flatten(h, rw, x0 - TileStep, z0 - TileStep, fs, tun) : 0;
             bool[] holes = tile.Holes;
+            if (!LegacyGeometry && PortalNear(tun, x0, z0)) holes = DilateHoles(holes, rw, x0 - TileStep, z0 - TileStep);   // RG-120: one vertex wider, so no kept triangle covers a sliver of the mouth footprint
+            gd.Omit = new bool[w * w];
+            for (int j = 0; j < w; j++) for (int i = 0; i < w; i++) gd.Omit[j * w + i] = holes[(j + 1) * rw + i + 1];
+            int omitted = 0;
+            if (tun.Count > 0) for (int j = 0; j < n; j++) for (int i = 0; i < n; i++) { if (TriOmitted(holes, rw, i, j, 0)) omitted++; if (TriOmitted(holes, rw, i, j, 1)) omitted++; }
             int nv = w * w + 4 * w;
-            gd.Pos = new Vector3[nv]; gd.Nor = new Vector3[nv]; gd.Uv = new Vector2[nv];
+            int nvCap = nv + omitted * 33;   // RG-120: room for the portal pit (floor corners + wall strips)
+            gd.Pos = new Vector3[nvCap]; gd.Nor = new Vector3[nvCap]; gd.Uv = new Vector2[nvCap];
             for (int j = 0; j < w; j++)
                 for (int i = 0; i < w; i++)
                 {
@@ -190,6 +197,7 @@ namespace NightRacer.StreamingRuntime
                     AddOutward(gd, idx, t0i, b1, b0, outward);
                 }
             }
+            if (omitted > 0 && !LegacyGeometry) { PortalPit(gd, idx, holes, h, rw, n, x0, z0, tun, ref next); nv = next; }
             gd.Idx = idx.ToArray(); gd.Tris = gd.Idx.Length / 3;
             gd.Idx16 = new ushort[gd.Idx.Length];
             for (int i = 0; i < gd.Idx.Length; i++) gd.Idx16[i] = (ushort)gd.Idx[i];

@@ -27,7 +27,8 @@ namespace NightRacer.StreamingRuntime
         {
             public int Edge, N;
             public double Half;
-            public bool Bridge, CapStart, CapEnd;   // RG-117: a bridge span end (no other bridge edge at that node) gets an end face on the box
+            public bool Bridge, CapStart, CapEnd, Tunnel, PortalA, PortalB;   // RG-120: Tunnel + Portal flags (tube / frame)
+            //   // RG-117: a bridge span end (no other bridge edge at that node) gets an end face on the box
             public double[] X, Z, Y, Nx, Nz, S;   // stations after trimming; N = left normal, S = metres along the whole edge (UV v)
         }
 
@@ -40,6 +41,7 @@ namespace NightRacer.StreamingRuntime
             public Vector2[] GroundUv = new Vector2[4];
             public int[] GroundIdx = new int[6];
             public ulong RoadHash = 14695981039346656037UL;
+            public Buf Tun = new Buf(), Lamp = new Buf(), Brg = new Buf();   // RG-120: tunnel tube + collar, emissive roof strip, bridge piers + railing
         }
 
         public readonly WG.WorldSpec Spec;
@@ -71,6 +73,7 @@ namespace NightRacer.StreamingRuntime
                 geo[e.Id] = MakeGeo(e, trim[e.A], trim[e.B]);
                 if (geo[e.Id] == null) SkippedEdges++;
             }
+            foreach (WG.GEdge e in graph.Edges) if (geo[e.Id] != null) TunnelFlags(e, geo[e.Id]);
             if (!LegacyGeometry) MitreDegree2();
             foreach (Geo g in geo)
             {
@@ -91,6 +94,7 @@ namespace NightRacer.StreamingRuntime
                 if (!patches.TryGetValue(id, out l)) patches[id] = l = new List<int>();
                 l.Add(n.Id);
             }
+            if (!LegacyGeometry) BuildTunnelLamps();
             Map = new SectorMap(Grid);
             Index();
         }
@@ -294,8 +298,10 @@ namespace NightRacer.StreamingRuntime
             Vector3 eL0 = Pt(g, k, h, y0), eR0 = Pt(g, k, -h, y0), eL1 = Pt(g, k + 1, h, y1), eR1 = Pt(g, k + 1, -h, y1);
             Quad(c, eL0, eR0, eR1, eL1, Vector3.up, new Vector2(u0, v0), new Vector2(u1, v0), new Vector2(u1, v1), new Vector2(u0, v1));
             Vector3 left = new Vector3((float)g.Nx[k], 0, (float)g.Nz[k]).normalized;   // mitre normals are longer than 1
+            if (!LegacyGeometry && g.Tunnel) TunnelSegment(c, g, k);
             if (g.Bridge)
             {
+                if (!LegacyGeometry) BridgeSegment(c, g, k);
                 // closed underside box of the deck: both sides and the bottom (no piers, W5)
                 Vector3 d = Vector3.down * DeckThickM;
                 Vector3 bL0 = eL0 + d, bR0 = eR0 + d, bL1 = eL1 + d, bR1 = eR1 + d;
@@ -552,7 +558,7 @@ namespace NightRacer.StreamingRuntime
         // One selection per feature, shared by --worldgen-spawn and --stream-run shots, by rule from the graph (never by coordinates):
         //   t-junction / x-junction / interchange: the node of that kind nearest to the city centre; bridge: the first bridge edge; city: the local edge nearest the origin with >= 4 points;
         //   village: the farthest non-boundary ground node by road distance from the city (the end of the old village route).
-        public static readonly string[] FeatureNames = { "bridge", "interchange", "t-junction", "x-junction", "city", "village", "viaduct" };
+        public static readonly string[] FeatureNames = { "bridge", "interchange", "t-junction", "x-junction", "city", "village", "viaduct", "tunnel" };
 
         public sealed class Feature
         {
@@ -587,6 +593,12 @@ namespace NightRacer.StreamingRuntime
                 {
                     double best = 0;
                     foreach (WG.GEdge e in Graph.Edges) if (e.Span == "bridge" && e.Layer == 0 && e.Pts.Length >= 3 && e.LengthM > best) { best = e.LengthM; f.Edge = e.Id; f.Mid = e.Pts.Length / 2; }
+                    break;
+                }
+                case "tunnel":   // RG-120: the longest tunnel edge; the ride starts 250-400 m before its first portal on the ground side
+                {
+                    double best = 0;
+                    foreach (WG.GEdge e in Graph.Edges) if (e.Span == "tunnel" && e.Pts.Length >= 3 && e.LengthM > best) { best = e.LengthM; f.Edge = e.Id; f.Mid = e.Pts.Length / 2; }
                     break;
                 }
                 case "city":
@@ -718,7 +730,28 @@ namespace NightRacer.StreamingRuntime
                 float y = (float)via.H[m];
                 double bx = p.X - t.Z * 160, bz = p.Z + t.X * 160;
                 r.Add(new KeyValuePair<string, Vector3[]>("viaduct-side", new[] { new Vector3((float)bx, Mathf.Max(GroundY(bx, bz) + 3f, y - 15f), (float)bz), new Vector3((float)p.X, y, (float)p.Z) }));
+                // RG-120: a pier close-up: 14 m beside the deck, eye height over the ground, looking at the deck underside
+                double px2 = p.X - t.Z * 14, pz2 = p.Z + t.X * 14;
+                r.Add(new KeyValuePair<string, Vector3[]>("viaduct-pier", new[] { new Vector3((float)px2, GroundY(px2, pz2) + 1.7f, (float)pz2), new Vector3((float)(p.X - t.Z * 5), y - 1.5f, (float)(p.Z + t.X * 5)) }));
                 notes.Add("shot viaduct: edge " + via.Id + ", " + via.LengthM.ToString("F0", CultureInfo.InvariantCulture) + " m, deck y " + y.ToString("F1", CultureInfo.InvariantCulture) + " at (" + p.X.ToString("F0", CultureInfo.InvariantCulture) + ", " + p.Z.ToString("F0", CultureInfo.InvariantCulture) + ")");
+            }
+            Feature ft = FindFeature("tunnel");
+            if (ft != null)
+            {
+                // RG-120: the portal from the ground side (35 m before it, 5 m above the road), and the inside 40 m behind the portal looking along the tube
+                WG.GEdge tun = Graph.Edges[ft.Edge];
+                int m = Math.Min(3, tun.Pts.Length - 1);
+                WG.V2 p = tun.Pts[0], t = (tun.Pts[m] - tun.Pts[0]).Unit;
+                float y = (float)tun.H[0];
+                r.Add(new KeyValuePair<string, Vector3[]>("tunnel", new[] { new Vector3((float)(p.X - t.X * 35), y + 5f, (float)(p.Z - t.Z * 35)), new Vector3((float)(p.X + t.X * 6), y + 3f, (float)(p.Z + t.Z * 6)) }));
+                WG.V2 pi = p + t * 40.0; int mi = 0; double acc = 0;
+                for (int i = 1; i < tun.Pts.Length; i++) { acc += WG.V2.Dist(tun.Pts[i], tun.Pts[i - 1]); if (acc >= 40.0) { mi = i; break; } }
+                float yi = mi > 0 ? (float)tun.H[mi] : y;
+                r.Add(new KeyValuePair<string, Vector3[]>("tunnel-inside", new[] { new Vector3((float)pi.X, yi + 1.5f, (float)pi.Z), new Vector3((float)(pi.X + t.X * 80), yi + 2.5f, (float)(pi.Z + t.Z * 80)) }));
+                WG.V2 sd = new WG.V2(-t.Z, t.X);
+                r.Add(new KeyValuePair<string, Vector3[]>("tunnel-top", new[] { new Vector3((float)(p.X - t.X * 14 + sd.X * 4), y + 28f, (float)(p.Z - t.Z * 14 + sd.Z * 4)), new Vector3((float)(p.X + t.X * 6), y, (float)(p.Z + t.Z * 6)) }));
+                r.Add(new KeyValuePair<string, Vector3[]>("tunnel-side", new[] { new Vector3((float)(p.X + t.X * 6 + sd.X * 40), y + 9f, (float)(p.Z + t.Z * 6 + sd.Z * 40)), new Vector3((float)(p.X + t.X * 6), y + 2f, (float)(p.Z + t.Z * 6)) }));
+                notes.Add("shot tunnel: edge " + tun.Id + " " + tun.Class + ", " + tun.LengthM.ToString("F0", CultureInfo.InvariantCulture) + " m, portal y " + y.ToString("F1", CultureInfo.InvariantCulture) + " at (" + p.X.ToString("F0", CultureInfo.InvariantCulture) + ", " + p.Z.ToString("F0", CultureInfo.InvariantCulture) + ")");
             }
             if (TerrainOn && Spec.Terrain.HasMountain)
             {
@@ -777,7 +810,8 @@ namespace NightRacer.StreamingRuntime
         public int DrawCallsInViewMax, TrianglesInViewMax;
 
         readonly Transform parent;
-        readonly Material groundMat, roadMat;
+        readonly Material groundMat, roadMat, tunnelMat, lampMat, bridgeMat;
+        Light[] lampLights; const int LampLights = 4; const float LampRangeM = 150f;
         readonly Dictionary<SectorId, Loaded> loaded = new Dictionary<SectorId, Loaded>();
         readonly Dictionary<Collider, SectorId> colliderSector = new Dictionary<Collider, SectorId>();
         readonly HashSet<Collider> roadColliders = new HashSet<Collider>();
@@ -857,6 +891,7 @@ namespace NightRacer.StreamingRuntime
             public MeshCollider groundCol, roadCol;
             public Bounds bounds;
             public int roadTris, groundTris;
+            public List<Mesh> structMeshes = new List<Mesh>(); public List<MeshCollider> structCols = new List<MeshCollider>(); public List<Mesh> structColMesh = new List<Mesh>();   // RG-120: tunnel / bridge structures
         }
 
         public WorldGenSectorSource(WorldGenMap world, Transform parent)
@@ -864,6 +899,9 @@ namespace NightRacer.StreamingRuntime
             World = world; this.parent = parent; Counters = new SourceCounters();
             groundMat = Make(new Color(0.30f, 0.40f, 0.22f));
             roadMat = Make(new Color(0.18f, 0.18f, 0.19f));
+            tunnelMat = Make(new Color(0.42f, 0.42f, 0.43f));
+            bridgeMat = Make(new Color(0.55f, 0.55f, 0.53f));
+            lampMat = Make(new Color(0.9f, 0.85f, 0.7f)); lampMat.EnableKeyword("_EMISSION"); lampMat.SetColor("_EmissionColor", new Color(2.2f, 1.9f, 1.4f)); lampMat.globalIlluminationFlags = MaterialGlobalIlluminationFlags.None;
             if (world.TerrainOn && FarRadiusM > 0f) Far = new FarRing(world, parent, groundMat, FarRadiusM, id => loaded.ContainsKey(id));
         }
 
@@ -904,6 +942,28 @@ namespace NightRacer.StreamingRuntime
                 double ms = (System.Diagnostics.Stopwatch.GetTimestamp() - t0) * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
                 if (st < s.StageSumMs.Length) { s.StageSumMs[st] += ms; s.StageCount[st]++; if (ms > s.StageMaxMs[st]) s.StageMaxMs[st] = ms; }
                 return done;
+            }
+
+            // RG-120: tunnel tube / bridge piers + railing as their own mesh (+ collider assigned in the last stage, like the road)
+            void MakeStruct(WorldGenMap.Buf b, string name, Material mat, bool collide)
+            {
+                if (b.Idx.Count == 0) return;
+                var m = new Mesh { name = name + " " + id, indexFormat = b.Pos.Count > 65000 ? IndexFormat.UInt32 : IndexFormat.UInt16 };
+                m.SetVertices(b.Pos); m.SetNormals(b.Nor); m.SetUVs(0, b.Uv); m.SetIndices(b.Idx, MeshTopology.Triangles, 0);
+                m.RecalculateBounds();
+                l.bounds.Encapsulate(m.bounds);
+                var go = new GameObject(name); go.transform.SetParent(l.root.transform, false);
+                go.AddComponent<MeshFilter>().sharedMesh = m;
+                var mr = go.AddComponent<MeshRenderer>(); mr.sharedMaterial = mat; mr.shadowCastingMode = ShadowCastingMode.Off; mr.receiveShadows = true;
+                l.structMeshes.Add(m);
+                if (collide)
+                {
+                    var mc = go.AddComponent<MeshCollider>();
+                    var tag = go.AddComponent<SurfaceTag>(); tag.kind = SurfaceKind.Concrete; tag.frictionScale = 0.8f; tag.rollingResistance = 0.02f;
+                    l.structCols.Add(mc); l.structColMesh.Add(m);
+                    s.Counters.collisionTrianglesBuilt += b.Idx.Count / 3;
+                }
+                s.Counters.meshesBuilt++; s.Counters.trianglesBuilt += b.Idx.Count / 3; l.roadTris += b.Idx.Count / 3;
             }
 
             bool StepCore()
@@ -986,6 +1046,9 @@ namespace NightRacer.StreamingRuntime
                         l.roadTris = c.RoadIdx.Count / 3;
                         s.Counters.meshesBuilt++; s.Counters.trianglesBuilt += l.roadTris;
                         s.Counters.meshRuntimeBytesBuilt += Profiler.GetRuntimeMemorySizeLong(l.road);
+                        MakeStruct(c.Tun, "Tunnel", s.tunnelMat, true);
+                        MakeStruct(c.Lamp, "TunnelLamps", s.lampMat, false);
+                        MakeStruct(c.Brg, "Viaduct", s.bridgeMat, true);
                         return false;
                     }
                     case 3:   // ground collider
@@ -995,6 +1058,7 @@ namespace NightRacer.StreamingRuntime
                         s.colliderSector[l.groundCol] = id;
                         return false;
                     default:  // road collider, publish
+                        for (int i = 0; i < l.structCols.Count; i++) { l.structCols[i].sharedMesh = l.structColMesh[i]; s.Counters.collidersBuilt++; s.colliderSector[l.structCols[i]] = id; }
                         if (l.roadCol != null)
                         {
                             l.roadCol.sharedMesh = l.road;
@@ -1017,10 +1081,44 @@ namespace NightRacer.StreamingRuntime
             loaded.Remove(id);
             if (l.groundCol != null) colliderSector.Remove(l.groundCol);
             if (l.roadCol != null) { colliderSector.Remove(l.roadCol); roadColliders.Remove(l.roadCol); }
+            foreach (MeshCollider mc in l.structCols) colliderSector.Remove(mc);
             Kill(l.root);
             if (l.ground != null) Kill(l.ground);
             if (l.road != null) Kill(l.road);
+            foreach (Mesh sm in l.structMeshes) Kill(sm);
             Counters.sectorsDestroyed++;
+        }
+
+        // RG-120: at most LampLights real point lights, moved every frame to the nearest tunnel lamp positions within LampRangeM of the camera
+        public void UpdateLamps(Vector3 cam)
+        {
+            List<Vector3> lamps = World.TunnelLamps;
+            if (lamps.Count == 0) return;
+            if (lampLights == null)
+            {
+                lampLights = new Light[LampLights];
+                for (int i = 0; i < LampLights; i++)
+                {
+                    var go = new GameObject("TunnelLight " + i); go.transform.SetParent(parent, false);
+                    var li = go.AddComponent<Light>(); li.type = LightType.Point; li.range = 70f; li.intensity = 4f; li.color = new Color(1f, 0.86f, 0.62f); li.shadows = LightShadows.None;
+                    li.enabled = false; lampLights[i] = li;
+                }
+            }
+            var best = new float[LampLights]; var pick = new int[LampLights];
+            for (int i = 0; i < LampLights; i++) { best[i] = LampRangeM * LampRangeM; pick[i] = -1; }
+            for (int j = 0; j < lamps.Count; j++)
+            {
+                float d = (lamps[j] - cam).sqrMagnitude;
+                if (d >= best[LampLights - 1]) continue;
+                int p = LampLights - 1;
+                while (p > 0 && d < best[p - 1]) { best[p] = best[p - 1]; pick[p] = pick[p - 1]; p--; }
+                best[p] = d; pick[p] = j;
+            }
+            for (int i = 0; i < LampLights; i++)
+            {
+                lampLights[i].enabled = pick[i] >= 0;
+                if (pick[i] >= 0) lampLights[i].transform.position = lamps[pick[i]];
+            }
         }
 
         public void SetLod(SectorId id, int lod) { }
@@ -1043,6 +1141,7 @@ namespace NightRacer.StreamingRuntime
         {
             if (cam == null) return;
             if (Far != null) Far.Update(cam.transform.position, 8);
+            UpdateLamps(cam.transform.position);
             Prefetch(cam.transform.position);
             GeometryUtility.CalculateFrustumPlanes(cam, planes);
             int calls = 0, tris = 0;
