@@ -71,6 +71,7 @@ namespace NightRacer.StreamingRuntime
                 geo[e.Id] = MakeGeo(e, trim[e.A], trim[e.B]);
                 if (geo[e.Id] == null) SkippedEdges++;
             }
+            if (!LegacyGeometry) MitreDegree2();
             foreach (Geo g in geo)
             {
                 if (g == null) continue;
@@ -130,6 +131,88 @@ namespace NightRacer.StreamingRuntime
                 g.Nx[k] = -tz / l; g.Nz[k] = tx / l;
             }
             return g;
+        }
+
+        // RG-119 rework 1: two ribbons meeting at a degree-2 node got end normals from their own end segment only, so an angled join left an open wedge (outer side) and an overlap (inner side).
+        // Both ends now share the mitre normal n * 1/cos(theta/2) (n = left normal of t_in + t_out); Pt() multiplies the normal by the offset, so road edge and shoulder follow.
+        public int MitreApplied, MitreHairpins, MitreWidthMismatch;
+        public readonly Dictionary<SectorId, List<int>> Deg2Nodes = new Dictionary<SectorId, List<int>>();
+        readonly Dictionary<int, int[]> deg2Ends = new Dictionary<int, int[]>();   // node -> { edge1, end1 (0 = start, 1 = end), edge2, end2, hairpin }
+
+        void MitreDegree2()
+        {
+            foreach (WG.GNode node in Graph.Nodes)
+            {
+                if (degree[node.Id] != 2) continue;
+                List<int> inc = incident[node.Id];
+                if (inc.Count != 2 || inc[0] == inc[1]) continue;
+                Geo g1 = geo[inc[0]], g2 = geo[inc[1]];
+                if (g1 == null || g2 == null) continue;
+                int e1 = Graph.Edges[inc[0]].A == node.Id ? 0 : 1, e2 = Graph.Edges[inc[1]].A == node.Id ? 0 : 1;
+                int k1 = e1 == 0 ? 0 : g1.N - 1, k2 = e2 == 0 ? 0 : g2.N - 1;
+                // unit directions pointing away from the node along each ribbon
+                double d1x, d1z, d2x, d2z;
+                AwayDir(g1, e1, out d1x, out d1z); AwayDir(g2, e2, out d2x, out d2z);
+                // travel tangent into the node = -d1, out of it = d2; mitre direction ~ d2 - d1
+                double mx = d2x - d1x, mz = d2z - d1z, ml = Math.Sqrt(mx * mx + mz * mz);
+                var rec = new[] { inc[0], e1, inc[1], e2, 0 };
+                if (Math.Abs(g1.Half - g2.Half) > 1e-6) MitreWidthMismatch++;
+                if (ml < 1e-9) { rec[4] = 1; MitreHairpins++; AddDeg2(node, rec); continue; }
+                mx /= ml; mz /= ml;
+                double nx = -mz, nz = mx;
+                double c1 = nx * g1.Nx[k1] + nz * g1.Nz[k1], c2 = nx * g2.Nx[k2] + nz * g2.Nz[k2];
+                // cos(theta/2) = |n . n_i|; theta > 120 deg means cos < 0.5: leave the ends unchanged
+                if (Math.Abs(c1) < 0.5 || Math.Abs(c2) < 0.5) { rec[4] = 1; MitreHairpins++; AddDeg2(node, rec); continue; }
+                g1.Nx[k1] = Math.Sign(c1) * nx / Math.Abs(c1); g1.Nz[k1] = Math.Sign(c1) * nz / Math.Abs(c1);
+                g2.Nx[k2] = Math.Sign(c2) * nx / Math.Abs(c2); g2.Nz[k2] = Math.Sign(c2) * nz / Math.Abs(c2);
+                MitreApplied++;
+                AddDeg2(node, rec);
+            }
+        }
+
+        void AddDeg2(WG.GNode node, int[] rec)
+        {
+            deg2Ends[node.Id] = rec;
+            SectorId id = Grid.CellOf((float)node.P.X, (float)node.P.Z);
+            List<int> l;
+            if (!Deg2Nodes.TryGetValue(id, out l)) Deg2Nodes[id] = l = new List<int>();
+            l.Add(node.Id);
+        }
+
+        static void AwayDir(Geo g, int end, out double dx, out double dz)
+        {
+            int a = end == 0 ? 0 : g.N - 1, b = end == 0 ? 1 : g.N - 2;
+            dx = g.X[b] - g.X[a]; dz = g.Z[b] - g.Z[a];
+            double l = Math.Sqrt(dx * dx + dz * dz);
+            if (l < 1e-9) { dx = 1; dz = 0; return; }
+            dx /= l; dz /= l;
+        }
+
+        // RG-119 rework 1 seam check: max distance between matching end corners (road edge and shoulder edge, both sides) of the two ribbons at each degree-2 node whose position is in this sector.
+        public sealed class SeamResult { public int Nodes, Hairpins; public float Max; public string Worst = ""; }
+
+        public SeamResult SeamCheck(SectorId id)
+        {
+            var r = new SeamResult();
+            List<int> l;
+            if (!Deg2Nodes.TryGetValue(id, out l)) return r;
+            foreach (int node in l)
+            {
+                int[] rec = deg2Ends[node];
+                if (rec[4] == 1) { r.Hairpins++; continue; }
+                Geo g1 = geo[rec[0]], g2 = geo[rec[2]];
+                int k1 = rec[1] == 0 ? 0 : g1.N - 1, k2 = rec[3] == 0 ? 0 : g2.N - 1;
+                double sg = g1.Nx[k1] * g2.Nx[k2] + g1.Nz[k1] * g2.Nz[k2] >= 0 ? 1.0 : -1.0;   // same physical side
+                r.Nodes++;
+                foreach (double o0 in new[] { g1.Half, g1.Half + ShoulderM })
+                    foreach (double side in new[] { 1.0, -1.0 })
+                    {
+                        Vector3 a = Pt(g1, k1, side * o0, (float)g1.Y[k1]), b = Pt(g2, k2, side * sg * o0, (float)g2.Y[k2]);
+                        float d = Vector2.Distance(new Vector2(a.x, a.z), new Vector2(b.x, b.z));
+                        if (d > r.Max) { r.Max = d; r.Worst = "node " + node + " edges " + rec[0] + "/" + rec[2] + " offset " + (side * o0).ToString("F1"); }
+                    }
+            }
+            return r;
         }
 
         bool OtherBridgeAt(WG.GEdge e, int node)
@@ -210,7 +293,7 @@ namespace NightRacer.StreamingRuntime
             float u0 = 0f, u1 = 1f, v0 = (float)g.S[k], v1 = (float)g.S[k + 1];
             Vector3 eL0 = Pt(g, k, h, y0), eR0 = Pt(g, k, -h, y0), eL1 = Pt(g, k + 1, h, y1), eR1 = Pt(g, k + 1, -h, y1);
             Quad(c, eL0, eR0, eR1, eL1, Vector3.up, new Vector2(u0, v0), new Vector2(u1, v0), new Vector2(u1, v1), new Vector2(u0, v1));
-            Vector3 left = new Vector3((float)g.Nx[k], 0, (float)g.Nz[k]);
+            Vector3 left = new Vector3((float)g.Nx[k], 0, (float)g.Nz[k]).normalized;   // mitre normals are longer than 1
             if (g.Bridge)
             {
                 // closed underside box of the deck: both sides and the bottom (no piers, W5)
@@ -704,6 +787,7 @@ namespace NightRacer.StreamingRuntime
         public static float FarRadiusM = 4000f;
         public static bool CheckGroundOn;
         public readonly double[] StageSumMs = new double[8], StageMaxMs = new double[8]; public readonly int[] StageCount = new int[8];   // RG-119: main-thread cost per job stage (0 roads, 1 ground mesh, 2 road mesh, 3 ground collider, 4 road collider)
+        public int SeamNodes, SeamHairpins; public float SeamMax; public string SeamWorst = "";
         public int CheckSamples, CheckOverGround, CheckOverBridge; public float CheckMaxOver; public string CheckWorst = "";
         public FarRing Far;
         public readonly List<double> GroundTileMs = new List<double>();
@@ -850,6 +934,12 @@ namespace NightRacer.StreamingRuntime
                                 s.CheckSamples += cr.Samples; s.CheckOverGround += cr.OverGround; s.CheckOverBridge += cr.OverBridge;
                                 if (cr.MaxOver > s.CheckMaxOver) { s.CheckMaxOver = cr.MaxOver; s.CheckWorst = cr.Worst; }
                             }
+                        }
+                        if (CheckGroundOn)   // RG-119 rework 1: seam check also on the flat spec (no ground task there)
+                        {
+                            WorldGenMap.SeamResult sr = s.World.SeamCheck(id);
+                            s.SeamNodes += sr.Nodes; s.SeamHairpins += sr.Hairpins;
+                            if (sr.Max > s.SeamMax) { s.SeamMax = sr.Max; s.SeamWorst = sr.Worst; }
                         }
                         if (gd != null)
                         {
