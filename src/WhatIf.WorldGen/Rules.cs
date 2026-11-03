@@ -119,6 +119,20 @@ namespace NightRacer.WorldGen
             return d.Present && (!d.Provisional || AllowProvisional.Contains(cls + "." + key));
         }
 
+        /// <summary>Minimum vertical curve radius (RG-123 design value, orchestrator decision; not fitted data): crest / sag, metres.</summary>
+        public static double VRadiusMin(string c, bool crest)
+        {
+            switch (c)
+            {
+                case RoadClass.Motorway: return crest ? 6000 : 3000;
+                case RoadClass.Link: return crest ? 1000 : 600;
+                case RoadClass.Primary: return crest ? 2500 : 1500;
+                case RoadClass.Secondary: return crest ? 1200 : 800;
+                case RoadClass.Local: return crest ? 400 : 300;
+                default: return crest ? 200 : 150;
+            }
+        }
+
         /// <summary>Junction spacing floor for the class: fitted p05 when usable, else the design constant.</summary>
         public double SpacingFloor(string c)
         {
@@ -213,6 +227,7 @@ namespace NightRacer.WorldGen
         public V2 MotorwayEntry = new V2(-5000, -2200), MotorwayExit = new V2(5000, 1600);
         public List<string> AllowProvisional = new List<string>();
         public TerrainSpec Terrain = new TerrainSpec();
+        public double VCurveScale = 1.0;   // spec terrain.vcurve_scale (RG-123)
         public string Raw = "";
 
         public double Half { get { return SizeKm * 500.0; } }
@@ -233,6 +248,7 @@ namespace NightRacer.WorldGen
             if (Json.Path(root, "allow_provisional") is List<object> l)
                 foreach (var x in l) if (x is string str) s.AllowProvisional.Add(str);
             s.Terrain = TerrainSpec.FromJson(root);
+            s.VCurveScale = Json.Num(root, 1.0, "terrain", "vcurve_scale");
             return s;
         }
 

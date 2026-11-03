@@ -46,7 +46,13 @@ namespace NightRacer.WorldGen
                     .Add("lanes", e.Lanes).Add("width_m", e.WidthM).Add("surface", null).Add("oneway", e.Oneway).Add("maxspeed", e.MaxSpeedKmh)
                     .Add("roundabout", false).Add("layer", e.Layer).Add("span", e.Span).Add("length_m", R3(e.LengthM)).Add("step_m", R3(e.StepM))
                     .Add("centreline", cl).Add("bank_deg", null));
-                profs.Add(new JObj().Add("edge", e.Id).Add("curvature", curv).Add("curv_valid", new List<int> { 0, e.Pts.Length - 1 }).Add("grade_pct", grade).Add("step_m", R3(e.StepM)));
+                var pr = new JObj().Add("edge", e.Id).Add("curvature", curv).Add("curv_valid", new List<int> { 0, e.Pts.Length - 1 }).Add("grade_pct", grade).Add("step_m", R3(e.StepM));
+                if (spec.Terrain.Enabled)   // RG-123, additive: smallest vertical radius over the interior stations (null = no curved station); flat datasets stay byte-identical
+                {
+                    double vc, vs; Validators.VRadii(e, out vc, out vs);
+                    pr.Add("vradius_crest_min_m", vc == double.MaxValue ? null : (object)R3(vc)).Add("vradius_sag_min_m", vs == double.MaxValue ? null : (object)R3(vs));
+                }
+                profs.Add(pr);
             }
 
             var juncs = new List<JObj>();

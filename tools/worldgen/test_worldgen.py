@@ -246,6 +246,15 @@ class TestValidator(unittest.TestCase):
     def test_profile_length(self):
         self._fails(lambda d: d["profiles"]["items"][0]["grade_pct"].pop(), "length/finite")
 
+    def test_vertical_radius_fields_optional_and_checked(self):
+        d = copy.deepcopy(full_dataset())
+        d["profiles"]["items"][0]["vradius_crest_min_m"] = 6123.5
+        d["profiles"]["items"][0]["vradius_sag_min_m"] = None
+        errs, _ = validate_dataset.validate(d)
+        self.assertEqual(errs, [])
+        self._fails(lambda d: d["profiles"]["items"][0].__setitem__("vradius_sag_min_m", -5.0), "vradius_sag_min_m")
+        self._fails(lambda d: d["profiles"]["items"][0].__setitem__("vradius_crest_min_m", float("nan")), "vradius_crest_min_m")
+
     def test_bad_class_and_schema(self):
         self._fails(lambda d: d["edges"]["items"][0].__setitem__("class", "autobahn"), "class")
         self._fails(lambda d: d["nodes"].__setitem__("schema", "nope"), "schema")

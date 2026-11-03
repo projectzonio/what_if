@@ -292,6 +292,9 @@ def validate(data):
                 err("profile edge %s: %s length/finite check failed (expected %d)" % (i, k, n))
         if isinstance(p.get("grade_pct"), list) and any(finite(x) and abs(x) > 100 for x in p["grade_pct"]):
             err("profile edge %s: grade over 100 percent" % i)
+        for k in ("vradius_crest_min_m", "vradius_sag_min_m"):   # RG-123, optional: smallest vertical radius over the edge (null = no curved station)
+            if k in p and p[k] is not None and not (finite(p[k]) and p[k] > 0):
+                err("profile edge %s: %s must be null or a positive number" % (i, k))
         cv = p.get("curv_valid")
         if cv is not None and not (isinstance(cv, list) and len(cv) == 2 and 0 <= cv[0] <= cv[1] < n):
             err("profile edge %s: curv_valid %r" % (i, cv))

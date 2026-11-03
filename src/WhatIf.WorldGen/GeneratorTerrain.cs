@@ -13,6 +13,10 @@ namespace NightRacer.WorldGen
         const double GradeUse = 0.9, JunctionGrade = 0.03, JunctionZoneM = 15.0, DeckThicknessAndClearance = 5.3, CrossingZoneM = 15.0;
         const int RefitPasses = 8;
         const double BasinCut = 4.0, BasinFill = 3.0;
+        // vertical curves (RG-123): relaxation of the curvature projection, tolerance of the stop test and of the infeasible count
+        const int VcOuter = 30000, VcSweeps = 20000;
+        const long VcWorkBudget = 600000000L;   // station updates per vertical-curve call: bounds the worst case when the bounds contradict the limit (seed 8 ran > 10 min without it)
+        const double VcRelax = 1.95, VcStopTol = 1.01, VcCountTol = 1.02, VcMargin = 1.03, VcRelaxZoneM = 600.0, BasinFillRelaxed = 5.9, BasinCutRelaxed = 11.5;
 
         TerrainModel _terrain;
 
@@ -130,6 +134,111 @@ namespace NightRacer.WorldGen
             return bad;
         }
 
+        /// <summary>Vertical-curve pass (RG-123, W5c). The bounded solve leaves sharp grade breaks; the curvature of every station is limited to 1 / R_min (crest or sag
+        /// by sign, spec vcurve_scale). Alternating projections: (a) per violating station the Euclidean projection onto its curvature half-space over the free
+        /// neighbours (a grade break spread symmetrically = a parabolic vertical curve, pinned stations never move), (b) the bounded solve again (lo/hi, pins, grade cap)
+        /// with the rounded profile as its target. Stops when no station exceeds the limit by more than 0.2 %. Returns the number of stations still more than 2 %
+        /// beyond the limit after the last bounded solve (the bounds and the curve limit contradict each other there); y is always a profile that honours every bound.</summary>
+        int VerticalCurves(RoadSamples rs, double[] target, double[] lo, double[] hi, double[] g, bool[] pinned, double[] y)
+        {
+            int m = rs.M;
+            if (m < 3) return 0;
+            double scale = Math.Max(1e-6, _spec.VCurveScale);
+            double kc = 1.0 / (WorldRules.VRadiusMin(rs.R.Class, true) * scale), ks = 1.0 / (WorldRules.VRadiusMin(rs.R.Class, false) * scale);
+            var s = Chord(rs.P);   // horizontal distance between the stations, as the validator measures it (a cut node may sit off the arc length)
+            if (Violations(s, y, kc, ks, VcStopTol) == 0) return 0;
+            var cur = new double[m];
+            long work = 0;
+            for (int outer = 0; outer < VcOuter && work < VcWorkBudget; outer++)
+            {
+                Array.Copy(y, cur, m);
+                for (int sweep = 0; sweep < VcSweeps && work < VcWorkBudget; sweep++)
+                {
+                    int moved = 0; work += m;
+                    for (int i = 1; i + 1 < m; i++)
+                    {
+                        double a = s[i] - s[i - 1], b = s[i + 1] - s[i];
+                        if (a < 1e-6 || b < 1e-6) continue;
+                        double h = (a + b) * 0.5;
+                        double k = ((cur[i + 1] - cur[i]) / b - (cur[i] - cur[i - 1]) / a) / h, dk;
+                        if (k < -kc * VcStopTol) dk = -kc / VcMargin - k; else if (k > ks * VcStopTol) dk = ks / VcMargin - k; else continue;
+                        double c0 = pinned[i - 1] ? 0 : 1 / (a * h), c1 = pinned[i] ? 0 : -(1 / a + 1 / b) / h, c2 = pinned[i + 1] ? 0 : 1 / (b * h);
+                        double nn = c0 * c0 + c1 * c1 + c2 * c2;
+                        if (nn < 1e-18) continue;
+                        double f = dk * VcRelax / nn;
+                        cur[i - 1] += f * c0; cur[i] += f * c1; cur[i + 1] += f * c2;
+                        moved++;
+                    }
+                    if (moved == 0) break;
+                }
+                SolveProfile(s, cur, lo, hi, g, y);
+                if (Violations(s, y, kc, ks, VcStopTol) == 0) break;
+            }
+            return Violations(s, y, kc, ks, VcCountTol);
+        }
+
+        /// <summary>Fallback when a sag or crest cannot be rounded inside a settlement basin (the basin fill/cut limit contradicts the curve): within 600 m of each such station the basin
+        /// bounds widen from fill 3 m / cut 4 m to fill 5.9 m / cut 11.5 m (inside the 6 m / 12 m validator limits). Logged by count; pins never move. Returns true when a bound changed.</summary>
+        bool RelaxBasinBounds(RoadSamples rs, bool[] pinned, double[] lo, double[] hi, double[] y)
+        {
+            int m = rs.M; double scale = Math.Max(1e-6, _spec.VCurveScale);
+            double kc = 1.0 / (WorldRules.VRadiusMin(rs.R.Class, true) * scale), ks = 1.0 / (WorldRules.VRadiusMin(rs.R.Class, false) * scale);
+            var near = new bool[m]; bool any = false; var cs = Chord(rs.P);
+            for (int i = 1; i + 1 < m; i++)
+            {
+                double a = cs[i] - cs[i - 1], b = cs[i + 1] - cs[i];
+                if (a < 1e-6 || b < 1e-6) continue;
+                double k = ((y[i + 1] - y[i]) / b - (y[i] - y[i - 1]) / a) / ((a + b) * 0.5);
+                if (k >= -kc * VcCountTol && k <= ks * VcCountTol) continue;
+                for (int j = 0; j < m; j++) if (Math.Abs(cs[j] - cs[i]) <= VcRelaxZoneM) near[j] = true;
+            }
+            for (int j = 0; j < m; j++)
+            {
+                if (!near[j] || pinned[j] || !_terrain.InBasin(rs.P[j].X, rs.P[j].Z)) continue;
+                if (hi[j] < rs.Nat[j] + BasinFillRelaxed - 1e-9 && hi[j] <= rs.Nat[j] + BasinFill + 1e-9) { hi[j] = rs.Nat[j] + BasinFillRelaxed; any = true; }
+                if (lo[j] > rs.Nat[j] - BasinCutRelaxed + 1e-9 && lo[j] >= rs.Nat[j] - BasinCut - 1e-9) { lo[j] = rs.Nat[j] - BasinCutRelaxed; any = true; }
+            }
+            if (any) Log("terrain: road " + rs.R.Tag + " (id " + rs.R.Id + "): basin fill/cut widened to 5.9 m / 11.5 m within 600 m of a vertical curve that the standard bounds cannot round");
+            return any;
+        }
+
+        static double[] Chord(V2[] p)
+        {
+            var c = new double[p.Length];
+            for (int i = 1; i < p.Length; i++) c[i] = c[i - 1] + V2.Dist(p[i], p[i - 1]);
+            return c;
+        }
+
+        static int Violations(double[] s, double[] y, double kc, double ks, double tol)
+        {
+            int n = 0;
+            for (int i = 1; i + 1 < s.Length; i++)
+            {
+                double a = s[i] - s[i - 1], b = s[i + 1] - s[i];
+                if (a < 1e-6 || b < 1e-6) continue;
+                double k = ((y[i + 1] - y[i]) / b - (y[i] - y[i - 1]) / a) / ((a + b) * 0.5);
+                if (k < -kc * tol || k > ks * tol) n++;
+            }
+            return n;
+        }
+
+        /// <summary>Position of the first station beyond the limit, for the log line.</summary>
+        string VcWhere(RoadSamples rs, Road r)
+        {
+            double scale = Math.Max(1e-6, _spec.VCurveScale);
+            double kc = 1.0 / (WorldRules.VRadiusMin(r.Class, true) * scale), ks = 1.0 / (WorldRules.VRadiusMin(r.Class, false) * scale);
+            var cw = Chord(rs.P);
+            for (int i = 1; i + 1 < rs.M; i++)
+            {
+                double a = cw[i] - cw[i - 1], b = cw[i + 1] - cw[i];
+                if (a < 1e-6 || b < 1e-6) continue;
+                double k = ((rs.Y[i + 1] - rs.Y[i]) / b - (rs.Y[i] - rs.Y[i - 1]) / a) / ((a + b) * 0.5);
+                if (k < -kc * VcCountTol || k > ks * VcCountTol)
+                    return "; first at station " + rs.S[i].ToString("0", System.Globalization.CultureInfo.InvariantCulture) + " m (" + rs.P[i].X.ToString("0", System.Globalization.CultureInfo.InvariantCulture) + "," + rs.P[i].Z.ToString("0", System.Globalization.CultureInfo.InvariantCulture) + "), radius " + (1 / Math.Abs(k)).ToString("0", System.Globalization.CultureInfo.InvariantCulture) + " m";
+            }
+            return "";
+        }
+
         /// <summary>Maximal runs of samples with val &gt; flank that contain at least one sample with val &gt; core.</summary>
         static List<int[]> FindRuns(double[] val, double core, double flank)
         {
@@ -161,12 +270,14 @@ namespace NightRacer.WorldGen
 
             var nodeY = new Dictionary<int, double>();
             SegIndex motorIdx = null; RoadSamples motor = null;
-            int infeasible = 0, tunnels = 0, viaducts = 0, unresolved = 0;
+            int infeasible = 0, tunnels = 0, viaducts = 0, unresolved = 0, vcInfeasible = 0;
             foreach (var r in _roads.OrderBy(q => ClassOrder(q.Class)).ThenBy(q => q.Id))
             {
                 var rs = rss[r.Id];
-                int bad = ProfileRoad(rs, deg, nodeY, motorIdx, motor, ref unresolved);
-                infeasible += bad;
+                int vbad;
+                int bad = ProfileRoad(rs, deg, nodeY, motorIdx, motor, ref unresolved, out vbad);
+                infeasible += bad; vcInfeasible += vbad;
+                if (vbad > 0) Log("terrain: road " + r.Tag + " (" + r.Class + ", id " + r.Id + ") has " + vbad + " sample(s) below the minimum vertical radius" + VcWhere(rs, r));
                 if (bad > 0) Log("terrain: road " + r.Tag + " (" + r.Class + ", id " + r.Id + ") has " + bad + " contradicting bound sample(s)");
                 if (r == _motorway)
                 {
@@ -229,12 +340,13 @@ namespace NightRacer.WorldGen
                 }
             }
             foreach (var kv in nodeY) _g.Nodes[kv.Key].Y = kv.Value;
-            Log("terrain: " + tunnels + " tunnel run(s), " + viaducts + " viaduct run(s), " + infeasible + " contradicting bound sample(s), " + unresolved + " unresolved refit run(s)");
+            Log("terrain: " + tunnels + " tunnel run(s), " + viaducts + " viaduct run(s), " + infeasible + " contradicting bound sample(s), " + unresolved + " unresolved refit run(s), " + vcInfeasible + " vertical-curve infeasible sample(s)");
         }
 
         /// <summary>Vertical profile of one road. Returns the number of samples whose bounds contradict each other (pins, ceilings and grade limits not reconcilable).</summary>
-        int ProfileRoad(RoadSamples rs, Dictionary<int, int> deg, Dictionary<int, double> nodeY, SegIndex motorIdx, RoadSamples motor, ref int unresolved)
+        int ProfileRoad(RoadSamples rs, Dictionary<int, int> deg, Dictionary<int, double> nodeY, SegIndex motorIdx, RoadSamples motor, ref int unresolved, out int vcBad)
         {
+            vcBad = 0;
             var r = rs.R; int m = rs.M;
             var rule = _rules.Of(r.Class);
             double gBase = GradeUse * rule.MaxGradePct / 100.0;
@@ -305,6 +417,12 @@ namespace NightRacer.WorldGen
             for (int pass = 0; pass <= RefitPasses; pass++)
             {
                 bad = SolveProfile(rs.S, target, lo, hi, g, y);
+                vcBad = VerticalCurves(rs, target, lo, hi, g, pinned, y);
+                if (vcBad > 0 && RelaxBasinBounds(rs, pinned, lo, hi, y))
+                {
+                    bad = SolveProfile(rs.S, target, lo, hi, g, y);
+                    vcBad = VerticalCurves(rs, target, lo, hi, g, pinned, y);
+                }
                 runs.Clear();
                 bool changed = false;
                 if (allowed)

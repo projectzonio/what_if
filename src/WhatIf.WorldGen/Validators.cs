@@ -20,7 +20,7 @@ namespace NightRacer.WorldGen
         public static List<Finding> All(RoadGraph g, WorldRules rules, TerrainModel terrain)
         {
             var l = All(g, rules);
-            if (terrain != null && terrain.Enabled) l.AddRange(Terrain(g, rules, terrain));
+            if (terrain != null && terrain.Enabled) { l.AddRange(Terrain(g, rules, terrain)); l.AddRange(VCurve(g, rules)); }
             return l;
         }
 
@@ -45,6 +45,65 @@ namespace NightRacer.WorldGen
                 if (e.Span == "tunnel" && minCover < MinTunnelCoverM - 1e-6) l.Add(new Finding("tunnel-cover", "edge " + e.Id + " (" + e.Class + ") surface only " + F(minCover) + " m above the road < " + F(MinTunnelCoverM) + " m"));
                 if (e.Span != "ground" && (e.Class == RoadClass.Local || e.Class == RoadClass.Track))
                     l.Add(new Finding("span-on-local", "edge " + e.Id + " (" + e.Class + ") is a " + e.Span + ": local streets never get a tunnel or a viaduct"));
+            }
+            return l;
+        }
+
+        public const double VCurveTolerance = 0.98, Gravity = 9.81;
+
+        /// <summary>Vertical radius from three consecutive stations (heights over horizontal distance, as the profile solver sees them).
+        /// Returns false when the middle station is straight; crest = true when the grade falls (convex up).</summary>
+        public static bool VRadius(V2 p0, double h0, V2 p1, double h1, V2 p2, double h2, out double radius, out bool crest)
+        {
+            radius = double.MaxValue; crest = false;
+            double a = V2.Dist(p0, p1), b = V2.Dist(p1, p2);
+            if (a < 1e-6 || b < 1e-6) return false;
+            double k = ((h2 - h1) / b - (h1 - h0) / a) / ((a + b) * 0.5);
+            if (Math.Abs(k) < 1e-9) return false;
+            radius = 1.0 / Math.Abs(k); crest = k < 0;
+            return true;
+        }
+
+        /// <summary>Smallest crest and sag radius over the interior stations of an edge (double.MaxValue when none is curved).</summary>
+        public static void VRadii(GEdge e, out double crest, out double sag)
+        {
+            crest = sag = double.MaxValue;
+            for (int i = 1; i + 1 < e.Pts.Length; i++)
+            {
+                double r; bool c;
+                if (!VRadius(e.Pts[i - 1], e.H[i - 1], e.Pts[i], e.H[i], e.Pts[i + 1], e.H[i + 1], out r, out c)) continue;
+                if (c) crest = Math.Min(crest, r); else sag = Math.Min(sag, r);
+            }
+        }
+
+        /// <summary>Vertical curves (RG-123): the radius of every interior station, and across every degree-2 span boundary (tunnel / ground / viaduct joint), at least the class minimum for a crest or a sag
+        /// (2 % tolerance). A crest below R lifts a car off the road above sqrt(g R); the finding names the edge, the position and that speed.</summary>
+        public static List<Finding> VCurve(RoadGraph g, WorldRules rules)
+        {
+            var l = new List<Finding>();
+            Action<GEdge, string, int, double, bool, double> report = (e, cls, i, r, crest, need) =>
+                l.Add(new Finding("vcurve", "edge " + e.Id + " (" + cls + ") " + (crest ? "crest" : "sag") + " radius " + F(r) + " m < minimum " + F(need) + " m at " + F(e.Pts[i].X) + "," + F(e.Pts[i].Z)
+                    + " (height " + F(e.H[i]) + " m), lift-off " + F(Math.Sqrt(Gravity * r) * 3.6) + " km/h"));
+            foreach (var e in g.Edges)
+                for (int i = 1; i + 1 < e.Pts.Length; i++)
+                {
+                    double r; bool crest;
+                    if (!VRadius(e.Pts[i - 1], e.H[i - 1], e.Pts[i], e.H[i], e.Pts[i + 1], e.H[i + 1], out r, out crest)) continue;
+                    double need = WorldRules.VRadiusMin(e.Class, crest);
+                    if (r < need * VCurveTolerance) report(e, e.Class, i, r, crest, need);
+                }
+            var inc = g.Incident();
+            foreach (var n in g.Nodes)
+            {
+                if (inc[n.Id].Count != 2) continue;
+                var e0 = g.Edges[inc[n.Id][0]]; var e1 = g.Edges[inc[n.Id][1]];
+                if (e0.Pts.Length < 2 || e1.Pts.Length < 2 || e0.Id == e1.Id || e0.Span == e1.Span) continue;   // only a tunnel / ground / viaduct boundary is surely inside one road; two road ends that meet at a joint are profiled separately
+                int at0 = e0.B == n.Id ? e0.Pts.Length - 1 : 0, prev0 = e0.B == n.Id ? at0 - 1 : 1;
+                int at1 = e1.A == n.Id ? 0 : e1.Pts.Length - 1, next1 = e1.A == n.Id ? 1 : at1 - 1;
+                double r; bool crest;
+                if (!VRadius(e0.Pts[prev0], e0.H[prev0], e0.Pts[at0], e0.H[at0], e1.Pts[next1], e1.H[next1], out r, out crest)) continue;
+                double need = Math.Min(WorldRules.VRadiusMin(e0.Class, crest), WorldRules.VRadiusMin(e1.Class, crest));
+                if (r < need * VCurveTolerance) report(e0, e0.Class, at0, r, crest, need);
             }
             return l;
         }

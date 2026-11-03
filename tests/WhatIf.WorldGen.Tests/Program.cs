@@ -332,6 +332,34 @@ GNode N(RoadGraph g, double x, double z, string kind = NodeKind.Joint) => g.AddN
     Check("terrain validator: a ground sample 6.5 m above the surface fails the 6 m fill limit", Fails(Single(RoadClass.Secondary, "ground", i => i == 4 ? -6.5 : -1.0), "fill-height"));
     Check("terrain validator: a viaduct on a local street fails", Fails(Single(RoadClass.Local, "bridge", i => -8.0), "span-on-local"));
 
+    // vcurve validator (RG-123): the RG-119 crest (+5.69 % into -5.69 % at one 10 m station) and a sag, against rounded profiles
+    RoadGraph Profile(string cls, int n, Func<double, double> h)
+    {
+        var g2 = new RoadGraph();
+        var a = g2.AddNode(new V2(0, 0), h(0), NodeKind.End); var c = g2.AddNode(new V2(10 * n, 0), h(10 * n), NodeKind.End);
+        var pts = new V2[n + 1]; var hh = new double[n + 1];
+        for (int i = 0; i <= n; i++) { pts[i] = new V2(10 * i, 0); hh[i] = h(10 * i); }
+        g2.AddEdge(a.Id, c.Id, cls, pts, hh, new double[n + 1], 0, "ground");
+        return g2;
+    }
+    Func<double, double> sharpCrest = x => 100 + 0.0569 * (200 - Math.Abs(x - 200));
+    Func<double, double> sharpSag = x => 100 + 0.0569 * Math.Abs(x - 200);
+    var vcf = Validators.VCurve(Profile(RoadClass.Motorway, 40, sharpCrest), syn);
+    Check("vcurve validator: a sharp motorway crest (R about 88 m) fails with a lift-off speed near 106 km/h", vcf.Count == 1 && vcf[0].Check == "vcurve" && vcf[0].Message.Contains("crest") && vcf[0].Message.Contains("lift-off 10"), string.Join("; ", vcf));
+    Check("vcurve validator: a sharp motorway sag fails", Validators.VCurve(Profile(RoadClass.Motorway, 40, sharpSag), syn).Any(f => f.Message.Contains("sag")));
+    double rr = 8000;   // parabolic crest of radius 8000 m, grade 5.69 % at the ends
+    Check("vcurve validator: a rounded crest of R 8000 m passes on a motorway", Validators.VCurve(Profile(RoadClass.Motorway, 40, x => 100 + 40 - (x - 200) * (x - 200) / (2 * rr)), syn).Count == 0);
+    Check("vcurve validator: the same R 8000 m crest on a primary is far above its 2500 m minimum", Validators.VCurve(Profile(RoadClass.Primary, 40, x => 100 + 40 - (x - 200) * (x - 200) / (2 * rr)), syn).Count == 0);
+    Check("vcurve validator: R 1500 m crest passes on a secondary (1200 m), fails on a primary (2500 m)", Validators.VCurve(Profile(RoadClass.Secondary, 40, x => 140 - (x - 200) * (x - 200) / 3000), syn).Count == 0
+        && Validators.VCurve(Profile(RoadClass.Primary, 40, x => 140 - (x - 200) * (x - 200) / 3000), syn).Count > 0);
+    // the break exactly at a degree-2 node (two edges) is found too
+    var jg = new RoadGraph();
+    var j0 = jg.AddNode(new V2(0, 0), 100, NodeKind.End); var j1 = jg.AddNode(new V2(200, 0), 111.38, NodeKind.Joint); var j2 = jg.AddNode(new V2(400, 0), 100, NodeKind.End);
+    var jpa = new V2[21]; var jha = new double[21]; var jpb = new V2[21]; var jhb = new double[21];
+    for (int i = 0; i <= 20; i++) { jpa[i] = new V2(10 * i, 0); jha[i] = 100 + 0.0569 * 10 * i; jpb[i] = new V2(200 + 10 * i, 0); jhb[i] = 111.38 - 0.0569 * 10 * i; }
+    jg.AddEdge(j0.Id, j1.Id, RoadClass.Motorway, jpa, jha, new double[21], 0, "ground"); jg.AddEdge(j1.Id, j2.Id, RoadClass.Motorway, jpb, jhb, new double[21], 0, "tunnel");
+    Check("vcurve validator: a sharp crest exactly at a degree-2 node between two edges fails", Validators.VCurve(jg, syn).Count == 1, string.Join("; ", Validators.VCurve(jg, syn)));
+
     // generated worlds on the terrain spec: validators, determinism, tiles
     var tsp = WorldSpec.FromJson(baseSpec(1, hilly));
     var g1 = Generator.Run(tsp, syn); var g2r = Generator.Run(WorldSpec.FromJson(baseSpec(1, hilly)), syn);
