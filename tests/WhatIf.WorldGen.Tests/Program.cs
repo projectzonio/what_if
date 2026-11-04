@@ -367,6 +367,37 @@ GNode N(RoadGraph g, double x, double z, string kind = NodeKind.Joint) => g.AddN
     Check("terrain: a generated hilly world passes every validator including the terrain checks", fnd.Count == 0 && g1.Unconnected == 0, string.Join("; ", fnd.Take(5)));
     Check("terrain: the hilly world has tunnels and viaducts", g1.Graph.Spans.Any(s => s.Kind == "tunnel") && g1.Graph.Spans.Any(s => s.Kind == "bridge" && s.Layer == 0), g1.Graph.Spans.Count + " spans");
     Check("terrain: tunnel cover >= 7.5 m below the surface at every tunnel sample", g1.Graph.Edges.Where(e => e.Span == "tunnel").All(e => Enumerable.Range(0, e.Pts.Length).All(i => g1.Terrain.Natural(e.Pts[i].X, e.Pts[i].Z) - e.H[i] >= 7.5 - 1e-9)));
+    {   // RG-128: a road that leaves the motorway at a node shares the motorway height while its footprint overlaps the motorway footprint (ramp at ~27 deg: 0.98 m between the ribbons)
+        var mot = g1.Graph.Edges.Where(e => e.Class == RoadClass.Motorway && e.Span == "ground").ToList();
+        Func<V2, double[]> nearest = p =>
+        {
+            double best = double.MaxValue, y = 0;
+            foreach (var m in mot) for (int i = 0; i + 1 < m.Pts.Length; i++)
+                {
+                    double dx = m.Pts[i + 1].X - m.Pts[i].X, dz = m.Pts[i + 1].Z - m.Pts[i].Z, l2 = dx * dx + dz * dz;
+                    double t = l2 > 1e-9 ? Math.Max(0, Math.Min(1, ((p.X - m.Pts[i].X) * dx + (p.Z - m.Pts[i].Z) * dz) / l2)) : 0;
+                    double ex = m.Pts[i].X + dx * t - p.X, ez = m.Pts[i].Z + dz * t - p.Z, d = Math.Sqrt(ex * ex + ez * ez);
+                    if (d < best) { best = d; y = m.H[i] + (m.H[i + 1] - m.H[i]) * t; }
+                }
+            return new[] { best, y };
+        };
+        int leaving = 0, off = 0;
+        foreach (var e in g1.Graph.Edges.Where(q => q.Class != RoadClass.Motorway && q.Span == "ground"))
+            foreach (int dir in new[] { 1, -1 })
+            {
+                int i0 = dir > 0 ? 0 : e.Pts.Length - 1;
+                if (nearest(e.Pts[i0])[0] > 0.5) continue;
+                leaving++;
+                double clear = RoadClass.Width(RoadClass.Motorway) * 0.5 + e.WidthM * 0.5;   // well inside the pinned range (the generator pins to clear + 2)
+                for (int i = i0; i >= 0 && i < e.Pts.Length; i += dir)
+                {
+                    var nm = nearest(e.Pts[i]);
+                    if (nm[0] >= clear) break;
+                    if (Math.Abs(e.H[i] - nm[1]) > 0.01) { off++; break; }
+                }
+            }
+        Check("terrain: a road leaving the motorway at a node has the motorway height inside the motorway footprint (RG-128 pin)", leaving > 0 && off == 0, leaving + " leaving ends, " + off + " off the motorway surface");
+    }
     Check("terrain: no tunnel or viaduct on a local street", g1.Graph.Edges.Where(e => e.Class == RoadClass.Local).All(e => e.Span == "ground"));
     Check("terrain: ground samples cut <= 12 m and fill <= 6 m", g1.Graph.Edges.Where(e => e.Span == "ground").All(e => Enumerable.Range(0, e.Pts.Length).All(i => { double d = g1.Terrain.Natural(e.Pts[i].X, e.Pts[i].Z) - e.H[i]; return d <= 12 + 1e-9 && d >= -6 - 1e-9; })));
     string ea, eb; Export.Build(g1.Graph, tsp, syn, null, out ea); Export.Build(g2r.Graph, tsp, syn, null, out eb);

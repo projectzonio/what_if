@@ -375,6 +375,27 @@ namespace NightRacer.WorldGen
                     for (int i = 0; i < g.Length; i++)
                         if (Math.Abs(rs.S[i] - rs.S[idx]) <= JunctionZoneM || Math.Abs(rs.S[i + 1] - rs.S[idx]) <= JunctionZoneM) g[i] = Math.Min(g[i], JunctionGrade);
             }
+            // RG-128: a road that leaves the motorway at a node is pinned to the motorway surface while its footprint overlaps the motorway footprint (ramp at ~27 deg: 30-45 m of overlap, up to 0.98 m between the two ribbons = the "retardér")
+            if (!motorway && motor != null)
+            {
+                double clear = RoadClass.Width(RoadClass.Motorway) * 0.5 + RoadClass.Width(r.Class) * 0.5 + 1.5 + 0.5;
+                for (int c = 0; c < rs.CutIdx.Count; c++)
+                {
+                    int start = rs.CutIdx[c];
+                    if (NearestOnMotor(motor, rs.P[start]) > 0.5) continue;
+                    foreach (int dir in new[] { 1, -1 })
+                        for (int i = start + dir; i >= 0 && i < m; i += dir)
+                        {
+                            double my; double dist = NearestOnMotor(motor, rs.P[i], out my);
+                            if (dist >= clear || rs.CutIdx.Contains(i)) break;
+                            lo[i] = hi[i] = my; pinned[i] = true;
+                            int seg = dir > 0 ? i - 1 : i;
+                            g[seg] = gBase;
+                            int next = dir > 0 ? i : i - 1;
+                            if (next >= 0 && next < g.Length) g[next] = gBase;
+                        }
+                }
+            }
             // crossing under a motorway bridge: the lower road stays 5 m + deck below
             if (!motorway && motor != null)
             {
@@ -468,6 +489,22 @@ namespace NightRacer.WorldGen
             for (int c = 0; c < rs.CutIdx.Count; c++)
                 if (!nodeY.ContainsKey(rs.CutNode[c])) nodeY[rs.CutNode[c]] = y[rs.CutIdx[c]];
             return bad;
+        }
+
+        static double NearestOnMotor(RoadSamples motor, V2 p) { double y; return NearestOnMotor(motor, p, out y); }
+
+        static double NearestOnMotor(RoadSamples motor, V2 p, out double y)
+        {
+            double best = double.MaxValue; y = 0;
+            for (int i = 0; i + 1 < motor.M; i++)
+            {
+                V2 a = motor.P[i], b = motor.P[i + 1];
+                double dx = b.X - a.X, dz = b.Z - a.Z, l2 = dx * dx + dz * dz;
+                double t = l2 > 1e-9 ? Math.Max(0, Math.Min(1, ((p.X - a.X) * dx + (p.Z - a.Z) * dz) / l2)) : 0;
+                double ex = a.X + dx * t - p.X, ez = a.Z + dz * t - p.Z, d = ex * ex + ez * ez;
+                if (d < best) { best = d; y = motor.Y[i] + (motor.Y[i + 1] - motor.Y[i]) * t; }
+            }
+            return Math.Sqrt(best);
         }
 
         static bool InCross(RoadSamples rs, int a, int b)

@@ -73,7 +73,6 @@ namespace NightRacer.StreamingRuntime
                 geo[e.Id] = MakeGeo(e, trim[e.A], trim[e.B]);
                 if (geo[e.Id] == null) SkippedEdges++;
             }
-            if (!LegacyGeometry) UntrimNested(trim);
             foreach (WG.GEdge e in graph.Edges) if (geo[e.Id] != null) TunnelFlags(e, geo[e.Id]);
             if (!LegacyGeometry) MitreDegree2();
             foreach (Geo g in geo)
@@ -98,54 +97,6 @@ namespace NightRacer.StreamingRuntime
             if (!LegacyGeometry) BuildTunnelLamps();
             Map = new SectorMap(Grid);
             Index();
-        }
-
-        // RG-128: a leg whose cut ends lie inside a sibling's strip at the same junction (an interchange ramp leaving the motorway at ~27 deg) is not cut back: its own
-        // ribbon starts at the node, where its profile equals the node height, and runs on its own profile. Cut back, it started 13.5 m out on top of the patch,
-        // whose surface there follows the sibling (the motorway): the 0.4 m step at the ramp start was the invisible blocker of RG-126 (interchange 935, link 1184).
-        // Such a leg gives no strip to the patch. Ends: key = edge * 2 + (0 = A, 1 = B).
-        public int NestedLegs;
-        readonly HashSet<int> nestedEnds = new HashSet<int>();
-
-        void UntrimNested(double[] trim)
-        {
-            foreach (WG.GNode n in Graph.Nodes)
-            {
-                if (degree[n.Id] < 3) continue;
-                var strips = new List<KeyValuePair<int, Strip>>();
-                foreach (int ei in incident[n.Id])
-                {
-                    if (Graph.Edges[ei].Span == "tunnel") continue;
-                    Strip s = MakeStrip(n.Id, ei);
-                    if (s != null) strips.Add(new KeyValuePair<int, Strip>(ei, s));
-                }
-                foreach (var a in strips)
-                {
-                    bool nested = false;
-                    foreach (var b in strips)
-                        if (b.Key != a.Key && Inside(b.Value, a.Value.Corners[1]) && Inside(b.Value, a.Value.Corners[2])) { nested = true; break; }
-                    if (!nested) continue;
-                    WG.GEdge e = Graph.Edges[a.Key];
-                    nestedEnds.Add(a.Key * 2 + (e.A == n.Id ? 0 : 1));
-                    NestedLegs++;
-                }
-            }
-            if (nestedEnds.Count == 0) return;
-            var redo = new HashSet<int>();
-            foreach (int k in nestedEnds) redo.Add(k / 2);
-            foreach (int ei in redo)
-            {
-                WG.GEdge e = Graph.Edges[ei];
-                geo[ei] = MakeGeo(e, nestedEnds.Contains(ei * 2) ? 0.0 : trim[e.A], nestedEnds.Contains(ei * 2 + 1) ? 0.0 : trim[e.B]);
-            }
-        }
-
-        static bool Inside(Strip s, Vector3 p)
-        {
-            double a = ((p.x - s.Px) * s.Dx + (p.z - s.Pz) * s.Dz) / s.Len;
-            if (a < 0) return false;   // beyond the cut the sibling goes on as its ribbon (straight near the node): over the sibling's road counts, patch or ribbon
-            double ax = s.Px + (s.Cx - s.Px) * a, az = s.Pz + (s.Cz - s.Pz) * a;
-            return Math.Abs((p.x - ax) * s.Nx + (p.z - az) * s.Nz) <= s.W;
         }
 
         Geo MakeGeo(WG.GEdge e, double trimA, double trimB)
@@ -609,6 +560,14 @@ namespace NightRacer.StreamingRuntime
                 float area = (a.x - centre.x) * (b.z - centre.z) - (a.z - centre.z) * (b.x - centre.x);
                 if (Math.Abs(area) < 1e-5f) continue;
                 Tri(c, centre, a, b, Vector3.up, Vector2.zero, Vector2.zero, Vector2.zero);
+            }
+            // the fan interpolates between the node and boundary points at shoulder height, so beside a leg it drops under the road corner (up to 9 cm). Each strip's road
+            // rectangle (node corners at the leg's own joint height, cut corners = the ribbon's) is laid over the fan: the road surface keeps road height, the fan stays below.
+            foreach (Strip s in strips)
+            {
+                var nr = new Vector3((float)(s.Px - s.Nx * s.Half), centre.y, (float)(s.Pz - s.Nz * s.Half));
+                var nl = new Vector3((float)(s.Px + s.Nx * s.Half), centre.y, (float)(s.Pz + s.Nz * s.Half));
+                Quad(c, nr, s.Corners[1], s.Corners[2], nl, Vector3.up, Vector2.zero, Vector2.zero, Vector2.zero, Vector2.zero);
             }
             PatchesBuilt++;
         }
