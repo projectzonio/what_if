@@ -16,7 +16,7 @@ namespace NightRacer.Game
     ///  - maps tap telemetry to <see cref="AudioTelemetry"/> once per frame and publishes it through a lock-free mailbox,
     ///  - plays through <c>OnAudioFilterRead</c> on one AudioSource (a silent looping clip drives it): the callback runs once per DSP buffer, so the sound is
     ///    one buffer behind the published parameters (round 1 used a streamed clip whose read-ahead added a delay on top),
-    ///  - handles the keys (M mute, F9 / F10 volume) and the run flags, and writes the smoke evidence (`--audio-report &lt;dir&gt;`): a 10 Hz telemetry/parameter CSV
+    ///  - handles the keys (F11 mute, F9 / F10 volume) and the run flags, and writes the smoke evidence (`--audio-report &lt;dir&gt;`): a 10 Hz telemetry/parameter CSV
     ///    and audio-summary-&lt;plugin&gt;-&lt;on|off&gt;.json with the callback metrics, the publish-to-callback delay, the rpm tracking error and the frame-time percentiles.
     /// Flags: `--no-audio` (nothing is created except the frame recorder when a report is requested; the A/B switch), `--audio-volume &lt;0..1&gt;`,
     /// `--audio-report &lt;dir&gt;`, `--audio-bank &lt;file&gt;`, `--audio-engine &lt;id&gt;` (e.g. C30A, C32B), `--audio-skid &lt;sample name&gt;`, `--audio-procedural`
@@ -131,7 +131,7 @@ namespace NightRacer.Game
             AudioConfiguration cfg = AudioSettings.GetConfiguration();
             Debug.Log("[NightRacer] audio: " + _voiceKind + (_engineId.Length > 0 ? " " + _engineId : "") + " voice on, " + _sampleRate + " Hz, DSP buffer " + cfg.dspBufferSize + ", voices " + cfg.numRealVoices
                 + ", volume " + _volume.ToString("0.00", CultureInfo.InvariantCulture) + ", idle/redline " + idle.ToString("0", CultureInfo.InvariantCulture) + "/" + redline.ToString("0", CultureInfo.InvariantCulture)
-                + (_bankNote.Length > 0 ? "; " + _bankNote : "") + " (M mute, F9/F10 volume)");
+                + (_bankNote.Length > 0 ? "; " + _bankNote : "") + " (F11 mute, F9/F10 volume)");
         }
 
         /// <summary>The recorded-sample voice, or null (and a logged reason) when there is no usable bank.</summary>
@@ -192,7 +192,7 @@ namespace NightRacer.Game
             if (_frames != null && Time.frameCount > WarmUpFrames && _frameCount < _frames.Length) _frames[_frameCount++] = dt;
             if (_voice == null) return;
 
-            if (UnityEngine.Input.GetKeyDown(KeyCode.M)) { _voice.Muted = !_voice.Muted; Debug.Log("[NightRacer] audio: " + (_voice.Muted ? "muted" : "unmuted")); }
+            if (UnityEngine.Input.GetKeyDown(KeyCode.F11)) { _voice.Muted = !_voice.Muted; Debug.Log("[NightRacer] audio: " + (_voice.Muted ? "muted" : "unmuted")); }
             if (UnityEngine.Input.GetKeyDown(KeyCode.F9)) SetVolume(_volume - 0.1f);
             if (UnityEngine.Input.GetKeyDown(KeyCode.F10)) SetVolume(_volume + 0.1f);
 
