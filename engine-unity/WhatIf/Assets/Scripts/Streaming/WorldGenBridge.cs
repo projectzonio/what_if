@@ -14,18 +14,53 @@ namespace NightRacer.StreamingRuntime
         public const float RailH = 1.0f, RailT = 0.25f, PierSpacingM = 35f, PierMinClearM = 2f, PierSizeM = 1.2f, PierFootM = 0.5f;
         public int RailsSkipped, PiersBuilt, PiersSkippedClear, PiersSkippedRoad;
 
+        // RG-136: why a deck segment has no barrier on one side. Reason null = barrier built. Used by BridgeSegment and by the pitcheck --rails report (one decision, no copy).
+        public struct RailSkip { public string Reason; public int Edge, K, Side, Other; public bool OtherBridge; public double DeckMinusOther; public Vector3 Pos; }
+        // Height gate: a road counts as merging onto the deck only when its surface at that point is within this many metres of the deck. Negative = off (pre-RG-136 behaviour, for bisects).
+        public static double RailHeightTolM = 0.5;
+
+        RailSkip RailSkipReason(Geo g, int k, int side)
+        {
+            WG.GEdge be = Graph.Edges[g.Edge];
+            if ((k == 0 && degree[be.A] >= 3) || (k == g.N - 2 && degree[be.B] >= 3)) return new RailSkip { Reason = "junctionEnd", Other = -1 };   // ramps join here: a barrier would stand in their lane
+            double h = g.Half, y0 = g.Y[k], y1 = g.Y[k + 1];
+            double mx = (g.X[k] + g.X[k + 1]) * 0.5 + (g.Nx[k] + g.Nx[k + 1]) * 0.5 * side * h, mz = (g.Z[k] + g.Z[k + 1]) * 0.5 + (g.Nz[k] + g.Nz[k + 1]) * 0.5 * side * h;
+            RailSkip r;
+            // another road's lane (a ramp merging onto the deck, at deck height) reaches this edge: no barrier there
+            if (RoadNear(g.Edge, mx, mz, (y0 + y1) * 0.5, 0.3, out r) || RoadNear(g.Edge, g.X[k] + g.Nx[k] * side * h, g.Z[k] + g.Nz[k] * side * h, y0, 0.3, out r) || RoadNear(g.Edge, g.X[k + 1] + g.Nx[k + 1] * side * h, g.Z[k + 1] + g.Nz[k + 1] * side * h, y1, 0.3, out r))
+            { r.Reason = "roadBelow"; return r; }
+            return default(RailSkip);
+        }
+
+        // Every deck segment side without a barrier (pitcheck --rails); Pos = middle of the segment on the outer deck edge.
+        public List<RailSkip> RailReport(out int built, out int edges)
+        {
+            var list = new List<RailSkip>(); built = 0; edges = 0;
+            foreach (Geo g in geo)
+            {
+                if (g == null || !g.Bridge) continue;
+                edges++;
+                for (int k = 0; k < g.N - 1; k++)
+                    for (int side = -1; side <= 1; side += 2)
+                    {
+                        RailSkip r = RailSkipReason(g, k, side);
+                        if (r.Reason == null) { built++; continue; }
+                        r.Edge = g.Edge; r.K = k; r.Side = side;
+                        r.Pos = (Pt(g, k, side * (float)g.Half, (float)g.Y[k]) + Pt(g, k + 1, side * (float)g.Half, (float)g.Y[k + 1])) * 0.5f;
+                        list.Add(r);
+                    }
+            }
+            return list;
+        }
+
         void BridgeSegment(Content c, Geo g, int k)
         {
             float h = (float)g.Half, y0 = (float)g.Y[k], y1 = (float)g.Y[k + 1];
             Vector3 left = new Vector3((float)g.Nx[k], 0, (float)g.Nz[k]).normalized;
             Buf b = c.Brg;
-            WG.GEdge be = Graph.Edges[g.Edge];
-            bool junctionEnd = (k == 0 && degree[be.A] >= 3) || (k == g.N - 2 && degree[be.B] >= 3);   // ramps join here: a barrier would stand in their lane
             for (int side = -1; side <= 1; side += 2)
             {
-                if (junctionEnd) break;
-                Vector3 mid = Pt(g, k, side * h, y0) + Pt(g, k + 1, side * h, y1);
-                if (RoadBelow(g.Edge, mid.x * 0.5, mid.z * 0.5, true, 0.3) || RoadBelow(g.Edge, g.X[k] + g.Nx[k] * side * h, g.Z[k] + g.Nz[k] * side * h, true, 0.3) || RoadBelow(g.Edge, g.X[k + 1] + g.Nx[k + 1] * side * h, g.Z[k + 1] + g.Nz[k + 1] * side * h, true, 0.3)) { RailsSkipped++; continue; }   // another road's lane (a ramp merging onto the deck) reaches this edge: no barrier there
+                if (RailSkipReason(g, k, side).Reason != null) { RailsSkipped++; continue; }
                 float oIn = side * (h + 0.02f), oOut = side * (h + 0.02f + RailT);   // the barrier sits just OUTSIDE the deck width: the lane stays free (the sweep's wall probe counts everything inside the road width)
                 Vector3 inward = -left * side;
                 Vector3 o0 = Pt(g, k, oOut, y0), o1 = Pt(g, k + 1, oOut, y1), i0 = Pt(g, k, oIn, y0), i1 = Pt(g, k + 1, oIn, y1);
@@ -65,6 +100,14 @@ namespace NightRacer.StreamingRuntime
         // a ground road (not a bridge) of another edge passes within its half width + shoulder + 1.5 m of the column: the column would stand in or next to that road
         bool RoadBelow(int edge, double x, double z, bool withBridges = false, double extra = 1.5)
         {
+            RailSkip r;
+            return RoadNear(edge, x, z, double.NaN, extra, out r, withBridges);
+        }
+
+        // deckY not NaN (and RailHeightTolM >= 0): only a road whose surface at the nearest point is within RailHeightTolM of deckY counts (RG-136: a road under the deck is not a merging ramp)
+        bool RoadNear(int edge, double x, double z, double deckY, double extra, out RailSkip hit, bool withBridges = true)
+        {
+            hit = default(RailSkip);
             SectorId c0 = Grid.CellOf((float)x, (float)z);
             for (int dz = -1; dz <= 1; dz++)
                 for (int dx = -1; dx <= 1; dx++)
@@ -79,7 +122,11 @@ namespace NightRacer.StreamingRuntime
                         double ax = o.X[k], az = o.Z[k], bx = o.X[k + 1], bz = o.Z[k + 1], ex = bx - ax, ez = bz - az, l2 = ex * ex + ez * ez;
                         double t = l2 > 1e-9 ? Math.Max(0.0, Math.Min(1.0, ((x - ax) * ex + (z - az) * ez) / l2)) : 0.0;
                         double qx = ax + ex * t - x, qz = az + ez * t - z, r = withBridges ? o.Half + extra : o.Half + ShoulderM + extra;
-                        if (qx * qx + qz * qz < r * r) return true;
+                        if (qx * qx + qz * qz >= r * r) continue;
+                        double oy = o.Y[k] + (o.Y[k + 1] - o.Y[k]) * t;
+                        if (!double.IsNaN(deckY) && RailHeightTolM >= 0 && Math.Abs(deckY - oy) > RailHeightTolM) continue;
+                        hit = new RailSkip { Other = o.Edge, OtherBridge = o.Bridge, DeckMinusOther = double.IsNaN(deckY) ? 0 : deckY - oy };
+                        return true;
                     }
                 }
             return false;

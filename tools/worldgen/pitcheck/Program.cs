@@ -18,10 +18,11 @@ static class Program
     struct Tri { public Vector3 A, B, C; public char Kind; }
 
     const string Usage =
-        "pitcheck [--root <repo>] [--spec <spec.json>] [--rules <world-rules.json>] [--seed N] (--node <id> | --at x,z | --portals) [--range m] [--map] [--max-list N] [--drop-one]\n" +
+        "pitcheck [--root <repo>] [--spec <spec.json>] [--rules <world-rules.json>] [--seed N] (--node <id> | --at x,z | --portals | --rails) [--range m] [--map] [--max-list N] [--drop-one]\n" +
         "  --node <id>   check the ground mesh around graph node <id>\n" +
         "  --at x,z      check around a world position (no node needed)\n" +
         "  --portals     batch: every tunnel portal node of the generated world (table node / closed / open edges)\n" +
+        "  --rails       RG-136: list every bridge deck segment side without a barrier (reason, other edge, height difference) + totals; --at x,z --range m limits it; --rail-tol m = height gate (negative = off, pre-RG-136)\n" +
         "  --drop-one    self-check: remove the pit wall triangle nearest the target that no road/tube/bridge covers; the place must then report open\n" +
         "  --range m     half size of the checked square, default 30\n" +
         "  --map         also print an ASCII top view (north up; G digit = m above centre height, R road, T tube, B bridge, F/f pit floor, . nothing)\n" +
@@ -31,7 +32,7 @@ static class Program
     static int Main(string[] args)
     {
         string root = null, specPath = null, rulesPath = null, at = null; long seed = 1; int node = -1; double range = 30; int maxList = 25;
-        bool portals = false, map = false;
+        bool portals = false, map = false, rails = false; double railTol = double.NaN;
         try
         {
             for (int i = 0; i < args.Length; i++)
@@ -50,13 +51,15 @@ static class Program
                     case "--max-list": maxList = int.Parse(val(), CultureInfo.InvariantCulture); break;
                     case "--portals": portals = true; break;
                     case "--map": map = true; break;
+                    case "--rails": rails = true; break;
+                    case "--rail-tol": railTol = double.Parse(val(), CultureInfo.InvariantCulture); break;
                     case "--drop-one": dropOne = true; break;
                     case "-h": case "--help": Console.WriteLine(Usage); return 0;
                     default: throw new ArgumentException("unknown argument " + a);
                 }
             }
-            int modes = (node >= 0 ? 1 : 0) + (at != null ? 1 : 0) + (portals ? 1 : 0);
-            if (modes != 1) throw new ArgumentException("give exactly one of --node, --at, --portals");
+            int modes = (node >= 0 ? 1 : 0) + (at != null && !rails ? 1 : 0) + (portals ? 1 : 0) + (rails ? 1 : 0);
+            if (modes != 1) throw new ArgumentException("give exactly one of --node, --at, --portals, --rails");
         }
         catch (Exception e) { Console.Error.WriteLine("pitcheck: " + e.Message); Console.Error.WriteLine(Usage); return 2; }
 
@@ -73,6 +76,35 @@ static class Program
         var res =WG.Generator.Run(spec, rules);
         Console.WriteLine("rules " + Sha(rulesPath).Substring(0, 8) + " seed " + spec.Seed + " nodes " + res.Graph.Nodes.Count);
         var world = new WorldGenMap(spec, res.Graph, res.Terrain);
+
+        if (rails)
+        {
+            if (!double.IsNaN(railTol)) WorldGenMap.RailHeightTolM = railTol;
+            double rx = 0, rz = 0; bool limit = at != null;
+            if (limit)
+            {
+                string[] q = at.Split(',');
+                if (q.Length != 2 || !double.TryParse(q[0], NumberStyles.Float, CultureInfo.InvariantCulture, out rx) || !double.TryParse(q[1], NumberStyles.Float, CultureInfo.InvariantCulture, out rz))
+                { Console.Error.WriteLine("pitcheck: --at expects x,z"); return 2; }
+            }
+            int built, bedges;
+            var all = world.RailReport(out built, out bedges);
+            var cnt = new SortedDictionary<string, int>(); int shown = 0;
+            Console.WriteLine("seed " + seed + " rail tol " + WorldGenMap.RailHeightTolM.ToString(CultureInfo.InvariantCulture) + " m: bridge edges " + bedges + ", barrier segments built " + built + ", skipped " + all.Count);
+            Console.WriteLine("edge	k	side	x	z	deckY	reason	other	otherBridge	deck-other");
+            foreach (var r in all)
+            {
+                string key = r.Reason + (r.Reason == "roadBelow" ? (r.OtherBridge ? ":bridge" : ":ground") : "");
+                int c; cnt.TryGetValue(key, out c); cnt[key] = c + 1;
+                if (limit && (Math.Abs(r.Pos.x - rx) > range || Math.Abs(r.Pos.z - rz) > range)) continue;
+                if (shown++ < maxList)
+                    Console.WriteLine(r.Edge + "	" + r.K + "	" + r.Side + "	" + r.Pos.x.ToString("F1", CultureInfo.InvariantCulture) + "	" + r.Pos.z.ToString("F1", CultureInfo.InvariantCulture) + "	" + r.Pos.y.ToString("F1", CultureInfo.InvariantCulture) + "	" + r.Reason + "	" + r.Other + "	" + r.OtherBridge + "	" + r.DeckMinusOther.ToString("F2", CultureInfo.InvariantCulture));
+            }
+            if (shown > maxList) Console.WriteLine("... " + (shown - maxList) + " more (raise --max-list)");
+            foreach (var kv in cnt) Console.WriteLine("total " + kv.Key + " " + kv.Value);
+            Console.WriteLine("total skipped " + all.Count + " (all segments, listing " + (limit ? "limited to " + range.ToString(CultureInfo.InvariantCulture) + " m around " + at : "unlimited") + ")");
+            return 0;
+        }
 
         if (portals)
         {
