@@ -50,6 +50,16 @@ public static class GameBuilder
         return a;
     }
 
+    static bool _chained;
+
+    // RG-134: Setup + Build in ONE editor launch (saves a second startup and project load); Setup and Build stay callable on their own.
+    public static void SetupAndBuild()
+    {
+        _chained = true;
+        Setup();   // exits the editor with 1 on failure
+        Build();
+    }
+
     public static void Setup()
     {
         try
@@ -91,7 +101,7 @@ public static class GameBuilder
             EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(ScenePath, true), new EditorBuildSettingsScene(PhysicsTestsScenePath, true), new EditorBuildSettingsScene(InputTestScenePath, true), new EditorBuildSettingsScene(PlaygroundScenePath, true) };   // Smoke is scene 0 (--smoke)
             AssetDatabase.SaveAssets();
             Debug.Log("SETUP OK");
-            EditorApplication.Exit(0);
+            if (!_chained) EditorApplication.Exit(0);   // RG-134: SetupAndBuild continues with Build in the same editor process
         }
         catch (Exception e)
         {
