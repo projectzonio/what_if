@@ -63,7 +63,7 @@ namespace NightRacer.StreamingRuntime
                 if (RailSkipReason(g, k, side).Reason != null) { RailsSkipped++; continue; }
                 if (g.Wx[k] >= SpanEndFullW - 1e-6 && g.Wx[k + 1] >= SpanEndFullW - 1e-6) { RailsEndGap++; continue; }   // RG-138: the first SpanEndHoldM m of a plain span end carry the approach outline (the deck is wider there), the barrier starts behind it
                 // the barrier sits just OUTSIDE the deck width: the lane stays free (the sweep's wall probe counts everything inside the road width); at a span end the deck is wider (g.Wx, RG-138)
-                float oIn0 = side * (h + (float)Math.Min(g.Wx[k], SpanEndRailW) + 0.02f), oIn1 = side * (h + (float)Math.Min(g.Wx[k + 1], SpanEndRailW) + 0.02f);
+                float oIn0 = side * (h + (float)g.Wx[k] + 0.02f), oIn1 = side * (h + (float)g.Wx[k + 1] + 0.02f);
                 Vector3 inward = -left * side;
                 Vector3 o0 = Pt(g, k, oIn0 + side * RailT, y0), o1 = Pt(g, k + 1, oIn1 + side * RailT, y1), i0 = Pt(g, k, oIn0, y0), i1 = Pt(g, k + 1, oIn1, y1);
                 Vector3 up = Vector3.up * RailH;

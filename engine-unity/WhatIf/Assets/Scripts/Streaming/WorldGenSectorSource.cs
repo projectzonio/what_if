@@ -101,10 +101,10 @@ namespace NightRacer.StreamingRuntime
         }
 
         // RG-138: at a plain span end (degree-2 node, no other bridge) the deck takes over the approach outline. The span end sits on a bend with a mitre cut, so the sweep's seam probe (0.1-0.9 m from the node, lateral up to
-        // half + ShoulderM) lands on the deck wedge: the deck is widened by SpanEndFullW for SpanEndHoldM, then tapers to 0 at SpanEndZoneM (SpanEndFullW stays within the 1.0 m outline band the rain accepts as a ribbon overhang).
-        // The barrier is left out over the hold zone and runs at most SpanEndRailW outside the lane edge after it (WorldGenBridge).
-        public const float SpanEndHoldM = 1.0f, SpanEndZoneM = 10f, SpanEndFullW = 1.0f, SpanEndRailW = 0.65f;
-        static double SpanEndWiden(double d) { return d <= SpanEndHoldM ? SpanEndFullW : d >= SpanEndZoneM ? 0.0 : SpanEndFullW * (SpanEndZoneM - d) / (SpanEndZoneM - SpanEndHoldM); }
+        // half + ShoulderM) lands on the deck wedge: the deck is widened by SpanEndFullW for SpanEndHoldM, then tapers to 0 at SpanEndZoneM (Rework 1: SpanEndFullW = ShoulderM, the deck takes over the approach outline; the sweep's road model widens the bridge outline with the same function).
+        // The barrier is left out over the hold zone and stands on the widened edge after it (WorldGenBridge).
+        public const float SpanEndHoldM = 1.0f, SpanEndZoneM = 10f, SpanEndFullW = ShoulderM;
+        public static double SpanEndWiden(double d) { return d <= SpanEndHoldM ? SpanEndFullW : d >= SpanEndZoneM ? 0.0 : SpanEndFullW * (SpanEndZoneM - d) / (SpanEndZoneM - SpanEndHoldM); }
 
         Geo MakeGeo(WG.GEdge e, double trimA, double trimB)
         {
@@ -127,7 +127,7 @@ namespace NightRacer.StreamingRuntime
                 ys.Add(e.H[i] + (e.H[i + 1] - e.H[i]) * t + Lift); ss.Add(d);
             };
             bool isBridge = e.Span == "bridge";
-            bool wideA = isBridge && degree[e.A] == 2 && !OtherBridgeAt(e, e.A), wideB = isBridge && degree[e.B] == 2 && !OtherBridgeAt(e, e.B);
+            bool wideA = PlainSpanEnd(e, false), wideB = PlainSpanEnd(e, true);
             var stations = new List<double>();
             for (int i = 0; i < m; i++) if (s[i] > a + 1e-6 && s[i] < b - 1e-6) stations.Add(s[i]);
             if (wideA) foreach (double d in new[] { a + SpanEndHoldM, a + SpanEndZoneM }) if (d > a + 0.25 && d < b - 0.25) stations.Add(d);
@@ -240,6 +240,26 @@ namespace NightRacer.StreamingRuntime
                     }
             }
             return r;
+        }
+
+        // RG-138 rework 1: the one definition of a plain span end (degree-2 node, no other bridge edge) and of the generator's mitre end normal, shared with the sweep's road model.
+        public bool PlainSpanEnd(WG.GEdge e, bool atEnd)
+        {
+            int node = atEnd ? e.B : e.A;
+            return e.Span == "bridge" && degree[node] == 2 && !OtherBridgeAt(e, node);
+        }
+
+        // the end normal of the ribbon (Geo.Nx/Nz at k = 0 / N-1, after MitreDegree2) when the mitre was applied at that end; false for hairpins, junctions, dead ends
+        public bool MitreEnd(int edge, bool atEnd, out double nx, out double nz)
+        {
+            nx = nz = 0;
+            WG.GEdge e = Graph.Edges[edge];
+            int[] rec;
+            Geo g = geo[edge];
+            if (g == null || !deg2Ends.TryGetValue(atEnd ? e.B : e.A, out rec) || rec[4] == 1) return false;
+            int k = atEnd ? g.N - 1 : 0;
+            nx = g.Nx[k]; nz = g.Nz[k];
+            return true;
         }
 
         bool OtherBridgeAt(WG.GEdge e, int node)

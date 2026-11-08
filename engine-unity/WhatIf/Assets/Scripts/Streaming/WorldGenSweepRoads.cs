@@ -25,6 +25,9 @@ namespace NightRacer.StreamingRuntime
         public readonly int[] Degree;
         public readonly List<int>[] Incident;
         readonly double[][] st;      // station (m along the edge) of every graph point
+        // RG-138 rework 1: the generator's own end geometry, read from the map (one source): mitre end normal per edge end, plain span ends (the deck is wider there)
+        readonly bool[] mitS, mitE, wideS, wideE;
+        readonly double[] mnS, mnE;   // unit tangent of the mitre line's perpendicular (the end plane normal), x then z interleaved
         readonly float[] nodeTrim;   // ribbon cut-back radius at a junction node (same rule as WorldGenMap: widest half width + 2 m)
         readonly Dictionary<SectorId, List<int>> edgeCells = new Dictionary<SectorId, List<int>>();
         readonly Dictionary<long, List<long>> fine = new Dictionary<long, List<long>>();
@@ -46,6 +49,15 @@ namespace NightRacer.StreamingRuntime
                 double half = 0;
                 foreach (int ei in Incident[n.Id]) half = Math.Max(half, Graph.Edges[ei].WidthM * 0.5);
                 nodeTrim[n.Id] = (float)(half + 2.0);
+            }
+            int ne = Graph.Edges.Count;
+            mitS = new bool[ne]; mitE = new bool[ne]; wideS = new bool[ne]; wideE = new bool[ne]; mnS = new double[ne * 2]; mnE = new double[ne * 2];
+            foreach (WG.GEdge e in Graph.Edges)
+            {
+                double nx, nz;
+                if (world.MitreEnd(e.Id, false, out nx, out nz)) { double l = Math.Sqrt(nx * nx + nz * nz); mitS[e.Id] = l > 1e-9; mnS[e.Id * 2] = nz / l; mnS[e.Id * 2 + 1] = -nx / l; }
+                if (world.MitreEnd(e.Id, true, out nx, out nz)) { double l = Math.Sqrt(nx * nx + nz * nz); mitE[e.Id] = l > 1e-9; mnE[e.Id * 2] = nz / l; mnE[e.Id * 2 + 1] = -nx / l; }
+                wideS[e.Id] = world.PlainSpanEnd(e, false); wideE[e.Id] = world.PlainSpanEnd(e, true);
             }
             float cs = WorldGenMap.CellSize;
             foreach (WG.GNode n in Graph.Nodes)
@@ -104,7 +116,7 @@ namespace NightRacer.StreamingRuntime
             foreach (int ei in WindowEdges)
             {
                 WG.GEdge e = Graph.Edges[ei];
-                float half = (float)e.WidthM * 0.5f, ol = OutlineOf(e) + 1f;
+                float half = (float)e.WidthM * 0.5f, ol = Math.Max(OutlineOf(e), half + WorldGenMap.SpanEndFullW) + 1f;   // a bridge's span ends carry the approach outline
                 for (int i = 0; i < e.Pts.Length - 1; i++)
                 {
                     float ax = (float)e.Pts[i].X, az = (float)e.Pts[i].Z, bx = (float)e.Pts[i + 1].X, bz = (float)e.Pts[i + 1].Z;
@@ -166,7 +178,9 @@ namespace NightRacer.StreamingRuntime
                 double t = l2 > 1e-12 ? ((x - ax) * dx + (z - az) * dz) / l2 : 0;
                 double sl = Math.Sqrt(l2);
                 // no round cap beyond the END of an edge (the next edge / the junction patch / nothing at a dead end takes over); joints inside an edge keep the cap (outer side of a bend)
-                if ((i == 0 && t * sl < -0.05) || (i == e.Pts.Length - 2 && (t - 1) * sl > 0.05)) continue;
+                // RG-138: at a mitred degree-2 node the generator's ribbon ends on the mitre line, not on the plane normal to the end segment: PastEnd tests that line instead
+                // (on the outer side of the bend the ribbon reaches past the normal plane, a wedge the old test dropped)
+                if ((i == 0 && t * sl < -0.05 && !mitS[ei]) || (i == e.Pts.Length - 2 && (t - 1) * sl > 0.05 && !mitE[ei])) continue;
                 // RG-128: nor does an inner joint's cap reach behind the edge's end planes (a motorway outline of 13 m with joints every 10 m: the second joint's cap
                 // claimed 3 m of grass behind a dead end at the map border), and at a dead end (degree 1) the outline stops at the end plane: the 5 cm tolerance is
                 // for the joint with the next edge / the patch, nothing continues at a dead end (1 m rain columns on that 5 cm line were 86 of 138 ground_over_road, seed 1)
@@ -174,6 +188,15 @@ namespace NightRacer.StreamingRuntime
                 if (t < 0) t = 0; else if (t > 1) t = 1;
                 double ex = x - (ax + dx * t), ez = z - (az + dz * t);
                 float d = (float)Math.Sqrt(ex * ex + ez * ez), ol = OutlineOf(e);
+                if (sl > 1e-9 && ((i == 0 && mitS[ei] && t * sl < 0) || (i == e.Pts.Length - 2 && mitE[ei] && (t - 1) * sl > 0)))
+                    d = (float)(Math.Abs((x - ax) * -dz + (z - az) * dx) / sl);   // in the mitre wedge the ribbon edge keeps its offset from the extended end segment
+                if (e.Span == "bridge" && (wideS[ei] || wideE[ei]))
+                {
+                    double sAt = st[ei][i] + sl * t, w = 0;   // the deck's widening at that station (the generator's function)
+                    if (wideS[ei]) w = Math.Max(w, WorldGenMap.SpanEndWiden(sAt));
+                    if (wideE[ei]) w = Math.Max(w, WorldGenMap.SpanEndWiden(st[ei][e.Pts.Length - 1] - sAt));
+                    ol += (float)w;
+                }
                 if (d > ol + extra) continue;
                 int found = -1;
                 for (int k = 0; k < into.Count; k++) if (into[k].Edge == ei) { found = k; break; }
@@ -198,12 +221,14 @@ namespace NightRacer.StreamingRuntime
             if (s0 <= reach)
             {
                 double ax = e.Pts[0].X, az = e.Pts[0].Z, dx = e.Pts[1].X - ax, dz = e.Pts[1].Z - az, l = Math.Sqrt(dx * dx + dz * dz);
-                if (l > 1e-9 && ((x - ax) * dx + (z - az) * dz) / l < -tolA) return true;
+                if (mitS[e.Id]) { if ((x - ax) * mnS[e.Id * 2] + (z - az) * mnS[e.Id * 2 + 1] < -tolA) return true; }
+                else if (l > 1e-9 && ((x - ax) * dx + (z - az) * dz) / l < -tolA) return true;
             }
             if (s1 >= len - reach)
             {
                 double bx = e.Pts[m - 1].X, bz = e.Pts[m - 1].Z, dx = bx - e.Pts[m - 2].X, dz = bz - e.Pts[m - 2].Z, l = Math.Sqrt(dx * dx + dz * dz);
-                if (l > 1e-9 && ((x - bx) * dx + (z - bz) * dz) / l > tolB) return true;
+                if (mitE[e.Id]) { if ((x - bx) * mnE[e.Id * 2] + (z - bz) * mnE[e.Id * 2 + 1] > tolB) return true; }
+                else if (l > 1e-9 && ((x - bx) * dx + (z - bz) * dz) / l > tolB) return true;
             }
             return false;
         }
