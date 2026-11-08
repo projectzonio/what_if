@@ -31,6 +31,46 @@ namespace NightRacer.WorldGen
             public List<int> CutIdx = new List<int>(), CutNode = new List<int>();
             public List<SpanRun> Runs = new List<SpanRun>();
             public List<int[]> CrossRanges = new List<int[]>();   // sample ranges of the motorway's crossing bridges (deck over another road)
+            public List<int[]> Plateaus = new List<int[]>();      // RG-130: sample ranges of a minor leg's level plateau at a junction (grade 0)
+        }
+
+        /// <summary>RG-130: a minor leg at a junction (degree &gt;= 3) holds node height from the node to PlateauPastCutM past the adapter's cut line (widest half width at the
+        /// node + 2 m). Inside a sibling leg's road rectangle the surface is at node height, so a minor road already falling there left a 5-7 cm lip at the rectangle edge.
+        /// The two major legs (best class, then the pair closest to 180 deg) keep their profile, as on the measured maps (geometry-patterns: the major road keeps its
+        /// grade through the junction, the minor one adapts). Nodes with a motorway leg are left to the RG-128 ramp pin. Returns the plateau length per (cut, direction).</summary>
+        const double PlateauPastCutM = 1.0;
+
+        void PlateauLegs(Dictionary<Cut, double> fwd, Dictionary<Cut, double> back)
+        {
+            var legs = new Dictionary<int, List<Tuple<Cut, int, string, double>>>();   // node -> (cut, direction along the road, class, plan angle away from the node)
+            foreach (var r in _roads)
+            {
+                r.Cuts.Sort((p, q) => p.S.CompareTo(q.S));
+                for (int i = 0; i < r.Cuts.Count; i++)
+                    for (int dir = -1; dir <= 1; dir += 2)
+                    {
+                        if (i + dir < 0 || i + dir >= r.Cuts.Count) continue;
+                        Cut c = r.Cuts[i]; V2 p = _g.Nodes[c.Node].P, q = r.C.At(c.S + dir * Math.Min(2.0, Math.Abs(r.Cuts[i + dir].S - c.S) * 0.5));
+                        List<Tuple<Cut, int, string, double>> l;
+                        if (!legs.TryGetValue(c.Node, out l)) legs[c.Node] = l = new List<Tuple<Cut, int, string, double>>();
+                        l.Add(Tuple.Create(c, dir, r.Class, Math.Atan2(q.Z - p.Z, q.X - p.X)));
+                    }
+            }
+            foreach (var l in legs.Values)
+            {
+                if (l.Count < 3 || l.Any(x => x.Item3 == RoadClass.Motorway)) continue;
+                int bi = -1, bj = -1; double best = double.MaxValue;
+                for (int i = 0; i < l.Count; i++)
+                    for (int j = i + 1; j < l.Count; j++)
+                    {
+                        double d = Math.Abs(l[i].Item4 - l[j].Item4) % (2 * Math.PI); d = Math.Min(d, 2 * Math.PI - d);
+                        double key = Math.Max(ClassOrder(l[i].Item3), ClassOrder(l[j].Item3)) * 10.0 + (Math.PI - d);
+                        if (key < best) { best = key; bi = i; bj = j; }
+                    }
+                double reach = l.Max(x => RoadClass.Width(x.Item3)) * 0.5 + 2.0 + PlateauPastCutM;
+                for (int k = 0; k < l.Count; k++)
+                    if (k != bi && k != bj) (l[k].Item2 > 0 ? fwd : back)[l[k].Item1] = reach;
+            }
         }
 
         static int ClassOrder(string c)
@@ -45,7 +85,9 @@ namespace NightRacer.WorldGen
 
         static bool SpansAllowed(string c) { return c == RoadClass.Motorway || c == RoadClass.Link || c == RoadClass.Primary || c == RoadClass.Secondary; }
 
-        RoadSamples BuildSamples(Road r)
+        int _plateauLegs, _plateauSkipped;
+
+        RoadSamples BuildSamples(Road r, Dictionary<Cut, double> fwd, Dictionary<Cut, double> back)
         {
             r.Cuts.Sort((p, q) => p.S.CompareTo(q.S));
             var rs = new RoadSamples { R = r };
@@ -61,10 +103,20 @@ namespace NightRacer.WorldGen
                     var a = r.Cuts[i - 1]; var b = r.Cuts[i];
                     if (b.S - a.S < 1.0) throw new InvalidOperationException("road " + r.Tag + ": cuts closer than 1 m at station " + a.S);
                     int n = Math.Max(1, (int)Math.Round((b.S - a.S) / _rules.StepM));
-                    for (int j = 1; j <= n; j++)
+                    double pa, pb; fwd.TryGetValue(a, out pa); back.TryGetValue(b, out pb);
+                    if (pa + pb > 0 && pa + pb + 2.0 > b.S - a.S) { _plateauSkipped += (pa > 0 ? 1 : 0) + (pb > 0 ? 1 : 0); pa = pb = 0; }   // edge too short for its plateaus
+                    var st = new List<double>();
+                    for (int j = 1; j <= n; j++) st.Add(a.S + (b.S - a.S) * j / n);
+                    // the plateau end is a station of its own (stations are ~10 m apart); a regular station closer than 1 m to it is dropped
+                    foreach (double pe in new[] { pa > 0 ? a.S + pa : double.NaN, pb > 0 ? b.S - pb : double.NaN })
+                        if (!double.IsNaN(pe)) { st.RemoveAll(v => v < b.S - 1e-9 && Math.Abs(v - pe) < 1.0); st.Add(pe); _plateauLegs++; }
+                    st.Sort();
+                    int first = s.Count - 1;
+                    foreach (double v in st)
                     {
-                        double st = a.S + (b.S - a.S) * j / n;
-                        s.Add(st); pts.Add(r.C.At(st)); k.Add(r.C.KAt(st));
+                        if (pa > 0 && v == a.S + pa) rs.Plateaus.Add(new[] { first, s.Count });
+                        if (pb > 0 && v == b.S - pb) rs.Plateaus.Add(new[] { s.Count, first + st.Count });
+                        s.Add(v); pts.Add(r.C.At(v)); k.Add(r.C.KAt(v));
                     }
                 }
                 rs.CutIdx.Add(s.Count - 1); rs.CutNode.Add(r.Cuts[i].Node);
@@ -258,7 +310,10 @@ namespace NightRacer.WorldGen
         void AssembleTerrain(HashSet<int> portalNodes)
         {
             var rss = new Dictionary<int, RoadSamples>();
-            foreach (var r in _roads) rss[r.Id] = BuildSamples(r);
+            var fwd = new Dictionary<Cut, double>(); var back = new Dictionary<Cut, double>();
+            PlateauLegs(fwd, back);
+            foreach (var r in _roads) rss[r.Id] = BuildSamples(r, fwd, back);
+            Log("terrain: " + _plateauLegs + " minor junction leg(s) with a level plateau, " + _plateauSkipped + " skipped (edge shorter than its plateaus + 2 m)");
 
             var deg = new Dictionary<int, int>();
             foreach (var r in _roads)
@@ -375,6 +430,7 @@ namespace NightRacer.WorldGen
                     for (int i = 0; i < g.Length; i++)
                         if (Math.Abs(rs.S[i] - rs.S[idx]) <= JunctionZoneM || Math.Abs(rs.S[i + 1] - rs.S[idx]) <= JunctionZoneM) g[i] = Math.Min(g[i], JunctionGrade);
             }
+            foreach (var pl in rs.Plateaus) for (int i = pl[0]; i < pl[1]; i++) g[i] = 0;   // RG-130: minor leg level with the node up to past the cut line
             // RG-128: a road that leaves the motorway at a node is pinned to the motorway surface while its footprint overlaps the motorway footprint (ramp at ~27 deg: 30-45 m of overlap, up to 0.98 m between the two ribbons = the "retardér")
             if (!motorway && motor != null)
             {

@@ -227,12 +227,38 @@ namespace NightRacer.StreamingRuntime
             if (nrm.x * (mx - (ax + bx) * 0.5f) + nrm.z * (mz - (az + bz) * 0.5f) < 0f) nrm = -nrm;
             float fa = FloorY(tun, ax, az, h[qa]), fb = FloorY(tun, bx, bz, h[qb]);
             int prevTop = -1, prevBot = -1;
+            // RG-130: where the doorway starts or ends between two columns the bottom used to run as a wedge from the floor to the tube wall top (green wedge
+            // in the tube wall, open in pitcheck). A column pair at the door boundary (bisection, 16 steps) makes that a vertical edge: door side, then floor side.
+            // Inside the doorway the bottom follows the roof outline, which bends at |lat| / tw = 0.8 and 0.4: a straight wall bottom across a bend cut into the
+            // tube (thin green slivers in the roof), so a single column also goes at each bend (band = profile segment, -1 outside the doorway).
+            Func<float, int> band = t =>
+            {
+                float ry, lat, tw;
+                if (!InTunnel(tun, ax + ex * t, az + ez * t, out ry, out lat, out tw) || Mathf.Abs(lat) > tw) return -1;
+                float u = Mathf.Abs(lat) / tw; return u > TunO[2] ? 1 : u > TunO[3] ? 2 : 3;
+            };
+            var ts = new List<float>(); var door = new List<bool>();
+            int prevBand = 0;
             for (int c = 0; c <= cols; c++)
             {
-                float t = c / (float)cols, x = ax + ex * t, z = az + ez * t, top = h[qa] + (h[qb] - h[qa]) * t, ry, lat, tw, bot;
+                float t = c / (float)cols; int b = band(t);
+                float lo = (c - 1) / (float)cols;
+                for (int guard = 0; c > 0 && b != prevBand && guard < 4; guard++)
+                {
+                    float hi = t; int blo = prevBand;
+                    for (int it = 0; it < 16; it++) { float mid = (lo + hi) * 0.5f; if (band(mid) == blo) lo = mid; else hi = mid; }
+                    int bhi = band(hi);
+                    if (blo == -1 || bhi == -1) { ts.Add(lo); door.Add(blo != -1); ts.Add(lo); door.Add(bhi != -1); }   // door boundary: vertical edge
+                    else { ts.Add(lo); door.Add(true); }                                                            // roof bend: one column
+                    prevBand = bhi; lo = hi;
+                }
+                ts.Add(t); door.Add(b != -1); prevBand = b;
+            }
+            for (int c = 0; c < ts.Count; c++)
+            {
+                float t = ts[c], x = ax + ex * t, z = az + ez * t, top = h[qa] + (h[qb] - h[qa]) * t, ry, lat, tw, bot;
                 bot = fa + (fb - fa) * t;   // the pit floor edge itself (linear between the two corners): welded, no crack
-                if (InTunnel(tun, x, z, out ry, out lat, out tw) && Mathf.Abs(lat) <= tw) bot = ry + ProfileTop(Mathf.Abs(lat) / tw);   // the doorway
-                if (bot > top) bot = top;
+                if (door[c] && InTunnel(tun, x, z, out ry, out lat, out tw)) { bot = ry + ProfileTop(Mathf.Min(1f, Mathf.Abs(lat) / tw)); if (bot > top) bot = top; }   // the doorway
                 int vt = nxt++, vb = nxt++;
                 gd.Pos[vt] = new Vector3(x, top, z); gd.Pos[vb] = new Vector3(x, bot, z);
                 gd.Nor[vt] = nrm; gd.Nor[vb] = nrm; gd.Uv[vt] = new Vector2((x + z) / 4f, top / 4f); gd.Uv[vb] = new Vector2((x + z) / 4f, bot / 4f);
