@@ -131,6 +131,8 @@ static class Program
             WG.GNode gn = res.Graph.Nodes[node];
             cx = (float)gn.P.X; cz = (float)gn.P.Z; cy = (float)gn.Y;
             Console.WriteLine("node " + node + " at " + cx.ToString("F1", CultureInfo.InvariantCulture) + ", " + cz.ToString("F1", CultureInfo.InvariantCulture) + " y " + cy.ToString("F1", CultureInfo.InvariantCulture) + " kind " + gn.Kind);
+            foreach (WG.GEdge ge in res.Graph.Edges)   // RG-138: the legs of the node (id, span, width, length, which end)
+                if (ge.A == node || ge.B == node) Console.WriteLine("  leg edge " + ge.Id + " span " + ge.Span + " width " + ge.WidthM.ToString("F1", CultureInfo.InvariantCulture) + " m length " + ge.LengthM.ToString("F1", CultureInfo.InvariantCulture) + " m, node at its " + (ge.A == node ? "start" : "end"));
         }
         else
         {

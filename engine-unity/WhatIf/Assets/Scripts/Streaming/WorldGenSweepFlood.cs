@@ -260,7 +260,7 @@ namespace NightRacer.StreamingRuntime
                     if (h.normal.y >= 0.7f || h.distance <= 0f || c.Src.IsRoad(h.collider)) continue;
                     c.Roads.Query(h.point.x, h.point.z, 0f, hits);
                     bool inLane = false;
-                    foreach (SweepRoads.Hit rh in hits) if (!rh.Tunnel && rh.Dist <= rh.Half) inLane = true;
+                    foreach (SweepRoads.Hit rh in hits) if (!rh.Tunnel && rh.Dist <= rh.Half && Mathf.Abs(rh.Y - p.y) <= WorldGenSweepRain.Tol) inLane = true;   // the road at the probe's level; a road under the deck is not this lane (RG-138)
                     if (!inLane) continue;
                     wall = true; Walls++;
                     c.Sink.Add("wall_in_lane", c, h.point.x, h.point.y, h.point.z, ei, s, h.point.y - p.y, "face normal.y " + h.normal.y.ToString("F2", System.Globalization.CultureInfo.InvariantCulture) + " on " + h.collider.name + ", " + h.distance.ToString("F2", System.Globalization.CultureInfo.InvariantCulture) + " m from the probe");

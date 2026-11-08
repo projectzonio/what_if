@@ -12,7 +12,7 @@ namespace NightRacer.StreamingRuntime
     public sealed partial class WorldGenMap
     {
         public const float RailH = 1.0f, RailT = 0.25f, PierSpacingM = 35f, PierMinClearM = 2f, PierSizeM = 1.2f, PierFootM = 0.5f;
-        public int RailsSkipped, PiersBuilt, PiersSkippedClear, PiersSkippedRoad;
+        public int RailsEndGap, RailsSkipped, PiersBuilt, PiersSkippedClear, PiersSkippedRoad;
 
         // RG-136: why a deck segment has no barrier on one side. Reason null = barrier built. Used by BridgeSegment and by the pitcheck --rails report (one decision, no copy).
         public struct RailSkip { public string Reason; public int Edge, K, Side, Other; public bool OtherBridge; public double DeckMinusOther; public Vector3 Pos; }
@@ -61,9 +61,11 @@ namespace NightRacer.StreamingRuntime
             for (int side = -1; side <= 1; side += 2)
             {
                 if (RailSkipReason(g, k, side).Reason != null) { RailsSkipped++; continue; }
-                float oIn = side * (h + 0.02f), oOut = side * (h + 0.02f + RailT);   // the barrier sits just OUTSIDE the deck width: the lane stays free (the sweep's wall probe counts everything inside the road width)
+                if (g.Wx[k] >= SpanEndFullW - 1e-6 && g.Wx[k + 1] >= SpanEndFullW - 1e-6) { RailsEndGap++; continue; }   // RG-138: the first SpanEndHoldM m of a plain span end carry the approach outline (the deck is wider there), the barrier starts behind it
+                // the barrier sits just OUTSIDE the deck width: the lane stays free (the sweep's wall probe counts everything inside the road width); at a span end the deck is wider (g.Wx, RG-138)
+                float oIn0 = side * (h + (float)Math.Min(g.Wx[k], SpanEndRailW) + 0.02f), oIn1 = side * (h + (float)Math.Min(g.Wx[k + 1], SpanEndRailW) + 0.02f);
                 Vector3 inward = -left * side;
-                Vector3 o0 = Pt(g, k, oOut, y0), o1 = Pt(g, k + 1, oOut, y1), i0 = Pt(g, k, oIn, y0), i1 = Pt(g, k + 1, oIn, y1);
+                Vector3 o0 = Pt(g, k, oIn0 + side * RailT, y0), o1 = Pt(g, k + 1, oIn1 + side * RailT, y1), i0 = Pt(g, k, oIn0, y0), i1 = Pt(g, k + 1, oIn1, y1);
                 Vector3 up = Vector3.up * RailH;
                 QuadB(b, i0, i1, i1 + up, i0 + up, inward, true);        // inner face (the one the car hits)
                 QuadB(b, o0, o1, o1 + up, o0 + up, -inward, false);      // outer face

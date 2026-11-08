@@ -29,6 +29,7 @@ namespace NightRacer.StreamingRuntime
             public double Half;
             public bool Bridge, CapStart, CapEnd, Tunnel, PortalA, PortalB;   // RG-120: Tunnel + Portal flags (tube / frame)
             //   // RG-117: a bridge span end (no other bridge edge at that node) gets an end face on the box
+            public double[] Wx;   // RG-138: extra half width of the deck per station (span ends take over the approach outline), 0 elsewhere
             public double[] X, Z, Y, Nx, Nz, S;   // stations after trimming; N = left normal, S = metres along the whole edge (UV v)
         }
 
@@ -99,6 +100,12 @@ namespace NightRacer.StreamingRuntime
             Index();
         }
 
+        // RG-138: at a plain span end (degree-2 node, no other bridge) the deck takes over the approach outline. The span end sits on a bend with a mitre cut, so the sweep's seam probe (0.1-0.9 m from the node, lateral up to
+        // half + ShoulderM) lands on the deck wedge: the deck is widened by SpanEndFullW for SpanEndHoldM, then tapers to 0 at SpanEndZoneM (SpanEndFullW stays within the 1.0 m outline band the rain accepts as a ribbon overhang).
+        // The barrier is left out over the hold zone and runs at most SpanEndRailW outside the lane edge after it (WorldGenBridge).
+        public const float SpanEndHoldM = 1.0f, SpanEndZoneM = 10f, SpanEndFullW = 1.0f, SpanEndRailW = 0.65f;
+        static double SpanEndWiden(double d) { return d <= SpanEndHoldM ? SpanEndFullW : d >= SpanEndZoneM ? 0.0 : SpanEndFullW * (SpanEndZoneM - d) / (SpanEndZoneM - SpanEndHoldM); }
+
         Geo MakeGeo(WG.GEdge e, double trimA, double trimB)
         {
             int m = e.Pts.Length;
@@ -119,11 +126,27 @@ namespace NightRacer.StreamingRuntime
                 xs.Add(e.Pts[i].X + (e.Pts[i + 1].X - e.Pts[i].X) * t); zs.Add(e.Pts[i].Z + (e.Pts[i + 1].Z - e.Pts[i].Z) * t);
                 ys.Add(e.H[i] + (e.H[i + 1] - e.H[i]) * t + Lift); ss.Add(d);
             };
+            bool isBridge = e.Span == "bridge";
+            bool wideA = isBridge && degree[e.A] == 2 && !OtherBridgeAt(e, e.A), wideB = isBridge && degree[e.B] == 2 && !OtherBridgeAt(e, e.B);
+            var stations = new List<double>();
+            for (int i = 0; i < m; i++) if (s[i] > a + 1e-6 && s[i] < b - 1e-6) stations.Add(s[i]);
+            if (wideA) foreach (double d in new[] { a + SpanEndHoldM, a + SpanEndZoneM }) if (d > a + 0.25 && d < b - 0.25) stations.Add(d);
+            if (wideB) foreach (double d in new[] { b - SpanEndHoldM, b - SpanEndZoneM }) if (d > a + 0.25 && d < b - 0.25) stations.Add(d);
+            stations.Sort();
             add(a);
-            for (int i = 0; i < m; i++) if (s[i] > a + 1e-6 && s[i] < b - 1e-6) add(s[i]);
+            double lastS = a;
+            foreach (double d in stations) { if (d - lastS < 0.2 || b - d < 0.2) continue; add(d); lastS = d; }
             add(b);
             int n = xs.Count;
             var g = new Geo { Edge = e.Id, N = n, Half = e.WidthM * 0.5, Bridge = e.Span == "bridge", X = xs.ToArray(), Z = zs.ToArray(), Y = ys.ToArray(), S = ss.ToArray(), Nx = new double[n], Nz = new double[n] };
+            g.Wx = new double[n];
+            for (int k = 0; k < n; k++)
+            {
+                double w = 0;
+                if (wideA) w = Math.Max(w, SpanEndWiden(ss[k] - a));
+                if (wideB) w = Math.Max(w, SpanEndWiden(b - ss[k]));
+                g.Wx[k] = w;
+            }
             if (g.Bridge) { g.CapStart = !OtherBridgeAt(e, e.A); g.CapEnd = !OtherBridgeAt(e, e.B); }
             for (int k = 0; k < n; k++)
             {
@@ -302,6 +325,16 @@ namespace NightRacer.StreamingRuntime
             if (g.Bridge)
             {
                 if (!LegacyGeometry) BridgeSegment(c, g, k);
+                double w0 = g.Wx[k], w1 = g.Wx[k + 1];
+                if (w0 > 0 || w1 > 0)
+                {
+                    // RG-138: widened deck at a span end, a shoulder-like strip on each side (same height as the road); the underside box and the end face use the wider edges
+                    Vector3 xL0 = Pt(g, k, h + w0, y0), xR0 = Pt(g, k, -h - w0, y0), xL1 = Pt(g, k + 1, h + w1, y1), xR1 = Pt(g, k + 1, -h - w1, y1);
+                    float uw0 = (float)w0 / (2f * h), uw1 = (float)w1 / (2f * h);
+                    Quad(c, xL0, eL0, eL1, xL1, Vector3.up, new Vector2(-uw0, v0), new Vector2(0, v0), new Vector2(0, v1), new Vector2(-uw1, v1));
+                    Quad(c, eR0, xR0, xR1, eR1, Vector3.up, new Vector2(1, v0), new Vector2(1 + uw0, v0), new Vector2(1 + uw1, v1), new Vector2(1, v1));
+                    eL0 = xL0; eR0 = xR0; eL1 = xL1; eR1 = xR1;
+                }
                 // closed underside box of the deck: both sides and the bottom (no piers, W5)
                 Vector3 d = Vector3.down * DeckThickM;
                 Vector3 bL0 = eL0 + d, bR0 = eR0 + d, bL1 = eL1 + d, bR1 = eR1 + d;

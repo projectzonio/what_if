@@ -22,7 +22,7 @@ Unity 6000.3.26f1 `UnityEngine.CoreModule.dll` stub. If `check.dll` is missing t
 | `--root` | repo root (default: the folder with `AGENTS.md` above the current directory) |
 | `--spec`, `--rules` | default `tools/worldgen/specs/terrain-10km.json`, `artifacts/worldgen/world-rules.json` (git-ignored, copy it into a fresh worktree) |
 | `--seed N` | default 1 |
-| `--node <id>` / `--at x,z` / `--portals` | exactly one: a graph node, a world position, or every tunnel portal node of the world (table node / closed / open edges) |
+| `--node <id>` / `--at x,z` / `--portals` | exactly one: a graph node (also lists its legs: edge, span, width, length, end; RG-138), a world position, or every tunnel portal node of the world (table node / closed / open edges) |
 | `--range m` | half size of the checked square around the target, default 30 |
 | `--map` | ASCII top view, north up, 1 m cells: digit = ground metres above the centre height (`+` ≥ 10, `-` below), `R` road, `T` tube, `B` bridge, `F`/`f` pit floor above/below, `.` nothing |
 | `--max-list N` | how many open edges to print (default 25) |
