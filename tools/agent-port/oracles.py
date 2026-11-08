@@ -10,8 +10,9 @@ runlog.py writes into every JSONL line (see `digest()`); an *observation* is one
 re-arms when its condition ends). Thresholds live in THRESHOLDS and are reported in every findings file, so a number is
 never hidden in code (TITAN false-alarm warning: thresholds tuned on recordings, see README).
 
-Time base: `state.t` = realtimeSinceStartup of the player (wall seconds). With timescale != 1 game time differs; the explorer
-runs at 1.0.
+Time base: `state.gt` = Time.time of the player (game seconds, stops during streaming holds); `state.t` (wall) is only the fallback for
+older players. The oracle windows are therefore game seconds at any timescale (RG-135). `frame_spike` judges wall frame time and is
+only meaningful at timescale 1 (explore.py skips it above that).
 """
 import json
 import statistics
@@ -44,7 +45,7 @@ def digest(state, throttle=None):
     lg = state.get("log") or {}
     node, edge = wg.get("node") or {}, wg.get("edge") or {}
     d = {
-        "t": state.get("t"),
+        "t": state.get("gt", state.get("t")),   # RG-135: game seconds (Time.time) when the player reports them, so stuck / flipped / fell windows hold at any timescale
         "pos": [round(v, 1) for v in car.get("pos", [])] or None,
         "kmh": car.get("speed_kmh"),
         "wheels": car.get("wheels"),

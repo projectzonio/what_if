@@ -52,6 +52,16 @@ namespace NightRacer.AgentPort
         internal string CameraMode = "chase";
         internal float ResumeTimeScale = 1f;
         internal bool Paused;
+        // RG-135 streaming brake: at timescale > 1 the car may outrun the collision sectors, so time is held at 0 while the runner reports them missing.
+        public bool Holding { get; private set; }
+        public int Holds; public double HoldWallS; double holdT0;
+        public void StreamBrake(bool collisionSectorsMissing)
+        {
+            bool want = collisionSectorsMissing && !Paused && ResumeTimeScale > 1f;
+            if (want && !Holding) { Holding = true; Holds++; holdT0 = Time.realtimeSinceStartupAsDouble; }
+            else if (!want && Holding) { Holding = false; HoldWallS += Time.realtimeSinceStartupAsDouble - holdT0; if (!Paused) Time.timeScale = ResumeTimeScale; }
+            if (Holding) Time.timeScale = 0f;
+        }
 
         string token, infoPath, reportDir;
         readonly object gate = new object();
@@ -102,7 +112,7 @@ namespace NightRacer.AgentPort
         }
 
         public string Describe() { return "agent port " + Transport.Kind + " " + Transport.Endpoint + " (protocol " + ProtocolVersion + ", info " + InfoFile + "); pipe spike: " + PipeSpike; }
-        public string Summary() { return "agent port: " + Answered + " answers, " + Errors + " error answers, " + BadTokens + " bad tokens, max queue " + MaxQueued + ", transport " + Transport.Kind + " (" + Transport.Status + "); " + IdleCost(); }
+        public string Summary() { return "agent port: " + Answered + " answers, " + Errors + " error answers, " + BadTokens + " bad tokens, max queue " + MaxQueued + ", stream_holds " + Holds + ", stream_hold_s " + HoldWallS.ToString("F2", CultureInfo.InvariantCulture) + ", transport " + Transport.Kind + " (" + Transport.Status + "); " + IdleCost(); }
 
         void WriteInfo()
         {
@@ -137,6 +147,9 @@ namespace NightRacer.AgentPort
             var pipe = Transport as PipeTransport;
             if (pipe != null && pipe.Dead) SwitchToMailbox(pipe);
             Transport.Poll(Enqueue);
+            // RG-135 lockstep: above timescale 1 game time only runs while a command is queued or running. Without it the car coasts N x the client round trip
+            // between two drive slices (input is reset when a slice ends), and x4 finds stuck cases that x1 never sees.
+            if (ResumeTimeScale > 1f && !Paused && !Holding) Time.timeScale = (queued > 0 || Busy != null) ? ResumeTimeScale : 0f;
             if (queued == 0 && Busy == null)
             {
                 long us = (Stopwatch.GetTimestamp() - t0) * 1000000L / Stopwatch.Frequency;

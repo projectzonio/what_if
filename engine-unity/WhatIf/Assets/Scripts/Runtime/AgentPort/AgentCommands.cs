@@ -97,7 +97,7 @@ namespace NightRacer.AgentPort
         public static void WriteState(AgentPort port, JW w)
         {
             IAgentHost h = port.Host;
-            w.Obj().KN("t", Time.realtimeSinceStartup, 2).KI("frame", Time.frameCount).KS("run", h.RunKind);
+            w.Obj().KN("t", Time.realtimeSinceStartup, 2).KN("gt", Time.time, 2).KI("frame", Time.frameCount).KS("run", h.RunKind);
             GameObject car = h.Car;
             VehiclePhysicsAdapter ad = h.Adapter;
             Vector3 probe;
@@ -130,7 +130,7 @@ namespace NightRacer.AgentPort
             w.K("fps").Obj().KN("p50_ms", p50, 2).KN("p95_ms", p95, 2).KN("fps", p50 > 0 ? 1000.0 / p50 : double.NaN, 1).KI("frames", frames).EndObj();
             long err, exc, warn; port.LogDeltas(out err, out exc, out warn);
             w.K("log").Obj().KI("errors", err).KI("exceptions", exc).KI("warnings", warn).EndObj();
-            w.KB("paused", port.Paused).KN("timescale", port.Paused ? port.ResumeTimeScale : Time.timeScale, 3).KS("fps_cap", FpsCap()).KS("busy", port.Busy != null ? port.Busy.Cmd : null);
+            w.KB("paused", port.Paused).KN("timescale", port.Paused || port.Holding ? port.ResumeTimeScale : Time.timeScale, 3).KI("stream_holds", port.Holds).KN("stream_hold_s", port.HoldWallS, 2).KB("holding", port.Holding).KS("fps_cap", FpsCap()).KS("busy", port.Busy != null ? port.Busy.Cmd : null);
             w.EndObj();
         }
 
@@ -250,7 +250,7 @@ namespace NightRacer.AgentPort
             IAgentHost h = c.Host;
             GameObject car = h.Car; VehiclePhysicsAdapter ad = h.Adapter;
             if (car == null || ad == null) { c.Error = "no car in this run (--stream-run agent spawns one)"; yield break; }
-            if (c.Port.Paused || Time.timeScale <= 0f) { c.Error = "paused: 'set paused false' first (the teleport is applied in the next physics step)"; yield break; }
+            if (c.Port.Paused || Time.timeScale <= 0f && !c.Port.Holding) { c.Error = "paused: 'set paused false' first (the teleport is applied in the next physics step)"; yield break; }
             string target = c.Pos(0);
             float settle;
             if (!F(c.Opt("--settle", "5"), out settle) || settle < 0.2f || settle > 60f) { c.Error = "--settle must be 0.2..60 s"; yield break; }
@@ -297,12 +297,14 @@ namespace NightRacer.AgentPort
             bool applied = ad.Stats.Teleports != tp0;
             float still = 0f; bool settled = false;
             Rigidbody rb = ad.Body;
-            while (applied && Time.realtimeSinceStartup - t0 < settle)
+            float settleGame = 0f;   // RG-135: --settle and the 0.3 s calm window are GAME seconds, or a car rolling on a grade moves N x further at timescale N before the drive starts
+            while (applied && settleGame < settle && Time.realtimeSinceStartup - t0 < settle * 2f + 5f)
             {
                 yield return null;
+                settleGame += Time.deltaTime;
                 StepInfo st = h.LastStep;
                 bool calm = rb != null && rb.linearVelocity.magnitude < 0.3f && st != null && st.WheelsInContact >= 3;
-                still = calm ? still + Time.unscaledDeltaTime : 0f;
+                still = calm ? still + Time.deltaTime : 0f;
                 if (still >= 0.3f) { settled = true; break; }
             }
             Vector3 cp = car.transform.position;
@@ -324,7 +326,7 @@ namespace NightRacer.AgentPort
         {
             IAgentHost h = c.Host;
             if (!h.CanDrive || h.Adapter == null) { c.Error = "drive needs --stream-run agent (in other runs the input controller or the PathBot owns the input)"; yield break; }
-            if (c.Port.Paused || Time.timeScale <= 0f) { c.Error = "paused: 'set paused false' first"; yield break; }
+            if (c.Port.Paused || Time.timeScale <= 0f && !c.Port.Holding) { c.Error = "paused: 'set paused false' first"; yield break; }
             float th, st, br, secs;
             if (c.Args.Length != 4 || !F(c.Args[0], out th) || !F(c.Args[1], out st) || !F(c.Args[2], out br) || !F(c.Args[3], out secs)) { c.Error = "usage: " + Table["drive"].Usage; yield break; }
             if (th < 0f || th > 1f || br < 0f || br > 1f || st < -1f || st > 1f || secs < 0f || secs > 120f) { c.Error = "ranges: throttle 0..1, steer -1..1, brake 0..1, seconds 0..120"; yield break; }

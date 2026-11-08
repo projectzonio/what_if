@@ -149,3 +149,12 @@ inside a class nodes the memory never saw come first, then the lowest memory pen
 Each outgoing edge: teleport 8 m along it facing away from the node, drive 8 game seconds in 0.5 s slices with throttle 0.6 and a pure-pursuit steer along the
 dataset centreline (look-ahead 15 m), oracles after each slice; a `stuck`/`fell`/`flipped` ends the edge early (reflection: the verdict is in, driving on repeats it).
 Deterministic for a given seed and memory file; `--no-memory` ignores the file.
+
+## Fast correctness runs: timescale (RG-135)
+
+- `explore.py --timescale N` (default 1) sets `set timescale N` once the port is up; `--drive-s` stays **game** seconds. Above 1 the `frame_spike` oracle is switched off and the report says `frame_spike: not measured at xN`.
+  **Documented default for correctness sweeps: x4** (seeds 1-3, 40 nodes: same stuck / fell / flipped set as x1, 280-290 s instead of 950-1000 s). Frame time is only judged at x1.
+- PathBot drives: `run-kn5.ps1 -Mode stream ... -TimeScale N -Duration D`; `-Duration` and `-Warmup` are game seconds (wall = (Warmup + Duration) / N + holds). The report notes line `RG-135 timescale xN stream_holds=.. stream_hold_s=.. game_s=.. wall_s=.. effective_speed=..` is printed by run-kn5.
+- Streaming brake: while the collision window (`Planner.CriticalMissing > 0`) is not loaded, `Time.timeScale` is held at 0 (counted in `stream_holds` / `stream_hold_s`, also in the agent `state` answer and the port summary).
+- Agent port above x1: game time only runs while a command is queued or running (lockstep, no coasting between two drive slices); `teleport --settle` and its 0.3 s calm window are game seconds; the oracles' time base is `state.gt` (game seconds). `wait` stays wall time.
+- Do not compare findings across timescales with `--memory` (it changes the planned nodes): use `--no-memory`.
