@@ -102,7 +102,7 @@ namespace NightRacer.StreamingRuntime
 
         // RG-138: at a plain span end (degree-2 node, no other bridge) the deck takes over the approach outline. The span end sits on a bend with a mitre cut, so the sweep's seam probe (0.1-0.9 m from the node, lateral up to
         // half + ShoulderM) lands on the deck wedge: the deck is widened by SpanEndFullW for SpanEndHoldM, then tapers to 0 at SpanEndZoneM (Rework 1: SpanEndFullW = ShoulderM, the deck takes over the approach outline; the sweep's road model widens the bridge outline with the same function).
-        // The barrier is left out over the hold zone and stands on the widened edge after it (WorldGenBridge).
+        // The barrier stands on the widened edge from the span end on (WorldGenBridge, no gap).
         public const float SpanEndHoldM = 1.0f, SpanEndZoneM = 10f, SpanEndFullW = ShoulderM;
         public static double SpanEndWiden(double d) { return d <= SpanEndHoldM ? SpanEndFullW : d >= SpanEndZoneM ? 0.0 : SpanEndFullW * (SpanEndZoneM - d) / (SpanEndZoneM - SpanEndHoldM); }
 

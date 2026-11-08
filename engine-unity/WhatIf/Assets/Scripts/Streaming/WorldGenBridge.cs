@@ -12,7 +12,7 @@ namespace NightRacer.StreamingRuntime
     public sealed partial class WorldGenMap
     {
         public const float RailH = 1.0f, RailT = 0.25f, PierSpacingM = 35f, PierMinClearM = 2f, PierSizeM = 1.2f, PierFootM = 0.5f;
-        public int RailsEndGap, RailsSkipped, PiersBuilt, PiersSkippedClear, PiersSkippedRoad;
+        public int RailsSkipped, PiersBuilt, PiersSkippedClear, PiersSkippedRoad;
 
         // RG-136: why a deck segment has no barrier on one side. Reason null = barrier built. Used by BridgeSegment and by the pitcheck --rails report (one decision, no copy).
         public struct RailSkip { public string Reason; public int Edge, K, Side, Other; public bool OtherBridge; public double DeckMinusOther; public Vector3 Pos; }
@@ -61,7 +61,6 @@ namespace NightRacer.StreamingRuntime
             for (int side = -1; side <= 1; side += 2)
             {
                 if (RailSkipReason(g, k, side).Reason != null) { RailsSkipped++; continue; }
-                if (g.Wx[k] >= SpanEndFullW - 1e-6 && g.Wx[k + 1] >= SpanEndFullW - 1e-6) { RailsEndGap++; continue; }   // RG-138: the first SpanEndHoldM m of a plain span end carry the approach outline (the deck is wider there), the barrier starts behind it
                 // the barrier sits just OUTSIDE the deck width: the lane stays free (the sweep's wall probe counts everything inside the road width); at a span end the deck is wider (g.Wx, RG-138)
                 float oIn0 = side * (h + (float)g.Wx[k] + 0.02f), oIn1 = side * (h + (float)g.Wx[k + 1] + 0.02f);
                 Vector3 inward = -left * side;
