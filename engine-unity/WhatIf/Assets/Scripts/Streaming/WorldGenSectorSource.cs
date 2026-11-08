@@ -563,13 +563,28 @@ namespace NightRacer.StreamingRuntime
             }
             // the fan interpolates between the node and boundary points at shoulder height, so beside a leg it drops under the road corner (up to 9 cm). Each strip's road
             // rectangle (node corners at the leg's own joint height, cut corners = the ribbon's) is laid over the fan: the road surface keeps road height, the fan stays below.
+            // RG-130: a level leg (the generator's minor-leg plateau) has its node edge on the major road; at node height that edge stood above a major road falling away
+            // from the node (5-7 cm lip where the rectangle ended). Its node corners take the height of the sloped leg whose road rectangle holds them.
             foreach (Strip s in strips)
             {
                 var nr = new Vector3((float)(s.Px - s.Nx * s.Half), centre.y, (float)(s.Pz - s.Nz * s.Half));
                 var nl = new Vector3((float)(s.Px + s.Nx * s.Half), centre.y, (float)(s.Pz + s.Nz * s.Half));
+                if (!LegacyGeometry && Math.Abs(s.Y1 - s.Y0) < 0.005) { nr.y = OnSlopedLeg(strips, nr, centre.y); nl.y = OnSlopedLeg(strips, nl, centre.y); }
                 Quad(c, nr, s.Corners[1], s.Corners[2], nl, Vector3.up, Vector2.zero, Vector2.zero, Vector2.zero, Vector2.zero);
             }
             PatchesBuilt++;
+        }
+
+        // height of the first sloped leg's road rectangle (node edge Y0 -> cut edge Y1, linear along the leg) that holds p in plan; fallback when none does
+        static float OnSlopedLeg(List<Strip> strips, Vector3 p, float fallback)
+        {
+            foreach (Strip o in strips)
+            {
+                if (Math.Abs(o.Y1 - o.Y0) < 0.005) continue;
+                double along = (p.x - o.Px) * o.Dx + (p.z - o.Pz) * o.Dz, lat = (p.x - o.Px) * o.Nx + (p.z - o.Pz) * o.Nz;
+                if (along >= -1e-6 && along <= o.Len + 1e-6 && Math.Abs(lat) <= o.Half + 1e-6) return (float)(o.Y0 + (o.Y1 - o.Y0) * along / o.Len);
+            }
+            return fallback;
         }
 
         static bool IsCorner(Strip s, Vector3 p)

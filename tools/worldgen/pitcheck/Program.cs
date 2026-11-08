@@ -1,5 +1,7 @@
 // pitcheck - headless mesh-closed check of the worldgen ground around a node (no Unity process).
 // Origin: RG-120 worker harness (found the InTunnel wedge bug). RG-127 made it a tool: arguments instead of positions, exit codes, batch mode.
+// RG-130: a ground/pit edge is split at every mesh vertex lying on it (within 1 cm), at any fraction (was: whole metres only, so a wall column at a
+// fractional position read as open). --drop-one removes one pit wall triangle to prove the check still reports open.
 // Exit: 0 = every checked place closed, 1 = open edges found (listed), 2 = input error.
 using System;
 using System.Collections.Generic;
@@ -16,10 +18,11 @@ static class Program
     struct Tri { public Vector3 A, B, C; public char Kind; }
 
     const string Usage =
-        "pitcheck [--root <repo>] [--spec <spec.json>] [--rules <world-rules.json>] [--seed N] (--node <id> | --at x,z | --portals) [--range m] [--map] [--max-list N]\n" +
+        "pitcheck [--root <repo>] [--spec <spec.json>] [--rules <world-rules.json>] [--seed N] (--node <id> | --at x,z | --portals) [--range m] [--map] [--max-list N] [--drop-one]\n" +
         "  --node <id>   check the ground mesh around graph node <id>\n" +
         "  --at x,z      check around a world position (no node needed)\n" +
         "  --portals     batch: every tunnel portal node of the generated world (table node / closed / open edges)\n" +
+        "  --drop-one    self-check: remove the pit wall triangle nearest the target that no road/tube/bridge covers; the place must then report open\n" +
         "  --range m     half size of the checked square, default 30\n" +
         "  --map         also print an ASCII top view (north up; G digit = m above centre height, R road, T tube, B bridge, F/f pit floor, . nothing)\n" +
         "  defaults: --root = repo found from the current directory, --spec <root>/tools/worldgen/specs/terrain-10km.json, --rules <root>/artifacts/worldgen/world-rules.json, --seed 1\n" +
@@ -47,6 +50,7 @@ static class Program
                     case "--max-list": maxList = int.Parse(val(), CultureInfo.InvariantCulture); break;
                     case "--portals": portals = true; break;
                     case "--map": map = true; break;
+                    case "--drop-one": dropOne = true; break;
                     case "-h": case "--help": Console.WriteLine(Usage); return 0;
                     default: throw new ArgumentException("unknown argument " + a);
                 }
@@ -140,6 +144,8 @@ static class Program
 
     // Builds the 3x3 sectors around (px,pz): ground + pit, road, tunnel, bridge. Open = ground/pit edge used by one triangle only
     // (not on a sector border, where the neighbour tile closes it). Optionally fills an ASCII top view.
+    static bool dropOne;
+
     static List<string> Check(WorldGenMap world, float px, float pz, double range, StringBuilder map, bool verbose, float cy = 0f)
     {
         SectorId c0 = world.Grid.CellOf(px, pz);
@@ -163,22 +169,69 @@ static class Program
                 AddBuf(tris, ct.Tun.Pos, ct.Tun.Idx, 'T');
                 AddBuf(tris, ct.Brg.Pos, ct.Brg.Idx, 'B');
             }
-        // count each edge; a 4 m tile edge meets the 1 m wall columns (T-junction, watertight but not welded) -> split into 1 m parts
+        if (dropOne)
+        {
+            int best = -1; double bd = double.MaxValue;
+            for (int i = 0; i < tris.Count; i++)
+            {
+                Tri t = tris[i];
+                if (t.Kind != 'W' || Vector3.Cross(t.B - t.A, t.C - t.A).magnitude < 0.1f) continue;   // area > 0.05 m2: a wall quad with bot = top is degenerate
+                Vector3 m = (t.A + t.B + t.C) / 3f;
+                double d = (m.x - px) * (m.x - px) + (m.z - pz) * (m.z - pz);
+                if (d < bd && !Covered(tris, m.x, m.z, m.y)) { bd = d; best = i; }
+            }
+            if (best < 0) Console.WriteLine("drop-one: no uncovered pit wall triangle in the 3x3 sectors");
+            else
+            {
+                Vector3 m = (tris[best].A + tris[best].B + tris[best].C) / 3f;
+                Console.WriteLine("drop-one: removed pit wall triangle at (" + m.x.ToString("F1", CultureInfo.InvariantCulture) + "," + m.y.ToString("F1", CultureInfo.InvariantCulture) + "," + m.z.ToString("F1", CultureInfo.InvariantCulture) + ")");
+                tris.RemoveAt(best);
+            }
+        }
+        // count each edge, split at every ground/pit vertex lying on it within 1 cm (RG-130): tile edges meet the wall columns at any fraction
+        // (T-junction, watertight but not welded). Vertices are bucketed by 1 m plan cell.
         var edges = new Dictionary<string, int>();
         Func<Vector3, string> key = v => Math.Round(v.x * 100) + "," + Math.Round(v.y * 100) + "," + Math.Round(v.z * 100);
+        var cells = new Dictionary<long, List<Vector3>>(); var seen = new HashSet<string>();
+        Func<int, int, long> cellKey = (ix, iz) => ((long)ix << 32) ^ (uint)iz;
+        foreach (Tri t in tris)
+        {
+            if (t.Kind != 'G' && t.Kind != 'F' && t.Kind != 'W') continue;
+            foreach (Vector3 v in new[] { t.A, t.B, t.C })
+            {
+                if (!seen.Add(key(v))) continue;
+                long ck = cellKey((int)Math.Floor(v.x), (int)Math.Floor(v.z));
+                List<Vector3> l; if (!cells.TryGetValue(ck, out l)) cells[ck] = l = new List<Vector3>();
+                l.Add(v);
+            }
+        }
+        var ts = new List<float>();
         foreach (Tri t in tris)
         {
             if (t.Kind != 'G' && t.Kind != 'F' && t.Kind != 'W') continue;
             Vector3[] p = { t.A, t.B, t.C };
             for (int e = 0; e < 3; e++)
             {
-                Vector3 p0 = p[e], p1 = p[(e + 1) % 3];
-                float ex = p1.x - p0.x, ez = p1.z - p0.z;
-                float hl = (float)Math.Sqrt(ex * ex + ez * ez); bool axis = (hl > 3.9f && hl < 4.1f) || (hl > 5.55f && hl < 5.75f);
-                int parts = axis ? 4 : 1;
-                for (int q = 0; q < parts; q++)
+                Vector3 p0 = p[e], p1 = p[(e + 1) % 3], d = p1 - p0;
+                float l2 = d.sqrMagnitude;
+                ts.Clear(); ts.Add(0f); ts.Add(1f);
+                if (l2 > 1e-8f)
+                    for (int ix = (int)Math.Floor(Math.Min(p0.x, p1.x) - 0.01f); ix <= (int)Math.Floor(Math.Max(p0.x, p1.x) + 0.01f); ix++)
+                        for (int iz = (int)Math.Floor(Math.Min(p0.z, p1.z) - 0.01f); iz <= (int)Math.Floor(Math.Max(p0.z, p1.z) + 0.01f); iz++)
+                        {
+                            List<Vector3> l; if (!cells.TryGetValue(cellKey(ix, iz), out l)) continue;
+                            foreach (Vector3 v in l)
+                            {
+                                float u = Vector3.Dot(v - p0, d) / l2;
+                                if (u <= 1e-4f || u >= 1f - 1e-4f) continue;
+                                if ((p0 + d * u - v).sqrMagnitude <= 1e-4f) ts.Add(u);
+                            }
+                        }
+                ts.Sort();
+                for (int q = 0; q + 1 < ts.Count; q++)
                 {
-                    string a = key(Vector3.Lerp(p0, p1, q / (float)parts)), b = key(Vector3.Lerp(p0, p1, (q + 1) / (float)parts));
+                    string a = key(Vector3.Lerp(p0, p1, ts[q])), b = key(Vector3.Lerp(p0, p1, ts[q + 1]));
+                    if (a == b) continue;
                     string k = string.CompareOrdinal(a, b) < 0 ? a + "|" + b : b + "|" + a;
                     int n; edges.TryGetValue(k, out n); edges[k] = n + 1;
                 }

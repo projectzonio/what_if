@@ -367,6 +367,38 @@ GNode N(RoadGraph g, double x, double z, string kind = NodeKind.Joint) => g.AddN
     Check("terrain: a generated hilly world passes every validator including the terrain checks", fnd.Count == 0 && g1.Unconnected == 0, string.Join("; ", fnd.Take(5)));
     Check("terrain: the hilly world has tunnels and viaducts", g1.Graph.Spans.Any(s => s.Kind == "tunnel") && g1.Graph.Spans.Any(s => s.Kind == "bridge" && s.Layer == 0), g1.Graph.Spans.Count + " spans");
     Check("terrain: tunnel cover >= 7.5 m below the surface at every tunnel sample", g1.Graph.Edges.Where(e => e.Span == "tunnel").All(e => Enumerable.Range(0, e.Pts.Length).All(i => g1.Terrain.Natural(e.Pts[i].X, e.Pts[i].Z) - e.H[i] >= 7.5 - 1e-9)));
+    {   // RG-130: at a junction (degree >= 3, no motorway leg) every minor leg holds node height to widest half width + 3 m (adapter cut + 1 m, a station of its own);
+        // the major pair (best class, then closest to 180 deg) has no plateau station
+        int minorOk = 0, minorBad = 0, majorOk = 0, majorBad = 0; string firstBad = "";
+        int[] dg = g1.Graph.Degrees(); var inc = g1.Graph.Incident();
+        int Ord(string c) => c == RoadClass.Motorway ? 0 : c == RoadClass.Primary ? 1 : c == RoadClass.Link ? 2 : c == RoadClass.Secondary ? 3 : 4;
+        foreach (var n in g1.Graph.Nodes)
+        {
+            if (dg[n.Id] < 3) continue;
+            var legs = inc[n.Id].Select(ei => g1.Graph.Edges[ei]).ToList();
+            if (legs.Any(e => e.Class == RoadClass.Motorway) || legs.Count != dg[n.Id]) continue;
+            // leg samples ordered away from the node: distance from the node and height
+            var dist = legs.Select(e => Enumerable.Range(0, e.Pts.Length).Select(i => e.A == n.Id ? i : e.Pts.Length - 1 - i).Select(i => Tuple.Create(V2.Dist(e.Pts[i], n.P), e.H[i])).ToList()).ToList();
+            var ang = legs.Select(e => { V2 q = e.A == n.Id ? e.Pts[1] : e.Pts[e.Pts.Length - 2]; return Math.Atan2(q.Z - n.P.Z, q.X - n.P.X); }).ToList();
+            int bi = -1, bj = -1; double best = double.MaxValue;
+            for (int i = 0; i < legs.Count; i++) for (int j = i + 1; j < legs.Count; j++)
+                {
+                    double d = Math.Abs(ang[i] - ang[j]) % (2 * Math.PI); d = Math.Min(d, 2 * Math.PI - d);
+                    double key = Math.Max(Ord(legs[i].Class), Ord(legs[j].Class)) * 10.0 + (Math.PI - d);
+                    if (key < best) { best = key; bi = i; bj = j; }
+                }
+            double reach = legs.Max(e => e.WidthM) * 0.5 + 3.0;
+            for (int k = 0; k < legs.Count; k++)
+            {
+                bool hasEnd = dist[k].Any(t => Math.Abs(t.Item1 - reach) < 0.05);
+                if (k == bi || k == bj) { if (hasEnd) { majorBad++; if (firstBad == "") firstBad = "major leg edge " + legs[k].Id + " at node " + n.Id; } else majorOk++; continue; }
+                bool level = dist[k].Where(t => t.Item1 <= reach + 0.05).All(t => Math.Abs(t.Item2 - n.Y) < 1e-6);
+                if (hasEnd && level) minorOk++; else { minorBad++; if (firstBad == "") firstBad = "minor leg edge " + legs[k].Id + " at node " + n.Id + (hasEnd ? " not level" : " no plateau station"); }
+            }
+        }
+        Check("terrain: a minor junction leg holds node height to the end of its plateau (adapter cut + 1 m)", minorOk > 0 && minorBad == 0, minorOk + " ok, " + minorBad + " bad; " + firstBad);
+        Check("terrain: the major pair of a junction keeps its profile (no plateau station)", majorOk > 0 && majorBad == 0, majorOk + " ok, " + majorBad + " bad; " + firstBad);
+    }
     {   // RG-128: a road that leaves the motorway at a node shares the motorway height while its footprint overlaps the motorway footprint (ramp at ~27 deg: 0.98 m between the ribbons)
         var mot = g1.Graph.Edges.Where(e => e.Class == RoadClass.Motorway && e.Span == "ground").ToList();
         Func<V2, double[]> nearest = p =>

@@ -154,7 +154,7 @@ namespace NightRacer.StreamingRuntime
             int omitted = 0;
             if (tun.Count > 0) for (int j = 0; j < n; j++) for (int i = 0; i < n; i++) { if (TriOmitted(holes, rw, i, j, 0)) omitted++; if (TriOmitted(holes, rw, i, j, 1)) omitted++; }
             int nv = w * w + 4 * w;
-            int nvCap = nv + omitted * 33;   // RG-120: room for the portal pit (floor corners + wall strips)
+            int nvCap = nv + omitted * 120;   // RG-120: room for the portal pit (floor corners + wall strips); RG-130: + door-boundary pairs and roof-bend columns per wall edge (trimmed to nv below)
             gd.Pos = new Vector3[nvCap]; gd.Nor = new Vector3[nvCap]; gd.Uv = new Vector2[nvCap];
             for (int j = 0; j < w; j++)
                 for (int i = 0; i < w; i++)
