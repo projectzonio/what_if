@@ -76,7 +76,7 @@ if not zip_path.exists():
 r2 = lambda v, d=3: "" if v is None or v == "" else round(float(v), d)
 
 row = {
-    "protocol_version": "1.2", "run_id": a.run_id, "date_utc": env["date_utc"], "device_id": "A", "cpu": env["cpu"], "gpu": env["gpu"],
+    "protocol_version": os.environ.get("NR_PROTOCOL", "1.2"), "run_id": a.run_id, "date_utc": env["date_utc"], "device_id": "A", "cpu": env["cpu"], "gpu": env["gpu"],
     "gpu_driver": env["gpu_driver"], "os": env["os"], "ram_gib": env["ram_gib"], "power_plan": env["power_plan"], "ac_power": env["ac_power"],
     "vsync": run.get("vsync", ""), "fps_cap": run.get("fps_cap", ""), "engine": "unity", "engine_version": run.get("engine", "") + " / " + str(run.get("scripting_backend", "")),
     "graphics_api": run.get("graphics_api", ""), "build_id": build_id, "build_kind": run.get("build_kind", ""),
