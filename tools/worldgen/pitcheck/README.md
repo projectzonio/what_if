@@ -26,6 +26,7 @@ Unity 6000.3.26f1 `UnityEngine.CoreModule.dll` stub. If `check.dll` is missing t
 | `--range m` | half size of the checked square around the target, default 30 |
 | `--map` | ASCII top view, north up, 1 m cells: digit = ground metres above the centre height (`+` ≥ 10, `-` below), `R` road, `T` tube, `B` bridge, `F`/`f` pit floor above/below, `.` nothing |
 | `--max-list N` | how many open edges to print (default 25) |
+| `--rails` | RG-136: viaduct railing report: every deck segment side without a barrier (edge, k, side, x, z, deck y, reason `junctionEnd`/`roadBelow`, other edge, other is bridge, deck minus other road height) + totals per reason. `--at x,z --range m` limits the list, `--rail-tol m` sets the height gate (default 0.5, negative = pre-RG-136 behaviour). Example: `pitcheck.dll --rails --seed 1 --max-list 50` |
 | `--drop-one` | self-check (RG-130): removes the pit wall triangle (area > 0.05 m²) nearest the target that no road/tube/bridge covers and prints where; the place must then report open (exit 1) |
 
 Exit codes: **0** closed, **1** open edges (listed as `OPEN edge (x,y,z) -> (x,y,z)`), **2** input error (unknown argument, missing file, node not in the graph).
