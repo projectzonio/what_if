@@ -21,7 +21,7 @@ namespace NightRacer.StreamingRuntime
     public sealed partial class WorldGenMap
     {
         public static bool LegacyGeometry;   // RG-117: --worldgen-legacy-geo 1 = RG-115 geometry without fixes A / B (before / after shots, mesh hash comparison)
-        public const float CellSize = 256f, ShoulderM = 1.5f, Lift = 0.05f, DeckThickM = 0.6f, ShoulderY = 0.02f;
+        public const float CellSize = 256f, ShoulderM = 1.5f, Lift = 0.05f, DeckThickM = 0.3f, ShoulderY = 0.02f;
 
         sealed class Geo
         {

@@ -71,6 +71,8 @@ namespace NightRacer.StreamingRuntime
                         continue;
                     }
                     C n = cells[ni];
+                    // RG-139 step-down: a valid neighbour lower than the local grade allows (beyond MaxUp) is a ledge: a barrier between the cells blocks it like the empty-neighbour branch
+                    if (StepDown(cc, n, dx * Cell, dz * Cell) && Barrier(c, cx, cc.Y, cz, nx, nz)) continue;
                     if (!Allowed(cc, n, dx * Cell, dz * Cell)) continue;
                     eFrom.Add(ci); eTo.Add(ni);
                     if (!n.Reached) { n.Reached = true; cells[ni] = n; queue.Add(ni); }
@@ -96,7 +98,7 @@ namespace NightRacer.StreamingRuntime
                 if (!InCentre(px, pz)) continue;
                 Reached++;
                 if (x.Road) RoadCells++; else OffCells++;
-                if (!x.Road && !x.Back) { Traps++; c.Sink.Count("trap"); }
+                if (!x.Road && !x.Back) { Traps++; c.Sink.Add("trap", c, px, x.Y, pz, -1, -1f, 0f, "reached off-road cell with no way back to the road"); }   // RG-139: positioned (the gate and the inject can name the place)
             }
             if (cells.Count > MaxCellsPerStep) MaxCellsPerStep = cells.Count;
         }
@@ -137,6 +139,13 @@ namespace NightRacer.StreamingRuntime
             float x0 = Mathf.Floor(x / WorldGenMap.TileStep) * WorldGenMap.TileStep, z0 = Mathf.Floor(z / WorldGenMap.TileStep) * WorldGenMap.TileStep;
             WG.TerrainModel t = c.World.Terrain;
             return t.Hole(x0, z0) || t.Hole(x0 + WorldGenMap.TileStep, z0) || t.Hole(x0, z0 + WorldGenMap.TileStep) || t.Hole(x0 + WorldGenMap.TileStep, z0 + WorldGenMap.TileStep);
+        }
+
+        static bool StepDown(C a, C b, float dx, float dz)
+        {
+            Vector3 n = (a.N + b.N) * 0.5f;
+            float pred = n.y > 1e-3f ? -(n.x * dx + n.z * dz) / n.y : 0f;
+            return (b.Y - a.Y) - pred < -MaxUp;
         }
 
         bool Allowed(C a, C b, float dx, float dz)

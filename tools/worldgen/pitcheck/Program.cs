@@ -32,7 +32,7 @@ static class Program
     static int Main(string[] args)
     {
         string root = null, specPath = null, rulesPath = null, at = null; long seed = 1; int node = -1; double range = 30; int maxList = 25;
-        bool portals = false, map = false, rails = false; double railTol = double.NaN;
+        bool portals = false, map = false, rails = false; double railTol = double.NaN, edgesNear = 0;
         try
         {
             for (int i = 0; i < args.Length; i++)
@@ -51,6 +51,7 @@ static class Program
                     case "--max-list": maxList = int.Parse(val(), CultureInfo.InvariantCulture); break;
                     case "--portals": portals = true; break;
                     case "--map": map = true; break;
+                    case "--edges-near": edgesNear = double.Parse(val(), CultureInfo.InvariantCulture); break;
                     case "--rails": rails = true; break;
                     case "--rail-tol": railTol = double.Parse(val(), CultureInfo.InvariantCulture); break;
                     case "--drop-one": dropOne = true; break;
@@ -141,6 +142,27 @@ static class Program
             { Console.Error.WriteLine("pitcheck: --at expects x,z"); return 2; }
             cy = world.GroundY(cx, cz);
             Console.WriteLine("at " + cx.ToString("F1", CultureInfo.InvariantCulture) + ", " + cz.ToString("F1", CultureInfo.InvariantCulture) + " ground y " + cy.ToString("F1", CultureInfo.InvariantCulture));
+        }
+        if (edgesNear > 0)   // RG-139: every road edge with a sample within --edges-near m of the target (id, span, layer, class, width, nearest sample, its height) + the spans it belongs to
+        {
+            foreach (WG.GEdge ge in res.Graph.Edges)
+            {
+                int bi = -1; double bd = edgesNear;
+                for (int k = 0; k < ge.Pts.Length; k++) { double d = Math.Sqrt((ge.Pts[k].X - cx) * (ge.Pts[k].X - cx) + (ge.Pts[k].Z - cz) * (ge.Pts[k].Z - cz)); if (d <= bd) { bd = d; bi = k; } }
+                if (bi < 0) continue;
+                double hp = ge.H[bi]; double bp = double.MaxValue; int seg = -1; double uu = 0, lat = 0;   // H interpolated at the closest point of the polyline (not only at a sample)
+                for (int k = 0; k + 1 < ge.Pts.Length; k++)
+                {
+                    double ax = ge.Pts[k].X, az = ge.Pts[k].Z, dx = ge.Pts[k + 1].X - ax, dz = ge.Pts[k + 1].Z - az, l2 = dx * dx + dz * dz;
+                    double u = l2 > 0 ? Math.Max(0, Math.Min(1, ((cx - ax) * dx + (cz - az) * dz) / l2)) : 0;
+                    double ex = ax + dx * u - cx, ez = az + dz * u - cz, dd = ex * ex + ez * ez;
+                    if (dd < bp) { bp = dd; hp = ge.H[k] + (ge.H[k + 1] - ge.H[k]) * u; seg = k; uu = u; lat = l2 > 0 ? ((cx - ax) * -dz + (cz - az) * dx) / Math.Sqrt(l2) : 0; }
+                }
+                string sp = " seg " + seg + "+" + uu.ToString("F2", CultureInfo.InvariantCulture) + " lateral(left+) " + lat.ToString("F2", CultureInfo.InvariantCulture) + " m, pts[0..2] (" + ge.Pts[0].X.ToString("F1", CultureInfo.InvariantCulture) + "," + ge.Pts[0].Z.ToString("F1", CultureInfo.InvariantCulture) + ") (" + ge.Pts[1].X.ToString("F1", CultureInfo.InvariantCulture) + "," + ge.Pts[1].Z.ToString("F1", CultureInfo.InvariantCulture) + ") (" + ge.Pts[ge.Pts.Length - 1].X.ToString("F1", CultureInfo.InvariantCulture) + "," + ge.Pts[ge.Pts.Length - 1].Z.ToString("F1", CultureInfo.InvariantCulture) + ") Hproj " + hp.ToString("F2", CultureInfo.InvariantCulture) + " at " + Math.Sqrt(bp).ToString("F1", CultureInfo.InvariantCulture) + " m";
+                foreach (WG.GSpan s in res.Graph.Spans) if (s.Edges.Contains(ge.Id)) sp += " span#" + s.Id + "(" + s.Kind + (s.Viaduct ? " viaduct" : "") + " clear " + s.ClearanceM.ToString("F2", CultureInfo.InvariantCulture) + " cover " + s.CoverDepthM.ToString("F1", CultureInfo.InvariantCulture) + ")";
+                Console.WriteLine("  edge " + ge.Id + " " + ge.Span + " layer " + ge.Layer + " " + ge.Class + " w " + ge.WidthM.ToString("F1", CultureInfo.InvariantCulture) + " len " + ge.LengthM.ToString("F0", CultureInfo.InvariantCulture) + " nodes " + ge.A + "->" + ge.B
+                    + ": nearest k " + bi + "/" + (ge.Pts.Length - 1) + " (" + ge.Pts[bi].X.ToString("F1", CultureInfo.InvariantCulture) + ", " + ge.Pts[bi].Z.ToString("F1", CultureInfo.InvariantCulture) + ") " + bd.ToString("F1", CultureInfo.InvariantCulture) + " m away, H " + ge.H[bi].ToString("F2", CultureInfo.InvariantCulture) + sp);
+            }
         }
         var sb = map ? new StringBuilder() : null;
         List<string> found = Check(world, cx, cz, range, sb, true, cy);

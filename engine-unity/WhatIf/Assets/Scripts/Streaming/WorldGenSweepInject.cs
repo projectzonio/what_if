@@ -5,12 +5,13 @@ using WG = NightRacer.WorldGen;
 
 namespace NightRacer.StreamingRuntime
 {
-    // RG-122 --sweep-inject step|collider|wall|seam|hole|all: one planted defect of each kind, applied to the built Unity objects of the target sector right after
+    // RG-122 --sweep-inject step|collider|wall|seam|hole|all; barrier only by name: one planted defect of each kind, applied to the built Unity objects of the target sector right after
     // its 3 x 3 window is loaded (no hook in WorldGenSectorSource: the sector's GameObjects are found under the stream holder by name). Every kind must be found by
     // the passes at the planted position: step -> step, collider -> ground_over_road, wall -> wall_in_lane, seam -> seam_gap, hole -> hole.
     public sealed class WorldGenSweepInject
     {
         public static readonly string[] Kinds = { "step", "collider", "wall", "seam", "hole" };
+        public const string BarrierKind = "barrier";   // RG-139: explicit only (not in "all"): needs a deck over terrain at most 1 m lower, which not every window has
         public sealed class Plant { public string Kind, Expect, Sector, Detail = ""; public Vector3 At; public float Radius; public bool Applied; public SectorId Id; }
         public readonly List<Plant> Plants = new List<Plant>();
         readonly List<GameObject> temp = new List<GameObject>();
@@ -21,10 +22,10 @@ namespace NightRacer.StreamingRuntime
         {
             Target = target; ColliderTarget = colliderTarget;
             var want = new List<string>(list == "all" ? Kinds : list.Split(','));
-            foreach (string k in Kinds)
+            foreach (string k in new List<string>(Kinds) { BarrierKind })
                 if (want.Contains(k))
-                    Plants.Add(new Plant { Kind = k, Expect = k == "collider" ? "ground_over_road|road_missing" : k == "wall" ? "wall_in_lane" : k == "seam" ? "seam_gap" : k, Id = k == "collider" ? colliderTarget : target, Sector = (k == "collider" ? colliderTarget : target).ToString() });
-            foreach (string k in want) if (System.Array.IndexOf(Kinds, k) < 0) Plants.Add(new Plant { Kind = k, Expect = "?", Detail = "unknown inject kind (step|collider|wall|seam|hole|all)" });
+                    Plants.Add(new Plant { Kind = k, Expect = k == "collider" ? "ground_over_road|road_missing" : k == "wall" ? "wall_in_lane" : k == "seam" ? "seam_gap" : k == "barrier" ? "trap|bridge_edge|fall_off" : k, Id = k == "collider" ? colliderTarget : target, Sector = (k == "collider" ? colliderTarget : target).ToString() });
+            foreach (string k in want) if (System.Array.IndexOf(Kinds, k) < 0 && k != BarrierKind) Plants.Add(new Plant { Kind = k, Expect = "?", Detail = "unknown inject kind (step|collider|wall|seam|hole|all; barrier only by name)" });
         }
 
         static Transform SectorRoot(Transform holder, SectorId id) { return holder != null ? holder.Find("Sector " + id) : null; }
@@ -47,6 +48,7 @@ namespace NightRacer.StreamingRuntime
                     case "wall": Wall(c, p); break;
                     case "seam": Seam(c, root, p); break;
                     case "hole": Hole(c, root, p); break;
+                    case "barrier": Barrier(c, root, p); break;
                 }
             }
             UnityEngine.Physics.SyncTransforms();
@@ -176,6 +178,53 @@ namespace NightRacer.StreamingRuntime
             temp.Add(g);
             p.At = at + left * lane; p.Radius = 2.5f; p.Applied = true;
             p.Detail = "box 1.0 x 1.3 x 2.0 m (across x up x along) " + F1(lane) + " m left of the centre line of edge " + ei + " at s " + F0(s) + " m";
+        }
+
+        // RG-139: the railing of a viaduct is missing (its collider off, the mesh still drawn): a car can leave the deck. The flood must find the fall (bridge_edge / fall_off) and,
+        // beside shallow terrain (<= MaxDown), the cells it reaches below the deck: the guard for the flood step-down (a barrier blocks a step-down, no barrier must not).
+        void Barrier(SweepCtx c, Transform root, Plant p)
+        {
+            Transform v = root.Find("Viaduct");
+            Collider col = v != null ? v.GetComponent<Collider>() : null;
+            if (col == null) { p.Detail += "; sector " + c.Centre + " has no viaduct collider"; return; }
+            // a deck of its own inside the sector (>= 3 bridge samples inside): a Viaduct object can also hold only the piers / railing of a deck that passes the corner
+            float x0 = c.World.Grid.MinX(c.Centre), z0 = c.World.Grid.MinZ(c.Centre), cs = WorldGenMap.CellSize;
+            int deck = 0;
+            foreach (int ei in c.Roads.WindowEdges)
+            {
+                WG.GEdge e = c.Graph.Edges[ei];
+                if (e.Span != "bridge") continue;
+                foreach (WG.V2 q in e.Pts) if (q.X > x0 + 8 && q.X < x0 + cs - 8 && q.Z > z0 + 8 && q.Z < z0 + cs - 8) deck++;
+            }
+            if (deck < 3) { p.Detail += "; sector " + c.Centre + ": only " + deck + " bridge samples inside"; return; }
+            // the guard is for the flood step-down: a deck side with terrain 0.3 - 0.9 m lower (the car steps down onto it once the railing is gone) in the sector
+            int shallow = 0, seen = 0; float dMin = 1e9f, dMax = -1e9f;
+            if (c.World.TerrainOn)
+                foreach (int ei in c.Roads.WindowEdges)
+                {
+                    WG.GEdge e = c.Graph.Edges[ei];
+                    if (e.Span != "bridge") continue;
+                    for (int k = 0; k < e.Pts.Length; k++)
+                    {
+                        double tx = e.Pts[System.Math.Min(k + 1, e.Pts.Length - 1)].X - e.Pts[System.Math.Max(k - 1, 0)].X, tz = e.Pts[System.Math.Min(k + 1, e.Pts.Length - 1)].Z - e.Pts[System.Math.Max(k - 1, 0)].Z, tl = System.Math.Sqrt(tx * tx + tz * tz);
+                        if (tl < 1e-6 || e.Pts[k].X < x0 + 8 || e.Pts[k].X > x0 + cs - 8 || e.Pts[k].Z < z0 + 8 || e.Pts[k].Z > z0 + cs - 8) continue;
+                        for (int side = -1; side <= 1; side += 2)
+                        {
+                            foreach (double extra in new[] { 1.0, 2.0, 3.5 })
+                            {
+                                double off = e.WidthM * 0.5 + extra;
+                                float drop = (float)(e.H[k] - c.World.Terrain.Height(e.Pts[k].X - tz / tl * off * side, e.Pts[k].Z + tx / tl * off * side));
+                                seen++; dMin = Mathf.Min(dMin, drop); dMax = Mathf.Max(dMax, drop);
+                                if (drop > 0.2f && drop < 1.0f) shallow++;
+                            }
+                        }
+                    }
+                }
+            if (shallow < 1) { p.Detail += "; sector " + c.Centre + ": no deck side with terrain 0.2-1.0 m lower (" + shallow + " of " + seen + " samples, deck minus terrain " + F1(dMin) + " .. " + F1(dMax) + " m)"; return; }
+            col.enabled = false;
+            Bounds b = v.GetComponent<MeshRenderer>().bounds;   // a disabled collider reports empty bounds
+            p.At = b.center; p.Radius = Mathf.Max(b.extents.x, b.extents.z) + 2f; p.Applied = true;
+            p.Detail = "viaduct railing + piers collider of sector " + c.Centre + " disabled (mesh still drawn)";
         }
 
         void Seam(SweepCtx c, Transform root, Plant p)
