@@ -129,7 +129,7 @@ namespace NightRacer.StreamingRuntime
             bool deck = false; int edge = -1; float s = -1f;
             foreach (SweepRoads.Hit h in hits) { edge = h.Edge; s = h.S; if (h.Bridge) deck = true; }
             if (portal) c.Sink.Add("fall_off", c, cx, cy, cz, edge, s, -99f, "portal hole edge towards (" + nx.ToString("F0", System.Globalization.CultureInfo.InvariantCulture) + ", " + nz.ToString("F0", System.Globalization.CultureInfo.InvariantCulture) + ")", true, "RG-120");
-            else if (deck) c.Sink.Add("bridge_edge", c, cx, cy, cz, edge, s, -99f, "deck edge without railing, nothing within 20 m below (" + nx.ToString("F0", System.Globalization.CultureInfo.InvariantCulture) + ", " + nz.ToString("F0", System.Globalization.CultureInfo.InvariantCulture) + ")", true, "RG-120");
+            else if (deck) c.Sink.Add("bridge_edge", c, cx, cy, cz, edge, s, -99f, "deck edge without railing, nothing within 20 m below (" + nx.ToString("F0", System.Globalization.CultureInfo.InvariantCulture) + ", " + nz.ToString("F0", System.Globalization.CultureInfo.InvariantCulture) + ")", false, "RG-120");
             else c.Sink.Add("fall_off", c, cx, cy, cz, edge, s, -99f, "no ground within 20 m below the neighbour (" + nx.ToString("F0", System.Globalization.CultureInfo.InvariantCulture) + ", " + nz.ToString("F0", System.Globalization.CultureInfo.InvariantCulture) + ")");
         }
 

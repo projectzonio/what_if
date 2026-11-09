@@ -100,7 +100,7 @@ namespace NightRacer.StreamingRuntime
         public void Add(string type, SweepCtx c, float x, float y, float z, int edge, float s, float value, string detail, bool known = false, string owner = null)
         {
             if (type == "portal_hole" || type == "portal_lid") known = true;
-            if (type == "ground_over_road" && !known && WidthStepJoint(c, edge, x, z, value)) { known = true; owner = "RG-139 (generator: width step at a degree-2 node, ticket proposed RG-140)"; }
+            if (type == "ground_over_road" && !known && WidthStepJoint(c, edge, x, z, value)) { known = true; owner = "generator: width step at a degree-2 node, RG-142"; }
             owner = owner ?? OwnerOf(type);
             string key = type + "|" + Mathf.FloorToInt(x / 4f) + "|" + Mathf.FloorToInt(z / 4f) + "|" + Mathf.FloorToInt(y / 5f);
             SweepTypeCount tc;
