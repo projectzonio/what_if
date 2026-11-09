@@ -4,7 +4,7 @@
 param(
   [ValidateSet('cold','warm','extended')][string]$Series = 'warm',
   [int]$Run = 1,
-  [ValidateSet('Low','Medium')][string]$Profile = 'Low',
+  [ValidateSet('Low','Medium','High')][string]$Profile = 'Low',
   [string]$Resolution = '',
   [double]$Warmup = 30, [double]$Duration = 120,
   [string]$OutDir = '',
@@ -14,7 +14,7 @@ param(
   [switch]$Playground   # RG-036: run the playground (NightRacer.exe --playground-bench) instead of the RG-010 benchmark scene (NightRacerBench.exe)
 )
 $root = (Resolve-Path "$PSScriptRoot/../..").Path
-if (-not $Resolution) { $Resolution = if ($Profile -eq 'Medium') { '1920x1080' } else { '1280x720' } }
+if (-not $Resolution) { $Resolution = if ($Profile -in @('Medium','High')) { '1920x1080' } else { '1280x720' } }
 if (-not $OutDir) { $OutDir = "$root/artifacts/rg030/results/$(Get-Date -Format yyyyMMdd)_unity_A_$Profile" }
 New-Item -ItemType Directory -Force $OutDir | Out-Null
 . "$PSScriptRoot/measure-lock.ps1"
