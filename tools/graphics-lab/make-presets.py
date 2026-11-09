@@ -122,6 +122,9 @@ SELFTEST = {'light': True, 'lightIntensity': 1.5, 'shadows': 'hard', 'shadowReso
 # refusal evidence: must exit 2 with a reason (the renderer has no post-processing; RG-083 made soft shadows supported, so they are no longer refused)
 BAD = {'bad-postaa-fxaa': {**BASE, 'postAA': 'fxaa'}}
 
+# RG-140: launcher Low = s0-baseline + anisoTrack 4 (road markings; car stays 0)
+RG140 = {'s1-low-aniso4': {**BASE, 'anisoTrack': 4}}
+
 # manual drive with the user's current look (VSync on as in the normal drive, borderless like the launcher)
 DRIVE = {'drive-baseline-vsync': {**BASE, 'fullscreen': 'borderless', 'vsync': 1}}
 
@@ -138,7 +141,7 @@ def main():
     for name, over in CANDIDATES.items():
         write(name, {**BASE, **over})
     write('selftest', SELFTEST)
-    for name, values in {**BAD, **DRIVE, **RG082, **RG083, **RG083_DIAG, **RG090}.items():
+    for name, values in {**BAD, **DRIVE, **RG082, **RG083, **RG083_DIAG, **RG090, **RG140}.items():
         write(name, values)
     plan = {'name': 'screening', 'kind': 'screening', 'preconditionPreset': 's0-baseline', 'preconditionS': 300, 'warmupS': 20, 'durationS': 60, 'repeats': 1,
             'runs': list(SCREENING) + ['s0-baseline']}
@@ -168,7 +171,7 @@ def main():
         }
         for name, body in plans.items():
             (OUT.parent / 'plans' / (name + '.json')).write_text(json.dumps({'name': name, **body}, indent=2) + '\n', encoding='utf-8')
-    print('wrote', len(SCREENING) + len(CANDIDATES) + 1 + len(BAD) + len(DRIVE) + len(RG082) + len(RG083) + len(RG083_DIAG) + len(RG090), 'presets and plans/screening.json to', OUT.parent)
+    print('wrote', len(SCREENING) + len(CANDIDATES) + 1 + len(BAD) + len(DRIVE) + len(RG082) + len(RG083) + len(RG083_DIAG) + len(RG090) + len(RG140), 'presets and plans/screening.json to', OUT.parent)
 
 
 if __name__ == '__main__':
