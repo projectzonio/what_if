@@ -291,7 +291,8 @@
     ]
   },
   "review": {
-    "visual_by": "pending",
-    "notes": ""
+    "visual_by": "claude-opus-5.5-orchestrator",
+    "visual_on": "2026-11-10",
+    "notes": "Orchestrator 2026-11-10: QA flag 4.3a confirmed visually: normal map looks washed out (gAMA 0.45455 on every data map; raw XY mean 0.72). NOT usable until decoded to linear at import or replaced. 2x2 tiling: no seam, but large dark blotches repeat visibly; needs macro variation or a large tile size."
   }
 }
