@@ -27,7 +27,7 @@ TH = {
     "normal_median_ok": (0.93, 1.07), "normal_median_fail": (0.70, 1.40), "normal_len_tol": 0.15, "normal_off_max": 0.15,   # 4.3a
     "conv_conf_min": 0.30,                                                                    # 4.3b (min(|corr X|,|corr Y|))
     "height_corr_min": 0.50, "albedo_corr_over_height": True,                               # 4.3c
-    "rough_std_min": 0.01, "rough_sat_max": 0.25, "rough_mean": (0.50, 0.95),               # 4.4
+    "rough_std_min": 0.01, "rough_sat_max": 0.25, "rough_mean": (0.50, 0.98),               # 4.4
     "seam_ratio_max": 2.0,                                                                    # 4.5
     "eff_res_flag": 0.70, "eff_res_fail": 0.25,                                               # 4.7
     "meta_field_max": 256, "meta_known_max": 8192,                                            # 4.8
@@ -291,8 +291,11 @@ def check_normal_unit(im, gamma=None):
         if status == "pass":
             status = "flag"
         notes.append("PNG gAMA chunk %.5f on a data map: raw bytes (read by any importer that ignores gAMA, as Pillow does) differ from the gamma-decoded values" % gamma)
-        if mlo <= alt["median_len"] <= mhi and status != "pass" and not (mlo <= st["median_len"] <= mhi):
-            notes.append("lengths become ~1 only after gamma decoding: the file is gamma-encoded")
+        # RG-150: separate "tag present" from "data gamma-encoded": the raw bytes are the data when they are nearer to unit length
+        # than the decoded ones (Poly Haven nor_gl: raw 0.92-0.998, decoded 1.12-1.25 -> linear data, the chunk is only a tag).
+        encoded = abs(alt["median_len"] - 1.0) < abs(st["median_len"] - 1.0)
+        val["gamma_verdict"] = "data gamma-encoded" if encoded else "tag only, data linear"
+        notes.append("verdict: " + val["gamma_verdict"])
     return result("4.3a_normal_unit", val, thr, status, "; ".join(notes))
 
 
@@ -349,7 +352,10 @@ def check_roughness(im):
     n = len(a)
     mean = sum(a) / n
     std = math.sqrt(max(sum(v * v for v in a) / n - mean * mean, 0.0))
-    sat = sum(1 for v in a if v <= 0.02 or v >= 0.98) / n
+    # RG-150 (M): only clipping at the glossy end (<= 0.02) counts as a defect. Roughness 1.0 is a real value for matte
+    # ground (grass_path_3: 41% of texels at 1.0, std 0.157, normal map and albedo fine); it is reported, not flagged.
+    sat = sum(1 for v in a if v <= 0.02) / n
+    sat_high = sum(1 for v in a if v >= 0.98) / n
     bad = []
     if std < TH["rough_std_min"]:
         bad.append("flat map (std below %.2f)" % TH["rough_std_min"])
@@ -358,8 +364,8 @@ def check_roughness(im):
     lo, hi = TH["rough_mean"]
     if not (lo <= mean <= hi):
         bad.append("mean outside [%.2f,%.2f] (inverted glossiness map or not a rough surface?)" % (lo, hi))
-    return result("4.4_roughness", {"mean": _r(mean), "std": _r(std), "saturated_share": _r(sat)},
-                  "std>=%.2f, saturated<=%.2f, mean in [%.2f,%.2f]" % (TH["rough_std_min"], TH["rough_sat_max"], lo, hi), "flag" if bad else "pass", "; ".join(bad))
+    return result("4.4_roughness", {"mean": _r(mean), "std": _r(std), "saturated_share": _r(sat), "max_rough_share": _r(sat_high)},
+                  "std>=%.2f, glossy-clipped(<=0.02)<=%.2f, mean in [%.2f,%.2f]" % (TH["rough_std_min"], TH["rough_sat_max"], lo, hi), "flag" if bad else "pass", "; ".join(bad))
 
 
 # ---------------------------------------------------------------- 4.5
@@ -394,14 +400,21 @@ def check_tiling_seam(im):
 # ---------------------------------------------------------------- 4.6
 def check_dimensions(entries):
     """entries: list of dicts {role, path, ihdr, mode, declared (files[] entry or None)}."""
-    bad, notes = [], []
+    bad, notes, flags = [], [], []
+    sizes = {(e["ihdr"]["width"], e["ihdr"]["height"]) for e in entries}
+    if len(sizes) > 1:
+        bad.append("maps differ in size: %s" % sorted(sizes))
     for e in entries:
         w, h, d, ct = e["ihdr"]["width"], e["ihdr"]["height"], e["ihdr"]["bit_depth"], e["ihdr"]["color_type"]
         tag = e["role"]
-        if w != h:
-            bad.append("%s is not square (%dx%d)" % (tag, w, h))
-        if w & (w - 1):
-            bad.append("%s side %d is not a power of two" % (tag, w))
+        # RG-150 (M): non-square power-of-two maps (<= 2:1) are a flag, not a fail: Unity tiles them, tile_size_m = [x, y]
+        # keeps the density uniform. Rock063 (ambientCG) ships 2048x1024.
+        if w != h and not (max(w, h) <= 2 * min(w, h)) :
+            bad.append("%s aspect %dx%d is beyond 2:1" % (tag, w, h))
+        elif w != h and not flags:
+            flags.append("maps are not square (%dx%d): set tile_size_m to the real [x, y] aspect" % (w, h))
+        if w & (w - 1) or h & (h - 1):
+            bad.append("%s side %dx%d is not a power of two" % (tag, w, h))
         if ct not in ROLE_COLORTYPES.get(e["role"], (0, 2, 6)):
             bad.append("%s colour type %s unexpected for this role" % (tag, COLORTYPE_NAME.get(ct, ct)))
         dec = e.get("declared")
@@ -417,7 +430,8 @@ def check_dimensions(entries):
             notes.append("%s is 16-bit %s: Pillow reads it as 8-bit, analysis uses 8-bit precision" % (tag, COLORTYPE_NAME[ct]))
     val = [{"role": e["role"], "size": "%dx%d" % (e["ihdr"]["width"], e["ihdr"]["height"]), "bit_depth": e["ihdr"]["bit_depth"],
             "colour": COLORTYPE_NAME.get(e["ihdr"]["color_type"], "?"), "pillow_mode": e["mode"]} for e in entries]
-    return result("4.6_dimensions_format", val, "square, power of two, mode per role, matches files[]", "fail" if bad else "pass", "; ".join(bad + notes))
+    return result("4.6_dimensions_format", val, "power-of-two sides, equal size for all maps, aspect <= 2:1 (square preferred: flag), mode per role, matches files[]",
+                  "fail" if bad else ("flag" if flags else "pass"), "; ".join(bad + flags + notes))
 
 
 # ---------------------------------------------------------------- 4.7

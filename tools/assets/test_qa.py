@@ -154,6 +154,13 @@ class QaTests(unittest.TestCase):
         c = q.check_dimensions([{"role": "albedo", "path": "x", "ihdr": ok, "mode": "RGB", "declared": {"width": 256, "height": 256, "bit_depth": 16}}])
         self.assertEqual(c["status"], "fail")  # bit depth differs from files[]
 
+    def test_non_square_power_of_two_is_flag_not_fail(self):
+        def e(w, h, role="albedo"):
+            return {"role": role, "path": "x", "ihdr": {"width": w, "height": h, "bit_depth": 8, "color_type": 2}, "mode": "RGB", "declared": None}
+        self.assertEqual(q.check_dimensions([e(256, 128), e(256, 128, "normal")])["status"], "flag")
+        self.assertEqual(q.check_dimensions([e(256, 64)])["status"], "fail")  # beyond 2:1
+        self.assertEqual(q.check_dimensions([e(256, 128), e(256, 256, "normal")])["status"], "fail")  # maps differ
+
     def test_modes_16bit_and_rgba_are_accepted(self):
         i16 = Image.new("I;16", (N, N), 30000)
         self.assertEqual(len(q.plane(i16, 64)), 64 * 64)
