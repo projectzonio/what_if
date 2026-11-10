@@ -115,7 +115,9 @@
     "texel_density_px_per_m": 1024.0
   },
   "review": {
-    "visual_by": "pending"
+    "visual_by": "claude-opus-5.5-orchestrator",
+    "visual_on": "2026-11-10",
+    "notes": "Orchestrator 2026-11-10, 1024 px centre crops (albedo/normal GL/roughness) + 2x2 albedo tiling: mossy layered rock, strongly green/ochre (4.1 saturation flag is a true property), 2:1 map, horizontal strata, no seam at 2x2. Usable for cut slopes; the colour is heavy, tint or blend toward grey if it clashes. Real aspect unverified."
   },
   "qa": {
     "tool": "texture-qa.py",

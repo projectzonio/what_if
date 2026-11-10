@@ -105,7 +105,9 @@
     "texel_density_px_per_m": 1575.4
   },
   "review": {
-    "visual_by": "pending"
+    "visual_by": "claude-opus-5.5-orchestrator",
+    "visual_on": "2026-11-10",
+    "notes": "Orchestrator 2026-11-10, 1024 px centre crops (albedo/normal GL/roughness) + 2x2 albedo tiling: dark wet mud with footprints; the prints are recognisable features and will repeat visibly at small tile sizes (use the source size 1.3 m only with macro variation or rotation). No baked light, no seam, strong normal. Usable with care."
   },
   "qa": {
     "tool": "texture-qa.py",

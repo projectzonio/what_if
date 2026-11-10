@@ -105,7 +105,9 @@
     "texel_density_px_per_m": 832.5
   },
   "review": {
-    "visual_by": "pending"
+    "visual_by": "claude-opus-5.5-orchestrator",
+    "visual_on": "2026-11-10",
+    "notes": "Orchestrator 2026-11-10, 1024 px centre crops (albedo/normal GL/roughness) + 2x2 albedo tiling: fine light sandy gravel, very uniform, no baked light, no visible seam, normal plausible (linear data, gAMA only a tag); roughness near 1 everywhere (flat, harmless for matte ground). Usable as a gravel/sand shoulder; replaces gravel_ground_01."
   },
   "qa": {
     "tool": "texture-qa.py",

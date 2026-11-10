@@ -115,7 +115,9 @@
     "texel_density_px_per_m": 819.2
   },
   "review": {
-    "visual_by": "pending"
+    "visual_by": "claude-opus-5.5-orchestrator",
+    "visual_on": "2026-11-10",
+    "notes": "Orchestrator 2026-11-10, 1024 px centre crops (albedo/normal GL/roughness) + 2x2 albedo tiling: dark uniform granular asphalt, no baked light, no seam; normal shallow (short vectors, 4.3a true property). Usable."
   },
   "qa": {
     "tool": "texture-qa.py",

@@ -105,7 +105,9 @@
     "texel_density_px_per_m": 2048.0
   },
   "review": {
-    "visual_by": "pending"
+    "visual_by": "claude-opus-5.5-orchestrator",
+    "visual_on": "2026-11-10",
+    "notes": "Orchestrator 2026-11-10, 1024 px centre crops (albedo/normal GL/roughness) + 2x2 albedo tiling: a dirt path with pebbles and only a few green specks: it is NOT a grass cover, use it as a dirt path or worn verge. No baked light, no seam, normal plausible (gAMA only a tag). Usable."
   },
   "qa": {
     "tool": "texture-qa.py",

@@ -105,7 +105,9 @@
     "texel_density_px_per_m": 1024.0
   },
   "review": {
-    "visual_by": "pending"
+    "visual_by": "claude-opus-5.5-orchestrator",
+    "visual_on": "2026-11-10",
+    "notes": "Orchestrator 2026-11-10, 1024 px centre crops (albedo/normal GL/roughness) + 2x2 albedo tiling: smooth dark-brown compact soil with sparse specks, no leaf litter despite the name; low detail, may read flat at distance (needs macro variation). No baked light, no seam, normal plausible (gAMA only a tag). Usable as soil."
   },
   "qa": {
     "tool": "texture-qa.py",
