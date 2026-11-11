@@ -479,5 +479,74 @@ GNode N(RoadGraph g, double x, double z, string kind = NodeKind.Joint) => g.AddN
     Check("terrain: in the generated world holes are only within 8 m + footprint of a tunnel portal", portals.Count > 0 && holesNearPortal > 0 && holesElsewhere == 0, portals.Count + " portals, " + holesNearPortal + " near, " + holesElsewhere + " elsewhere");
 }
 
+// ---- scatter (RG-151): determinism, sector independence, checks (a)-(c), road dataset unchanged ----
+{
+    var rs = WorldRules.Synthetic();
+    string sj = "{\"seed\":1,\"size_km\":10,\"city\":{\"x\":0,\"z\":0,\"radius_m\":1400},\"villages\":4,\"motorway\":{\"entry_x\":-5000,\"entry_z\":-2200,\"exit_x\":5000,\"exit_z\":1600},\"terrain\":{\"relief_m\":60,\"base_wavelength_m\":1400,\"octaves\":5,\"mountain\":{\"x0\":-3300,\"z0\":-5000,\"x1\":-2700,\"z1\":5000,\"width_m\":2400,\"relief_m\":350},\"settlement_flat_margin_m\":300}}";
+    var sspec = WorldSpec.FromJson(sj);
+    var sres = Generator.Run(sspec, rs);
+    string roadBefore; Export.Build(sres.Graph, sspec, rs, null, out roadBefore);
+    Check("scatter: the generator exposes the city and the villages read-only", sres.Settlements.Count == 5 && sres.Settlements[0].IsCity && sres.Settlements.Skip(1).All(v => !v.IsCity && v.Radius > 0));
+    var village = sres.Settlements.First(v => !v.IsCity);
+    double wx = Math.Floor(village.C.X / 256) * 256 - 512, wz = Math.Floor(village.C.Z / 256) * 256 - 512;
+    var m1 = new ScatterModel(sspec, sres);
+    string h1 = m1.Hash(wx, wz, 1024);
+    string h2 = new ScatterModel(sspec, sres).Hash(wx, wz, 1024);
+    Check("scatter: two runs over a village window give the same hash", h1 == h2, h1 + " vs " + h2);
+    // a sector computed alone equals the same sector computed among its neighbours (no state shared between sectors)
+    int sx = ScatterModel.SectorOf(village.C.X), sz = ScatterModel.SectorOf(village.C.Z);
+    var alone = new ScatterModel(sspec, sres).Sector(sx, sz);
+    var busy = new ScatterModel(sspec, sres);
+    for (int dz = 1; dz >= -1; dz--) for (int dx = 1; dx >= -1; dx--) busy.Sector(sx + dx, sz + dz);
+    var among = busy.Sector(sx, sz);
+    string ka = ScatterModel.Hash(new[] { new KeyValuePair<string, List<Instance>>("S", alone) }), kb = ScatterModel.Hash(new[] { new KeyValuePair<string, List<Instance>>("S", among) });
+    Check("scatter: a sector computed alone equals the same sector computed among neighbours", ka == kb && alone.Count > 0, alone.Count + " vs " + among.Count);
+    Check("scatter: a different seed gives a different scatter hash", WorldSpec.FromJson(sj.Replace("\"seed\":1", "\"seed\":2")) is WorldSpec s2 && new ScatterModel(s2, Generator.Run(s2, rs)).Hash(wx, wz, 1024) != h1);
+
+    // checks (a)-(c) over a village window and a forest window on the mountain foot, every instance audited
+    var audit = new ScatterAudit();
+    foreach (var win in new[] { new[] { wx, wz }, new[] { -3950.0, 300.0 } })
+        for (int z = ScatterModel.SectorOf(win[1]); z <= ScatterModel.SectorOf(win[1] + 1023); z++)
+            for (int x = ScatterModel.SectorOf(win[0]); x <= ScatterModel.SectorOf(win[0] + 1023); x++)
+                m1.AuditSector(audit, x, z, m1.Sector(x, z));
+    Check("scatter (a): every instance keeps its road clearance (0 violations, 0 excluded)", audit.ViolationsA == 0 && audit.Excluded == 0 && audit.Instances > 100, audit.ViolationsA + " violations of " + audit.Instances + " " + string.Join("; ", audit.Samples));
+    Check("scatter (b): no instance on a span, in a hole, above the height band or on too steep ground", audit.ViolationsB == 0, audit.ViolationsB + " " + string.Join("; ", audit.Samples));
+    Check("scatter (c): per-sector counts stay under the caps", audit.ViolationsC == 0 && audit.MaxTreesInSector <= 1500 && audit.MaxBuildingsInSector <= 150);
+    Check("scatter: the windows contain trees, bushes, houses and street trees", audit.Trees > 0 && audit.Houses > 0 && audit.StreetTrees > 0 && audit.Bushes > 0, $"{audit.Trees}/{audit.Bushes}/{audit.Houses}/{audit.StreetTrees}");
+
+    // the audit is not vacuous: crafted bad instances are caught
+    var edge = sres.Graph.Edges.First(e => e.Class == RoadClass.Primary && e.Span == "ground");
+    V2 on = edge.Pts[edge.Pts.Length / 2];
+    var bad = new ScatterAudit();
+    m1.AuditSector(bad, 0, 0, new List<Instance> { new Instance { Kind = ScatterKind.Tree, X = (float)on.X, Z = (float)on.Z, Y = (float)sres.Terrain.Height(on.X, on.Z), Scale = 1 } });
+    Check("scatter audit: a tree on a road centreline violates (a)", bad.ViolationsA == 1);
+    var bad2 = new ScatterAudit();
+    m1.AuditSector(bad2, 0, 0, new List<Instance> { new Instance { Kind = ScatterKind.Tree, X = -3000f, Z = 5000f, Y = 200f, Scale = 1 } });
+    Check("scatter audit: a tree 200 m up violates (b)", bad2.ViolationsB == 1);
+    var tun = sres.Graph.Edges.FirstOrDefault(e => e.Span == "tunnel");
+    if (tun != null)
+    {
+        V2 tp = tun.Pts[tun.Pts.Length / 2];
+        var bad3 = new ScatterAudit();
+        m1.AuditSector(bad3, 0, 0, new List<Instance> { new Instance { Kind = ScatterKind.Bush, X = (float)tp.X, Z = (float)tp.Z, Y = (float)sres.Terrain.Height(tp.X, tp.Z), Scale = 1 } });
+        Check("scatter audit: a bush above a tunnel centreline violates (a) and (b)", bad3.ViolationsA == 1 && bad3.ViolationsB == 1);
+    }
+    var bad4 = new ScatterAudit();
+    var capped = new ScatterModel(sspec, sres) { TreeCap = 1, BuildingCap = 1 };
+    var many = new List<Instance>(); for (int i = 0; i < 3; i++) many.Add(new Instance { Kind = ScatterKind.House, X = -4000 + 30 * i, Z = 4900, Y = 0, Scale = 1 });
+    capped.AuditSector(bad4, 0, 0, many);
+    Check("scatter audit: 3 houses over a cap of 1 violate (c)", bad4.ViolationsC == 1);
+
+    // caps: deterministic thinning of a dense forest sector
+    int fx = ScatterModel.SectorOf(-3500), fz = ScatterModel.SectorOf(900);
+    int full = 0; for (int dz = -2; dz <= 2; dz++) for (int dx = -2; dx <= 2; dx++) full = Math.Max(full, m1.Sector(fx + dx, fz + dz).Count(i => i.Kind == ScatterKind.Tree));
+    var thin = new ScatterModel(sspec, sres) { TreeCap = Math.Max(1, full / 3) };
+    int thinMax = 0; for (int dz = -2; dz <= 2; dz++) for (int dx = -2; dx <= 2; dx++) thinMax = Math.Max(thinMax, thin.Sector(fx + dx, fz + dz).Count(i => i.Kind == ScatterKind.Tree));
+    Check("scatter: a tree cap thins the densest sector below the cap", full > 3 && thinMax <= Math.Max(1, full / 3), full + " -> " + thinMax);
+
+    string roadAfter; Export.Build(sres.Graph, sspec, rs, null, out roadAfter);
+    Check("scatter: the road dataset hash is unchanged by building and running the scatter model", roadBefore == roadAfter, roadBefore + " vs " + roadAfter);
+}
+
 Console.WriteLine(failures == 0 ? "ALL PASSED" : failures + " FAILED");
 return failures == 0 ? 0 : 1;

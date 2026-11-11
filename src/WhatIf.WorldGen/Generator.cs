@@ -6,6 +6,15 @@ using System.Linq;
 
 namespace NightRacer.WorldGen
 {
+    /// <summary>Read-only view of a placed settlement (RG-151): used by the Scatter stage. Does not enter the road dataset or its hash.</summary>
+    public sealed class SettlementInfo
+    {
+        public string Name;
+        public V2 C;
+        public double Radius;
+        public bool IsCity;
+    }
+
     public sealed class GenResult
     {
         public RoadGraph Graph;
@@ -14,6 +23,8 @@ namespace NightRacer.WorldGen
         public int Unconnected;
         /// <summary>Natural and carved terrain (RG-118). Never null; with a flat spec every height is 0 and there are no holes.</summary>
         public TerrainModel Terrain;
+        /// <summary>The city and the villages, in placement order (RG-151). Read-only data, not exported.</summary>
+        public readonly List<SettlementInfo> Settlements = new List<SettlementInfo>();
     }
 
     /// <summary>Road graph generator on flat terrain (RG-110, W3). Stages: settlements, motorway corridor, local street sets, diamond interchange
@@ -84,6 +95,7 @@ namespace NightRacer.WorldGen
             gen._res.Graph = gen._g;
             gen._terrain.Bind(gen._g);
             gen._res.Terrain = gen._terrain;
+            foreach (var st in gen._set) gen._res.Settlements.Add(new SettlementInfo { Name = st.Name, C = st.C, Radius = st.Radius, IsCity = st.IsCity });
             gen._res.Seconds = sw.Elapsed.TotalSeconds;
             return gen._res;
         }

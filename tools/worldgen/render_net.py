@@ -7,6 +7,8 @@
 RG-118: --terrain-dump <file> (written by the CLI: --terrain-dump <file> [--window x0,z0,size,step]) puts a hillshade of the carved terrain under the roads and
 uses the dump window as the view. Tunnels are drawn black with a cyan outline (dashed look), viaducts with an orange outline, crossing bridges keep the blue one.
 
+RG-151: --scatter <scatter.csv> (CLI --scatter-dump) overlays the instances: trees dark green, bushes light green, street trees teal, houses brown squares (drawn under the roads' junction dots).
+
 Colours: motorway red, primary orange, secondary yellow, local light grey, link magenta; bridge edges are drawn thicker with a blue outline;
 junction nodes (degree >= 3) are white dots (interchange nodes green); ends of roads are small grey squares. Scale bar 1 km bottom left.
 """
@@ -75,6 +77,36 @@ def hillshade(dump, px):
     return img.resize((px, px), Image.BILINEAR)
 
 
+SCATTER = {"tree": ((30, 110, 40), 1.6), "bush": ((120, 200, 80), 1.2), "street_tree": ((0, 170, 150), 2.0), "house": ((150, 85, 45), 3.2)}
+
+
+def draw_scatter(dr, path, tf, sc, px):
+    """Instances over the net: dots for plants, squares for houses (about 9 x 11 m, at least 6 px). Rows outside the picture are skipped."""
+    counts = {}
+    rows = []
+    with open(path, encoding="utf-8") as f:
+        next(f)
+        for line in f:
+            c = line.strip().split(",")
+            rows.append((c[0], float(c[2]), float(c[4])))
+    order = ["bush", "tree", "street_tree", "house"]
+    for kind in order:
+        col, r = SCATTER[kind]
+        r = max(r, 0.5 * sc * 5.5) if kind == "house" else r
+        for k, x, z in rows:
+            if k != kind:
+                continue
+            px_, py_ = tf(x, z)
+            if px_ < -5 or py_ < -5 or px_ > px + 5 or py_ > px + 5:
+                continue
+            counts[kind] = counts.get(kind, 0) + 1
+            if kind == "house":
+                dr.rectangle([px_ - r, py_ - r, px_ + r, py_ + r], fill=col, outline=(255, 235, 200))
+            else:
+                dr.ellipse([px_ - r, py_ - r, px_ + r, py_ + r], fill=col)
+    return counts
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--dir", required=True)
@@ -82,6 +114,7 @@ def main(argv=None):
     ap.add_argument("--px", type=int, default=1600)
     ap.add_argument("--centre", help="x,z of the view centre in metres (zoom); default the world centre")
     ap.add_argument("--span-m", type=float, help="side of the square view in metres; default the whole world")
+    ap.add_argument("--scatter", help="scatter.csv from the CLI (RG-151): trees, bushes, houses, street trees drawn over the net")
     ap.add_argument("--terrain-dump", help="hillshade base from the CLI dump (RG-118); its window becomes the view")
     a = ap.parse_args(argv)
     prov = load(a.dir, "provenance")
@@ -121,6 +154,9 @@ def main(argv=None):
                 dr.line(pts, fill=(10, 10, 10), width=WIDTH[cls])
                 continue
             dr.line(pts, fill=COLOURS.get(cls, (255, 255, 255)), width=WIDTH[cls])
+    if a.scatter:
+        counts = draw_scatter(dr, a.scatter, tf, sc, px)
+        print("render_net: scatter overlay", counts)
     for n in nodes:
         x, y = tf(n["pos"][0], n["pos"][2])
         if n["degree"] >= 3:
