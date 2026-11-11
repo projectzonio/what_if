@@ -105,7 +105,9 @@
     "texel_density_px_per_m": 1024.0
   },
   "review": {
-    "visual_by": "pending"
+    "visual_by": "claude-opus-5.5-orchestrator",
+    "visual_on": "2026-11-11",
+    "notes": "Orchestrator 2026-11-11, 1024 px centre crops (albedo/normal GL/roughness/AO) + 2x2 albedo tiling + full frame: green-olive grass with dense brown leaf litter and twigs, an autumn lawn rather than a fresh meadow (reads olive-brown at distance). No baked light, no seam; the 2x2 tiling shows a soft low-frequency light/dark patch that repeats, so break it with macro variation or a larger tile. Normal plausible (gAMA only a tag), roughness near-uniform. Usable as grass cover / verge."
   },
   "qa": {
     "tool": "texture-qa.py",
