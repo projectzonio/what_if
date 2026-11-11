@@ -161,6 +161,14 @@ class QaTests(unittest.TestCase):
         self.assertEqual(q.check_dimensions([e(256, 64)])["status"], "fail")  # beyond 2:1
         self.assertEqual(q.check_dimensions([e(256, 128), e(256, 256, "normal")])["status"], "fail")  # maps differ
 
+    def test_scalar_map_in_rgb_is_accepted_with_note(self):
+        ih = {"width": 256, "height": 256, "bit_depth": 8, "color_type": 2}
+        c = q.check_dimensions([{"role": "roughness", "path": "x", "ihdr": ih, "mode": "RGB", "declared": None}])
+        self.assertEqual(c["status"], "pass")
+        self.assertIn("three channels", c["note"])
+        c = q.check_dimensions([{"role": "albedo", "path": "x", "ihdr": dict(ih, color_type=0), "mode": "L", "declared": None}])
+        self.assertEqual(c["status"], "fail")
+
     def test_modes_16bit_and_rgba_are_accepted(self):
         i16 = Image.new("I;16", (N, N), 30000)
         self.assertEqual(len(q.plane(i16, 64)), 64 * 64)

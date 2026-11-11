@@ -32,7 +32,7 @@ TH = {
     "eff_res_flag": 0.70, "eff_res_fail": 0.25,                                               # 4.7
     "meta_field_max": 256, "meta_known_max": 8192,                                            # 4.8
 }
-ROLE_COLORTYPES = {"albedo": (2, 6), "normal": (2, 6), "roughness": (0,), "ao": (0,), "height": (0, 2, 4, 6), "metallic": (0,)}
+ROLE_COLORTYPES = {"albedo": (2, 6), "normal": (2, 6), "roughness": (0, 2), "ao": (0, 2), "height": (0, 2, 4, 6), "metallic": (0, 2)}
 COLORTYPE_NAME = {0: "gray", 2: "RGB", 3: "palette", 4: "gray+alpha", 6: "RGBA"}
 
 
@@ -426,6 +426,9 @@ def check_dimensions(entries):
         g = e.get("gamma")
         if g is not None and abs(g - 1.0) > 0.01 and e["role"] != "albedo":
             notes.append("%s has a PNG gAMA chunk %.5f (data map: an importer that ignores gAMA reads the raw bytes)" % (tag, g))
+        # RG-152 (M): Poly Haven leafy_grass ships roughness as 16-bit RGB (R == G == B, verified): a scalar map stored in three channels is harmless
+        if ct == 2 and e["role"] in ("roughness", "ao", "metallic"):
+            notes.append("%s is stored as RGB (a scalar map in three channels: the first channel is read)" % tag)
         if d == 16 and ct in (2, 6):
             notes.append("%s is 16-bit %s: Pillow reads it as 8-bit, analysis uses 8-bit precision" % (tag, COLORTYPE_NAME[ct]))
     val = [{"role": e["role"], "size": "%dx%d" % (e["ihdr"]["width"], e["ihdr"]["height"]), "bit_depth": e["ihdr"]["bit_depth"],
