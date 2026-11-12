@@ -50,7 +50,7 @@ namespace NightRacer.StreamingRuntime
             if (sh == null) throw new InvalidOperationException("WorldGenScatter shader missing (Resources/WorldGenScatter.shader)");
             mat = new Material(sh) { name = "worldgen scatter", enableInstancing = true };
             mesh[BTree1] = WorldGenScatterMeshes.TreeLod1(); mesh[BTree2] = WorldGenScatterMeshes.TreeLod2(); mesh[BBush] = WorldGenScatterMeshes.Bush(); mesh[BHouse] = WorldGenScatterMeshes.House();
-            for (int i = 0; i < Buckets; i++) { arr[i] = new Matrix4x4[Chunk]; tri[i] = mesh[i].triangles.Length / 3; }
+            for (int i = 0; i < Buckets; i++) { arr[i] = new Matrix4x4[Chunk]; tri[i] = (int)(mesh[i].GetIndexCount(0) / 3); }
         }
 
         /// <summary>Calls the placement of every village sector and a few more once, before the ride: the first call builds the village lot lists and JITs the placement (RG-151: 4-11 ms cold
