@@ -203,6 +203,17 @@ GNode N(RoadGraph g, double x, double z, string kind = NodeKind.Joint) => g.AddN
     Check("every motorway crossing is a bridge at 5 m", r1.Graph.Spans.All(s => s.Kind == "bridge" && s.ClearanceM >= 5 && s.LengthM >= 60) && r1.Graph.Spans.Count >= 1);
     var json = Json.Parse(files1["nodes"]);
     Check("export parses back as JSON", json is JObj);
+    // RG-142: no width step at a degree-2 node (seeds 1-3 of the 10 km spec)
+    foreach (int sd in new[] { 1, 2, 3 })
+    {
+        var sj2 = WorldSpec.FromJson(spec.Raw); sj2.Seed = sd;
+        var gw = Generator.Run(sj2, WorldRules.Synthetic()).Graph;
+        var deg = gw.Degrees(); var incw = gw.Incident();
+        int bad = 0;
+        for (int n = 0; n < incw.Length; n++)
+            if (deg[n] == 2 && incw[n].Count == 2 && Math.Abs(gw.Edges[incw[n][0]].WidthM - gw.Edges[incw[n][1]].WidthM) > 1e-9) bad++;
+        Check("width joint: no degree-2 node with unequal incident widths, seed " + sd, bad == 0, bad + " nodes");
+    }
 }
 
 // ---- street growth (RG-116): the local constraints, one case each, on a hand-made street set ----
@@ -387,7 +398,7 @@ GNode N(RoadGraph g, double x, double z, string kind = NodeKind.Joint) => g.AddN
                     double key = Math.Max(Ord(legs[i].Class), Ord(legs[j].Class)) * 10.0 + (Math.PI - d);
                     if (key < best) { best = key; bi = i; bj = j; }
                 }
-            double reach = legs.Max(e => e.WidthM) * 0.5 + 3.0;
+            double reach = legs.Max(e => RoadClass.Width(e.Class)) * 0.5 + 3.0; // class width: the terrain plateau is placed from it; RG-142 may widen WidthM of a degree-2 chain by up to 0.5 m per side (still >= 0.5 m inside the +1 m margin)
             for (int k = 0; k < legs.Count; k++)
             {
                 bool hasEnd = dist[k].Any(t => Math.Abs(t.Item1 - reach) < 0.05);

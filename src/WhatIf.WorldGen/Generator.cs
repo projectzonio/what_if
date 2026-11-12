@@ -93,6 +93,8 @@ namespace NightRacer.WorldGen
             var gen = new Generator(spec, rules);
             gen.Execute();
             gen._res.Graph = gen._g;
+            int widened = gen._g.MatchWidthsAtDegree2Nodes();
+            gen.Log("width joints: " + widened + " edges matched at degree-2 nodes");
             gen._terrain.Bind(gen._g);
             gen._res.Terrain = gen._terrain;
             foreach (var st in gen._set) gen._res.Settlements.Add(new SettlementInfo { Name = st.Name, C = st.C, Radius = st.Radius, IsCity = st.IsCity });
