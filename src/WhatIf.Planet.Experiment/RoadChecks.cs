@@ -148,7 +148,8 @@ namespace WhatIf.Planet.Experiment
                 if (snap)
                 {
                     pts.Add(b); double len = 0; for (int i = 1; i < pts.Count; i++) len += Vec3.Angle(pts[i - 1], pts[i]) * R;
-                    double truth = Vec3.Angle(a, b) * R; double pct = Math.Abs(len - truth) / truth * 100; if (pct > st.MaxLenPct) { st.MaxLenPct = pct; st.MaxLenArc = Describe(a, b) + Detail(cr, pts, R, arcOff); } if (pct >= 0.5) st.LenOver++;
+                    double truth = Vec3.Angle(a, b) * R; double pct = Math.Abs(len - truth) / truth * 100; if (pct > st.MaxLenPct) { st.MaxLenPct = pct; st.MaxLenArc = Describe(a, b) + Detail(cr, pts, R, arcOff); }
+                    if (pct >= 0.5) st.LenOver++;
                 }
             }
             return st;
