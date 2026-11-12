@@ -80,17 +80,21 @@ namespace NightRacer.WorldGen
         readonly List<double> _mxCross = new List<double>();
         List<KeyValuePair<double, double>> _bridges = new List<KeyValuePair<double, double>>();
 
-        Generator(WorldSpec spec, WorldRules rules)
+        Generator(WorldSpec spec, WorldRules rules, Func<double, double, double> baseHeight)
         {
             _spec = spec; _rules = rules;
-            _terrain = new TerrainModel(spec);
+            _terrain = new TerrainModel(spec, baseHeight);
             foreach (var s in spec.AllowProvisional) rules.AllowProvisional.Add(s);
         }
 
-        public static GenResult Run(WorldSpec spec, WorldRules rules)
+        public static GenResult Run(WorldSpec spec, WorldRules rules) { return Run(spec, rules, null); }
+
+        /// <summary>RG-167: the same generator on a terrain whose low-frequency base is baseHeight (x, z) -> m (the TerrainModel hook of RG-165); roads are
+        /// routed and profiled on that terrain. null gives exactly Run(spec, rules).</summary>
+        public static GenResult Run(WorldSpec spec, WorldRules rules, Func<double, double, double> baseHeight)
         {
             var sw = Stopwatch.StartNew();
-            var gen = new Generator(spec, rules);
+            var gen = new Generator(spec, rules, baseHeight);
             gen.Execute();
             gen._res.Graph = gen._g;
             int widened = gen._g.MatchWidthsAtDegree2Nodes();
@@ -605,7 +609,7 @@ namespace NightRacer.WorldGen
 
         // ---- test hooks (internal, visible to NightRacer.WorldGen.Tests only) ----
 
-        internal static Generator ForTest(WorldSpec spec, WorldRules rules) { return new Generator(spec, rules); }
+        internal static Generator ForTest(WorldSpec spec, WorldRules rules) { return new Generator(spec, rules, null); }
 
         internal Settlement TestSettlement(V2 c, double radius)
         {

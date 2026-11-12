@@ -336,6 +336,44 @@ void Check(string name, bool ok, string detail = "")
     Check("adapter: WorldGen detail is present but bounded (0 < max |contribution| < relief 60 m)", maxC > 0.1 && maxC < 60, maxC.ToString("F3"));
 }
 
+// ---- RG-167: adapter v2 (RegionWorld + SectorBuild), cube-vertex region F0.L10.r1023.c1023 ----
+{
+    const int M = SectorId.PerFaceSide;
+    var w = WhatIf.Planet.WorldGen.RegionWorld.Build(new RegionId(0, 10, 1023, 1023), 1);   // seed 1: 6.5 s (seed 42: ~20 s)
+    w.BandArea(out double area, out double band);
+    bool corners = true; for (int k = 0; k < 4; k++) corners &= Math.Abs(w.BorderDist(w.CornerX[k], w.CornerZ[k])) < 1e-6;
+    Check("v2: region polygon: corners on the border, origin inside, taper band 1-1.6 % of the area", corners && w.BorderDist(0, 0) > 3000 && band / area > 0.01 && band / area <= 0.016, (100 * band / area).ToString("F3") + " %");
+    Check("v2: the region world has roads", w.Gen.Graph.Edges.Count > 10 && w.Gen.Unconnected == 0, w.Gen.Graph.Edges.Count + " edges, " + w.Gen.Unconnected + " unconnected");
+
+    var corner = new SectorId(0, M - 1, M - 1); var inner = new SectorId(0, M - 1, M - 2);
+    var a = new WhatIf.Planet.WorldGen.AdaptedSector(); var b = new WhatIf.Planet.WorldGen.AdaptedSector();
+    WhatIf.Planet.WorldGen.SectorBuild.Build(w, new QuadSector(corner), a);
+    WhatIf.Planet.WorldGen.SectorBuild.Build(w, new QuadSector(inner), b);
+    int n = QuadSector.Verts * QuadSector.Verts;
+    var qx = new float[n]; var qy = new float[n]; var qz = new float[n]; var qw = new Vec3[n];
+    new QuadSector(corner).Build(1, true, qx, qy, qz, qw);
+    int rimBad = 0, rim = 0; double maxC = 0;
+    for (int j = 0; j < QuadSector.Verts; j++) for (int i = 0; i < QuadSector.Verts; i++)
+        {
+            int k = j * QuadSector.Verts + i; maxC = Math.Max(maxC, Math.Abs(a.Taper[k] * a.Contribution[k]));
+            if (i != 64 && j != 64) continue;   // the two sides on the cube edges = the region border
+            rim++;
+            if (a.Taper[k] != 0 || BitConverter.DoubleToInt64Bits(a.World[k].X) != BitConverter.DoubleToInt64Bits(qw[k].X) || BitConverter.DoubleToInt64Bits(a.World[k].Y) != BitConverter.DoubleToInt64Bits(qw[k].Y) || BitConverter.DoubleToInt64Bits(a.World[k].Z) != BitConverter.DoubleToInt64Bits(qw[k].Z)) rimBad++;
+        }
+    Check("v2: region-border vertices have taper 0 and the plain QuadSector.Build position, bit for bit", rim == 129 && rimBad == 0, rimBad + " of " + rim);
+    Check("v2: WorldGen contribution present inside the region", maxC > 0.1, maxC.ToString("F3"));
+    int diff = 0, pairs = 0;
+    foreach (var (ka, kb) in WhatIf.Planet.Experiment.WorldGenChecks.Shared(a, b))
+    {
+        pairs++;
+        if (BitConverter.DoubleToInt64Bits(a.World[ka].X) != BitConverter.DoubleToInt64Bits(b.World[kb].X) || BitConverter.DoubleToInt64Bits(a.World[ka].Y) != BitConverter.DoubleToInt64Bits(b.World[kb].Y) || BitConverter.DoubleToInt64Bits(a.World[ka].Z) != BitConverter.DoubleToInt64Bits(b.World[kb].Z)) diff++;
+    }
+    Check("v2: two sectors of one region share their 65 edge vertices bit for bit", pairs == 65 && diff == 0, diff + " of " + pairs);
+    var idx = new int[64 * 64 * 6]; WhatIf.Planet.WorldGen.SectorBuild.Triangles(a, idx); double longest = 0;
+    for (int t = 0; t < idx.Length; t += 3) for (int e = 0; e < 3; e++) longest = Math.Max(longest, (a.World[idx[t + e]] - a.World[idx[t + (e + 1) % 3]]).Length);
+    Check("v2: cube-vertex sector triangles use the short diagonal (longest triangle edge < 6.5 m, the long diagonal is 7.8 m)", longest < 6.5, longest.ToString("F3") + " m");
+}
+
 Console.WriteLine(failures == 0 ? "ALL PASSED" : failures + " FAILED");
 return failures == 0 ? 0 : 1;
 

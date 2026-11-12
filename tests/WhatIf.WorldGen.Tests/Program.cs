@@ -572,6 +572,17 @@ GNode N(RoadGraph g, double x, double z, string kind = NodeKind.Joint) => g.AddN
         foreach (float v in gen.Terrain.SampleTile(tx, tz, 256, 4).Heights) Mix(v);
     for (int i = 0; i < 200; i++) { double x = -4900 + 49.3 * i, z = 4700 - 47.1 * i; Mix(gen.Terrain.Height(x, z)); Mix(gen.Terrain.Natural(x, z)); Mix(plain.Height(x, z)); }
     Check("terrain hook: without a base provider Height/Natural/SampleTile are bit-identical to the pre-RG-165 golden hash", h == 0xD221EBA2351460E0UL, h.ToString("X16"));
+
+    // RG-167: Generator.Run(spec, rules, null) is the old Run(spec, rules): same road dataset hash and the same golden terrain hash
+    var genNull = Generator.Run(WorldSpec.FromJson(spec), WorldRules.Synthetic(), null);
+    string hashOld, hashNull;
+    Export.Build(gen.Graph, ws, WorldRules.Synthetic(), null, out hashOld);
+    Export.Build(genNull.Graph, ws, WorldRules.Synthetic(), null, out hashNull);
+    ulong h2 = h; h = 14695981039346656037UL;
+    foreach (var (tx, tz) in new[] { (-128.0, -128.0), (-3328.0, -1024.0), (2048.0, 1536.0) })
+        foreach (float v in genNull.Terrain.SampleTile(tx, tz, 256, 4).Heights) Mix(v);
+    for (int i = 0; i < 200; i++) { double x = -4900 + 49.3 * i, z = 4700 - 47.1 * i; Mix(genNull.Terrain.Height(x, z)); Mix(genNull.Terrain.Natural(x, z)); Mix(plain.Height(x, z)); }
+    Check("generator hook: Run(spec, rules, null) gives the same road dataset hash and terrain golden hash as Run(spec, rules)", hashOld == hashNull && h == 0xD221EBA2351460E0UL && h2 == h, hashOld + " vs " + hashNull + "; " + h.ToString("X16"));
 }
 
 Console.WriteLine(failures == 0 ? "ALL PASSED" : failures + " FAILED");

@@ -9,8 +9,8 @@ using WhatIf.Planet;
 using WhatIf.Planet.Experiment;
 
 // RG-162: WI-ADR-001 experiment runner (quadtree sectors, row 3 revised). Modes:
-//   checks <outdir>            checks (a), (b), (c), r1-r5, w1-w4 (RG-165), deformation -> abc.csv, deform.md (single thread; r5 is timed, so run under the measurement lock)
-//   cost <outdir> <n>          check (d) and w5 once -> d_run<n>.csv, w_run<n>.csv (run under the measurement lock, one process per repetition)
+//   checks <outdir>            checks (a), (b), (c), r1-r5, w1-w4 (RG-165), e1-e4/e6/e8 + e10 region build (RG-167), deformation -> abc.csv, deform.md (single thread; r5 is timed, so run under the measurement lock)
+//   cost <outdir> <n>          check (d), w5 and e10 once -> d_run<n>.csv, w_run<n>.csv, e_run<n>.csv (run under the measurement lock, one process per repetition)
 //   report <outdir> <md> <csv> --sha <sha> --hw "<cpu; power>" --wall <s>   reads abc.csv + d_run*.csv + w_run*.csv, writes result table + verdicts
 CultureInfo.DefaultThreadCurrentCulture = CultureInfo.InvariantCulture; CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
 if (args.Length < 2) { Console.Error.WriteLine("usage: checks|cost|report <outdir> ..."); return 2; }
@@ -29,6 +29,7 @@ if (mode == "checks")
     rows.AddRange(RoadChecks.R4()); Console.WriteLine($"r4 done {sw.Elapsed.TotalSeconds:F1}s");
     rows.AddRange(RoadChecks.R5()); Console.WriteLine($"r5 done {sw.Elapsed.TotalSeconds:F1}s");
     rows.AddRange(WorldGenChecks.Run()); Console.WriteLine($"w1-w4 done {sw.Elapsed.TotalSeconds:F1}s");
+    rows.AddRange(RegionChecks.Run()); Console.WriteLine($"e1-e8 done {sw.Elapsed.TotalSeconds:F1}s");
     File.WriteAllText(Path.Combine(dir, "deform.md"), Deform.Report()); Console.WriteLine($"deformation report done {sw.Elapsed.TotalSeconds:F1}s");
     File.WriteAllLines(Path.Combine(dir, "abc.csv"), rows.Select(r => r.Csv()));
     Console.WriteLine($"abc.csv: {rows.Count} rows, {sw.Elapsed.TotalSeconds:F1} s");
@@ -45,6 +46,12 @@ if (mode == "worldgen")   // RG-165 quick look: w1-w4 rows + one w5 pass, no fil
     WorldGenChecks.CostRun();
     return 0;
 }
+if (mode == "regions")   // RG-167 quick look: e rows + one e10 pass, no files
+{
+    foreach (var r in RegionChecks.Run()) Console.WriteLine(r.Csv());
+    RegionChecks.CostRun(new[] { Checks.Seeds[0] });
+    return 0;
+}
 if (mode == "cost")
 {
     string n = args[2]; var lines = new List<string> { "region,seed,median_ms,p95_ms" };
@@ -55,6 +62,7 @@ if (mode == "cost")
         }
     File.WriteAllLines(Path.Combine(dir, $"d_run{n}.csv"), lines);
     File.WriteAllLines(Path.Combine(dir, $"w_run{n}.csv"), WorldGenChecks.CostRun());
+    File.WriteAllLines(Path.Combine(dir, $"e_run{n}.csv"), RegionChecks.CostRun(new[] { Checks.Seeds[0] }));
     return 0;
 }
 if (mode == "report") return Report();
@@ -92,6 +100,17 @@ int Report()
                 rows.Add(new Row { Check = "w5", Region = cname, Seed = s, Metric = $"adapter build P95 ms (median of {n} P95s: {string.Join(" / ", Col(3).Select(m => m.ToString("F4")))})", Measured = p95.ToString("F4"), Threshold = "< 3", Pass = p95 < 3 });
                 rows.Add(new Row { Check = "w5", Region = cname, Seed = s, Metric = "parts median ms: SectorPlanetInput / TerrainModel construction / 65 x 65 heights (median of the run medians)", Measured = $"{Median(Col(4)):F4} / {Median(Col(5)):F4} / {Median(Col(6)):F4}", Threshold = "report", Pass = true, Diag = true });
             }
+    var eruns = Directory.GetFiles(dir, "e_run*.csv").OrderBy(f => f).Select(f => File.ReadAllLines(f).Skip(1).Select(l => l.Split(',')).ToList()).ToList();
+    if (eruns.Count == 0) rows.Add(new Row { Check = "e10", Region = "all", Seed = "all", Metric = "e_run*.csv missing", Measured = "-", Threshold = "< 3", Pass = false });
+    else foreach (var (sname, _, _) in RegionChecks.Sites()) foreach (ulong seed in new[] { Checks.Seeds[0] })
+            {
+                string s = seed.ToString(); var x = eruns.Select(r => r.First(y => y[0] == sname && y[1] == s)).ToList();
+                List<double> Col(int i) => x.Select(y => double.Parse(y[i])).ToList();
+                double med = Median(Col(2)), p95 = Median(Col(3)); string n = eruns.Count + " runs";
+                rows.Add(new Row { Check = "e10", Region = sname, Seed = s, Metric = $"sector build v2 of {x[0][4]} (65 x 65: lattice direction, region chart, planet base, Height point query, taper) median ms (median of {n} medians: {string.Join(" / ", Col(2).Select(m => m.ToString("F4")))})", Measured = med.ToString("F4"), Threshold = "< 3", Pass = med < 3 });
+                rows.Add(new Row { Check = "e10", Region = sname, Seed = s, Metric = $"sector build v2 P95 ms (median of {n} P95s: {string.Join(" / ", Col(3).Select(m => m.ToString("F4")))})", Measured = p95.ToString("F4"), Threshold = "< 3", Pass = p95 < 3 });
+                rows.Add(new Row { Check = "e10", Region = sname, Seed = s, Metric = "index buffer with the shorter-diagonal split (8 192 triangles) median ms (median of the run medians)", Measured = Median(Col(5)).ToString("F4"), Threshold = "report", Pass = true, Diag = true });
+            }
     File.WriteAllLines(csv, new[] { "check,region,seed,metric,measured,threshold,pass,kind" }.Concat(rows.Select(r => r.Csv())), new UTF8Encoding(false));
     File.WriteAllText(Path.Combine(dir, "spread.txt"), maxSpread.ToString("F4"));
 
@@ -111,13 +130,21 @@ int Report()
         "w3|w3 fails -> the WorldGen contribution is not 0 on the quad edge: fix the taper (RG-165).",
         "w4|w4 is report only (footprint of the deformed quad in the tangent plane).",
         "w5|w5 fails -> the adapter does not fit the streaming budget (BudgetMs 3 ms): report to the orchestrator.",
+        "e1|e1 fails -> sectors of one region do not ask the region chart the same point (adapter v2 bug, RG-167).",
+        "e2|e2 fails -> the region-border taper does not reach the pure planet base on the border, or the band is wider than planned (RG-167).",
+        "e3|e3 fails -> the region chart is not accurate enough for WorldGen rules: smaller chart anchor (RG-166 section 6).",
+        "e4|e4 fails -> WorldGen road rules do not survive the mapping to the sphere: report to the orchestrator.",
+        "e6|e6 is report only (carve sampled at the lattice vs the 4 m grid); worse than the baseline = a finding.",
+        "e8|e8 is report only (float emit into a floating-origin frame; GPU dropouts = e9, later).",
+        "e10|e10 fails -> the v2 sector build does not fit the streaming budget (BudgetMs 3 ms): report to the orchestrator.",
     };
     var sb = new StringBuilder();
-    sb.AppendLine("# What If planet experiment (RG-162, WI-ADR-001 row 3: per-face quadtree leaf sectors; replaces the RG-161 table; RG-165 adds group w = WorldGen adapter)\n");
+    sb.AppendLine("# What If planet experiment (RG-162, WI-ADR-001 row 3: per-face quadtree leaf sectors; replaces the RG-161 table; RG-165 adds group w = WorldGen adapter; RG-167 adds group e = adapter v2, region chart)\n");
     sb.AppendLine($"- Hardware: {hw}\n- Commit: {sha}\n- Wall time of the whole experiment: {wall} s\n- Library `src/WhatIf.Planet` (netstandard2.1; QuadSector, Lattice, Border, Portal, CorridorGraph), console `src/WhatIf.Planet.Experiment`; terrain height = `PlanetNoise.Height` (3D value noise, 4 octaves, 150 m, cells 4096..512 m); NightRacer.WorldGen is reached only through the adapter `src/WhatIf.Planet.WorldGen` (RG-165, group w; doc `what-if-planet-worldgen-adapter.md`).");
     sb.AppendLine($"- Check (d): {runs.Count} separate processes under the measurement lock, single thread, Release, warm; max spread of the medians {maxSpread * 100:F1} %.");
     sb.AppendLine("- Metric change (user 2026-11-12, RG-164): r2 road length is measured only on arcs whose both ends are >= 1 km (along the true arc) from the nearest shifted portal (a portal > 1 cm from its raw crossing); 8 of 3000 arcs (0.27 %) are excluded and reported as diag rows, the old all-arcs maximum 0.5236 % stays visible. The shift line is now: single-portal snap shift (candidate B, `Portal.Snap`) <= 256 m and 0 portals off the segment; candidate A's lateral offset and slide along a border are diag. Geometry unchanged (library not touched).");
     sb.AppendLine($"- Group w (RG-165): w5 timed in the same {wruns.Count} cost processes as check (d) (global warm-up >= 1 s, then 5 warm + 51 timed builds per case and seed); w1-w4 run once in the checks process; sectors: face centre F0.r16384.c16384, cube-edge midpoint F0.r16384.c32767, cube vertex F0.r32767.c32767, each with its 4 neighbours; seeds as (a)-(d); taper band {WhatIf.Planet.WorldGen.SectorAdapter.TaperM:F0} m.");
+    sb.AppendLine($"- Group e (RG-167, adapter v2): one WorldGen world (terrain + roads) per level-10 region in the region chart (`RegionWorld`, `SectorBuild`), taper {WhatIf.Planet.WorldGen.RegionWorld.TaperM:F0} m on region borders only. Sites: {string.Join(", ", RegionChecks.Sites().Select(x => x.Name + " " + x.Region))}; e1, e3, e4 per seed; e2, e6, e8 and the e10 protocol rows on seed {Checks.Seeds[0]} only (run time: Generator.Run takes 3-21 s per region on the planet relief); e10 sector build timed in the same {eruns.Count} cost processes as check (d) (region worlds built first in parallel, untimed; then global warm-up >= 1 s, 5 warm + 51 timed builds per site), plus one diag timing of every seed in the checks process; e10 region world build timed sequentially for the first seed, the other worlds are built in parallel (their time is an upper bound under load).");
     sb.AppendLine("- Row kinds: `protocol` rows decide the verdict; `diag` rows are extra evidence and never turn a FAIL into a PASS.\n");
     bool all = true;
     sb.AppendLine("## Verdict per check (decision rule of what-if-planet-adr-draft.md §4)\n\n| check | verdict | protocol rows failing | meaning for WI-ADR-001 |\n|---|---|---|---|");
@@ -126,7 +153,7 @@ int Report()
         string c = r.Split('|')[0]; var pr = rows.Where(x => x.Check == c && !x.Diag).ToList(); int bad = pr.Count(x => !x.Pass); all &= bad == 0;
         sb.AppendLine($"| {c} | {(bad == 0 ? "PASS" : "FAIL")} | {bad} of {pr.Count} | {(bad == 0 ? "check passed" : r.Split('|')[1])} |");
     }
-    sb.AppendLine($"\n**Overall: {(all ? "all of (a)-(d), r1-r5 and w1-w5 PASS -> the orchestrator may set WI-ADR-001 Accepted." : "NOT all checks pass -> WI-ADR-001 stays Proposed; apply the decision rule of each failing check.")}**\n");
+    sb.AppendLine($"\n**Overall: {(all ? "all of (a)-(d), r1-r5, w1-w5 and the e rows PASS -> the orchestrator may set WI-ADR-001 Accepted." : "NOT all checks pass -> WI-ADR-001 stays Proposed; apply the decision rule of each failing check.")}**\n");
     sb.AppendLine("## Deformation report (report only, no threshold)\n");
     string defPath = Path.Combine(dir, "deform.md"); sb.AppendLine(File.Exists(defPath) ? File.ReadAllText(defPath) : "deform.md missing -> FAIL of the protocol");
     sb.AppendLine("## Result table\n\n| check | region | seed | metric | measured | threshold | pass | kind |\n|---|---|---|---|---|---|---|---|");
