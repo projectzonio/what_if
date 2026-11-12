@@ -394,7 +394,7 @@ namespace WhatIf.Planet.Experiment
                         gap = Math.Max(gap, Math.Sqrt(gx * gx + gy * gy + gz * gz));
                         if (ea[k * 3] == eb[k * 3] && ea[k * 3 + 1] == eb[k * 3 + 1] && ea[k * 3 + 2] == eb[k * 3 + 2]) same++;
                     }
-                    parts.Add($"{dist:F0} m: {gap * 1e6:F1} um, {same}/{sh.Count} bit-identical");
+                    parts.Add($"{dist:F0} m: {gap * 1e6:F1} um / {same} of {sh.Count} bit-identical");
                 }
                 rows.Add(Mk("e8", name, s, $"float emit {label} ({ia} / {ib}): own float32 local mesh x float32 object matrix into a floating-origin frame at 0 / 600 m / 10 km from the seam: max gap of the shared vertices; bit-identical count", string.Join("; ", parts), "report", true, true));
             }

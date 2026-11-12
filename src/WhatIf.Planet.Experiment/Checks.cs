@@ -9,7 +9,7 @@ namespace WhatIf.Planet.Experiment
     public sealed class Row
     {
         public string Check, Region, Seed, Metric, Measured, Threshold; public bool Pass, Diag;
-        public string Csv() => string.Join(",", Check, Region, Seed, Metric.Replace(',', ';'), Measured, Threshold.Replace(',', ';'), Pass ? "PASS" : "FAIL", Diag ? "diag" : "protocol");
+        public string Csv() => string.Join(",", Check, Region, Seed, Metric.Replace(',', ';'), Measured.Replace(',', ';'), Threshold.Replace(',', ';'), Pass ? "PASS" : "FAIL", Diag ? "diag" : "protocol");
     }
 
     public sealed class RegionCase

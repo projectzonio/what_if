@@ -1,4 +1,4 @@
-# RG-162 (was RG-161): runs the WI-ADR-001 experiment (checks a-d, r1-r5; RG-165: group w, the WorldGen adapter, w5 timed in the same cost processes) on this notebook. Refuses while a NightRacer player runs; takes the measurement lock for the
+# RG-162 (was RG-161): runs the WI-ADR-001 experiment (checks a-d, r1-r5; RG-165: group w, the WorldGen adapter, w5 timed in the same cost processes; RG-167: group e, adapter v2, e10 in the same cost processes) on this notebook. Refuses while a NightRacer player runs; takes the measurement lock for the
 # whole run (waits for a held notebook slot, ADR-028); Release build; check (d) = 3 separate processes, rerun once as 3 more when the spread of the medians
 # exceeds 20 %. Raw output: artifacts/whatif-planet/<stamp>/ (git-ignored); result docs: .planning/race-game/docs/what-if-planet-experiment.{md,csv}.
 param([switch]$NoDocs)
@@ -11,7 +11,7 @@ if ($player) { throw "a NightRacer process is running ($($player[0].ProcessName)
 $stamp = Get-Date -Format 'yyyyMMdd-HHmmss'
 $out = Join-Path $repo "artifacts/whatif-planet/$stamp"
 New-Item -ItemType Directory -Force $out | Out-Null
-$own = Enter-MeasureLock 'RG-165 planet experiment'
+$own = Enter-MeasureLock 'RG-167 planet experiment'
 $sw = [Diagnostics.Stopwatch]::StartNew()
 try {
     Push-Location $repo
@@ -42,12 +42,18 @@ try {
         if ($spread -le 0.20) { break }
         if ($pass -eq 1) { $rerun = $true; Write-Host 'spread > 20 %: rerunning check (d) once (3 more runs, d and w5); the report uses only the rerun'; Get-ChildItem $out -File | Where-Object { $_.Name -match '^[dw]_run\d+\.csv$' } | ForEach-Object { Rename-Item $_.FullName ($_.Name + '.pass1') } }
     }
+    # RG-167: e10 (adapter v2 sector build) in 3 own processes after check (d): each builds 4 region worlds in parallel first (untimed), which must not
+    # heat the CPU right before a (d) run
+    foreach ($i in 1..3) {
+        & dotnet $dll ecost $out "$i" 2>&1 | Tee-Object (Join-Path $out "ecost$i.log")
+        if ($LASTEXITCODE -ne 0) { throw "ecost run $i failed ($LASTEXITCODE)" }
+    }
     $sw.Stop()
     $md = if ($NoDocs) { Join-Path $out 'result.md' } else { Join-Path $repo '.planning/race-game/docs/what-if-planet-experiment.md' }
     $csv = if ($NoDocs) { Join-Path $out 'result.csv' } else { Join-Path $repo '.planning/race-game/docs/what-if-planet-experiment.csv' }
     & dotnet $dll report $out $md $csv --sha $sha --hw $hw --wall ([int]$sw.Elapsed.TotalSeconds) 2>&1 | Tee-Object (Join-Path $out 'report.log')
     if ($rerun) { Add-Content $md "`nNote: the first 3 cost runs had a spread above 20 %; check (d) was rerun once (3 more runs) and only the rerun is in the table. First-pass files: d_run*.csv.pass1 and w_run*.csv.pass1 in $out." }
-    Get-ChildItem $out -File | Where-Object { $_.Extension -in '.csv', '.log' } | Get-FileHash -Algorithm SHA256 | ForEach-Object { "$($_.Hash)  $($_.Path -replace [regex]::Escape($out + '\'), '')" } | Set-Content (Join-Path $out 'sha256.txt')
+    Get-ChildItem $out -File | Where-Object { $_.Extension -in '.csv', '.log', '.txt' -and $_.Name -ne 'sha256.txt' } | Get-FileHash -Algorithm SHA256 | ForEach-Object { "$($_.Hash)  $($_.Path -replace [regex]::Escape($out + '\'), '')" } | Set-Content (Join-Path $out 'sha256.txt')
     Write-Host "raw output: $out"
 }
 finally {

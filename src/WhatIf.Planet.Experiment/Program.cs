@@ -10,7 +10,8 @@ using WhatIf.Planet.Experiment;
 
 // RG-162: WI-ADR-001 experiment runner (quadtree sectors, row 3 revised). Modes:
 //   checks <outdir>            checks (a), (b), (c), r1-r5, w1-w4 (RG-165), e1-e4/e6/e8 + e10 region build (RG-167), deformation -> abc.csv, deform.md (single thread; r5 is timed, so run under the measurement lock)
-//   cost <outdir> <n>          check (d), w5 and e10 once -> d_run<n>.csv, w_run<n>.csv, e_run<n>.csv (run under the measurement lock, one process per repetition)
+//   cost <outdir> <n>          check (d) and w5 once -> d_run<n>.csv, w_run<n>.csv
+//   ecost <outdir> <n>         e10 sector build once (RG-167; own process: its parallel region-world build must not heat the CPU before a (d) run) -> e_run<n>.csv (run under the measurement lock, one process per repetition)
 //   report <outdir> <md> <csv> --sha <sha> --hw "<cpu; power>" --wall <s>   reads abc.csv + d_run*.csv + w_run*.csv, writes result table + verdicts
 CultureInfo.DefaultThreadCurrentCulture = CultureInfo.InvariantCulture; CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
 if (args.Length < 2) { Console.Error.WriteLine("usage: checks|cost|report <outdir> ..."); return 2; }
@@ -32,6 +33,7 @@ if (mode == "checks")
     rows.AddRange(RegionChecks.Run()); Console.WriteLine($"e1-e8 done {sw.Elapsed.TotalSeconds:F1}s");
     File.WriteAllText(Path.Combine(dir, "deform.md"), Deform.Report()); Console.WriteLine($"deformation report done {sw.Elapsed.TotalSeconds:F1}s");
     File.WriteAllLines(Path.Combine(dir, "abc.csv"), rows.Select(r => r.Csv()));
+    Peak(dir, "checks", sw.Elapsed.TotalSeconds);
     Console.WriteLine($"abc.csv: {rows.Count} rows, {sw.Elapsed.TotalSeconds:F1} s");
     return 0;
 }
@@ -62,7 +64,14 @@ if (mode == "cost")
         }
     File.WriteAllLines(Path.Combine(dir, $"d_run{n}.csv"), lines);
     File.WriteAllLines(Path.Combine(dir, $"w_run{n}.csv"), WorldGenChecks.CostRun());
+    Peak(dir, "cost" + n, -1);
+    return 0;
+}
+if (mode == "ecost")
+{
+    string n = args[2];
     File.WriteAllLines(Path.Combine(dir, $"e_run{n}.csv"), RegionChecks.CostRun(new[] { Checks.Seeds[0] }));
+    Peak(dir, "ecost" + n, -1);
     return 0;
 }
 if (mode == "report") return Report();
@@ -111,6 +120,8 @@ int Report()
                 rows.Add(new Row { Check = "e10", Region = sname, Seed = s, Metric = $"sector build v2 P95 ms (median of {n} P95s: {string.Join(" / ", Col(3).Select(m => m.ToString("F4")))})", Measured = p95.ToString("F4"), Threshold = "< 3", Pass = p95 < 3 });
                 rows.Add(new Row { Check = "e10", Region = sname, Seed = s, Metric = "index buffer with the shorter-diagonal split (8 192 triangles) median ms (median of the run medians)", Measured = Median(Col(5)).ToString("F4"), Threshold = "report", Pass = true, Diag = true });
             }
+    var peaks = Directory.GetFiles(dir, "peak_*.txt").OrderBy(f => f).Select(f => File.ReadAllText(f).Trim()).ToList();
+    rows.Add(new Row { Check = "e10", Region = "all", Seed = "all", Metric = "experiment processes (RG-167 notebook budget): peak working set MB; managed heap MB at the end; wall s (checks only)", Measured = peaks.Count == 0 ? "missing" : string.Join(" / ", peaks), Threshold = "report", Pass = true, Diag = true });
     File.WriteAllLines(csv, new[] { "check,region,seed,metric,measured,threshold,pass,kind" }.Concat(rows.Select(r => r.Csv())), new UTF8Encoding(false));
     File.WriteAllText(Path.Combine(dir, "spread.txt"), maxSpread.ToString("F4"));
 
@@ -144,7 +155,7 @@ int Report()
     sb.AppendLine($"- Check (d): {runs.Count} separate processes under the measurement lock, single thread, Release, warm; max spread of the medians {maxSpread * 100:F1} %.");
     sb.AppendLine("- Metric change (user 2026-11-12, RG-164): r2 road length is measured only on arcs whose both ends are >= 1 km (along the true arc) from the nearest shifted portal (a portal > 1 cm from its raw crossing); 8 of 3000 arcs (0.27 %) are excluded and reported as diag rows, the old all-arcs maximum 0.5236 % stays visible. The shift line is now: single-portal snap shift (candidate B, `Portal.Snap`) <= 256 m and 0 portals off the segment; candidate A's lateral offset and slide along a border are diag. Geometry unchanged (library not touched).");
     sb.AppendLine($"- Group w (RG-165): w5 timed in the same {wruns.Count} cost processes as check (d) (global warm-up >= 1 s, then 5 warm + 51 timed builds per case and seed); w1-w4 run once in the checks process; sectors: face centre F0.r16384.c16384, cube-edge midpoint F0.r16384.c32767, cube vertex F0.r32767.c32767, each with its 4 neighbours; seeds as (a)-(d); taper band {WhatIf.Planet.WorldGen.SectorAdapter.TaperM:F0} m.");
-    sb.AppendLine($"- Group e (RG-167, adapter v2): one WorldGen world (terrain + roads) per level-10 region in the region chart (`RegionWorld`, `SectorBuild`), taper {WhatIf.Planet.WorldGen.RegionWorld.TaperM:F0} m on region borders only. Sites: {string.Join(", ", RegionChecks.Sites().Select(x => x.Name + " " + x.Region))}; e1, e3, e4 per seed; e2, e6, e8 and the e10 protocol rows on seed {Checks.Seeds[0]} only (run time: Generator.Run takes 3-21 s per region on the planet relief); e10 sector build timed in the same {eruns.Count} cost processes as check (d) (region worlds built first in parallel, untimed; then global warm-up >= 1 s, 5 warm + 51 timed builds per site), plus one diag timing of every seed in the checks process; e10 region world build timed sequentially for the first seed, the other worlds are built in parallel (their time is an upper bound under load).");
+    sb.AppendLine($"- Group e (RG-167, adapter v2): one WorldGen world (terrain + roads) per level-10 region in the region chart (`RegionWorld`, `SectorBuild`), taper {WhatIf.Planet.WorldGen.RegionWorld.TaperM:F0} m on region borders only. Sites: {string.Join(", ", RegionChecks.Sites().Select(x => x.Name + " " + x.Region))}; e1, e3, e4 per seed; e2, e6, e8 and the e10 protocol rows on seed {Checks.Seeds[0]} only (run time: Generator.Run takes 3-21 s per region on the planet relief); e10 sector build timed in {eruns.Count} separate `ecost` processes after the (d) runs (region worlds built first in parallel, untimed; then global warm-up >= 1 s, 5 warm + 51 timed builds per site), plus one diag timing of every seed in the checks process; e10 region world build timed sequentially for the first seed, the other worlds are built in parallel (their time is an upper bound under load).");
     sb.AppendLine("- Row kinds: `protocol` rows decide the verdict; `diag` rows are extra evidence and never turn a FAIL into a PASS.\n");
     bool all = true;
     sb.AppendLine("## Verdict per check (decision rule of what-if-planet-adr-draft.md §4)\n\n| check | verdict | protocol rows failing | meaning for WI-ADR-001 |\n|---|---|---|---|");
@@ -162,6 +173,13 @@ int Report()
     File.WriteAllText(md, sb.ToString(), new UTF8Encoding(false));
     Console.WriteLine($"verdict {(all ? "ALL PASS" : "NOT ALL PASS")}; rows {rows.Count}; max spread {maxSpread * 100:F1} %");
     return 0;
+}
+
+// RG-167: peak working set + managed heap of this process (the notebook is the budget: i3-1215U, shared with the user's rides)
+static void Peak(string dir, string name, double wall)
+{
+    var p = Process.GetCurrentProcess(); p.Refresh();
+    File.WriteAllText(Path.Combine(dir, $"peak_{name}.txt"), $"{name} {p.PeakWorkingSet64 / 1048576.0:F0} MB peak; {GC.GetTotalMemory(false) / 1048576.0:F0} MB managed" + (wall >= 0 ? $"; {wall:F0} s" : ""));
 }
 
 static double Median(List<double> v) { var s = v.OrderBy(x => x).ToList(); return s[s.Count / 2]; }
