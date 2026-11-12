@@ -111,7 +111,18 @@ namespace NightRacer.StreamingRuntime
             data.Remove(id); dirty = true; InstancesLoaded -= d.M.Length;
         }
 
-        public void Draw(Camera cam)
+        // Submitted from RenderPipelineManager.beginCameraRendering for the target camera, not from the Update loop: the agent port renders its pose shots with an extra Camera.Render()
+        // at the end of a frame, which would miss anything submitted earlier in the frame.
+        Camera target; bool hooked;
+        public void SetCamera(Camera cam)
+        {
+            target = cam;
+            if (!hooked) { RenderPipelineManager.beginCameraRendering += OnBeginCamera; hooked = true; }
+        }
+        public void Unhook() { if (hooked) { RenderPipelineManager.beginCameraRendering -= OnBeginCamera; hooked = false; } }
+        void OnBeginCamera(ScriptableRenderContext ctx, Camera cam) { if (cam == target && cam != null) Draw(cam); }
+
+        void Draw(Camera cam)
         {
             if (cam == null) return;
             Vector3 p = cam.transform.position; Quaternion r = cam.transform.rotation;

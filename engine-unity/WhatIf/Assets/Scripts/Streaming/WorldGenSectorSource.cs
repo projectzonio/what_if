@@ -1463,7 +1463,7 @@ namespace NightRacer.StreamingRuntime
             if (Far != null) Far.Update(cam.transform.position, 8);
             UpdateLamps(cam.transform.position);
             Prefetch(cam.transform.position);
-            if (Scatter != null) Scatter.Draw(cam);
+            if (Scatter != null) Scatter.SetCamera(cam);   // drawn from beginCameraRendering
             GeometryUtility.CalculateFrustumPlanes(cam, planes);
             int calls = 0, tris = 0;
             foreach (KeyValuePair<SectorId, Loaded> kv in loaded)
