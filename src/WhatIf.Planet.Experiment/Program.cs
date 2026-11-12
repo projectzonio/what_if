@@ -32,10 +32,10 @@ if (mode == "cost")
 {
     string n = args[2]; var lines = new List<string> { "region,seed,median_ms,p95_ms" };
     foreach (var rc in regions) foreach (ulong seed in Checks.Seeds)
-    {
-        double med, p95; Checks.CostRun(rc, seed, out med, out p95);
-        lines.Add($"{rc.Name},{seed},{med:F5},{p95:F5}"); Console.WriteLine($"d run {n} {rc.Name} seed {seed}: median {med:F4} ms, P95 {p95:F4} ms");
-    }
+        {
+            double med, p95; Checks.CostRun(rc, seed, out med, out p95);
+            lines.Add($"{rc.Name},{seed},{med:F5},{p95:F5}"); Console.WriteLine($"d run {n} {rc.Name} seed {seed}: median {med:F4} ms, P95 {p95:F4} ms");
+        }
     File.WriteAllLines(Path.Combine(dir, $"d_run{n}.csv"), lines);
     return 0;
 }
@@ -53,16 +53,16 @@ int Report()
     var runs = Directory.GetFiles(dir, "d_run*.csv").OrderBy(f => f).Select(f => File.ReadAllLines(f).Skip(1).Select(l => l.Split(',')).ToList()).ToList();
     double maxSpread = 0;
     foreach (var rc in regions) foreach (ulong seed in Checks.Seeds)
-    {
-        var meds = runs.Select(r => double.Parse(r.First(x => x[0] == rc.Name && x[1] == seed.ToString())[2])).ToList();
-        var p95s = runs.Select(r => double.Parse(r.First(x => x[0] == rc.Name && x[1] == seed.ToString())[3])).ToList();
-        double med = Median(meds), p95 = Median(p95s), spread = (meds.Max() - meds.Min()) / med; maxSpread = Math.Max(maxSpread, spread);
-        double share = 38 * med / 10.0;      // sectors/s * ms/sector / 1000 ms/s * 100 %
-        string s = seed.ToString(), n = runs.Count + " runs";
-        rows.Add(new Row { Check = "d", Region = rc.Name, Seed = s, Metric = $"median ms/sector (median of {n} medians: {string.Join(" / ", meds.Select(m => m.ToString("F4")))}; spread {spread * 100:F1} %)", Measured = med.ToString("F4"), Threshold = "<= 0.5", Pass = med <= 0.5 });
-        rows.Add(new Row { Check = "d", Region = rc.Name, Seed = s, Metric = $"P95 ms/sector (median of {n} P95s: {string.Join(" / ", p95s.Select(m => m.ToString("F4")))})", Measured = p95.ToString("F4"), Threshold = "<= 3", Pass = p95 <= 3 });
-        rows.Add(new Row { Check = "d", Region = rc.Name, Seed = s, Metric = "CPU share of one core at 900 km/h / 5 km (38 sectors/s x median) %", Measured = share.ToString("F3"), Threshold = "< 2", Pass = share < 2 });
-    }
+        {
+            var meds = runs.Select(r => double.Parse(r.First(x => x[0] == rc.Name && x[1] == seed.ToString())[2])).ToList();
+            var p95s = runs.Select(r => double.Parse(r.First(x => x[0] == rc.Name && x[1] == seed.ToString())[3])).ToList();
+            double med = Median(meds), p95 = Median(p95s), spread = (meds.Max() - meds.Min()) / med; maxSpread = Math.Max(maxSpread, spread);
+            double share = 38 * med / 10.0;      // sectors/s * ms/sector / 1000 ms/s * 100 %
+            string s = seed.ToString(), n = runs.Count + " runs";
+            rows.Add(new Row { Check = "d", Region = rc.Name, Seed = s, Metric = $"median ms/sector (median of {n} medians: {string.Join(" / ", meds.Select(m => m.ToString("F4")))}; spread {spread * 100:F1} %)", Measured = med.ToString("F4"), Threshold = "<= 0.5", Pass = med <= 0.5 });
+            rows.Add(new Row { Check = "d", Region = rc.Name, Seed = s, Metric = $"P95 ms/sector (median of {n} P95s: {string.Join(" / ", p95s.Select(m => m.ToString("F4")))})", Measured = p95.ToString("F4"), Threshold = "<= 3", Pass = p95 <= 3 });
+            rows.Add(new Row { Check = "d", Region = rc.Name, Seed = s, Metric = "CPU share of one core at 900 km/h / 5 km (38 sectors/s x median) %", Measured = share.ToString("F3"), Threshold = "< 2", Pass = share < 2 });
+        }
     File.WriteAllLines(csv, new[] { "check,region,seed,metric,measured,threshold,pass,kind" }.Concat(rows.Select(r => r.Csv())), new UTF8Encoding(false));
     File.WriteAllText(Path.Combine(dir, "spread.txt"), maxSpread.ToString("F4"));
 

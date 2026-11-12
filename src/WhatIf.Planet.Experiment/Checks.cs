@@ -56,12 +56,12 @@ namespace WhatIf.Planet.Experiment
         {
             int bestA = 0, bestB = 0; double best = double.MaxValue;
             for (int sa = 0; sa < 4; sa++) for (int sb = 0; sb < 4; sb++)
-            {
-                double x = sa < 2 ? (sa == 0 ? -128 : 128) : 0, z = sa < 2 ? 0 : (sa == 2 ? -128 : 128);
-                double x2 = sb < 2 ? (sb == 0 ? -128 : 128) : 0, z2 = sb < 2 ? 0 : (sb == 2 ? -128 : 128);
-                double d = (a.World(x, z, 0) - b.World(x2, z2, 0)).Length;
-                if (d < best) { best = d; bestA = sa; bestB = sb; }
-            }
+                {
+                    double x = sa < 2 ? (sa == 0 ? -128 : 128) : 0, z = sa < 2 ? 0 : (sa == 2 ? -128 : 128);
+                    double x2 = sb < 2 ? (sb == 0 ? -128 : 128) : 0, z2 = sb < 2 ? 0 : (sb == 2 ? -128 : 128);
+                    double d = (a.World(x, z, 0) - b.World(x2, z2, 0)).Length;
+                    if (d < best) { best = d; bestA = sa; bestB = sb; }
+                }
             Vec3[] pa = Side(a, bestA, seed, terrain), pb = Side(b, bestB, seed, terrain);
             double fwd = 0, rev = 0; int n = pa.Length;
             for (int i = 0; i < n; i++) { fwd += (pa[i] - pb[i]).Length; rev += (pa[i] - pb[n - 1 - i]).Length; }
@@ -82,58 +82,58 @@ namespace WhatIf.Planet.Experiment
         static void BlockPairs(RegionCase rc, int cx, int cz, ulong seed, bool terrain, ref double mv, ref double mh)
         {
             for (int iz = cz - 2; iz <= cz + 2; iz++) for (int ix = cx - 2; ix <= cx + 2; ix++)
-            {
-                var f = SectorFrame.Create(new SectorId(rc.Id, ix, iz));
-                if (ix < cx + 2) Acc(ref mv, ref mh, f, SectorFrame.Create(new SectorId(rc.Id, ix + 1, iz)), seed, terrain);
-                if (iz < cz + 2) Acc(ref mv, ref mh, f, SectorFrame.Create(new SectorId(rc.Id, ix, iz + 1)), seed, terrain);
-            }
+                {
+                    var f = SectorFrame.Create(new SectorId(rc.Id, ix, iz));
+                    if (ix < cx + 2) Acc(ref mv, ref mh, f, SectorFrame.Create(new SectorId(rc.Id, ix + 1, iz)), seed, terrain);
+                    if (iz < cz + 2) Acc(ref mv, ref mh, f, SectorFrame.Create(new SectorId(rc.Id, ix, iz + 1)), seed, terrain);
+                }
         }
 
         static void BorderPairs(RegionCase rc, bool aligned, ref double mv, ref double mh, ref int pairs)
         {
             int n = 1 << RegionCase.Level; RegionId r = rc.Id; double R = CubeSphere.Radius;
             for (int dir = 0; dir < 4; dir++) foreach (double frac in new[] { 0.25, 0.5, 0.75 })
-            {
-                double a, b;
-                if (dir < 2) { a = -1 + 2.0 * (r.Col + (dir == 0 ? 1 : 0)) / n; b = -1 + 2.0 * (r.Row + frac) / n; }
-                else { b = -1 + 2.0 * (r.Row + (dir == 2 ? 1 : 0)) / n; a = -1 + 2.0 * (r.Col + frac) / n; }
-                Vec3 p = CubeSphere.FromFaceAB(r.Face, a, b);
-                Vec3 axis = dir == 0 ? CubeSphere.AxisU(r.Face) : dir == 1 ? -CubeSphere.AxisU(r.Face) : dir == 2 ? CubeSphere.AxisV(r.Face) : -CubeSphere.AxisV(r.Face);
-                Vec3 t = (axis - p * Vec3.Dot(axis, p)).Normalized();
-                SectorId ia = SectorFrame.SectorAt((p * R - t * 130).Normalized(), RegionCase.Level), ib = SectorFrame.SectorAt((p * R + t * 130).Normalized(), RegionCase.Level);
-                if (ia.Equals(ib)) continue;
-                SectorFrame fa = SectorFrame.Create(ia), fb;
-                if (!aligned) fb = SectorFrame.Create(ib);
-                else
                 {
-                    Vec3[] axes = { fa.East, -fa.East, fa.North, -fa.North }; Vec3 ta = axes[0];       // A's own axis closest to the outward direction
-                    foreach (var ax in axes) if (Vec3.Dot(ax, t) > Vec3.Dot(ta, t)) ta = ax;
-                    Vec3 cb = (fa.Centre + ta * SectorFrame.Size).Normalized();                    // step 256 m across the border from A's own centre
-                    fb = SectorFrame.FromCentre(SectorFrame.RegionEast(CubeSphere.RegionOf(cb, RegionCase.Level)), cb);
+                    double a, b;
+                    if (dir < 2) { a = -1 + 2.0 * (r.Col + (dir == 0 ? 1 : 0)) / n; b = -1 + 2.0 * (r.Row + frac) / n; }
+                    else { b = -1 + 2.0 * (r.Row + (dir == 2 ? 1 : 0)) / n; a = -1 + 2.0 * (r.Col + frac) / n; }
+                    Vec3 p = CubeSphere.FromFaceAB(r.Face, a, b);
+                    Vec3 axis = dir == 0 ? CubeSphere.AxisU(r.Face) : dir == 1 ? -CubeSphere.AxisU(r.Face) : dir == 2 ? CubeSphere.AxisV(r.Face) : -CubeSphere.AxisV(r.Face);
+                    Vec3 t = (axis - p * Vec3.Dot(axis, p)).Normalized();
+                    SectorId ia = SectorFrame.SectorAt((p * R - t * 130).Normalized(), RegionCase.Level), ib = SectorFrame.SectorAt((p * R + t * 130).Normalized(), RegionCase.Level);
+                    if (ia.Equals(ib)) continue;
+                    SectorFrame fa = SectorFrame.Create(ia), fb;
+                    if (!aligned) fb = SectorFrame.Create(ib);
+                    else
+                    {
+                        Vec3[] axes = { fa.East, -fa.East, fa.North, -fa.North }; Vec3 ta = axes[0];       // A's own axis closest to the outward direction
+                        foreach (var ax in axes) if (Vec3.Dot(ax, t) > Vec3.Dot(ta, t)) ta = ax;
+                        Vec3 cb = (fa.Centre + ta * SectorFrame.Size).Normalized();                    // step 256 m across the border from A's own centre
+                        fb = SectorFrame.FromCentre(SectorFrame.RegionEast(CubeSphere.RegionOf(cb, RegionCase.Level)), cb);
+                    }
+                    Acc(ref mv, ref mh, fa, fb, 0, false); pairs++;
                 }
-                Acc(ref mv, ref mh, fa, fb, 0, false); pairs++;
-            }
         }
 
         static void VertexPairs(RegionCase rc, ref double mv, ref double mh, ref int pairs)
         {
             double R = CubeSphere.Radius;
             for (int cu = 0; cu < 2; cu++) for (int cv = 0; cv < 2; cv++)
-            {
-                Vec3 v = CubeSphere.RegionCorner(rc.Id, cu, cv), e, nn; CubeSphere.TangentAxes(rc.Id.Face, v, out e, out nn);
-                var ids = new List<SectorId>();
-                foreach (double sx in new[] { -130.0, 130.0 }) foreach (double sz in new[] { -130.0, 130.0 })
                 {
-                    var id = SectorFrame.SectorAt((v * R + e * sx + nn * sz).Normalized(), RegionCase.Level);
-                    if (!ids.Contains(id)) ids.Add(id);
+                    Vec3 v = CubeSphere.RegionCorner(rc.Id, cu, cv), e, nn; CubeSphere.TangentAxes(rc.Id.Face, v, out e, out nn);
+                    var ids = new List<SectorId>();
+                    foreach (double sx in new[] { -130.0, 130.0 }) foreach (double sz in new[] { -130.0, 130.0 })
+                        {
+                            var id = SectorFrame.SectorAt((v * R + e * sx + nn * sz).Normalized(), RegionCase.Level);
+                            if (!ids.Contains(id)) ids.Add(id);
+                        }
+                    for (int i = 0; i < ids.Count; i++) for (int j = i + 1; j < ids.Count; j++)
+                        {
+                            SectorFrame fa = SectorFrame.Create(ids[i]), fb = SectorFrame.Create(ids[j]);
+                            if ((fa.Centre - fb.Centre).Length > 300) continue;                           // diagonal sectors only touch in a point
+                            Acc(ref mv, ref mh, fa, fb, 0, false); pairs++;
+                        }
                 }
-                for (int i = 0; i < ids.Count; i++) for (int j = i + 1; j < ids.Count; j++)
-                {
-                    SectorFrame fa = SectorFrame.Create(ids[i]), fb = SectorFrame.Create(ids[j]);
-                    if ((fa.Centre - fb.Centre).Length > 300) continue;                           // diagonal sectors only touch in a point
-                    Acc(ref mv, ref mh, fa, fb, 0, false); pairs++;
-                }
-            }
         }
 
         public static List<Row> CheckA(RegionCase rc)
@@ -237,11 +237,11 @@ namespace WhatIf.Planet.Experiment
             for (int i = 0; i < 300; i++) SectorFrame.Create(new SectorId(rc.Id, -20 + i % 20, -20 + i / 20)).Build(seed, lx, ly, lz);   // warm (JIT + caches), untimed
             var ms = new double[1000]; int k = 0; double sink = 0;
             for (int iz = -16; iz < 16 && k < 1000; iz++) for (int ix = -16; ix < 16 && k < 1000; ix++)
-            {
-                long t0 = Stopwatch.GetTimestamp();
-                var f = SectorFrame.Create(new SectorId(rc.Id, ix, iz)); f.Build(seed, lx, ly, lz);
-                long t1 = Stopwatch.GetTimestamp(); ms[k++] = (t1 - t0) * 1000.0 / Stopwatch.Frequency; sink += ly[2113];
-            }
+                {
+                    long t0 = Stopwatch.GetTimestamp();
+                    var f = SectorFrame.Create(new SectorId(rc.Id, ix, iz)); f.Build(seed, lx, ly, lz);
+                    long t1 = Stopwatch.GetTimestamp(); ms[k++] = (t1 - t0) * 1000.0 / Stopwatch.Frequency; sink += ly[2113];
+                }
             if (sink == double.MinValue) Console.WriteLine();      // keep the work observable
             Array.Sort(ms); medianMs = ms[500]; p95Ms = ms[(int)(ms.Length * 0.95)];
         }

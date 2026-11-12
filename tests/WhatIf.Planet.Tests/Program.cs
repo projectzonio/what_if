@@ -46,12 +46,12 @@ void Check(string name, bool ok, string detail = "")
     {
         int n = 64;
         for (int r = 0; r < n; r++) for (int c = 0; c < n; c++)
-        {
-            var id = new RegionId(0, 6, r, c);
-            Vec3 p00 = CubeSphere.RegionCorner(id, 0, 0), p10 = CubeSphere.RegionCorner(id, 1, 0), p01 = CubeSphere.RegionCorner(id, 0, 1), p11 = CubeSphere.RegionCorner(id, 1, 1);
-            double area = 0.5 * Vec3.Cross(p10 - p00, p01 - p00).Length + 0.5 * Vec3.Cross(p10 - p11, p01 - p11).Length;   // two flat triangles
-            cellMin = Math.Min(cellMin, area); cellMax = Math.Max(cellMax, area);
-        }
+            {
+                var id = new RegionId(0, 6, r, c);
+                Vec3 p00 = CubeSphere.RegionCorner(id, 0, 0), p10 = CubeSphere.RegionCorner(id, 1, 0), p01 = CubeSphere.RegionCorner(id, 0, 1), p11 = CubeSphere.RegionCorner(id, 1, 1);
+                double area = 0.5 * Vec3.Cross(p10 - p00, p01 - p00).Length + 0.5 * Vec3.Cross(p10 - p11, p01 - p11).Length;   // two flat triangles
+                cellMin = Math.Min(cellMin, area); cellMax = Math.Max(cellMax, area);
+            }
     }
     Check("equal-angle area spread 1.35..1.45 : 1", cellMax / cellMin > 1.35 && cellMax / cellMin < 1.45, (cellMax / cellMin).ToString("F3"));
     var r10 = CubeSphere.RegionOf(new Vec3(1, 0, 0), 10);
@@ -65,60 +65,60 @@ void Check(string name, bool ok, string detail = "")
     int bad = 0, undirected = 0;
     var seen = new HashSet<string>();
     for (int f = 0; f < 6; f++) for (int d = 0; d < 4; d++)
-    {
-        var r = new RegionId(f, 0, 0, 0); var nb = CubeSphere.Neighbour(r, d);
-        bool symmetric = false;
-        for (int d2 = 0; d2 < 4; d2++) if (CubeSphere.Neighbour(nb, d2).Equals(r)) symmetric = true;
-        if (!symmetric || nb.Face == f) bad++;
-        string key = Math.Min(f, nb.Face) + "-" + Math.Max(f, nb.Face);
-        if (seen.Add(key)) undirected++;
-    }
+        {
+            var r = new RegionId(f, 0, 0, 0); var nb = CubeSphere.Neighbour(r, d);
+            bool symmetric = false;
+            for (int d2 = 0; d2 < 4; d2++) if (CubeSphere.Neighbour(nb, d2).Equals(r)) symmetric = true;
+            if (!symmetric || nb.Face == f) bad++;
+            string key = Math.Min(f, nb.Face) + "-" + Math.Max(f, nb.Face);
+            if (seen.Add(key)) undirected++;
+        }
     Check("level 0: 24 directed relations, all symmetric, 12 distinct cube edges", bad == 0 && undirected == 12, bad + " bad, " + undirected + " edges");
 
     foreach (int level in new[] { 1, 2, 3, 5, 10 })
     {
         int n = 1 << level; int asym = 0, geom = 0, checkedCount = 0;
         for (int f = 0; f < 6; f++) for (int i = 0; i < n; i++) for (int d = 0; d < 4; d++)
-        {
-            // cells on the face rim in direction d
-            int row = d == 3 ? 0 : d == 2 ? n - 1 : i, col = d == 1 ? 0 : d == 0 ? n - 1 : i;
-            var r = new RegionId(f, level, row, col); var nb = CubeSphere.Neighbour(r, d);
-            checkedCount++;
-            bool symmetric = false;
-            for (int d2 = 0; d2 < 4; d2++) if (CubeSphere.Neighbour(nb, d2).Equals(r)) symmetric = true;
-            if (!symmetric) asym++;
-            // geometric: neighbour centre is about one cell away (less than 1.6 cells), never a far jump
-            double cell = (CubeSphere.RegionCorner(r, 1, 0) - CubeSphere.RegionCorner(r, 0, 0)).Length;
-            if ((CubeSphere.RegionCentre(r) - CubeSphere.RegionCentre(nb)).Length > 1.7 * cell) geom++;
-            // the shared side: both regions have a corner pair that coincides
-            int shared = 0;
-            for (int a = 0; a < 4; a++) for (int b = 0; b < 4; b++)
-                if ((CubeSphere.RegionCorner(r, a & 1, a >> 1) - CubeSphere.RegionCorner(nb, b & 1, b >> 1)).Length < 1e-12) shared++;
-            if (shared != 2) geom++;
-        }
+                {
+                    // cells on the face rim in direction d
+                    int row = d == 3 ? 0 : d == 2 ? n - 1 : i, col = d == 1 ? 0 : d == 0 ? n - 1 : i;
+                    var r = new RegionId(f, level, row, col); var nb = CubeSphere.Neighbour(r, d);
+                    checkedCount++;
+                    bool symmetric = false;
+                    for (int d2 = 0; d2 < 4; d2++) if (CubeSphere.Neighbour(nb, d2).Equals(r)) symmetric = true;
+                    if (!symmetric) asym++;
+                    // geometric: neighbour centre is about one cell away (less than 1.6 cells), never a far jump
+                    double cell = (CubeSphere.RegionCorner(r, 1, 0) - CubeSphere.RegionCorner(r, 0, 0)).Length;
+                    if ((CubeSphere.RegionCentre(r) - CubeSphere.RegionCentre(nb)).Length > 1.7 * cell) geom++;
+                    // the shared side: both regions have a corner pair that coincides
+                    int shared = 0;
+                    for (int a = 0; a < 4; a++) for (int b = 0; b < 4; b++)
+                            if ((CubeSphere.RegionCorner(r, a & 1, a >> 1) - CubeSphere.RegionCorner(nb, b & 1, b >> 1)).Length < 1e-12) shared++;
+                    if (shared != 2) geom++;
+                }
         Check($"level {level}: neighbour of my neighbour is me, shared side has 2 common corners ({checkedCount} rim cells x 4)", asym == 0 && geom == 0, asym + " asym, " + geom + " geom");
     }
 
     // 8 cube corners: three regions meet, each pair adjacent
     int cornerBad = 0, corners = 0;
     for (int sx = -1; sx <= 1; sx += 2) for (int sy = -1; sy <= 1; sy += 2) for (int sz = -1; sz <= 1; sz += 2)
-    {
-        Vec3 c = new Vec3(sx, sy, sz).Normalized(); corners++;
-        var set = new HashSet<RegionId>();
-        for (int f = 0; f < 6; f++) for (int row = 0; row < 8; row++) for (int col = 0; col < 8; col++)
-        {
-            var r = new RegionId(f, 3, row, col);
-            for (int a = 0; a < 4; a++) if ((CubeSphere.RegionCorner(r, a & 1, a >> 1) - c).Length < 1e-12) set.Add(r);
-        }
-        if (set.Count != 3) { cornerBad++; continue; }
-        var arr = new List<RegionId>(set);
-        for (int i = 0; i < 3; i++) for (int j = 0; j < 3; j++) if (i != j)
-        {
-            bool adj = false;
-            for (int d = 0; d < 4; d++) if (CubeSphere.Neighbour(arr[i], d).Equals(arr[j])) adj = true;
-            if (!adj) cornerBad++;
-        }
-    }
+            {
+                Vec3 c = new Vec3(sx, sy, sz).Normalized(); corners++;
+                var set = new HashSet<RegionId>();
+                for (int f = 0; f < 6; f++) for (int row = 0; row < 8; row++) for (int col = 0; col < 8; col++)
+                        {
+                            var r = new RegionId(f, 3, row, col);
+                            for (int a = 0; a < 4; a++) if ((CubeSphere.RegionCorner(r, a & 1, a >> 1) - c).Length < 1e-12) set.Add(r);
+                        }
+                if (set.Count != 3) { cornerBad++; continue; }
+                var arr = new List<RegionId>(set);
+                for (int i = 0; i < 3; i++) for (int j = 0; j < 3; j++) if (i != j)
+                        {
+                            bool adj = false;
+                            for (int d = 0; d < 4; d++) if (CubeSphere.Neighbour(arr[i], d).Equals(arr[j])) adj = true;
+                            if (!adj) cornerBad++;
+                        }
+            }
     Check("8 cube corners: 3 regions each, pairwise adjacent through the neighbour table", corners == 8 && cornerBad == 0, cornerBad.ToString());
 }
 
