@@ -504,6 +504,28 @@ namespace WhatIf.Planet.Experiment
             return lines;
         }
 
+        /// <summary>RG-170 split probe (mode "split"): per worst sector, median ms of 31 runs of: the whole build, the batch query (pruned / set reuse only), the per-point Height, Natural alone and Base alone over the sector's tapered chart points.</summary>
+        public static void SplitProbe(string[] sites)
+        {
+            var o = new AdaptedSector(); var sw = new Stopwatch(); double tick = 1000.0 / Stopwatch.Frequency;
+            double T(Action a) { var l = new List<double>(); for (int i = 0; i < 36; i++) { sw.Restart(); a(); if (i >= 5) l.Add(sw.ElapsedTicks * tick); } return Q(l, 0.5); }
+            foreach (var spec in sites)
+            {
+                var part = spec.Split(':'); var site = Sites().First(x => x.Name == part[0]); var w = World(site.Region, Checks.Seeds[0]);
+                var sid = part[1].Split('.'); var id = new SectorId(0, int.Parse(sid[1].Substring(1)), int.Parse(sid[2].Substring(1)));
+                var q = new QuadSector(id); SectorBuild.Build(w, q, o);
+                var xs = new List<double>(); var zs = new List<double>();
+                for (int k = 0; k < AdaptedSector.Verts * AdaptedSector.Verts; k++) if (o.Taper[k] != 0) { xs.Add(o.X[k]); zs.Add(o.Z[k]); }
+                var ax = xs.ToArray(); var az = zs.ToArray(); var oh = new double[ax.Length]; var m = w.Model; double sink = 0;
+                double full = T(() => SectorBuild.Build(w, q, o));
+                double bp = T(() => m.HeightBatch(ax, az, ax.Length, oh, true)), bn = T(() => m.HeightBatch(ax, az, ax.Length, oh, false));
+                double pt = T(() => { for (int i = 0; i < ax.Length; i++) sink += m.Height(ax[i], az[i]); });
+                double nat = T(() => { for (int i = 0; i < ax.Length; i++) sink += m.Natural(ax[i], az[i]); });
+                double bas = T(() => { for (int i = 0; i < ax.Length; i++) sink += w.Base(ax[i], az[i]); });
+                Console.WriteLine($"split {spec} ({ax.Length} tapered points, sink {sink > 0}): full build {full:F3}; batch pruned {bp:F3}; batch set-reuse only {bn:F3}; point Height {pt:F3}; Natural alone {nat:F3}; Base alone {bas:F3} ms");
+            }
+        }
+
         static double Q(List<double> v, double q) { var s = v.OrderBy(x => x).ToList(); return s[Math.Min(s.Count - 1, (int)Math.Ceiling(q * s.Count) - 1)]; }
     }
 }

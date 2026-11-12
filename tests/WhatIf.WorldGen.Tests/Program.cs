@@ -610,6 +610,20 @@ GNode N(RoadGraph g, double x, double z, string kind = NodeKind.Joint) => g.AddN
         if (BitConverter.DoubleToInt64Bits(bh[i]) != r) bad++;
         if (BitConverter.DoubleToInt64Bits(bh2[i]) != r) bad2++;
     }
+    // compact batches (the grid path): 60 patches of 400 points in a 260 m box around random road vertices, dense street patches in the city and open-country patches
+    int badG = 0, nG = 0;
+    for (int pt = 0; pt < 60; pt++)
+    {
+        double cx, cz;
+        if (pt < 20) { cx = rnd.NextDouble() * 2400 - 1200; cz = rnd.NextDouble() * 2400 - 1200; }
+        else if (pt < 50) { var e = edges[rnd.Next(edges.Count)]; var q = e.Pts[rnd.Next(e.Pts.Length)]; cx = q.X; cz = q.Z; }
+        else { cx = rnd.NextDouble() * 9000 - 4500; cz = rnd.NextDouble() * 9000 - 4500; }
+        var gx = new double[400]; var gz = new double[400]; var gh = new double[400];
+        for (int i = 0; i < 400; i++) { gx[i] = cx + rnd.NextDouble() * 260 - 130; gz[i] = cz + rnd.NextDouble() * 260 - 130; }
+        gen.Terrain.HeightBatch(gx, gz, 400, gh);
+        for (int i = 0; i < 400; i++, nG++) if (BitConverter.DoubleToInt64Bits(gh[i]) != BitConverter.DoubleToInt64Bits(gen.Terrain.Height(gx[i], gz[i]))) badG++;
+    }
+    Check("HeightBatch: " + nG + " points in compact batches (grid ring search + set fallback) bit-identical to Height", badG == 0, badG + " differ");
     Check("HeightBatch: " + NB + " points (random, dense streets, road ends/bends/portals) bit-identical to Height, pruned and set-reuse only", bad == 0 && bad2 == 0, bad + " / " + bad2 + " differ");
 }
 

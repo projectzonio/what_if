@@ -67,6 +67,7 @@ if (mode == "cost")
     Peak(dir, "cost" + n, -1);
     return 0;
 }
+if (mode == "split") { RegionChecks.SplitProbe(args.Skip(2).ToArray()); return 0; }   // RG-170: split <site:sector>... (run under the measurement lock)
 if (mode == "ecost")
 {
     string n = args[2];

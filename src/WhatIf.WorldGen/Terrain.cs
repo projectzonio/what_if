@@ -324,7 +324,16 @@ namespace NightRacer.WorldGen
             return HeightWith(x, z, c);
         }
 
-        // ---- RG-170 batch query: bit-identical to Height, candidate-set reuse per 64 m cell range + exact box pruning ----
+        // ---- RG-170 batch query: bit-identical to Height; candidate-set reuse per 64 m cell range + an 16 m ring search that stops once the next ring is farther than the best ----
+        public const double FineCellM = 16.0;
+
+        sealed class CandSet
+        {
+            public List<int> Ids = new List<int>();
+            public int Gx0, Gz0, Nx, Nz;       // fine grid (cells of FineCellM) covering the hash-cell range and every candidate box; Nx = 0: no grid, scan Ids
+            public int[] Start, Items;          // CSR: the candidates whose box touches a fine cell
+        }
+
         double[] _bx0, _bx1, _bz0, _bz1;   // per-segment bounding box (lazy; the segment list is final after construction)
 
         void EnsureBoxes()
@@ -340,66 +349,138 @@ namespace NightRacer.WorldGen
             }
         }
 
-        double HeightPruned(double x, double z, List<int> cand)
+        void BuildFine(CandSet cs, double rx0, double rz0, double rx1, double rz1)
         {
-            double n = Natural(x, z);
-            if (!_enabled) return n;
-            double bestD = double.MaxValue, bestD2 = double.MaxValue, bestY = 0, bestEff = 0; int bestId = -1;
-            for (int ci = 0; ci < cand.Count; ci++)
+            var ids = cs.Ids; double minX = rx0, maxX = rx1, minZ = rz0, maxZ = rz1;
+            for (int i = 0; i < ids.Count; i++) { int id = ids[i]; minX = Math.Min(minX, _bx0[id]); maxX = Math.Max(maxX, _bx1[id]); minZ = Math.Min(minZ, _bz0[id]); maxZ = Math.Max(maxZ, _bz1[id]); }
+            cs.Gx0 = (int)Math.Floor(minX / FineCellM); cs.Gz0 = (int)Math.Floor(minZ / FineCellM);
+            int nx = (int)Math.Floor(maxX / FineCellM) - cs.Gx0 + 1, nz = (int)Math.Floor(maxZ / FineCellM) - cs.Gz0 + 1;
+            if ((long)nx * nz > 20000) { cs.Nx = 0; return; }
+            cs.Nx = nx; cs.Nz = nz;
+            var cnt = new int[nx * nz + 1];
+            for (int pass = 0; pass < 2; pass++)
             {
-                int id = cand[ci];
-                if (bestId >= 0)
+                for (int i = 0; i < ids.Count; i++)
                 {
-                    // the segment box lower-bounds the centreline distance (caps clamp onto the segment): strictly farther than the best cannot win (1e-9 slack covers rounding)
-                    double ex = x < _bx0[id] ? _bx0[id] - x : (x > _bx1[id] ? x - _bx1[id] : 0), ez = z < _bz0[id] ? _bz0[id] - z : (z > _bz1[id] ? z - _bz1[id] : 0);
-                    if (ex * ex + ez * ez > bestD2 * (1 + 1e-9) + 1e-12) continue;
+                    int id = ids[i];
+                    int x0 = (int)Math.Floor(_bx0[id] / FineCellM) - cs.Gx0, x1 = (int)Math.Floor(_bx1[id] / FineCellM) - cs.Gx0;
+                    int z0 = (int)Math.Floor(_bz0[id] / FineCellM) - cs.Gz0, z1 = (int)Math.Floor(_bz1[id] / FineCellM) - cs.Gz0;
+                    for (int z = z0; z <= z1; z++) for (int x = x0; x <= x1; x++)
+                        { if (pass == 0) cnt[z * nx + x + 1]++; else cs.Items[cnt[z * nx + x]++] = id; }
                 }
-                var s = _segs[id];
-                double t = Param(s, x, z);
-                if (t < 0)
+                if (pass == 0)
                 {
-                    if (s.Prev >= 0) { if (Param(_segs[s.Prev], x, z) <= 1) continue; }
-                    else if (!s.CapA) continue;
-                    t = 0;
+                    for (int c = 0; c < nx * nz; c++) cnt[c + 1] += cnt[c];
+                    cs.Start = (int[])cnt.Clone(); cs.Items = new int[cnt[nx * nz]];
                 }
-                else if (t > 1)
-                {
-                    if (s.Next >= 0) { if (Param(_segs[s.Next], x, z) >= 0) continue; }
-                    else if (!s.CapB) continue;
-                    t = 1;
-                }
-                double qx = s.A.X + (s.B.X - s.A.X) * t - x, qz = s.A.Z + (s.B.Z - s.A.Z) * t - z;
-                double dist = Math.Sqrt(qx * qx + qz * qz);
-                if (dist < bestD || (dist == bestD && id < bestId)) { bestD = dist; bestD2 = qx * qx + qz * qz; bestId = id; bestY = s.YA + (s.YB - s.YA) * t; bestEff = dist - s.Hw; }
             }
-            if (bestId < 0) return n;
-            double k = Math.Max(0, (bestEff - ShoulderM) / SlopeRun);
-            return bestY + Clamp(n - bestY, -k, k);
         }
 
-        /// <summary>outH[i] = Height(xs[i], zs[i]) for i &lt; count, bit for bit. Points whose carve box covers the same hash-cell range share one candidate query;
-        /// the nearest-centreline loop skips segments whose box is strictly farther than the best so far. prune=false keeps only the set reuse (measurement).</summary>
+        // visits one segment: the nearest centreline (ties: lowest id) wins; identical rules to HeightWith
+        void Consider(int id, double x, double z, ref double bestD, ref double bestY, ref double bestEff, ref int bestId)
+        {
+            var s = _segs[id];
+            double t = Param(s, x, z);
+            if (t < 0)
+            {
+                if (s.Prev >= 0) { if (Param(_segs[s.Prev], x, z) <= 1) return; }
+                else if (!s.CapA) return;
+                t = 0;
+            }
+            else if (t > 1)
+            {
+                if (s.Next >= 0) { if (Param(_segs[s.Next], x, z) >= 0) return; }
+                else if (!s.CapB) return;
+                t = 1;
+            }
+            double qx = s.A.X + (s.B.X - s.A.X) * t - x, qz = s.A.Z + (s.B.Z - s.A.Z) * t - z;
+            double dist = Math.Sqrt(qx * qx + qz * qz);
+            if (dist < bestD || (dist == bestD && id < bestId)) { bestD = dist; bestId = id; bestY = s.YA + (s.YB - s.YA) * t; bestEff = dist - s.Hw; }
+        }
+
+        double HeightRings(double x, double z, CandSet cs, int[] stamp, ref int stampNo, double padM, ref int lastId, out bool ok)
+        {
+            double n = 0;
+            double bestD = double.MaxValue, bestY = 0, bestEff = 0; int bestId = -1;
+            ok = true;
+            {
+                stampNo++;
+                // seed with the previous point's winner (neighbouring lattice points: a tight first bound; visiting order does not change the result)
+                if (lastId >= 0) { stamp[lastId] = stampNo; Consider(lastId, x, z, ref bestD, ref bestY, ref bestEff, ref bestId); }
+                int nx = cs.Nx, nz = cs.Nz;
+                int cx = Math.Min(nx - 1, Math.Max(0, (int)Math.Floor(x / FineCellM) - cs.Gx0)), cz = Math.Min(nz - 1, Math.Max(0, (int)Math.Floor(z / FineCellM) - cs.Gz0));
+                int maxK = Math.Max(Math.Max(cx, nx - 1 - cx), Math.Max(cz, nz - 1 - cz));
+                for (int k = 0; k <= maxK; k++)
+                {
+                    // a segment not seen in rings < k lies entirely in rings >= k: its box, hence the segment, is at least (k - 1) cells away (1e-9 slack covers rounding)
+                    if (bestId >= 0 && (k - 1) * FineCellM > bestD * (1 + 1e-9) + 1e-9) break;
+                    if ((k - 1) * FineCellM > padM + 1e-9) break;   // nothing within the carve box any more: the caller falls back to the exact set path
+                    int za = Math.Max(0, cz - k), zb = Math.Min(nz - 1, cz + k), xa = Math.Max(0, cx - k), xb = Math.Min(nx - 1, cx + k);
+                    for (int gz = za; gz <= zb; gz++)
+                    {
+                        bool edgeRow = gz == cz - k || gz == cz + k;
+                        for (int gx = xa; gx <= xb; gx++)
+                        {
+                            if (!edgeRow && gx != cx - k && gx != cx + k) { if (gx < cx + k) gx = Math.Max(gx, cx + k) - 1; continue; }
+                            int cell = gz * nx + gx;
+                            for (int q = cs.Start[cell]; q < cs.Start[cell + 1]; q++)
+                            {
+                                int id = cs.Items[q];
+                                if (stamp[id] == stampNo) continue;
+                                stamp[id] = stampNo;
+                                Consider(id, x, z, ref bestD, ref bestY, ref bestEff, ref bestId);
+                            }
+                        }
+                    }
+                }
+            }
+            // the carve set of Height holds every segment within padM of the point: a winner inside padM is also the winner of that set; otherwise ask the set path
+            if (bestId < 0 || bestD > padM * (1 - 1e-9)) { ok = false; return 0; }
+            lastId = bestId;
+            n = Natural(x, z);
+            double kk = Math.Max(0, (bestEff - ShoulderM) / SlopeRun);
+            return bestY + Clamp(n - bestY, -kk, kk);
+        }
+
+        /// <summary>outH[i] = Height(xs[i], zs[i]) for i &lt; count, bit for bit. prune = true (compact batches, e.g. one sector): one 16 m grid of the segments near the batch, the
+        /// nearest centreline is searched ring by ring until the next ring is farther than the best; a winner inside the carve pad is the winner of Height's own candidate set
+        /// (exact); points without one use the set path. The set path (also prune = false, or a batch spread over more than 1200 m): points whose carve box covers the same
+        /// hash-cell range share one candidate query. Either way the winner is the minimum of (distance, id), independent of the visiting order.</summary>
         public void HeightBatch(double[] xs, double[] zs, int count, double[] outH, bool prune = true)
         {
             if (!_enabled) { for (int i = 0; i < count; i++) outH[i] = 0; return; }
-            if (prune) EnsureBoxes();
             double pad = MaxDiffM * SlopeRun + ShoulderM + 12.0;
-            var sets = new Dictionary<long, List<int>>();
-            var pool = new List<List<int>>();
+            CandSet grid = null; int[] stamp = null; int stampNo = 0, lastId = -1;
+            if (prune && count > 0)
+            {
+                double mnx = double.MaxValue, mxx = double.MinValue, mnz = double.MaxValue, mxz = double.MinValue;
+                for (int i = 0; i < count; i++) { mnx = Math.Min(mnx, xs[i]); mxx = Math.Max(mxx, xs[i]); mnz = Math.Min(mnz, zs[i]); mxz = Math.Max(mxz, zs[i]); }
+                if (mxx - mnx <= 1200 && mxz - mnz <= 1200)
+                {
+                    EnsureBoxes();
+                    grid = new CandSet();
+                    _segIdx.Query(new V2(mnx - pad, mnz - pad), new V2(mxx + pad, mxz + pad), grid.Ids);
+                    BuildFine(grid, mnx - pad, mnz - pad, mxx + pad, mxz + pad);
+                    if (grid.Nx == 0) grid = null; else stamp = new int[_segs.Count];
+                }
+            }
+            Dictionary<long, CandSet> sets = null;
             for (int i = 0; i < count; i++)
             {
                 double x = xs[i], z = zs[i];
+                if (grid != null) { bool ok; double hv = HeightRings(x, z, grid, stamp, ref stampNo, pad, ref lastId, out ok); if (ok) { outH[i] = hv; continue; } }
+                if (sets == null) sets = new Dictionary<long, CandSet>();
                 int x0 = (int)Math.Floor((x - pad) / IndexCellM), x1 = (int)Math.Floor((x + pad) / IndexCellM);
                 int z0 = (int)Math.Floor((z - pad) / IndexCellM), z1 = (int)Math.Floor((z + pad) / IndexCellM);
                 long key = (((long)x0 & 0xFFFFFF) << 40) ^ (((long)z0 & 0xFFFFFF) << 16) ^ ((long)(x1 - x0) << 8) ^ (long)(z1 - z0);
-                List<int> c;
+                CandSet c;
                 if (!sets.TryGetValue(key, out c))
                 {
-                    c = new List<int>();
-                    _segIdx.Query(new V2(x - pad, z - pad), new V2(x + pad, z + pad), c);
+                    c = new CandSet();
+                    _segIdx.Query(new V2(x - pad, z - pad), new V2(x + pad, z + pad), c.Ids);
                     sets[key] = c;
                 }
-                outH[i] = prune ? HeightPruned(x, z, c) : HeightWith(x, z, c);
+                outH[i] = HeightWith(x, z, c.Ids);
             }
         }
 
