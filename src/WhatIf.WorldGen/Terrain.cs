@@ -326,6 +326,7 @@ namespace NightRacer.WorldGen
 
         // ---- RG-170 batch query: bit-identical to Height; candidate-set reuse per 64 m cell range + an 16 m ring search that stops once the next ring is farther than the best ----
         public const double FineCellM = 16.0;
+        public const int GridMinSegments = 400;   // RG-170: segments near the batch from which the 16 m grid beats candidate-set reuse (measured on the planet sectors)
 
         sealed class CandSet
         {
@@ -460,7 +461,8 @@ namespace NightRacer.WorldGen
                     EnsureBoxes();
                     grid = new CandSet();
                     _segIdx.Query(new V2(mnx - pad, mnz - pad), new V2(mxx + pad, mxz + pad), grid.Ids);
-                    BuildFine(grid, mnx - pad, mnz - pad, mxx + pad, mxz + pad);
+                    // a sparse neighbourhood (open country, a few roads) is cheaper on the set path; the grid pays off from a dense street net on
+                    if (grid.Ids.Count >= GridMinSegments) BuildFine(grid, mnx - pad, mnz - pad, mxx + pad, mxz + pad); else grid.Nx = 0;
                     if (grid.Nx == 0) grid = null; else stamp = new int[_segs.Count];
                 }
             }
