@@ -144,21 +144,90 @@ void Check(string name, bool ok, string detail = "")
     Check("frame: transport to the same position is the identity", same.Transport(start.Position) == 0 && (same.Forward - start.Forward).Length == 0);
 }
 
-// ---- sector frame ----
+// ---- quad sector + lattice ----
 {
-    var id = new SectorId(CubeSphere.RegionOf(new Vec3(1, 1, 1).Normalized(), 10), 3, -2);
-    var sf = SectorFrame.Create(id);
-    Check("sector: centre on the sphere", Math.Abs(sf.Centre.Length - CubeSphere.Radius) < 1e-6);
-    Check("sector: axes orthonormal, east x north = up", Math.Abs(Vec3.Dot(sf.East, sf.North)) < 1e-14 && Math.Abs(Vec3.Dot(sf.East, sf.Up)) < 1e-14 && (Vec3.Cross(sf.East, sf.North) - sf.Up).Length < 1e-14);
-    Check("sector: local (0,0) maps to the centre; dropped point lies on the sphere", (sf.World(0, 0, 0) - sf.Centre).Length < 1e-6 && Math.Abs(sf.World(128, 128, 0).Length - CubeSphere.Radius) < 1e-6);
-    double drop = (sf.World(128, 0, 0) - sf.Centre).Length; // sphere falls below the plane by 128^2/2R = 1.28 mm
-    Check("sector: edge point is 128 m from the centre within 2 mm", Math.Abs(drop - 128) < 0.002, drop.ToString("R"));
-    Check("sector: SectorAt(centre) returns the id", SectorFrame.SectorAt(sf.Up, 10).Equals(id));
-    var mx = new float[65 * 65]; var my = new float[65 * 65]; var mz = new float[65 * 65];
-    sf.Build(42, mx, my, mz);
+    const int M = SectorId.PerFaceSide;
+    Check("lattice: a = I / 2^20 - 1 is exact, centre I = 2^20 gives u = 0", Lattice.Coord(1 << 20) == 0.0 && Lattice.Coord(0) == -Lattice.Coord(Lattice.N));
+    Check("lattice: tan(pi/4) is not exactly 1 in double (why the canonical rule exists)", Lattice.Coord(Lattice.N) != 1.0);
+    var id = new SectorId(0, 1234, 20000);
+    Check("sector id: region = level-10 ancestor (32 x 32 sectors)", id.Region.Equals(new RegionId(0, 10, 1234 >> 5, 20000 >> 5)) && id.Region.Row == 38 && id.Region.Col == 625);
+    var sf = new QuadSector(id);
+    Check("sector: centre on the sphere, axes orthonormal, east x north = up", Math.Abs(sf.Centre.Length - CubeSphere.Radius) < 1e-6 && Math.Abs(Vec3.Dot(sf.East, sf.North)) < 1e-14 && Math.Abs(Vec3.Dot(sf.East, sf.Up)) < 1e-14 && (Vec3.Cross(sf.East, sf.North) - sf.Up).Length < 1e-14);
+    Check("sector: SectorId.At(centre) returns the id", SectorId.At(sf.Up).Equals(id));
+    var mx = new float[65 * 65]; var my = new float[65 * 65]; var mz = new float[65 * 65]; var w = new Vec3[65 * 65];
+    sf.Build(42, true, mx, my, mz, w);
     Check("sector: centre vertex local x,z = 0 and y within the height amplitude", Math.Abs(mx[32 * 65 + 32]) < 1e-3 && Math.Abs(mz[32 * 65 + 32]) < 1e-3 && Math.Abs(my[32 * 65 + 32]) < 200);
-    var m2x = new float[65 * 65]; var m2y = new float[65 * 65]; var m2z = new float[65 * 65]; sf.Build(42, m2x, m2y, m2z);
-    Check("sector: Build is deterministic", Array.Equals(my.Length, m2y.Length) && BitsEqual(my, m2y) && BitsEqual(mx, m2x));
+    var m2x = new float[65 * 65]; var m2y = new float[65 * 65]; var m2z = new float[65 * 65]; sf.Build(42, true, m2x, m2y, m2z);
+    Check("sector: Build is deterministic", BitsEqual(my, m2y) && BitsEqual(mx, m2x));
+    double dBack = 0; for (int i = 0; i < w.Length; i++) dBack = Math.Max(dBack, (sf.LocalToWorld(mx[i], my[i], mz[i]) - w[i]).Length);
+    Check("sector: float local mesh transformed back is within 0.1 mm of the double world position", dBack < 1e-4, dBack.ToString("E2"));
+
+    // canonical vertex rule: every shared vertex of edge / corner sectors is bit-identical from both sides
+    int bad = 0, shared = 0;
+    bool Same(Vec3 p, Vec3 q) => BitConverter.DoubleToInt64Bits(p.X) == BitConverter.DoubleToInt64Bits(q.X) && BitConverter.DoubleToInt64Bits(p.Y) == BitConverter.DoubleToInt64Bits(q.Y) && BitConverter.DoubleToInt64Bits(p.Z) == BitConverter.DoubleToInt64Bits(q.Z);
+    for (int f = 0; f < 6; f++) for (int d = 0; d < 4; d++) foreach (int idx in new[] { 0, 5, M / 2, M - 1 })
+            {
+                int row = d == 3 ? 0 : d == 2 ? M - 1 : idx, col = d == 1 ? 0 : d == 0 ? M - 1 : idx;
+                var a = new SectorId(f, row, col); var b = a.Neighbour(d);
+                var qa = new QuadSector(a); var qb = new QuadSector(b);
+                var wa = new Vec3[65 * 65]; var wb = new Vec3[65 * 65]; var t = new float[65 * 65];
+                qa.Build(7, true, t, t, t, wa); qb.Build(7, true, t, t, t, wb);
+                // the shared vertices are the ones whose world positions coincide to < 1 mm; each of those must be identical bit for bit
+                for (int i = 0; i < wa.Length; i++)
+                {
+                    if (!(i % 65 == 0 || i % 65 == 64 || i / 65 == 0 || i / 65 == 64)) continue;
+                    for (int k = 0; k < wb.Length; k++)
+                    {
+                        if (!(k % 65 == 0 || k % 65 == 64 || k / 65 == 0 || k / 65 == 64)) continue;
+                        if ((wa[i] - wb[k]).Length < 1e-3) { shared++; if (!Same(wa[i], wb[k])) bad++; }
+                    }
+                }
+            }
+    Check($"canonical vertex: {shared} shared edge vertices of 96 cube-edge sector pairs are bit-identical from both sides", bad == 0 && shared >= 96 * 65, bad + " differ, " + shared + " shared");
+    int cbad = 0, ccount = 0;
+    for (int sx = -1; sx <= 1; sx += 2) for (int sy = -1; sy <= 1; sy += 2) for (int sz = -1; sz <= 1; sz += 2)
+            {
+                var c = new Vec3(sx, sy, sz); var dirs = new List<Vec3>();
+                for (int f = 0; f < 6; f++) if (Vec3.Dot(CubeSphere.Normal(f), c) > 0)
+                    {
+                        bool hiU = Vec3.Dot(CubeSphere.AxisU(f), c) > 0, hiV = Vec3.Dot(CubeSphere.AxisV(f), c) > 0;
+                        dirs.Add(new QuadSector(new SectorId(f, hiV ? M - 1 : 0, hiU ? M - 1 : 0)).Direction(hiU ? 64 : 0, hiV ? 64 : 0));
+                    }
+                ccount++; if (dirs.Count != 3 || !Same(dirs[0], dirs[1]) || !Same(dirs[0], dirs[2])) cbad++;
+            }
+    Check("canonical vertex: the cube vertex is the same 3 double bits seen from its 3 corner sectors, 8 vertices", ccount == 8 && cbad == 0, cbad.ToString());
+    int cf, ci, cj; Lattice.Canonical(4, Lattice.N, Lattice.N, out cf, out ci, out cj);
+    Check("canonical vertex: lattice corner (face 4, N, N) is evaluated on the lowest face of the corner", cf == 0, cf.ToString());
+}
+
+// ---- portals, corridor graph, fillet ----
+{
+    // hand-picked arcs: one inside a face crossing level-10 borders, one across a cube edge (faces 0 / 2), one near a cube vertex
+    var arcs = new[]
+    {
+        new[] { new Vec3(1, 0.2, 0.1).Normalized(), new Vec3(1, 0.26, 0.12).Normalized() },
+        new[] { new Vec3(1, 0.9, 0.3).Normalized(), new Vec3(0.9, 1, 0.31).Normalized() },
+        new[] { new Vec3(1, 0.99, 0.98).Normalized(), new Vec3(0.97, 1, 1).Normalized() },
+    };
+    int portals = 0, asym = 0; bool crossedFace = false;
+    foreach (var arc in arcs)
+    {
+        Vec3 nr = Vec3.Cross(arc[0], arc[1]).Normalized();
+        foreach (var c in RoadArc.Crossings(arc[0], arc[1]))
+        {
+            portals++; if (c.From.Face != c.To.Face) crossedFace = true;
+            var px = Portal.Cross(Border.Between(c.From, c.To), nr, c.Q); var py = Portal.Cross(Border.Between(c.To, c.From), nr, c.Q);
+            if (px.SCm != py.SCm || px.Border.Id != py.Border.Id) asym++;
+        }
+    }
+    Check($"portal s: bit-identical from both regions on hand-picked arcs ({portals} portals, one across a cube edge)", portals >= 3 && crossedFace && asym == 0, portals + " portals, " + asym + " asym, crossedFace " + crossedFace);
+    var b = Border.Between(new RegionId(0, 10, 500, 500), new RegionId(0, 10, 500, 501));
+    Check("border: the same canonical border from either side, s = 0 at the start vertex, s = length at the end vertex", b.Id == Border.Between(new RegionId(0, 10, 500, 501), new RegionId(0, 10, 500, 500)).Id && (b.PointAt(0) - b.S).Length < 1e-15 && (b.PointAt(b.Length) - b.E).Length < 1e-9);
+    Check("snap: a portal 10 m from the vertex moves to 256 m; one at 5 km stays", Portal.Snap(b, 1000, 256.0) == 25600 && Portal.Snap(b, 500000, 256.0) == 500000);
+    var graph = CorridorGraph.Build(42); var graph2 = CorridorGraph.Build(42);
+    Check("corridor graph: deterministic, 49152 settlements, more edges than nodes", graph.NodeCount == 49152 && graph.EdgeCount == graph2.EdgeCount && graph.EdgeCount > 49152);
+    var fl = RegionPlane.Fillet(new[] { 0.0, 0.0 }, new[] { 2000.0, 0.0 }, new[] { 2000.0, 2000.0 }, 344.83);
+    Check("fillet: a 90 degree turn ends at the portals", fl != null && Math.Abs(fl[fl.Count - 1][0] - 2000) < 1e-9 && Math.Abs(fl[fl.Count - 1][1] - 2000) < 1e-9);
 }
 
 // ---- noise ----

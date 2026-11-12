@@ -110,7 +110,7 @@ namespace WhatIf.Planet
             return crossIsU ? new RegionId(g, r.Level, idxG, cross) : new RegionId(g, r.Level, cross, idxG);
         }
 
-        static int FaceOfNormal(Vec3 w)
+        public static int FaceOfNormal(Vec3 w)
         {
             for (int f = 0; f < 6; f++) if (Vec3.Dot(Normals[f], w) > 0.5) return f;
             throw new InvalidOperationException("no face for " + w);
