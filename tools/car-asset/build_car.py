@@ -7,20 +7,39 @@ Writes under <root>/assets/original/nr-placeholder-car/:
 glTF: right-handed, +Y up, metres, asset front = +Z. Authoring is in SDK axes, so X is mirrored on export (triangle winding flipped).
 """
 import argparse
+import importlib.util
 import json
 import struct
 import sys
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
+CARS = ("nr-placeholder-car", "nr-wide-car")  # RG-053: the second original car shows scaling without private data
 ASSET_REL = "assets/original/nr-placeholder-car"
-sys.path.insert(0, str(REPO / ASSET_REL / "source"))
-import car_source as S  # noqa: E402
-
 GLB_NAME = "nr-placeholder-car.glb"
+S = None
+
+
+def select(car_id="nr-placeholder-car"):
+    """Loads assets/original/<car_id>/source/car_source.py as the module-level S and updates the per-car names."""
+    global S, ASSET_REL, GLB_NAME
+    if car_id not in CARS:
+        raise SystemExit("unknown car %r, known: %s" % (car_id, ", ".join(CARS)))
+    ASSET_REL = "assets/original/" + car_id
+    GLB_NAME = car_id + ".glb"
+    spec = importlib.util.spec_from_file_location("car_source_" + car_id.replace("-", "_"), REPO / ASSET_REL / "source" / "car_source.py")
+    S = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(S)
+    WHEEL_NODES.clear()
+    WHEEL_NODES.update({w: "wheel_" + w for w in S.WHEEL_ORDER})
+
+
 LOD_NODES = ["body_LOD0", "body_LOD1", "body_LOD2"]
-WHEEL_NODES = {w: "wheel_" + w for w in S.WHEEL_ORDER}
+WHEEL_NODES = {}
 COLLIDER_NODE = "COL_body"
+
+
+select()  # default car; validate.py and the placeholder tests rely on it
 
 
 def pad4(b, fill=b"\x00"):
@@ -132,7 +151,7 @@ def build_vehicle(stats):
     return {
         "schemaVersion": 0,
         "draft": True,
-        "note": "Draft v0 of the car data (RG-030). RG-050 formalises it. 'spec' is the SDK v1 VehicleSpec fragment (camelCase members, SDK axes: +X right, +Y up, +Z forward, SI units, body frame origin on the ground under the car centre).",
+        "note": getattr(S, "VEHICLE_NOTE", "Draft v0 of the car data (RG-030). RG-050 formalises it.") + " 'spec' is the SDK v1 VehicleSpec fragment (camelCase members, SDK axes: +X right, +Y up, +Z forward, SI units, body frame origin on the ground under the car centre).",
         "spec": {
             "id": S.CAR_ID,
             "massKg": S.MASS_KG,
@@ -158,7 +177,7 @@ def build_vehicle(stats):
 
 
 def build_handling():
-    return {
+    base = {
         "schemaVersion": 0,
         "draft": True,
         "note": "Plugin-owned handling data (RG-025 will own and may migrate it). Not part of SDK VehicleSpec. Values are plausible placeholders, not measured.",
@@ -167,6 +186,7 @@ def build_handling():
         "brakes": {"maxTorqueNmFront": 1800.0, "maxTorqueNmRear": 1000.0, "handbrakeTorqueNmRear": 1400.0},
         "aero": {"dragArea": 0.65, "downforceArea": 0.0},
     }
+    return getattr(S, "HANDLING", base)
 
 
 def build_mod():
@@ -175,10 +195,10 @@ def build_mod():
         "draft": True,
         "id": S.CAR_ID,
         "type": "car",
-        "name": "NightRacer placeholder car",
+        "name": getattr(S, "MOD_NAME", "NightRacer placeholder car"),
         "version": "0.1.0",
-        "author": "Claude Sonnet 5.5 (agent claude) for the NightRacer owner, ticket RG-030",
-        "license": {"origin": "original", "note": "Generated from scratch by assets/original/nr-placeholder-car/source/car_source.py; see PROVENANCE.json. No third-party input."},
+        "author": getattr(S, "MOD_AUTHOR", "Claude Sonnet 5.5 (agent claude) for the NightRacer owner, ticket RG-030"),
+        "license": {"origin": "original", "note": "Generated from scratch by %s/source/car_source.py; see PROVENANCE.json. No third-party input." % ASSET_REL},
         "intendedUse": {"personal": True, "noncommercial": True, "redistribution": False},
         "provenance": "PROVENANCE.json",
         "vehicle": "vehicle.json",
@@ -199,7 +219,9 @@ def build_all():
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--root", default=str(REPO))
+    ap.add_argument("--car", default="nr-placeholder-car", choices=CARS)
     args = ap.parse_args()
+    select(args.car)
     dest = Path(args.root) / ASSET_REL
     dest.mkdir(parents=True, exist_ok=True)
     for name, data in build_all().items():
