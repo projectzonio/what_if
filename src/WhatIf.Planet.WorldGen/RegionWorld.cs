@@ -153,8 +153,7 @@ namespace WhatIf.Planet.WorldGen
     /// </summary>
     public static class SectorBuild
     {
-        /// <summary>Fills o for sector sec of region world w (sec must lie in w's region). Single thread; per vertex one Height point query (box query of the
-        /// carve index inside TerrainModel.Height); no allocation besides the two 65-entry coordinate rows and one noise sampler.</summary>
+        /// <summary>Fills o for sector sec of region world w (sec must lie in w's region). Single thread; one batch Height query per sector (RG-170: candidate-set reuse + exact pruning, bit-identical to the RG-167 per-point query).</summary>
         public static void Build(RegionWorld w, QuadSector sec, AdaptedSector o)
         {
             if (!sec.Id.Region.Equals(w.Id)) throw new ArgumentException(sec.Id + " is not in region " + w.Id);
@@ -165,6 +164,11 @@ namespace WhatIf.Planet.WorldGen
             for (int k = 0; k < V; k++) { u[k] = Lattice.Coord(i0 + k); v[k] = Lattice.Coord(j0 + k); }
             var model = w.Model;
             var sampler = new PlanetNoise.HeightSampler(w.WorldSeed);
+            var sc = _scratch ?? (_scratch = new double[3][]);
+            for (int q = 0; q < 3; q++) if (sc[q] == null) sc[q] = new double[V * V];
+            double[] hx = sc[0], hz = sc[1], hh = sc[2];
+            int m = 0;
+            // pass 1: lattice direction, planet base, chart point, taper; the points that carry a contribution go to one batch Height query (RG-170: bit-identical to Height per point)
             for (int j = 0, n = 0; j < V; j++)
                 for (int i = 0; i < V; i++, n++)
                 {
@@ -174,13 +178,24 @@ namespace WhatIf.Planet.WorldGen
                     double x, z; w.ToChart(d, out x, out z);
                     bool rim = w.OnBorder(I, J);
                     double dist = rim ? 0 : w.BorderDist(x, z), t = rim ? 0 : RegionWorld.Taper(dist);
-                    double c = t == 0 ? 0 : -w.Base(x, z) + model.Height(x, z);   // Base first: TerrainModel's own base call hits the memo
-                    double h = t == 0 ? pb : pb + t * c;                           // taper 0 -> the pure planet base, bit for bit
-                    Vec3 p = d * (r + h), rel = p - sec.Centre;
-                    o.X[n] = x; o.Z[n] = z; o.PlanetBase[n] = pb; o.Contribution[n] = c; o.Taper[n] = t; o.EdgeDistM[n] = dist; o.World[n] = p;
-                    o.Lx[n] = (float)Vec3.Dot(rel, sec.East); o.Ly[n] = (float)Vec3.Dot(rel, sec.Up); o.Lz[n] = (float)Vec3.Dot(rel, sec.North);
+                    o.X[n] = x; o.Z[n] = z; o.PlanetBase[n] = pb; o.Taper[n] = t; o.EdgeDistM[n] = dist; o.World[n] = d;   // World[n] = d until pass 2
+                    if (t != 0) { o.Contribution[n] = -w.Base(x, z); hx[m] = x; hz[m] = z; m++; }   // Base first: TerrainModel's own base call hits the memo
+                    else o.Contribution[n] = 0;
                 }
+            model.HeightBatch(hx, hz, m, hh);
+            m = 0;
+            for (int n = 0; n < V * V; n++)
+            {
+                double t = o.Taper[n], pb = o.PlanetBase[n], c = o.Contribution[n];
+                if (t != 0) { c = c + hh[m++]; o.Contribution[n] = c; }
+                double h = t == 0 ? pb : pb + t * c;                           // taper 0 -> the pure planet base, bit for bit
+                Vec3 p = o.World[n] * (r + h), rel = p - sec.Centre;
+                o.World[n] = p;
+                o.Lx[n] = (float)Vec3.Dot(rel, sec.East); o.Ly[n] = (float)Vec3.Dot(rel, sec.Up); o.Lz[n] = (float)Vec3.Dot(rel, sec.North);
+            }
         }
+
+        [ThreadStatic] static double[][] _scratch;
 
         /// <summary>
         /// Index buffer of the 64 x 64 lattice quads, 2 triangles each (24 576 indices), each quad split along its shorter diagonal in world space (at a cube

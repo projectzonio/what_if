@@ -67,10 +67,13 @@ if (mode == "cost")
     Peak(dir, "cost" + n, -1);
     return 0;
 }
+if (mode == "split") { RegionChecks.SplitProbe(args.Skip(2).ToArray()); return 0; }   // RG-170: split <site:sector>... (run under the measurement lock)
 if (mode == "ecost")
 {
     string n = args[2];
-    File.WriteAllLines(Path.Combine(dir, $"e_run{n}.csv"), RegionChecks.CostRun(new[] { Checks.Seeds[0] }));
+    List<string> sweepLines;
+    File.WriteAllLines(Path.Combine(dir, $"e_run{n}.csv"), RegionChecks.CostRun(new[] { Checks.Seeds[0] }, out sweepLines));
+    File.WriteAllLines(Path.Combine(dir, $"e_sweep{n}.csv"), sweepLines);
     Peak(dir, "ecost" + n, -1);
     return 0;
 }
@@ -110,16 +113,30 @@ int Report()
                 rows.Add(new Row { Check = "w5", Region = cname, Seed = s, Metric = "parts median ms: SectorPlanetInput / TerrainModel construction / 65 x 65 heights (median of the run medians)", Measured = $"{Median(Col(4)):F4} / {Median(Col(5)):F4} / {Median(Col(6)):F4}", Threshold = "report", Pass = true, Diag = true });
             }
     var eruns = Directory.GetFiles(dir, "e_run*.csv").OrderBy(f => f).Select(f => File.ReadAllLines(f).Skip(1).Select(l => l.Split(',')).ToList()).ToList();
-    if (eruns.Count == 0) rows.Add(new Row { Check = "e10", Region = "all", Seed = "all", Metric = "e_run*.csv missing", Measured = "-", Threshold = "< 3", Pass = false });
+    var esweeps = Directory.GetFiles(dir, "e_sweep*.csv").OrderBy(f => f).Select(f => File.ReadAllLines(f).Skip(1).Select(l => l.Split(',')).ToList()).ToList();
+    if (eruns.Count == 0) rows.Add(new Row { Check = "e10", Region = "all", Seed = "all", Metric = "e_run*.csv missing", Measured = "-", Threshold = "<= 2.0", Pass = false });
     else foreach (var (sname, _, _) in RegionChecks.Sites()) foreach (ulong seed in new[] { Checks.Seeds[0] })
-            {
-                string s = seed.ToString(); var x = eruns.Select(r => r.First(y => y[0] == sname && y[1] == s)).ToList();
-                List<double> Col(int i) => x.Select(y => double.Parse(y[i])).ToList();
-                double med = Median(Col(2)), p95 = Median(Col(3)); string n = eruns.Count + " runs";
-                rows.Add(new Row { Check = "e10", Region = sname, Seed = s, Metric = $"sector build v2 of {x[0][4]} (65 x 65: lattice direction, region chart, planet base, Height point query, taper) median ms (median of {n} medians: {string.Join(" / ", Col(2).Select(m => m.ToString("F4")))})", Measured = med.ToString("F4"), Threshold = "< 3", Pass = med < 3 });
-                rows.Add(new Row { Check = "e10", Region = sname, Seed = s, Metric = $"sector build v2 P95 ms (median of {n} P95s: {string.Join(" / ", Col(3).Select(m => m.ToString("F4")))})", Measured = p95.ToString("F4"), Threshold = "< 3", Pass = p95 < 3 });
-                rows.Add(new Row { Check = "e10", Region = sname, Seed = s, Metric = "index buffer with the shorter-diagonal split (8 192 triangles) median ms (median of the run medians)", Measured = Median(Col(5)).ToString("F4"), Threshold = "report", Pass = true, Diag = true });
-            }
+                foreach (string kind in new[] { "worst", "first" })
+                {
+                    string s = seed.ToString(); var x = eruns.Select(r => r.First(y => y[0] == sname && y[1] == s && y[6] == kind)).ToList();
+                    List<double> Col(int i) => x.Select(y => double.Parse(y[i])).ToList();
+                    double med = Median(Col(2)), p95 = Median(Col(3)); string n = eruns.Count + " runs";
+                    string what = kind == "worst" ? "slowest sector of the region sweep" : "first road-crossing sector";
+                    string sectors = string.Join(" / ", x.Select(y => y[4]).Distinct());
+                    rows.Add(new Row { Check = "e10", Region = sname, Seed = s, Metric = $"sector build v2.1 of the {what} ({sectors}; 65 x 65: lattice direction, region chart, planet base, batch Height query, taper) median ms (median of {n} medians: {string.Join(" / ", Col(2).Select(m => m.ToString("F4")))})", Measured = med.ToString("F4"), Threshold = "<= 2.0", Pass = med <= 2.0 });
+                    rows.Add(new Row { Check = "e10", Region = sname, Seed = s, Metric = $"sector build v2.1 of the {what} P95 ms (median of {n} P95s: {string.Join(" / ", Col(3).Select(m => m.ToString("F4")))})", Measured = p95.ToString("F4"), Threshold = "< 3", Pass = p95 < 3 });
+                    if (kind == "first") rows.Add(new Row { Check = "e10", Region = sname, Seed = s, Metric = "index buffer with the shorter-diagonal split (8 192 triangles) median ms (median of the run medians)", Measured = Median(Col(5)).ToString("F4"), Threshold = "report", Pass = true, Diag = true });
+                }
+    if (esweeps.Count > 0) foreach (var (sname, _, _) in RegionChecks.Sites())
+        {
+            string s = Checks.Seeds[0].ToString(); var x = esweeps.Select(r => r.First(y => y[0] == sname && y[1] == s)).ToList();
+            List<double> Col(int i) => x.Select(y => double.Parse(y[i])).ToList();
+            string F(int i) => Median(Col(i)).ToString("F3");
+            rows.Add(new Row { Check = "e10", Region = sname, Seed = s, Metric = $"sweep of all {x[0][2]} sectors of the region, one pass per process, median of {x.Count} processes: point query median / P95 / P99 / max ms", Measured = $"{F(3)} / {F(4)} / {F(5)} / {F(6)}", Threshold = "report", Pass = true, Diag = true });
+            rows.Add(new Row { Check = "e10", Region = sname, Seed = s, Metric = $"sweep, batch query median / P95 / P99 / max ms; slowest sector per process: {string.Join(" / ", x.Select(y => y[11] + " " + double.Parse(y[12]).ToString("F3")))}", Measured = $"{F(7)} / {F(8)} / {F(9)} / {F(10)}", Threshold = "report", Pass = true, Diag = true });
+            int mm = x.Sum(y => int.Parse(y[13]));
+            rows.Add(new Row { Check = "e10", Region = sname, Seed = s, Metric = "sweep: sectors whose batch build differs from the point-query build (contribution, world y; sum over processes)", Measured = mm.ToString(), Threshold = "0", Pass = mm == 0 });
+        }
     var peaks = Directory.GetFiles(dir, "peak_*.txt").OrderBy(f => f).Select(f => File.ReadAllText(f).Trim()).ToList();
     rows.Add(new Row { Check = "e10", Region = "all", Seed = "all", Metric = "experiment processes (RG-167 notebook budget): peak working set MB; managed heap MB at the end; wall s (checks only)", Measured = peaks.Count == 0 ? "missing" : string.Join(" / ", peaks), Threshold = "report", Pass = true, Diag = true });
     File.WriteAllLines(csv, new[] { "check,region,seed,metric,measured,threshold,pass,kind" }.Concat(rows.Select(r => r.Csv())), new UTF8Encoding(false));
@@ -147,7 +164,7 @@ int Report()
         "e4|e4 fails -> WorldGen road rules do not survive the mapping to the sphere: report to the orchestrator.",
         "e6|e6 is report only (carve sampled at the lattice vs the 4 m grid); worse than the baseline = a finding.",
         "e8|e8 is report only (float emit into a floating-origin frame; GPU dropouts = e9, later).",
-        "e10|e10 fails -> the v2 sector build does not fit the streaming budget (BudgetMs 3 ms): report to the orchestrator.",
+        "e10|e10 fails -> the v2.1 sector build of the worst sector does not fit 2.0 ms median / 3 ms P95 (streaming budget BudgetMs 3 ms; RG-169 needs >= 1 ms for the surface base): report to the orchestrator.",
     };
     var sb = new StringBuilder();
     sb.AppendLine("# What If planet experiment (RG-162, WI-ADR-001 row 3: per-face quadtree leaf sectors; replaces the RG-161 table; RG-165 adds group w = WorldGen adapter; RG-167 adds group e = adapter v2, region chart)\n");

@@ -418,14 +418,40 @@ namespace WhatIf.Planet.Experiment
             return l.ToArray();
         }
 
-        // ------------------------------------------------------------------ e10: sector build cost (one line per site and seed)
-        /// <summary>Per site and seed of seeds: region world (untimed, parallel), global warm-up >= 1 s, then 5 warm + 51 timed SectorBuild.Build of the first road-crossing sector
-        /// (the sector the e1 road pair starts in; the region centre sector when no road crosses). Single thread.</summary>
-        public static List<string> CostRun(ulong[] seeds)
+        // ------------------------------------------------------------------ e10: sector build cost (one line per site, seed and kind)
+        /// <summary>RG-167 per-point build, kept as the "before" reference of the RG-170 sweep: one TerrainModel.Height point query per tapered vertex. Output = SectorBuild.Build.</summary>
+        static void BuildPointQuery(RegionWorld w, QuadSector sec, AdaptedSector o)
         {
-            var lines = new List<string> { "site,seed,median_ms,p95_ms,sector,triangles_ms" };
-            var o = new AdaptedSector(); var idx = new int[64 * 64 * 6]; var sw = new Stopwatch(); double tick = 1000.0 / Stopwatch.Frequency;
-            var jobs = new List<(string, ulong, RegionWorld, QuadSector)>();
+            int face = sec.Id.Face, i0 = sec.Id.Col * QuadSector.Sub, j0 = sec.Id.Row * QuadSector.Sub;
+            double r = CubeSphere.Radius; const int V = AdaptedSector.Verts;
+            var u = new double[V]; var v = new double[V];
+            for (int k = 0; k < V; k++) { u[k] = Lattice.Coord(i0 + k); v[k] = Lattice.Coord(j0 + k); }
+            var model = w.Model; var sampler = new PlanetNoise.HeightSampler(w.WorldSeed);
+            for (int j = 0, n = 0; j < V; j++)
+                for (int i = 0; i < V; i++, n++)
+                {
+                    int I = i0 + i, J = j0 + j;
+                    Vec3 d = Lattice.OnEdge(I, J) ? Lattice.Direction(face, I, J) : Lattice.Compose(face, u[i], v[j]);
+                    double pb = sampler.Sample(d * r); double x, z; w.ToChart(d, out x, out z);
+                    bool rim = w.OnBorder(I, J); double dist = rim ? 0 : w.BorderDist(x, z), t = rim ? 0 : RegionWorld.Taper(dist);
+                    double c = t == 0 ? 0 : -w.Base(x, z) + model.Height(x, z); double h = t == 0 ? pb : pb + t * c;
+                    Vec3 p = d * (r + h), rel = p - sec.Centre;
+                    o.X[n] = x; o.Z[n] = z; o.PlanetBase[n] = pb; o.Contribution[n] = c; o.Taper[n] = t; o.EdgeDistM[n] = dist; o.World[n] = p;
+                    o.Lx[n] = (float)Vec3.Dot(rel, sec.East); o.Ly[n] = (float)Vec3.Dot(rel, sec.Up); o.Lz[n] = (float)Vec3.Dot(rel, sec.North);
+                }
+        }
+
+        /// <summary>Per site and seed: region world (untimed, parallel), global warm-up >= 1 s, then (RG-170) a sweep of every sector of the region (one pass each of the
+        /// per-point build and the batch build, single thread), then 5 warm + 51 timed SectorBuild.Build of the first road-crossing sector ("first") and of the slowest
+        /// sector of the sweep ("worst": the 8 slowest of the sweep are re-timed 5 + 11 times, the highest median wins). Single thread. sweepLines = one line per site and seed.</summary>
+        public static List<string> CostRun(ulong[] seeds) { List<string> sweep; return CostRun(seeds, out sweep); }
+
+        public static List<string> CostRun(ulong[] seeds, out List<string> sweepLines)
+        {
+            var lines = new List<string> { "site,seed,median_ms,p95_ms,sector,triangles_ms,kind" };
+            sweepLines = new List<string> { "site,seed,sectors,before_median_ms,before_p95_ms,before_p99_ms,before_max_ms,after_median_ms,after_p95_ms,after_p99_ms,after_max_ms,slowest_sector,slowest_ms,mismatching_sectors" };
+            var o = new AdaptedSector(); var o2 = new AdaptedSector(); var idx = new int[64 * 64 * 6]; var sw = new Stopwatch(); double tick = 1000.0 / Stopwatch.Frequency;
+            var jobs = new List<(string, ulong, RegionWorld, QuadSector, string)>();
             Prebuild(Sites().SelectMany(x => seeds.Select(sd => (x.Region, sd))));
             GC.Collect(); GC.WaitForPendingFinalizers(); GC.Collect();
             foreach (var (name, region, _) in Sites())
@@ -433,11 +459,38 @@ namespace WhatIf.Planet.Experiment
                 {
                     var w = World(region, seed); var rp = RoadPairs(w);
                     var id = rp.Count > 0 ? rp[0].A : new SectorId(region.Face, region.Row * P + P / 2, region.Col * P + P / 2);
-                    jobs.Add((name, seed, w, new QuadSector(id)));
+                    jobs.Add((name, seed, w, new QuadSector(id), "first"));
                 }
             var warm = Stopwatch.StartNew(); int wn = 0;
             while (wn < 60 || warm.ElapsedMilliseconds < 1000) foreach (var j in jobs) { SectorBuild.Build(j.Item3, j.Item4, o); SectorBuild.Triangles(o, idx); wn++; }
-            foreach (var (name, seed, w, q) in jobs)
+            var worst = new List<(string, ulong, RegionWorld, QuadSector, string)>();
+            foreach (var (name, seed, w, q, _) in jobs.ToList())
+            {
+                var region = w.Id; var ids = new List<SectorId>();
+                for (int r = 0; r < P; r++) for (int c = 0; c < P; c++) ids.Add(new SectorId(region.Face, region.Row * P + r, region.Col * P + c));
+                var before = new List<double>(); var after = new List<double>(); int mism = 0;
+                for (int k = 0; k < ids.Count; k++)
+                {
+                    var qs = new QuadSector(ids[k]);
+                    sw.Restart(); BuildPointQuery(w, qs, o2); before.Add(sw.ElapsedTicks * tick);
+                    sw.Restart(); SectorBuild.Build(w, qs, o); after.Add(sw.ElapsedTicks * tick);
+                    for (int v = 0; v < AdaptedSector.Verts * AdaptedSector.Verts; v++)
+                        if (BitConverter.DoubleToInt64Bits(o.Contribution[v]) != BitConverter.DoubleToInt64Bits(o2.Contribution[v]) || BitConverter.DoubleToInt64Bits(o.World[v].Y) != BitConverter.DoubleToInt64Bits(o2.World[v].Y)) { mism++; break; }
+                }
+                var top = Enumerable.Range(0, ids.Count).OrderByDescending(k => after[k]).Take(8).ToList();
+                int best = top[0]; double bestMed = -1;
+                foreach (int k in top)
+                {
+                    var qs = new QuadSector(ids[k]); var t = new List<double>();
+                    for (int rep = 0; rep < 16; rep++) { sw.Restart(); SectorBuild.Build(w, qs, o); long a2 = sw.ElapsedTicks; if (rep >= 5) t.Add(a2 * tick); }
+                    double m = Q(t, 0.5); if (m > bestMed) { bestMed = m; best = k; }
+                }
+                sweepLines.Add($"{name},{seed},{ids.Count},{Q(before, 0.5):F5},{Q(before, 0.95):F5},{Q(before, 0.99):F5},{before.Max():F5},{Q(after, 0.5):F5},{Q(after, 0.95):F5},{Q(after, 0.99):F5},{after.Max():F5},{ids[best]},{bestMed:F5},{mism}");
+                Console.WriteLine($"e10 sweep {name} seed {seed}: before median {Q(before, 0.5):F4} P95 {Q(before, 0.95):F4} max {before.Max():F4} / after median {Q(after, 0.5):F4} P95 {Q(after, 0.95):F4} P99 {Q(after, 0.99):F4} max {after.Max():F4} ms; slowest {ids[best]} {bestMed:F4} ms; mismatching {mism}");
+                worst.Add((name, seed, w, new QuadSector(ids[best]), "worst"));
+            }
+            jobs.AddRange(worst);
+            foreach (var (name, seed, w, q, kind) in jobs)
             {
                 var tot = new List<double>(); var tri = new List<double>();
                 for (int rep = 0; rep < 56; rep++)
@@ -445,10 +498,32 @@ namespace WhatIf.Planet.Experiment
                     sw.Restart(); SectorBuild.Build(w, q, o); long a = sw.ElapsedTicks; SectorBuild.Triangles(o, idx); long b = sw.ElapsedTicks;
                     if (rep >= 5) { tot.Add(a * tick); tri.Add((b - a) * tick); }
                 }
-                lines.Add($"{name},{seed},{Q(tot, 0.5):F5},{Q(tot, 0.95):F5},{q.Id},{Q(tri, 0.5):F5}");
-                Console.WriteLine($"e10 {name} seed {seed} {q.Id}: median {Q(tot, 0.5):F4} ms, P95 {Q(tot, 0.95):F4} ms");
+                lines.Add($"{name},{seed},{Q(tot, 0.5):F5},{Q(tot, 0.95):F5},{q.Id},{Q(tri, 0.5):F5},{kind}");
+                Console.WriteLine($"e10 {kind} {name} seed {seed} {q.Id}: median {Q(tot, 0.5):F4} ms, P95 {Q(tot, 0.95):F4} ms");
             }
             return lines;
+        }
+
+        /// <summary>RG-170 split probe (mode "split"): per worst sector, median ms of 31 runs of: the whole build, the batch query (pruned / set reuse only), the per-point Height, Natural alone and Base alone over the sector's tapered chart points.</summary>
+        public static void SplitProbe(string[] sites)
+        {
+            var o = new AdaptedSector(); var sw = new Stopwatch(); double tick = 1000.0 / Stopwatch.Frequency;
+            double T(Action a) { var l = new List<double>(); for (int i = 0; i < 36; i++) { sw.Restart(); a(); if (i >= 5) l.Add(sw.ElapsedTicks * tick); } return Q(l, 0.5); }
+            foreach (var spec in sites)
+            {
+                var part = spec.Split(':'); var site = Sites().First(x => x.Name == part[0]); var w = World(site.Region, Checks.Seeds[0]);
+                var sid = part[1].Split('.'); var id = new SectorId(0, int.Parse(sid[1].Substring(1)), int.Parse(sid[2].Substring(1)));
+                var q = new QuadSector(id); SectorBuild.Build(w, q, o);
+                var xs = new List<double>(); var zs = new List<double>();
+                for (int k = 0; k < AdaptedSector.Verts * AdaptedSector.Verts; k++) if (o.Taper[k] != 0) { xs.Add(o.X[k]); zs.Add(o.Z[k]); }
+                var ax = xs.ToArray(); var az = zs.ToArray(); var oh = new double[ax.Length]; var m = w.Model; double sink = 0;
+                double full = T(() => SectorBuild.Build(w, q, o));
+                double bp = T(() => m.HeightBatch(ax, az, ax.Length, oh, true)), bn = T(() => m.HeightBatch(ax, az, ax.Length, oh, false));
+                double pt = T(() => { for (int i = 0; i < ax.Length; i++) sink += m.Height(ax[i], az[i]); });
+                double nat = T(() => { for (int i = 0; i < ax.Length; i++) sink += m.Natural(ax[i], az[i]); });
+                double bas = T(() => { for (int i = 0; i < ax.Length; i++) sink += w.Base(ax[i], az[i]); });
+                Console.WriteLine($"split {spec} ({ax.Length} tapered points, sink {sink > 0}): full build {full:F3}; batch pruned {bp:F3}; batch set-reuse only {bn:F3}; point Height {pt:F3}; Natural alone {nat:F3}; Base alone {bas:F3} ms");
+            }
         }
 
         static double Q(List<double> v, double q) { var s = v.OrderBy(x => x).ToList(); return s[Math.Min(s.Count - 1, (int)Math.Ceiling(q * s.Count) - 1)]; }

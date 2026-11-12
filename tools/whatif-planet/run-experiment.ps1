@@ -11,7 +11,7 @@ if ($player) { throw "a NightRacer process is running ($($player[0].ProcessName)
 $stamp = Get-Date -Format 'yyyyMMdd-HHmmss'
 $out = Join-Path $repo "artifacts/whatif-planet/$stamp"
 New-Item -ItemType Directory -Force $out | Out-Null
-$own = Enter-MeasureLock 'RG-167 planet experiment'
+$own = Enter-MeasureLock 'RG-170 planet experiment'
 $sw = [Diagnostics.Stopwatch]::StartNew()
 try {
     Push-Location $repo
