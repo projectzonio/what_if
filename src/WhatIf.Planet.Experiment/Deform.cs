@@ -24,13 +24,16 @@ namespace WhatIf.Planet.Experiment
             for (int k = 0; k < 4; k++)
             {
                 double len = (c[(k + 1) % 4] - c[k]).Length;
-                if (len < EdgeMin) { EdgeMin = len; EdgeMinAt = at; } if (len > EdgeMax) { EdgeMax = len; EdgeMaxAt = at; }
+                if (len < EdgeMin) { EdgeMin = len; EdgeMinAt = at; }
+                if (len > EdgeMax) { EdgeMax = len; EdgeMaxAt = at; }
                 double ang = Vec3.Angle(c[(k + 1) % 4] - c[k], c[(k + 3) % 4] - c[k]) * 180 / Math.PI;
-                if (ang < AngMin) { AngMin = ang; AngMinAt = at; } if (ang > AngMax) { AngMax = ang; AngMaxAt = at; }
+                if (ang < AngMin) { AngMin = ang; AngMinAt = at; }
+                if (ang > AngMax) { AngMax = ang; AngMaxAt = at; }
                 if (k == vertexCorner) { VertexAngMin = Math.Min(VertexAngMin, ang); VertexAngMax = Math.Max(VertexAngMax, ang); }
             }
             double area = 0.5 * Vec3.Cross(c10 - c00, c01 - c00).Length + 0.5 * Vec3.Cross(c10 - c11, c01 - c11).Length;
-            if (area < AreaMin) { AreaMin = area; AreaMinAt = at; } if (area > AreaMax) { AreaMax = area; AreaMaxAt = at; }
+            if (area < AreaMin) { AreaMin = area; AreaMinAt = at; }
+            if (area > AreaMax) { AreaMax = area; AreaMaxAt = at; }
             for (int side = 0; side < 4; side++)
             {
                 Vec3 prev = default;

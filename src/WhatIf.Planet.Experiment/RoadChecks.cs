@@ -85,7 +85,7 @@ namespace WhatIf.Planet.Experiment
 
         sealed class Stats
         {
-            public long Arcs, Portals, Unresolved, SMismatch, Snapped, LenOver;  public double MaxPosMm, MaxHeadDiff, MaxQuantMm, MaxShift, MaxLenPct, MinVertexDist = 1e30;
+            public long Arcs, Portals, Unresolved, SMismatch, Snapped, LenOver; public double MaxPosMm, MaxHeadDiff, MaxQuantMm, MaxShift, MaxLenPct, MinVertexDist = 1e30;
             public Dictionary<string, int> CubeEdges = new Dictionary<string, int>(); public long BorderCrossings;
         }
 

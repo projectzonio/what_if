@@ -60,7 +60,8 @@ namespace WhatIf.Planet
             int d = -1; for (int k = 0; k < 4; k++) if (CubeSphere.Neighbour(self, k).Equals(other)) d = k;
             if (d < 0) throw new ArgumentException("not adjacent");
             int cu0, cv0, cu1, cv1;
-            if (d == 0) { cu0 = 1; cv0 = 0; cu1 = 1; cv1 = 1; } else if (d == 1) { cu0 = 0; cv0 = 0; cu1 = 0; cv1 = 1; }
+            if (d == 0) { cu0 = 1; cv0 = 0; cu1 = 1; cv1 = 1; }
+            else if (d == 1) { cu0 = 0; cv0 = 0; cu1 = 0; cv1 = 1; }
             else if (d == 2) { cu0 = 0; cv0 = 1; cu1 = 1; cv1 = 1; } else { cu0 = 0; cv0 = 0; cu1 = 1; cv1 = 0; }
             Vec3 a = CubeSphere.RegionCorner(self, cu0, cv0), b = CubeSphere.RegionCorner(self, cu1, cv1);
             if ((a - canon.S).Length <= (b - canon.S).Length) { s = a; e = b; } else { s = b; e = a; }
