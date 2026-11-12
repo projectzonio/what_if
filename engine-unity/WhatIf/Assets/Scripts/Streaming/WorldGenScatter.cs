@@ -17,6 +17,7 @@ namespace NightRacer.StreamingRuntime
         // --- switches (Kn5TestRunner.Stream.cs: --worldgen-scatter 1, --worldgen-scatter-mask <offset>) ---
         public static bool Enabled;
         public static double MaskOffset;
+        public static bool UpdatePath;   // --worldgen-scatter-path update: submit from the Update loop (debug); default = beginCameraRendering
 
         // --- draw distances (m, Low); tree LOD1 to 60, LOD2 to 250, bush to 50, house to 250 ---
         public const float TreeLod1M = 60f, TreeLod2M = 250f, BushM = 50f, HouseM = 250f;
@@ -40,15 +41,17 @@ namespace NightRacer.StreamingRuntime
         public double RebuildMsSum, RebuildMsMax, AddMsSum, AddMsMax, StepMsSum, StepMsMax; public int StepCount;
         public double PrewarmMs; public int PrewarmSectors;
         public readonly int[] KindCount = new int[4];
+        public readonly List<string> RebuildLog = new List<string>();
 
         public readonly WG.ScatterModel Model;
 
         public WorldGenScatter(WG.ScatterModel model)
         {
             Model = model;
-            Shader sh = Resources.Load<Shader>("WorldGenScatter");
-            if (sh == null) throw new InvalidOperationException("WorldGenScatter shader missing (Resources/WorldGenScatter.shader)");
-            mat = new Material(sh) { name = "worldgen scatter", enableInstancing = true };
+            // the material ASSET (instancing variants enabled) is what keeps the INSTANCING_ON shader variant in the build: a material made only at runtime lets Unity strip it (build log: variant space 2 -> 1) and nothing is drawn
+            Material src = Resources.Load<Material>("WorldGenScatterMat");
+            if (src == null) throw new InvalidOperationException("WorldGenScatterMat missing (Resources/WorldGenScatterMat.mat)");
+            mat = new Material(src) { name = "worldgen scatter", enableInstancing = true };
             mesh[BTree1] = WorldGenScatterMeshes.TreeLod1(); mesh[BTree2] = WorldGenScatterMeshes.TreeLod2(); mesh[BBush] = WorldGenScatterMeshes.Bush(); mesh[BHouse] = WorldGenScatterMeshes.House();
             for (int i = 0; i < Buckets; i++) { arr[i] = new Matrix4x4[Chunk]; tri[i] = (int)(mesh[i].GetIndexCount(0) / 3); }
         }
@@ -117,6 +120,7 @@ namespace NightRacer.StreamingRuntime
         public void SetCamera(Camera cam)
         {
             target = cam;
+            if (UpdatePath) { Draw(cam); return; }
             if (!hooked) { RenderPipelineManager.beginCameraRendering += OnBeginCamera; hooked = true; }
         }
         public void Unhook() { if (hooked) { RenderPipelineManager.beginCameraRendering -= OnBeginCamera; hooked = false; } }
@@ -179,6 +183,7 @@ namespace NightRacer.StreamingRuntime
                 }
             }
             double ms = (Stopwatch.GetTimestamp() - t0) * 1000.0 / Stopwatch.Frequency;
+            if (RebuildLog.Count < 40) RebuildLog.Add("f" + Time.frameCount + " cam " + p.x.ToString("F0") + "," + p.y.ToString("F0") + "," + p.z.ToString("F0") + " sectors " + data.Count + " tree1/tree2/bush/house " + cnt[0] + "/" + cnt[1] + "/" + cnt[2] + "/" + cnt[3]);
             Rebuilds++; RebuildMsSum += ms; if (ms > RebuildMsMax) RebuildMsMax = ms;
         }
 
