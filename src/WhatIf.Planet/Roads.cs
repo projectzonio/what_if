@@ -116,31 +116,145 @@ namespace WhatIf.Planet
             return (a * Math.Cos(phi) + t * Math.Sin(phi)).Normalized();
         }
 
-        /// <summary>Level-10 region crossings along the arc a -> b (step 500 m, then halving until the two regions are adjacent). Unresolved = region jump that never became adjacent.</summary>
+        const long TolCm = 5;      // quantisation tolerance for "the crossing lies on the border segment"
+
+        /// <summary>Crossing of the road great circle (normal nr) with the border between two adjacent regions, near q; ok = lies on the border segment (0 <= s <= LengthCm, within TolCm).</summary>
+        static bool OnSegment(RegionId r0, RegionId r1, Vec3 nr, Vec3 q, out Vec3 pos, out double violationCm)
+        {
+            Border bd = Border.Between(r0, r1); Portal p = Portal.Cross(bd, nr, q); pos = bd.PointAt(p.SCm / 100.0);
+            violationCm = Math.Max(Math.Max(0, -p.SCm), Math.Max(0, p.SCm - bd.LengthCm));
+            return violationCm <= TolCm;
+        }
+
+        /// <summary>Level-10 region crossings along the arc a -> b (step 500 m, then halving until the two regions are adjacent). Unresolved = region jump that never became adjacent.
+        /// A crossing is only emitted for a border segment the road really crosses (RG-163): when two adjacent regions are separated by a crossing that lies outside their
+        /// shared segment, the road passes a vertex through a third region adjacent to both, and the two crossings are emitted through that region.</summary>
         public static List<Crossing> Crossings(Vec3 a, Vec3 b)
         {
-            var list = new List<Crossing>(); double theta = Vec3.Angle(a, b);
+            var list = new List<Crossing>(); double theta = Vec3.Angle(a, b); Vec3 nr = Vec3.Cross(a, b).Normalized();
             int steps = Math.Max(1, (int)Math.Ceiling(theta * CubeSphere.Radius / 500.0));
             RegionId prev = CubeSphere.RegionOf(a, Border.Level); double tPrev = 0;
             for (int k = 1; k <= steps; k++)
             {
                 double t = (double)k / steps; RegionId r = CubeSphere.RegionOf(At(a, b, theta, t), Border.Level);
-                if (!r.Equals(prev)) Resolve(a, b, theta, tPrev, t, prev, r, list, 0);
+                if (!r.Equals(prev)) Resolve(a, b, nr, theta, tPrev, t, prev, r, list, 0);
                 prev = r; tPrev = t;
             }
             return list;
         }
 
-        static void Resolve(Vec3 a, Vec3 b, double theta, double t0, double t1, RegionId r0, RegionId r1, List<Crossing> list, int depth)
+        /// <summary>Emit r0 -> m -> r1 for the region m (neighbour of r0 and of r1) whose two border segments the road really crosses; false when there is none.</summary>
+        static bool Via(RegionId r0, RegionId r1, Vec3 nr, Vec3 qm, List<Crossing> list)
         {
+            double bestViol = double.MaxValue; RegionId bm = r0; Vec3 q1 = qm, q2 = qm; bool found = false;
+            for (int d = 0; d < 4; d++)
+            {
+                RegionId m = CubeSphere.Neighbour(r0, d); if (m.Equals(r1) || m.Equals(r0) || !Border.Adjacent(m, r1)) continue;
+                Vec3 p1, p2; double v1, v2; OnSegment(r0, m, nr, qm, out p1, out v1); OnSegment(m, r1, nr, qm, out p2, out v2);
+                double v = Math.Max(v1, v2); if (v < bestViol) { bestViol = v; bm = m; q1 = p1; q2 = p2; found = true; }
+            }
+            if (!found || bestViol > TolCm) return false;
+            list.Add(new Crossing { From = r0, To = bm, Q = q1, Resolved = true }); list.Add(new Crossing { From = bm, To = r1, Q = q2, Resolved = true });
+            return true;
+        }
+
+        static void Resolve(Vec3 a, Vec3 b, Vec3 nr, double theta, double t0, double t1, RegionId r0, RegionId r1, List<Crossing> list, int depth)
+        {
+            Vec3 qm = At(a, b, theta, 0.5 * (t0 + t1));
             if (Border.Adjacent(r0, r1))
             {
-                list.Add(new Crossing { From = r0, To = r1, Q = At(a, b, theta, 0.5 * (t0 + t1)), Resolved = true }); return;
+                Vec3 pos; double viol;
+                if (OnSegment(r0, r1, nr, qm, out pos, out viol)) { list.Add(new Crossing { From = r0, To = r1, Q = qm, Resolved = true }); return; }
+                // the shared segment is not crossed: the road runs through a region m adjacent to both (cube vertex, or a pass beside a region vertex)
+                if (!Via(r0, r1, nr, qm, list)) list.Add(new Crossing { From = r0, To = r1, Q = qm, Resolved = true });   // no consistent attribution: stays off-segment, counted by the experiment
+                return;
             }
-            if (depth > 40) { list.Add(new Crossing { From = r0, To = r1, Q = At(a, b, theta, 0.5 * (t0 + t1)), Resolved = false }); return; }
+            if (depth > 40)
+            {
+                // the road passes (within 1e-12 rad of) a region vertex diagonally: attribute it to the region m that both borders' segments contain
+                if (!Via(r0, r1, nr, qm, list)) list.Add(new Crossing { From = r0, To = r1, Q = qm, Resolved = false });
+                return;
+            }
             double tm = 0.5 * (t0 + t1); RegionId rm = CubeSphere.RegionOf(At(a, b, theta, tm), Border.Level);
-            if (!rm.Equals(r0)) Resolve(a, b, theta, t0, tm, r0, rm, list, depth + 1);
-            if (!rm.Equals(r1)) Resolve(a, b, theta, tm, t1, rm, r1, list, depth + 1);
+            if (!rm.Equals(r0)) Resolve(a, b, nr, theta, t0, tm, r0, rm, list, depth + 1);
+            if (!rm.Equals(r1)) Resolve(a, b, nr, theta, tm, t1, rm, r1, list, depth + 1);
+        }
+
+        /// <summary>A crossing placed on its canonical border: raw s, final s after the joint snap, the road normal the final s was computed from.</summary>
+        public sealed class Placed
+        {
+            public Crossing C; public Border B; public long SRawCm, SCm; public Vec3 Normal; public bool Grouped, ShiftedLine;
+            public bool OffSegment => B != null && (SRawCm < -TolCm || SRawCm > B.LengthCm + TolCm);
+        }
+
+        /// <summary>
+        /// Crossings of the arc a -> b placed on their borders. minDist > 0 = joint snap (RG-163): all crossings within minDist of the SAME region vertex form a group; the
+        /// road's closest approach to that vertex is moved radially away to minDist + 5 cm on the side the road already passes (the side of the traversed region when it
+        /// passes through the vertex), keeping its heading there, and the group's crossings are recomputed on the shifted great circle (canonical s, int64 cm).
+        /// </summary>
+        static double PathLength(Vec3 a, Vec3 b, List<Placed> res)
+        {
+            double len = 0; Vec3 prev = a;
+            foreach (var pl in res) { if (!pl.C.Resolved) continue; Vec3 p = pl.B.PointAt(pl.SCm / 100.0); len += Vec3.Angle(prev, p); prev = p; }
+            return (len + Vec3.Angle(prev, b)) * CubeSphere.Radius;
+        }
+
+        public static List<Placed> Route(Vec3 a, Vec3 b, double minDist)
+        {
+            Vec3 nr = Vec3.Cross(a, b).Normalized(); var res = new List<Placed>();
+            foreach (var c in Crossings(a, b))
+            {
+                var pl = new Placed { C = c, Normal = nr, B = c.Resolved ? Border.Between(c.From, c.To) : null };
+                if (c.Resolved) { Portal p = Portal.Cross(pl.B, nr, c.Q); pl.SRawCm = p.SCm; pl.SCm = p.SCm; }
+                res.Add(pl);
+            }
+            if (minDist <= 0) return res;
+            var verts = new List<Vec3>(); var groups = new List<List<Placed>>();
+            foreach (var pl in res)
+            {
+                if (!pl.C.Resolved) continue;
+                for (int k = 0; k < 2; k++)
+                {
+                    double dist = (k == 0 ? pl.SRawCm : pl.B.LengthCm - pl.SRawCm) / 100.0; if (dist >= minDist) continue;
+                    Vec3 v = k == 0 ? pl.B.S : pl.B.E; int gi = verts.FindIndex(x => (x - v).Length * CubeSphere.Radius < 1.0);
+                    if (gi < 0) { verts.Add(v); groups.Add(new List<Placed>()); gi = verts.Count - 1; }
+                    groups[gi].Add(pl);
+                }
+            }
+            for (int gi = 0; gi < groups.Count; gi++)
+            {
+                Vec3 v = verts[gi]; var grp = groups[gi]; double vn = Vec3.Dot(v, nr);
+                Vec3 ut = (nr - v * Vec3.Dot(nr, v)).Normalized(), c0 = (v - nr * vn).Normalized(), t = Vec3.Cross(nr, c0).Normalized(); double sigma;
+                if (Math.Abs(vn) * CubeSphere.Radius >= 1.0) sigma = vn > 0 ? -1 : 1;          // the closest approach is on the side c0 - v ~ -vn * nr
+                else
+                {
+                    double sum = 0;                                                             // through the vertex: go to the side of the borders the road crosses
+                    foreach (var pl in grp)
+                    {
+                        Vec3 w = (pl.B.S - v).Length < (pl.B.E - v).Length ? Vec3.Cross(pl.B.Normal, pl.B.S).Normalized() : -Vec3.Cross(pl.B.Normal, pl.B.E).Normalized();
+                        sum += Vec3.Dot(ut, w);
+                    }
+                    sigma = sum >= 0 ? 1 : -1;
+                }
+                double phi = (minDist + 0.05) / CubeSphere.Radius; Vec3 u = ut * sigma;
+                Vec3 c1 = (v * Math.Cos(phi) + u * Math.Sin(phi)).Normalized(), t1 = (t - c1 * Vec3.Dot(t, c1)).Normalized(), n1 = Vec3.Cross(c1, t1).Normalized();
+                // two candidates for the group: (A) the shifted great circle, (B) each portal moved along its border away from the vertex. A is right for a pass through
+                // the corner of a region (both portals move to the same side); B is right for a road nearly tangent to a border, where A would slide the portal km along
+                // the border. The candidate with the shorter whole polyline (the smaller length change against the true arc) wins; a candidate that needs a clamp loses.
+                var sA = new long[grp.Count]; var sB = new long[grp.Count]; bool aOk = true;
+                for (int k = 0; k < grp.Count; k++)
+                {
+                    var pl = grp[k]; sA[k] = Portal.Cross(pl.B, n1, pl.B.PointAt(pl.SRawCm / 100.0)).SCm;
+                    if (Portal.Snap(pl.B, sA[k], minDist) != sA[k]) aOk = false;
+                    sB[k] = Portal.Snap(pl.B, pl.SRawCm, minDist);
+                }
+                double lenA = double.MaxValue, lenB;
+                if (aOk) { for (int k = 0; k < grp.Count; k++) grp[k].SCm = sA[k]; lenA = PathLength(a, b, res); }
+                for (int k = 0; k < grp.Count; k++) grp[k].SCm = sB[k]; lenB = PathLength(a, b, res);
+                bool useA = aOk && lenA <= lenB;
+                for (int k = 0; k < grp.Count; k++) { grp[k].SCm = useA ? sA[k] : sB[k]; grp[k].Normal = useA ? n1 : nr; grp[k].Grouped = true; grp[k].ShiftedLine = useA; }
+            }
+            return res;
         }
     }
 

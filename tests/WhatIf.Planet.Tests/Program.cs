@@ -260,6 +260,33 @@ void Check(string name, bool ok, string detail = "")
     Check("noise: HeightFromOrigin(origin, local) = Height(origin + local) bit for bit", BitConverter.SingleToInt32Bits(v0) == BitConverter.SingleToInt32Bits(v1));
 }
 
+// ---- RG-163: crossing attribution and joint snap at region / cube vertices ----
+{
+    Vec3 mid = Lattice.Compose(0, CubeSphere.Unwarp(-1.0 + 2.0 * 400 / 1024), CubeSphere.Unwarp(-1.0 + 2.0 * 400 / 1024));      // a 4-region vertex inside face 0
+    Vec3 cube = new Vec3(1, 1, 1).Normalized();                                                                                  // 3-region cube vertex
+    var cases = new List<(string name, Vec3 vertex, double offsetM, double headingDeg)>
+    {
+        ("diagonal through a 4-region vertex", mid, 0, 45), ("50 m beside a 4-region vertex", mid, 50, 45), ("40 m beside, nearly tangent to a border", mid, 40, 1.0),
+        ("through a cube vertex", cube, 0, 30), ("50 m beside a cube vertex", cube, 50, 100), ("through a cube vertex along an edge", cube, 5, 0.5),
+    };
+    foreach (var cs in cases)
+    {
+        Vec3 east, north; CubeSphere.TangentAxes(CubeSphere.RegionOf(cs.vertex, 10).Face, cs.vertex, out east, out north);
+        double h = cs.headingDeg * Math.PI / 180; Vec3 hint = east * Math.Cos(h) + north * Math.Sin(h);
+        Vec3 side = Vec3.Cross(cs.vertex, hint).Normalized(); Vec3 p = RoadArc.Advance(cs.vertex, side, cs.offsetM);
+        Vec3 ha = (hint - p * Vec3.Dot(hint, p)).Normalized(); Vec3 a = RoadArc.Advance(p, -ha, 15000), b = RoadArc.Advance(p, ha, 15000);
+        var route = RoadArc.Route(a, b, 256.0); bool inSeg = true, same = true, clear = true, resolved = true; int grouped = 0;
+        foreach (var pl in route)
+        {
+            resolved &= pl.C.Resolved; inSeg &= !pl.OffSegment; if (!pl.C.Resolved) continue; Border by = Border.Between(pl.C.To, pl.C.From); same &= by.Id == pl.B.Id && by.LengthCm == pl.B.LengthCm;
+            if (pl.Grouped) grouped++; Vec3 pos = pl.B.PointAt(pl.SCm / 100.0);
+            clear &= Math.Min((pos - pl.B.S).Length, (pos - pl.B.E).Length) * CubeSphere.Radius >= 255.999 || !pl.Grouped && Math.Min(pl.SRawCm, pl.B.LengthCm - pl.SRawCm) >= 25600;
+        }
+        Check($"route {cs.name}: {route.Count} crossings, all resolved and on their border segment", route.Count > 0 && resolved && inSeg);
+        Check($"route {cs.name}: grouped portals >= 256 m from the vertex ({grouped} grouped), s identical from both sides", clear && same);
+    }
+}
+
 Console.WriteLine(failures == 0 ? "ALL PASSED" : failures + " FAILED");
 return failures == 0 ? 0 : 1;
 

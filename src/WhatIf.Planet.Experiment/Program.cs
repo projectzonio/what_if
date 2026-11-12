@@ -33,6 +33,11 @@ if (mode == "checks")
     Console.WriteLine($"abc.csv: {rows.Count} rows, {sw.Elapsed.TotalSeconds:F1} s");
     return 0;
 }
+if (mode == "roads")
+{
+    foreach (var r in RoadChecks.R1R2R3()) Console.WriteLine(r.Csv());
+    return 0;
+}
 if (mode == "cost")
 {
     string n = args[2]; var lines = new List<string> { "region,seed,median_ms,p95_ms" };
