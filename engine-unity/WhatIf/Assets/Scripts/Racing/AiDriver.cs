@@ -45,7 +45,8 @@ namespace NightRacer.RacingRuntime
             return c;
         }
 
-        void OnEnable()
+        /// <summary>Call right after AddComponent and after setting Adapter / Route (OnEnable runs inside AddComponent, before the fields exist).</summary>
+        public void Begin()
         {
             _rb = GetComponent<Rigidbody>();
             if (Adapter == null) Adapter = GetComponent<VehiclePhysicsAdapter>();

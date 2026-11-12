@@ -188,7 +188,8 @@ namespace NightRacer.RacingRuntime
 
             _drv = car.AddComponent<AiDriver>();
             _drv.Adapter = ad; _drv.Route = _route; _drv.Surface = _host.Surface;
-            yield return null;   // OnEnable ran
+            _drv.Begin();
+            yield return null;
             double timeout = D("--race-ai-timeout", 900), t0 = Time.fixedTimeAsDouble, lastS = 0, sampleT = 0, travelled = 0;
             var rb = car.GetComponent<Rigidbody>();
             Vector3 lastPos = rb.position; double distSum = 0; double minY = 1e9;
