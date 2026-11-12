@@ -1,0 +1,56 @@
+# RG-161: runs the WI-ADR-001 experiment (checks a-d) on this notebook. Refuses while a NightRacer player runs; takes the measurement lock for the
+# whole run (waits for a held notebook slot, ADR-028); Release build; check (d) = 3 separate processes, rerun once as 3 more when the spread of the medians
+# exceeds 20 %. Raw output: artifacts/whatif-planet/<stamp>/ (git-ignored); result docs: .planning/race-game/docs/what-if-planet-experiment.{md,csv}.
+param([switch]$NoDocs)
+$ErrorActionPreference = 'Stop'
+$repo = (Resolve-Path "$PSScriptRoot/../..").Path
+. "$repo/tools/game-unity/measure-lock.ps1"
+$player = Get-Process -ErrorAction SilentlyContinue | Where-Object { $_.ProcessName -like 'NightRacer*' }
+if ($player) { throw "a NightRacer process is running ($($player[0].ProcessName)); not measuring while a player is open" }
+
+$stamp = Get-Date -Format 'yyyyMMdd-HHmmss'
+$out = Join-Path $repo "artifacts/whatif-planet/$stamp"
+New-Item -ItemType Directory -Force $out | Out-Null
+$own = Enter-MeasureLock 'RG-161 planet experiment'
+$sw = [Diagnostics.Stopwatch]::StartNew()
+try {
+    Push-Location $repo
+    & dotnet build src/WhatIf.Planet.Experiment -c Release --nologo -v q 2>&1 | Tee-Object (Join-Path $out 'build.log')
+    if ($LASTEXITCODE -ne 0) { throw "build failed ($LASTEXITCODE)" }
+    $dll = Join-Path $repo 'artifacts/bin/WhatIf.Planet.Experiment/release/WhatIf.Planet.Experiment.dll'
+    $sha = (git rev-parse HEAD).Trim()
+    $cpu = (Get-CimInstance Win32_Processor | Select-Object -First 1).Name.Trim()
+    $plan = (powercfg /getactivescheme) -replace '^.*:\s*', ''
+    $hw = "$cpu; $([Environment]::ProcessorCount) logical CPUs; power plan: $plan; $([Environment]::OSVersion.VersionString); dotnet $(& dotnet --version)"
+
+    & dotnet $dll checks $out 2>&1 | Tee-Object (Join-Path $out 'checks.log')
+    if ($LASTEXITCODE -ne 0) { throw "checks failed ($LASTEXITCODE)" }
+    $costRuns = 0; $rerun = $false
+    foreach ($pass in 1, 2) {
+        foreach ($i in 1..3) {
+            $costRuns++
+            & dotnet $dll cost $out "$costRuns" 2>&1 | Tee-Object (Join-Path $out "cost$costRuns.log") -Append
+            if ($LASTEXITCODE -ne 0) { throw "cost run $costRuns failed ($LASTEXITCODE)" }
+        }
+        # spread of the medians over the runs of this pass
+        $med = @{}
+        foreach ($n in (($costRuns - 2)..$costRuns)) {
+            foreach ($l in (Get-Content (Join-Path $out "d_run$n.csv") | Select-Object -Skip 1)) { $p = $l.Split(','); $k = "$($p[0])/$($p[1])"; if (-not $med[$k]) { $med[$k] = @() }; $med[$k] += [double]$p[2] }
+        }
+        $spread = ($med.Values | ForEach-Object { $m = ($_ | Measure-Object -Minimum -Maximum -Average); ($m.Maximum - $m.Minimum) / $m.Average } | Measure-Object -Maximum).Maximum
+        Write-Host ("pass {0}: max spread of the medians {1:P1}" -f $pass, $spread)
+        if ($spread -le 0.20) { break }
+        if ($pass -eq 1) { $rerun = $true; Write-Host 'spread > 20 %: rerunning check (d) once (3 more runs); the report uses only the rerun'; Get-ChildItem $out -Filter 'd_run*.csv' | ForEach-Object { Rename-Item $_.FullName ($_.Name + '.pass1') } }
+    }
+    $sw.Stop()
+    $md = if ($NoDocs) { Join-Path $out 'result.md' } else { Join-Path $repo '.planning/race-game/docs/what-if-planet-experiment.md' }
+    $csv = if ($NoDocs) { Join-Path $out 'result.csv' } else { Join-Path $repo '.planning/race-game/docs/what-if-planet-experiment.csv' }
+    & dotnet $dll report $out $md $csv --sha $sha --hw $hw --wall ([int]$sw.Elapsed.TotalSeconds) 2>&1 | Tee-Object (Join-Path $out 'report.log')
+    if ($rerun) { Add-Content $md "`nNote: the first 3 cost runs had a spread above 20 %; check (d) was rerun once (3 more runs) and only the rerun is in the table. First-pass files: d_run*.csv.pass1 in $out." }
+    Get-ChildItem $out -File | Where-Object { $_.Extension -in '.csv', '.log' } | Get-FileHash -Algorithm SHA256 | ForEach-Object { "$($_.Hash)  $($_.Path -replace [regex]::Escape($out + '\'), '')" } | Set-Content (Join-Path $out 'sha256.txt')
+    Write-Host "raw output: $out"
+}
+finally {
+    Pop-Location
+    if ($own) { Exit-MeasureLock }
+}
