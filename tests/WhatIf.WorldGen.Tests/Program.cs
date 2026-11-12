@@ -585,5 +585,33 @@ GNode N(RoadGraph g, double x, double z, string kind = NodeKind.Joint) => g.AddN
     Check("generator hook: Run(spec, rules, null) gives the same road dataset hash and terrain golden hash as Run(spec, rules)", hashOld == hashNull && h == 0xD221EBA2351460E0UL && h2 == h, hashOld + " vs " + hashNull + "; " + h.ToString("X16"));
 }
 
+// ---- RG-170: HeightBatch is bit-identical to Height (candidate-set reuse and exact pruning) on a dense settlement world ----
+{
+    const string spec = "{\"seed\":1,\"size_km\":10,\"city\":{\"x\":0,\"z\":0,\"radius_m\":1400},\"villages\":4,\"motorway\":{\"entry_x\":-5000,\"entry_z\":-2200,\"exit_x\":5000,\"exit_z\":1600},"
+        + "\"terrain\":{\"relief_m\":60,\"base_wavelength_m\":1400,\"octaves\":5,\"mountain\":{\"x0\":-3300,\"z0\":-5000,\"x1\":-2700,\"z1\":5000,\"width_m\":2400,\"relief_m\":350},\"settlement_flat_margin_m\":300}}";
+    var gen = Generator.Run(WorldSpec.FromJson(spec), WorldRules.Synthetic());
+    var rnd = new Random(170);
+    const int NB = 24000;
+    var xs = new double[NB]; var zs = new double[NB]; var bh = new double[NB]; var bh2 = new double[NB];
+    int nb = 0;
+    for (; nb < 12000; nb++) { xs[nb] = rnd.NextDouble() * 10000 - 5000; zs[nb] = rnd.NextDouble() * 10000 - 5000; }
+    for (; nb < 18000; nb++) { xs[nb] = rnd.NextDouble() * 2800 - 1400; zs[nb] = rnd.NextDouble() * 2800 - 1400; }   // dense city streets
+    var edges = gen.Graph.Edges;   // road ends, bends and portals: points within 60 m of an edge vertex
+    for (; nb < NB; nb++)
+    {
+        var e = edges[rnd.Next(edges.Count)]; var pt = e.Pts[rnd.Next(2) == 0 ? 0 : (rnd.Next(2) == 0 ? e.Pts.Length - 1 : rnd.Next(e.Pts.Length))];
+        xs[nb] = pt.X + rnd.NextDouble() * 120 - 60; zs[nb] = pt.Z + rnd.NextDouble() * 120 - 60;
+    }
+    gen.Terrain.HeightBatch(xs, zs, NB, bh); gen.Terrain.HeightBatch(xs, zs, NB, bh2, false);
+    int bad = 0, bad2 = 0;
+    for (int i = 0; i < NB; i++)
+    {
+        long r = BitConverter.DoubleToInt64Bits(gen.Terrain.Height(xs[i], zs[i]));
+        if (BitConverter.DoubleToInt64Bits(bh[i]) != r) bad++;
+        if (BitConverter.DoubleToInt64Bits(bh2[i]) != r) bad2++;
+    }
+    Check("HeightBatch: " + NB + " points (random, dense streets, road ends/bends/portals) bit-identical to Height, pruned and set-reuse only", bad == 0 && bad2 == 0, bad + " / " + bad2 + " differ");
+}
+
 Console.WriteLine(failures == 0 ? "ALL PASSED" : failures + " FAILED");
 return failures == 0 ? 0 : 1;

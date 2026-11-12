@@ -369,6 +369,16 @@ void Check(string name, bool ok, string detail = "")
         if (BitConverter.DoubleToInt64Bits(a.World[ka].X) != BitConverter.DoubleToInt64Bits(b.World[kb].X) || BitConverter.DoubleToInt64Bits(a.World[ka].Y) != BitConverter.DoubleToInt64Bits(b.World[kb].Y) || BitConverter.DoubleToInt64Bits(a.World[ka].Z) != BitConverter.DoubleToInt64Bits(b.World[kb].Z)) diff++;
     }
     Check("v2: two sectors of one region share their 65 edge vertices bit for bit", pairs == 65 && diff == 0, diff + " of " + pairs);
+    // RG-170: the batch build equals the RG-167 per-point build: Contribution = -Base + Height point query, for every vertex of both sectors
+    int refBad = 0, refN = 0;
+    foreach (var sb in new[] { a, b })
+        for (int k = 0; k < n; k++)
+        {
+            if (sb.Taper[k] == 0) { if (sb.Contribution[k] != 0) refBad++; continue; }
+            double rc = -w.Base(sb.X[k], sb.Z[k]) + w.Model.Height(sb.X[k], sb.Z[k]); refN++;
+            if (BitConverter.DoubleToInt64Bits(rc) != BitConverter.DoubleToInt64Bits(sb.Contribution[k])) refBad++;
+        }
+    Check("v2.1: batch sector build == per-point Height build, bit for bit (both sectors, every tapered vertex)", refN > 1000 && refBad == 0, refBad + " of " + refN);
     var idx = new int[64 * 64 * 6]; WhatIf.Planet.WorldGen.SectorBuild.Triangles(a, idx); double longest = 0;
     for (int t = 0; t < idx.Length; t += 3) for (int e = 0; e < 3; e++) longest = Math.Max(longest, (a.World[idx[t + e]] - a.World[idx[t + (e + 1) % 3]]).Length);
     Check("v2: cube-vertex sector triangles use the short diagonal (longest triangle edge < 6.5 m, the long diagonal is 7.8 m)", longest < 6.5, longest.ToString("F3") + " m");

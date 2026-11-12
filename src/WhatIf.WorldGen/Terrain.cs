@@ -53,6 +53,7 @@ namespace NightRacer.WorldGen
     {
         // ---- road influence (design values, metres) ----
         public const double ShoulderM = 1.5, SlopeRun = 1.5, HoleLeadM = 8.0, HoleMarginM = 1.0, MaxDiffM = 20.0;
+        public const double IndexCellM = 64.0;   // hash cell of the carve index (RG-170: HeightBatch keys its candidate sets by the same cell range)
 
         sealed class Seg
         {
@@ -69,7 +70,7 @@ namespace NightRacer.WorldGen
         readonly List<V2> _setC = new List<V2>();
         readonly List<double> _setR = new List<double>();
         readonly List<Seg> _segs = new List<Seg>();
-        readonly SegIndex _segIdx = new SegIndex(64);
+        readonly SegIndex _segIdx = new SegIndex(IndexCellM);
         readonly List<Seg> _holeSegs = new List<Seg>();
         readonly SegIndex _holeIdx = new SegIndex(32);
         readonly Func<double, double, double> _base;   // RG-165: optional external base height (x, z) -> m; null = the map-local hills + mountain
@@ -321,6 +322,85 @@ namespace NightRacer.WorldGen
             double pad = MaxDiffM * SlopeRun + ShoulderM + 12.0;
             _segIdx.Query(new V2(x - pad, z - pad), new V2(x + pad, z + pad), c);
             return HeightWith(x, z, c);
+        }
+
+        // ---- RG-170 batch query: bit-identical to Height, candidate-set reuse per 64 m cell range + exact box pruning ----
+        double[] _bx0, _bx1, _bz0, _bz1;   // per-segment bounding box (lazy; the segment list is final after construction)
+
+        void EnsureBoxes()
+        {
+            int n = _segs.Count;
+            if (_bx0 != null && _bx0.Length == n) return;
+            _bx0 = new double[n]; _bx1 = new double[n]; _bz0 = new double[n]; _bz1 = new double[n];
+            for (int i = 0; i < n; i++)
+            {
+                var s = _segs[i];
+                _bx0[i] = Math.Min(s.A.X, s.B.X); _bx1[i] = Math.Max(s.A.X, s.B.X);
+                _bz0[i] = Math.Min(s.A.Z, s.B.Z); _bz1[i] = Math.Max(s.A.Z, s.B.Z);
+            }
+        }
+
+        double HeightPruned(double x, double z, List<int> cand)
+        {
+            double n = Natural(x, z);
+            if (!_enabled) return n;
+            double bestD = double.MaxValue, bestD2 = double.MaxValue, bestY = 0, bestEff = 0; int bestId = -1;
+            for (int ci = 0; ci < cand.Count; ci++)
+            {
+                int id = cand[ci];
+                if (bestId >= 0)
+                {
+                    // the segment box lower-bounds the centreline distance (caps clamp onto the segment): strictly farther than the best cannot win (1e-9 slack covers rounding)
+                    double ex = x < _bx0[id] ? _bx0[id] - x : (x > _bx1[id] ? x - _bx1[id] : 0), ez = z < _bz0[id] ? _bz0[id] - z : (z > _bz1[id] ? z - _bz1[id] : 0);
+                    if (ex * ex + ez * ez > bestD2 * (1 + 1e-9) + 1e-12) continue;
+                }
+                var s = _segs[id];
+                double t = Param(s, x, z);
+                if (t < 0)
+                {
+                    if (s.Prev >= 0) { if (Param(_segs[s.Prev], x, z) <= 1) continue; }
+                    else if (!s.CapA) continue;
+                    t = 0;
+                }
+                else if (t > 1)
+                {
+                    if (s.Next >= 0) { if (Param(_segs[s.Next], x, z) >= 0) continue; }
+                    else if (!s.CapB) continue;
+                    t = 1;
+                }
+                double qx = s.A.X + (s.B.X - s.A.X) * t - x, qz = s.A.Z + (s.B.Z - s.A.Z) * t - z;
+                double dist = Math.Sqrt(qx * qx + qz * qz);
+                if (dist < bestD || (dist == bestD && id < bestId)) { bestD = dist; bestD2 = qx * qx + qz * qz; bestId = id; bestY = s.YA + (s.YB - s.YA) * t; bestEff = dist - s.Hw; }
+            }
+            if (bestId < 0) return n;
+            double k = Math.Max(0, (bestEff - ShoulderM) / SlopeRun);
+            return bestY + Clamp(n - bestY, -k, k);
+        }
+
+        /// <summary>outH[i] = Height(xs[i], zs[i]) for i &lt; count, bit for bit. Points whose carve box covers the same hash-cell range share one candidate query;
+        /// the nearest-centreline loop skips segments whose box is strictly farther than the best so far. prune=false keeps only the set reuse (measurement).</summary>
+        public void HeightBatch(double[] xs, double[] zs, int count, double[] outH, bool prune = true)
+        {
+            if (!_enabled) { for (int i = 0; i < count; i++) outH[i] = 0; return; }
+            if (prune) EnsureBoxes();
+            double pad = MaxDiffM * SlopeRun + ShoulderM + 12.0;
+            var sets = new Dictionary<long, List<int>>();
+            var pool = new List<List<int>>();
+            for (int i = 0; i < count; i++)
+            {
+                double x = xs[i], z = zs[i];
+                int x0 = (int)Math.Floor((x - pad) / IndexCellM), x1 = (int)Math.Floor((x + pad) / IndexCellM);
+                int z0 = (int)Math.Floor((z - pad) / IndexCellM), z1 = (int)Math.Floor((z + pad) / IndexCellM);
+                long key = (((long)x0 & 0xFFFFFF) << 40) ^ (((long)z0 & 0xFFFFFF) << 16) ^ ((long)(x1 - x0) << 8) ^ (long)(z1 - z0);
+                List<int> c;
+                if (!sets.TryGetValue(key, out c))
+                {
+                    c = new List<int>();
+                    _segIdx.Query(new V2(x - pad, z - pad), new V2(x + pad, z + pad), c);
+                    sets[key] = c;
+                }
+                outH[i] = prune ? HeightPruned(x, z, c) : HeightWith(x, z, c);
+            }
         }
 
         /// <summary>True where the terrain is open for a tunnel mouth: the footprint (width + 1 m each side) within 8 m of a portal.</summary>
