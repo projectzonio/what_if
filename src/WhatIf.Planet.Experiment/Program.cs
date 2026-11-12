@@ -84,14 +84,14 @@ int Report()
     var wruns = Directory.GetFiles(dir, "w_run*.csv").OrderBy(f => f).Select(f => File.ReadAllLines(f).Skip(1).Select(l => l.Split(',')).ToList()).ToList();
     if (wruns.Count == 0) rows.Add(new Row { Check = "w5", Region = "all", Seed = "all", Metric = "w_run*.csv missing", Measured = "-", Threshold = "< 3", Pass = false });
     else foreach (var (cname, _) in WorldGenChecks.Cases()) foreach (ulong seed in Checks.Seeds)
-        {
-            string s = seed.ToString(); var x = wruns.Select(r => r.First(y => y[0] == cname && y[1] == s)).ToList();
-            List<double> Col(int i) => x.Select(y => double.Parse(y[i])).ToList();
-            double med = Median(Col(2)), p95 = Median(Col(3)); string n = wruns.Count + " runs";
-            rows.Add(new Row { Check = "w5", Region = cname, Seed = s, Metric = $"adapter build of one sector (input + TerrainModel + 65 x 65 heights) median ms (median of {n} medians: {string.Join(" / ", Col(2).Select(m => m.ToString("F4")))})", Measured = med.ToString("F4"), Threshold = "< 3", Pass = med < 3 });
-            rows.Add(new Row { Check = "w5", Region = cname, Seed = s, Metric = $"adapter build P95 ms (median of {n} P95s: {string.Join(" / ", Col(3).Select(m => m.ToString("F4")))})", Measured = p95.ToString("F4"), Threshold = "< 3", Pass = p95 < 3 });
-            rows.Add(new Row { Check = "w5", Region = cname, Seed = s, Metric = "parts median ms: SectorPlanetInput / TerrainModel construction / 65 x 65 heights (median of the run medians)", Measured = $"{Median(Col(4)):F4} / {Median(Col(5)):F4} / {Median(Col(6)):F4}", Threshold = "report", Pass = true, Diag = true });
-        }
+            {
+                string s = seed.ToString(); var x = wruns.Select(r => r.First(y => y[0] == cname && y[1] == s)).ToList();
+                List<double> Col(int i) => x.Select(y => double.Parse(y[i])).ToList();
+                double med = Median(Col(2)), p95 = Median(Col(3)); string n = wruns.Count + " runs";
+                rows.Add(new Row { Check = "w5", Region = cname, Seed = s, Metric = $"adapter build of one sector (input + TerrainModel + 65 x 65 heights) median ms (median of {n} medians: {string.Join(" / ", Col(2).Select(m => m.ToString("F4")))})", Measured = med.ToString("F4"), Threshold = "< 3", Pass = med < 3 });
+                rows.Add(new Row { Check = "w5", Region = cname, Seed = s, Metric = $"adapter build P95 ms (median of {n} P95s: {string.Join(" / ", Col(3).Select(m => m.ToString("F4")))})", Measured = p95.ToString("F4"), Threshold = "< 3", Pass = p95 < 3 });
+                rows.Add(new Row { Check = "w5", Region = cname, Seed = s, Metric = "parts median ms: SectorPlanetInput / TerrainModel construction / 65 x 65 heights (median of the run medians)", Measured = $"{Median(Col(4)):F4} / {Median(Col(5)):F4} / {Median(Col(6)):F4}", Threshold = "report", Pass = true, Diag = true });
+            }
     File.WriteAllLines(csv, new[] { "check,region,seed,metric,measured,threshold,pass,kind" }.Concat(rows.Select(r => r.Csv())), new UTF8Encoding(false));
     File.WriteAllText(Path.Combine(dir, "spread.txt"), maxSpread.ToString("F4"));
 
