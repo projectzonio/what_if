@@ -941,6 +941,23 @@ namespace NightRacer.StreamingRuntime
             return s < 0 ? inNode : s;
         }
 
+        // RG-148 (G4): ride on a fixed node pair, e.g. --worldgen-spawn node:913 --worldgen-route-to 949 (the RG-146 test tile). Shortest road path start -> target;
+        // without a target the route goes on to the farthest reachable node. Oneway flags are ignored (as in the feature routes).
+        public RouteInfo BuildNodeRoute(int startNode, int targetNode, List<string> notes)
+        {
+            int n = Graph.Nodes.Count;
+            if (startNode < 0 || startNode >= n) { notes.Add("spawn node:" + startNode + ": no such node (graph has " + n + " nodes)"); return null; }
+            if (targetNode >= n) { notes.Add("route target " + targetNode + ": no such node (graph has " + n + " nodes)"); return null; }
+            Tree t = Dijkstra(startNode, false, null);
+            int to = targetNode;
+            if (to < 0) { to = startNode; for (int i = 0; i < n; i++) if (t.Dist[i] != double.MaxValue && t.Dist[i] > t.Dist[to]) to = i; }
+            if (to == startNode || t.Dist[to] == double.MaxValue) { notes.Add("spawn node:" + startNode + ": no road path to node " + to); return null; }
+            var path = PathTo(t, startNode, to);
+            RouteInfo r = RouteFromPath(startNode, path, "spawn node:" + startNode);
+            r.FeatureM = 0.0;
+            return r;
+        }
+
         public RouteInfo BuildFeatureRoute(string name, List<string> notes)
         {
             Feature f = FindFeature(name);
@@ -1194,6 +1211,7 @@ namespace NightRacer.StreamingRuntime
         {
             World = world; this.parent = parent; Counters = new SourceCounters();
             groundMat = Make(new Color(0.30f, 0.40f, 0.22f));
+            WorldGenGround.Apply(groundMat);   // RG-148: T1 texture variant, no-op without --worldgen-ground-tex
             roadMat = Make(new Color(0.18f, 0.18f, 0.19f));
             tunnelMat = Make(new Color(0.42f, 0.42f, 0.43f));
             bridgeMat = Make(new Color(0.55f, 0.55f, 0.53f));
