@@ -85,7 +85,8 @@ namespace WhatIf.Planet.Experiment
 
         sealed class Stats
         {
-            public long Arcs, Portals, Unresolved, SMismatch, Snapped, LenOver, OffSegment, Clamped; public string MaxShiftArc = "", MaxLenArc = ""; public double MaxPosMm, MaxHeadDiff, MaxQuantMm, MaxShift, MaxLenPct, MinVertexDist = 1e30;
+            public long Arcs, Portals, Unresolved, SMismatch, Snapped, LenOver, OffSegment, Clamped; public string MaxShiftArc = "", MaxLenArc = ""; public double MaxLenPctAll; public long Eligible, Excluded, EligibleOver; public double MaxLenPctEligible, MaxLenPctExcluded, MaxSnapB, MaxLateralA, MaxSlideA; public string MaxLenEligibleArc = "";
+            public double MaxPosMm, MaxHeadDiff, MaxQuantMm, MaxShift, MaxLenPct, MinVertexDist = 1e30;
             public Dictionary<string, int> CubeEdges = new Dictionary<string, int>(); public long BorderCrossings;
         }
 
@@ -108,6 +109,20 @@ namespace WhatIf.Planet.Experiment
             return $"a=({a.X:R},{a.Y:R},{a.Z:R}) b=({b.X:R},{b.Y:R},{b.Z:R}) len {Vec3.Angle(a, b) * R:F0} m, mid-region corner nearest to the road circle at {best:F1} m";
         }
 
+        /// <summary>RG-164 metric (user 2026-11-12): an arc counts for the r2 length row when both its ends are >= 1 km (along the true arc) from the nearest shifted portal; no shifted portal = eligible.</summary>
+        public static bool Eligible(double firstShiftM, double lastShiftToBM) => firstShiftM < 0 || (firstShiftM >= 1000.0 && lastShiftToBM >= 1000.0);
+
+        /// <summary>Distance along the true arc from a to the first shifted portal (> 1 cm from its raw crossing) and from the last one to b; -1 / -1 when no portal moved.</summary>
+        public static void ShiftEnds(Vec3 a, Vec3 b, List<RoadArc.Placed> cr, out double firstShiftM, out double lastShiftToBM)
+        {
+            firstShiftM = -1; lastShiftToBM = -1;
+            foreach (var pl in cr)
+            {
+                if (!pl.C.Resolved || Math.Abs(pl.SCm - pl.SRawCm) <= 1) continue;
+                Vec3 rawP = pl.B.PointAt(pl.SRawCm / 100.0); if (firstShiftM < 0) firstShiftM = Vec3.Angle(a, rawP) * R; lastShiftToBM = Vec3.Angle(rawP, b) * R;
+            }
+        }
+
         static Stats Analyse(List<Vec3[]> arcs, bool snap)
         {
             var st = new Stats();
@@ -128,7 +143,12 @@ namespace WhatIf.Planet.Experiment
                     if (c.From.Face != c.To.Face) { string k = Math.Min(c.From.Face, c.To.Face) + "-" + Math.Max(c.From.Face, c.To.Face); int n0; st.CubeEdges.TryGetValue(k, out n0); st.CubeEdges[k] = n0 + 1; }
                     long sCm = pl.SCm; Vec3 road = nr;
                     if (pl.OffSegment) { st.OffSegment++; arcOff = true; }
-                    if (pl.Grouped) { st.Snapped++; double sh = Math.Abs(pl.SCm - pl.SRawCm) / 100.0; if (sh > st.MaxShift) { st.MaxShift = sh; st.MaxShiftArc = Describe(a, b); } }
+                    if (pl.Grouped)
+                    {
+                        st.Snapped++; double sh = Math.Abs(pl.SCm - pl.SRawCm) / 100.0; if (sh > st.MaxShift) { st.MaxShift = sh; st.MaxShiftArc = Describe(a, b); }
+                        st.MaxSnapB = Math.Max(st.MaxSnapB, Math.Abs(Portal.Snap(pl.B, pl.SRawCm, 256.0) - pl.SRawCm) / 100.0);       // candidate B, single portal, whichever candidate won
+                        if (pl.ShiftedLine) { st.MaxSlideA = Math.Max(st.MaxSlideA, sh); st.MaxLateralA = Math.Max(st.MaxLateralA, Math.Abs(Vec3.Dot(pl.B.PointAt(pl.SCm / 100.0), nr)) * R); }
+                    }
                     if (pl.ShiftedLine) st.Clamped++;
                     Vec3 trueP = Vec3.Cross(nr, bx.Normal).Normalized(); if (Vec3.Dot(trueP, c.Q) < 0) trueP = -trueP;
                     Vec3 posX = bx.PointAt(sCm / 100.0);
@@ -150,6 +170,14 @@ namespace WhatIf.Planet.Experiment
                     pts.Add(b); double len = 0; for (int i = 1; i < pts.Count; i++) len += Vec3.Angle(pts[i - 1], pts[i]) * R;
                     double truth = Vec3.Angle(a, b) * R; double pct = Math.Abs(len - truth) / truth * 100; if (pct > st.MaxLenPct) { st.MaxLenPct = pct; st.MaxLenArc = Describe(a, b) + Detail(cr, pts, R, arcOff); }
                     if (pct >= 0.5) st.LenOver++;
+                    if (pct > st.MaxLenPctAll) st.MaxLenPctAll = pct;
+                    double firstShiftM, lastShiftToBM; ShiftEnds(a, b, cr, out firstShiftM, out lastShiftToBM);
+                    if (Eligible(firstShiftM, lastShiftToBM))
+                    {
+                        st.Eligible++; if (pct >= 0.5) st.EligibleOver++;
+                        if (pct > st.MaxLenPctEligible) { st.MaxLenPctEligible = pct; st.MaxLenEligibleArc = Describe(a, b) + Detail(cr, pts, R, arcOff); }
+                    }
+                    else { st.Excluded++; st.MaxLenPctExcluded = Math.Max(st.MaxLenPctExcluded, pct); }
                 }
             }
             return st;
@@ -165,12 +193,18 @@ namespace WhatIf.Planet.Experiment
             rows.Add(Mk("r1", "all", "portal position reconstructed by each region from its own face basis: max mismatch mm (planet frame)", s1.MaxPosMm.ToString("G6"), "< 1", s1.MaxPosMm < 1.0));
             rows.Add(Mk("r1", "all", "diag: quantised portal vs the true intersection of the arc with the border, max mm (1 cm quantisation)", s1.MaxQuantMm.ToString("G6"), "report", true, true));
             var s2 = Analyse(ArcsR2(3000), true);
-            string c2 = $"{s2.Arcs} arcs near cube / region vertices, {s2.Portals} portals, {s2.Snapped} in joint-snap groups ({s2.Clamped} on the shifted line, the rest moved along the border), max shift {s2.MaxShift:F1} m, {s2.Unresolved} unresolved";
+            string c2 = $"{s2.Arcs} arcs near cube / region vertices, {s2.Portals} portals, {s2.Snapped} in joint-snap groups ({s2.Clamped} on the shifted line, the rest moved along the border), {s2.Unresolved} unresolved";
             rows.Add(Mk("r2", "all", $"nearest distance of any portal to a region vertex after the snap, m ({c2})", s2.MinVertexDist.ToString("F4"), ">= 256 (255.999 for chord)", s2.MinVertexDist >= 255.999 && s2.Snapped > 0));
-            rows.Add(Mk("r2", "all", "road length change vs the true arc (polyline through the snapped portals), max %", s2.MaxLenPct.ToString("G4"), "< 0.5", s2.MaxLenPct < 0.5));
-            rows.Add(Mk("r2", "all", $"diag: arcs whose length change is >= 0.5 % (arcs pass within 200 m of a region vertex, two portals snapped in opposite directions zigzag): {s2.LenOver} of {s2.Arcs}", s2.LenOver.ToString(), "report", true, true));
+            double exShare = 100.0 * s2.Excluded / s2.Arcs;
+            rows.Add(Mk("r2", "all", $"road length change vs the true arc (polyline through the shifted portals), max % over eligible arcs only (both ends >= 1 km from the nearest shifted portal; {s2.Eligible} eligible of {s2.Arcs}, {s2.Eligible - s2.EligibleOver} below 0.5 %)", s2.MaxLenPctEligible.ToString("G4"), "< 0.5", s2.MaxLenPctEligible < 0.5 && s2.Eligible > 0));
+            rows.Add(Mk("r2", "all", $"diag: excluded arcs (an end < 1 km from a shifted portal): count of {s2.Arcs}, share {exShare:F2} %", s2.Excluded.ToString(), "report", true, true));
+            rows.Add(Mk("r2", "all", "diag: max road length change among the excluded arcs, %", s2.MaxLenPctExcluded.ToString("G4"), "report", true, true));
+            rows.Add(Mk("r2", "all", $"diag: old metric, max road length change over all {s2.Arcs} arcs, % (arcs >= 0.5 %: {s2.LenOver})", s2.MaxLenPctAll.ToString("G4"), "report", true, true));
+            rows.Add(Mk("r2", "all", "single-portal snap shift (candidate B, Portal.Snap of the raw crossing), max m", s2.MaxSnapB.ToString("F2"), "<= 256", s2.MaxSnapB <= 256.0 + 1e-6));
+            rows.Add(Mk("r2", "all", "diag: candidate A (shifted great circle): max lateral offset of the shifted road line from the true arc, m", s2.MaxLateralA.ToString("F2"), "report", true, true));
+            rows.Add(Mk("r2", "all", "diag: candidate A: max slide of a crossing along its border, m", s2.MaxSlideA.ToString("F2"), "report", true, true));
             rows.Add(Mk("r2", "all", "portals off their border segment before the snap (raw s < -5 cm or > LengthCm + 5 cm), count", s2.OffSegment.ToString(), "= 0", s2.OffSegment == 0));
-            Console.WriteLine("r2 max shift arc: " + s2.MaxShiftArc); Console.WriteLine("r2 max length arc: " + s2.MaxLenArc);
+            Console.WriteLine("r2 max shift arc: " + s2.MaxShiftArc); Console.WriteLine("r2 max length arc (all): " + s2.MaxLenArc); Console.WriteLine("r2 max length arc (eligible): " + s2.MaxLenEligibleArc);
             rows.Add(Mk("r2", "all", "portal s mismatch between the two regions after the snap, count", s2.SMismatch.ToString(), "= 0", s2.SMismatch == 0));
             rows.Add(Mk("r3", "all", $"heading vs border tangent, difference between the two regions, max rad (r1 set, {s1.Portals} portals)", s1.MaxHeadDiff.ToString("E2"), "< 1e-9", s1.MaxHeadDiff < 1e-9));
             rows.Add(Mk("r3", "all", $"same on the snapped r2 set ({s2.Portals} portals, heading of the bent arc), max rad", s2.MaxHeadDiff.ToString("E2"), "< 1e-9", s2.MaxHeadDiff < 1e-9));

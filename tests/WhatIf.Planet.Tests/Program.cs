@@ -287,6 +287,22 @@ void Check(string name, bool ok, string detail = "")
     }
 }
 
+// ---- RG-164: r2 eligibility (both ends >= 1 km from the nearest shifted portal) ----
+{
+    Vec3 v = CubeSphere.RegionCorner(new RegionId(0, 10, 500, 500), 0, 0), east, north; CubeSphere.TangentAxes(CubeSphere.RegionOf(v, 10).Face, v, out east, out north);
+    Vec3 hint = (east + north).Normalized(), side = Vec3.Cross(v, hint).Normalized(); Vec3 p = RoadArc.Advance(v, side, 50);
+    Vec3 ha = (hint - p * Vec3.Dot(hint, p)).Normalized();
+    Func<double, double, bool> eligible = (backM, fwdM) =>
+    {
+        Vec3 a = RoadArc.Advance(p, -ha, backM), b = RoadArc.Advance(p, ha, fwdM); var route = RoadArc.Route(a, b, 256.0); double f, l;
+        WhatIf.Planet.Experiment.RoadChecks.ShiftEnds(a, b, route, out f, out l); return WhatIf.Planet.Experiment.RoadChecks.Eligible(f, l);
+    };
+    Check("r2 eligibility: arc ending 300 m after a shifted portal is excluded", !eligible(15000, 300));
+    Check("r2 eligibility: arc starting 300 m before a shifted portal is excluded", !eligible(300, 15000));
+    Check("r2 eligibility: arc ending >= 1 km after the shifted portals is counted", eligible(15000, 3000));
+    Check("r2 eligibility: arc with no shifted portal is counted", eligible(15000, 15000) && WhatIf.Planet.Experiment.RoadChecks.Eligible(-1, -1));
+}
+
 Console.WriteLine(failures == 0 ? "ALL PASSED" : failures + " FAILED");
 return failures == 0 ? 0 : 1;
 
