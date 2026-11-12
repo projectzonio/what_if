@@ -7,5 +7,6 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\WhatIf.Planet\WhatIf.Planet.csproj" />
     <ProjectReference Include="..\..\src\WhatIf.Planet.Experiment\WhatIf.Planet.Experiment.csproj" />
+    <ProjectReference Include="..\..\src\WhatIf.Planet.WorldGen\WhatIf.Planet.WorldGen.csproj" />
   </ItemGroup>
 </Project>

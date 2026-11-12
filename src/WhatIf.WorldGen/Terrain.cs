@@ -72,6 +72,7 @@ namespace NightRacer.WorldGen
         readonly SegIndex _segIdx = new SegIndex(64);
         readonly List<Seg> _holeSegs = new List<Seg>();
         readonly SegIndex _holeIdx = new SegIndex(32);
+        readonly Func<double, double, double> _base;   // RG-165: optional external base height (x, z) -> m; null = the map-local hills + mountain
         [ThreadStatic] static List<int> _scratch;
 
         public bool Enabled { get { return _enabled; } }
@@ -88,6 +89,18 @@ namespace NightRacer.WorldGen
             _offX = rng.Range(0, 1000); _offZ = rng.Range(0, 1000);
             _offX2 = rng.Range(0, 1000); _offZ2 = rng.Range(0, 1000);
         }
+
+        /// <summary>RG-165 hook: baseHeight (x, z) -> metres replaces the low-frequency part of Natural (the hills octaves below DetailFirstOctave and the
+        /// mountain band); the hills octaves from DetailFirstOctave up (same weights, noise and basin factor) stay as detail and the road carving stays on
+        /// top. A model with a provider is enabled even when the spec relief is 0. null gives exactly the single-argument constructor.</summary>
+        public TerrainModel(WorldSpec spec, Func<double, double, double> baseHeight) : this(spec)
+        {
+            _base = baseHeight;
+            if (baseHeight != null) _enabled = true;
+        }
+
+        /// <summary>First hills octave kept as detail under an external base: wavelength BaseWavelengthM / 4 and below.</summary>
+        public const int DetailFirstOctave = 2;
 
         internal void AddSettlement(V2 c, double radius) { _setC.Add(c); _setR.Add(radius); }
 
@@ -136,6 +149,18 @@ namespace NightRacer.WorldGen
             return norm > 0 ? sum / norm : 0;
         }
 
+        // the octaves [first, octaves) of Fbm with Fbm's own weights and normalisation (all octaves), so Fbm = low part + this part
+        double FbmFrom(double x, double z, int first, int octaves)
+        {
+            double sum = 0, amp = 1, norm = 0, f = 1;
+            for (int o = 0; o < octaves; o++)
+            {
+                if (o >= first) sum += amp * Noise(x * f + _offX + o * 17.0, z * f + _offZ + o * 31.0);
+                norm += amp; amp *= 0.5; f *= 2.0;
+            }
+            return norm > 0 ? sum / norm : 0;
+        }
+
         /// <summary>1 far from every settlement, 0 inside radius + margin, smooth in between.</summary>
         double BasinFactor(double x, double z)
         {
@@ -179,6 +204,8 @@ namespace NightRacer.WorldGen
         {
             if (!_enabled) return 0;
             double b = BasinFactor(x, z);
+            if (_base != null)
+                return _base(x, z) + Spec.ReliefM * 0.5 * (0.12 + 0.88 * b) * FbmFrom(x / Math.Max(10.0, Spec.BaseWavelengthM), z / Math.Max(10.0, Spec.BaseWavelengthM), DetailFirstOctave, Math.Max(1, Spec.Octaves)) * 1.6;
             double hills = Spec.ReliefM * 0.5 * (0.12 + 0.88 * b) * Fbm(x / Math.Max(10.0, Spec.BaseWavelengthM), z / Math.Max(10.0, Spec.BaseWavelengthM), Math.Max(1, Spec.Octaves)) * 1.6;
             double m = Spec.HasMountain ? Mountain(x, z) * b : 0;
             return hills + m;

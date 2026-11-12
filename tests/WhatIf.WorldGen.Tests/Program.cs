@@ -559,5 +559,20 @@ GNode N(RoadGraph g, double x, double z, string kind = NodeKind.Joint) => g.AddN
     Check("scatter: the road dataset hash is unchanged by building and running the scatter model", roadBefore == roadAfter, roadBefore + " vs " + roadAfter);
 }
 
+// ---- terrain base-height hook (RG-165): a model without the provider keeps the pre-RG-165 heights bit for bit ----
+{
+    const string spec = "{\"seed\":1,\"size_km\":10,\"city\":{\"x\":0,\"z\":0,\"radius_m\":1400},\"villages\":4,\"motorway\":{\"entry_x\":-5000,\"entry_z\":-2200,\"exit_x\":5000,\"exit_z\":1600},"
+        + "\"terrain\":{\"relief_m\":60,\"base_wavelength_m\":1400,\"octaves\":5,\"mountain\":{\"x0\":-3300,\"z0\":-5000,\"x1\":-2700,\"z1\":5000,\"width_m\":2400,\"relief_m\":350},\"settlement_flat_margin_m\":300}}";
+    var ws = WorldSpec.FromJson(spec);
+    var gen = Generator.Run(ws, WorldRules.Synthetic());
+    var plain = new TerrainModel(ws);
+    ulong h = 14695981039346656037UL;
+    void Mix(double v) { ulong b = (ulong)BitConverter.DoubleToInt64Bits(v); for (int k = 0; k < 8; k++) { h ^= (b >> (8 * k)) & 0xFF; h *= 1099511628211UL; } }
+    foreach (var (tx, tz) in new[] { (-128.0, -128.0), (-3328.0, -1024.0), (2048.0, 1536.0) })
+        foreach (float v in gen.Terrain.SampleTile(tx, tz, 256, 4).Heights) Mix(v);
+    for (int i = 0; i < 200; i++) { double x = -4900 + 49.3 * i, z = 4700 - 47.1 * i; Mix(gen.Terrain.Height(x, z)); Mix(gen.Terrain.Natural(x, z)); Mix(plain.Height(x, z)); }
+    Check("terrain hook: without a base provider Height/Natural/SampleTile are bit-identical to the pre-RG-165 golden hash", h == 0xD221EBA2351460E0UL, h.ToString("X16"));
+}
+
 Console.WriteLine(failures == 0 ? "ALL PASSED" : failures + " FAILED");
 return failures == 0 ? 0 : 1;

@@ -1,4 +1,4 @@
-# RG-162 (was RG-161): runs the WI-ADR-001 experiment (checks a-d) on this notebook. Refuses while a NightRacer player runs; takes the measurement lock for the
+# RG-162 (was RG-161): runs the WI-ADR-001 experiment (checks a-d, r1-r5; RG-165: group w, the WorldGen adapter, w5 timed in the same cost processes) on this notebook. Refuses while a NightRacer player runs; takes the measurement lock for the
 # whole run (waits for a held notebook slot, ADR-028); Release build; check (d) = 3 separate processes, rerun once as 3 more when the spread of the medians
 # exceeds 20 %. Raw output: artifacts/whatif-planet/<stamp>/ (git-ignored); result docs: .planning/race-game/docs/what-if-planet-experiment.{md,csv}.
 param([switch]$NoDocs)
@@ -11,7 +11,7 @@ if ($player) { throw "a NightRacer process is running ($($player[0].ProcessName)
 $stamp = Get-Date -Format 'yyyyMMdd-HHmmss'
 $out = Join-Path $repo "artifacts/whatif-planet/$stamp"
 New-Item -ItemType Directory -Force $out | Out-Null
-$own = Enter-MeasureLock 'RG-162 planet experiment'
+$own = Enter-MeasureLock 'RG-165 planet experiment'
 $sw = [Diagnostics.Stopwatch]::StartNew()
 try {
     Push-Location $repo

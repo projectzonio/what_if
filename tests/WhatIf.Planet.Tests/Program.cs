@@ -303,6 +303,39 @@ void Check(string name, bool ok, string detail = "")
     Check("r2 eligibility: arc with no shifted portal is counted", eligible(15000, 15000) && WhatIf.Planet.Experiment.RoadChecks.Eligible(-1, -1));
 }
 
+// ---- RG-165: WorldGen adapter (SectorPlanetInput v1 + SectorAdapter) ----
+{
+    const int M = SectorId.PerFaceSide;
+    var id = new SectorId(0, M - 1, M - 1);    // cube-vertex sector: the most deformed quad (one 120 deg corner)
+    var inp = WhatIf.Planet.WorldGen.SectorPlanetInput.Build(id, 42);
+    var inp2 = WhatIf.Planet.WorldGen.SectorPlanetInput.Build(id, 42);
+    bool nodes = true;
+    for (int iz = 0; iz < inp.Side; iz++) for (int ix = 0; ix < inp.Side; ix++)
+            if (inp.Base(inp.GridX(ix), inp.GridX(iz)) != inp.BaseHeightM[iz * inp.Side + ix] && ix > 0 && iz > 0 && ix < inp.Side - 1 && iz < inp.Side - 1) nodes = false;
+    Check("adapter input: deterministic, Catmull-Rom returns the stored sample at every interior grid node", BitsEqual(inp.BaseHeightM, inp2.BaseHeightM) && inp.RegionSeed == inp2.RegionSeed && nodes);
+    Check("adapter input: the region seed depends on the world seed and on the region, not on the sector inside the region",
+        inp.RegionSeed != WhatIf.Planet.WorldGen.SectorPlanetInput.RegionSeedOf(id, 43)
+        && inp.RegionSeed == WhatIf.Planet.WorldGen.SectorPlanetInput.RegionSeedOf(new SectorId(0, M - 2, M - 3), 42)
+        && inp.RegionSeed != WhatIf.Planet.WorldGen.SectorPlanetInput.RegionSeedOf(new SectorId(0, M - 33, M - 1), 42));
+
+    var a = new WhatIf.Planet.WorldGen.AdaptedSector();
+    WhatIf.Planet.WorldGen.SectorAdapter.Build(inp, WhatIf.Planet.WorldGen.SectorAdapter.Model(inp), a);
+    int n = QuadSector.Verts * QuadSector.Verts;
+    var qx = new float[n]; var qy = new float[n]; var qz = new float[n]; var qw = new Vec3[n];
+    new QuadSector(id).Build(42, true, qx, qy, qz, qw);
+    int rimBad = 0, cover = 0; double maxC = 0;
+    for (int j = 0; j < QuadSector.Verts; j++) for (int i = 0; i < QuadSector.Verts; i++)
+        {
+            int k = j * QuadSector.Verts + i; bool rim = i == 0 || j == 0 || i == 64 || j == 64;
+            if (rim && (a.Taper[k] != 0 || BitConverter.DoubleToInt64Bits(a.World[k].X) != BitConverter.DoubleToInt64Bits(qw[k].X) || BitConverter.DoubleToInt64Bits(a.World[k].Y) != BitConverter.DoubleToInt64Bits(qw[k].Y) || BitConverter.DoubleToInt64Bits(a.World[k].Z) != BitConverter.DoubleToInt64Bits(qw[k].Z))) rimBad++;
+            if (Math.Abs(a.X[k]) > inp.HalfM || Math.Abs(a.Z[k]) > inp.HalfM) cover++;
+            maxC = Math.Max(maxC, Math.Abs(a.Contribution[k]));
+        }
+    Check("adapter: every rim vertex has taper 0 and the world position of the plain QuadSector.Build (terrain on), bit for bit", rimBad == 0, rimBad + " rim vertices differ");
+    Check("adapter: the base grid covers every vertex of the deformed quad", cover == 0, cover + " outside");
+    Check("adapter: WorldGen detail is present but bounded (0 < max |contribution| < relief 60 m)", maxC > 0.1 && maxC < 60, maxC.ToString("F3"));
+}
+
 Console.WriteLine(failures == 0 ? "ALL PASSED" : failures + " FAILED");
 return failures == 0 ? 0 : 1;
 
