@@ -40,13 +40,13 @@ try {
         $spread = ($med.Values | ForEach-Object { $m = ($_ | Measure-Object -Minimum -Maximum -Average); ($m.Maximum - $m.Minimum) / $m.Average } | Measure-Object -Maximum).Maximum
         Write-Host ("pass {0}: max spread of the medians {1:P1}" -f $pass, $spread)
         if ($spread -le 0.20) { break }
-        if ($pass -eq 1) { $rerun = $true; Write-Host 'spread > 20 %: rerunning check (d) once (3 more runs); the report uses only the rerun'; Get-ChildItem $out -Filter 'd_run*.csv' | ForEach-Object { Rename-Item $_.FullName ($_.Name + '.pass1') } }
+        if ($pass -eq 1) { $rerun = $true; Write-Host 'spread > 20 %: rerunning check (d) once (3 more runs, d and w5); the report uses only the rerun'; Get-ChildItem $out -File | Where-Object { $_.Name -match '^[dw]_run\d+\.csv$' } | ForEach-Object { Rename-Item $_.FullName ($_.Name + '.pass1') } }
     }
     $sw.Stop()
     $md = if ($NoDocs) { Join-Path $out 'result.md' } else { Join-Path $repo '.planning/race-game/docs/what-if-planet-experiment.md' }
     $csv = if ($NoDocs) { Join-Path $out 'result.csv' } else { Join-Path $repo '.planning/race-game/docs/what-if-planet-experiment.csv' }
     & dotnet $dll report $out $md $csv --sha $sha --hw $hw --wall ([int]$sw.Elapsed.TotalSeconds) 2>&1 | Tee-Object (Join-Path $out 'report.log')
-    if ($rerun) { Add-Content $md "`nNote: the first 3 cost runs had a spread above 20 %; check (d) was rerun once (3 more runs) and only the rerun is in the table. First-pass files: d_run*.csv.pass1 in $out." }
+    if ($rerun) { Add-Content $md "`nNote: the first 3 cost runs had a spread above 20 %; check (d) was rerun once (3 more runs) and only the rerun is in the table. First-pass files: d_run*.csv.pass1 and w_run*.csv.pass1 in $out." }
     Get-ChildItem $out -File | Where-Object { $_.Extension -in '.csv', '.log' } | Get-FileHash -Algorithm SHA256 | ForEach-Object { "$($_.Hash)  $($_.Path -replace [regex]::Escape($out + '\'), '')" } | Set-Content (Join-Path $out 'sha256.txt')
     Write-Host "raw output: $out"
 }
