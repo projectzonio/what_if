@@ -11,9 +11,8 @@
     "tools/car-asset/build_car.py"
   ],
   "source_files": [
-    "source/car_source.py",
-    "../nr-placeholder-car/source/car_source.py"
+    "source/car_source.py"
   ],
   "third_party_inputs": [],
-  "rights_note": "All geometry, colours and vehicle parameters are generated from scratch by the source code listed in source_files; no external model, texture, mod, scan, KN5 or reference car was used, and the shape carries no brand or logo. Depends only on the owner's personal, noncommercial NightRacer purpose; it does not license any third-party asset."
+  "rights_note": "Its source loads the original placeholder generator (assets/original/nr-placeholder-car/source/car_source.py, also generated from scratch) and stretches it. All geometry, colours and vehicle parameters are generated from scratch by the source code listed in source_files; no external model, texture, mod, scan, KN5 or reference car was used, and the shape carries no brand or logo. Depends only on the owner's personal, noncommercial NightRacer purpose; it does not license any third-party asset."
 }
