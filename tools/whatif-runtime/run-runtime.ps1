@@ -3,7 +3,7 @@
 # process one after another (real threads, 60 Hz pacing): drive-4x (300 s) -> verify (fresh process, bit compare) -> cold spawn -> flight (60 s), then the report.
 # Raw output: artifacts/whatif-runtime/<stamp>/ (git-ignored, sha256.txt); result docs: .planning/race-game/docs/what-if-planet-runtime.{md,csv}.
 # -NoDocs writes result.md/result.csv into the raw folder instead (debug / re-runs by the orchestrator). Keep one full run <= 8 min.
-param([switch]$NoDocs, [string[]]$Modes = @('drive', 'verify', 'cold', 'flight'), [int]$DriveSeconds = 300)
+param([switch]$NoDocs, [string[]]$Modes = @('drive-land', 'verify-land', 'cold', 'flight'), [int]$DriveSeconds = 300, [string]$Section)
 $ErrorActionPreference = 'Stop'
 $repo = (Resolve-Path "$PSScriptRoot/../..").Path
 . "$repo/tools/game-unity/measure-lock.ps1"
@@ -18,7 +18,7 @@ while ((Get-MeasureLock) -and "$((Get-MeasureLock).pid)" -ne $env:NR_MEASURE_LOC
 $stamp = Get-Date -Format 'yyyyMMdd-HHmmss'
 $out = Join-Path $repo "artifacts/whatif-runtime/$stamp"
 New-Item -ItemType Directory -Force $out | Out-Null
-$own = Enter-MeasureLock 'RG-172 planet streaming runtime experiment'
+$own = Enter-MeasureLock 'RG-173 planet streaming runtime experiment (surface base)'
 $sw = [Diagnostics.Stopwatch]::StartNew()
 try {
     Push-Location $repo
@@ -31,14 +31,17 @@ try {
     $hw = "$cpu; $([Environment]::ProcessorCount) logical CPUs; power plan: $plan; $([Environment]::OSVersion.VersionString); dotnet $(& dotnet --version)"
 
     foreach ($m in $Modes) {
-        $extra = if ($m -eq 'drive' -and $DriveSeconds -ne 300) { @('--seconds', "$DriveSeconds") } else { @() }
-        & dotnet $dll $m $out @extra 2>&1 | Tee-Object (Join-Path $out "$m.log")
+        # RG-173: 'drive-land' / 'verify-land' = the drive over land (block B regions of RG-169); plain 'drive' = the RG-172 path (open ocean on the surface base)
+        $mode = $m -replace '-land$', ''
+        $extra = @(); if ($m -like '*-land') { $extra += @('--path', 'land') }
+        if ($mode -eq 'drive' -and $DriveSeconds -ne 300) { $extra += @('--seconds', "$DriveSeconds") }
+        & dotnet $dll $mode $out @extra 2>&1 | Tee-Object (Join-Path $out "$m.log")
         if ($LASTEXITCODE -ne 0) { throw "$m failed ($LASTEXITCODE)" }
     }
     $sw.Stop()
     $md = if ($NoDocs) { Join-Path $out 'result.md' } else { Join-Path $repo '.planning/race-game/docs/what-if-planet-runtime.md' }
     $csv = if ($NoDocs) { Join-Path $out 'result.csv' } else { Join-Path $repo '.planning/race-game/docs/what-if-planet-runtime.csv' }
-    & dotnet $dll report $out $md $csv --sha $sha --hw $hw --wall ([int]$sw.Elapsed.TotalSeconds) --design (Join-Path $PSScriptRoot 'doc-design.md') 2>&1 | Tee-Object (Join-Path $out 'report.log')
+    & dotnet $dll report $out $md $csv --sha $sha --hw $hw --wall ([int]$sw.Elapsed.TotalSeconds) --design (Join-Path $PSScriptRoot 'doc-design.md') $(if ($Section) { "--extra"; $Section }) 2>&1 | Tee-Object (Join-Path $out 'report.log')
     Get-ChildItem $out -File | Where-Object { $_.Extension -in '.csv', '.log', '.txt' -and $_.Name -ne 'sha256.txt' } | Get-FileHash -Algorithm SHA256 | ForEach-Object { "$($_.Hash)  $($_.Path -replace [regex]::Escape($out + '\'), '')" } | Set-Content (Join-Path $out 'sha256.txt')
     Write-Host "raw output: $out"
 }

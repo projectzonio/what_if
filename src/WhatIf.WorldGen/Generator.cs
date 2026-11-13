@@ -104,12 +104,12 @@ namespace NightRacer.WorldGen
         {
             var sw = Stopwatch.StartNew();
             var gen = new Generator(spec, rules, baseHeight, isWater);
-            gen.Execute();
-            if (isWater != null) gen.DropWaterEdges();
+            using (new Prof.Scope("Execute")) gen.Execute();
+            using (new Prof.Scope("DropWaterEdges")) { if (isWater != null) gen.DropWaterEdges(); }
             gen._res.Graph = gen._g;
-            int widened = gen._g.MatchWidthsAtDegree2Nodes();
+            int widened; using (new Prof.Scope("MatchWidths")) widened = gen._g.MatchWidthsAtDegree2Nodes();
             gen.Log("width joints: " + widened + " edges matched at degree-2 nodes");
-            gen._terrain.Bind(gen._g);
+            using (new Prof.Scope("TerrainBind")) gen._terrain.Bind(gen._g);
             gen._res.Terrain = gen._terrain;
             foreach (var st in gen._set) gen._res.Settlements.Add(new SettlementInfo { Name = st.Name, C = st.C, Radius = st.Radius, IsCity = st.IsCity });
             gen._res.Seconds = sw.Elapsed.TotalSeconds;
@@ -169,13 +169,13 @@ namespace NightRacer.WorldGen
         void Execute()
         {
             Log("spec: " + _spec.Describe());
-            PlaceSettlements();
-            BuildMotorway();
-            foreach (var s in _set) BuildStreets(s);
-            BuildInterchange();
-            ConnectPrimary();
-            ConnectSecondary();
-            Assemble();
+            using (new Prof.Scope("PlaceSettlements")) PlaceSettlements();
+            using (new Prof.Scope("BuildMotorway")) BuildMotorway();
+            using (new Prof.Scope("BuildStreets")) { foreach (var s in _set) BuildStreets(s); }
+            using (new Prof.Scope("BuildInterchange")) BuildInterchange();
+            using (new Prof.Scope("ConnectPrimary")) ConnectPrimary();
+            using (new Prof.Scope("ConnectSecondary")) ConnectSecondary();
+            using (new Prof.Scope("Assemble")) Assemble();
         }
 
         // ---------------------------------------------------------------- road registry
@@ -1063,7 +1063,7 @@ namespace NightRacer.WorldGen
 
         void Assemble()
         {
-            PlanBridges();
+            using (new Prof.Scope("Asm.PlanBridges")) PlanBridges();
             foreach (var st in _set) _terrain.AddSettlement(st.C, st.Radius);
             var motorNodes = new HashSet<int>();
             var portalNodes = new HashSet<int>();

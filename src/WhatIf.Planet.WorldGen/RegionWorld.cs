@@ -3,6 +3,7 @@ using System.Diagnostics;
 using WhatIf.Planet;
 using WhatIf.Planet.Surface;
 using GenResult = NightRacer.WorldGen.GenResult;
+using Prof = NightRacer.WorldGen.Prof;
 using Generator = NightRacer.WorldGen.Generator;
 using ScatterModel = NightRacer.WorldGen.ScatterModel;
 using TerrainModel = NightRacer.WorldGen.TerrainModel;
@@ -93,14 +94,15 @@ namespace WhatIf.Planet.WorldGen
         {
             var w = new RegionWorld(id, worldSeed, surf ?? new PlanetSurface(worldSeed));
             var sw = Stopwatch.StartNew();
-            w.IsOcean = w.ProbeOcean();
+            using (new Prof.Scope("Surface.ProbeOcean")) w.IsOcean = w.ProbeOcean();
             if (!w.IsOcean)
             {
                 // the generator may find no motorway alignment around a moved city: try the next dry site (up to 4), then the region has no world
                 for (int attempt = 0; attempt < 4 && w.Gen == null; attempt++)
                 {
-                    if (!w.PickCity(attempt)) break;
-                    try { w.Gen = Generator.Run(w.Spec, WorldRules.Synthetic(), w.Base, w.IsWater); } catch (InvalidOperationException) { w.Gen = null; }
+                    bool picked; using (new Prof.Scope("Surface.PickCity")) picked = w.PickCity(attempt);
+                    if (!picked) break;
+                    try { using (new Prof.Scope("Generator.Run")) w.Gen = Generator.Run(w.Spec, WorldRules.Synthetic(), w.Base, w.IsWater); } catch (InvalidOperationException) { w.Gen = null; }
                 }
                 if (w.Gen == null) w.NoSite = true;
             }

@@ -36,6 +36,12 @@ namespace WhatIf.Planet.Runtime.Experiment
             Vec3 x = CubeSphere.FromFaceAB(0, 1.0, 0.31), t = (new Vec3(-1, 1, 0) - x * Vec3.Dot(new Vec3(-1, 1, 0), x)).Normalized();
             return new GreatCircle(x, t, -18000.0, speed);
         }
+        /// <summary>RG-173: the same drive over land: crosses the same cube edge at face-0 row ~160 (face 2 column ~160), the block B regions of RG-169 (land with generated worlds); the RG-172 path (row 670) is open ocean on the surface base.</summary>
+        public static GreatCircle DriveLand(double speed)
+        {
+            Vec3 x = CubeSphere.FromFaceAB(0, 1.0, -0.6875), t = (new Vec3(-1, 1, 0) - x * Vec3.Dot(new Vec3(-1, 1, 0), x)).Normalized();
+            return new GreatCircle(x, t, -18000.0, speed);
+        }
         public static GreatCircle Flight(double speed)
         {
             Vec3 e = CubeSphere.FromFaceAB(2, -0.3, 0.2), t = Vec3.Cross(e, new Vec3(0.2, 0.1, 1)).Normalized();
@@ -77,8 +83,10 @@ namespace WhatIf.Planet.Runtime.Experiment
         [DllImport("winmm.dll")] static extern uint timeBeginPeriod(uint ms);
         public static void HighResTimer() { try { timeBeginPeriod(1); } catch (Exception) { } }
 
-        public static Func<RegionId, RegionWorld> Factory => id => RegionWorld.Build(id, Seed);
-        public static Func<Vec3, double> HeightFunc() { var hs = new PlanetNoise.HeightSampler(Seed); return d => hs.Sample(d * R); }
+        /// <summary>RG-173: region worlds on the planet surface base (RegionWorld.BuildSurface). One PlanetSurface per worker thread (it keeps caches and is not thread safe: RegionWorld.ThreadSurface).</summary>
+        public static Func<RegionId, RegionWorld> Factory => id => RegionWorld.BuildSurface(id, Seed, RegionWorld.ThreadSurface(Seed));
+        /// <summary>RG-173: the far layer's height function = the surface height the region base uses (PlanetSurface.Height of the unit direction); own PlanetSurface, called from the main thread only.</summary>
+        public static Func<Vec3, double> HeightFunc() { var surf = new WhatIf.Planet.Surface.PlanetSurface(Seed); return d => surf.Height(d); }
 
         /// <summary>Number of region borders and cube edges crossed by a path sampled every 10 m.</summary>
         public static void CrossingCount(GreatCircle p, double seconds, out int regionChanges, out int faceChanges, out List<RegionId> regions)
@@ -91,6 +99,18 @@ namespace WhatIf.Planet.Runtime.Experiment
                 if (!have || !r.Equals(prev)) regions.Add(r);
                 prev = r; have = true;
             }
+        }
+
+        /// <summary>Share of surface kinds along the path, sampled every 100 m (Ocean/Sea/Lake = water, rest land) and the number of distinct level-10 regions that are not ocean at all.</summary>
+        public static string PathKinds(GreatCircle p, double seconds)
+        {
+            var surf = new WhatIf.Planet.Surface.PlanetSurface(Seed); int water = 0, total = 0; var landRegions = new HashSet<RegionId>(); var regions = new HashSet<RegionId>();
+            for (double s = p.S0; s <= p.S0 + p.Speed * seconds; s += 100.0)
+            {
+                var d = p.DirAtS(s); var k = surf.Kind(d); total++; var reg = CubeSphere.RegionOf(d, SectorId.RegionLevel); regions.Add(reg);
+                if (k == WhatIf.Planet.Surface.SurfaceKind.Ocean || k == WhatIf.Planet.Surface.SurfaceKind.Sea || k == WhatIf.Planet.Surface.SurfaceKind.Lake) water++; else landRegions.Add(reg);
+            }
+            return $"water {100.0 * water / total:F0} % / land {100.0 * (total - water) / total:F0} % of {total} samples (100 m); {landRegions.Count} of {regions.Count} regions on the path have land";
         }
 
         static void Wait(Stopwatch sw, double target)
