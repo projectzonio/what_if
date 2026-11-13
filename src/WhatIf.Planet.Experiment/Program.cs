@@ -72,8 +72,8 @@ if (mode == "ecost")
 {
     string n = args[2];
     List<string> sweepLines;
-    File.WriteAllLines(Path.Combine(dir, $"e_run{n}.csv"), RegionChecks.CostRun(new[] { Checks.Seeds[0] }, out sweepLines));
-    File.WriteAllLines(Path.Combine(dir, $"e_sweep{n}.csv"), sweepLines);
+    File.WriteAllLines(Path.Combine(dir, $"e_run{n}.csv"), RegionChecks.CostRun(new[] { Checks.Seeds[0] }, out sweepLines, dir, int.Parse(n)));
+    if (n == "1") File.WriteAllLines(Path.Combine(dir, "e_sweep1.csv"), sweepLines);   // RG-169 rework: the sweep runs in process 1 only
     Peak(dir, "ecost" + n, -1);
     return 0;
 }
@@ -160,7 +160,7 @@ int Report()
         if (wm.Count > 0) rows.Add(new Row { Check = "p5", Region = "blocks A + B", Seed = "1", Metric = $"worst sector of the sweep (8 slowest of process 1 re-timed 11 x in each process): median of {wm.Count} processes ({string.Join(" / ", wm.Select(v => v.ToString("F3")))}) ms; target, a FAIL is reported not tuned", Measured = Median(wm).ToString("F3"), Threshold = "<= 3.5", Pass = Median(wm) <= 3.5 });
         foreach (var l in File.ReadAllLines(Path.Combine(dir, "p_sweep.csv")).Skip(1)) { var q = l.Split(','); rows.Add(new Row { Check = "p5", Region = q[0], Seed = "1", Metric = $"sweep of {q[1]} sectors: median / P95 / P99 / max ms; slowest {q[6]}", Measured = $"{double.Parse(q[2]):F3} / {double.Parse(q[3]):F3} / {double.Parse(q[4]):F3} / {double.Parse(q[5]):F3}", Threshold = "report", Pass = true, Diag = true }); }
         if (File.Exists(Path.Combine(dir, "p_images.txt"))) rows.Add(new Row { Check = "p1", Region = "images", Seed = "1", Metric = "top views (surface kind, tree density, roads, settlements, region borders), sha256", Measured = string.Join(" ; ", File.ReadAllLines(Path.Combine(dir, "p_images.txt")).Select(x => x.Replace("  ", " "))), Threshold = "report", Pass = true, Diag = true });
-        if (int.TryParse(wall, out int wallS)) rows.Add(new Row { Check = "p8", Region = "all", Seed = "all", Metric = "wall time of the whole run-experiment.ps1 (build, checks, cost, ecost, block, pworst) s", Measured = wallS.ToString(), Threshold = "<= 300", Pass = wallS <= 300 });
+        if (int.TryParse(wall, out int wallS)) rows.Add(new Row { Check = "p8", Region = "all", Seed = "all", Metric = "wall time of the whole run-experiment.ps1 (build, checks, cost, ecost, block, pworst) s", Measured = wallS.ToString(), Threshold = "<= 450", Pass = wallS <= 450 });
     }
     var peaks = Directory.GetFiles(dir, "peak_*.txt").OrderBy(f => f).Select(f => File.ReadAllText(f).Trim()).ToList();
     rows.Add(new Row { Check = "e10", Region = "all", Seed = "all", Metric = "experiment processes (RG-167 notebook budget): peak working set MB; managed heap MB at the end; wall s (checks only)", Measured = peaks.Count == 0 ? "missing" : string.Join(" / ", peaks), Threshold = "report", Pass = true, Diag = true });
@@ -195,7 +195,7 @@ int Report()
         "p4|p4 fails -> the coast detail is too weak or too strong (median length / chord ratio < 1.3).",
         "p5|p5 fails -> the sector build v3 does not fit the background-thread budget: optimise (surface octaves, carve) or report to the orchestrator.",
         "p7|p7 fails -> a region world retains more than 32 MiB or builds in more than 60 s.",
-        "p8|p8 fails -> the experiment run takes more than 300 s.",
+        "p8|p8 fails -> the experiment run takes more than 450 s (RG-169 rework: was 300 s before the 18-region block).",
         "e10|e10 fails -> the v2.1 sector build of the worst sector does not fit 2.0 ms median / 3 ms P95 (streaming budget BudgetMs 3 ms; RG-169 needs >= 1 ms for the surface base): report to the orchestrator.",
     };
     var sb = new StringBuilder();

@@ -24,6 +24,7 @@ namespace WhatIf.Planet.Experiment
     public sealed class RegionStats
     {
         public RegionId Id; public string Name; public bool Ocean, NoSite; public double LandShare, RoadKm, TreesPerKm2, MeanForest, BuildSeconds, BuildMb; public bool BuildTimed;
+        public long[] Rejected = new long[8];
         public int Edges, Components, Settlements, SettlementsOnWater, RoadVertices, RoadVerticesOnWater, Houses, HousesOnWater, Trees, TreesOnWater, TreesForest0, Villages;
         public List<float> TreeXZ = new List<float>();
     }
@@ -286,7 +287,7 @@ namespace WhatIf.Planet.Experiment
             st.Settlements = w.Gen.Settlements.Count; st.Villages = w.Gen.Settlements.Count(x => !x.IsCity);
             foreach (var s in w.Gen.Settlements) if (w.IsWater(s.C.X, s.C.Z)) st.SettlementsOnWater++;
             if (!wantTrees) return st;
-            var sc = new ScatterModel(w.Spec, w.Gen) { DensityFactor = (x, z) => w.SurfaceAt(x, z).Forest, IsWater = w.IsWater };
+            var sc = w.Scatter();
             int s0 = ScatterModel.SectorOf(-w.Spec.Half), s1 = ScatterModel.SectorOf(w.Spec.Half);
             for (int sx = s0; sx <= s1; sx++)
                 for (int sz = s0; sz <= s1; sz++)
@@ -305,7 +306,7 @@ namespace WhatIf.Planet.Experiment
                         }
                     }
                 }
-            double landKm2 = Math.Max(1e-9, st.LandShare * area / 1e6); st.TreesPerKm2 = st.Trees / landKm2;
+            double landKm2 = Math.Max(1e-9, st.LandShare * area / 1e6); st.TreesPerKm2 = st.Trees / landKm2; st.Rejected = sc.TreeRejected;
             return st;
         }
 
@@ -399,6 +400,19 @@ namespace WhatIf.Planet.Experiment
 
         // ------------------------------------------------------------------ p2 / p3 / p7 rows from the stats
 
+        static double Spearman(List<double> a, List<double> b)
+        {
+            double[] Rank(List<double> v)
+            {
+                var idx = Enumerable.Range(0, v.Count).OrderBy(i => v[i]).ToArray(); var r = new double[v.Count];
+                for (int i = 0; i < idx.Length;) { int j = i; while (j + 1 < idx.Length && v[idx[j + 1]] == v[idx[i]]) j++; for (int k = i; k <= j; k++) r[idx[k]] = (i + j) / 2.0; i = j + 1; }
+                return r;
+            }
+            var ra = Rank(a); var rb = Rank(b); double ma = ra.Average(), mb = rb.Average(), sab = 0, saa = 0, sbb = 0;
+            for (int i = 0; i < ra.Length; i++) { sab += (ra[i] - ma) * (rb[i] - mb); saa += (ra[i] - ma) * (ra[i] - ma); sbb += (rb[i] - mb) * (rb[i] - mb); }
+            return saa * sbb <= 0 ? 0 : sab / Math.Sqrt(saa * sbb);
+        }
+
         public static List<Row> P23(BlockInfo b)
         {
             var rows = new List<Row>(); var list = b.Regions.Select(r => Stats[r]).ToList();
@@ -410,8 +424,15 @@ namespace WhatIf.Planet.Experiment
             rows.Add(Mk("p2", "block " + b.Name, "regions with >= 30 % land and 0 km of road (explained: no dry city site within the region, the whole world is skipped)", zero.Count == 0 ? "none" : string.Join(", ", zero.Select(s => $"{s.Name} ({s.LandShare * 100:F0} % land, {(s.NoSite ? "no city site" : "roads dropped on water")})")), "report", true, true));
             rows.Add(Mk("p3", "block " + b.Name, $"trees on water ({list.Sum(s => s.Trees)} trees)", list.Sum(s => s.TreesOnWater).ToString(), "= 0", list.Sum(s => s.TreesOnWater) == 0));
             rows.Add(Mk("p3", "block " + b.Name, "trees where the planet Forest == 0", list.Sum(s => s.TreesForest0).ToString(), "= 0", list.Sum(s => s.TreesForest0) == 0));
+            var forested = list.Where(x => !x.Ocean && !x.NoSite && x.LandShare >= 0.30 && x.MeanForest >= 0.3).ToList();
+            var bare = forested.Where(x => x.Trees == 0).ToList();
+            rows.Add(Mk("p3", "block " + b.Name, $"regions with land >= 30 % and mean Forest >= 0.3 ({forested.Count}) that have trees > 0", bare.Count == 0 ? "all" : "without trees: " + string.Join(", ", bare.Select(x => x.Name)), "all (none without trees)", bare.Count == 0));
             foreach (var s in list.Where(x => !x.Ocean && !x.NoSite))
                 rows.Add(Mk("p3", s.Name + " " + s.Id, "trees; trees per km2 of land vs mean planet Forest of the land samples", $"{s.Trees}; {s.TreesPerKm2:F0} per km2; Forest {s.MeanForest:F3}", "report", true, true));
+            var cand = list.Where(x => !x.Ocean && !x.NoSite && x.LandShare >= 0.30).ToList();
+            rows.Add(Mk("p3", "block " + b.Name, $"rank correlation (Spearman) of trees per km2 vs mean Forest over {cand.Count} regions with land >= 30 % (density must rise with Forest)", cand.Count < 3 ? "n/a" : F(Spearman(cand.Select(x => x.MeanForest).ToList(), cand.Select(x => x.TreesPerKm2).ToList())), "report", true, true));
+            var rej = new long[8]; foreach (var x in list) for (int k = 0; k < 8; k++) rej[k] += x.Rejected[k];
+            rows.Add(Mk("p3", "block " + b.Name, "tree candidate rejections by reason (first failing test; " + list.Sum(x => x.Trees) + " trees kept)", string.Join(", ", Enumerable.Range(0, 8).Select(k => ScatterModel.RejectNames[k] + " " + rej[k])), "report", true, true));
             return rows;
         }
 
@@ -505,6 +526,9 @@ namespace WhatIf.Planet.Experiment
         public static List<(RegionId, SectorId, double)> Retime(List<(RegionId, SectorId)> sectors)
         {
             var o = new AdaptedSector(); var sw = new Stopwatch(); double tick = 1000.0 / Stopwatch.Frequency; var res = new List<(RegionId, SectorId, double)>();
+            // RG-169 rework: every process warms the same code first (300 untimed builds of the first = slowest region): tier-0 JIT code and cold caches made processes 2 and 3 read 2x
+            var wr = sectors[0].Item1; var ww = Worlds[wr];
+            for (int i = 0; i < 300; i++) SectorBuild.Build(ww, new QuadSector(new SectorId(wr.Face, wr.Row * P + i % P, wr.Col * P + (i / P) % P)), o);
             foreach (var (r, id) in sectors)
             {
                 var w = Worlds[r]; var q = new QuadSector(id); var t = new List<double>();

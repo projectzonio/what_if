@@ -4,6 +4,7 @@ using WhatIf.Planet;
 using WhatIf.Planet.Surface;
 using GenResult = NightRacer.WorldGen.GenResult;
 using Generator = NightRacer.WorldGen.Generator;
+using ScatterModel = NightRacer.WorldGen.ScatterModel;
 using TerrainModel = NightRacer.WorldGen.TerrainModel;
 using V2 = NightRacer.WorldGen.V2;
 using WorldRules = NightRacer.WorldGen.WorldRules;
@@ -152,6 +153,12 @@ namespace WhatIf.Planet.WorldGen
             var k = surface.Kind(ToDir(x, z));
             return k == SurfaceKind.Ocean || k == SurfaceKind.Sea || k == SurfaceKind.Lake;
         }
+
+        /// <summary>
+        /// RG-169 rework: the one ScatterModel of a surface-base world (Gen must exist): density = the planet Forest (multiplies the WorldGen mask), water mask = IsWater,
+        /// tree line and water line open (the 120 m / -3 m constants are NightRacer-tile heights; on the surface base the Forest field carries the tree line).
+        /// </summary>
+        public ScatterModel Scatter() => new ScatterModel(Spec, Gen) { DensityFactor = (x, z) => SurfaceAt(x, z).Forest, IsWater = IsWater, TreeLine = double.PositiveInfinity, WaterLine = double.NegativeInfinity };
 
         /// <summary>Surface sample (kind, forest, ...) at the chart point of a surface-base world.</summary>
         public SurfaceSample SurfaceAt(double x, double z) => surface.Sample(ToDir(x, z));

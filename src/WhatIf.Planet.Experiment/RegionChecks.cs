@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Diagnostics;
 using System.Linq;
 using System.Threading.Tasks;
@@ -452,7 +453,8 @@ namespace WhatIf.Planet.Experiment
         /// sector of the sweep ("worst": the 8 slowest of the sweep are re-timed 5 + 11 times, the highest median wins). Single thread. sweepLines = one line per site and seed.</summary>
         public static List<string> CostRun(ulong[] seeds) { List<string> sweep; return CostRun(seeds, out sweep); }
 
-        public static List<string> CostRun(ulong[] seeds, out List<string> sweepLines)
+        /// <summary>RG-169 rework: sweepDir != null and process n == 1 runs the e10 sweep and writes the 8 slowest sectors per site to e_top.csv; n > 1 reads e_top.csv and only re-times them (no e_sweep{n}.csv).</summary>
+        public static List<string> CostRun(ulong[] seeds, out List<string> sweepLines, string topDir = null, int n = 1)
         {
             var lines = new List<string> { "site,seed,median_ms,p95_ms,sector,triangles_ms,kind" };
             sweepLines = new List<string> { "site,seed,sectors,before_median_ms,before_p95_ms,before_p99_ms,before_max_ms,after_median_ms,after_p95_ms,after_p99_ms,after_max_ms,slowest_sector,slowest_ms,mismatching_sectors" };
@@ -470,10 +472,25 @@ namespace WhatIf.Planet.Experiment
             var warm = Stopwatch.StartNew(); int wn = 0;
             while (wn < 60 || warm.ElapsedMilliseconds < 1000) foreach (var j in jobs) { SectorBuild.Build(j.Item3, j.Item4, o); SectorBuild.Triangles(o, idx); wn++; }
             var worst = new List<(string, ulong, RegionWorld, QuadSector, string)>();
+            string topFile = topDir == null ? null : Path.Combine(topDir, "e_top.csv"); var topLines = new List<string>();
             foreach (var (name, seed, w, q, _) in jobs.ToList())
             {
                 var region = w.Id; var ids = new List<SectorId>();
                 for (int r = 0; r < P; r++) for (int c = 0; c < P; c++) ids.Add(new SectorId(region.Face, region.Row * P + r, region.Col * P + c));
+                if (topFile != null && n > 1)
+                {
+                    var cands = File.ReadAllLines(topFile).Select(l => l.Split(',')).Where(f => f[0] == name && f[1] == seed.ToString()).Select(f => new SectorId(int.Parse(f[2]), int.Parse(f[3]), int.Parse(f[4]))).ToList();
+                    int bi = 0; double bm = -1;
+                    foreach (var cid in cands)
+                    {
+                        var qs = new QuadSector(cid); var t = new List<double>();
+                        for (int rep = 0; rep < 16; rep++) { sw.Restart(); SectorBuild.Build(w, qs, o); long a2 = sw.ElapsedTicks; if (rep >= 5) t.Add(a2 * tick); }
+                        double m = Q(t, 0.5); if (m > bm) { bm = m; bi = cands.IndexOf(cid); }
+                    }
+                    worst.Add((name, seed, w, new QuadSector(cands[bi]), "worst"));
+                    Console.WriteLine($"e10 retime {name} seed {seed}: slowest {cands[bi]} {bm:F4} ms (candidates from process 1)");
+                    continue;
+                }
                 var before = new List<double>(); var after = new List<double>(); int mism = 0;
                 for (int k = 0; k < ids.Count; k++)
                 {
@@ -494,7 +511,9 @@ namespace WhatIf.Planet.Experiment
                 sweepLines.Add($"{name},{seed},{ids.Count},{Q(before, 0.5):F5},{Q(before, 0.95):F5},{Q(before, 0.99):F5},{before.Max():F5},{Q(after, 0.5):F5},{Q(after, 0.95):F5},{Q(after, 0.99):F5},{after.Max():F5},{ids[best]},{bestMed:F5},{mism}");
                 Console.WriteLine($"e10 sweep {name} seed {seed}: before median {Q(before, 0.5):F4} P95 {Q(before, 0.95):F4} max {before.Max():F4} / after median {Q(after, 0.5):F4} P95 {Q(after, 0.95):F4} P99 {Q(after, 0.99):F4} max {after.Max():F4} ms; slowest {ids[best]} {bestMed:F4} ms; mismatching {mism}");
                 worst.Add((name, seed, w, new QuadSector(ids[best]), "worst"));
+                foreach (int k in top) topLines.Add($"{name},{seed},{ids[k].Face},{ids[k].Row},{ids[k].Col}");
             }
+            if (topFile != null && n == 1) File.WriteAllLines(topFile, topLines);
             jobs.AddRange(worst);
             foreach (var (name, seed, w, q, kind) in jobs)
             {
