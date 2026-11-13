@@ -23,7 +23,7 @@ namespace WhatIf.Planet.Experiment
     /// <summary>Per-region facts of the block experiment (rows p2, p3, p7 and the top views).</summary>
     public sealed class RegionStats
     {
-        public RegionId Id; public string Name; public bool Ocean, NoSite; public double LandShare, RoadKm, TreesPerKm2, MeanForest, BuildSeconds, BuildMb; public bool BuildTimed;
+        public RegionId Id; public string Name; public bool Ocean, NoSite, VillageOnly; public string Hash = ""; public double LandShare, RoadKm, TreesPerKm2, MeanForest, BuildSeconds, BuildMb; public bool BuildTimed;
         public long[] Rejected = new long[8];
         public int Edges, Components, Settlements, SettlementsOnWater, RoadVertices, RoadVerticesOnWater, Houses, HousesOnWater, Trees, TreesOnWater, TreesForest0, Villages;
         public List<float> TreeXZ = new List<float>();
@@ -265,10 +265,32 @@ namespace WhatIf.Planet.Experiment
             var deg = g.Degrees(); return Enumerable.Range(0, n).Where(i => deg[i] > 0).Select(Find).Distinct().Count();
         }
 
+        /// <summary>RG-176: SHA-256 (first 16 hex) of a region's GenResult: flags, city site, nodes, edges (centreline, heights, curvature), spans, settlements, log and the terrain height on a 64 m grid.</summary>
+        public static string GenHash(RegionWorld w)
+        {
+            var h = System.Security.Cryptography.IncrementalHash.CreateHash(System.Security.Cryptography.HashAlgorithmName.SHA256);
+            void D(double v) => h.AppendData(BitConverter.GetBytes(BitConverter.DoubleToInt64Bits(v)));
+            void I(long v) => h.AppendData(BitConverter.GetBytes(v));
+            void S(string v) { var b = Encoding.UTF8.GetBytes(v ?? "<null>"); I(b.Length); h.AppendData(b); }
+            I(w.IsOcean ? 1 : 0); I(w.NoSite ? 1 : 0); D(w.Spec.City.X); D(w.Spec.City.Z); D(w.Spec.Half);
+            var g = w.Gen;
+            if (g != null)
+            {
+                I(g.Unconnected);
+                foreach (var n in g.Graph.Nodes) { I(n.Id); D(n.P.X); D(n.P.Z); D(n.Y); S(n.Kind.ToString()); I(n.Layer); I(n.Boundary ? 1 : 0); S(n.InterchangeKind); }
+                foreach (var e in g.Graph.Edges) { I(e.Id); I(e.A); I(e.B); S(e.Class); S(e.Span); I(e.Layer); D(e.WidthM); D(e.LengthM); foreach (var q in e.Pts) { D(q.X); D(q.Z); } foreach (var v in e.H) D(v); foreach (var v in e.Curv) D(v); }
+                foreach (var sp in g.Graph.Spans) { I(sp.Id); S(sp.Kind); foreach (int ei in sp.Edges) I(ei); I(sp.StartNode); I(sp.EndNode); D(sp.LengthM); }
+                foreach (var st in g.Settlements) { S(st.Name); D(st.C.X); D(st.C.Z); D(st.Radius); I(st.IsCity ? 1 : 0); }
+                foreach (var l in g.Log) S(l);
+                for (double z = -w.Spec.Half; z <= w.Spec.Half; z += 64.0) for (double x = -w.Spec.Half; x <= w.Spec.Half; x += 64.0) D(g.Terrain.Height(x, z));
+            }
+            return string.Concat(h.GetHashAndReset().Take(8).Select(b => b.ToString("x2")));
+        }
+
         /// <summary>Road, settlement, house and tree facts of one region world (single thread: the world's surface is not thread safe). Scatter = ScatterModel with the planet forest as density and the water mask.</summary>
         public static RegionStats Analyse(string name, RegionWorld w, bool wantTrees)
         {
-            var st = new RegionStats { Id = w.Id, Name = name, Ocean = w.IsOcean, NoSite = w.NoSite };
+            var st = new RegionStats { Id = w.Id, Name = name, Ocean = w.IsOcean, NoSite = w.NoSite, VillageOnly = w.VillageOnly, Hash = GenHash(w) };
             w.BandArea(out double area, out _);
             int land = 0, tot = 0; double fsum = 0; int fn = 0;
             for (double x = -w.Spec.Half; x < w.Spec.Half; x += 200)
@@ -419,7 +441,11 @@ namespace WhatIf.Planet.Experiment
             rows.Add(Mk("p2", "block " + b.Name, $"road vertices (4 m) on surface water (Ocean / Sea / Lake; {list.Sum(s => s.RoadVertices)} vertices, {list.Sum(s => s.RoadKm):F0} km of road)", list.Sum(s => s.RoadVerticesOnWater).ToString(), "= 0", list.Sum(s => s.RoadVerticesOnWater) == 0));
             rows.Add(Mk("p2", "block " + b.Name, $"settlements (centre; {list.Sum(s => s.Settlements)}) and houses ({list.Sum(s => s.Houses)}) on water", $"{list.Sum(s => s.SettlementsOnWater)} / {list.Sum(s => s.HousesOnWater)}", "= 0 / 0", list.Sum(s => s.SettlementsOnWater) == 0 && list.Sum(s => s.HousesOnWater) == 0));
             foreach (var s in list)
-                rows.Add(Mk("p2", s.Name + " " + s.Id, s.Ocean ? "region skipped as ocean (no WorldGen world; sectors = surface heights)" : $"land {s.LandShare * 100:F0} %; {(s.NoSite ? "no city site (no WorldGen world)" : $"road {s.RoadKm:F1} km, {s.Edges} edges, {s.Components} connected component(s), {s.Settlements} settlements ({s.Villages} villages), {s.Houses} houses")}", s.Ocean ? "ocean" : s.NoSite ? "no site" : $"{s.RoadKm:F1} km / {s.Components} comp", "report", true, true));
+                rows.Add(Mk("p2", s.Name + " " + s.Id, "GenResult hash (RG-176; " + (s.VillageOnly ? "village-only world" : s.NoSite ? "no site" : s.Ocean ? "ocean" : "city world") + ")", s.Hash, "report", true, true));
+            foreach (var s in list)
+                rows.Add(Mk("p2", s.Name + " " + s.Id, s.Ocean ? "region skipped as ocean (no WorldGen world; sectors = surface heights)" : $"land {s.LandShare * 100:F0} %; {(s.NoSite ? "no city site (no WorldGen world)" : $"{(s.VillageOnly ? "VILLAGE-ONLY world (no city, no motorway); " : "")}road {s.RoadKm:F1} km, {s.Edges} edges, {s.Components} connected component(s), {s.Settlements} settlements ({s.Villages} villages), {s.Houses} houses")}", s.Ocean ? "ocean" : s.NoSite ? "no site" : $"{s.RoadKm:F1} km / {s.Components} comp", "report", true, true));
+            var nw = list.Where(s => !s.Ocean && s.LandShare >= 0.25 && s.NoSite).ToList();
+            rows.Add(Mk("p2", "block " + b.Name, "RG-176 land regions (>= 25 % land) without a WorldGen world (NoSite)", nw.Count == 0 ? "none" : string.Join(", ", nw.Select(s => $"{s.Name} ({s.LandShare * 100:F0} % land)")), "target: none (report)", true, true));
             var zero = list.Where(s => !s.Ocean && s.LandShare >= 0.30 && s.RoadKm == 0).ToList();
             rows.Add(Mk("p2", "block " + b.Name, "regions with >= 30 % land and 0 km of road (explained: no dry city site within the region, the whole world is skipped)", zero.Count == 0 ? "none" : string.Join(", ", zero.Select(s => $"{s.Name} ({s.LandShare * 100:F0} % land, {(s.NoSite ? "no city site" : "roads dropped on water")})")), "report", true, true));
             rows.Add(Mk("p3", "block " + b.Name, $"trees on water ({list.Sum(s => s.Trees)} trees)", list.Sum(s => s.TreesOnWater).ToString(), "= 0", list.Sum(s => s.TreesOnWater) == 0));
