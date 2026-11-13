@@ -104,6 +104,18 @@ namespace WhatIf.Planet.WorldGen
                     if (!picked) break;
                     try { using (new Prof.Scope("Generator.Run")) w.Gen = Generator.Run(w.Spec, WorldRules.Synthetic(), w.Base, w.IsWater); } catch (InvalidOperationException) { w.Gen = null; }
                 }
+                // RG-176: a coast without room for a city gets a village-only world (no motorway, smaller site): a few villages and the roads between them
+                if (w.Gen == null)
+                {
+                    w.Spec.Motorway = false; w.Spec.CityRadiusM = VillageOnlyRadiusM;
+                    for (int attempt = 0; attempt < 2 && w.Gen == null; attempt++)
+                    {
+                        bool picked; using (new Prof.Scope("Surface.PickCity")) picked = w.PickCity(attempt);
+                        if (!picked) break;
+                        try { using (new Prof.Scope("Generator.Run")) w.Gen = Generator.Run(w.Spec, WorldRules.Synthetic(), w.Base, w.IsWater); } catch (InvalidOperationException) { w.Gen = null; }
+                    }
+                    w.VillageOnly = w.Gen != null;
+                }
                 if (w.Gen == null) w.NoSite = true;
             }
             w.GenerateSeconds = sw.Elapsed.TotalSeconds;
@@ -112,6 +124,11 @@ namespace WhatIf.Planet.WorldGen
 
         /// <summary>True when the region has land but no site for the city that gives a world (9 dry points around it, 200 m clear of the region border, WorldGen finds a motorway): no WorldGen world, the sector is the surface heights only.</summary>
         public bool NoSite { get; private set; }
+
+        /// <summary>RG-176: radius (m) of the village-sized first settlement of the fallback world.</summary>
+        public const double VillageOnlyRadiusM = 450;
+        /// <summary>RG-176: true when the world is the village-only fallback (Spec.Motorway false): no city, no motorway.</summary>
+        public bool VillageOnly { get; private set; }
 
         /// <summary>Moves Spec.City to the nearest dry site on a spiral around the region centre (400 m rings); false when there is none.</summary>
         bool PickCity(int skip)

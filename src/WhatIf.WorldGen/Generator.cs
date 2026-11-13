@@ -170,9 +170,9 @@ namespace NightRacer.WorldGen
         {
             Log("spec: " + _spec.Describe());
             using (new Prof.Scope("PlaceSettlements")) PlaceSettlements();
-            using (new Prof.Scope("BuildMotorway")) BuildMotorway();
+            if (_spec.Motorway) using (new Prof.Scope("BuildMotorway")) BuildMotorway();
             using (new Prof.Scope("BuildStreets")) { foreach (var s in _set) BuildStreets(s); }
-            using (new Prof.Scope("BuildInterchange")) BuildInterchange();
+            if (_spec.Motorway) using (new Prof.Scope("BuildInterchange")) BuildInterchange();
             using (new Prof.Scope("ConnectPrimary")) ConnectPrimary();
             using (new Prof.Scope("ConnectSecondary")) ConnectSecondary();
             using (new Prof.Scope("Assemble")) Assemble();
@@ -229,7 +229,7 @@ namespace NightRacer.WorldGen
         {
             var rng = Stage("settlements");
             double half = _spec.Half;
-            _set.Add(new Settlement { Name = "city", C = _spec.City, Radius = _spec.CityRadiusM, IsCity = true });
+            _set.Add(new Settlement { Name = _spec.Motorway ? "city" : "village0", C = _spec.City, Radius = _spec.CityRadiusM, IsCity = _spec.Motorway });
             double margin = 900;
             var corridor = CorridorFrame();
             int placed = 0;
@@ -241,7 +241,7 @@ namespace NightRacer.WorldGen
                     if (V2.Dist(p, s.C) < _spec.VillageMinKm * 1000 + (s.IsCity ? _spec.CityRadiusM * 0.5 : 0)) { ok = false; break; }
                 if (!ok) continue;
                 if (_isWater != null && (_isWater(p.X, p.Z) || _isWater(p.X + 200, p.Z) || _isWater(p.X - 200, p.Z) || _isWater(p.X, p.Z + 200) || _isWater(p.X, p.Z - 200))) continue;
-                if (DistToCorridor(p, corridor) < 1500) continue;
+                if (_spec.Motorway && DistToCorridor(p, corridor) < 1500) continue;
                 _set.Add(new Settlement { Name = "village" + (placed + 1), C = p, Radius = 350 });
                 placed++;
             }

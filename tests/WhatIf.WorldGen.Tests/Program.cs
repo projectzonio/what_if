@@ -590,6 +590,15 @@ GNode N(RoadGraph g, double x, double z, string kind = NodeKind.Joint) => g.AddN
     var genStall = Generator.Run(wsStall, WorldRules.Synthetic());
     Export.Build(genStall.Graph, wsStall, WorldRules.Synthetic(), null, out hashStall);
     Check("RG-175: default spec (VcStallOuter 0) gives the pre-change road dataset hash; the stall exit is opt-in and still produces a dataset", ws.VcStallOuter == 0 && hashStall0 == "9857d480c73b47ce0c070d8813e9161f0bed6979998e818ffda27ec64caa914b" && hashStall.Length == hashStall0.Length, hashStall0);
+    // RG-176: Motorway = false gives a village-only world: no motorway / link edges, >= 2 settlements, one connected component, no city
+    var wsV = WorldSpec.FromJson(spec); wsV.Motorway = false; wsV.CityRadiusM = 450;
+    var genV = Generator.Run(wsV, WorldRules.Synthetic());
+    var gv = genV.Graph; int nGv = gv.Nodes.Count; var pv = new int[nGv]; for (int i = 0; i < nGv; i++) pv[i] = i;
+    int FindV(int x) { while (pv[x] != x) { pv[x] = pv[pv[x]]; x = pv[x]; } return x; }
+    foreach (var e in gv.Edges) pv[FindV(e.A)] = FindV(e.B);
+    int compV = Enumerable.Range(0, nGv).Where(i => gv.Degrees()[i] > 0).Select(FindV).Distinct().Count();
+    int mwV = gv.Edges.Count(e => e.Class == RoadClass.Motorway || e.Class == RoadClass.Link);
+    Check("RG-176: Motorway = false gives a world with 0 motorway/link edges, >= 2 settlements (none a city), one connected component", ws.Motorway && mwV == 0 && gv.Edges.Count > 0 && genV.Settlements.Count >= 2 && genV.Settlements.All(x => !x.IsCity) && compV == 1 && genV.Unconnected == 0, mwV + " motorway/link edges, " + genV.Settlements.Count + " settlements, " + compV + " components, " + genV.Unconnected + " unconnected, " + gv.Edges.Count + " edges");
 }
 
 // ---- RG-170: HeightBatch is bit-identical to Height (candidate-set reuse and exact pruning) on a dense settlement world ----
