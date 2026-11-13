@@ -82,7 +82,7 @@ namespace WhatIf.Planet.FarLayer
 
     public sealed class FarParams
     {
-        public double Range13 = 1800.0;        // LOD range of the finest level (m); range[l] = Range13 * 2^(13 - l)
+        public double Range13 = 1950.0;        // LOD range of the finest level (m); range[l] = Range13 * 2^(13 - l)
         public double MorphFractionSetting = 0.0;   // 0 = automatic (the largest value that keeps T-junctions closed, see MorphFraction); else a fixed fraction of the node's range
         /// <summary>
         /// Morph zone = last fraction of a node's range. A fine edge vertex next to a coarser leaf sits at distance up to LodRange(l) + diagonal of the level-l node from the camera;

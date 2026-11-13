@@ -93,5 +93,10 @@ Vec3 FarMesh_Dir(int face, double a, double b) => CubeSphere.FromFaceAB(face, a,
     for (int i = 0; i < 40; i++) { var d = Rand(ref st); near.Update(d); Settle(layer, Cam(d, 2.0), near, sel); }
     Check("node cache stays bounded and keeps the pinned levels", layer.NodeCount <= 2500 && layer.Node(1, 3, 2, 2).Built, $"{layer.NodeCount} nodes");
 }
+// ---- morph fraction must respect the T-junction-safe bound (RG-174) ----
+{
+    var fp = new FarParams(); double safe = 0.5 - 0.725 * 1250.0 / fp.Range13 - 0.01;
+    Check("f8 default morph fraction <= T-junction-safe bound", fp.MorphFraction <= safe + 1e-12, $"{fp.MorphFraction} vs bound {safe}");
+}
 Console.WriteLine(failures == 0 ? "ALL PASSED" : failures + " FAILED");
 return failures == 0 ? 0 : 1;

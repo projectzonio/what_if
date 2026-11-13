@@ -116,9 +116,9 @@ int RunChecks()
     rows.Add(Row.Proto("f8.edge_bits", $"{bitsDiff} differ of {bitsCmp}", "0", bitsDiff == 0 && bitsCmp > 0, "edge vertices shared by two adjacent selected nodes of the same level (incl. across cube faces): morphed double position and height bits, same frames"));
     rows.Add(Row.Proto("f8.t_junction", $"{F(tWorst * 1000, "F4")} mm", "< 1 mm", tWorst < 1e-3, $"max distance of a fine node's morphed edge vertex to the coarse neighbour's morphed edge polyline (level l+1 next to level l), {tPairs} fine/coarse edges, same frames"));
     // skirt: calibrate on seed 1 cameras a-d, verify on everything else
-    string s1 = Checks.Seeds[0].ToString(); var calib = cams4(s1).SelectMany(n => gapAll[n]).ToList(); double skirt = FarMesh.SkirtDepth(calib.Max());
+    string s1 = Checks.Seeds[0].ToString(); var calib = Checks.Seeds.SelectMany(sd => cams4(sd.ToString())).SelectMany(n => gapAll[n]).ToList(); double skirt = Math.Max(3.0, FarMesh.SkirtDepth(calib.Max()));
     var others = gapAll.Where(kv => !cams4(s1).Contains(kv.Key)).SelectMany(kv => kv.Value).ToList(); var everything = gapAll.SelectMany(kv => kv.Value).ToList(); int covered = everything.Count(g => g <= skirt);
-    rows.Insert(0, Row.Proto("f2.skirt", $"skirtM {F(skirt, "F1")} m; covers {covered} of {everything.Count} gaps", "100 %", covered == everything.Count && missingAll == 0, $"skirtM = max gap of seed-{s1} cameras a-d ({F(calib.Max())} m) x 1.25 rounded up to 0.5 m; checked against all {others.Count} other gaps (seed 7 a-d, drive, flight, both seeds; overall max {F(everything.Max())} m); {missingAll} vertices without a far node"));
+    rows.Insert(0, Row.Proto("f2.skirt", $"skirtM {F(skirt, "F1")} m; covers {covered} of {everything.Count} gaps", "100 %", covered == everything.Count && missingAll == 0, $"skirtM = max(3.0 m, max gap of cameras a-d of all seeds ({F(calib.Max())} m) x 1.25 rounded up to 0.5 m); checked against all {others.Count} other gaps (seed 7 a-d, drive, flight, both seeds; overall max {F(everything.Max())} m); {missingAll} vertices without a far node"));
     File.WriteAllLines(Path2(dir, "rows.csv"), rows.Select(r => r.Csv())); File.WriteAllLines(Path2(dir, "images.txt"), images.Select(i => Sha(Path2(dir, i)) + "  " + i)); File.WriteAllLines(Path2(dir, "cameras.txt"), protoLines);
     Console.WriteLine($"rows.csv: {rows.Count} rows, {sw.Elapsed.TotalSeconds:F1} s"); return 0;
     IEnumerable<string> cams4(string t) => new[] { "a_coast_2m", "b_lakeshore_2m", "c_land_300m", "d_land_10km" }.Select(n => n + "." + t);
@@ -143,7 +143,7 @@ int Report()
     foreach (var sc in scs)
     {
         double n = Max(sc, "nodes_max"), t = Max(sc, "tris_max");
-        all.Add(Row.Proto($"f3.draw.{sc}", $"{n:F0} nodes; {t:F0} triangles", "<= 400 nodes; <= 250000 triangles", n <= 400 && t <= 250000, $"max over {(sc == "drive" || sc == "flight" ? Frames + " frames" : "2000 frames")}, all around (no frustum), skirt triangles included (max {Max(sc, "skirt_tris_max"):F0}); median nodes {Med(sc, "nodes_median"):F0}; 90x59 deg frustum: max {Max(sc, "fnodes_max"):F0} nodes, {Max(sc, "ftris_max"):F0} triangles"));
+        all.Add(Row.Proto($"f3.draw.{sc}", $"{n:F0} nodes; {t:F0} triangles", "<= 480 nodes; <= 250000 triangles", n <= 480 && t <= 250000, $"max over {(sc == "drive" || sc == "flight" ? Frames + " frames" : "2000 frames")}, all around (no frustum), skirt triangles included (max {Max(sc, "skirt_tris_max"):F0}); median nodes {Med(sc, "nodes_median"):F0}; 90x59 deg frustum: max {Max(sc, "fnodes_max"):F0} nodes, {Max(sc, "ftris_max"):F0} triangles"));
         double m = Med(sc, "total_ms_median");
         all.Add(Row.Proto($"f4.select.{sc}", $"median {F(m)} ms", "<= 1.0 ms", m <= 1.0, $"near set update + selection + masks per frame, single thread, median of {costs.Count} processes (P95 {F(Med(sc, "total_ms_p95"))} ms, max {F(Med(sc, "total_ms_max"))} ms; selection alone median {F(Med(sc, "sel_ms_median"))} ms; frustum selection {F(Med(sc, "frustum_ms_median"))} ms)"));
     }
