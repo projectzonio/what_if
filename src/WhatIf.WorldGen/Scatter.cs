@@ -52,6 +52,15 @@ namespace NightRacer.WorldGen
 
         public double MaskOffset;                               // added to the mask before the threshold (first tuning knob, design section 9)
         public int TreeCap = 1500, BuildingCap = 150;
+        /// <summary>RG-169: optional tree density multiplier (x, z) -> [0, 1] (the planet forest); multiplies the mask probability, never replaces it. null = bit-identical to before.</summary>
+        public Func<double, double, double> DensityFactor;
+        /// <summary>RG-169: optional water mask (x, z) -> true on water: no tree, bush, house or street tree there. null = none.</summary>
+        public Func<double, double, bool> IsWater;
+        /// <summary>RG-169: per-instance tree line / water line (default = the constants, bit-identical). A surface-base world opens both: the planet Forest carries the tree line.</summary>
+        public double TreeLine = TreeLineM, WaterLine = WaterLineM;
+        /// <summary>RG-169: tree candidate rejection counters (diagnostics only): 0 mask/density, 1 margin, 2 water, 3 lot, 4 tree line, 5 water line, 6 hole, 7 slope.</summary>
+        public readonly long[] TreeRejected = new long[8];
+        public static readonly string[] RejectNames = { "mask/density", "margin", "water", "lot", "tree line", "water line", "hole", "slope" };
 
         readonly long _seed;
         readonly ulong _maskSeed;
@@ -274,6 +283,7 @@ namespace NightRacer.WorldGen
                         if (JunctionDist(c) < JunctionM) continue;
                         if (SlopeDeg(c.X, c.Z) >= HouseMaxSlopeDeg) continue;
                         if (InHole(c.X, c.Z)) continue;
+                        if (IsWater != null && IsWater(c.X, c.Z)) continue;
                         if (FootprintMargin(c, t, nrm, 1.05) < 0) continue;
                         bool overlap = false;
                         foreach (var o in lots) if (Math.Abs(o.X - c.X) < 12 && Math.Abs(o.Z - c.Z) < 12 && V2.Dist(new V2(o.X, o.Z), c) < 12) { overlap = true; break; }
@@ -342,11 +352,16 @@ namespace NightRacer.WorldGen
                     double x = ox + (i + jx) * cell, z = oz + (j + jz) * cell;
                     double m = Mask(x, z) + MaskOffset;
                     double p = Smooth((m - MaskThreshold) / 0.10);
-                    if (p <= 0 || u >= p * SettlementFactor(x, z)) continue;
-                    if (Margin(ScatterKind.Tree, x, z) < 0) continue;
-                    if (NearLot(x, z, ForestFromLotM)) continue;
+                    if (DensityFactor != null && p > 0) p *= DensityFactor(x, z);
+                    if (p <= 0 || u >= p * SettlementFactor(x, z)) { TreeRejected[0]++; continue; }
+                    if (Margin(ScatterKind.Tree, x, z) < 0) { TreeRejected[1]++; continue; }
+                    if (IsWater != null && IsWater(x, z)) { TreeRejected[2]++; continue; }
+                    if (NearLot(x, z, ForestFromLotM)) { TreeRejected[3]++; continue; }
                     double y = _t.Height(x, z);
-                    if (y > TreeLineM || y < WaterLineM || InHole(x, z) || SlopeDeg(x, z) > TreeMaxSlopeDeg) continue;
+                    if (y > TreeLine) { TreeRejected[4]++; continue; }
+                    if (y < WaterLine) { TreeRejected[5]++; continue; }
+                    if (InHole(x, z)) { TreeRejected[6]++; continue; }
+                    if (SlopeDeg(x, z) > TreeMaxSlopeDeg) { TreeRejected[7]++; continue; }
                     trees.Add(new Instance { Kind = ScatterKind.Tree, Variant = (byte)(vr * 3), X = (float)x, Y = (float)y, Z = (float)z, Yaw = (float)(yaw * 2 * Math.PI), Scale = (float)(0.8 + 0.5 * sc) });
                 }
 
@@ -363,13 +378,14 @@ namespace NightRacer.WorldGen
                     if (f <= 0) continue;
                     double mg = Margin(ScatterKind.Bush, x, z);
                     if (mg < 0) continue;
+                    if (IsWater != null && IsWater(x, z)) continue;
                     bool boundary = m < 0.04;
                     bool roadBand = m >= 0 && mg < BushBandM;
                     if (!boundary && !roadBand) continue;
                     if (u >= 0.6 * f) continue;
                     if (NearLot(x, z, ForestFromLotM)) continue;
                     double y = _t.Height(x, z);
-                    if (y > TreeLineM || y < WaterLineM || InHole(x, z) || SlopeDeg(x, z) > TreeMaxSlopeDeg) continue;
+                    if (y > TreeLine || y < WaterLine || InHole(x, z) || SlopeDeg(x, z) > TreeMaxSlopeDeg) continue;
                     bushes.Add(new Instance { Kind = ScatterKind.Bush, Variant = (byte)(vr * 2), X = (float)x, Y = (float)y, Z = (float)z, Yaw = (float)(yaw * 2 * Math.PI), Scale = (float)(0.7 + 0.4 * sc) });
                 }
 
@@ -417,6 +433,7 @@ namespace NightRacer.WorldGen
                     V2 q = p + t.Left * (side * (e.WidthM * 0.5 + StreetTreeOffsetM));
                     if (Math.Floor(q.X / SectorM) != sx || Math.Floor(q.Z / SectorM) != sz) continue;
                     if (keep >= 0.5) continue;
+                    if (IsWater != null && IsWater(q.X, q.Z)) continue;
                     if (Margin(ScatterKind.StreetTree, q.X, q.Z) < 0) continue;
                     bool onLot = false;
                     foreach (var l in lots)
@@ -428,7 +445,7 @@ namespace NightRacer.WorldGen
                     }
                     if (onLot) continue;
                     double y = _t.Height(q.X, q.Z);
-                    if (y > TreeLineM || y < WaterLineM || InHole(q.X, q.Z)) continue;
+                    if (y > TreeLine || y < WaterLine || InHole(q.X, q.Z)) continue;
                     into.Add(new Instance { Kind = ScatterKind.StreetTree, Variant = 0, X = (float)q.X, Y = (float)y, Z = (float)q.Z, Yaw = (float)(yaw * 2 * Math.PI), Scale = (float)(0.9 + 0.2 * sc) });
                 }
             }
@@ -519,7 +536,7 @@ namespace NightRacer.WorldGen
                 if (_t.Hole(x, z)) bad = true;
                 double yTrue = _t.Height(x, z);
                 if (Math.Abs(yTrue - it.Y) > 0.01) bad = true;
-                if (k != ScatterKind.House && (it.Y > TreeLineM + 1e-3 || it.Y < WaterLineM - 1e-3)) bad = true;
+                if (k != ScatterKind.House && (it.Y > TreeLine + 1e-3 || it.Y < WaterLine - 1e-3)) bad = true;
                 double slope = SlopeDeg(x, z);
                 if ((k == ScatterKind.Tree || k == ScatterKind.Bush) && slope > TreeMaxSlopeDeg + 1e-6) bad = true;
                 if (k == ScatterKind.House && slope >= HouseMaxSlopeDeg) bad = true;

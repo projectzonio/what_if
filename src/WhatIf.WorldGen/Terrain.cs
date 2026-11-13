@@ -201,12 +201,15 @@ namespace NightRacer.WorldGen
         }
 
         /// <summary>Natural terrain height in metres; 0 when the spec is flat.</summary>
-        public double Natural(double x, double z)
+        public double Natural(double x, double z) { return NaturalB(x, z, double.NaN); }
+
+        /// <summary>RG-169: Natural with the base value already known (bv = the hook's value at (x, z); NaN = ask the hook). Bit-identical to Natural when bv is the hook's value.</summary>
+        double NaturalB(double x, double z, double bv)
         {
             if (!_enabled) return 0;
             double b = BasinFactor(x, z);
             if (_base != null)
-                return _base(x, z) + Spec.ReliefM * 0.5 * (0.12 + 0.88 * b) * FbmFrom(x / Math.Max(10.0, Spec.BaseWavelengthM), z / Math.Max(10.0, Spec.BaseWavelengthM), DetailFirstOctave, Math.Max(1, Spec.Octaves)) * 1.6;
+                return (double.IsNaN(bv) ? _base(x, z) : bv) + Spec.ReliefM * 0.5 * (0.12 + 0.88 * b) * FbmFrom(x / Math.Max(10.0, Spec.BaseWavelengthM), z / Math.Max(10.0, Spec.BaseWavelengthM), DetailFirstOctave, Math.Max(1, Spec.Octaves)) * 1.6;
             double hills = Spec.ReliefM * 0.5 * (0.12 + 0.88 * b) * Fbm(x / Math.Max(10.0, Spec.BaseWavelengthM), z / Math.Max(10.0, Spec.BaseWavelengthM), Math.Max(1, Spec.Octaves)) * 1.6;
             double m = Spec.HasMountain ? Mountain(x, z) * b : 0;
             return hills + m;
@@ -278,9 +281,9 @@ namespace NightRacer.WorldGen
             return l2 < 1e-12 ? 0 : ((x - s.A.X) * abx + (z - s.A.Z) * abz) / l2;
         }
 
-        double HeightWith(double x, double z, List<int> cand)
+        double HeightWith(double x, double z, List<int> cand, double bv = double.NaN)
         {
-            double n = Natural(x, z);
+            double n = NaturalB(x, z, bv);
             if (!_enabled) return n;
             double bestD = double.MaxValue, bestY = 0, bestEff = 0; int bestId = -1;
             for (int ci = 0; ci < cand.Count; ci++)
@@ -399,7 +402,7 @@ namespace NightRacer.WorldGen
             if (dist < bestD || (dist == bestD && id < bestId)) { bestD = dist; bestId = id; bestY = s.YA + (s.YB - s.YA) * t; bestEff = dist - s.Hw; }
         }
 
-        double HeightRings(double x, double z, CandSet cs, int[] stamp, ref int stampNo, double padM, ref int lastId, out bool ok)
+        double HeightRings(double x, double z, CandSet cs, int[] stamp, ref int stampNo, double padM, ref int lastId, out bool ok, double bv = double.NaN)
         {
             double n = 0;
             double bestD = double.MaxValue, bestY = 0, bestEff = 0; int bestId = -1;
@@ -438,7 +441,7 @@ namespace NightRacer.WorldGen
             // the carve set of Height holds every segment within padM of the point: a winner inside padM is also the winner of that set; otherwise ask the set path
             if (bestId < 0 || bestD > padM * (1 - 1e-9)) { ok = false; return 0; }
             lastId = bestId;
-            n = Natural(x, z);
+            n = NaturalB(x, z, bv);
             double kk = Math.Max(0, (bestEff - ShoulderM) / SlopeRun);
             return bestY + Clamp(n - bestY, -kk, kk);
         }
@@ -447,7 +450,11 @@ namespace NightRacer.WorldGen
         /// nearest centreline is searched ring by ring until the next ring is farther than the best; a winner inside the carve pad is the winner of Height's own candidate set
         /// (exact); points without one use the set path. The set path (also prune = false, or a batch spread over more than 1200 m): points whose carve box covers the same
         /// hash-cell range share one candidate query. Either way the winner is the minimum of (distance, id), independent of the visiting order.</summary>
-        public void HeightBatch(double[] xs, double[] zs, int count, double[] outH, bool prune = true)
+        public void HeightBatch(double[] xs, double[] zs, int count, double[] outH, bool prune = true) { HeightBatch(xs, zs, count, outH, null, prune); }
+
+        /// <summary>RG-169 (RG-170 decision B): as HeightBatch, but baseH[i] is the already evaluated base hook value at (xs[i], zs[i]); the carve does not call the hook again.
+        /// Output is bit-identical to the hook path when baseH[i] == hook(xs[i], zs[i]). baseH = null: the hook is called per point.</summary>
+        public void HeightBatch(double[] xs, double[] zs, int count, double[] outH, double[] baseH, bool prune = true)
         {
             if (!_enabled) { for (int i = 0; i < count; i++) outH[i] = 0; return; }
             double pad = MaxDiffM * SlopeRun + ShoulderM + 12.0;
@@ -470,7 +477,7 @@ namespace NightRacer.WorldGen
             for (int i = 0; i < count; i++)
             {
                 double x = xs[i], z = zs[i];
-                if (grid != null) { bool ok; double hv = HeightRings(x, z, grid, stamp, ref stampNo, pad, ref lastId, out ok); if (ok) { outH[i] = hv; continue; } }
+                if (grid != null) { bool ok; double hv = HeightRings(x, z, grid, stamp, ref stampNo, pad, ref lastId, out ok, baseH == null ? double.NaN : baseH[i]); if (ok) { outH[i] = hv; continue; } }
                 if (sets == null) sets = new Dictionary<long, CandSet>();
                 int x0 = (int)Math.Floor((x - pad) / IndexCellM), x1 = (int)Math.Floor((x + pad) / IndexCellM);
                 int z0 = (int)Math.Floor((z - pad) / IndexCellM), z1 = (int)Math.Floor((z + pad) / IndexCellM);
@@ -482,7 +489,7 @@ namespace NightRacer.WorldGen
                     _segIdx.Query(new V2(x - pad, z - pad), new V2(x + pad, z + pad), c.Ids);
                     sets[key] = c;
                 }
-                outH[i] = HeightWith(x, z, c.Ids);
+                outH[i] = HeightWith(x, z, c.Ids, baseH == null ? double.NaN : baseH[i]);
             }
         }
 

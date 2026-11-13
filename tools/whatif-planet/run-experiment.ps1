@@ -11,7 +11,10 @@ if ($player) { throw "a NightRacer process is running ($($player[0].ProcessName)
 $stamp = Get-Date -Format 'yyyyMMdd-HHmmss'
 $out = Join-Path $repo "artifacts/whatif-planet/$stamp"
 New-Item -ItemType Directory -Force $out | Out-Null
-$own = Enter-MeasureLock 'RG-170 planet experiment'
+# RG-169 (RG-170 decision 3): wait for a measurement held by another worker instead of throwing (max 120 min)
+$waitUntil = (Get-Date).AddMinutes(120); $told = $false
+while ((Get-MeasureLock) -and "$((Get-MeasureLock).pid)" -ne $env:NR_MEASURE_LOCK_PID -and (Get-Date) -lt $waitUntil) { if (-not $told) { Write-Host "measurement '$((Get-MeasureLock).name)' running; waiting for it to finish (max 120 min)"; $told = $true }; Start-Sleep -Seconds 10 }
+$own = Enter-MeasureLock 'RG-169 planet experiment'
 $sw = [Diagnostics.Stopwatch]::StartNew()
 try {
     Push-Location $repo
@@ -47,6 +50,13 @@ try {
     foreach ($i in 1..3) {
         & dotnet $dll ecost $out "$i" 2>&1 | Tee-Object (Join-Path $out "ecost$i.log")
         if ($LASTEXITCODE -ne 0) { throw "ecost run $i failed ($LASTEXITCODE)" }
+    }
+    # RG-169: blocks A / B on the surface base (p1-p5, p7: builds, checks, images, sweep of all sectors), then the worst sectors re-timed in 2 more processes
+    & dotnet $dll block $out 2>&1 | Tee-Object (Join-Path $out 'block.log')
+    if ($LASTEXITCODE -ne 0) { throw "block run failed ($LASTEXITCODE)" }
+    foreach ($i in 2, 3) {
+        & dotnet $dll pworst $out "$i" 2>&1 | Tee-Object (Join-Path $out "pworst$i.log")
+        if ($LASTEXITCODE -ne 0) { throw "pworst run $i failed ($LASTEXITCODE)" }
     }
     $sw.Stop()
     $md = if ($NoDocs) { Join-Path $out 'result.md' } else { Join-Path $repo '.planning/race-game/docs/what-if-planet-experiment.md' }
