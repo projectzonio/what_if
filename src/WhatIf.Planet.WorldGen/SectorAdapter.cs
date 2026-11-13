@@ -31,11 +31,14 @@ namespace WhatIf.Planet.WorldGen
         /// <summary>Width of the border taper band (m, measured in the local plane from the nearest quad side). Smoothstep inside the band.</summary>
         public const double TaperM = 32.0;
 
+        /// <summary>RG-175: vertical-curve stall exit for planet regions (outer rounds without improvement; NightRacer default 0 = off).</summary>
+        public const int VcStallOuter = 300;
+
         /// <summary>WorldGen terrain spec of a sector: the existing "hilly" values (relief 60 m, wavelength 1400 m, 5 octaves) without mountain; under the
         /// planet base only octaves 2-4 (350 / 175 / 87.5 m) remain as detail.</summary>
         public static WorldSpec Spec(ulong regionSeed)
         {
-            var s = new WorldSpec { Seed = (long)regionSeed };
+            var s = new WorldSpec { Seed = (long)regionSeed, VcStallOuter = VcStallOuter };
             s.Terrain = new TerrainSpec { ReliefM = 60, BaseWavelengthM = 1400, Octaves = 5 };
             return s;
         }

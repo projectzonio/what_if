@@ -102,6 +102,29 @@ namespace WhatIf.Planet.Runtime.Experiment
             return h.Done();
         }
 
+        /// <summary>RG-175 quality row: vertical curvature of every edge interior station (chord spacing like the generator), counted beyond the class limit x VcCountTol 1.02;
+        /// edges end at the road cuts, so the stations at an edge end are not counted (same bias before and after). minR = smallest radius found (m).</summary>
+        public static void Quality(RegionWorld w, out int stations, out int beyond, out int roadsBeyond, out double minR)
+        {
+            stations = 0; beyond = 0; roadsBeyond = 0; minR = double.MaxValue;
+            var g = w.Gen; if (g == null) return;
+            double scale = Math.Max(1e-6, w.Spec.VCurveScale);
+            foreach (var e in g.Graph.Edges)
+            {
+                double kc = 1.0 / (WorldRules.VRadiusMin(e.Class, true) * scale), ks = 1.0 / (WorldRules.VRadiusMin(e.Class, false) * scale); bool any = false;
+                for (int i = 1; i + 1 < e.Pts.Length; i++)
+                {
+                    double a = V2.Dist(e.Pts[i], e.Pts[i - 1]), b = V2.Dist(e.Pts[i + 1], e.Pts[i]);
+                    if (a < 1e-6 || b < 1e-6) continue;
+                    double k = ((e.H[i + 1] - e.H[i]) / b - (e.H[i] - e.H[i - 1]) / a) / ((a + b) * 0.5);
+                    stations++;
+                    if (Math.Abs(k) > 1e-9) minR = Math.Min(minR, 1 / Math.Abs(k));
+                    if (k < -kc * 1.02 || k > ks * 1.02) { beyond++; any = true; }
+                }
+                if (any) roadsBeyond++;
+            }
+        }
+
         /// <summary>200 sampled sectors (deterministic ids spread over the 9 regions) built with SectorBuild.Build and hashed with SectorHash.Of: id -> hash lines.</summary>
         public static List<string> SectorHashes(List<RegionWorld> worlds)
         {

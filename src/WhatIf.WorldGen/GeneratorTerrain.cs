@@ -207,7 +207,7 @@ namespace NightRacer.WorldGen
             var s = Chord(rs.P);   // horizontal distance between the stations, as the validator measures it (a cut node may sit off the arc length)
             if (Violations(s, y, kc, ks, VcStopTol) == 0) return 0;
             var cur = new double[m]; var lo2 = new double[m]; var hi2 = new double[m];
-            long work = 0;
+            long work = 0; int bestBad = int.MaxValue, stall = 0, stallN = _spec.VcStallOuter;
             for (int outer = 0; outer < VcOuter && work < VcWorkBudget; outer++)
             {
                 Array.Copy(y, cur, m);
@@ -232,6 +232,11 @@ namespace NightRacer.WorldGen
                 }
                 SolveProfile(s, cur, lo, hi, g, y, lo2, hi2);
                 if (Violations(s, y, kc, ks, VcStopTol) == 0) break;
+                if (stallN > 0)   // planet only (spec vc_stall_outer): the count beyond the limit has not improved for stallN outer rounds -> the bounds contradict the curve, more rounds buy nothing
+                {
+                    int nb = Violations(s, y, kc, ks, VcCountTol);
+                    if (nb < bestBad) { bestBad = nb; stall = 0; } else if (++stall >= stallN) break;
+                }
             }
             return Violations(s, y, kc, ks, VcCountTol);
         }

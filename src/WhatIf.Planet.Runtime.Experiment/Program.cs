@@ -103,6 +103,14 @@ int Profile()
     lines.AddRange(RegionProfile.StageTable("## sequential", seq)); lines.AddRange(RegionProfile.StageTable("## 2 threads", par));
     lines.Add("## per region: sequential ms | MB | 2-thread ms | MB | roads | nodes | hash");
     for (int i = 0; i < seq.Count; i++) lines.Add($"{seq[i].Id}|{F(seq[i].Ms, "F0")}|{F(seq[i].Bytes / 1048576.0, "F1")}|{F(par[i].Ms, "F0")}|{F(par[i].Bytes / 1048576.0, "F1")}|{seq[i].Roads}|{seq[i].Nodes}|{seq[i].Hash}");
+    lines.Add("## quality (RG-175): region | stations | beyond limit x1.02 | roads with any | smallest vertical radius m");
+    int qSt = 0, qBd = 0, qRd = 0; double qMin = double.MaxValue;
+    for (int i = 0; i < worlds.Count; i++)
+    {
+        RegionProfile.Quality(worlds[i], out int st, out int bd, out int rd, out double mr); qSt += st; qBd += bd; qRd += rd; qMin = Math.Min(qMin, mr);
+        lines.Add($"{seq[i].Id}|{st}|{bd}|{rd}|{F(mr, "F0")}");
+    }
+    lines.Add($"QUALITY TOTAL|{qSt}|{qBd}|{qRd}|{F(qMin, "F0")}");
     File.WriteAllLines(System.IO.Path.Combine(dir, "profile-" + label + ".txt"), lines); foreach (var l in lines) Console.WriteLine(l);
     File.WriteAllLines(System.IO.Path.Combine(dir, "hashes-" + label + ".txt"), seq.Select(r => r.Id + " " + r.Hash));
     File.WriteAllLines(System.IO.Path.Combine(dir, "sectors-" + label + ".txt"), sectors);

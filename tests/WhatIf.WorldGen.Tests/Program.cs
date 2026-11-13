@@ -583,6 +583,13 @@ GNode N(RoadGraph g, double x, double z, string kind = NodeKind.Joint) => g.AddN
         foreach (float v in genNull.Terrain.SampleTile(tx, tz, 256, 4).Heights) Mix(v);
     for (int i = 0; i < 200; i++) { double x = -4900 + 49.3 * i, z = 4700 - 47.1 * i; Mix(genNull.Terrain.Height(x, z)); Mix(genNull.Terrain.Natural(x, z)); Mix(plain.Height(x, z)); }
     Check("generator hook: Run(spec, rules, null) gives the same road dataset hash and terrain golden hash as Run(spec, rules)", hashOld == hashNull && h == 0xD221EBA2351460E0UL && h2 == h, hashOld + " vs " + hashNull + "; " + h.ToString("X16"));
+    // RG-175: the vertical-curve stall exit is off by default: GenResult of a NightRacer seed stays bit-identical (road dataset hash recorded on the pre-change code, 2026-11-13)
+    string hashStall0, hashStall;
+    Export.Build(gen.Graph, ws, WorldRules.Synthetic(), null, out hashStall0);
+    var wsStall = WorldSpec.FromJson(spec); wsStall.VcStallOuter = 30;
+    var genStall = Generator.Run(wsStall, WorldRules.Synthetic());
+    Export.Build(genStall.Graph, wsStall, WorldRules.Synthetic(), null, out hashStall);
+    Check("RG-175: default spec (VcStallOuter 0) gives the pre-change road dataset hash; the stall exit is opt-in and still produces a dataset", ws.VcStallOuter == 0 && hashStall0 == "9857d480c73b47ce0c070d8813e9161f0bed6979998e818ffda27ec64caa914b" && hashStall.Length == hashStall0.Length, hashStall0);
 }
 
 // ---- RG-170: HeightBatch is bit-identical to Height (candidate-set reuse and exact pruning) on a dense settlement world ----
