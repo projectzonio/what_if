@@ -12,6 +12,9 @@ if ($player) { throw "a NightRacer process is running ($($player[0].ProcessName)
 $stamp = Get-Date -Format 'yyyyMMdd-HHmmss'
 $out = Join-Path $repo "artifacts/whatif-surface/$stamp"
 New-Item -ItemType Directory -Force $out | Out-Null
+# RG-169 (RG-170 decision 3): wait for a measurement held by another worker instead of throwing (max 120 min)
+$waitUntil = (Get-Date).AddMinutes(120); $told = $false
+while ((Get-MeasureLock) -and "$((Get-MeasureLock).pid)" -ne $env:NR_MEASURE_LOCK_PID -and (Get-Date) -lt $waitUntil) { if (-not $told) { Write-Host "measurement '$((Get-MeasureLock).name)' running; waiting for it to finish (max 120 min)"; $told = $true }; Start-Sleep -Seconds 10 }
 $own = Enter-MeasureLock 'RG-168 planet surface experiment'
 $sw = [Diagnostics.Stopwatch]::StartNew()
 try {

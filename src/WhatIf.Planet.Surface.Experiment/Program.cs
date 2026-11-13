@@ -37,6 +37,14 @@ if (mode == "probe")
     }
     return 0;
 }
+if (mode == "strip")
+{
+    var surf = new PlanetSurface(20261112); ulong st = 4242; Vec3 d0 = Checks.FindLand(surf, ref st); var id0 = SectorId.At(d0);
+    var h = new float[65 * 65]; var kk = new byte[65 * 65]; var f = new float[65 * 65]; var sw = Stopwatch.StartNew();
+    for (int i = 0; i < 100; i++) { var id = new SectorId(id0.Face, Math.Min(id0.Row + i / 10, 32767), Math.Min(id0.Col + i % 10, 32767)); SurfaceSector.Sample(surf, id, h, kk, f); }
+    for (int i = 0; i < 100; i++) { var id = new SectorId(id0.Face, Math.Min(id0.Row + i / 10, 32767), Math.Min(id0.Col + i % 10, 32767)); sw.Restart(); SurfaceSector.Sample(surf, id, h, kk, f); double ms = sw.Elapsed.TotalMilliseconds; if (i % 11 == 0) { var cnt = new int[5]; foreach (var k in kk) cnt[k]++; double mx = 0; foreach (var v in f) mx = Math.Max(mx, v); Console.WriteLine($"{id} {ms:F3} ms kinds {string.Join("/", cnt)} hmax {h.Max():F0} forestmax {mx:F2} lakes {surf.LakeCacheCount}"); } }
+    return 0;
+}
 if (mode == "det")
 {
     File.WriteAllText(Path.Combine(dir, $"det{args[2]}.sha"), string.Concat(SHA256.Create().ComputeHash(Encoding.ASCII.GetBytes(Checks.DetDigest())).Select(b => b.ToString("x2"))));
@@ -111,7 +119,7 @@ int Report()
             costRows.Add(Row.Report($"s7.sector.{set}.{seed}", $"median {m:F3} ms; P95 {Med(p95):F3} ms", $"median of {costs.Count} processes ({string.Join(" / ", med.Select(x => x.ToString("F3")))}); spread {spread * 100:F1} %"));
         }
     var all = new List<Row>(); all.AddRange(costRows);
-    all.Insert(0, Row.Proto("s7.sector_median", $"{worstMed:F3} ms", "<= 1.5 ms", worstMed <= 1.5, "SurfaceSector.Sample 65 x 65, single thread, worst median over land / coast / lake-shore sets and 3 seeds (median of the processes); 100 sectors per set, caches warm, JIT warm"));
+    all.Insert(0, Row.Proto("s7.sector_median", $"{worstMed:F3} ms", "<= 1.0 ms (RG-169; was 1.5)", worstMed <= 1.0, "SurfaceSector.Sample 65 x 65, single thread, worst median over land / coast / lake-shore sets and 3 seeds (median of the processes); 100 sectors per set, caches warm, JIT warm"));
     var hn = costs.Select(c => double.Parse(c.First(x => x[1] == "height_ns_per_call")[2])).ToList();
     all.Add(Row.Report("s7.height_ns", $"{Med(hn):F0} ns/call", "Height(dir) on directions inside 100 land sectors (cache-friendly walk order is NOT used: random vertices), median of all seed x process runs"));
     var mem = costs.SelectMany(c => c.Where(x => x[1] == "memory_mib_after_1000_sectors")).Select(x => double.Parse(x[2])).ToList();

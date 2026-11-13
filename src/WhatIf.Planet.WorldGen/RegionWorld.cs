@@ -1,6 +1,7 @@
 using System;
 using System.Diagnostics;
 using WhatIf.Planet;
+using WhatIf.Planet.Surface;
 using GenResult = NightRacer.WorldGen.GenResult;
 using Generator = NightRacer.WorldGen.Generator;
 using TerrainModel = NightRacer.WorldGen.TerrainModel;
@@ -33,13 +34,20 @@ namespace WhatIf.Planet.WorldGen
         readonly double[] nx = new double[4], nz = new double[4], nc = new double[4];  // the four sides: unit normal (inward) and offset
         public readonly WorldSpec Spec;
         public GenResult Gen { get; private set; }
-        public TerrainModel Model => Gen.Terrain;
+        public TerrainModel Model => Gen == null ? null : Gen.Terrain;
         public double GenerateSeconds { get; private set; }
         readonly PlanetNoise.HeightSampler baseSampler;
+        readonly PlanetSurface surface;                    // RG-169: the surface base (null = the synthetic PlanetNoise base of RG-167)
         double memoX = double.NaN, memoZ = double.NaN, memoB;
 
-        RegionWorld(RegionId id, ulong worldSeed)
+        /// <summary>RG-169: true when the base is the planet surface (RegionWorld.BuildSurface), false for the synthetic PlanetNoise base.</summary>
+        public bool SurfaceBase => surface != null;
+        /// <summary>RG-169: true when every sample of a coarse 17 x 17 lattice probe is Ocean/Sea: no WorldGen world was generated (Gen and Model are null); sectors are the surface heights only.</summary>
+        public bool IsOcean { get; private set; }
+
+        RegionWorld(RegionId id, ulong worldSeed, PlanetSurface surf = null)
         {
+            surface = surf;
             if (id.Level != SectorId.RegionLevel) throw new ArgumentException("region level must be " + SectorId.RegionLevel);
             Id = id; WorldSeed = worldSeed; RegionSeed = SectorPlanetInput.RegionSeedOf(id, worldSeed);
             var plane = new RegionPlane(id); C = plane.C; E = plane.E; N = plane.N;
@@ -76,6 +84,87 @@ namespace WhatIf.Planet.WorldGen
             return w;
         }
 
+        /// <summary>
+        /// RG-169 v3: the world of a region on the planet surface (RG-168): base = PlanetSurface.Height at the chart point's direction, water mask = surface kind Ocean/Sea/Lake
+        /// (Beach is land), no WorldGen world for a region whose 17 x 17 probe is all Ocean/Sea (IsOcean). surf = this thread's PlanetSurface of worldSeed (null: a new one).
+        /// </summary>
+        public static RegionWorld BuildSurface(RegionId id, ulong worldSeed, PlanetSurface surf = null)
+        {
+            var w = new RegionWorld(id, worldSeed, surf ?? new PlanetSurface(worldSeed));
+            var sw = Stopwatch.StartNew();
+            w.IsOcean = w.ProbeOcean();
+            if (!w.IsOcean)
+            {
+                // the generator may find no motorway alignment around a moved city: try the next dry site (up to 4), then the region has no world
+                for (int attempt = 0; attempt < 4 && w.Gen == null; attempt++)
+                {
+                    if (!w.PickCity(attempt)) break;
+                    try { w.Gen = Generator.Run(w.Spec, WorldRules.Synthetic(), w.Base, w.IsWater); } catch (InvalidOperationException) { w.Gen = null; }
+                }
+                if (w.Gen == null) w.NoSite = true;
+            }
+            w.GenerateSeconds = sw.Elapsed.TotalSeconds;
+            return w;
+        }
+
+        /// <summary>True when the region has land but no site for the city that gives a world (9 dry points around it, 200 m clear of the region border, WorldGen finds a motorway): no WorldGen world, the sector is the surface heights only.</summary>
+        public bool NoSite { get; private set; }
+
+        /// <summary>Moves Spec.City to the nearest dry site on a spiral around the region centre (400 m rings); false when there is none.</summary>
+        bool PickCity(int skip)
+        {
+            double rc = Spec.CityRadiusM;
+            bool Ok(double x, double z)
+            {
+                if (BorderDist(x, z) < rc + 200 || IsWater(x, z)) return false;
+                for (int k = 0; k < 8; k++) { double a = k * Math.PI / 4; if (IsWater(x + 0.55 * rc * Math.Cos(a), z + 0.55 * rc * Math.Sin(a))) return false; }
+                return true;
+            }
+            if (skip == 0 && Ok(0, 0)) return true;
+            int seen = skip == 0 ? 0 : 1;
+            for (double rho = 400; rho <= 0.7 * Spec.Half; rho += 400)
+            {
+                int n = Math.Max(8, (int)(2 * Math.PI * rho / 400));
+                for (int k = 0; k < n; k++)
+                {
+                    double a = 2 * Math.PI * k / n, x = rho * Math.Cos(a), z = rho * Math.Sin(a);
+                    if (Ok(x, z)) { if (seen++ < skip) continue; Spec.City = new V2(x, z); return true; }
+                }
+            }
+            return false;
+        }
+
+        bool ProbeOcean()
+        {
+            const int n = 16; int step = Span / n;
+            for (int b = 0; b <= n; b++)
+                for (int a = 0; a <= n; a++)
+                {
+                    var k = surface.Kind(Lattice.Direction(Id.Face, I0 + a * step, J0 + b * step));
+                    if (k != SurfaceKind.Ocean && k != SurfaceKind.Sea) return false;
+                }
+            return true;
+        }
+
+        /// <summary>Surface water at the chart point: Ocean, Sea or Lake (Beach counts as land). Only for a surface-base world.</summary>
+        public bool IsWater(double x, double z)
+        {
+            var k = surface.Kind(ToDir(x, z));
+            return k == SurfaceKind.Ocean || k == SurfaceKind.Sea || k == SurfaceKind.Lake;
+        }
+
+        /// <summary>Surface sample (kind, forest, ...) at the chart point of a surface-base world.</summary>
+        public SurfaceSample SurfaceAt(double x, double z) => surface.Sample(ToDir(x, z));
+
+        [ThreadStatic] static PlanetSurface tsSurface;
+        /// <summary>This thread's PlanetSurface of the seed (constructor 10-40 ms once per thread and seed; the surface keeps caches and is not thread safe).</summary>
+        public static PlanetSurface ThreadSurface(ulong seed)
+        {
+            var s = tsSurface;
+            if (s == null || s.Seed != seed) tsSurface = s = new PlanetSurface(seed);
+            return s;
+        }
+
         /// <summary>Chart, polygon and spec of a region without generating its world (Gen and Model stay null): for geometry-only checks.</summary>
         public static RegionWorld Chart(RegionId id) => new RegionWorld(id, 0);
 
@@ -105,7 +194,7 @@ namespace WhatIf.Planet.WorldGen
         public double Base(double x, double z)
         {
             if (x.Equals(memoX) && z.Equals(memoZ)) return memoB;
-            memoX = x; memoZ = z; memoB = baseSampler.Sample(ToDir(x, z) * CubeSphere.Radius);
+            memoX = x; memoZ = z; memoB = surface != null ? surface.Height(ToDir(x, z)) : baseSampler.Sample(ToDir(x, z) * CubeSphere.Radius);
             return memoB;
         }
 
@@ -162,11 +251,13 @@ namespace WhatIf.Planet.WorldGen
             const int V = AdaptedSector.Verts;
             var u = new double[V]; var v = new double[V];
             for (int k = 0; k < V; k++) { u[k] = Lattice.Coord(i0 + k); v[k] = Lattice.Coord(j0 + k); }
-            var model = w.Model;
-            var sampler = new PlanetNoise.HeightSampler(w.WorldSeed);
-            var sc = _scratch ?? (_scratch = new double[3][]);
-            for (int q = 0; q < 3; q++) if (sc[q] == null) sc[q] = new double[V * V];
-            double[] hx = sc[0], hz = sc[1], hh = sc[2];
+            var model = w.Model;   // null in an ocean region (RG-169): the sector is the surface heights only
+            bool sb = w.SurfaceBase;
+            var sampler = sb ? null : new PlanetNoise.HeightSampler(w.WorldSeed);
+            var surf = sb ? RegionWorld.ThreadSurface(w.WorldSeed) : null;
+            var sc = _scratch ?? (_scratch = new double[4][]);
+            for (int q = 0; q < 4; q++) if (sc[q] == null) sc[q] = new double[V * V];
+            double[] hx = sc[0], hz = sc[1], hh = sc[2], bh = sc[3];
             int m = 0;
             // pass 1: lattice direction, planet base, chart point, taper; the points that carry a contribution go to one batch Height query (RG-170: bit-identical to Height per point)
             for (int j = 0, n = 0; j < V; j++)
@@ -174,20 +265,25 @@ namespace WhatIf.Planet.WorldGen
                 {
                     int I = i0 + i, J = j0 + j;
                     Vec3 d = Lattice.OnEdge(I, J) ? Lattice.Direction(face, I, J) : Lattice.Compose(face, u[i], v[j]);   // exactly as QuadSector.Build
-                    double pb = sampler.Sample(d * r);
+                    double pb = sb ? surf.Height(d) : sampler.Sample(d * r);
                     double x, z; w.ToChart(d, out x, out z);
                     bool rim = w.OnBorder(I, J);
                     double dist = rim ? 0 : w.BorderDist(x, z), t = rim ? 0 : RegionWorld.Taper(dist);
                     o.X[n] = x; o.Z[n] = z; o.PlanetBase[n] = pb; o.Taper[n] = t; o.EdgeDistM[n] = dist; o.World[n] = d;   // World[n] = d until pass 2
-                    if (t != 0) { o.Contribution[n] = -w.Base(x, z); hx[m] = x; hz[m] = z; m++; }   // Base first: TerrainModel's own base call hits the memo
+                    if (t != 0 && model != null)
+                    {
+                        // v3 (RG-169, RG-170 decision B): the base of the carve IS the base evaluated here (pb, once per point), passed to the batch query; v2.1 keeps the hook (Base first: the memo)
+                        if (sb) { o.Contribution[n] = -pb; bh[m] = pb; } else o.Contribution[n] = -w.Base(x, z);
+                        hx[m] = x; hz[m] = z; m++;
+                    }
                     else o.Contribution[n] = 0;
                 }
-            model.HeightBatch(hx, hz, m, hh);
+            if (model != null) model.HeightBatch(hx, hz, m, hh, sb ? bh : null);
             m = 0;
             for (int n = 0; n < V * V; n++)
             {
                 double t = o.Taper[n], pb = o.PlanetBase[n], c = o.Contribution[n];
-                if (t != 0) { c = c + hh[m++]; o.Contribution[n] = c; }
+                if (t != 0 && model != null) { c = c + hh[m++]; o.Contribution[n] = c; }
                 double h = t == 0 ? pb : pb + t * c;                           // taper 0 -> the pure planet base, bit for bit
                 Vec3 p = o.World[n] * (r + h), rel = p - sec.Centre;
                 o.World[n] = p;

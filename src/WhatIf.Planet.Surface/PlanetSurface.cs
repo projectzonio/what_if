@@ -30,6 +30,8 @@ namespace WhatIf.Planet.Surface
         public const double LandShareTarget = 0.32;        // sea level = this quantile of the continent field over 16384 fixed Fibonacci directions (per seed, deterministic)
         public const int CalibrationDirs = 16384;
         public const double CoastRoughness = 0.0008;       // field units; ~ +-0.5 km coast wobble at cells 16..4 km
+        public const double CoastDetail = 0.004;          // RG-169: field units of the 4..1 km coast octaves, strong only within CoastBand of the sea threshold
+        public const double CoastBandInner = 0.004, CoastBandOuter = 0.010;   // |x| below the inner value: full detail; above the outer one: none
         public const double ShelfDepthM = 200, AbyssDepthM = 4000, ShelfWidth = 0.04, SlopeWidth = 0.12;
         public const double LowlandM = 420, LowlandScale = 0.12;
         public const double MountainM = 2300, MountainStart = 0.22, MountainFull = 0.7;
@@ -58,6 +60,12 @@ namespace WhatIf.Planet.Surface
             Seed = seed; double thr = Calibrate(seed); core = new Terrain(seed, thr); lakes = new LakeField(seed, new Terrain(seed, thr));
             SeaThreshold = thr;
         }
+
+        /// <summary>Surface kind at dir (no forest / biome): the cheap query for water masks. Exactly the kind of Sample(dir).</summary>
+        public SurfaceKind Kind(Vec3 dir) { SurfaceSample s; Eval(dir, false, out s); return s.Kind; }
+
+        /// <summary>Height and kind in one evaluation (no forest / biome).</summary>
+        public double HeightKind(Vec3 dir, out SurfaceKind kind) { SurfaceSample s; Eval(dir, false, out s); kind = s.Kind; return s.HeightM; }
 
         /// <summary>Height above the sphere (m). Exactly the bits of Sample(dir).HeightM.</summary>
         public double Height(Vec3 dir) { SurfaceSample s; Eval(dir, false, out s); return s.HeightM; }
@@ -132,7 +140,8 @@ namespace WhatIf.Planet.Surface
         internal sealed class Terrain
         {
             const ulong SaltA = 0xA1B2C3D4E5F60718UL;
-            readonly FbmLayer w1, w2, w3, cont, coast, ridge, moist, patch;
+            readonly FbmLayer3 warp;
+            readonly FbmLayer cont, coast, coast2, ridge, moist, patch;
             readonly PlanetNoise.HeightSampler detail;
             readonly double thr;
 
@@ -141,18 +150,21 @@ namespace WhatIf.Planet.Surface
             public Terrain(ulong seed, double seaThreshold)
             {
                 thr = seaThreshold;
-                w1 = new FbmLayer(Salt(seed, 1), 20, 2); w2 = new FbmLayer(Salt(seed, 2), 20, 2); w3 = new FbmLayer(Salt(seed, 3), 20, 2);
-                cont = new FbmLayer(Salt(seed, 4), 21, 5);
+                warp = new FbmLayer3(Salt(seed, 1), Salt(seed, 2), Salt(seed, 3), 20, 1);
+                cont = new FbmLayer(Salt(seed, 4), 21, 4);
                 coast = new FbmLayer(Salt(seed, 5), 14, 3);
-                ridge = new FbmLayer(Salt(seed, 6), 17, 4);
-                moist = new FbmLayer(Salt(seed, 7), 17, 3);
-                patch = new FbmLayer(Salt(seed, 8), 14, 3);
+                coast2 = new FbmLayer(Salt(seed, 9), 12, 3);
+                ridge = new FbmLayer(Salt(seed, 6), 17, 3);
+                moist = new FbmLayer(Salt(seed, 7), 17, 2);
+                patch = new FbmLayer(Salt(seed, 8), 14, 2);
                 detail = new PlanetNoise.HeightSampler(seed);
             }
 
+            /// <summary>Continent field before the sea threshold and without the RG-169 coast detail (the sea level is calibrated on this).</summary>
             public double RawX(Vec3 p)
             {
-                double qx = p.X + SurfaceParams.WarpM * w1.Sample(p.X, p.Y, p.Z), qy = p.Y + SurfaceParams.WarpM * w2.Sample(p.X, p.Y, p.Z), qz = p.Z + SurfaceParams.WarpM * w3.Sample(p.X, p.Y, p.Z);
+                double a, b, c; warp.Sample(p.X, p.Y, p.Z, out a, out b, out c);
+                double qx = p.X + SurfaceParams.WarpM * a, qy = p.Y + SurfaceParams.WarpM * b, qz = p.Z + SurfaceParams.WarpM * c;
                 return cont.Sample(qx, qy, qz) + SurfaceParams.CoastRoughness * coast.Sample(p.X, p.Y, p.Z);
             }
 
@@ -160,6 +172,9 @@ namespace WhatIf.Planet.Surface
             public double Height0(Vec3 p, out double x)
             {
                 x = RawX(p) - thr;
+                double ax = x < 0 ? -x : x;
+                if (ax < SurfaceParams.CoastBandOuter)   // RG-169 coast structure: 4..1 km wobble, only near the sea threshold (the window is 1 inside the inner band, 0 outside the outer one)
+                    x += SurfaceParams.CoastDetail * coast2.Sample(p.X, p.Y, p.Z) * (1.0 - Sm(SurfaceParams.CoastBandInner, SurfaceParams.CoastBandOuter, ax));
                 if (x <= 0)
                 {
                     double u = -x;

@@ -52,6 +52,10 @@ namespace NightRacer.WorldGen
 
         public double MaskOffset;                               // added to the mask before the threshold (first tuning knob, design section 9)
         public int TreeCap = 1500, BuildingCap = 150;
+        /// <summary>RG-169: optional tree density multiplier (x, z) -> [0, 1] (the planet forest); multiplies the mask probability, never replaces it. null = bit-identical to before.</summary>
+        public Func<double, double, double> DensityFactor;
+        /// <summary>RG-169: optional water mask (x, z) -> true on water: no tree, bush, house or street tree there. null = none.</summary>
+        public Func<double, double, bool> IsWater;
 
         readonly long _seed;
         readonly ulong _maskSeed;
@@ -274,6 +278,7 @@ namespace NightRacer.WorldGen
                         if (JunctionDist(c) < JunctionM) continue;
                         if (SlopeDeg(c.X, c.Z) >= HouseMaxSlopeDeg) continue;
                         if (InHole(c.X, c.Z)) continue;
+                        if (IsWater != null && IsWater(c.X, c.Z)) continue;
                         if (FootprintMargin(c, t, nrm, 1.05) < 0) continue;
                         bool overlap = false;
                         foreach (var o in lots) if (Math.Abs(o.X - c.X) < 12 && Math.Abs(o.Z - c.Z) < 12 && V2.Dist(new V2(o.X, o.Z), c) < 12) { overlap = true; break; }
@@ -342,8 +347,10 @@ namespace NightRacer.WorldGen
                     double x = ox + (i + jx) * cell, z = oz + (j + jz) * cell;
                     double m = Mask(x, z) + MaskOffset;
                     double p = Smooth((m - MaskThreshold) / 0.10);
+                    if (DensityFactor != null && p > 0) p *= DensityFactor(x, z);
                     if (p <= 0 || u >= p * SettlementFactor(x, z)) continue;
                     if (Margin(ScatterKind.Tree, x, z) < 0) continue;
+                    if (IsWater != null && IsWater(x, z)) continue;
                     if (NearLot(x, z, ForestFromLotM)) continue;
                     double y = _t.Height(x, z);
                     if (y > TreeLineM || y < WaterLineM || InHole(x, z) || SlopeDeg(x, z) > TreeMaxSlopeDeg) continue;
@@ -363,6 +370,7 @@ namespace NightRacer.WorldGen
                     if (f <= 0) continue;
                     double mg = Margin(ScatterKind.Bush, x, z);
                     if (mg < 0) continue;
+                    if (IsWater != null && IsWater(x, z)) continue;
                     bool boundary = m < 0.04;
                     bool roadBand = m >= 0 && mg < BushBandM;
                     if (!boundary && !roadBand) continue;
@@ -417,6 +425,7 @@ namespace NightRacer.WorldGen
                     V2 q = p + t.Left * (side * (e.WidthM * 0.5 + StreetTreeOffsetM));
                     if (Math.Floor(q.X / SectorM) != sx || Math.Floor(q.Z / SectorM) != sz) continue;
                     if (keep >= 0.5) continue;
+                    if (IsWater != null && IsWater(q.X, q.Z)) continue;
                     if (Margin(ScatterKind.StreetTree, q.X, q.Z) < 0) continue;
                     bool onLot = false;
                     foreach (var l in lots)

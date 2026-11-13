@@ -32,8 +32,12 @@ namespace WhatIf.Planet.Experiment
         static readonly Dictionary<(RegionId, ulong), (double Seconds, double Mb)> buildCost = new Dictionary<(RegionId, ulong), (double, double)>();
 
         /// <summary>The region world of (region, seed), built once per process. The first build of each also records its time and managed memory.</summary>
+        /// <summary>RG-169: when set (the block checks), World / Sector take the region worlds from here (surface base) instead of the synthetic-base cache.</summary>
+        public static Func<RegionId, ulong, RegionWorld> WorldOverride;
+
         public static RegionWorld World(RegionId id, ulong seed)
         {
+            if (WorldOverride != null) return WorldOverride(id, seed);
             if (cache.TryGetValue((id, seed), out var w)) return w;
             long m0 = GC.GetTotalMemory(true);
             w = RegionWorld.Build(id, seed);
@@ -78,6 +82,7 @@ namespace WhatIf.Planet.Experiment
         public static List<(SectorId A, SectorId B, string Class)> RoadPairs(RegionWorld w)
         {
             var l = new List<(SectorId, SectorId, string)>();
+            if (w.Gen == null) return l;
             foreach (var pass in new[] { true, false })
                 foreach (var e in w.Gen.Graph.Edges)
                 {
@@ -98,6 +103,7 @@ namespace WhatIf.Planet.Experiment
         static double RoadClear(RegionWorld w, double x, double z)
         {
             double best = double.MaxValue;
+            if (w.Gen == null) return best;
             foreach (var e in w.Gen.Graph.Edges)
             {
                 if (e.Span != "ground") continue;
@@ -156,7 +162,7 @@ namespace WhatIf.Planet.Experiment
         }
 
         // ------------------------------------------------------------------ e1: shared vertices inside one region
-        static List<Row> E1(string name, string s, RegionWorld w, ulong seed, out (SectorId A, SectorId B) first)
+        internal static List<Row> E1(string name, string s, RegionWorld w, ulong seed, out (SectorId A, SectorId B) first)
         {
             var pairs = RoadPairs(w).Select(p => (p.A, p.B, "road " + p.Class)).ToList();
             var mid = new SectorId(w.Id.Face, w.Id.Row * P + P / 2, w.Id.Col * P + P / 2);
@@ -179,7 +185,7 @@ namespace WhatIf.Planet.Experiment
             string pp = $"{pairs.Count} pairs ({roadPairs} crossed by a ground road: {string.Join(" / ", pairs.Where(p => p.Item3.StartsWith("road")).Select(p => p.Item3.Substring(5)))}) / {shared} shared vertices";
             return new List<Row>
             {
-                Mk("e1", name, s, $"shared vertices inside one region: differing height / position / chart bits ({pp}; min taper {maxT:F3})", diff.ToString(), "= 0", diff == 0 && roadPairs >= 1),
+                Mk("e1", name, s, $"shared vertices inside one region: differing height / position / chart bits ({pp}; min taper {maxT:F3})", diff.ToString(), "= 0", diff == 0 && (roadPairs >= 1 || w.Gen == null || !w.Gen.Graph.Edges.Any(e => e.Span == "ground"))),
                 Mk("e1", name, s, "shared vertices on a road surface (within half width of a ground centreline)", onRoad.ToString(), "report", true, true),
             };
         }
@@ -223,7 +229,7 @@ namespace WhatIf.Planet.Experiment
         }
 
         // ------------------------------------------------------------------ e3: chart metric
-        static List<Row> E3(string name, RegionId r)
+        internal static List<Row> E3(string name, RegionId r)
         {
             var w = RegionWorld.Chart(r);
             ulong st = SplitMix64.Mix(0xE3UL ^ (ulong)(r.Row * 4096 + r.Col)); double maxRel = 0, maxAng = 0, far = 0;
@@ -252,7 +258,7 @@ namespace WhatIf.Planet.Experiment
         }
 
         // ------------------------------------------------------------------ e4: road rules after mapping to the sphere
-        static List<Row> E4(string name, string s, RegionWorld w)
+        internal static List<Row> E4(string name, string s, RegionWorld w)
         {
             var cls = new SortedDictionary<string, double[]>();   // per class: planar min radius, sphere min radius, planar max grade, sphere max grade, max width rel dev, edges
             foreach (var e in w.Gen.Graph.Edges)

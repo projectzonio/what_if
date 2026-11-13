@@ -74,5 +74,29 @@ Check("ocean and land both occur", kinds[0] > 0 && kinds[3] > 0, string.Join("/"
     for (int i = 0; i < 20000; i++) { var o = a.Sample(Rand(ref s2)); if (o.Forest > 0 && (o.Kind != SurfaceKind.Land || o.HeightM > SurfaceParams.TreeLineM)) badF++; if (o.Forest < 0 || o.Forest > 1) badF++; }
     Check("forest only on land below the tree line, in [0,1]", badF == 0, badF + " samples");
 }
+// RG-169: FbmLayer3 = three FbmLayers bit for bit; Kind(dir) = Sample(dir).Kind
+{
+    ulong sa = 11, sb = 22, sc = 33; var l1 = new FbmLayer(sa, 20, 2); var l2 = new FbmLayer(sb, 20, 2); var l3 = new FbmLayer(sc, 20, 2); var l3x = new FbmLayer3(sa, sb, sc, 20, 2);
+    ulong s3 = 5; int badW = 0;
+    for (int i = 0; i < 20000; i++)
+    {
+        Vec3 d = Rand(ref s3) * CubeSphere.Radius; if (i % 3 == 0) d = new Vec3(d.X * 1e-3 + 4.1e6, d.Y * 1e-3 - 2.2e6, d.Z * 1e-3 + 1.3e6);   // clusters: the corner cache hits
+        l3x.Sample(d.X, d.Y, d.Z, out double x, out double y, out double z);
+        if (Bits(x) != Bits(l1.Sample(d.X, d.Y, d.Z)) || Bits(y) != Bits(l2.Sample(d.X, d.Y, d.Z)) || Bits(z) != Bits(l3.Sample(d.X, d.Y, d.Z))) badW++;
+    }
+    Check("FbmLayer3 gives the same bits as three FbmLayers of the same seeds", badW == 0, badW + " differ");
+    ulong s4 = 77; int badK = 0;
+    for (int i = 0; i < 5000; i++) { Vec3 d = Rand(ref s4); if (a.Kind(d) != a.Sample(d).Kind) badK++; }
+    Check("Kind(dir) == Sample(dir).Kind", badK == 0, badK + " differ");
+    // coast detail is continuous: sampled along 4 m steps across the coast the height never jumps more than the 4 m slope allows
+    ulong s5 = 3; double worst = 0; int crossings = 0;
+    for (int tries = 0; tries < 4000 && crossings < 30; tries++)
+    {
+        Vec3 d0 = Rand(ref s5); double x0 = a.ContinentX(d0); if (Math.Abs(x0) > 0.01) continue;
+        crossings++; Vec3 e = Vec3.Cross(d0, new Vec3(0, 1, 0)).Normalized(); double prev = a.Height(d0);
+        for (int k = 1; k <= 400; k++) { Vec3 d = (d0 * CubeSphere.Radius + e * (4.0 * k)).Normalized(); double h = a.Height(d); worst = Math.Max(worst, Math.Abs(h - prev)); prev = h; }
+    }
+    Check("coast detail: heights along 1.6 km walks across the coast are continuous (max step per 4 m < 40 m)", crossings >= 10 && worst < 40, crossings + " walks, max step " + worst.ToString("F2"));
+}
 Console.WriteLine(failures == 0 ? "ALL PASSED" : failures + " FAILED");
 return failures == 0 ? 0 : 1;
