@@ -44,6 +44,7 @@ namespace WhatIf.Planet.Anchors.Experiment
                 for (int i = 1; i + 1 < sg.Y.Length; i++) { double aa = c.S[c.Joints[k] + i] - c.S[c.Joints[k] + i - 1], bb = c.S[c.Joints[k] + i + 1] - c.S[c.Joints[k] + i], kk = ((sg.Y[i + 1] - sg.Y[i]) / bb - (sg.Y[i] - sg.Y[i - 1]) / aa) / ((aa + bb) / 2); if (kk < -1.0 / 6000 * 1.02 || kk > 1.0 / 3000 * 1.02) Console.WriteLine($"viol i {i} s {c.S[c.Joints[k] + i] - c.S[c.Joints[k]]:F0} k {kk:G3} Nat {c.Nat[c.Joints[k] + i]:F1} y {sg.Y[i]:F1}"); }
                 return 0;
             }
+            if (args[0] == "settlements") return SettlementRows.Run(dir, areas, Opt("--md", null), Opt("--csv", null), Opt("--sha", ""), Opt("--hw", ""), Opt("--unity", ""));
             if (args[0] == "sectors") return Sectors.Run(dir, areas, Opt("--md", null), Opt("--csv", null), Opt("--sha", ""), Opt("--hw", ""));
             if (args[0] == "smoke")
             {

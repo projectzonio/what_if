@@ -216,6 +216,13 @@ namespace NightRacer.WorldGen
         }
     }
 
+    /// <summary>RG-182: a road that enters the settlement from outside. Point = where it crosses the settlement edge, Dir = unit direction pointing into the settlement,
+    /// Y = pinned height of the first station. The generator runs a straight road from Point along Dir until it joins the street graph.</summary>
+    public sealed class Entrance
+    {
+        public V2 Point, Dir; public double Y; public string Class = RoadClass.Secondary;
+    }
+
     public sealed class WorldSpec
     {
         public long Seed = 1;
@@ -230,6 +237,8 @@ namespace NightRacer.WorldGen
         public double VCurveScale = 1.0;   // spec terrain.vcurve_scale (RG-123)
         public bool Motorway = true;       // RG-176: false = village-only world (no motorway, no interchange; _set[0] is a village of radius CityRadiusM at City); true = NightRacer behaviour
         public int VcStallOuter = 0;       // RG-175: vertical-curve stall exit, outer rounds without improvement of the infeasible count (0 = off = NightRacer behaviour; set by the planet SectorAdapter)
+        public bool? CentreIsCity = null;  // RG-182: class of _set[0] decoupled from Motorway (null = IsCity follows Motorway = NightRacer behaviour); true = city street budget and arterial seeds
+        public List<Entrance> Entrances = new List<Entrance>();   // RG-182: pinned corridor entrances of _set[0] (empty = NightRacer behaviour)
         public string Raw = "";
 
         public double Half { get { return SizeKm * 500.0; } }

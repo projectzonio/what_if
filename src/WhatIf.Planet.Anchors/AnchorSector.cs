@@ -96,7 +96,9 @@ namespace WhatIf.Planet.Anchors
                         for (int k = cd.I0; k < cd.I1; k++)
                         {
                             double ax = cor.X[k], az = cor.Z[k], ex = cor.X[k + 1] - ax, ez = cor.Z[k + 1] - az, l2 = ex * ex + ez * ez;
-                            double t = l2 > 0 ? ((x - ax) * ex + (z - az) * ez) / l2 : 0; t = t < 0 ? 0 : (t > 1 ? 1 : t);
+                            double t = l2 > 0 ? ((x - ax) * ex + (z - az) * ez) / l2 : 0;
+                            if ((t < 0 && k == 0) || (t > 1 && k == cor.X.Length - 2)) continue;   // RG-182: no end cap: inside the settlement radius the entrance road of the settlement world takes over
+                            t = t < 0 ? 0 : (t > 1 ? 1 : t);
                             double qx = ax + ex * t - x, qz = az + ez * t - z, d2 = qx * qx + qz * qz;
                             if (d2 >= bd) continue;
                             if (d2 > (cd.L.HalfWidthM + Reach) * (cd.L.HalfWidthM + Reach)) continue;

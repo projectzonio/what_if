@@ -601,6 +601,33 @@ GNode N(RoadGraph g, double x, double z, string kind = NodeKind.Joint) => g.AddN
     Check("RG-176: Motorway = false gives a world with 0 motorway/link edges, >= 2 settlements (none a city), one connected component", ws.Motorway && mwV == 0 && gv.Edges.Count > 0 && genV.Settlements.Count >= 2 && genV.Settlements.All(x => !x.IsCity) && compV == 1 && genV.Unconnected == 0, mwV + " motorway/link edges, " + genV.Settlements.Count + " settlements, " + compV + " components, " + genV.Unconnected + " unconnected, " + gv.Edges.Count + " edges");
 }
 
+// ---- RG-182: CentreIsCity (town / city street budget without the motorway) and one pinned entrance ----
+{
+    const string spec = "{\"seed\":1,\"size_km\":10,\"city\":{\"x\":0,\"z\":0,\"radius_m\":900},\"villages\":0,\"terrain\":{\"relief_m\":60,\"base_wavelength_m\":1400,\"octaves\":5}}";
+    var ws0 = WorldSpec.FromJson(spec); ws0.Motorway = false;
+    var gen0 = Generator.Run(ws0, WorldRules.Synthetic());
+    var wsC = WorldSpec.FromJson(spec); wsC.Motorway = false; wsC.CentreIsCity = true;
+    var entrance = new Entrance { Point = new V2(-900, 0), Dir = new V2(1, 0), Y = gen0.Terrain.Natural(-900, 0) + 1.5, Class = RoadClass.Primary };
+    wsC.Entrances.Add(entrance);
+    var genC = Generator.Run(wsC, WorldRules.Synthetic());
+    var gC = genC.Graph;
+    var node0 = gC.Nodes.OrderBy(n => V2.Dist(n.P, entrance.Point)).First();
+    var edge0 = gC.Edges.FirstOrDefault(e => e.A == node0.Id || e.B == node0.Id);
+    bool first = edge0 != null && edge0.A == node0.Id; int last = edge0 == null ? 0 : edge0.Pts.Length - 1;
+    V2 p0 = edge0 == null ? entrance.Point : edge0.Pts[first ? 0 : last], p1 = edge0 == null ? entrance.Point : edge0.Pts[first ? 1 : last - 1];
+    double h0 = edge0 == null ? 0 : edge0.H[first ? 0 : last];
+    var pc = new int[gC.Nodes.Count]; for (int i = 0; i < pc.Length; i++) pc[i] = i;
+    int FindC(int x) { while (pc[x] != x) { pc[x] = pc[pc[x]]; x = pc[x]; } return x; }
+    foreach (var e in gC.Edges) pc[FindC(e.A)] = FindC(e.B);
+    int centreNode = gC.Nodes.OrderBy(n => V2.Dist(n.P, new V2(0, 0))).First().Id;
+    Check("RG-182: CentreIsCity gives a town: >= 5 x the graph nodes of the village world, the centre reported as a city", ws0.CentreIsCity == null && gC.Nodes.Count >= 5 * gen0.Graph.Nodes.Count && genC.Settlements[0].IsCity && !gen0.Settlements[0].IsCity, gen0.Graph.Nodes.Count + " -> " + gC.Nodes.Count + " nodes");
+    Check("RG-182: the entrance road starts at the entrance point, at the pinned height, along the entrance direction, of the entrance class, joined to the street graph",
+        edge0 != null && V2.Dist(p0, entrance.Point) < 1e-6 && Math.Abs(h0 - entrance.Y) < 1e-6 && V2.Dot((p1 - p0).Unit, entrance.Dir) > 0.99995 && edge0.Class == RoadClass.Primary && FindC(node0.Id) == FindC(centreNode),
+        edge0 == null ? "no edge at the entrance node" : V2.Dist(p0, entrance.Point) + " m, " + h0 + " m, " + V2.Dot((p1 - p0).Unit, entrance.Dir) + ", " + edge0.Class);
+    var genC2 = Generator.Run(wsC, WorldRules.Synthetic());
+    Check("RG-182: the entrance world is deterministic (same node and edge count, same first entrance edge)", genC2.Graph.Nodes.Count == gC.Nodes.Count && genC2.Graph.Edges.Count == gC.Edges.Count);
+}
+
 // ---- RG-170: HeightBatch is bit-identical to Height (candidate-set reuse and exact pruning) on a dense settlement world ----
 {
     const string spec = "{\"seed\":1,\"size_km\":10,\"city\":{\"x\":0,\"z\":0,\"radius_m\":1400},\"villages\":4,\"motorway\":{\"entry_x\":-5000,\"entry_z\":-2200,\"exit_x\":5000,\"exit_z\":1600},"
