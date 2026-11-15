@@ -40,6 +40,8 @@ namespace WhatIf.Planet.Anchors
         public static readonly double[] LayerRadius = { 10000, 20000, 40000 };
         public static readonly string[] LayerClass = { NightRacer.WorldGen.RoadClass.Secondary, NightRacer.WorldGen.RoadClass.Primary, NightRacer.WorldGen.RoadClass.Motorway };
         public const int Attempts = 4;
+        /// <summary>RG-178: blend band of the settlement terrain outside the settlement radius (m) and the largest reach of a corridor carve around the edge of its footprint (shoulder + 20 m x 1.5, plus margin).</summary>
+        public const double BlendM = 200, ReachM = 1.5 + 30 + 11.5 + 20;
     }
 
     /// <summary>

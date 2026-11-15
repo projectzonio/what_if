@@ -37,6 +37,7 @@ switch (mode)
     case "flight": return Flight();
     case "report": return Report();
     case "profile": return Profile();
+    case "adrive": return AnchorDrive.Run(dir, Opt("--variant", "B"), double.Parse(Opt("--seconds", "300")), 120.0);
 }
 Console.Error.WriteLine("unknown mode " + mode); return 2;
 

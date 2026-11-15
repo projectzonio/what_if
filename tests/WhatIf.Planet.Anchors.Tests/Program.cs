@@ -90,5 +90,41 @@ Console.WriteLine($"info: {wet} routed stations on water in the sample (reported
     }
 }
 
+
+// 5. RG-178 sectors from anchors: shared border vertices, determinism, road footprint
+{
+    var w = new AnchorWorld(Seed); RoutedLink rl = null; Link lk = null;
+    var ctrRegion = CubeSphere.RegionOf(p, SectorId.RegionLevel);
+    foreach (var l in w.LinksNear(ctrRegion)) { var r = w.Route(l); if (r != null && r.C.LengthM > 3000) { rl = r; lk = l; break; } }
+    if (rl == null) Console.WriteLine("info: no routed corridor near the sample point, sector tests skipped");
+    else
+    {
+        int mid = rl.C.X.Length / 2; var dirMid = rl.C.Chart.ToDir(rl.C.X[mid], rl.C.Z[mid]); var id = SectorId.At(dirMid);
+        var o1 = new WhatIf.Planet.WorldGen.AdaptedSector(); var o2 = new WhatIf.Planet.WorldGen.AdaptedSector();
+        AnchorSector.Build(w, new QuadSector(id), o1);
+        var w2 = new AnchorWorld(Seed); AnchorSector.Build(w2, new QuadSector(id), o2);
+        bool same = true; for (int i = 0; i < o1.World.Length; i++) if (o1.World[i].X != o2.World[i].X || o1.World[i].Y != o2.World[i].Y || o1.World[i].Z != o2.World[i].Z) same = false;
+        Check("sector identical from a fresh anchor world (bits)", same);
+        // east neighbour: its column 0 = this column 64
+        var nb = new SectorId(id.Face, id.Row, id.Col + 1); var o3 = new WhatIf.Planet.WorldGen.AdaptedSector(); AnchorSector.Build(w, new QuadSector(nb), o3);
+        int bad = 0; for (int j = 0; j < 65; j++) { var a = o1.World[j * 65 + 64]; var b = o3.World[j * 65]; if (a.X != b.X || a.Y != b.Y || a.Z != b.Z) bad++; }
+        Check("east neighbour shares its border column (bits)", bad == 0, $"{bad} of 65 differ");
+        // footprint: every vertex within half width of the centreline of this corridor sits on the road height
+        double maxDev = 0; int foot = 0;
+        for (int k = 0; k < o1.World.Length; k++)
+        {
+            var d = o1.World[k].Normalized(); rl.C.Chart.ToLocal(d, out double x, out double z); double bd = double.MaxValue, by = 0;
+            for (int i = 0; i + 1 < rl.C.X.Length; i++)
+            {
+                double ax = rl.C.X[i], az = rl.C.Z[i], ex = rl.C.X[i + 1] - ax, ez = rl.C.Z[i + 1] - az, l2 = ex * ex + ez * ez, t = l2 > 0 ? ((x - ax) * ex + (z - az) * ez) / l2 : 0; t = Math.Max(0, Math.Min(1, t));
+                double qx = ax + ex * t - x, qz = az + ez * t - z, dist = Math.Sqrt(qx * qx + qz * qz);
+                if (dist < bd) { bd = dist; var sg = rl.Seg(rl.SegOf(i)); int a = i - sg.I0; by = sg.Y[a] + (sg.Y[a + 1] - sg.Y[a]) * t; }
+            }
+            if (bd <= rl.HalfWidthM * 0.9) { foot++; maxDev = Math.Max(maxDev, Math.Abs(o1.World[k].Length - CubeSphere.Radius - by)); }
+        }
+        Check("road footprint vertices lie on the road height (< 1 mm)", foot > 0 && maxDev < 1e-3, $"{foot} vertices, max deviation {maxDev}");
+    }
+}
+
 Console.WriteLine(failures == 0 ? "ALL PASSED" : $"{failures} FAILED");
 return failures == 0 ? 0 : 1;

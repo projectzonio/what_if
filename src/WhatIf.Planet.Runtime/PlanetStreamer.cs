@@ -8,10 +8,21 @@ using WhatIf.Planet.WorldGen;
 
 namespace WhatIf.Planet.Runtime
 {
+    /// <summary>RG-178: what a sector build needs from the unit the streamer prepares per level-10 region: today a RegionWorld (RegionContent), for variant B anchors. Build runs on the sector worker under the entry's SectorLock.</summary>
+    public interface ISectorContent { void Build(QuadSector sec, AdaptedSector o); }
+
+    /// <summary>The region pipeline as content: SectorBuild (or the injected build) on the region's WorldGen world; the path of RG-172..RG-176, unchanged.</summary>
+    public sealed class RegionContent : ISectorContent
+    {
+        public readonly RegionWorld World; readonly Action<RegionWorld, QuadSector, AdaptedSector> build;
+        public RegionContent(RegionWorld w, Action<RegionWorld, QuadSector, AdaptedSector> build) { World = w; this.build = build; }
+        public void Build(QuadSector sec, AdaptedSector o) => build(World, sec, o);
+    }
+
     public sealed class RegionEntry
     {
         public readonly RegionId Id;
-        public volatile RegionWorld World; public volatile bool Failed; public string Error;
+        public volatile RegionWorld World; public volatile ISectorContent Content; public volatile bool Failed; public string Error;
         public double Priority;                 // written by the main thread, read by the workers (a stale value only reorders)
         public int Claimed;                     // 0 = free, 1 = a worker builds it, 2 = cancelled
         public double RequestedAt, ReadyAt; public long LastWanted;
@@ -54,8 +65,7 @@ namespace WhatIf.Planet.Runtime
         public const double R = CubeSphere.Radius;
         public readonly StreamerParams P; public readonly FarLayer.FarLayer Far;
         public readonly NearSet Near = new NearSet(); public readonly FrameSelection Selection = new FrameSelection();
-        readonly Func<RegionId, RegionWorld> regionFactory; readonly Func<Vec3, double> height;
-        readonly Action<RegionWorld, QuadSector, AdaptedSector> sectorBuild;
+        readonly Func<RegionId, ISectorContent> regionFactory; readonly Func<Vec3, double> height;
         /// <summary>Called on the worker thread right after a sector was built (determinism sampling in the experiment).</summary>
         public Action<SectorId, AdaptedSector> OnSectorBuilt;
 
@@ -89,9 +99,14 @@ namespace WhatIf.Planet.Runtime
 
         public PlanetStreamer(Func<RegionId, RegionWorld> regionFactory, Func<Vec3, double> heightFunc, StreamerParams p = null, FarParams farParams = null,
             Action<RegionWorld, QuadSector, AdaptedSector> sectorBuild = null)
+            : this(WrapRegions(regionFactory, sectorBuild ?? SectorBuild.Build), heightFunc, p, farParams) { }
+
+        static Func<RegionId, ISectorContent> WrapRegions(Func<RegionId, RegionWorld> f, Action<RegionWorld, QuadSector, AdaptedSector> build) => id => new RegionContent(f(id), build);
+
+        /// <summary>RG-178: any content source (variant B: anchors). contentFactory(region) runs on a region worker and returns what the sector worker builds that region's sectors from.</summary>
+        public PlanetStreamer(Func<RegionId, ISectorContent> contentFactory, Func<Vec3, double> heightFunc, StreamerParams p = null, FarParams farParams = null)
         {
-            this.regionFactory = regionFactory; height = heightFunc; P = p ?? new StreamerParams();
-            this.sectorBuild = sectorBuild ?? SectorBuild.Build;
+            this.regionFactory = contentFactory; height = heightFunc; P = p ?? new StreamerParams();
             Far = new FarLayer.FarLayer(heightFunc, farParams);
             for (int i = 0; i < Math.Max(1, P.RegionWorkers); i++) { var t = new Thread(() => Worker(true, StatsA, 0)) { IsBackground = true, Priority = ThreadPriority.BelowNormal, Name = "planet-regions-" + i }; threads.Add(t); }
             threads.Add(new Thread(() => Worker(false, StatsB, 1)) { IsBackground = true, Name = "planet-sectors" });
@@ -128,7 +143,7 @@ namespace WhatIf.Planet.Runtime
                 {
                     RegionEntry re = regions.GetOrAdd(w.Id.Region, id => new RegionEntry(id) { RequestedAt = now });
                     re.LastWanted = frame;
-                    e = new SectorEntry { Id = w.Id, WantedAt = now, RegionWasMissing = re.World == null };
+                    e = new SectorEntry { Id = w.Id, WantedAt = now, RegionWasMissing = re.Content == null };
                     var job = new SectorJob(w.Id, re) { Priority = w.DistM }; e.Job = job; sectors[w.Id] = e; pending[w.Id] = job; newJobs++; SectorRequests++;
                     if (altitudeM > P.MaxClearanceM) SectorRequestsAboveCut++;
                 }
@@ -159,7 +174,7 @@ namespace WhatIf.Planet.Runtime
             {
                 WantedSector w = wanted[i]; SectorEntry e = sectors[w.Id];
                 if (w.DistM <= 300) { wanted300++; if (!e.Ready) notReady300++; }
-                if (w.DistM <= 600) { wanted600++; if (!e.Ready) { notReady600++; if (e.Job != null && e.Job.Region.World == null) waitingRegion++; } }
+                if (w.DistM <= 600) { wanted600++; if (!e.Ready) { notReady600++; if (e.Job != null && e.Job.Region.Content == null) waitingRegion++; } }
                 if (e.Ready) readyNear.Add(w.Id);
             }
             // hole only where a near sector is ready AND its level-13 far node is built (a forced node that is not built would leave a gap)
@@ -178,8 +193,8 @@ namespace WhatIf.Planet.Runtime
             int built = Far.BuildPending(Selection, P.FarBuildBudgetMs); FarBuiltTotal += built;
 
             TrimCaches();
-            int rReady = 0, rPending = 0; foreach (var kv in regions) { if (kv.Value.World != null) rReady++; else rPending++; }
-            RegionEntry cr; bool camReady = regions.TryGetValue(camRegion, out cr) && cr.World != null;
+            int rReady = 0, rPending = 0; foreach (var kv in regions) { if (kv.Value.Content != null) rReady++; else rPending++; }
+            RegionEntry cr; bool camReady = regions.TryGetValue(camRegion, out cr) && cr.Content != null;
             Info = new FrameInfo
             {
                 Wanted = wanted.Count,
@@ -241,7 +256,7 @@ namespace WhatIf.Planet.Runtime
             foreach (var kv in regions)
             {
                 RegionEntry e = kv.Value;
-                if (e.World != null || e.LastWanted == frame) continue;
+                if (e.Content != null || e.LastWanted == frame) continue;
                 if (Interlocked.CompareExchange(ref e.Claimed, 2, 0) == 0) { RegionEntry rm; regions.TryRemove(kv.Key, out rm); }
             }
         }
@@ -265,12 +280,12 @@ namespace WhatIf.Planet.Runtime
             get
             {
                 long b = 0; foreach (var e in sectors.Values) if (e.Ready) b += SectorBytes;
-                foreach (var kv in regions) if (kv.Value.World != null) b += P.RegionBytesEstimate;
+                foreach (var kv in regions) if (kv.Value.Content != null) b += P.RegionBytesEstimate;
                 return b + (long)Far.BuiltCount * (FarNode.Verts * FarNode.Verts * 8);
             }
         }
         public int ReadySectorCount { get { int n = 0; foreach (var e in sectors.Values) if (e.Ready) n++; return n; } }
-        public int ReadyRegionCount { get { int n = 0; foreach (var kv in regions) if (kv.Value.World != null) n++; return n; } }
+        public int ReadyRegionCount { get { int n = 0; foreach (var kv in regions) if (kv.Value.Content != null) n++; return n; } }
 
         readonly List<SectorEntry> evictScratch = new List<SectorEntry>();
         void TrimCaches()
@@ -288,11 +303,11 @@ namespace WhatIf.Planet.Runtime
                     SectorEntry e = evictScratch[i++]; sectors.Remove(e.Id); Recycle(e.Data); ready--; if (bytes >= 0) bytes -= SectorBytes;
                 }
             }
-            int rReady = 0; foreach (var kv in regions) if (kv.Value.World != null) rReady++;
+            int rReady = 0; foreach (var kv in regions) if (kv.Value.Content != null) rReady++;
             while (rReady > P.MaxRegions)
             {
                 RegionEntry oldest = null;
-                foreach (var kv in regions) { RegionEntry e = kv.Value; if (e.World != null && e.LastWanted < planFrame && (oldest == null || e.LastWanted < oldest.LastWanted)) oldest = e; }
+                foreach (var kv in regions) { RegionEntry e = kv.Value; if (e.Content != null && e.LastWanted < planFrame && (oldest == null || e.LastWanted < oldest.LastWanted)) oldest = e; }
                 if (oldest == null) break;
                 RegionEntry rm; regions.TryRemove(oldest.Id, out rm); rReady--;
             }
@@ -319,10 +334,10 @@ namespace WhatIf.Planet.Runtime
         bool TryRegion(WorkerStats st)
         {
             RegionEntry best = null;
-            foreach (var kv in regions) { RegionEntry e = kv.Value; if (e.World == null && !e.Failed && e.Claimed == 0 && (best == null || e.Priority < best.Priority)) best = e; }
+            foreach (var kv in regions) { RegionEntry e = kv.Value; if (e.Content == null && !e.Failed && e.Claimed == 0 && (best == null || e.Priority < best.Priority)) best = e; }
             if (best == null || Interlocked.CompareExchange(ref best.Claimed, 1, 0) != 0) return false;
             long t0 = Stopwatch.GetTimestamp(); double startS = NowS;
-            try { RegionWorld w = regionFactory(best.Id); best.ReadyAt = NowS; best.World = w; RegionBuilds.Enqueue((best.Id, startS, best.ReadyAt)); }
+            try { ISectorContent w = regionFactory(best.Id); best.ReadyAt = NowS; best.World = (w as RegionContent)?.World; best.Content = w; RegionBuilds.Enqueue((best.Id, startS, best.ReadyAt)); }
             catch (Exception ex) { best.Error = ex.Message; best.Failed = true; RegionFailures++; }
             long dt = Stopwatch.GetTimestamp() - t0; Interlocked.Add(ref st.BusyTicks, dt); Interlocked.Increment(ref st.RegionsBuilt);
             double sec = dt / (double)Stopwatch.Frequency; st.MaxRegionS = Math.Max(st.MaxRegionS, sec); if (sec > longestRegionS) longestRegionS = (float)sec;
@@ -332,13 +347,13 @@ namespace WhatIf.Planet.Runtime
         bool TrySector(WorkerStats st, int id)
         {
             SectorJob best = null;
-            foreach (var kv in pending) { SectorJob j = kv.Value; if (j.Claimed == 0 && j.Region.World != null && (best == null || j.Priority < best.Priority)) best = j; }
+            foreach (var kv in pending) { SectorJob j = kv.Value; if (j.Claimed == 0 && j.Region.Content != null && (best == null || j.Priority < best.Priority)) best = j; }
             if (best == null || Interlocked.CompareExchange(ref best.Claimed, 1, 0) != 0) return false;
-            long t0 = Stopwatch.GetTimestamp(); RegionWorld w = best.Region.World; AdaptedSector data;
+            long t0 = Stopwatch.GetTimestamp(); ISectorContent w = best.Region.Content; AdaptedSector data;
             if (!pool.TryTake(out data)) data = new AdaptedSector();
             try
             {
-                lock (best.Region.SectorLock) sectorBuild(w, new QuadSector(best.Id), data);
+                lock (best.Region.SectorLock) w.Build(new QuadSector(best.Id), data);
                 best.Data = data; best.Worker = id; OnSectorBuilt?.Invoke(best.Id, data);
             }
             catch (Exception) { best.Data = null; best.Failed = true; }
@@ -351,9 +366,9 @@ namespace WhatIf.Planet.Runtime
         // ------------------------------------------------------------------ queries (main thread)
         public bool IsSectorReady(SectorId id) { SectorEntry e; return sectors.TryGetValue(id, out e) && e.Ready; }
         public AdaptedSector SectorData(SectorId id) { SectorEntry e; return sectors.TryGetValue(id, out e) && e.Ready ? e.Data : null; }
-        public bool IsRegionReady(RegionId id) { RegionEntry e; return regions.TryGetValue(id, out e) && e.World != null; }
+        public bool IsRegionReady(RegionId id) { RegionEntry e; return regions.TryGetValue(id, out e) && e.Content != null; }
         /// <summary>Wall time (s on Clock) at which the region world became ready, or NaN.</summary>
-        public double RegionReadyAt(RegionId id) { RegionEntry e; return regions.TryGetValue(id, out e) && e.World != null ? e.ReadyAt : double.NaN; }
+        public double RegionReadyAt(RegionId id) { RegionEntry e; return regions.TryGetValue(id, out e) && e.Content != null ? e.ReadyAt : double.NaN; }
         public IEnumerable<SectorId> WantedSectors { get { foreach (var w in wanted) yield return w.Id; } }
         public IReadOnlyList<WantedSector> Wanted => wanted;
         /// <summary>True when at least one sector is wanted within radiusM of the last camera and all of them are ready (cold spawn, tests).</summary>
