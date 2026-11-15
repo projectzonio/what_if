@@ -74,7 +74,10 @@ foreach (var l in sample)
     wet += c2.OnWater.Count(b => b);
     // RG-181: measured horizontal radius within the class minimum, entrances at the settlements, grade at an entrance within half the class grade
     if (c2.MeasuredRadiusM < CorridorBuilder.MinRadius(l.RoadClass) * CorridorBuilder.RadiusTol) radBad++;
-    c2.Chart.ToLocal(l.A.Dir, out double ax, out double az); if (Math.Abs(c2.X[0] - ax) > 1e-6 || Math.Abs(c2.Z[0] - az) > 1e-6) endBad++;
+    // RG-182: the corridor ends where it leaves the settlement radius (>= radius from the centre, within 15 m of it unless the trim cap applied), the end heights are the surface heights there
+    c2.Chart.ToLocal(l.A.Dir, out double ax, out double az); c2.Chart.ToLocal(l.B.Dir, out double bx, out double bz);
+    double dA = Math.Sqrt((c2.X[0] - ax) * (c2.X[0] - ax) + (c2.Z[0] - az) * (c2.Z[0] - az)), dB = Math.Sqrt((c2.X[c2.X.Length - 1] - bx) * (c2.X[c2.X.Length - 1] - bx) + (c2.Z[c2.Z.Length - 1] - bz) * (c2.Z[c2.Z.Length - 1] - bz));
+    if (!((dA >= l.A.RadiusM - 1e-6 && dA <= l.A.RadiusM + 15) || (c2.TrimStart > 0 && dA < l.A.RadiusM)) || !((dB >= l.B.RadiusM - 1e-6 && dB <= l.B.RadiusM + 15) || (c2.TrimEnd > 0 && dB < l.B.RadiusM)) || c2.PinH[0] != c2.Nat[0]) endBad++;
     if (Math.Abs(c2.PinG[0]) > CorridorBuilder.MaxGrade(l.RoadClass) * CorridorBuilder.JointGradeShare + 1e-12 || Math.Abs(c2.PinG[c2.PinG.Length - 1]) > CorridorBuilder.MaxGrade(l.RoadClass) * CorridorBuilder.JointGradeShare + 1e-12) gradBad++;
 }
 Check("corridor routes and profiles identical from two builders", diff == 0, $"{diff} of {sample.Count} differ");
@@ -82,7 +85,7 @@ Check("at least one sample corridor routed", routed > 0, $"{routed} of {sample.C
 Check("segment ends equal the pinned joint heights", pinBad == 0, $"{pinBad}");
 Check("segments <= 5 km", longSeg == 0);
 Check("measured radius >= 0.98 x class minimum (meander + fillets)", radBad == 0, $"{radBad}");
-Check("corridor starts at its settlement (meander tapers to 0)", endBad == 0, $"{endBad}");
+Check("corridor ends at the settlement radius (entrance stations), end heights = surface", endBad == 0, $"{endBad}");
 Check("entrance joint grade within half the class grade", gradBad == 0, $"{gradBad}");
 Console.WriteLine($"info: {wet} routed stations on water in the sample (reported by the spike, not a test)");
 
@@ -130,6 +133,24 @@ Console.WriteLine($"info: {wet} routed stations on water in the sample (reported
             if (bd <= rl.HalfWidthM * 0.9) { foot++; maxDev = Math.Max(maxDev, Math.Abs(o1.World[k].Length - CubeSphere.Radius - by)); }
         }
         Check("road footprint vertices lie on the road height (< 1 mm)", foot > 0 && maxDev < 1e-3, $"{foot} vertices, max deviation {maxDev}");
+    }
+}
+
+// RG-182: the settlement world of a town / city has the corridor entrances (one per routed link end), all joined to the street graph, and its road count dwarfs the village world
+{
+    var w = new AnchorWorld(Seed); var area = AnchorSet.InRegions(w.Field, new[] { new RegionId(2, 10, 606, 683) }, false);
+    var towns = area.Where(x => x.Class != SettlementClass.Village).ToList(); var s0 = towns.Count > 0 ? towns[0] : area[0];
+    var sw = w.World(s0); int ends = w.Field.LinksOf(s0).Count(l => w.Route(l) != null);
+    Check("settlement world builds with its entrances", sw.Gen != null && sw.Ents.Count == ends, $"{s0}: {sw.Ents.Count} entrances, {ends} routed link ends, failed '{sw.Failed}'");
+    if (sw.Gen != null)
+    {
+        var g = sw.Gen.Graph; var pc = new int[g.Nodes.Count]; for (int i = 0; i < pc.Length; i++) pc[i] = i;
+        int Find(int x) { while (pc[x] != x) { pc[x] = pc[pc[x]]; x = pc[x]; } return x; }
+        foreach (var e in g.Edges) pc[Find(e.A)] = Find(e.B);
+        int centre = g.Nodes.OrderBy(n => n.P.X * n.P.X + n.P.Z * n.P.Z).First().Id, conn = 0;
+        foreach (var en in sw.Ents) { var nd = g.Nodes.OrderBy(n => NightRacer.WorldGen.V2.Dist(n.P, en.Point)).First(); if (NightRacer.WorldGen.V2.Dist(nd.P, en.Point) < 0.5 && Find(nd.Id) == Find(centre)) conn++; }
+        Check("every entrance is connected to the street graph", conn == sw.Ents.Count, $"{conn} of {sw.Ents.Count}");
+        if (s0.Class != SettlementClass.Village) { var vb = new SettlementWorld(w, s0, true); Check("town / city world has >= 5 x the graph nodes of its before (village budget) world", vb.Gen != null && g.Nodes.Count >= 5 * vb.Gen.Graph.Nodes.Count, $"{g.Nodes.Count} vs {vb.Gen?.Graph.Nodes.Count}"); }
     }
 }
 

@@ -36,6 +36,8 @@ namespace WhatIf.Planet.Anchors.Experiment
             public string Name; public Action<SectorId, AdaptedSector> Build;
             /// <summary>Footprint probe: for the built sector, per vertex: true + (terrain - road y) when the vertex lies within half width of a road centreline.</summary>
             public Func<SectorId, AdaptedSector, bool[], double[], int> Foot;
+            /// <summary>RG-182: the same for the ground edges of the settlement worlds (streets and entrance roads); null for A.</summary>
+            public Func<SectorId, AdaptedSector, bool[], double[], int> FootStreets;
         }
 
         public static Variant VariantA(Dictionary<RegionId, RegionWorld> worlds)
@@ -86,7 +88,9 @@ namespace WhatIf.Planet.Anchors.Experiment
                         for (int i = lo; i < hi; i++)
                         {
                             double ax = rl.C.X[i], az = rl.C.Z[i], ex = rl.C.X[i + 1] - ax, ez = rl.C.Z[i + 1] - az, l2 = ex * ex + ez * ez;
-                            double t = l2 > 0 ? ((x - ax) * ex + (z - az) * ez) / l2 : 0; t = t < 0 ? 0 : (t > 1 ? 1 : t);
+                            double t = l2 > 0 ? ((x - ax) * ex + (z - az) * ez) / l2 : 0;
+                            if ((t < 0 && i == 0) || (t > 1 && i == rl.C.X.Length - 2)) continue;   // RG-182: AnchorSector carves no end cap (the settlement world's entrance road takes over)
+                            t = t < 0 ? 0 : (t > 1 ? 1 : t);
                             double qx = ax + ex * t - x, qz = az + ez * t - z, dist = Math.Sqrt(qx * qx + qz * qz);
                             if (dist - rl.HalfWidthM < bestE && dist <= rl.HalfWidthM) { var sg = rl.Seg(rl.SegOf(i)); int a = i - sg.I0; bestE = dist - rl.HalfWidthM; by = sg.Y[a] + (sg.Y[a + 1] - sg.Y[a]) * t; }
                         }
@@ -95,8 +99,27 @@ namespace WhatIf.Planet.Anchors.Experiment
                     double h = o.World[k].Length - CubeSphere.Radius; inF[k] = true; dy[k] = h - by; n++;
                 }
                 return n;
+            },
+            FootStreets = (id, o, inF, dy) =>
+            {
+                int n = 0; for (int k = 0; k < AdaptedSector.Count; k++) inF[k] = false;
+                foreach (var s in w.SettlementsNear(id.Region))
+                {
+                    var sw = w.World(s); if (sw.Gen == null) continue;
+                    if (!streetIdx.TryGetValue(s.Id, out var ri)) streetIdx[s.Id] = ri = new RoadIndex(sw.Gen);
+                    for (int k = 0; k < AdaptedSector.Count; k++)
+                    {
+                        if (inF[k]) continue;
+                        var d = o.World[k].Normalized(); sw.Chart.ToLocal(d, out double x, out double z);
+                        if (x * x + z * z > sw.ReachM * sw.ReachM) continue;
+                        if (ri.Nearest(x, z, out double y, out double hw)) { inF[k] = true; dy[k] = o.World[k].Length - CubeSphere.Radius - y; n++; }
+                    }
+                }
+                return n;
             }
         };
+
+        static readonly Dictionary<ulong, RoadIndex> streetIdx = new Dictionary<ulong, RoadIndex>();
 
         /// <summary>Region chart grid of the ground road segments of one region world (cell 64 m): nearest centreline within its half width.</summary>
         sealed class RoadIndex
@@ -104,9 +127,10 @@ namespace WhatIf.Planet.Anchors.Experiment
             readonly Dictionary<long, List<int>> cells = new Dictionary<long, List<int>>(); readonly List<(double ax, double az, double bx, double bz, double ya, double yb, double hw)> segs = new List<(double, double, double, double, double, double, double)>();
             const double Cell = 64;
             static long Key(int i, int j) => ((long)i << 32) ^ (uint)j;
-            public RoadIndex(RegionWorld w)
+            public RoadIndex(RegionWorld w) : this(w.Gen) { }
+            public RoadIndex(NightRacer.WorldGen.GenResult gen)
             {
-                foreach (var e in w.Gen.Graph.Edges)
+                foreach (var e in gen.Graph.Edges)
                 {
                     if (e.Span != "ground") continue;
                     double hw = e.WidthM * 0.5;
@@ -140,7 +164,7 @@ namespace WhatIf.Planet.Anchors.Experiment
 
         public sealed class SweepResult
         {
-            public long Instances, Differing, FootInstances, FootDiffering, Sectors, FootVertices, FootAbove010, FootRoadSectors; public double MaxAbove = double.NegativeInfinity, MaxBelow = double.NegativeInfinity;
+            public long Instances, Differing, FootInstances, FootDiffering, Sectors, FootVertices, FootAbove010, FootRoadSectors, StreetVertices, StreetAbove010; public double StreetMaxAbove = double.NegativeInfinity; public double MaxAbove = double.NegativeInfinity, MaxBelow = double.NegativeInfinity;
             public int Hmm; public string WorstAbove = "";
         }
 
@@ -155,6 +179,11 @@ namespace WhatIf.Planet.Anchors.Experiment
                     v.Build(id, o); res.Sectors++;
                     int nf = v.Foot(id, o, inF, dy);
                     if (nf > 0) res.FootRoadSectors++;
+                    if (v.FootStreets != null)
+                    {
+                        var sF = new bool[AdaptedSector.Count]; var sD = new double[AdaptedSector.Count];
+                        if (v.FootStreets(id, o, sF, sD) > 0) for (int k = 0; k < AdaptedSector.Count; k++) if (sF[k]) { res.StreetVertices++; if (sD[k] > 0.10) res.StreetAbove010++; res.StreetMaxAbove = Math.Max(res.StreetMaxAbove, sD[k]); }
+                    }
                     for (int k = 0; k < AdaptedSector.Count; k++)
                     {
                         int i = k % 65, j = k / 65;
@@ -203,6 +232,7 @@ namespace WhatIf.Planet.Anchors.Experiment
                 Row("s1", a.Name, $"sector border vertices shared by two or more sectors (all {ra.Sectors} sectors of the area, old region borders, cube edge and cube vertex included): instances compared / differing world position bits", $"{ra.Instances} / {ra.Differing}", $"{rb.Instances} / {rb.Differing}", "B = 0", rb.Differing == 0 ? "PASS" : "FAIL");
                 Row("s2", a.Name, "the same, vertices inside a road footprint (half width) only: instances / differing bits", $"{ra.FootInstances} / {ra.FootDiffering}", $"{rb.FootInstances} / {rb.FootDiffering}", "B 0 bits", rb.FootDiffering == 0 ? "PASS" : "FAIL");
                 Row("s2", a.Name, $"terrain above the road inside its footprint (vertices within half width of a centreline; sectors with roads A {ra.FootRoadSectors} / B {rb.FootRoadSectors}): footprint vertices; > 0.10 m above; max above (m); max below (m)", $"{ra.FootVertices}; {ra.FootAbove010}; {P(ra.MaxAbove, "F3")}; {P(ra.MaxBelow, "F3")}", $"{rb.FootVertices}; {rb.FootAbove010}; {P(rb.MaxAbove, "F3")}; {P(rb.MaxBelow, "F3")}", "B not worse than A", rb.FootAbove010 * 1.0 / Math.Max(1, rb.FootVertices) <= ra.FootAbove010 * 1.0 / Math.Max(1, ra.FootVertices) && rb.MaxAbove <= Math.Max(ra.MaxAbove, 0.10) ? "PASS" : "FAIL");
+                Row("s2", a.Name, "RG-182 settlement streets (ground edges of the settlement worlds incl. entrance roads, within half width): footprint vertices; > 0.10 m above; max above (m). The corridor part is the row above", "-", $"{rb.StreetVertices}; {rb.StreetAbove010}; {P(rb.StreetMaxAbove, "F3")}", "report", "report");
                 notes.Add($"area {a.Name} s2: worst terrain-above-road vertex A in sector {ra.WorstAbove}, B in {rb.WorstAbove}; footprint vertices are the lattice vertices (4.8 m apart) within half width of a ground road centreline (A: every ground edge of its region world incl. local streets; B: corridors only)");
 
                 // ---- s3 seeded sectors

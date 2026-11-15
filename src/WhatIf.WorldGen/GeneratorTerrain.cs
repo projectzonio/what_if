@@ -13,6 +13,7 @@ namespace NightRacer.WorldGen
         const double GradeUse = 0.9, JunctionGrade = 0.03, JunctionZoneM = 15.0, DeckThicknessAndClearance = 5.3, CrossingZoneM = 15.0;
         const int RefitPasses = 8;
         const double BasinCut = 4.0, BasinFill = 3.0;
+        const double EntranceSlackM = 8.0, EntranceSlackRunM = 150.0;   // RG-182
         // vertical curves (RG-123): relaxation of the curvature projection, tolerance of the stop test and of the infeasible count
         const int VcOuter = 30000, VcSweeps = 20000;
         const long VcWorkBudget = 600000000L;   // station updates per vertical-curve call: bounds the worst case when the bounds contradict the limit (seed 8 ran > 10 min without it)
@@ -364,6 +365,7 @@ namespace NightRacer.WorldGen
                 }
 
             var nodeY = new Dictionary<int, double>();
+            foreach (var kv in _pinY) nodeY[kv.Key] = kv.Value;   // RG-182: pinned entrance heights
             SegIndex motorIdx = null; RoadSamples motor = null;
             int infeasible = 0, tunnels = 0, viaducts = 0, unresolved = 0, vcInfeasible = 0;
             foreach (var r in _roads.OrderBy(q => ClassOrder(q.Class)).ThenBy(q => q.Id))
@@ -459,6 +461,11 @@ namespace NightRacer.WorldGen
             // inside a settlement basin every road hugs the natural surface (no tunnel, no viaduct): cut at most BasinCut, fill at most BasinFill
             for (int i = 0; i < m; i++)
                 if (_terrain.InBasin(rs.P[i].X, rs.P[i].Z)) { lo[i] = Math.Max(lo[i], rs.Nat[i] - BasinCut); hi[i] = Math.Min(hi[i], rs.Nat[i] + BasinFill); }
+            // RG-182: a road that starts at a pinned entrance keeps the pinned (corridor) height although the settlement's own natural surface lies up to a few metres from it:
+            // the basin bounds widen over the first EntranceSlackRunM, so the road eases onto the street level within its grade
+            if (_pinY.ContainsKey(r.StartNode))
+                for (int i = 0; i < m; i++)
+                    if (rs.S[i] <= EntranceSlackRunM) { lo[i] = Math.Min(lo[i], rs.Nat[i] - BasinCut - EntranceSlackM); hi[i] = Math.Max(hi[i], rs.Nat[i] + BasinFill + EntranceSlackM); }
             for (int i = 0; i < g.Length; i++) g[i] = gBase;
             for (int c = 0; c < rs.CutIdx.Count; c++)
             {

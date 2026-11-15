@@ -172,6 +172,7 @@ namespace NightRacer.WorldGen
             using (new Prof.Scope("PlaceSettlements")) PlaceSettlements();
             if (_spec.Motorway) using (new Prof.Scope("BuildMotorway")) BuildMotorway();
             using (new Prof.Scope("BuildStreets")) { foreach (var s in _set) BuildStreets(s); }
+            if (_spec.Entrances.Count > 0) using (new Prof.Scope("BuildEntrances")) BuildEntrances();
             if (_spec.Motorway) using (new Prof.Scope("BuildInterchange")) BuildInterchange();
             using (new Prof.Scope("ConnectPrimary")) ConnectPrimary();
             using (new Prof.Scope("ConnectSecondary")) ConnectSecondary();
@@ -229,7 +230,8 @@ namespace NightRacer.WorldGen
         {
             var rng = Stage("settlements");
             double half = _spec.Half;
-            _set.Add(new Settlement { Name = _spec.Motorway ? "city" : "village0", C = _spec.City, Radius = _spec.CityRadiusM, IsCity = _spec.Motorway });
+            bool centreCity = _spec.CentreIsCity ?? _spec.Motorway;
+            _set.Add(new Settlement { Name = _spec.Motorway ? "city" : (centreCity ? "town0" : "village0"), C = _spec.City, Radius = _spec.CityRadiusM, IsCity = centreCity });
             double margin = 900;
             var corridor = CorridorFrame();
             int placed = 0;
@@ -558,15 +560,16 @@ namespace NightRacer.WorldGen
             }
 
             double seg = V2.Dist(a, pb.Pt);
-            if (seg < Math.Max(MinSegM, Floor(cls))) { pb.Reject = "too short"; return pb; }
+            if (seg < (_entranceRelaxed ? 2.0 : Math.Max(MinSegM, Floor(cls)))) { pb.Reject = "too short"; return pb; }
             if (_isWater != null && WaterOn(a, pb.Pt)) { pb.Reject = "water"; return pb; }
-            if (V2.Dist(pb.Pt, s.C) > NoisyRadius(s, pb.Pt)) { pb.Reject = "outside the settlement radius"; return pb; }
+            if (!_entranceMode && V2.Dist(pb.Pt, s.C) > NoisyRadius(s, pb.Pt)) { pb.Reject = "outside the settlement radius"; return pb; }
             V2 dn = (pb.Pt - a).Unit;
-            if (!LegsOk(from, dn)) { pb.Reject = "leg angle below minimum at the start node"; return pb; }
+            if (!_entranceRelaxed && !LegsOk(from, dn)) { pb.Reject = "leg angle below minimum at the start node"; return pb; }
             if (pb.Kind == EndKind.Snap)
             {
+                if (_entranceMode && _pinY.ContainsKey(pb.Node)) { pb.Reject = "snap onto another pinned entrance node"; return pb; }   // two pinned heights metres apart cannot both hold
                 if (_joined.Contains(PairKey(from, pb.Node))) { pb.Reject = "nodes already joined"; return pb; }
-                if (!LegsOk(pb.Node, dn * -1.0)) { pb.Reject = "leg angle below minimum at the snapped node"; return pb; }
+                if (!_entranceRelaxed && !LegsOk(pb.Node, dn * -1.0)) { pb.Reject = "leg angle below minimum at the snapped node"; return pb; }
                 if (CrossesAnything(a, pb.Pt)) { pb.Reject = "snapped segment crosses a street"; return pb; }
             }
             else if (pb.Kind == EndKind.Extend)
@@ -575,8 +578,8 @@ namespace NightRacer.WorldGen
             }
             if (pb.Kind == EndKind.Cross || pb.Kind == EndKind.Extend)
             {
-                if (pb.Target.NoCross || !CutClear(pb.Target, pb.Station, Floor(cls))) { pb.Reject = "T too close to another node of the street"; return pb; }
-                if (Math.Abs(V2.Dot(pb.Target.C.Tangent(pb.Station), dn)) > Math.Cos(_rules.LegAngleMinDeg * Math.PI / 180.0)) { pb.Reject = "crossing angle below minimum"; return pb; }
+                if (pb.Target.NoCross || (!_entranceRelaxed && !CutClear(pb.Target, pb.Station, Floor(cls)))) { pb.Reject = "T too close to another node of the street"; return pb; }
+                if (!_entranceRelaxed && Math.Abs(V2.Dot(pb.Target.C.Tangent(pb.Station), dn)) > Math.Cos(_rules.LegAngleMinDeg * Math.PI / 180.0)) { pb.Reject = "crossing angle below minimum"; return pb; }
             }
             return pb;
         }
@@ -663,6 +666,102 @@ namespace NightRacer.WorldGen
             Log("streets " + s.Name + ": " + s.Streets.Count + " segments, " + (total / 1000).ToString("0.0", CultureInfo.InvariantCulture) + " km of "
                 + (budget / 1000).ToString("0.0", CultureInfo.InvariantCulture) + " km budget (grid-equivalent), " + rejected + " rejected, "
                 + snaps + " snaps, " + crosses + " crossings, " + exts + " T extensions");
+        }
+
+        // ---- RG-182: pinned entrances ----
+        bool _entranceMode, _entranceRelaxed;   // relaxed: the junction quality rules (min segment, leg and crossing angles, cut spacing) do not reject; the heading of the entrance does not move
+                                                // the entrance probe may start outside the noisy radius
+        readonly Dictionary<int, double> _pinY = new Dictionary<int, double>();  // node -> pinned height (seeds nodeY of the vertical profile)
+        static readonly double[] EntranceSteps = { 80, 55, 110, 140, 65, 95 };
+
+        /// <summary>
+        /// Entrance road of every spec entrance: a node at the entrance point (height pinned), then straight segments along the entrance direction (the first one never bends:
+        /// the corridor's heading is kept) until a segment ends on the street graph (cross / snap / T). A rejected segment retries with other lengths; when all fail the
+        /// road bends once to the nearest street node. The roads have the entrance class; the street graph is the one that BuildStreets left.
+        /// </summary>
+        void BuildEntrances()
+        {
+            var s = _set[0];
+            var own = new HashSet<int>();
+            var baseNodes = new List<int>();
+            foreach (var r in _roads) foreach (var c in r.Cuts) if (own.Add(c.Node)) baseNodes.Add(c.Node);
+            _entranceMode = true;
+            int ei = 0;
+            foreach (var e in _spec.Entrances)
+            {
+                ei++;
+                int cur = NewNode(e.Point); _pinY[cur] = e.Y;
+                V2 dir = e.Dir.Unit; bool joined = false;
+                for (int it = 0; it < 60 && !joined; it++)
+                {
+                    V2 a = _g.Nodes[cur].P; Probe ok = null; string why = "";
+                    for (int pass = 0; pass < 2 && ok == null; pass++)
+                        foreach (double len in EntranceSteps)
+                        {
+                            _entranceRelaxed = it == 0 && pass == 1;
+                            var pb = ProbeSegment(s, cur, a + dir * len);
+                            if (pb.Reject != null) { if (it == 0) why += " [" + len + ": " + pb.Reject + "]"; continue; }
+                            if (it == 0 && V2.Dot((pb.Pt - a).Unit, dir) < 0.99995) continue;   // the first segment keeps the corridor heading (a snap or T would bend it)
+                            ok = pb; break;
+                        }
+                    _entranceRelaxed = false;
+                    if (ok == null) { if (it == 0) Log("entrance " + ei + ": first segment rejected" + why); break; }
+                    int end = ApplyEntrance(cur, ok, e.Class, "entrance" + ei);
+                    joined = ok.Kind != EndKind.Free; cur = end;
+                }
+                if (!joined)
+                {
+                    // fallback: straight lead-in along the heading (the entrance direction is kept), then one bend to a street node. Pass 0 keeps the junction rules
+                    // (lead-in >= 20 m, node >= 20 m away, leg angle), pass 1 drops the leg angle and the distances, pass 2 ignores crossings (last resort, a 10 m lead-in).
+                    V2 a = _g.Nodes[cur].P; double bestScore = double.MaxValue, bestD = 0; int bestN = -1, usedPass = 0;
+                    for (int pass = 0; pass < 3 && bestN < 0; pass++)
+                    {
+                        usedPass = pass;
+                        for (double d = pass == 0 ? 20 : 10; d <= (pass == 2 ? 10 : 600); d += pass == 0 ? 20 : 10)
+                        {
+                            V2 p = a + dir * d;
+                            if (pass < 2 && CrossesAnything(a, p)) break;
+                            foreach (int n in baseNodes.OrderBy(q => V2.Dist(_g.Nodes[q].P, p)).Take(8))
+                            {
+                                V2 np = _g.Nodes[n].P; double dist = V2.Dist(np, p);
+                                if (dist < (pass == 0 ? 20 : 3)) continue;
+                                if (pass == 0 && !LegsOk(n, (p - np).Unit)) continue;
+                                if (pass < 2 && CrossesAnything(p, np)) continue;
+                                double bend = Math.Acos(Math.Max(-1, Math.Min(1, V2.Dot(dir, (np - p).Unit)))) * 180 / Math.PI;
+                                double score = bend + 0.05 * (d + dist);
+                                if (score < bestScore) { bestScore = score; bestD = d; bestN = n; }
+                            }
+                        }
+                    }
+                    if (bestN >= 0)
+                    {
+                        V2 p = a + dir * bestD; int from = NewNode(p);
+                        AddRoad(e.Class, "entrance" + ei, Line(a, p), cur, from, null); AddLeg(cur, dir); AddLeg(from, dir * -1.0);
+                        AddRoad(e.Class, "entrance" + ei, Line(p, _g.Nodes[bestN].P), from, bestN, null); AddLeg(bestN, p - _g.Nodes[bestN].P);
+                        Log("entrance " + ei + ": fallback lead-in " + bestD.ToString("0", CultureInfo.InvariantCulture) + " m (pass " + usedPass + "), bend " + bestScore.ToString("0", CultureInfo.InvariantCulture) + " to the street node " + bestN);
+                    }
+                    else Log("entrance " + ei + ": fallback failed, entrance left unconnected");
+                }
+            }
+            _entranceMode = false;
+        }
+
+        int ApplyEntrance(int from, Probe pb, string cls, string tag)
+        {
+            int endNode;
+            if (pb.Kind == EndKind.Snap) endNode = pb.Node;
+            else if (pb.Kind == EndKind.Cross || pb.Kind == EndKind.Extend)
+            {
+                endNode = NodeOn(pb.Target, pb.Station);
+                AddLeg(endNode, pb.Target.C.Tangent(pb.Station)); AddLeg(endNode, pb.Target.C.Tangent(pb.Station) * -1.0);
+            }
+            else endNode = NewNode(pb.Pt);
+            V2 a = _g.Nodes[from].P;
+            AddRoad(cls, tag, Line(a, _g.Nodes[endNode].P), from, endNode, null);
+            _joined.Add(PairKey(from, endNode));
+            V2 dn = (_g.Nodes[endNode].P - a).Unit;
+            AddLeg(from, dn); AddLeg(endNode, dn * -1.0);
+            return endNode;
         }
 
         // ---- test hooks (internal, visible to NightRacer.WorldGen.Tests only) ----

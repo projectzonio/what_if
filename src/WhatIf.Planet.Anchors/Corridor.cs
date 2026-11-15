@@ -37,6 +37,7 @@ namespace WhatIf.Planet.Anchors
         public Link Link; public Chart Chart; public bool Routed; public string Why = "";
         public double RouteSeconds, LengthM, MinRadiusM = double.PositiveInfinity, MeasuredRadiusM = double.PositiveInfinity, MeanderScale; public double[] S; public bool Legacy; public int Expanded, Vertices;
         public double[] X, Z, Nat; public bool[] OnWater; public double Ds;
+        public int TrimStart, TrimEnd;   // RG-182: stations removed at each end (inside the settlement radius); the first / last remaining station is the entrance
         public int[] Joints;   // station index of every joint, 0 and last included
         public double[] PinH, PinG;   // pinned height and grade at each joint
         // routing domain (chart): origin at A, u along A->B, v across; for the 600 m tests
@@ -212,8 +213,34 @@ namespace WhatIf.Planet.Anchors
                 if (!wet && c.MeasuredRadiusM >= rMin * RadiusTol) break;
             }
             if (c.X == null) FillStations(c, bx, bz);
-            c.Nat[0] = c.Link.A.HeightM; c.Nat[ns - 1] = c.Link.B.HeightM;   // the entrance heights (surface at the settlement centres: the same value)
+            if (Legacy) { c.Nat[0] = c.Link.A.HeightM; c.Nat[c.X.Length - 1] = c.Link.B.HeightM; }
+            else
+                TrimToEntrances(c);   // RG-182: the corridor ends where it crosses the settlement radius; the settlement world's entrance road takes over inside
             Joints(c);
+        }
+
+        /// <summary>RG-182 entrance share limit: a trim never removes more than this share of the stations from one end (two settlements closer than their radii).</summary>
+        const double TrimMaxShare = 0.4;
+
+        /// <summary>Cuts the stations to the part outside both settlement radii (first station at distance >= radius from A, last at >= radius from B). The end heights are the surface
+        /// heights at the entrance stations (the settlement world pins its entrance roads to them).</summary>
+        static void TrimToEntrances(Corridor c)
+        {
+            int ns = c.X.Length;
+            c.Chart.ToLocal(c.Link.A.Dir, out double ax, out double az); c.Chart.ToLocal(c.Link.B.Dir, out double bx, out double bz);
+            double ra = c.Link.A.RadiusM, rb = c.Link.B.RadiusM;
+            int cap = (int)(TrimMaxShare * (ns - 1)), k0 = 0, k1 = ns - 1;
+            while (k0 < cap && Math.Sqrt((c.X[k0] - ax) * (c.X[k0] - ax) + (c.Z[k0] - az) * (c.Z[k0] - az)) < ra) k0++;
+            while (ns - 1 - k1 < cap && Math.Sqrt((c.X[k1] - bx) * (c.X[k1] - bx) + (c.Z[k1] - bz) * (c.Z[k1] - bz)) < rb) k1--;
+            c.TrimStart = k0; c.TrimEnd = ns - 1 - k1;
+            int m = k1 - k0 + 1;
+            var x = new double[m]; var z = new double[m]; var nat = new double[m]; var wet = new bool[m]; var s = new double[m];
+            for (int k = 0; k < m; k++)
+            {
+                x[k] = c.X[k0 + k]; z[k] = c.Z[k0 + k]; nat[k] = c.Nat[k0 + k]; wet[k] = c.OnWater[k0 + k];
+                if (k > 0) s[k] = s[k - 1] + Math.Sqrt((x[k] - x[k - 1]) * (x[k] - x[k - 1]) + (z[k] - z[k - 1]) * (z[k] - z[k - 1]));
+            }
+            c.X = x; c.Z = z; c.Nat = nat; c.OnWater = wet; c.S = s; c.LengthM = s[m - 1]; c.Ds = c.LengthM / (m - 1);
         }
 
         /// <summary>Stations from positions: ground height and water per station, cumulative chord length, length and the measured horizontal radius (circle through stations i-3, i, i+3 = 30 m chords).</summary>

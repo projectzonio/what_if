@@ -4,9 +4,10 @@
 # RG-181: -Corridors = 3 hash processes (forward, reverse, 4 threads) + rows r1-r7 before (Legacy builder) / after as the section "Corridors B2 (RG-181)" (-NoDocs: corridors-section.md + corridors.csv in the raw folder).
 # RG-178: -Sectors = rows s1-s5 (one process, CPU, single thread timings) and s6 (runtime drive, A and B in one process each, -DriveSeconds) instead of the RG-177 rows;
 # the section is appended to the doc (-NoDocs: sectors-section.md in the raw folder).
+# RG-182: -Settlements = rows e1-e5 (settlement worlds before / after: town and city streets, pinned corridor entrances) + the plan PNGs, section "Settlements B3 (RG-182)" (-NoDocs: settlements-section.md + settlements.csv in the raw folder).
 # Raw output: artifacts/whatif-anchors/<stamp>/ (git-ignored); result docs: .planning/race-game/docs/what-if-planet-anchor-spike.{md,csv} (-NoDocs: into the raw folder).
 # A Unity editor or NightRacer player running at the same time is recorded in the doc (the timing rows are then not from a quiet notebook).
-param([switch]$NoDocs, [int]$Repeats = 3, [switch]$Sectors, [switch]$Corridors, [int]$DriveSeconds = 300)
+param([switch]$NoDocs, [int]$Repeats = 3, [switch]$Sectors, [switch]$Corridors, [switch]$Settlements, [int]$DriveSeconds = 300)
 $ErrorActionPreference = 'Stop'
 $repo = (Resolve-Path "$PSScriptRoot/../..").Path
 . "$repo/tools/game-unity/measure-lock.ps1"
@@ -16,7 +17,7 @@ $out = Join-Path $repo "artifacts/whatif-anchors/$stamp"
 New-Item -ItemType Directory -Force $out | Out-Null
 $waitUntil = (Get-Date).AddMinutes(120); $told = $false
 while ((Get-MeasureLock) -and "$((Get-MeasureLock).pid)" -ne $env:NR_MEASURE_LOCK_PID -and (Get-Date) -lt $waitUntil) { if (-not $told) { Write-Host "measurement '$((Get-MeasureLock).name)' running; waiting for it to finish (max 120 min)"; $told = $true }; Start-Sleep -Seconds 10 }
-$own = Enter-MeasureLock $(if ($Sectors) { 'RG-178 anchor spike 2 (sectors)' } elseif ($Corridors) { 'RG-181 corridors B2' } else { 'RG-177 anchor spike' })
+$own = Enter-MeasureLock $(if ($Sectors) { 'RG-178 anchor spike 2 (sectors)' } elseif ($Corridors) { 'RG-181 corridors B2' } elseif ($Settlements) { 'RG-182 settlements B3' } else { 'RG-177 anchor spike' })
 # RG-178: only a Unity EDITOR (...\Editor\Unity.exe) or a NightRacer player counts; the idle Unity Hub helper (Unity Hub\resources\unity.exe) and the licensing client do not.
 function Get-Overlap { (@(Get-Process -ErrorAction SilentlyContinue | Where-Object { ($_.ProcessName -eq 'Unity' -and $_.Path -like '*\Editor\Unity.exe') -or $_.ProcessName -like 'NightRacer*' } | ForEach-Object { $_.ProcessName } | Sort-Object -Unique)) -join ', ' }
 $sw = [Diagnostics.Stopwatch]::StartNew()
@@ -44,6 +45,19 @@ try {
         if (-not $NoDocs) { $cmd += @('--md', (Join-Path $repo '.planning/race-game/docs/what-if-planet-anchor-spike.md'), '--csv', (Join-Path $repo '.planning/race-game/docs/what-if-planet-anchor-spike.csv')) }
         & dotnet @cmd 2>&1 | Tee-Object (Join-Path $out 'corridors.log')
         if ($LASTEXITCODE -ne 0) { throw "corridors failed ($LASTEXITCODE)" }
+        Get-ChildItem $out -File | Where-Object { $_.Name -ne 'sha256.txt' } | Get-FileHash -Algorithm SHA256 | ForEach-Object { "$($_.Hash)  $($_.Path -replace [regex]::Escape($out + ''), '')" } | Set-Content (Join-Path $out 'sha256.txt')
+        Write-Host "raw output: $out"
+        return
+    }
+
+    if ($Settlements) {
+        $overMid = Get-Overlap
+        $ovAll = (@($overStart, $overMid) | Where-Object { $_ } | Sort-Object -Unique) -join ', '
+        $unity = if ($ovAll) { "Overlap: [$ovAll] running during the run: NOT a quiet notebook, the timing rows are an upper bound." } else { 'No Unity editor or NightRacer player was running at the start of the run.' }
+        $cmd = @($dll, 'settlements', $out, '--sha', "$sha$dirty", '--hw', $hw, '--unity', $unity)
+        if (-not $NoDocs) { $cmd += @('--md', (Join-Path $repo '.planning/race-game/docs/what-if-planet-anchor-spike.md'), '--csv', (Join-Path $repo '.planning/race-game/docs/what-if-planet-anchor-spike.csv')) }
+        & dotnet @cmd 2>&1 | Tee-Object (Join-Path $out 'settlements.log')
+        if ($LASTEXITCODE -ne 0) { throw "settlements failed ($LASTEXITCODE)" }
         Get-ChildItem $out -File | Where-Object { $_.Name -ne 'sha256.txt' } | Get-FileHash -Algorithm SHA256 | ForEach-Object { "$($_.Hash)  $($_.Path -replace [regex]::Escape($out + ''), '')" } | Set-Content (Join-Path $out 'sha256.txt')
         Write-Host "raw output: $out"
         return

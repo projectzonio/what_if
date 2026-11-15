@@ -40,11 +40,15 @@ namespace WhatIf.Planet.Anchors
         public readonly Settlement S; public readonly Chart Chart; public readonly double ReachM;
         public NightRacer.WorldGen.GenResult Gen; public double Seconds; public string Failed;
         public readonly object Gate = new object();
-        public SettlementWorld(Settlement s, ulong seed)
+        public double EntranceSeconds; public int EntranceCount;
+        public List<NightRacer.WorldGen.Entrance> Ents = new List<NightRacer.WorldGen.Entrance>();
+        /// <param name="before">the RG-181 world (village street budget for every class, no entrances) for the before columns of the RG-182 measurement</param>
+        public SettlementWorld(AnchorWorld w, Settlement s, bool before = false)
         {
-            S = s; Chart = new Chart(s.Dir); ReachM = s.RadiusM + AnchorParams.BlendM;
+            S = s; Chart = new Chart(s.Dir); ReachM = s.RadiusM + AnchorParams.BlendM; ulong seed = w.Seed;
             var sw = System.Diagnostics.Stopwatch.StartNew();
-            var spec = new WorldSpec { Seed = (long)SplitMix64.Mix(seed ^ s.Id), VcStallOuter = 300, Motorway = false, Villages = 0 };
+            var ents = before ? new List<NightRacer.WorldGen.Entrance>() : w.EntrancesOf(s, Chart); Ents = ents; EntranceSeconds = sw.Elapsed.TotalSeconds; EntranceCount = ents.Count; sw.Restart();
+            var spec = new WorldSpec { Seed = (long)SplitMix64.Mix(seed ^ s.Id), VcStallOuter = 300, Motorway = false, Villages = 0, CentreIsCity = before ? (bool?)null : s.Class != SettlementClass.Village, Entrances = ents };
             spec.Terrain = new TerrainSpec { ReliefM = 60, BaseWavelengthM = 1400, Octaves = 5 };
             spec.SizeKm = Math.Ceiling(2 * (s.RadiusM + AnchorParams.BlendM + 300) / 100.0) / 10.0;
             spec.City = new NightRacer.WorldGen.V2(0, 0); spec.CityRadiusM = s.RadiusM;
@@ -145,6 +149,21 @@ namespace WhatIf.Planet.Anchors
             foreach (var s in SettlementsNear(region)) World(s);
         }
 
-        public SettlementWorld World(Settlement s) => worlds.GetOrAdd(s.Id, _ => new SettlementWorld(s, Seed));
+        /// <summary>RG-182: the pinned entrances of a settlement: for every routed link that ends here, the corridor's end station in the settlement chart, the inward direction and the pinned height.</summary>
+        public List<NightRacer.WorldGen.Entrance> EntrancesOf(Settlement s, Chart ch)
+        {
+            var res = new List<NightRacer.WorldGen.Entrance>();
+            foreach (var l in Field.LinksOf(s))
+            {
+                var rl = Route(l); if (rl == null) continue;
+                var c = rl.C; int n = c.X.Length; bool atA = l.A.Id == s.Id; int i = atA ? 0 : n - 1, j = atA ? 1 : n - 2;
+                ch.ToLocal(c.Chart.ToDir(c.X[i], c.Z[i]), out double x0, out double z0); ch.ToLocal(c.Chart.ToDir(c.X[j], c.Z[j]), out double x1, out double z1);
+                var d = new NightRacer.WorldGen.V2(x0 - x1, z0 - z1).Unit;
+                res.Add(new NightRacer.WorldGen.Entrance { Point = new NightRacer.WorldGen.V2(x0, z0), Dir = d, Y = atA ? c.PinH[0] : c.PinH[c.PinH.Length - 1], Class = l.RoadClass });
+            }
+            return res;
+        }
+
+        public SettlementWorld World(Settlement s) => worlds.GetOrAdd(s.Id, _ => new SettlementWorld(this, s));
     }
 }
