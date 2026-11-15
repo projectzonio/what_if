@@ -118,6 +118,22 @@ namespace NightRacer.Kn5Test
             Check("v4: seam dropouts (magenta clear colour) = 0 on " + total + " captures", bad == 0, bad + " of " + total + " captures with magenta pixels below the horizon");
         }
 
+        /// <summary>One-off diagnostic for the cube-vertex hole: near set vs wanted vs integrated, far node masks by level (read-only on the library state).</summary>
+        string PlanetDiag()
+        {
+            var sb = new System.Text.StringBuilder();
+            var near = pview.Streamer.Near.Sectors; int wanted = 0, wantedNear = 0, missing = 0; var ids = new List<string>();
+            foreach (var w in pview.Streamer.Wanted) { wanted++; if (near.Contains(w.Id)) wantedNear++; }
+            sb.Append("Near.Count " + near.Count + ", Wanted " + wanted + " (in Near " + wantedNear + "), sector objects " + pview.SectorObjects + ", prepared " + pview.PreparedCount);
+            foreach (var id in near) { if (ids.Count < 24) ids.Add(id.ToString()); }
+            sb.Append("; near ids [" + string.Join(" ", ids) + "]");
+            var nodes = pview.Streamer.Selection.Nodes; var masks = new Dictionary<string, int>(); int full = 0, partial = 0, unbuilt = 0;
+            for (int i = 0; i < nodes.Count; i++) { if (!nodes[i].Node.Built) unbuilt++; else if (nodes[i].Mask == 0xFFFF) full++; else partial++; string k = "0x" + nodes[i].Mask.ToString("X4"); int c; masks.TryGetValue(k, out c); masks[k] = c + 1; }
+            sb.Append("; far nodes " + nodes.Count + " (hidden by full mask " + full + ", drawn " + partial + ", unbuilt " + unbuilt + "); masks:");
+            foreach (var kv in masks) sb.Append(" " + kv.Key + "x" + kv.Value);
+            return sb.ToString();
+        }
+
         IEnumerator PlanetFarShots(string dir)
         {
             // name, spawn, altitude (m above ground), pitch down (deg), heading override (deg, NaN = spawn heading)
@@ -145,6 +161,7 @@ namespace NightRacer.Kn5Test
                 cam.clearFlags = CameraClearFlags.SolidColor; cam.backgroundColor = new Color(0.55f, 0.72f, 0.92f);
                 string row = "v5 " + name + ": alt " + F1(alt) + " m, nodes selected " + nodes + ", drawn objects " + draws + " (sectors " + pview.SectorObjects + " + far " + pview.FarObjects + "), triangles " + tris + ", frame mean " + F2(mean) + " ms / P95 " + F2(ms[(int)(ms.Count * 0.95) - 1]) + " ms, holes (magenta px below the horizon) " + holes + (st < 0 ? " [settle timeout]" : "");
                 prep.shots.Add(row); prep.rows.Add(row);
+                if (holes > 1000) prep.rows.Add("v5 diag " + name + ": " + PlanetDiag());
                 if (name.StartsWith("p3")) Check("v5: " + name + " no holes at the near/far border", holes == 0, holes + " magenta px");
             }
         }

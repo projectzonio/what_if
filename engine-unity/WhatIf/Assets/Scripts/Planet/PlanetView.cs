@@ -48,7 +48,7 @@ namespace NightRacer.PlanetViewer
         readonly ConcurrentDictionary<SectorId, SectorMeshData> prepared = new ConcurrentDictionary<SectorId, SectorMeshData>();
         readonly ConcurrentBag<SectorMeshData> dataPool = new ConcurrentBag<SectorMeshData>();
         PObj water; AnchorWorld anchors;
-        public readonly CostLog SectorCost = new CostLog(), FarCost = new CostLog(), MeshOnly = new CostLog(), ColliderCost = new CostLog(), UpdateCost = new CostLog(), SyncCost = new CostLog(), RebaseCost = new CostLog();
+        public readonly CostLog SectorCost = new CostLog(), FarCost = new CostLog(), MeshOnly = new CostLog(), ColliderCost = new CostLog(), UpdateCost = new CostLog(), SyncCost = new CostLog(), RebaseCost = new CostLog(), PlaceCost = new CostLog(), ActiveCost = new CostLog();
         public int Rebases, ReEmitted, Reprepared, FarBuilds, SectorBuilds, SectorRemoved, FarRemoved, PreparedTrimmed;
         public double LastAltitudeM, LastGroundM; public PVec3 CamPlanet; public SectorId CamSector;
         long frames; readonly Stopwatch sw = new Stopwatch();
@@ -81,9 +81,20 @@ namespace NightRacer.PlanetViewer
 
         public void CreateWater(double thetaMaxRad = 0.063)
         {
-            PVec3 c; Mesh m = FarMeshBuild.WaterCap(Frame, thetaMaxRad, 40, 64, out c);
-            water = NewObj("planet water", false); water.Mesh = m; water.Mf.sharedMesh = m; water.Centre = c; water.Ey = Frame.U; water.Ez = Frame.N; water.OwnAxes = true; water.Go.SetActive(true);
-            water.Mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; water.Mr.receiveShadows = false; Place(water);
+            waterTheta = thetaMaxRad;
+            water = NewObj("planet water", false);
+            water.Mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; water.Mr.receiveShadows = false;
+            BuildWater();
+        }
+
+        double waterTheta;
+        /// <summary>The sea cap is built around the current origin (rebuilt on every Rebase), so open ocean away from the first spawn is drawn too.</summary>
+        void BuildWater()
+        {
+            PVec3 c; Mesh m = FarMeshBuild.WaterCap(Frame, waterTheta, 40, 64, out c);
+            if (water.Mesh != null) UnityEngine.Object.Destroy(water.Mesh);
+            water.Mesh = m; water.Mf.sharedMesh = m; water.Centre = c; water.Ey = Frame.U; water.Ez = Frame.N; water.OwnAxes = true; water.Go.SetActive(true);
+            Place(water);
         }
 
         // ------------------------------------------------------------------ worker thread: sector data (colours + the emit of the current mode)
@@ -105,6 +116,7 @@ namespace NightRacer.PlanetViewer
                 }
             PlanetFrame f = Frame;
             if (Mode == EmitMode.Own) SectorMesh.EmitOwn(d); else SectorMesh.EmitShared(d, f);
+            d.Bnd = SectorMesh.BoundsOf(d);
             d.BuildMs = sw0.Elapsed.TotalMilliseconds;
             if (!prepared.TryAdd(id, d)) { SectorMeshData old; if (prepared.TryGetValue(id, out old) && !InUse(old)) { prepared[id] = d; dataPool.Add(old); } else dataPool.Add(d); }
         }
@@ -136,7 +148,7 @@ namespace NightRacer.PlanetViewer
             if (Mode == EmitMode.Shared) foreach (var kv in sectors) { ReEmit(kv.Value); }
             foreach (var kv in sectors) if (Mode == EmitMode.Own || true) PlaceSector(kv.Value);
             foreach (var kv in far) Place(kv.Value);
-            if (water != null) Place(water);
+            if (water != null) BuildWater();
             RebaseCost.Add(sw.Elapsed.TotalMilliseconds);
             return old;
         }
@@ -199,14 +211,18 @@ namespace NightRacer.PlanetViewer
         {
             SectorMeshData d; if (!prepared.TryGetValue(id, out d)) return;
             var s = Stopwatch.StartNew();
-            if (Mode == EmitMode.Shared && (!d.SharedEmit || d.FrameId != Frame.Id)) { SectorMesh.EmitShared(d, Frame); Reprepared++; }
-            else if (Mode == EmitMode.Own && d.SharedEmit) { SectorMesh.EmitOwn(d); Reprepared++; }
+            bool reemitted = false;
+            if (Mode == EmitMode.Shared && (!d.SharedEmit || d.FrameId != Frame.Id)) { SectorMesh.EmitShared(d, Frame); Reprepared++; reemitted = true; }
+            else if (Mode == EmitMode.Own && d.SharedEmit) { SectorMesh.EmitOwn(d); Reprepared++; reemitted = true; }
             PObj p = sectorPool.Count > 0 ? sectorPool.Pop() : NewObj("sector", true);
             p.Data = d; p.Centre = d.Sec.Centre; p.Ey = d.Sec.Up; p.Ez = d.Sec.North; p.OwnAxes = true; p.Tris = SectorMesh.Indices.Length / 3;
+            if (reemitted) d.Bnd = SectorMesh.BoundsOf(d);
             var m = Stopwatch.StartNew();
-            SectorMesh.Upload(p.Mesh, d.Verts, d.Verts.Length, SectorMesh.Indices, SectorMesh.BoundsOf(d), Colliders);
+            SectorMesh.Upload(p.Mesh, d.Verts, d.Verts.Length, SectorMesh.Indices, d.Bnd, Colliders);
             MeshOnly.Add(m.Elapsed.TotalMilliseconds);
-            PlaceSector(p); p.Go.SetActive(true); p.ColliderOn = false; p.Bake = null; p.BakeDone = false;
+            m.Restart(); PlaceSector(p); PlaceCost.Add(m.Elapsed.TotalMilliseconds);
+            m.Restart(); p.Go.SetActive(true); ActiveCost.Add(m.Elapsed.TotalMilliseconds);
+            p.ColliderOn = false; p.Bake = null; p.BakeDone = false;
             sectors[id] = p; SectorBuilds++;
             SectorCost.Add(s.Elapsed.TotalMilliseconds);
         }

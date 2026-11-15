@@ -303,6 +303,7 @@ namespace NightRacer.Kn5Test
                 prep.managedMiBEnd = GC.GetTotalMemory(false) / (double)MiB;
                 double s95 = pview.SectorCost.Pct(0.95);
                 prep.rows.Add("v1 sector integration (mesh upload + collider cook when on main): " + pview.SectorCost.Summary + "; mesh only " + pview.MeshOnly.Summary + "; collider assign " + pview.ColliderCost.Summary);
+                prep.rows.Add("v1 split: place " + pview.PlaceCost.Summary + "; SetActive " + pview.ActiveCost.Summary + " (bounds now computed on the worker thread)");
                 prep.rows.Add("v1 far node build + upload: " + pview.FarCost.Summary);
                 prep.rows.Add("v6 rebase: " + pview.RebaseCost.Summary + "; " + pview.Rebases + " rebases; re-emitted sectors " + pview.ReEmitted + "; max carried position error " + F3(prep.maxRebaseJumpM) + " m");
                 if (pview.SectorCost.Count > 0) Check("v1: sector integration P95 <= 1.0 ms", s95 <= 1.0, "P95 " + F3(s95) + " ms, max " + F3(pview.SectorCost.Max) + " ms over " + pview.SectorCost.Count + " sectors");

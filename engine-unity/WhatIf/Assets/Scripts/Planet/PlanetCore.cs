@@ -105,7 +105,7 @@ namespace NightRacer.PlanetViewer
         public readonly PVec3[] World = new PVec3[Count];
         public readonly float[] Lx = new float[Count], Ly = new float[Count], Lz = new float[Count];
         public readonly Color32[] Col = new Color32[Count];
-        public double BuildMs;
+        public double BuildMs; public UnityEngine.Bounds Bnd;
         // the emitted vertex array (own mode: sector frame; shared mode: the frame of FrameId) incl. skirt
         public readonly PVert[] Verts = new PVert[Count + SectorMesh.SkirtCount];
         public int FrameId; public bool Emitted, SharedEmit; public Vector3 SharedT;   // SharedT = snapped translation of the shared emit (Unity units)
