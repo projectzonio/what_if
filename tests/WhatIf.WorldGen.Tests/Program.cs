@@ -693,5 +693,16 @@ GNode N(RoadGraph g, double x, double z, string kind = NodeKind.Joint) => g.AddN
     Check("scatter: density multiplier 0 gives no trees, 0.5 gives fewer than 1 (multiplies the mask), the water mask leaves nothing on water", tAll > 50 && tNone == 0 && tHalf > 0 && tHalf < tAll && tWater == 0, tAll + " / " + tHalf + " / " + tNone + " / " + tWater);
 }
 
+// RG-177: the public vertical-profile entry (Generator.SolveVerticalProfile) outside a Generator run: pins and grade cap honoured, curve count = VerticalCurveViolations
+{
+    int m = 301; var s = new double[m]; var tg = new double[m]; var lo = new double[m]; var hi = new double[m]; var g = new double[m - 1]; var pin = new bool[m]; var y = new double[m];
+    for (int i = 0; i < m; i++) { s[i] = i * 10.0; tg[i] = 30 * Math.Sin(i * 0.05) + (i > 150 ? 25 : 0); lo[i] = tg[i] - 25; hi[i] = tg[i] + 15; if (i > 0) g[i - 1] = 0.9 * 0.129; }
+    lo[0] = hi[0] = tg[0] = 0; pin[0] = true; lo[m - 1] = hi[m - 1] = tg[m - 1] = 20; pin[m - 1] = true;
+    int beyond = Generator.SolveVerticalProfile(s, tg, lo, hi, g, pin, y, RoadClass.Secondary, 1.0, 300, out int infeasible);
+    double maxG = 0; for (int i = 1; i < m; i++) maxG = Math.Max(maxG, Math.Abs(y[i] - y[i - 1]) / 10.0);
+    bool inBounds = Enumerable.Range(0, m).All(i => y[i] >= lo[i] - 1e-9 && y[i] <= hi[i] + 1e-9);
+    Check("RG-177 SolveVerticalProfile: pinned ends kept, grade cap and bounds honoured, count = VerticalCurveViolations", y[0] == 0 && y[m - 1] == 20 && maxG <= 0.9 * 0.129 + 1e-9 && inBounds && infeasible == 0 && beyond == Generator.VerticalCurveViolations(s, y, RoadClass.Secondary, 1.0), $"ends {y[0]} / {y[m - 1]}, max grade {maxG:F4}, bounds {inBounds}, infeasible {infeasible}, beyond {beyond}");
+}
+
 Console.WriteLine(failures == 0 ? "ALL PASSED" : failures + " FAILED");
 return failures == 0 ? 0 : 1;
