@@ -14,6 +14,8 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\NightRacer.WorldGen\NightRacer.WorldGen.csproj" />
+    <!-- RG-061: Ai/RouteDriver outputs NightRacer.Physics.DriverInput (the only input physics plugins read). -->
+    <ProjectReference Include="..\NightRacer.Physics.Sdk\NightRacer.Physics.Sdk.csproj" />
     <InternalsVisibleTo Include="NightRacer.Racing.Tests" />
   </ItemGroup>
 </Project>

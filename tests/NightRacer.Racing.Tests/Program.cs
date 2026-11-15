@@ -237,5 +237,8 @@ foreach (long seed in new long[] { 1, 2, 3 })
     Check($"seed {seed}: generated circuit is deterministic", circuit2.ToJson() == circuit.ToJson());
 }
 
+// ---- RG-061: AI driver on a bicycle model ----
+AiTests.Run(Check);
+
 Console.WriteLine(failures == 0 ? "ALL PASSED" : failures + " FAILED");
 return failures == 0 ? 0 : 1;
