@@ -1,0 +1,318 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Globalization;
+using System.IO;
+using NightRacer.Game;
+using NightRacer.PlanetViewer;
+using NightRacer.Physics;
+using UnityEngine;
+using Debug = UnityEngine.Debug;
+using PVec3 = WhatIf.Planet.Vec3;
+using UPhysics = UnityEngine.Physics;
+using WhatIf.Planet;
+
+namespace NightRacer.Kn5Test
+{
+    // RG-179: What If planet viewer v0 (docs/what-if-planet-viewer.md). Dispatched from RunStreamKn5 (--stream-map planet).
+    //   --stream-run fly      camera along a great circle at --planet-altitude (default 50 m; 1000 m for p3) at --stream-speed (default 120 m/s): frame CSV + summary
+    //   --stream-run drive    the bot drives the real car along the same great circle (--stream-speed default 30 m/s)
+    //   --stream-run manual   keyboard / gamepad drive, R = last rolling checkpoint, Esc exits
+    //   --stream-run agent|shots   scripted shots + magenta seam counts at the named spawns (v4 / v5), JPGs in <report>/shots-<series>/
+    //   --planet-spawn p1|p1c|p2|p2e|p3|p3k|fc   --planet-heading <deg east=0 ccw>   --planet-emit own|shared   --planet-bake main|thread   --planet-upload-ms 1.5
+    //   --planet-rebase-m 1000   --planet-collider-m 200   --planet-far 0|1   --planet-empty 1 (baseline: no planet objects)   --planet-magenta 1 (clear colour magenta)
+    //   --planet-colliders 0|1 (default: on for drive/manual)   --warmup / --duration (seconds)   --resolution WxH
+    public sealed partial class Kn5TestRunner
+    {
+        [Serializable]
+        public sealed class PlanetReport
+        {
+            public string spawn, run, emit, bake, preset, resolution; public double altitudeM, speedMs, headingDeg;
+            public int frames; public double durationS, frameP50, frameP95, frameP99, frameMax, frameMean;
+            public double settleS, firstSectorS; public int settleTimeouts;
+            public string sectorCost, meshOnly, colliderCost, farCost, updateCost, syncCost, rebaseCost;
+            public int rebases, reEmitted, reprepared, sectorsBuilt, farBuilds, drawsMax, drawsAvg; public long trisMax; public double privateMiBStart, privateMiBPeak, managedMiBEnd;
+            public int resets, stuckResets; public double distanceM, maxRebaseJumpM;
+            public List<string> seam = new List<string>(), shots = new List<string>(), rows = new List<string>();
+        }
+
+        PlanetView pview; PlanetReport prep; Transform planetRoot; Material planetMat; PlanetSpawn pspawn; PVec3 pheading;
+        double pAlt, pSpeed; string pRun; bool pEmpty;
+
+        string F1(double v) { return v.ToString("F1", CultureInfo.InvariantCulture); }
+        string F3(double v) { return v.ToString("F3", CultureInfo.InvariantCulture); }
+
+        // ---------------------------------------------------------------------------------------------------------------- entry
+        IEnumerator RunStreamPlanet()
+        {
+            srep.map = "planet";
+            pRun = Arg("--stream-run", "fly");
+            prep = new PlanetReport { run = pRun };
+            if (!PlanetSpawn.Find(Arg("--planet-spawn", "p1"), out pspawn)) { Refuse("--planet-spawn unknown (p1|p1c|p2|p2e|p3|p3k|fc)"); yield break; }
+            if (pRun != "fly" && pRun != "drive" && pRun != "manual" && pRun != "agent" && pRun != "shots") { Refuse("--stream-run " + pRun + " is not available for --stream-map planet (fly|drive|manual|agent|shots)"); yield break; }
+            if (pspawn.Name == "p1" && Arg("--planet-heading") == null && (pRun == "fly" || pRun == "drive")) pspawn.HeadingDeg = 45;   // 45 deg: no sea within 30 km (the user ride heads for the sea at 158 deg)
+            if (Arg("--planet-heading") != null) pspawn.HeadingDeg = double.Parse(Arg("--planet-heading"), CultureInfo.InvariantCulture);
+            pAlt = Arg("--planet-altitude") != null ? double.Parse(Arg("--planet-altitude"), CultureInfo.InvariantCulture) : (pRun == "fly" ? (pspawn.AltitudeM > 100 ? pspawn.AltitudeM : 50.0) : pspawn.AltitudeM);
+            pSpeed = SF("--stream-speed", pRun == "fly" ? 120f : 30f);
+            pEmpty = Arg("--planet-empty", "0") == "1";
+            pheading = pspawn.Heading();
+            prep.spawn = pspawn.Name; prep.altitudeM = pAlt; prep.speedMs = pSpeed; prep.headingDeg = pspawn.HeadingDeg;
+            prep.emit = Arg("--planet-emit", "own"); prep.bake = Arg("--planet-bake", "main"); prep.preset = Has("--graphics-lab") ? Path.GetFileNameWithoutExtension(Arg("--graphics-lab")) : "none";
+            if (prep.emit != "own" && prep.emit != "shared") { Refuse("--planet-emit own|shared"); yield break; }
+            Shader sh = Resources.Load<Shader>("Planet/PlanetTerrain");
+            if (sh == null) { Refuse("Resources/Planet/PlanetTerrain shader missing from the player"); yield break; }
+            planetMat = new Material(sh) { name = "planet terrain" };
+            planetRoot = new GameObject("PlanetRoot").transform;
+            rep.kn5File = "planet anchors seed 1, spawn " + pspawn.Name + " (" + pspawn.Why + ")";
+            Phase("planet: setup");
+            yield return null;
+
+            // resolution + preset (measured runs: 1920x1080 exclusive like the stream measure; shots / manual keep the window)
+            bool measured = pRun == "fly" || pRun == "drive";
+            if (measured && Arg("--planet-windowed", "0") != "1")
+            {
+                string[] res = Arg("--resolution", "1920x1080").Split('x'); int rw = int.Parse(res[0]), rh = int.Parse(res[1]); prep.resolution = res[0] + "x" + res[1];
+                TakeForeground(); Screen.SetResolution(rw, rh, FullScreenMode.ExclusiveFullScreen);
+                yield return WaitForResolution(rw, rh);
+                if (Screen.width != rw || Screen.height != rh || Screen.fullScreenMode != FullScreenMode.ExclusiveFullScreen)
+                {
+                    rep.status = "fail"; rep.exitCode = 2; rep.error = "requested " + rw + "x" + rh + " exclusive fullscreen, got " + Screen.width + "x" + Screen.height + " " + Screen.fullScreenMode;
+                    Check("render resolution applied", false, rep.error); Finish(); yield break;
+                }
+            }
+            else prep.resolution = Screen.width + "x" + Screen.height + " (window)";
+            yield return AttachStreamGraphicsLab();
+            if (rep.status == "fail" || rep.exitCode != 0) yield break;
+            cam.nearClipPlane = 0.3f; cam.farClipPlane = (float)SF("--planet-far-clip", 400000f);
+            if (Arg("--planet-magenta", "0") == "1") MagentaOn(true); else { cam.clearFlags = CameraClearFlags.SolidColor; cam.backgroundColor = new Color(0.55f, 0.72f, 0.92f); }
+            if (Arg("--planet-fog", "-") != "-") RenderSettings.fog = Arg("--planet-fog") == "1";
+
+            // the planet layer
+            bool cols = Arg("--planet-colliders", (pRun == "drive" || pRun == "manual") ? "1" : "0") == "1";
+            pview = new PlanetView(1UL, planetRoot, planetMat)
+            {
+                Mode = prep.emit == "shared" ? EmitMode.Shared : EmitMode.Own, Colliders = cols, BakeThread = prep.bake == "thread", UploadBudgetMs = SF("--planet-upload-ms", 1.5f),
+                ColliderRadiusM = SF("--planet-collider-m", 200f), FarOn = Arg("--planet-far", "1") != "0"
+            };
+            pview.SetFrame(pspawn.Dir);
+            if (!pEmpty) { pview.CreateWater(); pview.Streamer.PrebuildFar(3); }
+            procBaseMiB = (double)Mem().PrivateUsage / MiB; prep.privateMiBStart = procBaseMiB;
+            rep.notes.Add("RG-179 planet viewer: run " + pRun + ", spawn " + pspawn.Name + ", emit " + prep.emit + ", bake " + prep.bake + ", colliders " + cols + ", upload budget " + F1(pview.UploadBudgetMs) + " ms, empty " + pEmpty);
+
+            if (!AttachAgentPortPlanet()) yield break;
+            if (pRun == "fly") yield return PlanetFly();
+            else if (pRun == "drive" || pRun == "manual") yield return PlanetCar(pRun == "manual");
+            else yield return PlanetShotsRun();
+            PlanetFinish();
+        }
+
+        double procBaseMiB;
+        bool AttachAgentPortPlanet() { if (Has("--agent-port")) { Refuse("--agent-port is not wired for --stream-map planet in v0 (--stream-run agent = scripted shots; see the outbox)"); return false; } return true; }
+
+        void MagentaOn(bool on)
+        {
+            if (on) { cam.clearFlags = CameraClearFlags.SolidColor; cam.backgroundColor = new Color(1f, 0f, 1f); RenderSettings.fog = false; RenderSettings.skybox = null; }
+            else { cam.backgroundColor = new Color(0.55f, 0.72f, 0.92f); }
+            var urp = cam.GetComponent<UnityEngine.Rendering.Universal.UniversalAdditionalCameraData>();
+            if (urp != null && on) urp.renderPostProcessing = false;
+        }
+
+        // ---------------------------------------------------------------------------------------------------------------- shared helpers
+        sealed class PlanetPath
+        {
+            public PVec3 D0, H0; public double Speed;
+            public void At(double s, out PVec3 dir, out PVec3 head) { double a = s / CubeSphere.Radius; dir = D0 * Math.Cos(a) + H0 * Math.Sin(a); head = H0 * Math.Cos(a) - D0 * Math.Sin(a); }
+        }
+
+        void PlaceCamera(PVec3 pos, PVec3 fwd)
+        {
+            PlanetFrame f = pview.Frame; Vector3 u = f.ToUnity(pos);
+            cam.transform.SetPositionAndRotation(u, Quaternion.LookRotation(f.DirToUnity(fwd), f.DirToUnity(pos.Normalized())));
+        }
+
+        // Fill until the area around the camera is integrated (cold start); returns the seconds it took, -1 on timeout
+        IEnumerator PlanetSettle(Func<Vector3> focus, double radiusM, double timeoutS, int needFrames, Action<double> done)
+        {
+            var sw = Stopwatch.StartNew(); int stable = 0; double last = Time.unscaledDeltaTime; double first = -1;
+            while (sw.Elapsed.TotalSeconds < timeoutS)
+            {
+                Vector3 fu = focus();
+                pview.Tick(cam.transform.position, fu, Math.Max(0.001, Time.unscaledDeltaTime), true);
+                if (first < 0 && pview.SectorObjects > 0) first = sw.Elapsed.TotalSeconds;
+                bool ok = pview.Settled(fu, radiusM) && pview.Streamer.Info.FarRequests == 0;
+                stable = ok ? stable + 1 : 0;
+                if (stable >= needFrames) { prep.firstSectorS = first; done(sw.Elapsed.TotalSeconds); yield break; }
+                yield return null;
+            }
+            prep.firstSectorS = first; prep.settleTimeouts++; done(-1);
+        }
+
+        // ---------------------------------------------------------------------------------------------------------------- fly
+        IEnumerator PlanetFly()
+        {
+            var path = new PlanetPath { D0 = pspawn.Dir.Normalized(), H0 = pheading, Speed = pSpeed };
+            PVec3 dir, head; path.At(0, out dir, out head);
+            double ground = PlanetColors.Surface(1UL).Height(dir);
+            PVec3 pos = dir * (CubeSphere.Radius + ground + pAlt);
+            PlaceCamera(pos, head);
+            double settle = -1;
+            if (!pEmpty) { yield return PlanetSettle(() => cam.transform.position, 300, 240, 30, v => settle = v); prep.settleS = settle; Check("planet: first fill settled (sectors within 300 m integrated, far requests drained)", settle >= 0, settle >= 0 ? F1(settle) + " s" : "timeout 240 s"); }
+            double warm = SF("--warmup", 10f), dur = SF("--duration", 300f), rebaseM = SF("--planet-rebase-m", 1000f);
+            var frameMs = new List<double>(40000); var csv = new System.Text.StringBuilder("t_s,frame_ms,update_ms,sync_ms,draws,tris,sectors,far,rebases,private_mib\n");
+            double t = 0, s = 0, smoothGround = ground; double peakPriv = 0, nextMem = 0; int drawsMax = 0, drawsSum = 0; long trisMax = 0; int recorded = 0;
+            Check("planet: fly started", true, "great circle from " + pspawn.Name + ", heading " + F1(pspawn.HeadingDeg) + " deg, " + F1(pAlt) + " m above ground, " + F1(pSpeed) + " m/s, warm-up " + F1(warm) + " s, window " + F1(dur) + " s");
+            while (t < warm + dur && !AgentQuitRequested)
+            {
+                yield return null;
+                float dt = Time.unscaledDeltaTime; t += dt; s += pSpeed * dt;
+                path.At(s, out dir, out head);
+                double h = PlanetColors.Surface(1UL).Height(dir); smoothGround += (h - smoothGround) * (1.0 - Math.Exp(-dt / 1.0));
+                pos = dir * (CubeSphere.Radius + smoothGround + pAlt);
+                Vector3 cu = pview.Frame.ToUnity(pos);
+                if (new Vector2(cu.x, cu.z).magnitude > rebaseM) pview.Rebase(dir);
+                PlaceCamera(pos, head);
+                if (!pEmpty) pview.Tick(cam.transform.position, cam.transform.position, dt);
+                if (t > warm)
+                {
+                    recorded++; frameMs.Add(dt * 1000.0);
+                    int dr = pview.Draws; long tr = pview.Triangles; drawsMax = Math.Max(drawsMax, dr); drawsSum += dr; trisMax = Math.Max(trisMax, tr);
+                    if (pview.UpdateCost.Count > 0 && recorded % 3 == 0)
+                        csv.Append(F3(t - warm)).Append(',').Append(F3(dt * 1000.0)).Append(',').Append(F3(pview.UpdateCost.Ms[pview.UpdateCost.Count - 1])).Append(',').Append(F3(pview.SyncCost.Ms[pview.SyncCost.Count - 1])).Append(',').Append(dr).Append(',').Append(tr).Append(',').Append(pview.SectorObjects).Append(',').Append(pview.FarObjects).Append(',').Append(pview.Rebases).Append(',').Append(F1((double)Mem().PrivateUsage / MiB)).Append('\n');
+                    if (t > nextMem) { nextMem = t + 1; peakPriv = Math.Max(peakPriv, (double)Mem().PrivateUsage / MiB); }
+                }
+            }
+            prep.distanceM = s; FillFrameStats(frameMs, drawsMax, drawsSum, trisMax, peakPriv, recorded);
+            try { File.WriteAllText(Path.Combine(reportDir, "planet-" + series + "-frames.csv"), csv.ToString()); } catch (Exception e) { rep.notes.Add("frame csv: " + e.Message); }
+        }
+
+        void FillFrameStats(List<double> ms, int drawsMax, int drawsSum, long trisMax, double peakPriv, int n)
+        {
+            ms.Sort(); Func<double, double> pct = q => ms.Count == 0 ? 0 : ms[Math.Max(0, Math.Min(ms.Count - 1, (int)Math.Ceiling(q * ms.Count) - 1))];
+            double sum = 0; foreach (double x in ms) sum += x;
+            prep.frames = ms.Count; prep.frameP50 = pct(0.5); prep.frameP95 = pct(0.95); prep.frameP99 = pct(0.99); prep.frameMax = ms.Count > 0 ? ms[ms.Count - 1] : 0; prep.frameMean = ms.Count > 0 ? sum / ms.Count : 0;
+            prep.drawsMax = drawsMax; prep.drawsAvg = n > 0 ? drawsSum / n : 0; prep.trisMax = trisMax; prep.privateMiBPeak = peakPriv;
+            double over = 0; foreach (double x in ms) if (x > 33.4) over++;
+            Check("v2: frames recorded", ms.Count > 100, ms.Count + " frames; P50 " + F2(prep.frameP50) + " / P95 " + F2(prep.frameP95) + " / P99 " + F2(prep.frameP99) + " / max " + F2(prep.frameMax) + " ms; " + over + " frames > 33.4 ms");
+        }
+
+        // ---------------------------------------------------------------------------------------------------------------- car (drive = bot, manual = input)
+        IEnumerator PlanetCar(bool manual)
+        {
+            PVec3 d0 = pspawn.Dir.Normalized();
+            PlaceCamera(d0 * (CubeSphere.Radius + PlanetColors.Surface(1UL).Height(d0) + 3.0), pheading);
+            double settle = -1;
+            yield return PlanetSettle(() => Vector3.zero, 160, 240, 20, v => settle = v);
+            prep.settleS = settle; Check("planet: spawn area integrated + colliders ready", settle >= 0, settle >= 0 ? F1(settle) + " s" : "timeout 240 s");
+            if (settle < 0) { rep.status = "fail"; rep.exitCode = 1; yield break; }
+            RaycastHit hit;
+            if (!UPhysics.Raycast(new Vector3(0, 4000f, 0), Vector3.down, out hit, 8000f)) { Check("planet: ground under the spawn", false, "no collider hit"); rep.status = "fail"; rep.exitCode = 1; yield break; }
+            Vector3 headU = pview.Frame.DirToUnity(pheading); headU.y = 0; headU.Normalize();
+            Vector3 spawn = hit.point + Vector3.up * 0.4f; Quaternion rot = Quaternion.LookRotation(headU, Vector3.up);
+            if (!SpawnCar(spawn, rot)) { rep.status = "fail"; rep.exitCode = 1; yield break; }
+            QualitySettings.vSyncCount = manual ? 1 : 0;
+            CameraRig rig = cam.GetComponent<CameraRig>() ?? cam.gameObject.AddComponent<CameraRig>(); rig.Attach(car.transform);
+            adapter.Input = default(DriverInput);
+            InputController ctl = null;
+            if (manual)
+            {
+                InputSettingsResult settings = InputSettingsLoader.LoadDefaultLocations();
+                ctl = car.AddComponent<InputController>(); ctl.Init(adapter, InputPipeline.Create(settings.Settings)); ctl.SetResetPose(spawn, rot);
+                FrameCap.ApplyForDrive(gameObject, "kn5-planet-manual");
+            }
+            var hud = gameObject.AddComponent<PlanetHud>();
+            PVec3 rollPos = pview.Frame.FromUnity(spawn), rollFwd = pheading; double rollT = 0;
+            var path = new PlanetPath { D0 = d0, H0 = pheading, Speed = pSpeed };
+            PVec3 pn = PVec3.Cross(d0, pheading).Normalized();
+            double warm = SF("--warmup", 10f), dur = manual ? SF("--kn5-seconds", 1800f) : SF("--duration", 300f), rebaseM = SF("--planet-rebase-m", 1000f);
+            var frameMs = new List<double>(40000); double t = 0, stuckS = 0, peakPriv = 0, nextMem = 0, travelled = 0; int drawsMax = 0, drawsSum = 0, recorded = 0; long trisMax = 0;
+            Vector3 lastPos = spawn; bool restoreInterp = false; RigidbodyInterpolation interp = rb.interpolation; int resets = ctl != null ? ctl.ResetsRequested : 0; double maxJump = 0;
+            hud.Text = () => "planet " + pspawn.Name + "  " + F1(rb.linearVelocity.magnitude * 3.6) + " km/h  alt " + F1(pview.LastAltitudeM) + " m  sectors " + pview.SectorObjects + " far " + pview.FarObjects + "  rebases " + pview.Rebases + "  " + pview.Streamer.Info.CameraRegion + (pview.Streamer.Info.CameraRegionReady ? "" : " (region pending)");
+            Check("planet: car spawned", true, "at " + F1(spawn.y) + " m above sea, " + (manual ? "manual (R = rolling checkpoint, Esc exits)" : "bot at " + F1(pSpeed) + " m/s"));
+            while (!UnityEngine.Input.GetKeyDown(KeyCode.Escape) && !AgentQuitRequested && t < (manual ? dur : warm + dur))
+            {
+                yield return null;
+                float dt = Time.unscaledDeltaTime; t += dt;
+                if (restoreInterp) { rb.interpolation = interp; restoreInterp = false; }
+                // rebase when the car is rebaseM away from the origin (horizontal)
+                Vector3 cp = rb.position;
+                if (new Vector2(cp.x, cp.z).magnitude > rebaseM)
+                {
+                    PlanetFrame old = pview.Frame; PVec3 pc = old.FromUnity(cp), pcam = old.FromUnity(cam.transform.position); Quaternion camR = cam.transform.rotation;
+                    Vector3 lv = rb.linearVelocity, av = rb.angularVelocity; Quaternion rr = rb.rotation;
+                    pview.Rebase(pc.Normalized()); PlanetFrame nf = pview.Frame; Quaternion q = PlanetFrame.Between(old, nf);
+                    rb.interpolation = RigidbodyInterpolation.None; restoreInterp = true;
+                    Vector3 np = nf.ToUnity(pc); rb.position = np; rb.rotation = q * rr; rb.linearVelocity = q * lv; rb.angularVelocity = q * av;
+                    car.transform.SetPositionAndRotation(np, q * rr); cam.transform.SetPositionAndRotation(nf.ToUnity(pcam), q * camR); UPhysics.SyncTransforms();
+                    maxJump = Math.Max(maxJump, (nf.FromUnity(np) - pc).Length);   // exactness of the carried position (planet frame, m)
+                    lastPos = np; rollPos = pc;
+                }
+                cp = rb.position; travelled += (cp - lastPos).magnitude; lastPos = cp;
+                if (!pEmpty) pview.Tick(cam.transform.position, cp, dt);
+                // rolling checkpoint (planet coordinates, safe against a rebase) every 4 s while upright and moving
+                rollT += dt;
+                if (rollT > 4 && rb.linearVelocity.magnitude > 4f && Vector3.Dot(rb.transform.up, Vector3.up) > 0.8f) { rollT = 0; rollPos = pview.Frame.FromUnity(cp); rollFwd = pview.Frame.DirFromUnity(rb.transform.forward); }
+                if (ctl != null)
+                {
+                    Vector3 rp = pview.Frame.ToUnity(rollPos) + Vector3.up * 0.6f; Vector3 rf = pview.Frame.DirToUnity(rollFwd); rf.y = 0; if (rf.sqrMagnitude < 1e-4f) rf = Vector3.forward;
+                    ctl.SetResetPose(rp, Quaternion.LookRotation(rf.normalized, Vector3.up));
+                    if (ctl.ResetsRequested != resets) { resets = ctl.ResetsRequested; prep.resets++; }
+                }
+                else
+                {
+                    Vector3 v = rb.linearVelocity; PVec3 dN = pview.Frame.FromUnity(cp).Normalized();
+                    PVec3 th = PVec3.Cross(pn, dN).Normalized(); Vector3 tu = pview.Frame.DirToUnity(th); tu.y = 0; Vector3 fu = rb.transform.forward; fu.y = 0;
+                    float err = tu.sqrMagnitude > 1e-6f && fu.sqrMagnitude > 1e-6f ? Vector3.SignedAngle(fu, tu, Vector3.up) : 0f;
+                    float speed = v.magnitude, target = (float)pSpeed;
+                    adapter.Input = new DriverInput { Steer = Mathf.Clamp(err / 25f, -1f, 1f), Throttle = Mathf.Clamp01((target - speed) * 0.4f), Brake = speed > target + 4f ? 0.4f : 0f };
+                    stuckS = speed < 0.6f && t > 6 ? stuckS + dt : 0; bool flipped = Vector3.Dot(rb.transform.up, Vector3.up) < 0.25f;
+                    if (stuckS > 4 || flipped)
+                    {
+                        stuckS = 0; prep.stuckResets++;
+                        Vector3 rp = pview.Frame.ToUnity(rollPos); RaycastHit h2; Vector3 rf = pview.Frame.DirToUnity(rollFwd); rf.y = 0; if (rf.sqrMagnitude < 1e-4f) rf = tu.sqrMagnitude > 0 ? tu : Vector3.forward;
+                        if (UPhysics.Raycast(rp + Vector3.up * 200f, Vector3.down, out h2, 400f)) rp = h2.point;
+                        adapter.RequestTeleport(rp + Vector3.up * 0.6f, Quaternion.LookRotation(rf.normalized, Vector3.up), Vector3.zero, Vector3.zero);
+                    }
+                }
+                if (!manual && t > warm)
+                {
+                    recorded++; frameMs.Add(dt * 1000.0); int dr = pview.Draws; long tr = pview.Triangles; drawsMax = Math.Max(drawsMax, dr); drawsSum += dr; trisMax = Math.Max(trisMax, tr);
+                    if (t > nextMem) { nextMem = t + 1; peakPriv = Math.Max(peakPriv, (double)Mem().PrivateUsage / MiB); }
+                }
+            }
+            Destroy(hud);
+            prep.distanceM = travelled; prep.maxRebaseJumpM = maxJump;
+            if (!manual) FillFrameStats(frameMs, drawsMax, drawsSum, trisMax, peakPriv, recorded);
+            else rep.notes.Add("planet manual drive: " + prep.resets + " resets (R), " + pview.Rebases + " rebases; user verdict is recorded separately");
+        }
+
+        sealed class PlanetHud : MonoBehaviour
+        {
+            public Func<string> Text; GUIStyle st;
+            void OnGUI() { if (Text == null) return; if (st == null) { st = new GUIStyle(GUI.skin.label) { fontSize = 16, fontStyle = FontStyle.Bold }; st.normal.textColor = Color.white; } GUI.Label(new Rect(14, 10, 1500, 28), Text(), st); }
+        }
+
+        // ---------------------------------------------------------------------------------------------------------------- finish
+        void PlanetFinish()
+        {
+            if (pview != null)
+            {
+                prep.sectorCost = pview.SectorCost.Summary; prep.meshOnly = pview.MeshOnly.Summary; prep.colliderCost = pview.ColliderCost.Summary; prep.farCost = pview.FarCost.Summary;
+                prep.updateCost = pview.UpdateCost.Summary; prep.syncCost = pview.SyncCost.Summary; prep.rebaseCost = pview.RebaseCost.Summary;
+                prep.rebases = pview.Rebases; prep.reEmitted = pview.ReEmitted; prep.reprepared = pview.Reprepared; prep.sectorsBuilt = pview.SectorBuilds; prep.farBuilds = pview.FarBuilds;
+                prep.managedMiBEnd = GC.GetTotalMemory(false) / (double)MiB;
+                double s95 = pview.SectorCost.Pct(0.95);
+                prep.rows.Add("v1 sector integration (mesh upload + collider cook when on main): " + pview.SectorCost.Summary + "; mesh only " + pview.MeshOnly.Summary + "; collider assign " + pview.ColliderCost.Summary);
+                prep.rows.Add("v1 far node build + upload: " + pview.FarCost.Summary);
+                prep.rows.Add("v6 rebase: " + pview.RebaseCost.Summary + "; " + pview.Rebases + " rebases; re-emitted sectors " + pview.ReEmitted + "; max carried position error " + F3(prep.maxRebaseJumpM) + " m");
+                if (pview.SectorCost.Count > 0) Check("v1: sector integration P95 <= 1.0 ms", s95 <= 1.0, "P95 " + F3(s95) + " ms, max " + F3(pview.SectorCost.Max) + " ms over " + pview.SectorCost.Count + " sectors");
+                pview.Dispose();
+            }
+            foreach (string r in prep.rows) rep.notes.Add("RG-179 " + r);
+            foreach (string r in prep.seam) rep.notes.Add("RG-179 seam: " + r);
+            try { File.WriteAllText(Path.Combine(reportDir, "planet-" + series + ".json"), JsonUtility.ToJson(prep, true)); } catch (Exception e) { rep.notes.Add("planet report: " + e.Message); }
+            rep.memoryAtEnd = Snapshot();
+            Finish();
+        }
+    }
+}

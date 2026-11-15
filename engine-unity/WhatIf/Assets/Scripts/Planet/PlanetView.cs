@@ -1,0 +1,293 @@
+using System;
+using System.Collections.Concurrent;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Threading.Tasks;
+using UnityEngine;
+using WhatIf.Planet;
+using WhatIf.Planet.Anchors;
+using WhatIf.Planet.FarLayer;
+using WhatIf.Planet.Runtime;
+using WhatIf.Planet.Surface;
+using WhatIf.Planet.WorldGen;
+using PVec3 = WhatIf.Planet.Vec3;
+
+namespace NightRacer.PlanetViewer
+{
+    /// <summary>Per-category cost samples (ms), kept as lists for median / P95 / max.</summary>
+    public sealed class CostLog
+    {
+        public readonly List<double> Ms = new List<double>();
+        public void Add(double ms) { Ms.Add(ms); }
+        public int Count => Ms.Count;
+        public double Pct(double q) { if (Ms.Count == 0) return 0; var a = Ms.ToArray(); Array.Sort(a); int i = (int)Math.Ceiling(q * a.Length) - 1; return a[Math.Max(0, Math.Min(a.Length - 1, i))]; }
+        public double Max => Ms.Count == 0 ? 0 : Pct(1.0);
+        public string Summary => Count == 0 ? "n=0" : "n=" + Count + " median " + Pct(0.5).ToString("F3") + " / P95 " + Pct(0.95).ToString("F3") + " / max " + Max.ToString("F3") + " ms";
+    }
+
+    sealed class PObj
+    {
+        public GameObject Go; public MeshFilter Mf; public MeshRenderer Mr; public MeshCollider Col; public Mesh Mesh;
+        public PVec3 Centre, Ey, Ez;             // placement: the object's local axes (y up, z north) as planet vectors + its centre
+        public bool OwnAxes;                     // own mode sector: placed with RotationOf(Ey, Ez); shared mode: rotation of the frame it was emitted in
+        public SectorMeshData Data; public ushort Mask; public int Tris;
+        public bool ColliderOn; public Task Bake; public bool BakeDone; public int ColliderFrame;
+    }
+
+    /// <summary>
+    /// RG-179: the viewer's planet layer: PlanetStreamer (anchor content, seed 1) -> Unity meshes. Floating origin: double positions on the CPU, float only relative to the current PlanetFrame;
+    /// Rebase() moves the frame (objects keep their own axes, only their transforms change). Mesh upload is budgeted per Tick; a collider is baked for the sectors near the focus point.
+    /// </summary>
+    public sealed class PlanetView : IDisposable
+    {
+        public readonly ulong Seed; public PlanetFrame Frame; public readonly PlanetStreamer Streamer;
+        public EmitMode Mode = EmitMode.Own; public bool Colliders = true, BakeThread; public double ColliderRadiusM = 200; public double UploadBudgetMs = 1.5; public bool FarOn = true;
+        readonly Transform root; readonly Material mat;
+        readonly Dictionary<SectorId, PObj> sectors = new Dictionary<SectorId, PObj>(); readonly Dictionary<long, PObj> far = new Dictionary<long, PObj>();
+        readonly Stack<PObj> sectorPool = new Stack<PObj>(), farPool = new Stack<PObj>();
+        readonly ConcurrentDictionary<SectorId, SectorMeshData> prepared = new ConcurrentDictionary<SectorId, SectorMeshData>();
+        readonly ConcurrentBag<SectorMeshData> dataPool = new ConcurrentBag<SectorMeshData>();
+        PObj water; AnchorWorld anchors;
+        public readonly CostLog SectorCost = new CostLog(), FarCost = new CostLog(), MeshOnly = new CostLog(), ColliderCost = new CostLog(), UpdateCost = new CostLog(), SyncCost = new CostLog(), RebaseCost = new CostLog();
+        public int Rebases, ReEmitted, Reprepared, FarBuilds, SectorBuilds, SectorRemoved, FarRemoved, PreparedTrimmed;
+        public double LastAltitudeM, LastGroundM; public PVec3 CamPlanet; public SectorId CamSector;
+        long frames; readonly Stopwatch sw = new Stopwatch();
+
+        public PlanetView(ulong seed, Transform parent, Material terrain)
+        {
+            Seed = seed; root = new GameObject("PlanetView").transform; root.SetParent(parent, false); mat = terrain;
+            anchors = new AnchorWorld(seed);
+            Func<PVec3, double> heightFunc = d => PlanetColors.Surface(seed).Height(d);
+            Streamer = new PlanetStreamer(id => { anchors.Prepare(id); return new AnchorContent(anchors); }, heightFunc);
+            Streamer.OnSectorBuilt = OnBuilt;
+            Frame = new PlanetFrame(new PVec3(0, 1, 0));
+        }
+
+        public void SetFrame(PVec3 dir) { Frame = new PlanetFrame(dir); }
+
+        /// <summary>Switches the emit mode of everything shown and everything prepared (the seam test runs both modes in one session).</summary>
+        public void SetMode(EmitMode m)
+        {
+            if (m == Mode) return;
+            Mode = m;
+            foreach (var kv in sectors)
+            {
+                PObj p = kv.Value;
+                if (m == EmitMode.Own) SectorMesh.EmitOwn(p.Data); else SectorMesh.EmitShared(p.Data, Frame);
+                SectorMesh.Upload(p.Mesh, p.Data.Verts, p.Data.Verts.Length, SectorMesh.Indices, SectorMesh.BoundsOf(p.Data), Colliders);
+                PlaceSector(p); if (p.Col != null && p.ColliderOn) { p.Col.sharedMesh = null; p.ColliderOn = false; p.Bake = null; p.BakeDone = false; }
+            }
+        }
+
+        public void CreateWater(double thetaMaxRad = 0.063)
+        {
+            PVec3 c; Mesh m = FarMeshBuild.WaterCap(Frame, thetaMaxRad, 40, 64, out c);
+            water = NewObj("planet water", false); water.Mesh = m; water.Mf.sharedMesh = m; water.Centre = c; water.Ey = Frame.U; water.Ez = Frame.N; water.OwnAxes = true; water.Go.SetActive(true);
+            water.Mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; water.Mr.receiveShadows = false; Place(water);
+        }
+
+        // ------------------------------------------------------------------ worker thread: sector data (colours + the emit of the current mode)
+        void OnBuilt(SectorId id, AdaptedSector o)
+        {
+            var sw0 = Stopwatch.StartNew();
+            SectorMeshData d; if (!dataPool.TryTake(out d)) d = new SectorMeshData();
+            d.Id = id; d.Sec = new QuadSector(id); d.Emitted = false;
+            Array.Copy(o.World, d.World, SectorMeshData.Count); Array.Copy(o.Lx, d.Lx, SectorMeshData.Count); Array.Copy(o.Ly, d.Ly, SectorMeshData.Count); Array.Copy(o.Lz, d.Lz, SectorMeshData.Count);
+            var surf = PlanetColors.Surface(Seed); const int G = 8, V = SectorMeshData.V; var fg = new float[(G + 1) * (G + 1)];
+            for (int gj = 0; gj <= G; gj++) for (int gi = 0; gi <= G; gi++) { PVec3 w = o.World[gj * 8 * V + gi * 8]; fg[gj * (G + 1) + gi] = surf.Sample(w.Normalized()).Forest; }
+            for (int j = 0; j < V; j++)
+                for (int i = 0; i < V; i++)
+                {
+                    int n = j * V + i; float fx = i / 8f, fy = j / 8f; int ix = Math.Min(G - 1, (int)fx), iy = Math.Min(G - 1, (int)fy); float tx = fx - ix, ty = fy - iy;
+                    float f0 = fg[iy * (G + 1) + ix] * (1 - tx) + fg[iy * (G + 1) + ix + 1] * tx, f1 = fg[(iy + 1) * (G + 1) + ix] * (1 - tx) + fg[(iy + 1) * (G + 1) + ix + 1] * tx, forest = f0 * (1 - ty) + f1 * ty;
+                    double h = o.PlanetBase[n] + o.Contribution[n]; bool built = Math.Abs(o.Contribution[n]) > 0.05;
+                    d.Col[n] = PlanetColors.Of(h, forest, built);
+                }
+            PlanetFrame f = Frame;
+            if (Mode == EmitMode.Own) SectorMesh.EmitOwn(d); else SectorMesh.EmitShared(d, f);
+            d.BuildMs = sw0.Elapsed.TotalMilliseconds;
+            if (!prepared.TryAdd(id, d)) { SectorMeshData old; if (prepared.TryGetValue(id, out old) && !InUse(old)) { prepared[id] = d; dataPool.Add(old); } else dataPool.Add(d); }
+        }
+
+        bool InUse(SectorMeshData d) { PObj p; return sectors.TryGetValue(d.Id, out p) && p.Data == d; }
+
+        // ------------------------------------------------------------------ main thread
+        PObj NewObj(string name, bool collider)
+        {
+            var go = new GameObject(name); go.transform.SetParent(root, false);
+            var p = new PObj { Go = go, Mf = go.AddComponent<MeshFilter>(), Mr = go.AddComponent<MeshRenderer>() };
+            p.Mr.sharedMaterial = mat; p.Mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; p.Mr.receiveShadows = false; p.Mr.lightProbeUsage = UnityEngine.Rendering.LightProbeUsage.Off; p.Mr.reflectionProbeUsage = UnityEngine.Rendering.ReflectionProbeUsage.Off;
+            p.Mesh = new Mesh { name = name }; p.Mesh.MarkDynamic(); p.Mf.sharedMesh = p.Mesh;
+            if (collider) { p.Col = go.AddComponent<MeshCollider>(); p.Col.enabled = true; p.Col.sharedMesh = null; }
+            return p;
+        }
+
+        void Place(PObj p)
+        {
+            Vector3 pos = Frame.ToUnity(p.Centre);
+            p.Go.transform.SetPositionAndRotation(pos, Frame.RotationOf(p.Ey, p.Ez));
+        }
+
+        /// <summary>Moves the origin to dir (a planet direction, usually under the focus). Returns the old frame; the caller moves its car / camera with Frame.Between(old, Frame).</summary>
+        public PlanetFrame Rebase(PVec3 dir)
+        {
+            sw.Restart();
+            PlanetFrame old = Frame; Frame = new PlanetFrame(dir); Rebases++;
+            if (Mode == EmitMode.Shared) foreach (var kv in sectors) { ReEmit(kv.Value); }
+            foreach (var kv in sectors) if (Mode == EmitMode.Own || true) PlaceSector(kv.Value);
+            foreach (var kv in far) Place(kv.Value);
+            if (water != null) Place(water);
+            RebaseCost.Add(sw.Elapsed.TotalMilliseconds);
+            return old;
+        }
+
+        void PlaceSector(PObj p)
+        {
+            if (Mode == EmitMode.Own) { Place(p); return; }
+            p.Go.transform.SetPositionAndRotation(p.Data.SharedT, Quaternion.identity);
+        }
+
+        void ReEmit(PObj p)
+        {
+            SectorMesh.EmitShared(p.Data, Frame); ReEmitted++;
+            SectorMesh.Upload(p.Mesh, p.Data.Verts, p.Data.Verts.Length, SectorMesh.Indices, SectorMesh.BoundsOf(p.Data), Colliders);
+            if (p.Col != null && p.ColliderOn) { p.Col.sharedMesh = null; p.ColliderOn = false; p.Bake = null; p.BakeDone = false; }
+        }
+
+        PVec3 CameraDirOf(Vector3 camU, out double altitude)
+        {
+            PVec3 p = Frame.FromUnity(camU); double len = p.Length; PVec3 d = p / len;
+            LastGroundM = PlanetColors.Surface(Seed).Height(d); altitude = Math.Max(0.0, len - CubeSphere.Radius - LastGroundM); LastAltitudeM = altitude; CamPlanet = p;
+            return d;
+        }
+
+        /// <summary>One frame of the planet layer. camU / focusU in Unity coordinates (focusU = the car, the point whose colliders are wanted).</summary>
+        public void Tick(Vector3 camU, Vector3 focusU, double dt, bool unlimited = false)
+        {
+            frames++; camLast = camU;
+            double alt; PVec3 dir = CameraDirOf(camU, out alt);
+            sw.Restart(); Streamer.Update(dir, alt, dt); UpdateCost.Add(sw.Elapsed.TotalMilliseconds);
+            sw.Restart();
+            double budget = unlimited ? 1e9 : UploadBudgetMs; var t0 = Stopwatch.StartNew();
+            SyncNear(camU, t0, budget);
+            if (FarOn) SyncFar(t0, budget);
+            if (Colliders) UpdateColliders(focusU, t0, unlimited ? 1e9 : budget * 2);
+            SyncCost.Add(sw.Elapsed.TotalMilliseconds);
+            if ((frames & 63) == 0) TrimPrepared();
+        }
+
+        readonly List<SectorId> tmpIds = new List<SectorId>(); readonly List<KeyValuePair<double, SectorId>> tmpNew = new List<KeyValuePair<double, SectorId>>(); readonly List<long> tmpKeys = new List<long>();
+
+        void SyncNear(Vector3 camU, Stopwatch t0, double budgetMs)
+        {
+            var near = Streamer.Near.Sectors;
+            tmpIds.Clear(); foreach (var kv in sectors) if (!near.Contains(kv.Key)) tmpIds.Add(kv.Key);
+            foreach (var id in tmpIds) { Release(sectors[id], sectorPool); sectors.Remove(id); SectorRemoved++; PreparedRelease(id); }
+            tmpNew.Clear();
+            foreach (var id in near) if (!sectors.ContainsKey(id) && prepared.ContainsKey(id)) { Vector3 c = Frame.ToUnity(new QuadSector(id).Centre); tmpNew.Add(new KeyValuePair<double, SectorId>((c - camU).sqrMagnitude, id)); }
+            if (tmpNew.Count > 1) tmpNew.Sort((a, b) => a.Key.CompareTo(b.Key));
+            for (int k = 0; k < tmpNew.Count; k++)
+            {
+                if (k > 0 && t0.Elapsed.TotalMilliseconds > budgetMs) break;
+                Integrate(tmpNew[k].Value);
+            }
+        }
+
+        void PreparedRelease(SectorId id) { SectorMeshData d; if (prepared.TryRemove(id, out d)) dataPool.Add(d); }
+
+        void Integrate(SectorId id)
+        {
+            SectorMeshData d; if (!prepared.TryGetValue(id, out d)) return;
+            var s = Stopwatch.StartNew();
+            if (Mode == EmitMode.Shared && (!d.SharedEmit || d.FrameId != Frame.Id)) { SectorMesh.EmitShared(d, Frame); Reprepared++; }
+            else if (Mode == EmitMode.Own && d.SharedEmit) { SectorMesh.EmitOwn(d); Reprepared++; }
+            PObj p = sectorPool.Count > 0 ? sectorPool.Pop() : NewObj("sector", true);
+            p.Data = d; p.Centre = d.Sec.Centre; p.Ey = d.Sec.Up; p.Ez = d.Sec.North; p.OwnAxes = true; p.Tris = SectorMesh.Indices.Length / 3;
+            var m = Stopwatch.StartNew();
+            SectorMesh.Upload(p.Mesh, d.Verts, d.Verts.Length, SectorMesh.Indices, SectorMesh.BoundsOf(d), Colliders);
+            MeshOnly.Add(m.Elapsed.TotalMilliseconds);
+            PlaceSector(p); p.Go.SetActive(true); p.ColliderOn = false; p.Bake = null; p.BakeDone = false;
+            sectors[id] = p; SectorBuilds++;
+            SectorCost.Add(s.Elapsed.TotalMilliseconds);
+        }
+
+        void Release(PObj p, Stack<PObj> pool)
+        {
+            if (p.Col != null) { p.Col.sharedMesh = null; p.ColliderOn = false; p.Bake = null; }
+            p.Go.SetActive(false); p.Data = null; pool.Push(p);
+        }
+
+        void SyncFar(Stopwatch t0, double budgetMs)
+        {
+            var sel = Streamer.Selection.Nodes;
+            // wanted set by key; remove the rest
+            tmpKeys.Clear();
+            var want = wantFar; want.Clear();
+            for (int i = 0; i < sel.Count; i++) { if (sel[i].Node.Built && !(sel[i].Mask == 0xFFFF)) want[sel[i].Node.Key] = i; }
+            foreach (var kv in far) if (!want.ContainsKey(kv.Key)) tmpKeys.Add(kv.Key);
+            foreach (long k in tmpKeys) { Release(far[k], farPool); far.Remove(k); FarRemoved++; }
+            // new or changed mask: nearest first (selection order is by the library's traversal; sort by distance of the node origin)
+            tmpFar.Clear();
+            foreach (var kv in want) { PObj ex; var sn = sel[kv.Value]; if (far.TryGetValue(kv.Key, out ex) && ex.Mask == sn.Mask) continue; tmpFar.Add(new KeyValuePair<double, int>((Frame.ToUnity(sn.Node.Origin) - camLast).sqrMagnitude, kv.Value)); }
+            if (tmpFar.Count > 1) tmpFar.Sort((a, b) => a.Key.CompareTo(b.Key));
+            for (int k = 0; k < tmpFar.Count; k++)
+            {
+                if (k > 0 && t0.Elapsed.TotalMilliseconds > budgetMs) break;
+                var sn = sel[tmpFar[k].Value]; var s = Stopwatch.StartNew();
+                PObj p; if (!far.TryGetValue(sn.Node.Key, out p)) { p = farPool.Count > 0 ? farPool.Pop() : NewObj("far", false); far[sn.Node.Key] = p; FarBuilds++; }
+                Bounds b = FarMeshBuild.Build(sn.Node, sn.Mask, Frame);
+                SectorMesh.Upload(p.Mesh, FarMeshBuild.Verts, FarMeshBuild.VertCount, SubIndices(), b, false);
+                p.Centre = sn.Node.Origin; p.Ey = Frame.U; p.Ez = Frame.N; p.OwnAxes = true; p.Mask = sn.Mask; p.Tris = FarMeshBuild.IndexCount / 3;
+                Place(p); p.Go.SetActive(true);
+                FarCost.Add(s.Elapsed.TotalMilliseconds);
+            }
+        }
+        readonly Dictionary<long, int> wantFar = new Dictionary<long, int>(); readonly List<KeyValuePair<double, int>> tmpFar = new List<KeyValuePair<double, int>>();
+        Vector3 camLast; ushort[] subIdx = new ushort[0];
+        ushort[] SubIndices() { int n = FarMeshBuild.IndexCount; if (subIdx.Length != n) subIdx = new ushort[n]; Array.Copy(FarMeshBuild.Indices, subIdx, n); return subIdx; }
+        public void SetCamera(Vector3 camU) { camLast = camU; }
+
+        void UpdateColliders(Vector3 focusU, Stopwatch t0, double budgetMs)
+        {
+            double rr = ColliderRadiusM + 160.0; int starts = 0;
+            foreach (var kv in sectors)
+            {
+                PObj p = kv.Value; float dist = (p.Go.transform.position - focusU).magnitude;
+                if (dist > rr + 200.0) { if (p.ColliderOn) { p.Col.sharedMesh = null; p.ColliderOn = false; p.Bake = null; p.BakeDone = false; } continue; }
+                if (dist > rr || p.ColliderOn) continue;
+                if (BakeThread)
+                {
+                    if (p.Bake == null) { int id = p.Mesh.GetInstanceID(); p.Bake = Task.Run(() => { UnityEngine.Physics.BakeMesh(id, false); }); }
+                    else if (p.Bake.IsCompleted) { var c = Stopwatch.StartNew(); p.Col.sharedMesh = p.Mesh; p.ColliderOn = true; ColliderCost.Add(c.Elapsed.TotalMilliseconds); }
+                }
+                else if (starts < 3 && t0.Elapsed.TotalMilliseconds < budgetMs + 50)
+                {
+                    var c = Stopwatch.StartNew(); p.Col.sharedMesh = p.Mesh; p.ColliderOn = true; ColliderCost.Add(c.Elapsed.TotalMilliseconds); starts++;
+                }
+            }
+        }
+
+        /// <summary>All sectors whose centre is within radiusM of focus are integrated and have a collider (when colliders are on).</summary>
+        public bool Settled(Vector3 focusU, double radiusM)
+        {
+            int n = 0;
+            foreach (var w in Streamer.Wanted) { if (w.DistM > radiusM) continue; n++; PObj p; if (!sectors.TryGetValue(w.Id, out p)) return false; if (Colliders && !p.ColliderOn && (p.Go.transform.position - focusU).magnitude < ColliderRadiusM + 160) return false; }
+            return n > 0;
+        }
+
+        void TrimPrepared()
+        {
+            if (prepared.Count <= 120) return;
+            tmpIds.Clear(); foreach (var kv in prepared) if (!sectors.ContainsKey(kv.Key) && !Streamer.Near.Sectors.Contains(kv.Key)) tmpIds.Add(kv.Key);
+            foreach (var id in tmpIds) { PreparedRelease(id); PreparedTrimmed++; }
+        }
+
+        // ------------------------------------------------------------------ numbers for v3
+        public int Draws { get { int n = water != null ? 1 : 0; n += sectors.Count + far.Count; return n; } }
+        public long Triangles { get { long t = 0; foreach (var kv in sectors) t += kv.Value.Tris; foreach (var kv in far) t += kv.Value.Tris; return t; } }
+        public int SectorObjects => sectors.Count; public int FarObjects => far.Count; public int PreparedCount => prepared.Count;
+        public int CollidersOn { get { int n = 0; foreach (var kv in sectors) if (kv.Value.ColliderOn) n++; return n; } }
+
+        public void Dispose() { Streamer.Dispose(); }
+    }
+}

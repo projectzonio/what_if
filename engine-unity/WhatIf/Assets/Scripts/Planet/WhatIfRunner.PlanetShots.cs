@@ -1,0 +1,152 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Globalization;
+using System.IO;
+using NightRacer.PlanetViewer;
+using UnityEngine;
+using PVec3 = WhatIf.Planet.Vec3;
+using WhatIf.Planet;
+
+namespace NightRacer.Kn5Test
+{
+    // RG-179: scripted shots of the planet viewer: v4 seam dropouts (magenta clear colour, both emit modes) and v5 far layer shots at P3 (+ P1 / P2 shots for the repo).
+    //   --stream-run shots|agent  [--planet-do seams|shots|all (default all)]  [--planet-seam-sites fc,p2,p2e]  [--planet-seam-alts 5,120,600]  [--planet-shot-w 960]
+    public sealed partial class Kn5TestRunner
+    {
+        RenderTexture shotRt; Texture2D shotTex; int shotW = 960, shotH = 540;
+
+        IEnumerator PlanetShotsRun()
+        {
+            string dir = Path.Combine(reportDir, "shots-" + series); Directory.CreateDirectory(dir);
+            string what = Arg("--planet-do", "all");
+            shotW = int.Parse(Arg("--planet-shot-w", "960"), CultureInfo.InvariantCulture); shotH = shotW * 9 / 16;
+            shotRt = new RenderTexture(1920, 1080, 24, RenderTextureFormat.ARGB32); shotTex = new Texture2D(1920, 1080, TextureFormat.RGBA32, false);
+            cam.aspect = 16f / 9f;
+            if (what == "seams" || what == "all") yield return PlanetSeams(dir);
+            if (what == "shots" || what == "all") yield return PlanetFarShots(dir);
+            Destroy(shotRt); Destroy(shotTex);
+        }
+
+        // wait until the streamer has nothing left to fetch around the camera
+        IEnumerator PlanetStable(double timeoutS, int frames, Action<double> done)
+        {
+            var sw = Stopwatch.StartNew(); int stable = 0;
+            while (sw.Elapsed.TotalSeconds < timeoutS)
+            {
+                pview.Tick(cam.transform.position, cam.transform.position, Math.Max(0.001, Time.unscaledDeltaTime), true);
+                var i = pview.Streamer.Info;
+                bool ok = i.NotReadyIn600 == 0 && i.FarRequests == 0 && i.WaitingForRegion600 == 0 && pview.Streamer.Near.Count == pview.SectorObjects;
+                stable = ok ? stable + 1 : 0;
+                if (stable >= frames) { done(sw.Elapsed.TotalSeconds); yield break; }
+                yield return null;
+            }
+            prep.settleTimeouts++; done(-1);
+        }
+
+        void PlaceAt(PVec3 dir, PVec3 heading, double altM, double pitchDeg)
+        {
+            double g = PlanetColors.Surface(1UL).Height(dir.Normalized()); PVec3 d = dir.Normalized();
+            PVec3 pos = d * (CubeSphere.Radius + Math.Max(g, 0.0) + altM);
+            double p = pitchDeg * Math.PI / 180.0; PVec3 fwd = heading * Math.Cos(p) - d * Math.Sin(p);
+            cam.nearClipPlane = altM < 20 ? 0.3f : (altM < 300 ? 1f : 3f);
+            PlaceCamera(pos, fwd);
+        }
+
+        IEnumerator RenderShot(Action<Color32[]> got)
+        {
+            yield return new WaitForEndOfFrame();
+            cam.targetTexture = shotRt; cam.Render(); cam.targetTexture = null;
+            RenderTexture.active = shotRt; shotTex.ReadPixels(new Rect(0, 0, 1920, 1080), 0, 0); shotTex.Apply(false); RenderTexture.active = null;
+            got(shotTex.GetPixels32());
+        }
+
+        void SaveShot(string path, Color32[] px)
+        {
+            var small = new Texture2D(1920, 1080, TextureFormat.RGBA32, false); small.SetPixels32(px); small.Apply(false);
+            var rt = RenderTexture.GetTemporary(shotW, shotH, 0); Graphics.Blit(small, rt); var prev = RenderTexture.active; RenderTexture.active = rt;
+            var t2 = new Texture2D(shotW, shotH, TextureFormat.RGB24, false); t2.ReadPixels(new Rect(0, 0, shotW, shotH), 0, 0); t2.Apply(false); RenderTexture.active = prev; RenderTexture.ReleaseTemporary(rt);
+            File.WriteAllBytes(path, ImageConversion.EncodeToJPG(t2, 82)); Destroy(small); Destroy(t2);
+        }
+
+        // magenta pixels below the sea-level horizon line (+6 px margin); screen rows run bottom-up in the pixel array
+        int CountMagenta(Color32[] px, double altAboveSeaM, double pitchDeg)
+        {
+            double r = CubeSphere.Radius; double dip = Math.Acos(r / (r + Math.Max(0.0, altAboveSeaM))) * 180.0 / Math.PI;
+            double halfFov = cam.fieldOfView * 0.5 * Math.PI / 180.0; double ang = (dip - pitchDeg) * Math.PI / 180.0;   // horizon below the view axis
+            int h = 1080, w = 1920; double rowFromTop = h * 0.5 + Math.Tan(ang) / Math.Tan(halfFov) * h * 0.5;
+            int firstRowFromTop = (int)Math.Min(h, Math.Max(0, Math.Ceiling(rowFromTop) + 6)); int n = 0;
+            for (int y = 0; y < h; y++)
+            {
+                int fromTop = h - 1 - y; if (fromTop < firstRowFromTop) continue;
+                int o = y * w; for (int x = 0; x < w; x++) { Color32 c = px[o + x]; if (c.r > 200 && c.b > 200 && c.g < 70) n++; }
+            }
+            return n;
+        }
+
+        IEnumerator PlanetSeams(string dir)
+        {
+            string[] sites = Arg("--planet-seam-sites", "fc,p2,p2e").Split(','); var alts = new List<double>();
+            foreach (string a in Arg("--planet-seam-alts", "5,120,600").Split(',')) alts.Add(double.Parse(a, CultureInfo.InvariantCulture));
+            double pitch = 6.0; MagentaOn(true); int total = 0, bad = 0;
+            foreach (string sname in sites)
+            {
+                PlanetSpawn sp; if (!PlanetSpawn.Find(sname.Trim(), out sp)) { prep.seam.Add("site " + sname + " unknown"); continue; }
+                PVec3 d = sp.Dir.Normalized(), hd = sp.Heading();
+                pview.Rebase(d);
+                PlaceAt(d, hd, alts[0], pitch);
+                double st = -1; yield return PlanetStable(240, 12, v => st = v);
+                prep.seam.Add("site " + sp.Name + " (" + sp.Why + "): settled " + (st >= 0 ? F1(st) + " s" : "TIMEOUT") + ", sectors " + pview.SectorObjects + ", far nodes " + pview.FarObjects);
+                foreach (EmitMode mode in new[] { EmitMode.Own, EmitMode.Shared })
+                {
+                    pview.SetMode(mode);
+                    foreach (double alt in alts)
+                    {
+                        PlaceAt(d, hd, alt, pitch); double st2 = -1; yield return PlanetStable(120, 8, v => st2 = v);
+                        for (int k = 0; k < 4; k++) { pview.Tick(cam.transform.position, cam.transform.position, 0.016, true); yield return null; }
+                        Color32[] px = null; yield return RenderShot(c => px = c);
+                        double sea = (pview.CamPlanet.Length - CubeSphere.Radius); int n = CountMagenta(px, sea, pitch); total++; if (n > 0) bad++;
+                        string tag = sp.Name + "-" + mode.ToString().ToLowerInvariant() + "-" + ((int)alt) + "m"; string file = n > 0 || alt == alts[alts.Count - 1] ? "seam-" + tag + ".jpg" : null;
+                        if (file != null) SaveShot(Path.Combine(dir, file), px);
+                        prep.seam.Add("v4 " + tag + ": " + n + " magenta px below the horizon" + (st2 < 0 ? " (settle timeout)" : "") + (file != null ? " [" + file + "]" : ""));
+                    }
+                }
+                pview.SetMode(prep.emit == "shared" ? EmitMode.Shared : EmitMode.Own);
+            }
+            MagentaOn(false);
+            Check("v4: seam dropouts (magenta clear colour) = 0 on " + total + " captures", bad == 0, bad + " of " + total + " captures with magenta pixels below the horizon");
+        }
+
+        IEnumerator PlanetFarShots(string dir)
+        {
+            // name, spawn, altitude (m above ground), pitch down (deg), heading override (deg, NaN = spawn heading)
+            var list = new List<object[]>
+            {
+                new object[] { "p1-street", "p1", 1.7, 0.0, double.NaN }, new object[] { "p1-air50", "p1", 50.0, 4.0, double.NaN },
+                new object[] { "p2-ground", "p2", 1.7, 0.0, double.NaN }, new object[] { "p2-air50", "p2", 50.0, 4.0, double.NaN },
+                new object[] { "p3-1.2m", "p2", 1.2, 0.0, double.NaN }, new object[] { "p3-50m", "p2", 50.0, 3.0, double.NaN },
+                new object[] { "p3-1000m", "p2", 1000.0, 8.0, double.NaN }, new object[] { "p3-5000m", "p2", 5000.0, 14.0, double.NaN },
+            };
+            string lastSpawn = "";
+            foreach (object[] e in list)
+            {
+                string name = (string)e[0], sn = (string)e[1]; double alt = (double)e[2], pitch = (double)e[3];
+                PlanetSpawn sp; PlanetSpawn.Find(sn, out sp); PVec3 d = sp.Dir.Normalized(), hd = sp.Heading();
+                if (sn != lastSpawn) { pview.Rebase(d); lastSpawn = sn; }
+                MagentaOn(false); cam.clearFlags = CameraClearFlags.SolidColor; cam.backgroundColor = new Color(0.55f, 0.72f, 0.92f);
+                PlaceAt(d, hd, alt, pitch); double st = -1; yield return PlanetStable(240, 12, v => st = v);
+                // frame time with the planet layer running: 90 frames
+                var ms = new List<double>(); for (int k = 0; k < 90; k++) { yield return null; pview.Tick(cam.transform.position, cam.transform.position, Time.unscaledDeltaTime, false); ms.Add(Time.unscaledDeltaTime * 1000.0); }
+                ms.Sort(); double mean = 0; foreach (double x in ms) mean += x; mean /= ms.Count;
+                int nodes = pview.Streamer.Selection.Nodes.Count, draws = pview.Draws; long tris = pview.Triangles; double sea = pview.CamPlanet.Length - CubeSphere.Radius;
+                Color32[] px = null; yield return RenderShot(c => px = c); SaveShot(Path.Combine(dir, name + ".jpg"), px);
+                MagentaOn(true); yield return null; Color32[] mp = null; yield return RenderShot(c => mp = c); int holes = CountMagenta(mp, sea, pitch); MagentaOn(false);
+                cam.clearFlags = CameraClearFlags.SolidColor; cam.backgroundColor = new Color(0.55f, 0.72f, 0.92f);
+                string row = "v5 " + name + ": alt " + F1(alt) + " m, nodes selected " + nodes + ", drawn objects " + draws + " (sectors " + pview.SectorObjects + " + far " + pview.FarObjects + "), triangles " + tris + ", frame mean " + F2(mean) + " ms / P95 " + F2(ms[(int)(ms.Count * 0.95) - 1]) + " ms, holes (magenta px below the horizon) " + holes + (st < 0 ? " [settle timeout]" : "");
+                prep.shots.Add(row); prep.rows.Add(row);
+                if (name.StartsWith("p3")) Check("v5: " + name + " no holes at the near/far border", holes == 0, holes + " magenta px");
+            }
+        }
+    }
+}
