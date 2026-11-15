@@ -34,6 +34,14 @@ namespace WhatIf.Planet.Anchors.Experiment
             string Opt(string k, string def) { int i = Array.IndexOf(args, k); return i >= 0 && i + 1 < args.Length ? args[i + 1] : def; }
             var areas = Areas();
             if (args[0] == "hash") { Hash(dir, args.Length > 2 ? args[2] : "forward", areas); return 0; }
+            if (args[0] == "sectors") return Sectors.Run(dir, areas, Opt("--md", null), Opt("--csv", null), Opt("--sha", ""), Opt("--hw", ""));
+            if (args[0] == "smoke")
+            {
+                var a = areas[args.Length > 2 ? int.Parse(args[2]) : 1]; var w = new AnchorWorld(Seed); var vb = Sectors.VariantB(w); var o = new AdaptedSector(); var inF = new bool[AdaptedSector.Count]; var dy = new double[AdaptedSector.Count];
+                var ids = Sectors.SectorsOf(a.Centre).Take(200).ToList(); int foot = 0; double mx = -1e9;
+                foreach (var id in ids) { var sw = Stopwatch.StartNew(); vb.Build(id, o); double ms = sw.Elapsed.TotalMilliseconds; int n = vb.Foot(id, o, inF, dy); foot += n; for (int k = 0; k < inF.Length; k++) if (inF[k]) mx = Math.Max(mx, dy[k]); if (ms > 50 || n > 0) Console.WriteLine($"{id} {ms:F1} ms foot {n}"); }
+                Console.WriteLine($"foot vertices {foot}, max above {mx:F4}; routed {w.RoutedCount}, worlds {w.WorldCount} failed {w.Worlds.Count(x => x.Gen == null)}"); return 0;
+            }
             if (args[0] == "measure") return Measure.Run(dir, areas, int.Parse(Opt("--repeats", "3"), Inv), Opt("--md", null), Opt("--csv", null), Opt("--sha", ""), Opt("--hw", ""), Opt("--unity", ""));
             Console.Error.WriteLine("unknown mode " + args[0]); return 2;
         }

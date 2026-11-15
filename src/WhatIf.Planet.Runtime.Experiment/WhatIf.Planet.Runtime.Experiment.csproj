@@ -7,5 +7,6 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\WhatIf.Planet.Runtime\WhatIf.Planet.Runtime.csproj" />
+    <ProjectReference Include="..\WhatIf.Planet.Anchors.Experiment\WhatIf.Planet.Anchors.Experiment.csproj" />
   </ItemGroup>
 </Project>

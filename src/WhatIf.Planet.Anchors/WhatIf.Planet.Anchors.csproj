@@ -13,5 +13,6 @@
     <ProjectReference Include="..\WhatIf.Planet\WhatIf.Planet.csproj" />
     <ProjectReference Include="..\WhatIf.Planet.Surface\WhatIf.Planet.Surface.csproj" />
     <ProjectReference Include="..\NightRacer.WorldGen\NightRacer.WorldGen.csproj" />
+    <ProjectReference Include="..\WhatIf.Planet.WorldGen\WhatIf.Planet.WorldGen.csproj" />
   </ItemGroup>
 </Project>
