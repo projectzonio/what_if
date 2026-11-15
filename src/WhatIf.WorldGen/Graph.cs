@@ -95,6 +95,49 @@ namespace NightRacer.WorldGen
             return d;
         }
 
+        /// <summary>RG-142: WidthM is one constant per edge, so a class change at a degree-2 node would be a width step. Every chain of edges joined at degree-2 nodes gets ONE width (class tag and topology stay): the widest
+        /// one (a motorway is never narrowed), unless a chain end sits at a junction whose widest leg CLASS width is smaller than that - the terrain plateau of a junction is sized from its leg classes, so a wider
+        /// leg would overhang it (seed 3 edge 1171); then the narrowest one. A chain with a bridge or tunnel span always takes the widest (a tube/deck cross-section is designed for the class width: narrowing the 1 km primary tunnel on seed 1 to 6 m produced a sweep tunnel_edge). Returns the number of edges changed.</summary>
+        public int MatchWidthsAtDegree2Nodes()
+        {
+            var inc = Incident();
+            var parent = new int[Edges.Count];
+            for (int i = 0; i < parent.Length; i++) parent[i] = i;
+            Func<int, int> find = null;
+            find = x => parent[x] == x ? x : (parent[x] = find(parent[x]));
+            for (int n = 0; n < inc.Length; n++)
+                if (inc[n].Count == 2) parent[find(inc[n][0])] = find(inc[n][1]);
+            var groups = new Dictionary<int, List<int>>();
+            for (int i = 0; i < Edges.Count; i++)
+            {
+                List<int> l;
+                int r = find(i);
+                if (!groups.TryGetValue(r, out l)) groups[r] = l = new List<int>();
+                l.Add(i);
+            }
+            int changed = 0;
+            foreach (var l in groups.Values)
+            {
+                double wMax = 0, wMin = double.MaxValue;
+                foreach (int ei in l) { wMax = Math.Max(wMax, Edges[ei].WidthM); wMin = Math.Min(wMin, Edges[ei].WidthM); }
+                if (wMax == wMin) continue;
+                double w = wMax;
+                bool spanInChain = false;
+                foreach (int ei in l) if (Edges[ei].Span != "ground") spanInChain = true;
+                if (wMax < 10.0 && !spanInChain)
+                    foreach (int ei in l)
+                        foreach (int n in new[] { Edges[ei].A, Edges[ei].B })
+                        {
+                            if (inc[n].Count < 3) continue;
+                            double legMax = 0;
+                            foreach (int o in inc[n]) legMax = Math.Max(legMax, RoadClass.Width(Edges[o].Class));
+                            if (legMax < wMax) w = wMin;
+                        }
+                foreach (int ei in l) if (Edges[ei].WidthM != w) { Edges[ei].WidthM = w; changed++; }
+            }
+            return changed;
+        }
+
         public List<int>[] Incident()
         {
             var inc = new List<int>[Nodes.Count];

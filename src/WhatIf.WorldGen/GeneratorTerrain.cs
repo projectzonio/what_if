@@ -154,7 +154,14 @@ namespace NightRacer.WorldGen
         static int SolveProfile(double[] s, double[] target, double[] lo, double[] hi, double[] g, double[] y)
         {
             int m = s.Length;
-            var lo2 = (double[])lo.Clone(); var hi2 = (double[])hi.Clone();
+            return SolveProfile(s, target, lo, hi, g, y, new double[m], new double[m]);
+        }
+
+        /// <summary>RG-173: the same solve with caller-owned scratch arrays lo2 / hi2 (length >= s.Length): VerticalCurves calls it thousands of times per road, the two clones per call were 99 % of a region build's allocation.</summary>
+        static int SolveProfile(double[] s, double[] target, double[] lo, double[] hi, double[] g, double[] y, double[] lo2, double[] hi2)
+        {
+            int m = s.Length;
+            Array.Copy(lo, lo2, m); Array.Copy(hi, hi2, m);
             for (int k = 1; k < m; k++)
             {
                 double d = g[k - 1] * (s[k] - s[k - 1]);
@@ -199,8 +206,8 @@ namespace NightRacer.WorldGen
             double kc = 1.0 / (WorldRules.VRadiusMin(rs.R.Class, true) * scale), ks = 1.0 / (WorldRules.VRadiusMin(rs.R.Class, false) * scale);
             var s = Chord(rs.P);   // horizontal distance between the stations, as the validator measures it (a cut node may sit off the arc length)
             if (Violations(s, y, kc, ks, VcStopTol) == 0) return 0;
-            var cur = new double[m];
-            long work = 0;
+            var cur = new double[m]; var lo2 = new double[m]; var hi2 = new double[m];
+            long work = 0; int bestBad = int.MaxValue, stall = 0, stallN = _spec.VcStallOuter;
             for (int outer = 0; outer < VcOuter && work < VcWorkBudget; outer++)
             {
                 Array.Copy(y, cur, m);
@@ -223,8 +230,13 @@ namespace NightRacer.WorldGen
                     }
                     if (moved == 0) break;
                 }
-                SolveProfile(s, cur, lo, hi, g, y);
+                SolveProfile(s, cur, lo, hi, g, y, lo2, hi2);
                 if (Violations(s, y, kc, ks, VcStopTol) == 0) break;
+                if (stallN > 0)   // planet only (spec vc_stall_outer): the count beyond the limit has not improved for stallN outer rounds -> the bounds contradict the curve, more rounds buy nothing
+                {
+                    int nb = Violations(s, y, kc, ks, VcCountTol);
+                    if (nb < bestBad) { bestBad = nb; stall = 0; } else if (++stall >= stallN) break;
+                }
             }
             return Violations(s, y, kc, ks, VcCountTol);
         }
@@ -311,8 +323,8 @@ namespace NightRacer.WorldGen
         {
             var rss = new Dictionary<int, RoadSamples>();
             var fwd = new Dictionary<Cut, double>(); var back = new Dictionary<Cut, double>();
-            PlateauLegs(fwd, back);
-            foreach (var r in _roads) rss[r.Id] = BuildSamples(r, fwd, back);
+            using (new Prof.Scope("Asm.PlateauLegs")) PlateauLegs(fwd, back);
+            using (new Prof.Scope("Asm.BuildSamples")) { foreach (var r in _roads) rss[r.Id] = BuildSamples(r, fwd, back); }
             Log("terrain: " + _plateauLegs + " minor junction leg(s) with a level plateau, " + _plateauSkipped + " skipped (edge shorter than its plateaus + 2 m)");
 
             var deg = new Dictionary<int, int>();
@@ -330,7 +342,7 @@ namespace NightRacer.WorldGen
             {
                 var rs = rss[r.Id];
                 int vbad;
-                int bad = ProfileRoad(rs, deg, nodeY, motorIdx, motor, ref unresolved, out vbad);
+                int bad; using (new Prof.Scope("Asm.ProfileRoad")) bad = ProfileRoad(rs, deg, nodeY, motorIdx, motor, ref unresolved, out vbad);
                 infeasible += bad; vcInfeasible += vbad;
                 if (vbad > 0) Log("terrain: road " + r.Tag + " (" + r.Class + ", id " + r.Id + ") has " + vbad + " sample(s) below the minimum vertical radius" + VcWhere(rs, r));
                 if (bad > 0) Log("terrain: road " + r.Tag + " (" + r.Class + ", id " + r.Id + ") has " + bad + " contradicting bound sample(s)");
@@ -405,7 +417,7 @@ namespace NightRacer.WorldGen
             var r = rs.R; int m = rs.M;
             var rule = _rules.Of(r.Class);
             double gBase = GradeUse * rule.MaxGradePct / 100.0;
-            var target = SmoothValues(rs.S, rs.Nat, SmoothWindow(r.Class));
+            double[] target; using (new Prof.Scope("PR.Smooth")) target = SmoothValues(rs.S, rs.Nat, SmoothWindow(r.Class));
             bool motorway = r == _motorway;
             if (motorway) for (int i = 0; i < m; i++) target[i] += MotorwayY(rs.S[i]);
 
@@ -432,6 +444,7 @@ namespace NightRacer.WorldGen
             }
             foreach (var pl in rs.Plateaus) for (int i = pl[0]; i < pl[1]; i++) g[i] = 0;   // RG-130: minor leg level with the node up to past the cut line
             // RG-128: a road that leaves the motorway at a node is pinned to the motorway surface while its footprint overlaps the motorway footprint (ramp at ~27 deg: 30-45 m of overlap, up to 0.98 m between the two ribbons = the "retardér")
+            var prRamp = new Prof.Scope("PR.RampPin");
             if (!motorway && motor != null)
             {
                 double clear = RoadClass.Width(RoadClass.Motorway) * 0.5 + RoadClass.Width(r.Class) * 0.5 + 1.5 + 0.5;
@@ -452,6 +465,7 @@ namespace NightRacer.WorldGen
                         }
                 }
             }
+            prRamp.Dispose(); var prCross = new Prof.Scope("PR.Crossing");
             // crossing under a motorway bridge: the lower road stays 5 m + deck below
             if (!motorway && motor != null)
             {
@@ -475,6 +489,7 @@ namespace NightRacer.WorldGen
                 }
             }
 
+            prCross.Dispose();
             if (motorway)
                 foreach (var br in _bridges)
                 {
@@ -493,12 +508,13 @@ namespace NightRacer.WorldGen
             var d2 = new double[m];
             for (int pass = 0; pass <= RefitPasses; pass++)
             {
-                bad = SolveProfile(rs.S, target, lo, hi, g, y);
-                vcBad = VerticalCurves(rs, target, lo, hi, g, pinned, y);
-                if (vcBad > 0 && RelaxBasinBounds(rs, pinned, lo, hi, y))
+                using (new Prof.Scope("PR.Solve")) bad = SolveProfile(rs.S, target, lo, hi, g, y);
+                using (new Prof.Scope("PR.VCurves")) vcBad = VerticalCurves(rs, target, lo, hi, g, pinned, y);
+                bool relaxed; using (new Prof.Scope("PR.Relax")) relaxed = vcBad > 0 && RelaxBasinBounds(rs, pinned, lo, hi, y);
+                if (relaxed)
                 {
-                    bad = SolveProfile(rs.S, target, lo, hi, g, y);
-                    vcBad = VerticalCurves(rs, target, lo, hi, g, pinned, y);
+                    using (new Prof.Scope("PR.Solve")) bad = SolveProfile(rs.S, target, lo, hi, g, y);
+                    using (new Prof.Scope("PR.VCurves")) vcBad = VerticalCurves(rs, target, lo, hi, g, pinned, y);
                 }
                 runs.Clear();
                 bool changed = false;

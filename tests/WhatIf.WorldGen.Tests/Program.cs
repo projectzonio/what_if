@@ -203,6 +203,17 @@ GNode N(RoadGraph g, double x, double z, string kind = NodeKind.Joint) => g.AddN
     Check("every motorway crossing is a bridge at 5 m", r1.Graph.Spans.All(s => s.Kind == "bridge" && s.ClearanceM >= 5 && s.LengthM >= 60) && r1.Graph.Spans.Count >= 1);
     var json = Json.Parse(files1["nodes"]);
     Check("export parses back as JSON", json is JObj);
+    // RG-142: no width step at a degree-2 node (seeds 1-3 of the 10 km spec)
+    foreach (int sd in new[] { 1, 2, 3 })
+    {
+        var sj2 = WorldSpec.FromJson(spec.Raw); sj2.Seed = sd;
+        var gw = Generator.Run(sj2, WorldRules.Synthetic()).Graph;
+        var deg = gw.Degrees(); var incw = gw.Incident();
+        int bad = 0;
+        for (int n = 0; n < incw.Length; n++)
+            if (deg[n] == 2 && incw[n].Count == 2 && Math.Abs(gw.Edges[incw[n][0]].WidthM - gw.Edges[incw[n][1]].WidthM) > 1e-9) bad++;
+        Check("width joint: no degree-2 node with unequal incident widths, seed " + sd, bad == 0, bad + " nodes");
+    }
 }
 
 // ---- street growth (RG-116): the local constraints, one case each, on a hand-made street set ----
@@ -387,7 +398,7 @@ GNode N(RoadGraph g, double x, double z, string kind = NodeKind.Joint) => g.AddN
                     double key = Math.Max(Ord(legs[i].Class), Ord(legs[j].Class)) * 10.0 + (Math.PI - d);
                     if (key < best) { best = key; bi = i; bj = j; }
                 }
-            double reach = legs.Max(e => e.WidthM) * 0.5 + 3.0;
+            double reach = legs.Max(e => RoadClass.Width(e.Class)) * 0.5 + 3.0; // class width: the terrain plateau is placed from it; RG-142 may widen WidthM of a degree-2 chain by up to 0.5 m per side (still >= 0.5 m inside the +1 m margin)
             for (int k = 0; k < legs.Count; k++)
             {
                 bool hasEnd = dist[k].Any(t => Math.Abs(t.Item1 - reach) < 0.05);
@@ -546,6 +557,140 @@ GNode N(RoadGraph g, double x, double z, string kind = NodeKind.Joint) => g.AddN
 
     string roadAfter; Export.Build(sres.Graph, sspec, rs, null, out roadAfter);
     Check("scatter: the road dataset hash is unchanged by building and running the scatter model", roadBefore == roadAfter, roadBefore + " vs " + roadAfter);
+}
+
+// ---- terrain base-height hook (RG-165): a model without the provider keeps the pre-RG-165 heights bit for bit ----
+{
+    const string spec = "{\"seed\":1,\"size_km\":10,\"city\":{\"x\":0,\"z\":0,\"radius_m\":1400},\"villages\":4,\"motorway\":{\"entry_x\":-5000,\"entry_z\":-2200,\"exit_x\":5000,\"exit_z\":1600},"
+        + "\"terrain\":{\"relief_m\":60,\"base_wavelength_m\":1400,\"octaves\":5,\"mountain\":{\"x0\":-3300,\"z0\":-5000,\"x1\":-2700,\"z1\":5000,\"width_m\":2400,\"relief_m\":350},\"settlement_flat_margin_m\":300}}";
+    var ws = WorldSpec.FromJson(spec);
+    var gen = Generator.Run(ws, WorldRules.Synthetic());
+    var plain = new TerrainModel(ws);
+    ulong h = 14695981039346656037UL;
+    void Mix(double v) { ulong b = (ulong)BitConverter.DoubleToInt64Bits(v); for (int k = 0; k < 8; k++) { h ^= (b >> (8 * k)) & 0xFF; h *= 1099511628211UL; } }
+    foreach (var (tx, tz) in new[] { (-128.0, -128.0), (-3328.0, -1024.0), (2048.0, 1536.0) })
+        foreach (float v in gen.Terrain.SampleTile(tx, tz, 256, 4).Heights) Mix(v);
+    for (int i = 0; i < 200; i++) { double x = -4900 + 49.3 * i, z = 4700 - 47.1 * i; Mix(gen.Terrain.Height(x, z)); Mix(gen.Terrain.Natural(x, z)); Mix(plain.Height(x, z)); }
+    Check("terrain hook: without a base provider Height/Natural/SampleTile are bit-identical to the pre-RG-165 golden hash", h == 0xD221EBA2351460E0UL, h.ToString("X16"));
+
+    // RG-167: Generator.Run(spec, rules, null) is the old Run(spec, rules): same road dataset hash and the same golden terrain hash
+    var genNull = Generator.Run(WorldSpec.FromJson(spec), WorldRules.Synthetic(), null);
+    string hashOld, hashNull;
+    Export.Build(gen.Graph, ws, WorldRules.Synthetic(), null, out hashOld);
+    Export.Build(genNull.Graph, ws, WorldRules.Synthetic(), null, out hashNull);
+    ulong h2 = h; h = 14695981039346656037UL;
+    foreach (var (tx, tz) in new[] { (-128.0, -128.0), (-3328.0, -1024.0), (2048.0, 1536.0) })
+        foreach (float v in genNull.Terrain.SampleTile(tx, tz, 256, 4).Heights) Mix(v);
+    for (int i = 0; i < 200; i++) { double x = -4900 + 49.3 * i, z = 4700 - 47.1 * i; Mix(genNull.Terrain.Height(x, z)); Mix(genNull.Terrain.Natural(x, z)); Mix(plain.Height(x, z)); }
+    Check("generator hook: Run(spec, rules, null) gives the same road dataset hash and terrain golden hash as Run(spec, rules)", hashOld == hashNull && h == 0xD221EBA2351460E0UL && h2 == h, hashOld + " vs " + hashNull + "; " + h.ToString("X16"));
+    // RG-175: the vertical-curve stall exit is off by default: GenResult of a NightRacer seed stays bit-identical (road dataset hash recorded on the pre-change code, 2026-11-13)
+    string hashStall0, hashStall;
+    Export.Build(gen.Graph, ws, WorldRules.Synthetic(), null, out hashStall0);
+    var wsStall = WorldSpec.FromJson(spec); wsStall.VcStallOuter = 30;
+    var genStall = Generator.Run(wsStall, WorldRules.Synthetic());
+    Export.Build(genStall.Graph, wsStall, WorldRules.Synthetic(), null, out hashStall);
+    Check("RG-175: default spec (VcStallOuter 0) gives the pre-change road dataset hash; the stall exit is opt-in and still produces a dataset", ws.VcStallOuter == 0 && hashStall0 == "9857d480c73b47ce0c070d8813e9161f0bed6979998e818ffda27ec64caa914b" && hashStall.Length == hashStall0.Length, hashStall0);
+    // RG-176: Motorway = false gives a village-only world: no motorway / link edges, >= 2 settlements, one connected component, no city
+    var wsV = WorldSpec.FromJson(spec); wsV.Motorway = false; wsV.CityRadiusM = 450;
+    var genV = Generator.Run(wsV, WorldRules.Synthetic());
+    var gv = genV.Graph; int nGv = gv.Nodes.Count; var pv = new int[nGv]; for (int i = 0; i < nGv; i++) pv[i] = i;
+    int FindV(int x) { while (pv[x] != x) { pv[x] = pv[pv[x]]; x = pv[x]; } return x; }
+    foreach (var e in gv.Edges) pv[FindV(e.A)] = FindV(e.B);
+    int compV = Enumerable.Range(0, nGv).Where(i => gv.Degrees()[i] > 0).Select(FindV).Distinct().Count();
+    int mwV = gv.Edges.Count(e => e.Class == RoadClass.Motorway || e.Class == RoadClass.Link);
+    Check("RG-176: Motorway = false gives a world with 0 motorway/link edges, >= 2 settlements (none a city), one connected component", ws.Motorway && mwV == 0 && gv.Edges.Count > 0 && genV.Settlements.Count >= 2 && genV.Settlements.All(x => !x.IsCity) && compV == 1 && genV.Unconnected == 0, mwV + " motorway/link edges, " + genV.Settlements.Count + " settlements, " + compV + " components, " + genV.Unconnected + " unconnected, " + gv.Edges.Count + " edges");
+}
+
+// ---- RG-170: HeightBatch is bit-identical to Height (candidate-set reuse and exact pruning) on a dense settlement world ----
+{
+    const string spec = "{\"seed\":1,\"size_km\":10,\"city\":{\"x\":0,\"z\":0,\"radius_m\":1400},\"villages\":4,\"motorway\":{\"entry_x\":-5000,\"entry_z\":-2200,\"exit_x\":5000,\"exit_z\":1600},"
+        + "\"terrain\":{\"relief_m\":60,\"base_wavelength_m\":1400,\"octaves\":5,\"mountain\":{\"x0\":-3300,\"z0\":-5000,\"x1\":-2700,\"z1\":5000,\"width_m\":2400,\"relief_m\":350},\"settlement_flat_margin_m\":300}}";
+    var gen = Generator.Run(WorldSpec.FromJson(spec), WorldRules.Synthetic());
+    var rnd = new Random(170);
+    const int NB = 24000;
+    var xs = new double[NB]; var zs = new double[NB]; var bh = new double[NB]; var bh2 = new double[NB];
+    int nb = 0;
+    for (; nb < 12000; nb++) { xs[nb] = rnd.NextDouble() * 10000 - 5000; zs[nb] = rnd.NextDouble() * 10000 - 5000; }
+    for (; nb < 18000; nb++) { xs[nb] = rnd.NextDouble() * 2800 - 1400; zs[nb] = rnd.NextDouble() * 2800 - 1400; }   // dense city streets
+    var edges = gen.Graph.Edges;   // road ends, bends and portals: points within 60 m of an edge vertex
+    for (; nb < NB; nb++)
+    {
+        var e = edges[rnd.Next(edges.Count)]; var pt = e.Pts[rnd.Next(2) == 0 ? 0 : (rnd.Next(2) == 0 ? e.Pts.Length - 1 : rnd.Next(e.Pts.Length))];
+        xs[nb] = pt.X + rnd.NextDouble() * 120 - 60; zs[nb] = pt.Z + rnd.NextDouble() * 120 - 60;
+    }
+    gen.Terrain.HeightBatch(xs, zs, NB, bh); gen.Terrain.HeightBatch(xs, zs, NB, bh2, false);
+    int bad = 0, bad2 = 0;
+    for (int i = 0; i < NB; i++)
+    {
+        long r = BitConverter.DoubleToInt64Bits(gen.Terrain.Height(xs[i], zs[i]));
+        if (BitConverter.DoubleToInt64Bits(bh[i]) != r) bad++;
+        if (BitConverter.DoubleToInt64Bits(bh2[i]) != r) bad2++;
+    }
+    // compact batches (the grid path): 60 patches of 400 points in a 260 m box around random road vertices, dense street patches in the city and open-country patches
+    int badG = 0, nG = 0;
+    for (int pt = 0; pt < 60; pt++)
+    {
+        double cx, cz;
+        if (pt < 20) { cx = rnd.NextDouble() * 2400 - 1200; cz = rnd.NextDouble() * 2400 - 1200; }
+        else if (pt < 50) { var e = edges[rnd.Next(edges.Count)]; var q = e.Pts[rnd.Next(e.Pts.Length)]; cx = q.X; cz = q.Z; }
+        else { cx = rnd.NextDouble() * 9000 - 4500; cz = rnd.NextDouble() * 9000 - 4500; }
+        var gx = new double[400]; var gz = new double[400]; var gh = new double[400];
+        for (int i = 0; i < 400; i++) { gx[i] = cx + rnd.NextDouble() * 260 - 130; gz[i] = cz + rnd.NextDouble() * 260 - 130; }
+        gen.Terrain.HeightBatch(gx, gz, 400, gh);
+        for (int i = 0; i < 400; i++, nG++) if (BitConverter.DoubleToInt64Bits(gh[i]) != BitConverter.DoubleToInt64Bits(gen.Terrain.Height(gx[i], gz[i]))) badG++;
+    }
+    Check("HeightBatch: " + nG + " points in compact batches (grid ring search + set fallback) bit-identical to Height", badG == 0, badG + " differ");
+    Check("HeightBatch: " + NB + " points (random, dense streets, road ends/bends/portals) bit-identical to Height, pruned and set-reuse only", bad == 0 && bad2 == 0, bad + " / " + bad2 + " differ");
+}
+
+// ---- RG-169: HeightBatch with the base values passed in, water mask, scatter density multiplier ----
+{
+    const string spec = "{\"seed\":1,\"size_km\":10,\"city\":{\"x\":0,\"z\":0,\"radius_m\":1400},\"villages\":4,\"motorway\":{\"entry_x\":-5000,\"entry_z\":-2200,\"exit_x\":5000,\"exit_z\":1600},"
+        + "\"terrain\":{\"relief_m\":60,\"base_wavelength_m\":1400,\"octaves\":5,\"mountain\":{\"x0\":-3300,\"z0\":-5000,\"x1\":-2700,\"z1\":5000,\"width_m\":2400,\"relief_m\":350},\"settlement_flat_margin_m\":300}}";
+    var ws = WorldSpec.FromJson(spec);
+    Func<double, double, double> hook = (x, z) => 40.0 * Math.Sin(x * 0.0021) * Math.Cos(z * 0.0017) + 0.01 * x;
+    var gen = Generator.Run(ws, WorldRules.Synthetic(), hook);
+    var rnd = new Random(169);
+    const int NP = 6000;
+    var xs = new double[NP]; var zs = new double[NP]; var bv = new double[NP]; var o1 = new double[NP]; var o2 = new double[NP]; var o3 = new double[NP]; var o4 = new double[NP];
+    for (int i = 0; i < NP; i++) { xs[i] = rnd.NextDouble() * 1000 - 500 + (i % 2 == 0 ? 0 : 3000); zs[i] = rnd.NextDouble() * 1000 - 500; bv[i] = hook(xs[i], zs[i]); }
+    gen.Terrain.HeightBatch(xs, zs, NP, o1, true); gen.Terrain.HeightBatch(xs, zs, NP, o2, bv, true);
+    gen.Terrain.HeightBatch(xs, zs, NP, o3, false); gen.Terrain.HeightBatch(xs, zs, NP, o4, bv, false);
+    int badB = 0; for (int i = 0; i < NP; i++) if (BitConverter.DoubleToInt64Bits(o1[i]) != BitConverter.DoubleToInt64Bits(o2[i]) || BitConverter.DoubleToInt64Bits(o3[i]) != BitConverter.DoubleToInt64Bits(o4[i]) || BitConverter.DoubleToInt64Bits(o1[i]) != BitConverter.DoubleToInt64Bits(o3[i])) badB++;
+    Check("HeightBatch(baseH): " + NP + " points, pruned and set path, bit-identical to the hook path (the base value is passed, not re-evaluated)", badB == 0, badB + " differ");
+    var calls = 0; Func<double, double, double> counting = (x, z) => { calls++; return hook(x, z); };
+    var cg = Generator.Run(ws, WorldRules.Synthetic(), counting); int before = calls; cg.Terrain.HeightBatch(xs, zs, 200, o1, bv.Take(200).ToArray(), true);
+    Check("HeightBatch(baseH): the base hook is not called by the carve", calls == before, (calls - before) + " calls");
+
+    // water mask null = the same world (road dataset hash), a mask removes roads and villages on water
+    var gNull = Generator.Run(ws, WorldRules.Synthetic(), hook, null);
+    string hA, hB; Export.Build(gen.Graph, ws, WorldRules.Synthetic(), null, out hA); Export.Build(gNull.Graph, ws, WorldRules.Synthetic(), null, out hB);
+    Check("water mask: Run(spec, rules, hook, null) gives the same road dataset hash as Run(spec, rules, hook)", hA == hB, hA + " vs " + hB);
+    Func<double, double, bool> water = (x, z) => x > 1800 && z < 1500;   // a sea in the south-east
+    var gw = Generator.Run(ws, WorldRules.Synthetic(), hook, water);
+    int onWater = 0, samples = 0;
+    foreach (var e in gw.Graph.Edges) { for (int k = 0; k + 1 < e.Pts.Length; k++) { double len = V2.Dist(e.Pts[k], e.Pts[k + 1]); int n = Math.Max(1, (int)Math.Ceiling(len / 4.0)); for (int t = 0; t <= n; t++) { var q = e.Pts[k] + (e.Pts[k + 1] - e.Pts[k]) * ((double)t / n); samples++; if (water(q.X, q.Z) && !(e.Pts.Length == 0)) onWater++; } } }
+    int vWater = gw.Settlements.Count(s => water(s.C.X, s.C.Z));
+    Check("water mask: no road sample (4 m) on water, no settlement centre on water, the world still has roads", onWater == 0 && vWater == 0 && gw.Graph.Edges.Count > 0 && gw.Graph.Edges.Count < gNull.Graph.Edges.Count, onWater + " on water of " + samples + "; " + vWater + " settlements; " + gw.Graph.Edges.Count + " of " + gNull.Graph.Edges.Count + " edges");
+    var degs = gw.Graph.Degrees(); bool idsOk = gw.Graph.Edges.Select((e, i) => e.Id == i && e.A < gw.Graph.Nodes.Count && e.B < gw.Graph.Nodes.Count).All(b => b) && gw.Graph.Nodes.Select((n, i) => n.Id == i).All(b => b) && degs.All(d => d > 0);
+    Check("water mask: graph ids are dense after the drop and no node is left without an edge", idsOk);
+
+    // scatter: null multiplier / null mask = the same hash; factor 0 = no trees; water = no instance on water
+    double sx0 = 1024, sz0 = -2048;
+    string sh0 = new ScatterModel(ws, gNull).Hash(sx0, sz0, 1024), sh1 = new ScatterModel(ws, gNull) { DensityFactor = null, IsWater = null }.Hash(sx0, sz0, 1024);
+    Check("scatter: DensityFactor / IsWater null are bit-identical", sh0 == sh1);
+    var none = new ScatterModel(ws, gNull) { DensityFactor = (x, z) => 0.0 };
+    var half = new ScatterModel(ws, gNull) { DensityFactor = (x, z) => 0.5 };
+    var all = new ScatterModel(ws, gNull);
+    int tAll = 0, tNone = 0, tHalf = 0, tWater = 0;
+    var wm = new ScatterModel(ws, gNull) { IsWater = water };
+    for (int sx = ScatterModel.SectorOf(sx0); sx < ScatterModel.SectorOf(sx0 + 2048); sx++)
+        for (int sz = ScatterModel.SectorOf(sz0); sz < ScatterModel.SectorOf(sz0 + 2048); sz++)
+        {
+            tAll += all.Sector(sx, sz).Count(i => i.Kind == ScatterKind.Tree); tNone += none.Sector(sx, sz).Count(i => i.Kind == ScatterKind.Tree); tHalf += half.Sector(sx, sz).Count(i => i.Kind == ScatterKind.Tree);
+            tWater += wm.Sector(sx, sz).Count(i => water(i.X, i.Z));
+        }
+    Check("scatter: density multiplier 0 gives no trees, 0.5 gives fewer than 1 (multiplies the mask), the water mask leaves nothing on water", tAll > 50 && tNone == 0 && tHalf > 0 && tHalf < tAll && tWater == 0, tAll + " / " + tHalf + " / " + tNone + " / " + tWater);
 }
 
 Console.WriteLine(failures == 0 ? "ALL PASSED" : failures + " FAILED");

@@ -79,28 +79,9 @@ namespace NightRacer.StreamingRuntime
             tc.drops++;
         }
 
-        // RG-139 known class: the generator changes the road class (width 6 -> 7 m) at a degree-2 node without a taper. Both ribbons end exactly on the shared mitre line, the wider one
-        // is 0.5 m wider on each side; the road model keeps the 5 cm joint cap behind the wider ribbon's first plane, so a rain column in that cap beside the narrower ribbon's shoulder
-        // hits the ground (<= 10 cm under the modelled surface, first segment of the wider edge, within its half width + shoulder + 1 m of the node). Not an adapter gap: the mesh is exact.
-        static bool WidthStepJoint(SweepCtx c, int edge, float x, float z, float value)
-        {
-            if (edge < 0 || c.Graph == null || value < -0.1f || value > 0.1f) return false;
-            WG.GEdge e = c.Graph.Edges[edge];
-            foreach (int n in new[] { e.A, e.B })
-            {
-                if (c.Roads.Degree[n] != 2) continue;
-                WG.GNode gn = c.Graph.Nodes[n];
-                double dx = gn.P.X - x, dz = gn.P.Z - z;
-                if (dx * dx + dz * dz > Math.Pow(e.WidthM * 0.5 + 2.5, 2)) continue;
-                foreach (int o in c.Roads.Incident[n]) if (o != edge && c.Graph.Edges[o].WidthM < e.WidthM - 0.01 && e.WidthM > 0) return true;
-            }
-            return false;
-        }
-
         public void Add(string type, SweepCtx c, float x, float y, float z, int edge, float s, float value, string detail, bool known = false, string owner = null)
         {
             if (type == "portal_hole" || type == "portal_lid") known = true;
-            if (type == "ground_over_road" && !known && WidthStepJoint(c, edge, x, z, value)) { known = true; owner = "generator: width step at a degree-2 node, RG-142"; }
             owner = owner ?? OwnerOf(type);
             string key = type + "|" + Mathf.FloorToInt(x / 4f) + "|" + Mathf.FloorToInt(z / 4f) + "|" + Mathf.FloorToInt(y / 5f);
             SweepTypeCount tc;
