@@ -205,9 +205,16 @@ namespace NightRacer.WorldGen
             double scale = Math.Max(1e-6, _spec.VCurveScale);
             double kc = 1.0 / (WorldRules.VRadiusMin(rs.R.Class, true) * scale), ks = 1.0 / (WorldRules.VRadiusMin(rs.R.Class, false) * scale);
             var s = Chord(rs.P);   // horizontal distance between the stations, as the validator measures it (a cut node may sit off the arc length)
+            return VerticalCurvesCore(s, lo, hi, g, pinned, y, kc, ks, _spec.VcStallOuter);
+        }
+
+        /// <summary>RG-177: the station loop of VerticalCurves, unchanged, as a static over the chord distances s and the curvature limits (kc crest, ks sag, 1/m).</summary>
+        static int VerticalCurvesCore(double[] s, double[] lo, double[] hi, double[] g, bool[] pinned, double[] y, double kc, double ks, int stallN)
+        {
+            int m = s.Length;
             if (Violations(s, y, kc, ks, VcStopTol) == 0) return 0;
             var cur = new double[m]; var lo2 = new double[m]; var hi2 = new double[m];
-            long work = 0; int bestBad = int.MaxValue, stall = 0, stallN = _spec.VcStallOuter;
+            long work = 0; int bestBad = int.MaxValue, stall = 0;
             for (int outer = 0; outer < VcOuter && work < VcWorkBudget; outer++)
             {
                 Array.Copy(y, cur, m);
@@ -239,6 +246,27 @@ namespace NightRacer.WorldGen
                 }
             }
             return Violations(s, y, kc, ks, VcCountTol);
+        }
+
+        /// <summary>RG-177 public entry (additive; the Generator path does not call it): the generator's vertical profile of one road piece outside a Generator run.
+        /// s = horizontal chord distance of the stations (increasing), target = wanted heights, lo/hi = height bounds (lo = hi pins a station; pinned[i] keeps it fixed
+        /// in the curve pass), g = grade cap per interval (length >= s.Length - 1). Step 1 = the bounded solve, step 2 = the vertical-curve pass with the class limits
+        /// WorldRules.VRadiusMin(roadClass) * vcurveScale and the planet stall rule stallOuter (WorldSpec.VcStallOuter; 0 = off). y receives the profile. Returns the
+        /// number of stations beyond the curve limit by more than VcCountTol (2 %); infeasible = samples whose bounds contradict each other after propagation.</summary>
+        public static int SolveVerticalProfile(double[] s, double[] target, double[] lo, double[] hi, double[] g, bool[] pinned, double[] y, string roadClass, double vcurveScale, int stallOuter, out int infeasible)
+        {
+            infeasible = SolveProfile(s, target, lo, hi, g, y);
+            if (s.Length < 3) return 0;
+            double scale = Math.Max(1e-6, vcurveScale);
+            double kc = 1.0 / (WorldRules.VRadiusMin(roadClass, true) * scale), ks = 1.0 / (WorldRules.VRadiusMin(roadClass, false) * scale);
+            return VerticalCurvesCore(s, lo, hi, g, pinned, y, kc, ks, stallOuter);
+        }
+
+        /// <summary>RG-177: stations of a profile beyond the class curve limit by more than VcCountTol (the count VerticalCurves returns), for measuring any profile the same way.</summary>
+        public static int VerticalCurveViolations(double[] s, double[] y, string roadClass, double vcurveScale)
+        {
+            double scale = Math.Max(1e-6, vcurveScale);
+            return Violations(s, y, 1.0 / (WorldRules.VRadiusMin(roadClass, true) * scale), 1.0 / (WorldRules.VRadiusMin(roadClass, false) * scale), VcCountTol);
         }
 
         /// <summary>Fallback when a sag or crest cannot be rounded inside a settlement basin (the basin fill/cut limit contradicts the curve): within 600 m of each such station the basin

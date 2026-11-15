@@ -1,0 +1,250 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using WhatIf.Planet;
+using WhatIf.Planet.Surface;
+using Generator = NightRacer.WorldGen.Generator;
+using WorldRules = NightRacer.WorldGen.WorldRules;
+
+namespace WhatIf.Planet.Anchors
+{
+    /// <summary>Local gnomonic chart at a centre direction (the RegionPlane expression, any centre): x along E, z along N, metres; a great circle is a straight line.</summary>
+    public sealed class Chart
+    {
+        public readonly Vec3 C, E, N;
+        public Chart(Vec3 centre)
+        {
+            C = centre.Normalized(); CubeSphere.ToFaceAB(C, out int f, out _, out _);
+            CubeSphere.TangentAxes(f, C, out E, out N);
+        }
+        public void ToLocal(Vec3 d, out double x, out double z) { double k = CubeSphere.Radius / Vec3.Dot(d, C); x = Vec3.Dot(d, E) * k; z = Vec3.Dot(d, N) * k; }
+        public Vec3 ToDir(double x, double z) => (C * CubeSphere.Radius + E * x + N * z).Normalized();
+    }
+
+    /// <summary>One 2-5 km piece of a corridor with its own vertical profile (stations I0..I1 of the corridor, both joints included).</summary>
+    public sealed class Segment
+    {
+        public int Index, I0, I1; public double[] Y; public double Seconds, MaxGrade; public int BeyondCurve, Infeasible;
+        public double LengthM;
+    }
+
+    /// <summary>
+    /// A routed corridor between two settlements (pure function of the link and the seed): coarse A* on a chart lattice, string pulling, fillets, 10 m stations.
+    /// Routed = false when water or slope leaves no path (the spike forbids bridges); then there is no road.
+    /// </summary>
+    public sealed class Corridor
+    {
+        public Link Link; public Chart Chart; public bool Routed; public string Why = "";
+        public double RouteSeconds, LengthM, MinRadiusM = double.PositiveInfinity; public int Expanded, Vertices;
+        public double[] X, Z, Nat; public bool[] OnWater; public double Ds;
+        public int[] Joints;   // station index of every joint, 0 and last included
+        public double[] PinH, PinG;   // pinned height and grade at each joint
+        // routing domain (chart): origin at A, u along A->B, v across; for the 600 m tests
+        public double Ux, Uz, Lu0, Lu1, Lv;
+        /// <summary>Chart distance from a chart point to the routing domain rectangle (0 inside).</summary>
+        public double DomainDist(double x, double z)
+        {
+            double ax, az; Chart.ToLocal(Link.A.Dir, out ax, out az);
+            double dx = x - ax, dz = z - az, u = dx * Ux + dz * Uz, v = -dx * Uz + dz * Ux;
+            double du = Math.Max(0, Math.Max(Lu0 - u, u - Lu1)), dv = Math.Max(0, Math.Abs(v) - Lv);
+            return Math.Sqrt(du * du + dv * dv);
+        }
+    }
+
+    /// <summary>RG-177 routing and segment profiles. One instance per thread (shares the SettlementField's surface).</summary>
+    public sealed class CorridorBuilder
+    {
+        public const double GridM = 200, MarginM = 1500, MinHalfWidthM = 2000, HalfWidthShare = 0.3, StationM = 10, PullSampleM = 40, PullDevM = 20;
+        public const double SegmentMaxM = 5000, CutM = 25, FillM = 15, GradeUse = 0.9, JointGradeShare = 0.5, DesignRadiusFactor = 1.5;
+        public const int PullLookahead = 30, StallOuter = 300;
+        public static readonly WorldRules Rules = WorldRules.Synthetic();
+        readonly PlanetSurface surf;
+        public CorridorBuilder(PlanetSurface surface) { surf = surface; }
+
+        static bool Water(SurfaceKind k) => k == SurfaceKind.Ocean || k == SurfaceKind.Sea || k == SurfaceKind.Lake;
+        public static double MaxGrade(string cls) => Rules.Of(cls).MaxGradePct / 100.0;
+        public static double MinRadius(string cls) => Rules.Of(cls).MinRadiusM;
+
+        /// <summary>The corridor shell without routing: chart at the midpoint, axis A->B and the routing domain rectangle (for the 600 m tests).</summary>
+        public Corridor Domain(Link link) => Domain(link, out _, out _, out _, out _, out _, out _, out _);
+
+        Corridor Domain(Link link, out double L, out int n, out double hu, out double hv, out int mu, out int mv, out double[] ab)
+        {
+            var c = new Corridor { Link = link, Chart = new Chart(link.A.Dir + link.B.Dir) };
+            c.Chart.ToLocal(link.A.Dir, out double ax, out double az); c.Chart.ToLocal(link.B.Dir, out double bx, out double bz);
+            L = Math.Sqrt((bx - ax) * (bx - ax) + (bz - az) * (bz - az));
+            c.Ux = (bx - ax) / L; c.Uz = (bz - az) / L;
+            n = Math.Max(1, (int)Math.Round(L / GridM)); hu = L / n; hv = GridM;
+            mu = (int)Math.Ceiling(MarginM / hu); mv = (int)Math.Ceiling(Math.Max(MinHalfWidthM, HalfWidthShare * L) / hv);
+            c.Lu0 = -mu * hu; c.Lu1 = (n + mu) * hu; c.Lv = mv * hv;
+            ab = new[] { ax, az, bx, bz };
+            return c;
+        }
+
+        public Corridor Route(Link link)
+        {
+            var sw = Stopwatch.StartNew();
+            var c = Domain(link, out double L, out int n, out double hu, out double hv, out int mu, out int mv, out var ab);
+            double ax = ab[0], az = ab[1], bx = ab[2], bz = ab[3];
+            string cls = link.RoadClass; double g = MaxGrade(cls);
+            int nu = n + 1 + 2 * mu, nv = 2 * mv + 1, N = nu * nv;
+            var h = new double[N]; var st = new byte[N];   // 0 unknown, 1 land, 2 water
+            void P(int idx, out double x, out double z) { int i = idx / nv, j = idx % nv; double u = (i - mu) * hu, v = (j - mv) * hv; x = ax + u * c.Ux - v * c.Uz; z = az + u * c.Uz + v * c.Ux; }
+            bool Land(int idx)
+            {
+                if (st[idx] == 0) { P(idx, out double x, out double z); h[idx] = Ground.Height(surf, c.Chart.ToDir(x, z), out var k); st[idx] = Water(k) ? (byte)2 : (byte)1; }
+                return st[idx] == 1;
+            }
+            int s0 = mu * nv + mv, s1 = (mu + n) * nv + mv;
+            var gs = new double[N]; var par = new int[N]; var closed = new bool[N];
+            for (int i = 0; i < N; i++) { gs[i] = double.PositiveInfinity; par[i] = -1; }
+            var heap = new MinHeap(); gs[s0] = 0; Land(s0); Land(s1); heap.Push(Heur(s0), s0);
+            double Heur(int idx) { int i = idx / nv, j = idx % nv; double du = (i - mu - n) * hu, dv = (j - mv) * hv; return Math.Sqrt(du * du + dv * dv); }
+            while (heap.Count > 0)
+            {
+                heap.Pop(out _, out int cur);
+                if (closed[cur]) continue;
+                closed[cur] = true; c.Expanded++;
+                if (cur == s1) break;
+                int ci = cur / nv, cj = cur % nv;
+                for (int di = -1; di <= 1; di++)
+                    for (int dj = -1; dj <= 1; dj++)
+                    {
+                        if (di == 0 && dj == 0) continue;
+                        int i = ci + di, j = cj + dj; if (i < 0 || j < 0 || i >= nu || j >= nv) continue;
+                        int nb = i * nv + j; if (closed[nb] || !Land(nb)) continue;
+                        double len = Math.Sqrt(di * di * hu * hu + dj * dj * hv * hv), gr = Math.Abs(h[nb] - h[cur]) / len;
+                        if (gr > 2 * g) continue;
+                        double ex = Math.Max(0, gr / g - 0.5), ng = gs[cur] + len * (1 + 4 * ex * ex);
+                        if (ng < gs[nb]) { gs[nb] = ng; par[nb] = cur; heap.Push(ng + Heur(nb), nb); }
+                    }
+            }
+            if (!closed[s1]) { c.Routed = false; c.Why = st[s1] == 2 ? "end on water" : "no land path within the domain (water or grade > 2 x class max)"; c.RouteSeconds = sw.Elapsed.TotalSeconds; return c; }
+            var path = new List<int>(); for (int q = s1; q >= 0; q = par[q]) path.Add(q); path.Reverse();
+            var px = new List<double>(); var pz = new List<double>(); var ph = new List<double>();
+            foreach (int q in path) { P(q, out double x, out double z); px.Add(x); pz.Add(z); ph.Add(h[q]); }
+            px[0] = ax; pz[0] = az; px[px.Count - 1] = bx; pz[pz.Count - 1] = bz;
+            Pull(c.Chart, px, pz, ph, g, out var vx, out var vz);
+            c.Vertices = vx.Count;
+            Stations(c, vx, vz, MinRadius(cls) * DesignRadiusFactor);
+            c.Routed = true; c.RouteSeconds = sw.Elapsed.TotalSeconds;
+            return c;
+        }
+
+        /// <summary>String pulling: from vertex i the farthest j (&lt;= i + PullLookahead) whose straight chord is dry every 40 m, climbs at most the class grade and stays within 20 m of the linear height between the ends.</summary>
+        void Pull(Chart ch, List<double> px, List<double> pz, List<double> ph, double g, out List<double> vx, out List<double> vz)
+        {
+            vx = new List<double> { px[0] }; vz = new List<double> { pz[0] };
+            int i = 0, last = px.Count - 1;
+            while (i < last)
+            {
+                int best = i + 1;
+                for (int j = Math.Min(last, i + PullLookahead); j > i + 1; j--) if (Straight(ch, px[i], pz[i], ph[i], px[j], pz[j], ph[j], g)) { best = j; break; }
+                vx.Add(px[best]); vz.Add(pz[best]); i = best;
+            }
+        }
+
+        bool Straight(Chart ch, double x0, double z0, double h0, double x1, double z1, double h1, double g)
+        {
+            double len = Math.Sqrt((x1 - x0) * (x1 - x0) + (z1 - z0) * (z1 - z0));
+            if (Math.Abs(h1 - h0) > g * len) return false;
+            int m = Math.Max(2, (int)Math.Ceiling(len / PullSampleM));
+            for (int k = 1; k < m; k++)
+            {
+                double t = (double)k / m, hh = Ground.Height(surf, ch.ToDir(x0 + (x1 - x0) * t, z0 + (z1 - z0) * t), out var kind);
+                if (Water(kind) || Math.Abs(hh - (h0 + (h1 - h0) * t)) > PullDevM) return false;
+            }
+            return true;
+        }
+
+        /// <summary>Fillets every interior vertex with the design radius (shrunk so the two tangent lengths fit their legs: half a shared leg, an end leg up to 30 m from the end), samples the result at ~10 m stations, and the surface along it.</summary>
+        void Stations(Corridor c, List<double> vx, List<double> vz, double rDesign)
+        {
+            int nv = vx.Count; var ox = new List<double> { vx[0] }; var oz = new List<double> { vz[0] };
+            double Leg(int a) => Math.Sqrt((vx[a + 1] - vx[a]) * (vx[a + 1] - vx[a]) + (vz[a + 1] - vz[a]) * (vz[a + 1] - vz[a]));
+            for (int i = 1; i + 1 < nv; i++)
+            {
+                double l1 = Leg(i - 1), l2 = Leg(i);
+                double d1x = (vx[i] - vx[i - 1]) / l1, d1z = (vz[i] - vz[i - 1]) / l1, d2x = (vx[i + 1] - vx[i]) / l2, d2z = (vz[i + 1] - vz[i]) / l2;
+                double cr = d1x * d2z - d1z * d2x, dt = d1x * d2x + d1z * d2z, delta = Math.Atan2(Math.Abs(cr), dt);
+                if (delta < 1e-6) { ox.Add(vx[i]); oz.Add(vz[i]); continue; }
+                double cap = Math.Min(i == 1 ? l1 - 30 : 0.5 * l1, i + 2 == nv ? l2 - 30 : 0.5 * l2), tn = Math.Tan(delta / 2);
+                double r = Math.Max(1, Math.Min(rDesign, cap / tn)), t = r * tn;
+                c.MinRadiusM = Math.Min(c.MinRadiusM, r);
+                double t1x = vx[i] - d1x * t, t1z = vz[i] - d1z * t, sg = cr >= 0 ? 1 : -1, nx = -d1z * sg, nz = d1x * sg;
+                double cx = t1x + nx * r, cz = t1z + nz * r, a0 = Math.Atan2(t1z - cz, t1x - cx);
+                int m = Math.Max(1, (int)Math.Ceiling(r * delta / 2.0));
+                for (int k = 0; k <= m; k++) { double a = a0 + sg * delta * k / m; ox.Add(cx + r * Math.Cos(a)); oz.Add(cz + r * Math.Sin(a)); }
+            }
+            ox.Add(vx[nv - 1]); oz.Add(vz[nv - 1]);
+            // resample by chord at equal steps of ~StationM
+            var cum = new double[ox.Count];
+            for (int i = 1; i < ox.Count; i++) cum[i] = cum[i - 1] + Math.Sqrt((ox[i] - ox[i - 1]) * (ox[i] - ox[i - 1]) + (oz[i] - oz[i - 1]) * (oz[i] - oz[i - 1]));
+            double L = cum[ox.Count - 1]; int ns = Math.Max(2, (int)Math.Round(L / StationM) + 1);
+            c.LengthM = L; c.Ds = L / (ns - 1);
+            c.X = new double[ns]; c.Z = new double[ns]; c.Nat = new double[ns]; c.OnWater = new bool[ns];
+            for (int k = 0, seg = 0; k < ns; k++)
+            {
+                double s = k == ns - 1 ? L : k * c.Ds;
+                while (seg + 2 < ox.Count && cum[seg + 1] < s) seg++;
+                double span = cum[seg + 1] - cum[seg], t = span > 0 ? (s - cum[seg]) / span : 0;
+                c.X[k] = ox[seg] + (ox[seg + 1] - ox[seg]) * t; c.Z[k] = oz[seg] + (oz[seg + 1] - oz[seg]) * t;
+                c.Nat[k] = Ground.Height(surf, c.Chart.ToDir(c.X[k], c.Z[k]), out var kind); c.OnWater[k] = Water(kind);
+            }
+            c.Nat[0] = c.Link.A.HeightM; c.Nat[ns - 1] = c.Link.B.HeightM;   // the entrance heights (surface at the settlement centres: the same value)
+            // joints: ceil(L / 5 km) equal pieces; pinned height = surface at the joint, pinned grade = surface slope over +-30 m clamped to half the class max (0 at a settlement)
+            int nseg = Math.Max(1, (int)Math.Ceiling(L / SegmentMaxM));
+            c.Joints = new int[nseg + 1]; c.PinH = new double[nseg + 1]; c.PinG = new double[nseg + 1];
+            double gmax = MaxGrade(c.Link.RoadClass) * JointGradeShare;
+            for (int k = 0; k <= nseg; k++)
+            {
+                int j = (int)Math.Round((double)k * (ns - 1) / nseg); c.Joints[k] = j; c.PinH[k] = c.Nat[j];
+                if (k == 0 || k == nseg) { c.PinG[k] = 0; continue; }
+                int a = Math.Max(0, j - 3), b = Math.Min(ns - 1, j + 3);
+                c.PinG[k] = Math.Max(-gmax, Math.Min(gmax, (c.Nat[b] - c.Nat[a]) / ((b - a) * c.Ds)));
+            }
+        }
+
+        /// <summary>Vertical profile of segment k alone: target = surface, bounds surface - 25 m .. + 15 m, both joint stations and their neighbours pinned (height + grade), grade cap 0.9 x class max, the WorldGen vertical-curve pass (class limits, stall 300).</summary>
+        public static Segment Profile(Corridor c, int k)
+        {
+            var sw = Stopwatch.StartNew();
+            int i0 = c.Joints[k], i1 = c.Joints[k + 1], m = i1 - i0 + 1; string cls = c.Link.RoadClass;
+            var s = new double[m]; var tg = new double[m]; var lo = new double[m]; var hi = new double[m]; var gr = new double[Math.Max(1, m - 1)]; var pin = new bool[m]; var y = new double[m];
+            double g = MaxGrade(cls) * GradeUse;
+            for (int i = 0; i < m; i++)
+            {
+                if (i > 0) { double dx = c.X[i0 + i] - c.X[i0 + i - 1], dz = c.Z[i0 + i] - c.Z[i0 + i - 1]; s[i] = s[i - 1] + Math.Sqrt(dx * dx + dz * dz); gr[i - 1] = g; }
+                tg[i] = c.Nat[i0 + i]; lo[i] = tg[i] - CutM; hi[i] = tg[i] + FillM;
+            }
+            void Pin(int i, double v) { lo[i] = hi[i] = tg[i] = v; pin[i] = true; }
+            Pin(0, c.PinH[k]); Pin(m - 1, c.PinH[k + 1]);
+            if (m >= 4) { Pin(1, c.PinH[k] + c.PinG[k] * s[1]); Pin(m - 2, c.PinH[k + 1] - c.PinG[k + 1] * (s[m - 1] - s[m - 2])); }
+            int beyond = Generator.SolveVerticalProfile(s, tg, lo, hi, gr, pin, y, cls, 1.0, StallOuter, out int infeasible);
+            var seg = new Segment { Index = k, I0 = i0, I1 = i1, Y = y, BeyondCurve = beyond, Infeasible = infeasible, LengthM = s[m - 1] };
+            for (int i = 1; i < m; i++) if (s[i] - s[i - 1] > 1e-6) seg.MaxGrade = Math.Max(seg.MaxGrade, Math.Abs(y[i] - y[i - 1]) / (s[i] - s[i - 1]));
+            seg.Seconds = sw.Elapsed.TotalSeconds;
+            return seg;
+        }
+    }
+
+    /// <summary>Binary min-heap of (key, node); ties broken by the smaller node index (deterministic).</summary>
+    sealed class MinHeap
+    {
+        readonly List<double> k = new List<double>(); readonly List<int> v = new List<int>();
+        public int Count => k.Count;
+        bool Less(int a, int b) => k[a] < k[b] || (k[a] == k[b] && v[a] < v[b]);
+        void Swap(int a, int b) { var tk = k[a]; k[a] = k[b]; k[b] = tk; var tv = v[a]; v[a] = v[b]; v[b] = tv; }
+        public void Push(double key, int node)
+        {
+            k.Add(key); v.Add(node); int i = k.Count - 1;
+            while (i > 0) { int p = (i - 1) / 2; if (!Less(i, p)) break; Swap(i, p); i = p; }
+        }
+        public void Pop(out double key, out int node)
+        {
+            key = k[0]; node = v[0]; int last = k.Count - 1; Swap(0, last); k.RemoveAt(last); v.RemoveAt(last);
+            int i = 0;
+            while (true) { int l = 2 * i + 1, r = l + 1, m = i; if (l < k.Count && Less(l, m)) m = l; if (r < k.Count && Less(r, m)) m = r; if (m == i) break; Swap(i, m); i = m; }
+        }
+    }
+}
