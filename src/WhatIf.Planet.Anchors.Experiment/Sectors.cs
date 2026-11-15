@@ -184,7 +184,8 @@ namespace WhatIf.Planet.Anchors.Experiment
 
                 // ---- s4 + B world: fresh AnchorWorld, touch every sector, drop the sectors, measure the retained caches
                 GC.Collect(); GC.WaitForPendingFinalizers(); GC.Collect(); long m0 = GC.GetTotalMemory(true);
-                var aw = new AnchorWorld(Seed); { var o = new AdaptedSector(); foreach (var r in a.Regions) foreach (var id in SectorsOf(r)) AnchorSector.Build(aw, new QuadSector(id), o); }
+                var aw = new AnchorWorld(Seed);
+                { var o = new AdaptedSector(); foreach (var r in a.Regions) foreach (var id in SectorsOf(r)) AnchorSector.Build(aw, new QuadSector(id), o); }
                 var tsw = AnchorWorld.ThreadSurface(Seed); GC.Collect(); GC.WaitForPendingFinalizers(); GC.Collect(); long m1 = GC.GetTotalMemory(true);
                 double bMb = (m1 - m0) / 1048576.0;
                 GC.Collect(); GC.WaitForPendingFinalizers(); GC.Collect(); long a0 = GC.GetTotalMemory(true); long a1 = a0;   // A: retained = sum of the region worlds measured here via a rebuild delta
