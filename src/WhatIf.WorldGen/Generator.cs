@@ -670,7 +670,7 @@ namespace NightRacer.WorldGen
 
         // ---- RG-182: pinned entrances ----
         bool _entranceMode, _entranceRelaxed;   // relaxed: the junction quality rules (min segment, leg and crossing angles, cut spacing) do not reject; the heading of the entrance does not move
-                                                             // the entrance probe may start outside the noisy radius
+                                                // the entrance probe may start outside the noisy radius
         readonly Dictionary<int, double> _pinY = new Dictionary<int, double>();  // node -> pinned height (seeds nodeY of the vertical profile)
         static readonly double[] EntranceSteps = { 80, 55, 110, 140, 65, 95 };
 
@@ -696,14 +696,14 @@ namespace NightRacer.WorldGen
                 {
                     V2 a = _g.Nodes[cur].P; Probe ok = null; string why = "";
                     for (int pass = 0; pass < 2 && ok == null; pass++)
-                    foreach (double len in EntranceSteps)
-                    {
-                        _entranceRelaxed = it == 0 && pass == 1;
-                        var pb = ProbeSegment(s, cur, a + dir * len);
-                        if (pb.Reject != null) { if (it == 0) why += " [" + len + ": " + pb.Reject + "]"; continue; }
-                        if (it == 0 && V2.Dot((pb.Pt - a).Unit, dir) < 0.99995) continue;   // the first segment keeps the corridor heading (a snap or T would bend it)
-                        ok = pb; break;
-                    }
+                        foreach (double len in EntranceSteps)
+                        {
+                            _entranceRelaxed = it == 0 && pass == 1;
+                            var pb = ProbeSegment(s, cur, a + dir * len);
+                            if (pb.Reject != null) { if (it == 0) why += " [" + len + ": " + pb.Reject + "]"; continue; }
+                            if (it == 0 && V2.Dot((pb.Pt - a).Unit, dir) < 0.99995) continue;   // the first segment keeps the corridor heading (a snap or T would bend it)
+                            ok = pb; break;
+                        }
                     _entranceRelaxed = false;
                     if (ok == null) { if (it == 0) Log("entrance " + ei + ": first segment rejected" + why); break; }
                     int end = ApplyEntrance(cur, ok, e.Class, "entrance" + ei);

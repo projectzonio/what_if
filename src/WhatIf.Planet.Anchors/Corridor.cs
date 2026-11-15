@@ -213,8 +213,9 @@ namespace WhatIf.Planet.Anchors
                 if (!wet && c.MeasuredRadiusM >= rMin * RadiusTol) break;
             }
             if (c.X == null) FillStations(c, bx, bz);
-            if (Legacy) { c.Nat[0] = c.Link.A.HeightM; c.Nat[c.X.Length - 1] = c.Link.B.HeightM; } else
-            TrimToEntrances(c);   // RG-182: the corridor ends where it crosses the settlement radius; the settlement world's entrance road takes over inside
+            if (Legacy) { c.Nat[0] = c.Link.A.HeightM; c.Nat[c.X.Length - 1] = c.Link.B.HeightM; }
+            else
+                TrimToEntrances(c);   // RG-182: the corridor ends where it crosses the settlement radius; the settlement world's entrance road takes over inside
             Joints(c);
         }
 
