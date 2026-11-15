@@ -88,7 +88,9 @@ namespace WhatIf.Planet.Anchors.Experiment
                         for (int i = lo; i < hi; i++)
                         {
                             double ax = rl.C.X[i], az = rl.C.Z[i], ex = rl.C.X[i + 1] - ax, ez = rl.C.Z[i + 1] - az, l2 = ex * ex + ez * ez;
-                            double t = l2 > 0 ? ((x - ax) * ex + (z - az) * ez) / l2 : 0; t = t < 0 ? 0 : (t > 1 ? 1 : t);
+                            double t = l2 > 0 ? ((x - ax) * ex + (z - az) * ez) / l2 : 0;
+                            if ((t < 0 && i == 0) || (t > 1 && i == rl.C.X.Length - 2)) continue;   // RG-182: AnchorSector carves no end cap (the settlement world's entrance road takes over)
+                            t = t < 0 ? 0 : (t > 1 ? 1 : t);
                             double qx = ax + ex * t - x, qz = az + ez * t - z, dist = Math.Sqrt(qx * qx + qz * qz);
                             if (dist - rl.HalfWidthM < bestE && dist <= rl.HalfWidthM) { var sg = rl.Seg(rl.SegOf(i)); int a = i - sg.I0; bestE = dist - rl.HalfWidthM; by = sg.Y[a] + (sg.Y[a + 1] - sg.Y[a]) * t; }
                         }
