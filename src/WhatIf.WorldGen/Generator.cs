@@ -80,22 +80,36 @@ namespace NightRacer.WorldGen
         readonly List<double> _mxCross = new List<double>();
         List<KeyValuePair<double, double>> _bridges = new List<KeyValuePair<double, double>>();
 
-        Generator(WorldSpec spec, WorldRules rules)
+        Func<double, double, bool> _isWater;   // RG-169: optional water mask (x, z) -> true on water; null = no mask (bit-identical to before)
+        public const double WaterStepM = 16.0;
+
+        Generator(WorldSpec spec, WorldRules rules, Func<double, double, double> baseHeight, Func<double, double, bool> isWater = null)
         {
+            _isWater = isWater;
             _spec = spec; _rules = rules;
-            _terrain = new TerrainModel(spec);
+            _terrain = new TerrainModel(spec, baseHeight);
             foreach (var s in spec.AllowProvisional) rules.AllowProvisional.Add(s);
         }
 
-        public static GenResult Run(WorldSpec spec, WorldRules rules)
+        public static GenResult Run(WorldSpec spec, WorldRules rules) { return Run(spec, rules, null); }
+
+        /// <summary>RG-167: the same generator on a terrain whose low-frequency base is baseHeight (x, z) -> m (the TerrainModel hook of RG-165); roads are
+        /// routed and profiled on that terrain. null gives exactly Run(spec, rules).</summary>
+        public static GenResult Run(WorldSpec spec, WorldRules rules, Func<double, double, double> baseHeight) { return Run(spec, rules, baseHeight, null); }
+
+        /// <summary>RG-169: with a water mask isWater (x, z) -> true on water (null = exactly the overload without it): village sites and street / route candidates on water are
+        /// rejected, and every road edge with a vertex (about every 4 m) on water is dropped (candidates are tested every WaterStepM) from the graph afterwards (no bridges; nodes left without an edge
+        /// are removed, spans with a dropped edge too). What is left may be several components: the caller reports them.</summary>
+        public static GenResult Run(WorldSpec spec, WorldRules rules, Func<double, double, double> baseHeight, Func<double, double, bool> isWater)
         {
             var sw = Stopwatch.StartNew();
-            var gen = new Generator(spec, rules);
-            gen.Execute();
+            var gen = new Generator(spec, rules, baseHeight, isWater);
+            using (new Prof.Scope("Execute")) gen.Execute();
+            using (new Prof.Scope("DropWaterEdges")) { if (isWater != null) gen.DropWaterEdges(); }
             gen._res.Graph = gen._g;
-            int widened = gen._g.MatchWidthsAtDegree2Nodes();
+            int widened; using (new Prof.Scope("MatchWidths")) widened = gen._g.MatchWidthsAtDegree2Nodes();
             gen.Log("width joints: " + widened + " edges matched at degree-2 nodes");
-            gen._terrain.Bind(gen._g);
+            using (new Prof.Scope("TerrainBind")) gen._terrain.Bind(gen._g);
             gen._res.Terrain = gen._terrain;
             foreach (var st in gen._set) gen._res.Settlements.Add(new SettlementInfo { Name = st.Name, C = st.C, Radius = st.Radius, IsCity = st.IsCity });
             gen._res.Seconds = sw.Elapsed.TotalSeconds;
@@ -103,19 +117,65 @@ namespace NightRacer.WorldGen
         }
 
         void Log(string m) { _res.Log.Add(m); }
+
+        /// <summary>True when a sample of the polyline (every WaterStepM, ends included) lies on water.</summary>
+        bool WaterOn(V2[] pts)
+        {
+            double next = 0, acc = 0;
+            for (int i = 0; i < pts.Length; i++)
+            {
+                if (i > 0) acc += V2.Dist(pts[i], pts[i - 1]);
+                if (i == 0 || i == pts.Length - 1 || acc >= next) { if (_isWater(pts[i].X, pts[i].Z)) return true; while (next <= acc) next += WaterStepM; }
+            }
+            return false;
+        }
+
+        /// <summary>True when any vertex of the edge polyline (about every 4 m) lies on water.</summary>
+        bool WaterOnAny(V2[] pts) { for (int i = 0; i < pts.Length; i++) if (_isWater(pts[i].X, pts[i].Z)) return true; return false; }
+
+        bool WaterOn(V2 a, V2 b)
+        {
+            double len = V2.Dist(a, b); int n = Math.Max(1, (int)Math.Ceiling(len / WaterStepM));
+            for (int i = 0; i <= n; i++) { V2 q = a + (b - a) * ((double)i / n); if (_isWater(q.X, q.Z)) return true; }
+            return false;
+        }
+
+        void DropWaterEdges()
+        {
+            var keep = new List<GEdge>(); var edgeMap = new int[_g.Edges.Count]; int dropped = 0;
+            foreach (var e in _g.Edges) { if (WaterOnAny(e.Pts)) { edgeMap[e.Id] = -1; dropped++; } else { edgeMap[e.Id] = keep.Count; keep.Add(e); } }
+            if (dropped == 0) return;
+            var used = new bool[_g.Nodes.Count];
+            foreach (var e in keep) { used[e.A] = true; used[e.B] = true; }
+            var nodeMap = new int[_g.Nodes.Count]; var nodes = new List<GNode>();
+            foreach (var n in _g.Nodes) { if (used[n.Id]) { nodeMap[n.Id] = nodes.Count; nodes.Add(n); } else nodeMap[n.Id] = -1; }
+            var spans = new List<GSpan>();
+            foreach (var sp in _g.Spans)
+            {
+                bool all = true; foreach (int ei in sp.Edges) if (edgeMap[ei] < 0) all = false;
+                if (!all) continue;   // a span with a dropped edge goes entirely (its remaining edges stay as ground edges)
+                sp.Id = spans.Count; sp.StartNode = nodeMap[sp.StartNode]; sp.EndNode = nodeMap[sp.EndNode];
+                for (int k = 0; k < sp.Edges.Count; k++) sp.Edges[k] = edgeMap[sp.Edges[k]];
+                spans.Add(sp);
+            }
+            for (int k = 0; k < keep.Count; k++) { keep[k].Id = k; keep[k].A = nodeMap[keep[k].A]; keep[k].B = nodeMap[keep[k].B]; }
+            for (int k = 0; k < nodes.Count; k++) nodes[k].Id = k;
+            _g.Edges.Clear(); _g.Edges.AddRange(keep); _g.Nodes.Clear(); _g.Nodes.AddRange(nodes); _g.Spans.Clear(); _g.Spans.AddRange(spans);
+            Log("water: " + dropped + " road edge(s) on water dropped, " + keep.Count + " kept");
+        }
         Rng Stage(string name) { return Rng.ForStage(_spec.Seed, name); }
         double Floor(string cls) { return _rules.SpacingFloor(cls); }
 
         void Execute()
         {
             Log("spec: " + _spec.Describe());
-            PlaceSettlements();
-            BuildMotorway();
-            foreach (var s in _set) BuildStreets(s);
-            BuildInterchange();
-            ConnectPrimary();
-            ConnectSecondary();
-            Assemble();
+            using (new Prof.Scope("PlaceSettlements")) PlaceSettlements();
+            if (_spec.Motorway) using (new Prof.Scope("BuildMotorway")) BuildMotorway();
+            using (new Prof.Scope("BuildStreets")) { foreach (var s in _set) BuildStreets(s); }
+            if (_spec.Motorway) using (new Prof.Scope("BuildInterchange")) BuildInterchange();
+            using (new Prof.Scope("ConnectPrimary")) ConnectPrimary();
+            using (new Prof.Scope("ConnectSecondary")) ConnectSecondary();
+            using (new Prof.Scope("Assemble")) Assemble();
         }
 
         // ---------------------------------------------------------------- road registry
@@ -169,7 +229,7 @@ namespace NightRacer.WorldGen
         {
             var rng = Stage("settlements");
             double half = _spec.Half;
-            _set.Add(new Settlement { Name = "city", C = _spec.City, Radius = _spec.CityRadiusM, IsCity = true });
+            _set.Add(new Settlement { Name = _spec.Motorway ? "city" : "village0", C = _spec.City, Radius = _spec.CityRadiusM, IsCity = _spec.Motorway });
             double margin = 900;
             var corridor = CorridorFrame();
             int placed = 0;
@@ -180,7 +240,8 @@ namespace NightRacer.WorldGen
                 foreach (var s in _set)
                     if (V2.Dist(p, s.C) < _spec.VillageMinKm * 1000 + (s.IsCity ? _spec.CityRadiusM * 0.5 : 0)) { ok = false; break; }
                 if (!ok) continue;
-                if (DistToCorridor(p, corridor) < 1500) continue;
+                if (_isWater != null && (_isWater(p.X, p.Z) || _isWater(p.X + 200, p.Z) || _isWater(p.X - 200, p.Z) || _isWater(p.X, p.Z + 200) || _isWater(p.X, p.Z - 200))) continue;
+                if (_spec.Motorway && DistToCorridor(p, corridor) < 1500) continue;
                 _set.Add(new Settlement { Name = "village" + (placed + 1), C = p, Radius = 350 });
                 placed++;
             }
@@ -498,6 +559,7 @@ namespace NightRacer.WorldGen
 
             double seg = V2.Dist(a, pb.Pt);
             if (seg < Math.Max(MinSegM, Floor(cls))) { pb.Reject = "too short"; return pb; }
+            if (_isWater != null && WaterOn(a, pb.Pt)) { pb.Reject = "water"; return pb; }
             if (V2.Dist(pb.Pt, s.C) > NoisyRadius(s, pb.Pt)) { pb.Reject = "outside the settlement radius"; return pb; }
             V2 dn = (pb.Pt - a).Unit;
             if (!LegsOk(from, dn)) { pb.Reject = "leg angle below minimum at the start node"; return pb; }
@@ -605,7 +667,7 @@ namespace NightRacer.WorldGen
 
         // ---- test hooks (internal, visible to NightRacer.WorldGen.Tests only) ----
 
-        internal static Generator ForTest(WorldSpec spec, WorldRules rules) { return new Generator(spec, rules); }
+        internal static Generator ForTest(WorldSpec spec, WorldRules rules) { return new Generator(spec, rules, null); }
 
         internal Settlement TestSettlement(V2 c, double radius)
         {
@@ -662,6 +724,7 @@ namespace NightRacer.WorldGen
             junctions = new List<Crossing>(); bridges = new List<double>();
             if (!InsideWorld(c, 60)) return Why("outside-world");
             if (Selfcross(c)) return Why("selfcross");
+            if (_isWater != null && WaterOn(c.P)) return Why("water");
             double fl = Floor(cls);
             foreach (var x in FindCrossings(c))
             {
@@ -1000,7 +1063,7 @@ namespace NightRacer.WorldGen
 
         void Assemble()
         {
-            PlanBridges();
+            using (new Prof.Scope("Asm.PlanBridges")) PlanBridges();
             foreach (var st in _set) _terrain.AddSettlement(st.C, st.Radius);
             var motorNodes = new HashSet<int>();
             var portalNodes = new HashSet<int>();
