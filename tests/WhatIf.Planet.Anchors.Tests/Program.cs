@@ -54,7 +54,7 @@ Check("links within their layer radius", far == 0);
 
 // 3. corridors: deterministic across builders, pinned joints honoured, segments <= 5 km, no station on water when routed, fillets >= 1 m
 var cb1 = new CorridorBuilder(surf); var cb2 = new CorridorBuilder(new PlanetSurface(Seed));
-var sample = links.Values.Take(6).ToList(); int diff = 0, pinBad = 0, longSeg = 0, wet = 0, routed = 0;
+var sample = links.Values.Take(6).ToList(); int diff = 0, pinBad = 0, longSeg = 0, wet = 0, routed = 0, radBad = 0, endBad = 0, gradBad = 0;
 foreach (var l in sample)
 {
     var c1 = cb1.Route(l); var c2 = cb2.Route(l);
@@ -72,11 +72,18 @@ foreach (var l in sample)
         if (segs[k].LengthM > CorridorBuilder.SegmentMaxM + 1) longSeg++;
     }
     wet += c2.OnWater.Count(b => b);
+    // RG-181: measured horizontal radius within the class minimum, entrances at the settlements, grade at an entrance within half the class grade
+    if (c2.MeasuredRadiusM < CorridorBuilder.MinRadius(l.RoadClass) * CorridorBuilder.RadiusTol) radBad++;
+    c2.Chart.ToLocal(l.A.Dir, out double ax, out double az); if (Math.Abs(c2.X[0] - ax) > 1e-6 || Math.Abs(c2.Z[0] - az) > 1e-6) endBad++;
+    if (Math.Abs(c2.PinG[0]) > CorridorBuilder.MaxGrade(l.RoadClass) * CorridorBuilder.JointGradeShare + 1e-12 || Math.Abs(c2.PinG[c2.PinG.Length - 1]) > CorridorBuilder.MaxGrade(l.RoadClass) * CorridorBuilder.JointGradeShare + 1e-12) gradBad++;
 }
 Check("corridor routes and profiles identical from two builders", diff == 0, $"{diff} of {sample.Count} differ");
 Check("at least one sample corridor routed", routed > 0, $"{routed} of {sample.Count}");
 Check("segment ends equal the pinned joint heights", pinBad == 0, $"{pinBad}");
 Check("segments <= 5 km", longSeg == 0);
+Check("measured radius >= 0.98 x class minimum (meander + fillets)", radBad == 0, $"{radBad}");
+Check("corridor starts at its settlement (meander tapers to 0)", endBad == 0, $"{endBad}");
+Check("entrance joint grade within half the class grade", gradBad == 0, $"{gradBad}");
 Console.WriteLine($"info: {wet} routed stations on water in the sample (reported by the spike, not a test)");
 
 // 4. the shared joint of two neighbour segments has one height (each segment solved alone)

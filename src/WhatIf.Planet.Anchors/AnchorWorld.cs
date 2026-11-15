@@ -28,6 +28,9 @@ namespace WhatIf.Planet.Anchors
         public int SegmentCount => segs.Length;
         /// <summary>Segment index that owns the station interval [i, i+1].</summary>
         public int SegOf(int i) { int k = 0; while (k + 1 < segs.Length && C.Joints[k + 1] <= i) k++; return k; }
+        /// <summary>Slowest profiled segment so far (s) and its stall flag (diagnostics of the cold first touch).</summary>
+        public double MaxSegmentSeconds { get { double m = 0; lock (gate) foreach (var s in segs) if (s != null) m = Math.Max(m, s.Seconds); return m; } }
+        public Segment SlowestSegment { get { Segment m = null; lock (gate) foreach (var s in segs) if (s != null && (m == null || s.Seconds > m.Seconds)) m = s; return m; } }
         public int ProfiledSegments { get { int n = 0; lock (gate) foreach (var s in segs) if (s != null) n++; return n; } }
     }
 

@@ -35,7 +35,7 @@ namespace WhatIf.Planet.Anchors
     public sealed class Corridor
     {
         public Link Link; public Chart Chart; public bool Routed; public string Why = "";
-        public double RouteSeconds, LengthM, MinRadiusM = double.PositiveInfinity; public int Expanded, Vertices;
+        public double RouteSeconds, LengthM, MinRadiusM = double.PositiveInfinity, MeasuredRadiusM = double.PositiveInfinity, MeanderScale; public double[] S; public bool Legacy; public int Expanded, Vertices;
         public double[] X, Z, Nat; public bool[] OnWater; public double Ds;
         public int[] Joints;   // station index of every joint, 0 and last included
         public double[] PinH, PinG;   // pinned height and grade at each joint
@@ -54,12 +54,20 @@ namespace WhatIf.Planet.Anchors
     /// <summary>RG-177 routing and segment profiles. One instance per thread (shares the SettlementField's surface).</summary>
     public sealed class CorridorBuilder
     {
-        public const double GridM = 200, MarginM = 1500, MinHalfWidthM = 2000, HalfWidthShare = 0.3, StationM = 10, PullSampleM = 40, PullDevM = 20;
+        public const double GridM = 200, MarginM = 1500, MinHalfWidthM = 2000, HalfWidthShare = 0.3, StationM = 10, PullSampleM = 40, PullDevM = 8, LegacyPullDevM = 20;
+        // RG-181 meander: deterministic lateral sine (seeded by the link key) on the pulled + filleted line, lobe by lobe only where the ground beside the line is dry and as high as the line
+        public const double MeanderMaxM = 120, MeanderShare = 0.05, MeanderMinM = 800, MeanderWaveMinM = 1800, MeanderWaveSpanM = 1400, MeanderDevM = 6, MeanderTaperM = 500, RadiusTol = 0.98;
+        static readonly double[] MeanderScales = { 1.0, 0.6, 0.3, 0.0 };
+        // RG-181 feasible joints: joint height = ground smoothed over +-JointSmoothM, kept within half the cut / fill bounds and within JointGradeUse x the class grade of its neighbours
+        public const double JointSmoothM = 500, JointBoundShare = 0.5, JointGradeUse = 0.8;
         public const double SegmentMaxM = 5000, CutM = 25, FillM = 15, GradeUse = 0.9, JointGradeShare = 0.5, DesignRadiusFactor = 1.5;
-        public const int PullLookahead = 30, StallOuter = 300;
+        public const int PullLookahead = 30, StallOuter = 5;   // RG-181: 300 -> 5 outer rounds without improvement (one round of a 5 km segment ~ 45 ms; a contradicting segment ground on for 2.7 s cold)
         public static readonly WorldRules Rules = WorldRules.Synthetic();
         readonly PlanetSurface surf;
         public CorridorBuilder(PlanetSurface surface) { surf = surface; }
+        /// <summary>The RG-177/178 corridor (20 m pull tolerance, no meander, joints pinned to the raw surface): only for the before column of the RG-181 measurement.</summary>
+        public bool Legacy;
+        double PullDev => Legacy ? LegacyPullDevM : PullDevM;
 
         static bool Water(SurfaceKind k) => k == SurfaceKind.Ocean || k == SurfaceKind.Sea || k == SurfaceKind.Lake;
         public static double MaxGrade(string cls) => Rules.Of(cls).MaxGradePct / 100.0;
@@ -70,7 +78,7 @@ namespace WhatIf.Planet.Anchors
 
         Corridor Domain(Link link, out double L, out int n, out double hu, out double hv, out int mu, out int mv, out double[] ab)
         {
-            var c = new Corridor { Link = link, Chart = new Chart(link.A.Dir + link.B.Dir) };
+            var c = new Corridor { Link = link, Chart = new Chart(link.A.Dir + link.B.Dir), Legacy = Legacy };
             c.Chart.ToLocal(link.A.Dir, out double ax, out double az); c.Chart.ToLocal(link.B.Dir, out double bx, out double bz);
             L = Math.Sqrt((bx - ax) * (bx - ax) + (bz - az) * (bz - az));
             c.Ux = (bx - ax) / L; c.Uz = (bz - az) / L;
@@ -152,7 +160,7 @@ namespace WhatIf.Planet.Anchors
             for (int k = 1; k < m; k++)
             {
                 double t = (double)k / m, hh = Ground.Height(surf, ch.ToDir(x0 + (x1 - x0) * t, z0 + (z1 - z0) * t), out var kind);
-                if (Water(kind) || Math.Abs(hh - (h0 + (h1 - h0) * t)) > PullDevM) return false;
+                if (Water(kind) || Math.Abs(hh - (h0 + (h1 - h0) * t)) > PullDev) return false;
             }
             return true;
         }
@@ -181,27 +189,155 @@ namespace WhatIf.Planet.Anchors
             var cum = new double[ox.Count];
             for (int i = 1; i < ox.Count; i++) cum[i] = cum[i - 1] + Math.Sqrt((ox[i] - ox[i - 1]) * (ox[i] - ox[i - 1]) + (oz[i] - oz[i - 1]) * (oz[i] - oz[i - 1]));
             double L = cum[ox.Count - 1]; int ns = Math.Max(2, (int)Math.Round(L / StationM) + 1);
-            c.LengthM = L; c.Ds = L / (ns - 1);
-            c.X = new double[ns]; c.Z = new double[ns]; c.Nat = new double[ns]; c.OnWater = new bool[ns];
+            double ds0 = L / (ns - 1);
+            var bx = new double[ns]; var bz = new double[ns];
             for (int k = 0, seg = 0; k < ns; k++)
             {
-                double s = k == ns - 1 ? L : k * c.Ds;
+                double s = k == ns - 1 ? L : k * ds0;
                 while (seg + 2 < ox.Count && cum[seg + 1] < s) seg++;
                 double span = cum[seg + 1] - cum[seg], t = span > 0 ? (s - cum[seg]) / span : 0;
-                c.X[k] = ox[seg] + (ox[seg + 1] - ox[seg]) * t; c.Z[k] = oz[seg] + (oz[seg + 1] - oz[seg]) * t;
-                c.Nat[k] = Ground.Height(surf, c.Chart.ToDir(c.X[k], c.Z[k]), out var kind); c.OnWater[k] = Water(kind);
+                bx[k] = ox[seg] + (ox[seg + 1] - ox[seg]) * t; bz[k] = oz[seg] + (oz[seg + 1] - oz[seg]) * t;
             }
+            double rMin = MinRadius(c.Link.RoadClass);
+            // RG-181: the largest meander scale whose line stays dry and keeps the class minimum radius (measured on the stations); scale 0 = the pulled line
+            foreach (double sc in Legacy ? new[] { 0.0 } : MeanderScales)
+            {
+                var mx = bx; var mz = bz;
+                if (sc > 0 && L < MeanderMinM) continue;
+                if (sc > 0) Meander(c, bx, bz, ds0, L, sc, out mx, out mz);
+                FillStations(c, mx, mz);
+                c.MeanderScale = sc;
+                if (sc == 0) break;
+                bool wet = false; for (int k = 0; k < ns && !wet; k++) wet = c.OnWater[k];
+                if (!wet && c.MeasuredRadiusM >= rMin * RadiusTol) break;
+            }
+            if (c.X == null) FillStations(c, bx, bz);
             c.Nat[0] = c.Link.A.HeightM; c.Nat[ns - 1] = c.Link.B.HeightM;   // the entrance heights (surface at the settlement centres: the same value)
-            // joints: ceil(L / 5 km) equal pieces; pinned height = surface at the joint, pinned grade = surface slope over +-30 m clamped to half the class max (0 at a settlement)
+            Joints(c);
+        }
+
+        /// <summary>Stations from positions: ground height and water per station, cumulative chord length, length and the measured horizontal radius (circle through stations i-3, i, i+3 = 30 m chords).</summary>
+        void FillStations(Corridor c, double[] x, double[] z)
+        {
+            int ns = x.Length; c.X = x; c.Z = z; c.Nat = new double[ns]; c.OnWater = new bool[ns]; c.S = new double[ns];
+            for (int k = 0; k < ns; k++)
+            {
+                if (k > 0) c.S[k] = c.S[k - 1] + Math.Sqrt((x[k] - x[k - 1]) * (x[k] - x[k - 1]) + (z[k] - z[k - 1]) * (z[k] - z[k - 1]));
+                c.Nat[k] = Ground.Height(surf, c.Chart.ToDir(x[k], z[k]), out var kind); c.OnWater[k] = Water(kind);
+            }
+            c.LengthM = c.S[ns - 1]; c.Ds = c.LengthM / (ns - 1);
+            c.MeasuredRadiusM = double.PositiveInfinity;
+            for (int k = 3; k + 3 < ns; k++)
+            {
+                double ax = x[k - 3], az = z[k - 3], bx = x[k], bz = z[k], cx = x[k + 3], cz = z[k + 3];
+                double ab = Math.Sqrt((bx - ax) * (bx - ax) + (bz - az) * (bz - az)), bc = Math.Sqrt((cx - bx) * (cx - bx) + (cz - bz) * (cz - bz)), ca = Math.Sqrt((ax - cx) * (ax - cx) + (az - cz) * (az - cz));
+                double area2 = Math.Abs((bx - ax) * (cz - az) - (bz - az) * (cx - ax));
+                if (area2 > 1e-9) c.MeasuredRadiusM = Math.Min(c.MeasuredRadiusM, ab * bc * ca / (2 * area2));
+            }
+        }
+
+        static double Smooth(double t) { t = Math.Max(0, Math.Min(1, t)); return t * t * (3 - 2 * t); }
+
+        /// <summary>
+        /// Deterministic meander (seeded by the link key only): lateral offset d(s) = A * taper(s) * f(s) * sin(w s + phi) from the line's normal. Wavelength 1.8-3.2 km, amplitude
+        /// min(120 m, 5 % of the length) x scale, zero over the first / last 500 m (entrances untouched). f is chosen per half-wave lobe from {1, .6, .3, 0}: the largest value whose
+        /// offset points (every 40 m) are dry and within MeanderDevM of the height of the line point, so the road bends where the terrain is flat and stays straight on slopes.
+        /// f is blended smoothstep between lobe centres (no kinks).
+        /// </summary>
+        void Meander(Corridor c, double[] bx, double[] bz, double ds, double L, double scale, out double[] mx, out double[] mz)
+        {
+            int ns = bx.Length; mx = new double[ns]; mz = new double[ns];
+            ulong st = c.Link.Key ^ 0x51A0D3B2C4E6F871UL;
+            double lam = Math.Min(MeanderWaveMinM + MeanderWaveSpanM * SplitMix64.NextDouble(ref st), L / 1.5), w = 2 * Math.PI / lam, phi = 2 * Math.PI * SplitMix64.NextDouble(ref st);
+            double amp = Math.Min(MeanderMaxM, MeanderShare * L) * scale;
+            var nx = new double[ns]; var nz = new double[ns];
+            for (int k = 0; k < ns; k++)
+            {
+                int a = Math.Max(0, k - 1), b = Math.Min(ns - 1, k + 1); double tx = bx[b] - bx[a], tz = bz[b] - bz[a], tl = Math.Sqrt(tx * tx + tz * tz);
+                nx[k] = tl > 0 ? -tz / tl : 0; nz[k] = tl > 0 ? tx / tl : 0;
+            }
+            double Taper(int k) { double s = k * ds; return Smooth(Math.Min(s, L - s) / MeanderTaperM); }
+            int lobe0 = (int)Math.Floor(phi / Math.PI), lobes = (int)Math.Floor((w * L + phi) / Math.PI) - lobe0 + 1;
+            var fl = new double[lobes + 1];   // lobe index relative to lobe0
+            var hBase = new double[ns]; var haveBase = new bool[ns];
+            double Hb(int k) { if (!haveBase[k]) { hBase[k] = Ground.Height(surf, c.Chart.ToDir(bx[k], bz[k]), out _); haveBase[k] = true; } return hBase[k]; }
+            int step = Math.Max(1, (int)Math.Round(PullSampleM / ds));
+            for (int q = 0; q < fl.Length; q++)
+            {
+                double s0 = ((lobe0 + q) * Math.PI - phi) / w, s1 = ((lobe0 + q + 1) * Math.PI - phi) / w;
+                int k0 = Math.Max(0, (int)Math.Ceiling(s0 / ds)), k1 = Math.Min(ns - 1, (int)Math.Floor(s1 / ds));
+                fl[q] = 0;
+                foreach (double f in MeanderScales)
+                {
+                    if (f == 0) break;
+                    bool ok = true;
+                    for (int k = k0; k <= k1 && ok; k += step)
+                    {
+                        double d = amp * Taper(k) * f * Math.Sin(w * k * ds + phi); if (Math.Abs(d) < 0.5) continue;
+                        double hh = Ground.Height(surf, c.Chart.ToDir(bx[k] + nx[k] * d, bz[k] + nz[k] * d), out var kind);
+                        ok = !Water(kind) && Math.Abs(hh - Hb(k)) <= MeanderDevM;
+                    }
+                    if (ok) { fl[q] = f; break; }
+                }
+            }
+            for (int k = 0; k < ns; k++)
+            {
+                double s = k * ds, u = (w * s + phi) / Math.PI - lobe0, q = Math.Floor(u); int qi = Math.Min((int)q, fl.Length - 1);
+                double t = u - q, fa = fl[qi], f2;   // blend between the centres of lobe qi and its neighbour
+                if (t < 0.5) { double fp = qi > 0 ? fl[qi - 1] : fa; f2 = fp + (fa - fp) * Smooth(t + 0.5); }
+                else { double fn = qi + 1 < fl.Length ? fl[qi + 1] : fa; f2 = fa + (fn - fa) * Smooth(t - 0.5); }
+                double d = amp * Taper(k) * f2 * Math.Sin(w * s + phi);
+                mx[k] = bx[k] + nx[k] * d; mz[k] = bz[k] + nz[k] * d;
+            }
+            mx[0] = bx[0]; mz[0] = bz[0]; mx[ns - 1] = bx[ns - 1]; mz[ns - 1] = bz[ns - 1];
+        }
+
+        /// <summary>
+        /// Joints: ceil(L / 5 km) equal pieces. RG-181 feasible joints: height = ground smoothed over +-500 m, kept within half the cut / fill bounds of the raw surface, then limited
+        /// to 0.8 x class grade x distance to its neighbours (forward, backward; the entrances stay at their heights); grade = 0 at a local extreme of the joint heights (a crest / sag
+        /// must not be forced to a slope), otherwise the smaller of the two neighbouring slopes, clamped to half the class grade. Legacy = RG-177: surface height and surface slope +-30 m.
+        /// </summary>
+        void Joints(Corridor c)
+        {
+            int ns = c.X.Length; double L = c.LengthM;
             int nseg = Math.Max(1, (int)Math.Ceiling(L / SegmentMaxM));
             c.Joints = new int[nseg + 1]; c.PinH = new double[nseg + 1]; c.PinG = new double[nseg + 1];
-            double gmax = MaxGrade(c.Link.RoadClass) * JointGradeShare;
+            double g = MaxGrade(c.Link.RoadClass), gmax = g * JointGradeShare;
+            for (int k = 0; k <= nseg; k++) c.Joints[k] = (int)Math.Round((double)k * (ns - 1) / nseg);
+            if (Legacy)
+            {
+                for (int k = 0; k <= nseg; k++)
+                {
+                    int j = c.Joints[k]; c.PinH[k] = c.Nat[j];
+                    if (k == 0 || k == nseg) continue;
+                    int a = Math.Max(0, j - 3), b = Math.Min(ns - 1, j + 3);
+                    c.PinG[k] = Math.Max(-gmax, Math.Min(gmax, (c.Nat[b] - c.Nat[a]) / ((b - a) * c.Ds)));
+                }
+                return;
+            }
+            int hw = Math.Max(1, (int)Math.Round(JointSmoothM / c.Ds));
             for (int k = 0; k <= nseg; k++)
             {
-                int j = (int)Math.Round((double)k * (ns - 1) / nseg); c.Joints[k] = j; c.PinH[k] = c.Nat[j];
-                if (k == 0 || k == nseg) { c.PinG[k] = 0; continue; }
-                int a = Math.Max(0, j - 3), b = Math.Min(ns - 1, j + 3);
-                c.PinG[k] = Math.Max(-gmax, Math.Min(gmax, (c.Nat[b] - c.Nat[a]) / ((b - a) * c.Ds)));
+                int j = c.Joints[k];
+                if (k == 0 || k == nseg) { c.PinH[k] = c.Nat[j]; continue; }
+                double sum = 0; int cnt = 0; for (int i = Math.Max(0, j - hw); i <= Math.Min(ns - 1, j + hw); i++) { sum += c.Nat[i]; cnt++; }
+                c.PinH[k] = Math.Max(c.Nat[j] - CutM * JointBoundShare, Math.Min(c.Nat[j] + FillM * JointBoundShare, sum / cnt));
+            }
+            double Dist(int k) => c.S[c.Joints[k + 1]] - c.S[c.Joints[k]];
+            for (int k = 1; k < nseg; k++) { double lim = JointGradeUse * g * Dist(k - 1); c.PinH[k] = Math.Max(c.PinH[k - 1] - lim, Math.Min(c.PinH[k - 1] + lim, c.PinH[k])); }
+            for (int k = nseg - 1; k >= 1; k--) { double lim = JointGradeUse * g * Dist(k); c.PinH[k] = Math.Max(c.PinH[k + 1] - lim, Math.Min(c.PinH[k + 1] + lim, c.PinH[k])); }
+            // entrances (RG-181): the grade follows the surface slope over the 300 m inside the corridor (not 0: a climb of 4 % into a settlement cannot flatten out within one pinned station
+            // and one crest radius, it ran the curve pass to its stall exit), clamped to half the class grade
+            int hs = Math.Max(1, (int)Math.Round(300 / c.Ds));
+            double sIn = (c.Nat[Math.Min(ns - 1, c.Joints[0] + hs)] - c.Nat[c.Joints[0]]) / (c.S[Math.Min(ns - 1, c.Joints[0] + hs)] - c.S[c.Joints[0]]);
+            c.PinG[0] = Math.Max(-gmax, Math.Min(gmax, sIn));
+            int jl = c.Joints[nseg], jb = Math.Max(0, jl - hs);
+            double sOut = (c.Nat[jl] - c.Nat[jb]) / (c.S[jl] - c.S[jb]);
+            c.PinG[nseg] = Math.Max(-gmax, Math.Min(gmax, sOut));
+            for (int k = 1; k < nseg; k++)
+            {
+                double s1 = (c.PinH[k] - c.PinH[k - 1]) / Dist(k - 1), s2 = (c.PinH[k + 1] - c.PinH[k]) / Dist(k);
+                c.PinG[k] = s1 * s2 <= 0 ? 0 : Math.Max(-gmax, Math.Min(gmax, Math.Sign(s1) * Math.Min(Math.Abs(s1), Math.Abs(s2))));
             }
         }
 
@@ -220,7 +356,7 @@ namespace WhatIf.Planet.Anchors
             void Pin(int i, double v) { lo[i] = hi[i] = tg[i] = v; pin[i] = true; }
             Pin(0, c.PinH[k]); Pin(m - 1, c.PinH[k + 1]);
             if (m >= 4) { Pin(1, c.PinH[k] + c.PinG[k] * s[1]); Pin(m - 2, c.PinH[k + 1] - c.PinG[k + 1] * (s[m - 1] - s[m - 2])); }
-            int beyond = Generator.SolveVerticalProfile(s, tg, lo, hi, gr, pin, y, cls, 1.0, StallOuter, out int infeasible);
+            int beyond = Generator.SolveVerticalProfile(s, tg, lo, hi, gr, pin, y, cls, 1.0, c.Legacy ? 300 : StallOuter, out int infeasible);
             var seg = new Segment { Index = k, I0 = i0, I1 = i1, Y = y, BeyondCurve = beyond, Infeasible = infeasible, LengthM = s[m - 1] };
             for (int i = 1; i < m; i++) if (s[i] - s[i - 1] > 1e-6) seg.MaxGrade = Math.Max(seg.MaxGrade, Math.Abs(y[i] - y[i - 1]) / (s[i] - s[i - 1]));
             seg.Seconds = sw.Elapsed.TotalSeconds;
