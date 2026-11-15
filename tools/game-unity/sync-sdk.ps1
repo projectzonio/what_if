@@ -23,7 +23,8 @@ Copy-IfChanged (Join-Path $kn5Out 'NightRacer.Kn5.dll') $dst
 # RG-035: Assets/Scripts/Audio references NightRacer.Audio (FSB5 reader, sample mixer, procedural fallback).
 # RG-081: Assets/Scripts/Kn5/CspLights references NightRacer.CspConfig (a fresh worktree failed with CS0234 until the KN5 sync ran, RG-028 follow-up).
 # RG-115: Assets/Scripts/Streaming/WorldGenSectorSource references NightRacer.WorldGen (road-graph generator, W4 Unity adapter).
-foreach ($name in 'NightRacer.Streaming', 'NightRacer.Mods', 'NightRacer.Nitro', 'NightRacer.Audio', 'NightRacer.CspConfig', 'NightRacer.WorldGen') {
+# RG-061: Assets/Scripts/Racing (AiDriver, bootstrap) references NightRacer.Racing (route model, RouteDriver).
+foreach ($name in 'NightRacer.Streaming', 'NightRacer.Mods', 'NightRacer.Nitro', 'NightRacer.Audio', 'NightRacer.CspConfig', 'NightRacer.WorldGen', 'NightRacer.Racing') {
     $o = Join-Path $script:Art "plugins/$name"
     & dotnet build (Join-Path $script:Root "src/$name/$name.csproj") -c Release -o $o --nologo -v q
     if ($LASTEXITCODE -ne 0) { throw "dotnet build failed for $name ($LASTEXITCODE)" }
