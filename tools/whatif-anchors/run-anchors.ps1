@@ -39,9 +39,9 @@ try {
     & dotnet $dll measure $out --repeats $Repeats --md $md --csv $csv --sha "$sha$dirty" --hw $hw --unity $unity 2>&1 | Tee-Object (Join-Path $out 'measure.log')
     if ($LASTEXITCODE -ne 0) { throw "measure failed ($LASTEXITCODE)" }
     $overEnd = Get-Overlap
-    if ($overEnd) { Add-Content $md "`nOverlap at the end of the run: $overEnd." }
+    if ($overEnd) { [IO.File]::AppendAllText($md, "`nOverlap at the end of the run: $overEnd.`n") }   # LF only (the repo is LF; Add-Content writes CRLF)
     $sw.Stop()
-    Add-Content $md "`nRunner wall time: $([int]$sw.Elapsed.TotalSeconds) s; raw folder artifacts/whatif-anchors/$stamp (git-ignored, sha256.txt lists its files)."
+    [IO.File]::AppendAllText($md, "`nRunner wall time: $([int]$sw.Elapsed.TotalSeconds) s; raw folder artifacts/whatif-anchors/$stamp (git-ignored, sha256.txt lists its files).`n")
     Get-ChildItem $out -File | Where-Object { $_.Name -ne 'sha256.txt' } | Get-FileHash -Algorithm SHA256 | ForEach-Object { "$($_.Hash)  $($_.Path -replace [regex]::Escape($out + '\'), '')" } | Set-Content (Join-Path $out 'sha256.txt')
     Write-Host "raw output: $out"
 }
