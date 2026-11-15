@@ -1,0 +1,34 @@
+{
+  "schemaVersion": 0,
+  "draft": true,
+  "note": "Plugin-owned handling data (RG-025 will own and may migrate it). Not part of SDK VehicleSpec. Values are plausible placeholders, not measured.",
+  "engine": {
+    "idleRpm": 900.0,
+    "redlineRpm": 7200.0,
+    "peakTorqueNm": 300.0,
+    "peakTorqueRpm": 4200.0,
+    "inertiaKgM2": 0.18
+  },
+  "transmission": {
+    "gearRatios": [
+      3.4,
+      2.1,
+      1.45,
+      1.1,
+      0.88
+    ],
+    "reverseRatio": 3.3,
+    "finalDrive": 3.7,
+    "drivelineEfficiency": 0.9,
+    "shiftTimeS": 0.22
+  },
+  "brakes": {
+    "maxTorqueNmFront": 2400.0,
+    "maxTorqueNmRear": 1300.0,
+    "handbrakeTorqueNmRear": 1700.0
+  },
+  "aero": {
+    "dragArea": 0.75,
+    "downforceArea": 0.0
+  }
+}

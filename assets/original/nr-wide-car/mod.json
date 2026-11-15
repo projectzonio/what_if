@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 0,
+  "draft": true,
+  "id": "nr-wide-car",
+  "type": "car",
+  "name": "NightRacer wide test car",
+  "version": "0.1.0",
+  "author": "Claude Sonnet 5.5 (agent claude) for the NightRacer owner, ticket RG-053",
+  "license": {
+    "origin": "original",
+    "note": "Generated from scratch by assets/original/nr-wide-car/source/car_source.py; see PROVENANCE.json. No third-party input."
+  },
+  "intendedUse": {
+    "personal": true,
+    "noncommercial": true,
+    "redistribution": false
+  },
+  "provenance": "PROVENANCE.json",
+  "vehicle": "vehicle.json"
+}
