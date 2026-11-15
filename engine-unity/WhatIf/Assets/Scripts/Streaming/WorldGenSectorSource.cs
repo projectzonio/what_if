@@ -43,6 +43,7 @@ namespace NightRacer.StreamingRuntime
             public int[] GroundIdx = new int[6];
             public ulong RoadHash = 14695981039346656037UL;
             public Buf Tun = new Buf(), Lamp = new Buf(), Brg = new Buf();   // RG-120: tunnel tube + collar, emissive roof strip, bridge piers + railing
+            public List<WG.Instance> Scatter;   // RG-154: scatter instances of the sector (pure data, own pump step; null without --worldgen-scatter 1)
         }
 
         public readonly WG.WorldSpec Spec;
@@ -1137,6 +1138,8 @@ namespace NightRacer.StreamingRuntime
         public int SeamNodes, SeamHairpins; public float SeamMax; public string SeamWorst = "";
         public int CheckSamples, CheckOverGround, CheckOverBridge; public float CheckMaxOver; public string CheckWorst = "";
         public FarRing Far;
+        public WorldGenScatter Scatter;   // RG-154: null unless --worldgen-scatter 1 (EnableScatter)
+        public void EnableScatter(WG.ScatterModel model, List<WG.SettlementInfo> settlements) { Scatter = new WorldGenScatter(model); Scatter.Prewarm(settlements); }
         public readonly List<double> GroundTileMs = new List<double>();
         readonly Dictionary<SectorId, Task<WorldGenMap.GroundData>> groundCache = new Dictionary<SectorId, Task<WorldGenMap.GroundData>>();
         readonly List<SectorId> cacheDrop = new List<SectorId>();
@@ -1241,7 +1244,7 @@ namespace NightRacer.StreamingRuntime
         sealed class Job : ISectorJob
         {
             readonly WorldGenSectorSource s; readonly SectorId id;
-            int stage; WorldGenMap.Content c; Loaded l;
+            int stage; WorldGenMap.Content c; Loaded l; bool scatterDone;
             Task<WorldGenMap.GroundData> groundTask; WorldGenMap.GroundData gd; Task bakeTask; long waitStart;
             public Job(WorldGenSectorSource s, SectorId id)
             {
@@ -1282,6 +1285,7 @@ namespace NightRacer.StreamingRuntime
 
             bool StepCore()
             {
+                if (stage == 1 && s.Scatter != null && !scatterDone) { scatterDone = true; c.Scatter = s.Scatter.Place(id); return false; }   // RG-154: placement in its own pump step (the pump budget is checked between steps)
                 switch (stage++)
                 {
                     case 0:   // pure data
@@ -1381,6 +1385,7 @@ namespace NightRacer.StreamingRuntime
                             s.builtHashes[id] = c.RoadHash;
                         }
                         s.Counters.sectorsBuilt++;
+                        if (s.Scatter != null && c.Scatter != null) s.Scatter.Add(id, c.Scatter);
                         s.loaded[id] = l;
                         c = null;
                         return true;
@@ -1396,6 +1401,7 @@ namespace NightRacer.StreamingRuntime
             if (l.groundCol != null) colliderSector.Remove(l.groundCol);
             if (l.roadCol != null) { colliderSector.Remove(l.roadCol); roadColliders.Remove(l.roadCol); }
             foreach (MeshCollider mc in l.structCols) colliderSector.Remove(mc);
+            if (Scatter != null) Scatter.Remove(id);
             Kill(l.root);
             if (l.ground != null) Kill(l.ground);
             if (l.road != null) Kill(l.road);
@@ -1457,6 +1463,7 @@ namespace NightRacer.StreamingRuntime
             if (Far != null) Far.Update(cam.transform.position, 8);
             UpdateLamps(cam.transform.position);
             Prefetch(cam.transform.position);
+            if (Scatter != null) Scatter.SetCamera(cam);   // drawn from beginCameraRendering
             GeometryUtility.CalculateFrustumPlanes(cam, planes);
             int calls = 0, tris = 0;
             foreach (KeyValuePair<SectorId, Loaded> kv in loaded)
@@ -1465,6 +1472,7 @@ namespace NightRacer.StreamingRuntime
                 if (!GeometryUtility.TestPlanesAABB(planes, l.bounds)) continue;
                 calls += l.road != null ? 2 : 1; tris += l.groundTris + l.roadTris;
             }
+            if (Scatter != null) { calls += Scatter.DrawCallsLast; tris += Scatter.TrianglesLast; }
             if (calls > DrawCallsInViewMax) DrawCallsInViewMax = calls;
             if (tris > TrianglesInViewMax) TrianglesInViewMax = tris;
         }
