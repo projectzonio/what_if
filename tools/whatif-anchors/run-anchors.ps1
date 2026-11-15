@@ -35,7 +35,7 @@ try {
     $overMid = Get-Overlap
     $md = if ($NoDocs) { Join-Path $out 'result.md' } else { Join-Path $repo '.planning/race-game/docs/what-if-planet-anchor-spike.md' }
     $csv = if ($NoDocs) { Join-Path $out 'result.csv' } else { Join-Path $repo '.planning/race-game/docs/what-if-planet-anchor-spike.csv' }
-    $unity = if ($overStart -or $overMid) { "Overlap: $overStart $overMid running during the run (not a quiet notebook)." } else { 'No Unity editor or NightRacer player was running at the start or before the measure process.' }
+    $unity = if ($overStart -or $overMid) { "Overlap: [$((@($overStart, $overMid) -join ', ').Split(',') | ForEach-Object { $_.Trim() } | Where-Object { $_ } | Sort-Object -Unique) -join ', ')] running during the run: NOT a quiet notebook, the timing rows are an upper bound." } else { 'No Unity editor or NightRacer player was running at the start or before the measure process.' }
     & dotnet $dll measure $out --repeats $Repeats --md $md --csv $csv --sha "$sha$dirty" --hw $hw --unity $unity 2>&1 | Tee-Object (Join-Path $out 'measure.log')
     if ($LASTEXITCODE -ne 0) { throw "measure failed ($LASTEXITCODE)" }
     $overEnd = Get-Overlap

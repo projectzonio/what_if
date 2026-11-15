@@ -9,10 +9,10 @@ using WhatIf.Planet.WorldGen;
 
 namespace WhatIf.Planet.Anchors.Experiment
 {
-    /// <summary>Top view of one area: A (left) and B (right) on the same surface background, the centre region's chart, north up, 600 x 600 px at 90 m each.</summary>
+    /// <summary>Top view of one area: A (left) and B (right) on the same surface background, the centre region's chart, north up, 600 x 600 px at 120 m each.</summary>
     public static class Draw
     {
-        const int N = 600, Gap = 12; const double Step = 90;
+        const int N = 600, Gap = 12; const double Step = 120;
 
         public static void Image(string path, Area a, List<RegionWorld> worlds, Net na, Net nb, AnchorSet set, PlanetSurface surf)
         {
