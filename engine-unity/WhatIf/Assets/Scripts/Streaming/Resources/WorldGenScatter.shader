@@ -3,7 +3,12 @@
 // Opaque, no shadow caster pass (the generated world casts no shadows, V3), no shadow receiving (no keyword variants).
 Shader "NightRacer/WorldGenScatter"
 {
-    Properties { _Variation ("Brightness variation per instance", Range(0, 0.6)) = 0.3 }
+    Properties
+    {
+        _Variation ("Brightness variation per instance", Range(0, 0.6)) = 0.3
+        _Fade ("Fade in start/end, out start/end (m)", Vector) = (-1, -0.5, 1000000, 1000001)
+        _Flip ("Invert dither noise (LOD2)", Float) = 0
+    }
     SubShader
     {
         Tags { "RenderType" = "Opaque" "RenderPipeline" = "UniversalPipeline" "Queue" = "Geometry" }
@@ -23,10 +28,12 @@ Shader "NightRacer/WorldGenScatter"
 
             CBUFFER_START(UnityPerMaterial)
                 float _Variation;
+                float4 _Fade;   // RG-154 rework: dither cross-fade by camera distance (set per bucket from C#)
+                float _Flip;
             CBUFFER_END
 
             struct Attributes { float4 positionOS : POSITION; float3 normalOS : NORMAL; float4 color : COLOR; UNITY_VERTEX_INPUT_INSTANCE_ID };
-            struct Varyings { float4 positionCS : SV_POSITION; float3 positionWS : TEXCOORD0; half3 normalWS : TEXCOORD1; half3 albedo : TEXCOORD2; };
+            struct Varyings { float4 positionCS : SV_POSITION; float3 positionWS : TEXCOORD0; half3 normalWS : TEXCOORD1; half3 albedo : TEXCOORD2; float dist : TEXCOORD3; };
 
             float Hash21(float2 p) { p = frac(p * float2(123.34, 456.21)); p += dot(p, p + 45.32); return frac(p.x * p.y); }
 
@@ -38,6 +45,7 @@ Shader "NightRacer/WorldGenScatter"
                 float3 origin = float3(m[0][3], m[1][3], m[2][3]);
                 float3 pWS = mul(m, float4(i.positionOS.xyz, 1)).xyz;
                 o.positionWS = pWS;
+                o.dist = length(origin.xz - _WorldSpaceCameraPos.xz);
                 o.positionCS = TransformWorldToHClip(pWS);
                 o.normalWS = (half3)normalize(mul((float3x3)m, i.normalOS));
                 float v = Hash21(origin.xz) * 2.0 - 1.0;
@@ -49,6 +57,11 @@ Shader "NightRacer/WorldGenScatter"
 
             half4 frag(Varyings i) : SV_Target
             {
+                // screen-space dither fade (interleaved gradient noise), no blending: fade-in over _Fade.xy, fade-out over _Fade.zw
+                half a = saturate((i.dist - _Fade.x) / max(_Fade.y - _Fade.x, 0.001)) * (1.0 - saturate((i.dist - _Fade.z) / max(_Fade.w - _Fade.z, 0.001)));
+                float nz = frac(52.9829189 * frac(dot(i.positionCS.xy, float2(0.06711056, 0.00583715))));
+                nz = _Flip > 0.5 ? 1.0 - nz : nz;
+                clip(a - nz - 0.0001);
                 Light l = GetMainLight();
                 half3 n = normalize(i.normalWS);
                 half ndl = saturate(dot(n, l.direction));

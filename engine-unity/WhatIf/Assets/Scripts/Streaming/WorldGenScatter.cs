@@ -19,8 +19,32 @@ namespace NightRacer.StreamingRuntime
         public static double MaskOffset;
         public static bool UpdatePath;   // --worldgen-scatter-path update: submit from the Update loop (debug); default = beginCameraRendering
 
-        // --- draw distances (m, Low); tree LOD1 to 60, LOD2 to 250, bush to 50, house to 250 ---
-        public const float TreeLod1M = 60f, TreeLod2M = 250f, BushM = 50f, HouseM = 250f;
+        // --- draw distances (m) per quality level (rework 1): tree LOD1 to TreeLod1M, tree LOD2 to TreeLod2M, bush to BushM, house to HouseM. Low = the first round (60/250/50/250); the level name is the
+        // graphics-lab preset file name (worldgen-max) or "Low" without --graphics-lab. --worldgen-scatter-dist a,b,c,d overrides the table (measuring). ---
+        public static float TreeLod1M = 60f, TreeLod2M = 250f, BushM = 50f, HouseM = 250f;
+        public const float SwapBandFrac = 0.12f, FarFadeFrac = 0.10f;   // LOD1->LOD2 dither band = 12 % of TreeLod1M centred on it; every kind fades out over the last 10 % of its far distance
+        static readonly Dictionary<string, float[]> DistTable = new Dictionary<string, float[]>
+        {
+            { "Low", new[] { 60f, 250f, 50f, 250f } },
+            { "worldgen-max", new[] { 200f, 1200f, 120f, 1200f } },   // candidate (c) of the rework-1 measurement: P95 +0.0 ms vs 60/250, no hitch (docs §12); drawn range is bounded by the loaded sector ring
+        };
+        public static string DistNote = "";
+        /// <summary>Selects the distance row for the quality level (unknown level = Low), then applies an optional "a,b,c,d" override.</summary>
+        public static void ConfigureDistances(string quality, string overrideCsv)
+        {
+            float[] row; string used = quality;
+            if (quality == null || !DistTable.TryGetValue(quality, out row)) { row = DistTable["Low"]; used = "Low (no row for '" + quality + "')"; }
+            if (!string.IsNullOrEmpty(overrideCsv))
+            {
+                string[] t = overrideCsv.Split(',');
+                if (t.Length != 4) throw new ArgumentException("--worldgen-scatter-dist needs treeLod1,treeFar,bush,house");
+                row = new float[4]; for (int i = 0; i < 4; i++) row[i] = float.Parse(t[i], System.Globalization.CultureInfo.InvariantCulture);
+                used = "override";
+            }
+            TreeLod1M = row[0]; TreeLod2M = row[1]; BushM = row[2]; HouseM = row[3];
+            DistNote = "distances (" + used + ") tree LOD1 " + TreeLod1M + " / tree far " + TreeLod2M + " / bush " + BushM + " / house " + HouseM + " m";
+        }
+        static float MaxDist { get { return Mathf.Max(Mathf.Max(TreeLod2M, HouseM), BushM); } }
         public const float RebuildMoveM = 16f, RebuildTurnDeg = 8f, WidenDeg = 14f, CullRadiusM = 7f;
         const int Chunk = 1000;   // instances per RenderMeshInstanced call (Kn5GrassField uses 1000 on this project; Unity splits further if the platform limit is lower)
         const int BTree1 = 0, BTree2 = 1, BBush = 2, BHouse = 3, Buckets = 4;
@@ -30,6 +54,7 @@ namespace NightRacer.StreamingRuntime
         readonly Dictionary<SectorId, SectorData> data = new Dictionary<SectorId, SectorData>();
         readonly Mesh[] mesh = new Mesh[Buckets];
         readonly Material mat;
+        readonly MaterialPropertyBlock[] mpb = new MaterialPropertyBlock[4];
         readonly Matrix4x4[][] arr = new Matrix4x4[Buckets][];
         readonly int[] cnt = new int[Buckets];
         readonly int[] tri = new int[Buckets];
@@ -53,7 +78,18 @@ namespace NightRacer.StreamingRuntime
             if (src == null) throw new InvalidOperationException("WorldGenScatterMat missing (Resources/WorldGenScatterMat.mat)");
             mat = new Material(src) { name = "worldgen scatter", enableInstancing = true };
             mesh[BTree1] = WorldGenScatterMeshes.TreeLod1(); mesh[BTree2] = WorldGenScatterMeshes.TreeLod2(); mesh[BBush] = WorldGenScatterMeshes.Bush(); mesh[BHouse] = WorldGenScatterMeshes.House();
-            for (int i = 0; i < Buckets; i++) { arr[i] = new Matrix4x4[Chunk]; tri[i] = (int)(mesh[i].GetIndexCount(0) / 3); }
+            for (int i = 0; i < Buckets; i++) { arr[i] = new Matrix4x4[Chunk]; tri[i] = (int)(mesh[i].GetIndexCount(0) / 3); mpb[i] = new MaterialPropertyBlock(); }
+            ApplyFade();
+        }
+
+        // _Fade = (fade-in start, fade-in end, fade-out start, fade-out end) in m from the camera (XZ); _Flip inverts the dither noise so LOD1 and LOD2 of the swap band are exactly complementary
+        void ApplyFade()
+        {
+            float hw = SwapBandFrac * TreeLod1M * 0.5f;
+            mpb[BTree1].SetVector("_Fade", new Vector4(-1f, -0.5f, TreeLod1M - hw, TreeLod1M + hw)); mpb[BTree1].SetFloat("_Flip", 0f);
+            mpb[BTree2].SetVector("_Fade", new Vector4(TreeLod1M - hw, TreeLod1M + hw, TreeLod2M * (1f - FarFadeFrac), TreeLod2M)); mpb[BTree2].SetFloat("_Flip", 1f);
+            mpb[BBush].SetVector("_Fade", new Vector4(-1f, -0.5f, BushM * (1f - FarFadeFrac), BushM)); mpb[BBush].SetFloat("_Flip", 0f);
+            mpb[BHouse].SetVector("_Fade", new Vector4(-1f, -0.5f, HouseM * (1f - FarFadeFrac), HouseM)); mpb[BHouse].SetFloat("_Flip", 0f);
         }
 
         /// <summary>Calls the placement of every village sector and a few more once, before the ride: the first call builds the village lot lists and JITs the placement (RG-151: 4-11 ms cold
@@ -132,10 +168,11 @@ namespace NightRacer.StreamingRuntime
             Vector3 p = cam.transform.position; Quaternion r = cam.transform.rotation;
             if (dirty || !haveLast || (p - lastPos).sqrMagnitude > RebuildMoveM * RebuildMoveM || Quaternion.Angle(r, lastRot) > RebuildTurnDeg) { Rebuild(cam, p); lastPos = p; lastRot = r; haveLast = true; dirty = false; }
             int calls = 0, insts = 0, tris = 0;
-            var rp = new RenderParams(mat) { worldBounds = new Bounds(p, Vector3.one * (2f * TreeLod2M + 60f)), shadowCastingMode = ShadowCastingMode.Off, receiveShadows = false };
+            var rp = new RenderParams(mat) { worldBounds = new Bounds(p, Vector3.one * (2f * MaxDist + 60f)), shadowCastingMode = ShadowCastingMode.Off, receiveShadows = false };
             for (int b = 0; b < Buckets; b++)
             {
                 int n = cnt[b]; if (n == 0) continue;
+                rp.matProps = mpb[b];
                 for (int o = 0; o < n; o += Chunk)
                 {
                     int k = Math.Min(Chunk, n - o);
@@ -160,9 +197,12 @@ namespace NightRacer.StreamingRuntime
             for (int b = 0; b < Buckets; b++) cnt[b] = 0;
             // frustum widened by WidenDeg so a turn of up to RebuildTurnDeg (and a move of RebuildMoveM) keeps everything visible in the arrays
             float vfov = Mathf.Min(cam.fieldOfView + 2f * WidenDeg, 150f);
-            Matrix4x4 proj = Matrix4x4.Perspective(vfov, cam.aspect, 0.3f, TreeLod2M + RebuildMoveM + 20f);
+            Matrix4x4 proj = Matrix4x4.Perspective(vfov, cam.aspect, 0.3f, MaxDist + RebuildMoveM + 20f);
             GeometryUtility.CalculateFrustumPlanes(proj * cam.worldToCameraMatrix, planes);
-            float r2 = TreeLod2M;
+            float r2 = MaxDist + RebuildMoveM;
+            // the camera moves up to RebuildMoveM between rebuilds: every bucket is filled with that much margin, the shader's per-pixel fade (exact distance) decides what shows
+            float t1Max = TreeLod1M * (1f + SwapBandFrac * 0.5f) + RebuildMoveM, t2Min = TreeLod1M * (1f - SwapBandFrac * 0.5f) - RebuildMoveM;
+            float t2Max = TreeLod2M + RebuildMoveM, bushMax = BushM + RebuildMoveM, houseMax = HouseM + RebuildMoveM;
             foreach (KeyValuePair<SectorId, SectorData> kv in data)
             {
                 SectorData d = kv.Value;
@@ -174,10 +214,15 @@ namespace NightRacer.StreamingRuntime
                 {
                     Vector3 q = d.P[i]; Vector3 v = q - p; float d2 = v.x * v.x + v.z * v.z;
                     byte k = d.Kind[i];
-                    if (k == WG.ScatterKind.Bush) { if (d2 > BushM * BushM) continue; }
-                    else if (d2 > TreeLod2M * TreeLod2M) continue;   // tree, street tree and house share the 250 m limit
+                    bool tree = k == WG.ScatterKind.Tree || k == WG.ScatterKind.StreetTree;
+                    float lim = k == WG.ScatterKind.Bush ? bushMax : tree ? t2Max : houseMax;
+                    if (d2 > lim * lim) continue;
                     if (!InFrustum(q + new Vector3(0, 3f, 0))) continue;
-                    if (k == WG.ScatterKind.Tree || k == WG.ScatterKind.StreetTree) Push(d2 <= TreeLod1M * TreeLod1M ? BTree1 : BTree2, d.M[i]);
+                    if (tree)
+                    {
+                        if (d2 <= t1Max * t1Max) Push(BTree1, d.M[i]);
+                        if (d2 >= t2Min * t2Min) Push(BTree2, d.M[i]);   // both inside the swap band, complementary dither in the shader
+                    }
                     else if (k == WG.ScatterKind.Bush) Push(BBush, d.M[i]);
                     else Push(BHouse, d.M[i]);
                 }
@@ -197,7 +242,7 @@ namespace NightRacer.StreamingRuntime
         {
             return "scatter: instances loaded max " + InstancesLoadedMax + " (tree " + KindCount[0] + ", bush " + KindCount[1] + ", house " + KindCount[2] + ", street tree " + KindCount[3] + " added over the run), drawn max " + InstancesMax + " in " + DrawCallsMax
                 + " draw calls (max), " + TrianglesMax + " triangles (max); rebuilds " + Rebuilds + " (sum " + RebuildMsSum.ToString("F1") + " ms, max " + RebuildMsMax.ToString("F2") + " ms); sector placement pump steps n=" + StepCount + " sum " + StepMsSum.ToString("F1")
-                + " max " + StepMsMax.ToString("F2") + " ms; add (matrices) sum " + AddMsSum.ToString("F1") + " max " + AddMsMax.ToString("F2") + " ms; prewarm " + PrewarmSectors + " sectors " + PrewarmMs.ToString("F0") + " ms; mask offset " + MaskOffset.ToString("F2");
+                + " max " + StepMsMax.ToString("F2") + " ms; add (matrices) sum " + AddMsSum.ToString("F1") + " max " + AddMsMax.ToString("F2") + " ms; prewarm " + PrewarmSectors + " sectors " + PrewarmMs.ToString("F0") + " ms; mask offset " + MaskOffset.ToString("F2") + "; " + DistNote;
         }
     }
 }
