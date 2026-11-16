@@ -1,8 +1,8 @@
-# RG-177: anchor spike 1 - variant A (RegionWorld.BuildSurface per level-10 region) vs variant B (WhatIf.Planet.Anchors) on 5 x 5 regions around the RG-169
+# RG-177: anchor spike 1 - variant B (WhatIf.Planet.Anchors; the region-first variant A was removed in RG-185) on 5 x 5 regions around the RG-169
 # blocks A and B (seed 1). Waits for a held measurement lock (max 120 min, ADR-028), then takes it for the whole run; Release build; n5 = 3 separate hash
 # processes (forward, reverse request order, 4 threads); then one measure process (rows n1-n4, c1-c2 with -Repeats repeats, top views).
 # RG-181: -Corridors = 3 hash processes (forward, reverse, 4 threads) + rows r1-r7 before (Legacy builder) / after as the section "Corridors B2 (RG-181)" (-NoDocs: corridors-section.md + corridors.csv in the raw folder).
-# RG-178: -Sectors = rows s1-s5 (one process, CPU, single thread timings) and s6 (runtime drive, A and B in one process each, -DriveSeconds) instead of the RG-177 rows;
+# RG-178: -Sectors = rows s1-s5 (one process, CPU, single thread timings) and s6 (runtime drive, B only since RG-185, -DriveSeconds) instead of the RG-177 rows;
 # the section is appended to the doc (-NoDocs: sectors-section.md in the raw folder).
 # RG-182: -Settlements = rows e1-e5 (settlement worlds before / after: town and city streets, pinned corridor entrances) + the plan PNGs, section "Settlements B3 (RG-182)" (-NoDocs: settlements-section.md + settlements.csv in the raw folder).
 # RG-184: -Closeout = 3 hash processes (r7) + sectors --closeout (stall summary, s1-s5, s3 warm x 3) -> rows k1-k4, section "Close-out B4 (RG-184)" (-NoDocs: closeout-section.md in the raw folder).
@@ -99,19 +99,17 @@ try {
         $smd = Join-Path $out 'sectors.md'; $scsv = Join-Path $out 'sectors.csv'
         & dotnet $dll sectors $out --md $smd --csv $scsv --sha "$sha$dirty" --hw $hw 2>&1 | Tee-Object (Join-Path $out 'sectors.log')
         if ($LASTEXITCODE -ne 0) { throw "sectors failed ($LASTEXITCODE)" }
-        foreach ($v in 'A', 'B') {
-            & dotnet $rdll adrive $out --variant $v --seconds $DriveSeconds 2>&1 | Tee-Object (Join-Path $out "adrive-$v.log")
-            if ($LASTEXITCODE -ne 0) { throw "adrive $v failed ($LASTEXITCODE)" }
-        }
+        & dotnet $rdll adrive $out --seconds $DriveSeconds 2>&1 | Tee-Object (Join-Path $out 'adrive-B.log')
+        if ($LASTEXITCODE -ne 0) { throw "adrive failed ($LASTEXITCODE)" }
         $overEnd = Get-Overlap
         $sb = New-Object Text.StringBuilder
         [void]$sb.Append("`n## Sectors from anchors (RG-178 rows s1-s6; rerun $(if ($env:NR_RERUN_TAG) { $env:NR_RERUN_TAG } else { "RG-178" }))`n`n")
         $ov = (@($overStart, $overEnd) | Where-Object { $_ } | Sort-Object -Unique) -join ', '
         [void]$sb.Append($(if ($ov) { "Overlap: [$ov] running at the start or end of the run: NOT a quiet notebook, the timing rows are an upper bound.`n`n" } else { "No Unity editor or NightRacer player was running at the start or end of the run.`n`n" }))
         [void]$sb.Append([IO.File]::ReadAllText($smd).Replace("`r`n", "`n"))
-        [void]$sb.Append("`n### s6 runtime drive (A = region path, B = anchor path, same camera path)`n`n| row | A | B | note |`n|---|---|---|---|`n")
-        $ra = Get-Content (Join-Path $out 'rows-adrive-A.txt'); $rb = Get-Content (Join-Path $out 'rows-adrive-B.txt')
-        for ($i = 0; $i -lt $ra.Count; $i++) { $x = $ra[$i].Split('|'); $y = $rb[$i].Split('|'); [void]$sb.Append("| $($x[0] -replace '-A$', '') | $($x[2]) [$($x[4])] | $($y[2]) [$($y[4])] (threshold $($y[3])) | A: $($x[5]) / B: $($y[5]) |`n") }
+        [void]$sb.Append("`n### s6 runtime drive (B = anchor path; the region path A was removed in RG-185)`n`n| row | A | B | note |`n|---|---|---|---|`n")
+        $rb = Get-Content (Join-Path $out 'rows-adrive-B.txt')
+        foreach ($line in $rb) { $y = $line.Split('|'); [void]$sb.Append("| $($y[0] -replace '-B$', '') | - | $($y[2]) [$($y[4])] (threshold $($y[3])) | B: $($y[5]) |`n") }
         $sw.Stop()
         [void]$sb.Append("`nRunner wall time: $([int]$sw.Elapsed.TotalSeconds) s; raw folder artifacts/whatif-anchors/$stamp (git-ignored).`n")
         if ($NoDocs) { [IO.File]::WriteAllText((Join-Path $out 'sectors-section.md'), $sb.ToString()) } else {

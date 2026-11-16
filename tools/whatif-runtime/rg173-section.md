@@ -1,6 +1,6 @@
 ## RG-173: surface base + region build cost
 
-Ticket RG-173 (2026-11-13): the streaming runtime of RG-172 on the planet surface base (`RegionWorld.BuildSurface`, RG-169) and the cost of a region build. The Result table above is the run of this ticket (rows with the suffix `-land` = the drive over land, see b1); raw output `artifacts/whatif-runtime/20261113-055549/` (git-ignored, SHA-256 list in the outbox).
+Ticket RG-173 (2026-11-13): the streaming runtime of RG-172 on the planet surface base (`BuildSurface` of the region world (removed in RG-185), RG-169) and the cost of a region build. The Result table above is the run of this ticket (rows with the suffix `-land` = the drive over land, see b1); raw output `artifacts/whatif-runtime/20261113-055549/` (git-ignored, SHA-256 list in the outbox).
 
 ### Findings
 
@@ -10,7 +10,7 @@ Ticket RG-173 (2026-11-13): the streaming runtime of RG-172 on the planet surfac
 - **Time.** The time is dominated by the arithmetic of the vertical-curve sweeps (`VcWorkBudget` 600 M station updates per call), so the build only got faster by the removed allocation and GC work (b3). Cutting it further would change the algorithm (sweep order, budget, tolerance) and with it the output: left for an orchestrator decision.
 - **Parallel.** Two builds on 2 threads: per-build time +10..13 % vs sequential, wall ratio 2 threads / sequential = 0.65 for the 9 regions (ideal 0.50), the same before and after.
 - **Drive path.** The RG-172 path (face 0 row 670) is **open ocean** on the surface base (no region world is generated there). It cannot show the build cost, so b1 / b3 use `GreatCircle.DriveLand`: the same drive across the same cube edge at row ~160 (face 2 column ~160), over the block B regions of RG-169: **0 % water / 100 % land**, 4 of 4 regions have land, 3 region borders + 1 cube edge. The RG-172 path was also run on the surface base after the change: P95 0.778 ms, 0 holes, 0 coverage violations, one 54 ms frame at t = 153 s (4 frames > 4 ms).
-- **Thread safety.** `PlanetSurface` keeps caches and is not thread safe: the factory uses `RegionWorld.ThreadSurface(seed)` (one per worker thread, `[ThreadStatic]`); the far layer's height function is its own `PlanetSurface` (main thread only) returning `PlanetSurface.Height(dir)`, the value the region base `B(x, z)` uses.
+- **Thread safety.** `PlanetSurface` keeps caches and is not thread safe: the factory uses the removed region world `ThreadSurface(seed)` (one per worker thread, `[ThreadStatic]`); the far layer's height function is its own `PlanetSurface` (main thread only) returning `PlanetSurface.Height(dir)`, the value the region base `B(x, z)` uses.
 
 ### Rows (group b)
 

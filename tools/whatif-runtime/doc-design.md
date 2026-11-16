@@ -18,16 +18,16 @@ CPU-only, Unity-free library `src/WhatIf.Planet.Runtime` (netstandard2.1): the p
 | thread | job |
 |---|---|
 | main (viewer) | `Update`: sets, bookkeeping, integration, NearSet, far selection and node builds |
-| `planet-regions-0/1` (BelowNormal) | `RegionWorld.Build` (3-50 s each, nearest/ahead first). **Two** of them: see decision 2 |
-| `planet-sectors` (Normal) | `SectorBuild.Build` by distance (1-4 ms each, worst 15-40 ms under load); takes the job only if its region world is ready |
+| `planet-regions-0/1` (BelowNormal) | the region world build (3-50 s each, nearest/ahead first). **Two** of them: see decision 2 |
+| `planet-sectors` (Normal) | the region sector build by distance (1-4 ms each, worst 15-40 ms under load); takes the job only if its region world is ready |
 
-`RegionWorld` is not thread safe (noise corner cache, one-entry memo), so a per-region lock serialises sector builds of one region; region worlds themselves are independent (`[ThreadStatic]` scratch only). The far layer stays single-threaded on the main thread (its height source is a `Func`).
+The region world type (removed in RG-185) was not thread safe (noise corner cache, one-entry memo), so a per-region lock serialises sector builds of one region; region worlds themselves are independent (`[ThreadStatic]` scratch only). The far layer stays single-threaded on the main thread (its height source is a `Func`).
 
 ## Decisions
 
 1. **Prefetch lead is 60 s, not 30 s** (`PrefetchLeadS`), and at least 1.5 x the longest region build seen so far (`LeadBuildFactor`; 60 s assumed before one was measured, `ExpectedRegionBuildS`, because the cube-edge neighbour region needs 50-65 s here and runs with a 30-75 s lead entered it 0.6 s after it was ready or before it was ready). The first run with 30 s gave a region ready only 3.9 s before entry and one not ready at all (region builds took 18-57 s on this notebook while the main thread, the other workers and E-cores compete). Beyond the 2 km floor only a +-12 degree cone around the heading is prefetched (the first run without the cone built 12 region worlds for 4 needed: sideways builds occupied the single region thread for 20-57 s).
 2. **Two region workers + one sector worker** instead of "A = regions, B = sectors, A also sectors": sector builds take under 1 % of a core, so B was idle while A was busy for 30-57 s with one region; one region thread cannot keep a 4x drive supplied. `StreamerParams.RegionWorkers = 1` reproduces the ticket's layout. Three background threads on an i3-1215U (2P + 4E, 8 logical CPUs) leave the main + render thread of Unity free; the region workers run at BelowNormal priority (a first run with the sector thread at BelowNormal measured one sector build of 2.4 s: starved by the region workers; sector jobs are short and must not wait).
-3. Region world heights are the same planet base the far layer samples (`PlanetNoise`); RG-169's surface base will change the numbers, not the code (`Func<RegionId, RegionWorld>`, `Func<Vec3, double>`).
+3. Region world heights are the same planet base the far layer samples (`PlanetNoise`); RG-169's surface base will change the numbers, not the code (the region factory, `Func<Vec3, double>`).
 4. Coverage check (rows t2): 3000 random directions inside the visible cap (camera radius = ground height + altitude, horizon x 0.999) + every 8th vertex of every near sector, every 10th frame, outside the timed part. An early version used a wrong camera radius and reported horizon-culled directions as holes: fixed.
 
 ## Scenario paths

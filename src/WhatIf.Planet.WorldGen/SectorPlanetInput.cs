@@ -59,7 +59,7 @@ namespace WhatIf.Planet.WorldGen
         /// <summary>Region seed: the level-10 region of the sector mixed with the world seed (WorldGen's spec.Seed for this sector).</summary>
         public static ulong RegionSeedOf(SectorId id, ulong worldSeed) => RegionSeedOf(id.Region, worldSeed);
 
-        /// <summary>Region seed of a level-10 region (RG-167: RegionWorld's spec seed; the same value v1 uses for every sector of the region).</summary>
+        /// <summary>Region seed of a level-10 region (RG-167; the same value v1 uses for every sector of the region).</summary>
         public static ulong RegionSeedOf(RegionId r, ulong worldSeed)
         {
             ulong key = ((ulong)(uint)r.Face << 42) | ((ulong)(uint)r.Row << 21) | (uint)r.Col;

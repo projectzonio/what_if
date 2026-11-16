@@ -9,19 +9,19 @@ using WhatIf.Planet.WorldGen;
 
 namespace WhatIf.Planet.Anchors.Experiment
 {
-    /// <summary>Per-class rule facts of one variant (row n4).</summary>
+    /// <summary>Per-class rule facts (row n4).</summary>
     public sealed class ClassFacts
     {
         public double Km, MaxGrade, MinRadius = double.PositiveInfinity, WaterM; public long Beyond; public int Edges;
     }
 
-    /// <summary>A road network of one variant over the area in global terms: nodes (unit directions), edges (length, class), settlements (attach node or -1), plus the n1 / n4 facts.</summary>
+    /// <summary>The (variant B) road network over the area in global terms: nodes (unit directions), edges (length, class), settlements (attach node or -1), plus the n1 / n4 facts.</summary>
     public sealed class Net
     {
         public readonly List<Vec3> Nodes = new List<Vec3>();
         public readonly List<(int A, int B, double Len, string Cls)> Edges = new List<(int, int, double, string)>();
         public readonly List<(Vec3 Dir, int Node, bool City)> Settlements = new List<(Vec3, int, bool)>();
-        public readonly SortedDictionary<string, int> BorderEnds = new SortedDictionary<string, int>();   // n1 per class
+        public readonly SortedDictionary<string, int> BorderEnds = new SortedDictionary<string, int>();   // n1 per class (stays empty for B: an end is always a settlement)
         public readonly SortedDictionary<string, ClassFacts> Classes = new SortedDictionary<string, ClassFacts>();
         public int SettlementsOnWater, Unroutable, Straight;   // Straight (B): routed corridors that stayed one chord (no fillet)
         public List<string> Notes = new List<string>();
@@ -68,86 +68,6 @@ namespace WhatIf.Planet.Anchors.Experiment
     {
         const double R = CubeSphere.Radius;
         static bool Water(SurfaceKind k) => k == SurfaceKind.Ocean || k == SurfaceKind.Sea || k == SurfaceKind.Lake;
-
-        /// <summary>
-        /// Variant A as the region pipeline delivers it: every region world cut to its polygon (the taper removes what lies outside), each inside run of an edge
-        /// one net edge; run ends at the border are new nodes; nodes of different regions are joined only where they coincide within 1 m. n1 = run ends at the
-        /// border (cuts) + dead ends (degree 1) within 50 m of the border outside every settlement radius, by class.
-        /// </summary>
-        public static Net A(IList<RegionWorld> worlds)
-        {
-            var net = new Net(); var grid = new Dictionary<(long, long, long), List<int>>();
-            int AddNode(Vec3 d)
-            {
-                var p = d * R; var key = ((long)Math.Floor(p.X), (long)Math.Floor(p.Y), (long)Math.Floor(p.Z));
-                for (long dx = -1; dx <= 1; dx++) for (long dy = -1; dy <= 1; dy++) for (long dz = -1; dz <= 1; dz++)
-                            if (grid.TryGetValue((key.Item1 + dx, key.Item2 + dy, key.Item3 + dz), out var l)) foreach (int n in l) if ((net.Nodes[n] * R - p).Length <= 1.0) return n;
-                net.Nodes.Add(d); if (!grid.TryGetValue(key, out var lst)) grid[key] = lst = new List<int>(); lst.Add(net.Nodes.Count - 1);
-                return net.Nodes.Count - 1;
-            }
-            foreach (var w in worlds)
-            {
-                if (w.Gen == null) continue;
-                var g = w.Gen.Graph; var deg = g.Degrees(); var nodeOf = new Dictionary<int, int>();
-                int GNode(int id) { if (!nodeOf.TryGetValue(id, out int n)) nodeOf[id] = n = AddNode(w.ToDir(g.Nodes[id].P.X, g.Nodes[id].P.Z)); return n; }
-                bool InSettlement(double x, double z) => w.Gen.Settlements.Any(s => Math.Sqrt((s.C.X - x) * (s.C.X - x) + (s.C.Z - z) * (s.C.Z - z)) <= s.Radius);
-                foreach (var e in g.Edges)
-                {
-                    var f = net.Of(e.Class); f.Edges++;
-                    int m = e.Pts.Length; var inside = new bool[m];
-                    for (int i = 0; i < m; i++) inside[i] = w.BorderDist(e.Pts[i].X, e.Pts[i].Z) >= 0;
-                    // runs
-                    int i0 = -1; double len = 0; var line = new List<Vec3>();
-                    for (int i = 0; i <= m; i++)
-                    {
-                        bool inn = i < m && inside[i];
-                        if (inn)
-                        {
-                            if (i0 < 0) { i0 = i; len = 0; line = new List<Vec3>(); if (i > 0) net.End(e.Class); }   // run starts at a border cut
-                            else len += Math.Sqrt((e.Pts[i].X - e.Pts[i - 1].X) * (e.Pts[i].X - e.Pts[i - 1].X) + (e.Pts[i].Z - e.Pts[i - 1].Z) * (e.Pts[i].Z - e.Pts[i - 1].Z));
-                            line.Add(w.ToDir(e.Pts[i].X, e.Pts[i].Z));
-                            continue;
-                        }
-                        if (i0 < 0) continue;
-                        int last = i - 1;
-                        if (i < m) net.End(e.Class);   // run ends at a border cut
-                        int na = i0 == 0 ? GNode(e.A) : AddNode(line[0]), nb = last == m - 1 ? GNode(e.B) : AddNode(line[line.Count - 1]);
-                        net.Edges.Add((na, nb, len, e.Class)); net.Draw.Add((line, e.Class));
-                        i0 = -1;
-                    }
-                    // n4 facts on the inside stations
-                    var s = new double[m]; for (int i = 1; i < m; i++) s[i] = s[i - 1] + Math.Sqrt((e.Pts[i].X - e.Pts[i - 1].X) * (e.Pts[i].X - e.Pts[i - 1].X) + (e.Pts[i].Z - e.Pts[i - 1].Z) * (e.Pts[i].Z - e.Pts[i - 1].Z));
-                    bool anyIn = inside.Any(b => b);
-                    if (!anyIn) continue;
-                    f.Km += inside.Count(b => b) * e.StepM / 1000.0;
-                    for (int i = 0; i < m; i++)
-                    {
-                        if (!inside[i]) continue;
-                        if (i > 0 && inside[i - 1] && s[i] - s[i - 1] > 1e-6) f.MaxGrade = Math.Max(f.MaxGrade, Math.Abs(e.H[i] - e.H[i - 1]) / (s[i] - s[i - 1]));
-                        if (e.Curv != null && Math.Abs(e.Curv[i]) > 1e-12) f.MinRadius = Math.Min(f.MinRadius, 1.0 / Math.Abs(e.Curv[i]));
-                        if (w.IsWater(e.Pts[i].X, e.Pts[i].Z)) f.WaterM += e.StepM;
-                    }
-                    f.Beyond += Generator.VerticalCurveViolations(s, e.H, e.Class, w.Spec.VCurveScale);
-                }
-                // dead ends near the border
-                foreach (var n in g.Nodes)
-                {
-                    if (deg[n.Id] != 1) continue;
-                    double bd = w.BorderDist(n.P.X, n.P.Z);
-                    if (bd < 0 || bd >= 50 || InSettlement(n.P.X, n.P.Z)) continue;
-                    var e = g.Edges.First(x => x.A == n.Id || x.B == n.Id); net.End(e.Class);
-                }
-                foreach (var st in w.Gen.Settlements)
-                {
-                    if (w.BorderDist(st.C.X, st.C.Z) < 0) continue;
-                    if (w.IsWater(st.C.X, st.C.Z)) net.SettlementsOnWater++;
-                    int best = -1; double bd = double.MaxValue;
-                    foreach (var kv in nodeOf) { var p = g.Nodes[kv.Key].P; double d = Math.Sqrt((p.X - st.C.X) * (p.X - st.C.X) + (p.Z - st.C.Z) * (p.Z - st.C.Z)); if (d <= st.Radius && d < bd) { bd = d; best = kv.Value; } }
-                    net.Settlements.Add((w.ToDir(st.C.X, st.C.Z), best, st.IsCity));
-                }
-            }
-            return net;
-        }
 
         /// <summary>Variant B: settlements = nodes, routed corridors = edges. n1 counts corridor ends that are not settlements within 50 m of a region border (an end is always a settlement by construction; unroutable links give no road).</summary>
         public static Net B(AnchorSet a, PlanetSurface surf)

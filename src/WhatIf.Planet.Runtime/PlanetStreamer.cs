@@ -8,25 +8,17 @@ using WhatIf.Planet.WorldGen;
 
 namespace WhatIf.Planet.Runtime
 {
-    /// <summary>RG-178: what a sector build needs from the unit the streamer prepares per level-10 region: today a RegionWorld (RegionContent), for variant B anchors. Build runs on the sector worker under the entry's SectorLock.</summary>
+    /// <summary>RG-178: what a sector build needs from the unit the streamer prepares per level-10 region: the anchor content (AnchorContent). Build runs on the sector worker under the entry's SectorLock.</summary>
     public interface ISectorContent { void Build(QuadSector sec, AdaptedSector o); }
-
-    /// <summary>The region pipeline as content: SectorBuild (or the injected build) on the region's WorldGen world; the path of RG-172..RG-176, unchanged.</summary>
-    public sealed class RegionContent : ISectorContent
-    {
-        public readonly RegionWorld World; readonly Action<RegionWorld, QuadSector, AdaptedSector> build;
-        public RegionContent(RegionWorld w, Action<RegionWorld, QuadSector, AdaptedSector> build) { World = w; this.build = build; }
-        public void Build(QuadSector sec, AdaptedSector o) => build(World, sec, o);
-    }
 
     public sealed class RegionEntry
     {
         public readonly RegionId Id;
-        public volatile RegionWorld World; public volatile ISectorContent Content; public volatile bool Failed; public string Error;
+        public volatile ISectorContent Content; public volatile bool Failed; public string Error;
         public double Priority;                 // written by the main thread, read by the workers (a stale value only reorders)
         public int Claimed;                     // 0 = free, 1 = a worker builds it, 2 = cancelled
         public double RequestedAt, ReadyAt; public long LastWanted;
-        public readonly object SectorLock = new object();   // RegionWorld is not thread safe: one sector build at a time per region
+        public readonly object SectorLock = new object();   // content is not thread safe: one sector build at a time per region
         public RegionEntry(RegionId id) { Id = id; }
     }
 
@@ -96,12 +88,6 @@ namespace WhatIf.Planet.Runtime
         public readonly Stopwatch Clock = Stopwatch.StartNew();
         public double NowS => Clock.Elapsed.TotalSeconds;
         public int FarBuiltTotal;
-
-        public PlanetStreamer(Func<RegionId, RegionWorld> regionFactory, Func<Vec3, double> heightFunc, StreamerParams p = null, FarParams farParams = null,
-            Action<RegionWorld, QuadSector, AdaptedSector> sectorBuild = null)
-            : this(WrapRegions(regionFactory, sectorBuild ?? SectorBuild.Build), heightFunc, p, farParams) { }
-
-        static Func<RegionId, ISectorContent> WrapRegions(Func<RegionId, RegionWorld> f, Action<RegionWorld, QuadSector, AdaptedSector> build) => id => new RegionContent(f(id), build);
 
         /// <summary>RG-178: any content source (variant B: anchors). contentFactory(region) runs on a region worker and returns what the sector worker builds that region's sectors from.</summary>
         public PlanetStreamer(Func<RegionId, ISectorContent> contentFactory, Func<Vec3, double> heightFunc, StreamerParams p = null, FarParams farParams = null)
@@ -337,7 +323,7 @@ namespace WhatIf.Planet.Runtime
             foreach (var kv in regions) { RegionEntry e = kv.Value; if (e.Content == null && !e.Failed && e.Claimed == 0 && (best == null || e.Priority < best.Priority)) best = e; }
             if (best == null || Interlocked.CompareExchange(ref best.Claimed, 1, 0) != 0) return false;
             long t0 = Stopwatch.GetTimestamp(); double startS = NowS;
-            try { ISectorContent w = regionFactory(best.Id); best.ReadyAt = NowS; best.World = (w as RegionContent)?.World; best.Content = w; RegionBuilds.Enqueue((best.Id, startS, best.ReadyAt)); }
+            try { ISectorContent w = regionFactory(best.Id); best.ReadyAt = NowS; best.Content = w; RegionBuilds.Enqueue((best.Id, startS, best.ReadyAt)); }
             catch (Exception ex) { best.Error = ex.Message; best.Failed = true; RegionFailures++; }
             long dt = Stopwatch.GetTimestamp() - t0; Interlocked.Add(ref st.BusyTicks, dt); Interlocked.Increment(ref st.RegionsBuilt);
             double sec = dt / (double)Stopwatch.Frequency; st.MaxRegionS = Math.Max(st.MaxRegionS, sec); if (sec > longestRegionS) longestRegionS = (float)sec;

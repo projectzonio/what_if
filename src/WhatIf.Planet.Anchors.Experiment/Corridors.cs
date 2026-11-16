@@ -122,7 +122,7 @@ namespace WhatIf.Planet.Anchors.Experiment
         /// <summary>Before (left) and after (right) on the same surface; north up, 600 x 600 px at step m per pixel; zoom draws the stations as the polyline with 2 px lines.</summary>
         static void DrawPair(string path, Area a, AnchorSet so, AnchorSet sn, double step, bool zoom)
         {
-            const int N = 600, Gap = 12; int W = 2 * N + Gap; var img = new byte[W * N * 3]; var ch = RegionWorld.Chart(a.Centre); var surf = new PlanetSurface(Seed);
+            const int N = 600, Gap = 12; int W = 2 * N + Gap; var img = new byte[W * N * 3]; var ch = new RegionChart(a.Centre); var surf = new PlanetSurface(Seed);
             for (int i = 0; i < img.Length; i++) img[i] = 255;
             for (int py = 0; py < N; py++)
                 for (int px = 0; px < N; px++)
