@@ -20,7 +20,8 @@ namespace NightRacer.Kn5Test
     //   --stream-run drive    the bot drives the real car along the same great circle (--stream-speed default 30 m/s)
     //   --stream-run manual   keyboard / gamepad drive, R = last rolling checkpoint, Esc exits
     //   --stream-run agent|shots   scripted shots + magenta seam counts at the named spawns (v4 / v5), JPGs in <report>/shots-<series>/
-    //   --planet-spawn p1|p1c|p2|p2e|p3|p3k|fc   --planet-heading <deg east=0 ccw>   --planet-emit own|shared   --planet-bake main|thread   --planet-upload-ms 1.5
+    //   --stream-run orbit    (RG-183) camera descends from the spawn altitude (orbit spawn: 20 000 km) to --planet-altitude (default 50 m) over P1 on a log-altitude path in --planet-descent-s (default 120 s), then holds; frame CSV + spike log
+    //   --planet-spawn p1|p1c|p2|p2e|p3|p3k|fc|orbit   --planet-heading <deg east=0 ccw>   --planet-emit own|shared   --planet-bake thread|main (default thread since RG-183)   --planet-upload-ms 1.5
     //   --planet-rebase-m 1000   --planet-collider-m 200   --planet-far 0|1   --planet-empty 1 (baseline: no planet objects)   --planet-magenta 1 (clear colour magenta)
     //   --planet-colliders 0|1 (default: on for drive/manual)   --warmup / --duration (seconds)   --resolution WxH
     public sealed partial class Kn5TestRunner
@@ -34,6 +35,7 @@ namespace NightRacer.Kn5Test
             public string sectorCost, meshOnly, colliderCost, farCost, updateCost, syncCost, rebaseCost;
             public int rebases, reEmitted, reprepared, sectorsBuilt, farBuilds, drawsMax, drawsAvg; public long trisMax; public double privateMiBStart, privateMiBPeak, managedMiBEnd;
             public int resets, stuckResets; public double distanceM, maxRebaseJumpM;
+            public int spikes16, spikes33; public double descentS;
             public List<string> seam = new List<string>(), shots = new List<string>(), rows = new List<string>();
         }
 
@@ -49,8 +51,8 @@ namespace NightRacer.Kn5Test
             srep.map = "planet";
             pRun = Arg("--stream-run", "fly");
             prep = new PlanetReport { run = pRun };
-            if (!PlanetSpawn.Find(Arg("--planet-spawn", "p1"), out pspawn)) { Refuse("--planet-spawn unknown (p1|p1c|p2|p2e|p3|p3k|fc)"); yield break; }
-            if (pRun != "fly" && pRun != "drive" && pRun != "manual" && pRun != "agent" && pRun != "shots") { Refuse("--stream-run " + pRun + " is not available for --stream-map planet (fly|drive|manual|agent|shots)"); yield break; }
+            if (!PlanetSpawn.Find(Arg("--planet-spawn", "p1"), out pspawn)) { Refuse("--planet-spawn unknown (p1|p1c|p2|p2e|p3|p3k|fc|orbit)"); yield break; }
+            if (pRun != "orbit" && pRun != "fly" && pRun != "drive" && pRun != "manual" && pRun != "agent" && pRun != "shots") { Refuse("--stream-run " + pRun + " is not available for --stream-map planet (fly|drive|manual|agent|shots|orbit)"); yield break; }
             if (pspawn.Name == "p1" && Arg("--planet-heading") == null && (pRun == "fly" || pRun == "drive")) pspawn.HeadingDeg = 45;   // 45 deg: no sea within 30 km (the user ride heads for the sea at 158 deg)
             if (Arg("--planet-heading") != null) pspawn.HeadingDeg = double.Parse(Arg("--planet-heading"), CultureInfo.InvariantCulture);
             pAlt = Arg("--planet-altitude") != null ? double.Parse(Arg("--planet-altitude"), CultureInfo.InvariantCulture) : (pRun == "fly" ? (pspawn.AltitudeM > 100 ? pspawn.AltitudeM : 50.0) : pspawn.AltitudeM);
@@ -58,7 +60,7 @@ namespace NightRacer.Kn5Test
             pEmpty = Arg("--planet-empty", "0") == "1";
             pheading = pspawn.Heading();
             prep.spawn = pspawn.Name; prep.altitudeM = pAlt; prep.speedMs = pSpeed; prep.headingDeg = pspawn.HeadingDeg;
-            prep.emit = Arg("--planet-emit", "own"); prep.bake = Arg("--planet-bake", "main"); prep.preset = Has("--graphics-lab") ? Path.GetFileNameWithoutExtension(Arg("--graphics-lab")) : "none";
+            prep.emit = Arg("--planet-emit", "own"); prep.bake = Arg("--planet-bake", "thread"); prep.preset = Has("--graphics-lab") ? Path.GetFileNameWithoutExtension(Arg("--graphics-lab")) : "none";
             if (prep.emit != "own" && prep.emit != "shared") { Refuse("--planet-emit own|shared"); yield break; }
             Shader sh = Resources.Load<Shader>("Planet/PlanetTerrain");
             if (sh == null) { Refuse("Resources/Planet/PlanetTerrain shader missing from the player"); yield break; }
@@ -69,7 +71,7 @@ namespace NightRacer.Kn5Test
             yield return null;
 
             // resolution + preset (measured runs: 1920x1080 exclusive like the stream measure; shots / manual keep the window)
-            bool measured = pRun == "fly" || pRun == "drive";
+            bool measured = pRun == "fly" || pRun == "drive" || pRun == "orbit";
             if (measured && Arg("--planet-windowed", "0") != "1")
             {
                 string[] res = Arg("--resolution", "1920x1080").Split('x'); int rw = int.Parse(res[0]), rh = int.Parse(res[1]); prep.resolution = res[0] + "x" + res[1];
@@ -87,6 +89,7 @@ namespace NightRacer.Kn5Test
             cam.nearClipPlane = 0.3f; cam.farClipPlane = (float)SF("--planet-far-clip", 400000f);
             if (Arg("--planet-magenta", "0") == "1") MagentaOn(true); else { cam.clearFlags = CameraClearFlags.SolidColor; cam.backgroundColor = new Color(0.55f, 0.72f, 0.92f); }
             if (Arg("--planet-fog", "-") != "-") RenderSettings.fog = Arg("--planet-fog") == "1";
+            origFog = RenderSettings.fog;
 
             // the planet layer
             bool cols = Arg("--planet-colliders", (pRun == "drive" || pRun == "manual") ? "1" : "0") == "1";
@@ -102,12 +105,43 @@ namespace NightRacer.Kn5Test
 
             if (!AttachAgentPortPlanet()) yield break;
             if (pRun == "fly") yield return PlanetFly();
+            else if (pRun == "orbit") yield return PlanetOrbit();
             else if (pRun == "drive" || pRun == "manual") yield return PlanetCar(pRun == "manual");
             else yield return PlanetShotsRun();
             PlanetFinish();
         }
 
-        double procBaseMiB;
+        double procBaseMiB; bool origFog;
+
+        /// <summary>RG-183: near / far clip planes and fog follow the altitude (depth precision at the coast from 1000 km; fog would swallow the globe from orbit).</summary>
+        void AdaptCamera(double altM)
+        {
+            cam.nearClipPlane = altM < 20 ? 0.3f : (altM < 300 ? 1f : (altM < 2000 ? 3f : (float)(altM * 0.01)));
+            cam.farClipPlane = (float)Math.Max(SF("--planet-far-clip", 400000f), altM < 2000 ? 0 : (altM + 2 * CubeSphere.Radius) * 1.1);
+            RenderSettings.fog = origFog && altM < 3000;
+        }
+
+        // RG-183 spike log: a frame slower than 16.7 ms is attributed to the streamer events of the previous Tick (the frame time of frame N includes the Update of frame N-1)
+        int[] evPrev; System.Text.StringBuilder spikeLog = new System.Text.StringBuilder(); readonly int[] spikeTally = new int[PlanetView.EventNames.Length + 1];
+        void SpikeCheck(double t, double dt)
+        {
+            if (pview == null) return; int[] cur = pview.EventCounters();
+            if (evPrev != null && dt * 1000.0 > 16.7)
+            {
+                prep.spikes16++; if (dt * 1000.0 > 33.4) prep.spikes33++;
+                var sb = new System.Text.StringBuilder(); bool any = false;
+                for (int i = 0; i < cur.Length; i++) { int d = cur[i] - evPrev[i]; if (d > 0) { any = true; spikeTally[i]++; sb.Append(" ").Append(PlanetView.EventNames[i]).Append(" +").Append(d).Append(";"); } }
+                if (!any) { spikeTally[cur.Length]++; sb.Append(" no streamer event;"); }
+                spikeLog.Append("t ").Append(F3(t)).Append(" s, frame ").Append(F1(dt * 1000.0)).Append(" ms:").Append(sb).Append('\n');
+            }
+            evPrev = cur;
+        }
+        void SpikeSummary()
+        {
+            var parts = new List<string>(); for (int i = 0; i < spikeTally.Length; i++) if (spikeTally[i] > 0) parts.Add((i < PlanetView.EventNames.Length ? PlanetView.EventNames[i] : "no streamer event") + " in " + spikeTally[i]);
+            prep.rows.Add("spikes: " + prep.spikes16 + " frames > 16.7 ms, " + prep.spikes33 + " frames > 33.4 ms; attribution (spike frames with the event): " + (parts.Count > 0 ? string.Join(", ", parts.ToArray()) : "none"));
+            try { File.WriteAllText(Path.Combine(reportDir, "planet-" + series + "-spikes.txt"), spikeLog.ToString()); } catch (Exception e) { rep.notes.Add("spike log: " + e.Message); }
+        }
         bool AttachAgentPortPlanet() { if (Has("--agent-port")) { Refuse("--agent-port is not wired for --stream-map planet in v0 (--stream-run agent = scripted shots; see the outbox)"); return false; } return true; }
 
         void MagentaOn(bool on)
@@ -165,7 +199,7 @@ namespace NightRacer.Kn5Test
             while (t < warm + dur && !AgentQuitRequested)
             {
                 yield return null;
-                float dt = Time.unscaledDeltaTime; t += dt; s += pSpeed * dt;
+                float dt = Time.unscaledDeltaTime; t += dt; s += pSpeed * dt; if (t > warm) SpikeCheck(t - warm, dt);
                 path.At(s, out dir, out head);
                 double h = PlanetColors.Surface(1UL).Height(dir); smoothGround += (h - smoothGround) * (1.0 - Math.Exp(-dt / 1.0));
                 pos = dir * (CubeSphere.Radius + smoothGround + pAlt);
@@ -183,6 +217,39 @@ namespace NightRacer.Kn5Test
                 }
             }
             prep.distanceM = s; FillFrameStats(frameMs, drawsMax, drawsSum, trisMax, peakPriv, recorded);
+            try { File.WriteAllText(Path.Combine(reportDir, "planet-" + series + "-frames.csv"), csv.ToString()); } catch (Exception e) { rep.notes.Add("frame csv: " + e.Message); }
+        }
+
+        // ---------------------------------------------------------------------------------------------------------------- orbit descent (RG-183)
+        IEnumerator PlanetOrbit()
+        {
+            PVec3 d = pspawn.Dir.Normalized(), hd = pspawn.Heading(); double a0 = pspawn.AltitudeM > 1e6 ? pspawn.AltitudeM : 2e7, a1 = Arg("--planet-altitude") != null ? pAlt : 50.0;
+            double descent = SF("--planet-descent-s", 120f), hold = SF("--planet-hold-s", 20f), warm = SF("--warmup", 2f), ground = PlanetColors.Surface(1UL).Height(d); prep.descentS = descent;
+            Func<double, double> alt = tt => tt >= descent ? a1 : Math.Exp(Math.Log(a0) + (Math.Log(a1) - Math.Log(a0)) * (tt / descent));
+            Action<double> place = a =>
+            {
+                double u = Math.Max(0.0, Math.Min(1.0, (Math.Log(a) - Math.Log(a1)) / (Math.Log(a0) - Math.Log(a1)))), sm = Math.Max(0.0, Math.Min(1.0, (u - 0.2) / 0.7)); sm = sm * sm * (3 - 2 * sm);
+                double down = (8.0 + (90.0 - 8.0) * sm) * Math.PI / 180.0;   // pitch below the horizon: 8 deg at the ground end, 90 deg (nadir) in orbit
+                PVec3 fwd = hd * Math.Cos(down) - d * Math.Sin(down);
+                AdaptCamera(a); PlaceCamera(d * (CubeSphere.Radius + Math.Max(ground, 0.0) + a), fwd);
+            };
+            place(a0);
+            double w0 = 0; while (w0 < warm) { yield return null; w0 += Time.unscaledDeltaTime; if (!pEmpty) pview.Tick(cam.transform.position, cam.transform.position, Time.unscaledDeltaTime, true); }
+            var frameMs = new List<double>(20000); var csv = new System.Text.StringBuilder("t_s,alt_m,frame_ms,update_ms,sync_ms,draws,tris,sectors,far,nodes,private_mib\n");
+            double t = 0, peakPriv = 0, nextMem = 0; int drawsMax = 0, drawsSum = 0, recorded = 0; long trisMax = 0;
+            Check("planet: orbit descent started", true, F1(a0 / 1000.0) + " km -> " + F1(a1) + " m over " + pspawn.Name + " in " + F1(descent) + " s, hold " + F1(hold) + " s");
+            while (t < descent + hold && !AgentQuitRequested)
+            {
+                yield return null;
+                float dt = Time.unscaledDeltaTime; t += dt; SpikeCheck(t, dt);
+                double a = alt(t); place(a);
+                if (!pEmpty) pview.Tick(cam.transform.position, cam.transform.position, dt);
+                recorded++; frameMs.Add(dt * 1000.0); int dr = pview.Draws; long tr = pview.Triangles; drawsMax = Math.Max(drawsMax, dr); drawsSum += dr; trisMax = Math.Max(trisMax, tr);
+                if (pview.UpdateCost.Count > 0 && recorded % 3 == 0)
+                    csv.Append(F3(t)).Append(',').Append(F1(a)).Append(',').Append(F3(dt * 1000.0)).Append(',').Append(F3(pview.UpdateCost.Ms[pview.UpdateCost.Count - 1])).Append(',').Append(F3(pview.SyncCost.Ms[pview.SyncCost.Count - 1])).Append(',').Append(dr).Append(',').Append(tr).Append(',').Append(pview.SectorObjects).Append(',').Append(pview.FarObjects).Append(',').Append(pview.Streamer.Selection.Nodes.Count).Append(',').Append(F1((double)Mem().PrivateUsage / MiB)).Append('\n');
+                if (t > nextMem) { nextMem = t + 1; peakPriv = Math.Max(peakPriv, (double)Mem().PrivateUsage / MiB); }
+            }
+            FillFrameStats(frameMs, drawsMax, drawsSum, trisMax, peakPriv, recorded);
             try { File.WriteAllText(Path.Combine(reportDir, "planet-" + series + "-frames.csv"), csv.ToString()); } catch (Exception e) { rep.notes.Add("frame csv: " + e.Message); }
         }
 
@@ -232,7 +299,7 @@ namespace NightRacer.Kn5Test
             while (!UnityEngine.Input.GetKeyDown(KeyCode.Escape) && !AgentQuitRequested && t < (manual ? dur : warm + dur))
             {
                 yield return null;
-                float dt = Time.unscaledDeltaTime; t += dt;
+                float dt = Time.unscaledDeltaTime; t += dt; if (!manual && t > warm) SpikeCheck(t - warm, dt);
                 if (restoreInterp) { rb.interpolation = interp; restoreInterp = false; }
                 // rebase when the car is rebaseM away from the origin (horizontal)
                 Vector3 cp = rb.position;
@@ -309,6 +376,7 @@ namespace NightRacer.Kn5Test
                 if (pview.SectorCost.Count > 0) Check("v1: sector integration P95 <= 1.0 ms", s95 <= 1.0, "P95 " + F3(s95) + " ms, max " + F3(pview.SectorCost.Max) + " ms over " + pview.SectorCost.Count + " sectors");
                 pview.Dispose();
             }
+            if (pRun == "fly" || pRun == "drive" || pRun == "orbit") SpikeSummary();
             foreach (string r in prep.rows) rep.notes.Add("RG-179 " + r);
             foreach (string r in prep.seam) rep.notes.Add("RG-179 seam: " + r);
             try { File.WriteAllText(Path.Combine(reportDir, "planet-" + series + ".json"), JsonUtility.ToJson(prep, true)); } catch (Exception e) { rep.notes.Add("planet report: " + e.Message); }

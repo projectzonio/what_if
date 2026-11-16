@@ -49,7 +49,7 @@ namespace NightRacer.PlanetViewer
         readonly ConcurrentBag<SectorMeshData> dataPool = new ConcurrentBag<SectorMeshData>();
         PObj water; AnchorWorld anchors;
         public readonly CostLog SectorCost = new CostLog(), FarCost = new CostLog(), MeshOnly = new CostLog(), ColliderCost = new CostLog(), UpdateCost = new CostLog(), SyncCost = new CostLog(), RebaseCost = new CostLog(), PlaceCost = new CostLog(), ActiveCost = new CostLog();
-        public int Rebases, ReEmitted, Reprepared, FarBuilds, SectorBuilds, SectorRemoved, FarRemoved, PreparedTrimmed;
+        public int WaterRebuilds, Rebases, ReEmitted, Reprepared, FarBuilds, SectorBuilds, SectorRemoved, FarRemoved, PreparedTrimmed;
         public double LastAltitudeM, LastGroundM; public PVec3 CamPlanet; public SectorId CamSector;
         long frames; readonly Stopwatch sw = new Stopwatch();
 
@@ -61,6 +61,27 @@ namespace NightRacer.PlanetViewer
             Streamer = new PlanetStreamer(id => { anchors.Prepare(id); return new AnchorContent(anchors); }, heightFunc);
             Streamer.OnSectorBuilt = OnBuilt;
             Frame = new PlanetFrame(new PVec3(0, 1, 0));
+        }
+
+        public const double WaterCapMaxAltM = 1500.0;
+
+        /// <summary>RG-183 spike log: counters of the streamer events; the runner diffs two snapshots to attribute a slow frame.</summary>
+        public int[] EventCounters() { return new int[] { SectorBuilds, FarBuilds, Rebases, ColliderCost.Count, WaterRebuilds, SectorRemoved, FarRemoved, GC.CollectionCount(0) }; }
+        public static readonly string[] EventNames = { "sector integrations", "far node builds", "rebases", "collider assigns", "water rebuilds", "sectors removed", "far nodes removed", "GC gen0" };
+
+        /// <summary>RG-183 diagnostics: a point at the middle of a routed corridor (> 3 km) near dir, with the corridor heading. False when none is routed near.</summary>
+        public bool CorridorSpot(PVec3 near, out PVec3 dir, out PVec3 heading)
+        {
+            dir = near; heading = near;
+            var region = CubeSphere.RegionOf(near.Normalized(), SectorId.RegionLevel);
+            foreach (var l in anchors.LinksNear(region))
+            {
+                var r = anchors.Route(l); if (r == null || r.C.LengthM < 3000) continue;
+                int mid = r.C.X.Length / 2; if (mid + 2 >= r.C.X.Length) continue;
+                dir = r.C.Chart.ToDir(r.C.X[mid], r.C.Z[mid]).Normalized(); PVec3 d2 = r.C.Chart.ToDir(r.C.X[mid + 2], r.C.Z[mid + 2]).Normalized();
+                PVec3 t = d2 - dir; t = t - dir * PVec3.Dot(t, dir); heading = t.Normalized(); return true;
+            }
+            return false;
         }
 
         public void SetFrame(PVec3 dir) { Frame = new PlanetFrame(dir); }
@@ -91,6 +112,7 @@ namespace NightRacer.PlanetViewer
         /// <summary>The sea cap is built around the current origin (rebuilt on every Rebase), so open ocean away from the first spawn is drawn too.</summary>
         void BuildWater()
         {
+            WaterRebuilds++;
             PVec3 c; Mesh m = FarMeshBuild.WaterCap(Frame, waterTheta, 40, 64, out c);
             if (water.Mesh != null) UnityEngine.Object.Destroy(water.Mesh);
             water.Mesh = m; water.Mf.sharedMesh = m; water.Centre = c; water.Ey = Frame.U; water.Ez = Frame.N; water.OwnAxes = true; water.Go.SetActive(true);
@@ -111,8 +133,8 @@ namespace NightRacer.PlanetViewer
                 {
                     int n = j * V + i; float fx = i / 8f, fy = j / 8f; int ix = Math.Min(G - 1, (int)fx), iy = Math.Min(G - 1, (int)fy); float tx = fx - ix, ty = fy - iy;
                     float f0 = fg[iy * (G + 1) + ix] * (1 - tx) + fg[iy * (G + 1) + ix + 1] * tx, f1 = fg[(iy + 1) * (G + 1) + ix] * (1 - tx) + fg[(iy + 1) * (G + 1) + ix + 1] * tx, forest = f0 * (1 - ty) + f1 * ty;
-                    double h = o.PlanetBase[n] + o.Contribution[n]; bool built = Math.Abs(o.Contribution[n]) > 0.05;
-                    d.Col[n] = PlanetColors.Of(h, forest, built);
+                    double h = o.PlanetBase[n] + o.Contribution[n]; byte code = o.Surface[n];
+                    PVec3 wv = o.World[n]; d.Col[n] = code != 0 && h >= 0 ? PlanetColors.OfCode(code) : PlanetColors.Of(h, forest, (float)Math.Abs(wv.Y / wv.Length));
                 }
             PlanetFrame f = Frame;
             if (Mode == EmitMode.Own) SectorMesh.EmitOwn(d); else SectorMesh.EmitShared(d, f);
@@ -148,7 +170,7 @@ namespace NightRacer.PlanetViewer
             if (Mode == EmitMode.Shared) foreach (var kv in sectors) { ReEmit(kv.Value); }
             foreach (var kv in sectors) if (Mode == EmitMode.Own || true) PlaceSector(kv.Value);
             foreach (var kv in far) Place(kv.Value);
-            if (water != null) BuildWater();
+            if (water != null && water.Go.activeSelf) BuildWater();
             RebaseCost.Add(sw.Elapsed.TotalMilliseconds);
             return old;
         }
@@ -178,6 +200,8 @@ namespace NightRacer.PlanetViewer
         {
             frames++; camLast = camU;
             double alt; PVec3 dir = CameraDirOf(camU, out alt);
+            // RG-183: the far mesh carries the sea; the near water cap is only needed (and only drawn) close to the ground
+            if (water != null) { bool want = alt < WaterCapMaxAltM; if (want != water.Go.activeSelf) { if (want) BuildWater(); else water.Go.SetActive(false); } }
             sw.Restart(); Streamer.Update(dir, alt, dt); UpdateCost.Add(sw.Elapsed.TotalMilliseconds);
             sw.Restart();
             double budget = unlimited ? 1e9 : UploadBudgetMs; var t0 = Stopwatch.StartNew();

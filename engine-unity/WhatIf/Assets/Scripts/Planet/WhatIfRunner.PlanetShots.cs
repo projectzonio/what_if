@@ -26,6 +26,8 @@ namespace NightRacer.Kn5Test
             cam.aspect = 16f / 9f;
             if (what == "seams" || what == "all") yield return PlanetSeams(dir);
             if (what == "shots" || what == "all") yield return PlanetFarShots(dir);
+            if (what == "orbit" || what == "all") yield return PlanetOrbitShots(dir);
+            if (what == "roads") yield return PlanetRoadShots(dir);
             Destroy(shotRt); Destroy(shotTex);
         }
 
@@ -50,7 +52,7 @@ namespace NightRacer.Kn5Test
             double g = PlanetColors.Surface(1UL).Height(dir.Normalized()); PVec3 d = dir.Normalized();
             PVec3 pos = d * (CubeSphere.Radius + Math.Max(g, 0.0) + altM);
             double p = pitchDeg * Math.PI / 180.0; PVec3 fwd = heading * Math.Cos(p) - d * Math.Sin(p);
-            cam.nearClipPlane = altM < 20 ? 0.3f : (altM < 300 ? 1f : 3f);
+            AdaptCamera(altM);
             PlaceCamera(pos, fwd);
         }
 
@@ -132,6 +134,63 @@ namespace NightRacer.Kn5Test
             sb.Append("; far nodes " + nodes.Count + " (hidden by full mask " + full + ", drawn " + partial + ", unbuilt " + unbuilt + "); masks:");
             foreach (var kv in masks) sb.Append(" " + kv.Key + "x" + kv.Value);
             return sb.ToString();
+        }
+
+        // pixels of the magenta clear colour inside the globe silhouette (nadir view from altM above sea): angular radius asin(R / (R + alt)), 97 % of it
+        int CountMagentaDisc(Color32[] px, double altAboveSeaM)
+        {
+            double r = CubeSphere.Radius, alpha = Math.Asin(r / (r + altAboveSeaM)) * 0.97, halfFov = cam.fieldOfView * 0.5 * Math.PI / 180.0; int h = 1080, w = 1920, n = 0; double f = h * 0.5 / Math.Tan(halfFov);
+            for (int y = 0; y < h; y++)
+                for (int x = 0; x < w; x++)
+                {
+                    double dx = x - w * 0.5 + 0.5, dy = y - h * 0.5 + 0.5; if (Math.Atan(Math.Sqrt(dx * dx + dy * dy) / f) > alpha) continue;
+                    Color32 c = px[y * w + x]; if (c.r > 200 && c.b > 200 && c.g < 70) n++;
+                }
+            return n;
+        }
+
+        // RG-183 o1: the planet from orbit down to the ground, over P1 and P2. Altitudes in km above ground; nadir view from 2000 km up, then the pitch falls.
+        IEnumerator PlanetOrbitShots(string dir)
+        {
+            double[] altKm = { 20000, 2000, 200, 20, 5, 1 }; double[] pitch = { 90, 90, 70, 45, 30, 20 }; int total = 0, bad = 0;
+            foreach (string sn in new[] { "p1", "p2" })
+            {
+                PlanetSpawn sp; PlanetSpawn.Find(sn, out sp); PVec3 d = sp.Dir.Normalized(), hd = sp.Heading(); pview.Rebase(d);
+                for (int k = 0; k < altKm.Length; k++)
+                {
+                    double alt = altKm[k] * 1000.0; string tag = "orbit-" + sn + "-" + (altKm[k] >= 1 ? ((int)altKm[k]) + "km" : "x");
+                    MagentaOn(false); cam.clearFlags = CameraClearFlags.SolidColor; cam.backgroundColor = new Color(0.02f, 0.03f, 0.08f);
+                    PlaceAt(d, hd, alt, pitch[k]); double st = -1; yield return PlanetStable(300, 12, v => st = v);
+                    for (int q = 0; q < 4; q++) { pview.Tick(cam.transform.position, cam.transform.position, 0.016, true); yield return null; }
+                    int nodes = pview.Streamer.Selection.Nodes.Count, draws = pview.Draws; long tris = pview.Triangles; double sea = pview.CamPlanet.Length - CubeSphere.Radius;
+                    Color32[] px = null; yield return RenderShot(c => px = c); SaveShot(Path.Combine(dir, tag + ".jpg"), px);
+                    MagentaOn(true); yield return null; Color32[] mp = null; yield return RenderShot(c => mp = c); MagentaOn(false);
+                    int holes = pitch[k] >= 90 ? CountMagentaDisc(mp, sea) : CountMagenta(mp, sea, pitch[k]); total++; if (holes > 0) bad++;
+                    string row = "o1 " + tag + ": alt " + F1(alt / 1000.0) + " km, pitch " + F1(pitch[k]) + ", nodes " + nodes + ", draws " + draws + " (sectors " + pview.SectorObjects + " + far " + pview.FarObjects + "), tris " + tris + ", magenta px " + holes + (st < 0 ? " [settle timeout]" : "") + " [" + tag + ".jpg]";
+                    prep.shots.Add(row); prep.rows.Add(row);
+                    if (holes > 1000) prep.rows.Add("o1 diag " + tag + ": " + PlanetDiag());
+                }
+            }
+            Check("o1: orbit shots without magenta (holes) on " + total + " captures", bad == 0, bad + " of " + total + " captures with magenta pixels");
+        }
+
+        // RG-183 r1: road shots: the city street at P1 (street level + air), and the middle of a routed corridor
+        IEnumerator PlanetRoadShots(string dir)
+        {
+            PlanetSpawn sp; PlanetSpawn.Find("p1", out sp); PVec3 d = sp.Dir.Normalized(), hd = sp.Heading(); pview.Rebase(d);
+            var list = new List<object[]> { new object[] { "r1-p1-street", d, hd, 1.7, 0.0 }, new object[] { "r1-p1-air50", d, hd, 50.0, 25.0 }, new object[] { "r1-p1-air200", d, hd, 200.0, 40.0 } };
+            PVec3 cd, ch; bool ok = pview.CorridorSpot(d, out cd, out ch);
+            if (ok) { list.Add(new object[] { "r1-corridor-street", cd, ch, 1.7, 0.0 }); list.Add(new object[] { "r1-corridor-air60", cd, ch, 60.0, 15.0 }); list.Add(new object[] { "r1-corridor-air300", cd, ch, 300.0, 45.0 }); }
+            else prep.rows.Add("r1: no routed corridor > 3 km found near P1");
+            foreach (object[] e in list)
+            {
+                string name = (string)e[0]; PVec3 pd = (PVec3)e[1], ph = (PVec3)e[2]; double alt = (double)e[3], pitch = (double)e[4];
+                pview.Rebase(pd); MagentaOn(false); cam.clearFlags = CameraClearFlags.SolidColor; cam.backgroundColor = new Color(0.55f, 0.72f, 0.92f);
+                PlaceAt(pd, ph, alt, pitch); double st = -1; yield return PlanetStable(240, 12, v => st = v);
+                for (int q = 0; q < 4; q++) { pview.Tick(cam.transform.position, cam.transform.position, 0.016, true); yield return null; }
+                Color32[] px = null; yield return RenderShot(c => px = c); SaveShot(Path.Combine(dir, name + ".jpg"), px);
+                string row = "r1 " + name + ": alt " + F1(alt) + " m, pitch " + F1(pitch) + (st < 0 ? " [settle timeout]" : "") + " [" + name + ".jpg]"; prep.shots.Add(row); prep.rows.Add(row);
+            }
         }
 
         IEnumerator PlanetFarShots(string dir)

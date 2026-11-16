@@ -86,6 +86,7 @@ namespace NightRacer.PlanetViewer
                     float l = nr.magnitude; v[n].nrm = l > 1e-9f ? nr / l : Vector3.up;
                 }
             int cnt = V * V;
+            for (int n = 0; n < cnt; n++) v[n].col = PlanetColors.SlopeTint(v[n].col, v[n].nrm.y);   // RG-183
             for (int k = 0; k < PerimeterCount; k++) { PVert s = v[Perimeter[k]]; s.pos.y -= SkirtM; v[cnt + k] = s; }
         }
 

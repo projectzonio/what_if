@@ -14,7 +14,7 @@ namespace NightRacer.PlanetViewer
         const int N = FarNode.Verts, Q = FarNode.Grid;
         static readonly PVert[] vbuf = new PVert[N * N + 4096];
         static readonly ushort[] ibuf = new ushort[Q * Q * 6 + 4096 * 3];
-        static readonly PVec3[] pbuf = new PVec3[N * N];
+        static readonly PVec3[] pbuf = new PVec3[N * N]; static readonly Vector3[] radial = new Vector3[N * N]; static readonly bool[] seaV = new bool[N * N];
         public static int VertCount, IndexCount;
         public static PVert[] Verts => vbuf; public static ushort[] Indices => ibuf;
 
@@ -29,10 +29,14 @@ namespace NightRacer.PlanetViewer
             for (int j = 0; j < N; j++)
                 for (int i = 0; i < N; i++)
                 {
-                    int k = j * N + i; PVec3 p = n.Position(i, j); pbuf[k] = p; PVec3 r = p - org;
+                    int k = j * N + i; PVec3 p = n.Position(i, j); double h = n.H[k];
+                    double pl = p.Length; seaV[k] = h < 0 || pl < CubeSphere.Radius;
+                    if (seaV[k]) p = p * (CubeSphere.Radius / pl);   // RG-183: the sea is part of the far mesh: vertices below sea level are drawn at sea level
+                    pbuf[k] = p; PVec3 r = p - org; double pl2 = seaV[k] ? CubeSphere.Radius : pl;
+                    radial[k] = new Vector3((float)PVec3.Dot(p, f.E), (float)PVec3.Dot(p, f.U), (float)PVec3.Dot(p, f.N)) / (float)pl2;
                     Vector3 u = new Vector3((float)PVec3.Dot(r, f.E), (float)PVec3.Dot(r, f.U), (float)PVec3.Dot(r, f.N));
-                    vbuf[k].pos = u; double h = n.H[k];
-                    vbuf[k].col = PlanetColors.Of(h, 0.35f, false);
+                    vbuf[k].pos = u;
+                    Color32 cc = PlanetColors.Of(h, 0.35f, (float)Math.Abs(p.Y / pl2)); if (seaV[k]) cc = h < 0 ? PlanetColors.Of(Math.Max(h, -300), 0, 0) : cc; vbuf[k].col = cc;
                     lo = Vector3.Min(lo, u); hi = Vector3.Max(hi, u);
                 }
             for (int j = 0; j < N; j++)
@@ -40,7 +44,9 @@ namespace NightRacer.PlanetViewer
                 {
                     int k = j * N + i;
                     Vector3 di = vbuf[j * N + Math.Min(N - 1, i + 1)].pos - vbuf[j * N + Math.Max(0, i - 1)].pos, dj = vbuf[Math.Min(N - 1, j + 1) * N + i].pos - vbuf[Math.Max(0, j - 1) * N + i].pos;
-                    Vector3 nr = Vector3.Cross(dj, di); if (nr.y < 0) nr = -nr; float l = nr.magnitude; vbuf[k].nrm = l > 1e-9f ? nr / l : Vector3.up;
+                    Vector3 nr = Vector3.Cross(dj, di); if (Vector3.Dot(nr, radial[k]) < 0) nr = -nr; float l = nr.magnitude; Vector3 nn = l > 1e-9f ? nr / l : radial[k];
+                    if (seaV[k]) nn = radial[k];
+                    vbuf[k].nrm = nn; vbuf[k].col = PlanetColors.SlopeTint(vbuf[k].col, Vector3.Dot(nn, radial[k]));
                 }
             int vc = N * N, ic = 0;
             for (int qy = 0; qy < Q; qy++)
@@ -76,14 +82,14 @@ namespace NightRacer.PlanetViewer
         {
             PVec3 c = f.U * CubeSphere.Radius; centre = c; int vcount = 1 + rings * segs;
             var verts = new PVert[vcount]; var idx = new List<ushort>();
-            verts[0] = new PVert { pos = new Vector3(0, -0.15f, 0), nrm = Vector3.up, col = PlanetColors.Water };
+            verts[0] = new PVert { pos = new Vector3(0, -0.4f, 0), nrm = Vector3.up, col = PlanetColors.Water };
             for (int r = 1; r <= rings; r++)
             {
                 double t = thetaMax * (double)r / rings * (double)r / rings;
                 for (int s = 0; s < segs; s++)
                 {
                     double a = 2 * Math.PI * s / segs; PVec3 d = (f.U * Math.Cos(t) + (f.E * Math.Cos(a) + f.N * Math.Sin(a)) * Math.Sin(t)).Normalized();
-                    PVec3 p = d * (CubeSphere.Radius - 0.15) - c;
+                    PVec3 p = d * (CubeSphere.Radius - 0.4) - c;
                     verts[1 + (r - 1) * segs + s] = new PVert { pos = new Vector3((float)PVec3.Dot(p, f.E), (float)PVec3.Dot(p, f.U), (float)PVec3.Dot(p, f.N)), nrm = new Vector3((float)PVec3.Dot(d, f.E), (float)PVec3.Dot(d, f.U), (float)PVec3.Dot(d, f.N)), col = PlanetColors.Water };
                 }
             }

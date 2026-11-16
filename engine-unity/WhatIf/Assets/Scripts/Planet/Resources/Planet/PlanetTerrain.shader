@@ -1,4 +1,4 @@
-// RG-179: What If planet viewer v0 terrain shader: vertex colour x (main light lambert + spherical-harmonics ambient), linear fog, two-sided, no shadows.
+// RG-179/183: What If planet viewer terrain shader: vertex colour x (main light lambert + spherical-harmonics ambient), linear fog, two-sided, no shadows.
 // Deliberately minimal: the viewer measures geometry upload, seams and the far layer, not material quality.
 Shader "NightRacer/PlanetTerrain"
 {
@@ -41,7 +41,7 @@ Shader "NightRacer/PlanetTerrain"
                 Light l = GetMainLight();
                 half3 n = normalize(i.nrm);
                 half ndl = saturate(dot(n, l.direction));
-                half3 lit = l.color * ndl + SampleSH(n);
+                half3 lit = l.color * ndl * 0.95h + half3(0.2h, 0.22h, 0.27h) * (0.55h + 0.45h * n.y);   // RG-183: lambert + flat sky-ish ambient, no spherical-harmonics wash
                 half3 c = i.col.rgb * lit;
                 c = MixFog(c, i.fog);
                 return half4(c, 1);

@@ -51,17 +51,38 @@ namespace NightRacer.PlanetViewer
 
         static Color32 Lerp(Color32 a, Color32 b, float t) { t = t < 0 ? 0 : (t > 1 ? 1 : t); return new Color32((byte)(a.r + (b.r - a.r) * t), (byte)(a.g + (b.g - a.g) * t), (byte)(a.b + (b.b - a.b) * t), 255); }
 
-        /// <summary>Colour from height (m above sea), forest density 0..1 and the carve flag. Same thresholds as PlanetSurface kinds.</summary>
-        public static Color32 Of(double h, float forest, bool built)
+        // RG-183: alpha is the slope-tint flag read by SectorMesh.Finish / FarMeshBuild: 255 = natural ground (slope may turn it to rock), 254 = fixed colour (sea, road, street, shoulder)
+        public static readonly Color32 Road = new Color32(52, 52, 56, 254), Street = new Color32(98, 96, 94, 254), Shoulder = new Color32(128, 118, 98, 254);
+
+        /// <summary>RG-183: colour of a road surface code (1 road, 2 street, 3 shoulder).</summary>
+        public static Color32 OfCode(byte code) { return code == 1 ? Road : (code == 2 ? Street : Shoulder); }
+
+        static float Smooth(float a, float b, float x) { float t = (x - a) / (b - a); t = t < 0 ? 0 : (t > 1 ? 1 : t); return t * t * (3 - 2 * t); }
+
+        /// <summary>RG-183: colour from height (m above sea), forest density 0..1 and |latitude| 0..1 (planet Y axis): snow line falls from 2600 m at the equator to 200 m at the poles.</summary>
+        public static Color32 Of(double h, float forest, float lat)
         {
-            if (built) return Built;
-            if (h < -SurfaceParams.ShelfDepthM) return Ocean;
-            if (h < 0) return Lerp(Sea, Ocean, (float)(-h / SurfaceParams.ShelfDepthM));
-            if (h < 2.0) return Beach;
-            Color32 c = Lerp(Grass, Forest, forest);
-            if (h > 1400) c = Lerp(c, Rock, (float)((h - 1400) / 600));
-            if (h > 2400) c = Lerp(Rock, Snow, (float)((h - 2400) / 400));
-            return c;
+            Color32 c;
+            if (h < -SurfaceParams.ShelfDepthM) c = Ocean;
+            else if (h < 0) c = Lerp(Sea, Ocean, (float)(-h / SurfaceParams.ShelfDepthM));
+            else if (h < 2.0) c = Beach;
+            else
+            {
+                float snowH = 2600f - 2400f * lat * lat;
+                c = Lerp(Grass, Forest, forest);
+                c = Lerp(c, Rock, Smooth(0.45f * snowH, snowH, (float)h));
+                c = Lerp(c, Snow, Smooth(snowH, snowH + 300f, (float)h));
+                c.a = 255; return c;
+            }
+            c.a = 254; return c;
+        }
+
+        /// <summary>Slope tint applied after the normal is known: nrm.y (cosine of the slope against up) below 0.9 turns natural ground towards rock, below 0.65 fully.</summary>
+        public static Color32 SlopeTint(Color32 c, float ny)
+        {
+            if (c.a != 255) return c;
+            float t = Smooth(0.9f, 0.65f, ny); if (t <= 0) return c;
+            Color32 r = Lerp(c, Rock, t * 0.85f); r.a = 255; return r;
         }
     }
 
@@ -86,6 +107,8 @@ namespace NightRacer.PlanetViewer
             new PlanetSpawn { Name = "p2", Dir = new PVec3(0.5773502691896258, 0.5773502691896258, 0.5773502691896258), HeadingDeg = 45, AltitudeM = 2, Why = "cube vertex (1,1,1): three faces meet, forest" },
             // P2e: a point exactly on the cube edge inside the block B centre region (F0.r160.c1023, Lattice I = N): forest 0.5, 300 m; the block B town lies 2.5 km away
             new PlanetSpawn { Name = "p2e", Dir = Lattice.Direction(0, Lattice.N, 160 * 2048 + 1024), HeadingDeg = 0, AltitudeM = 2, Why = "block B cube edge (exact lattice edge)" },
+            // RG-183: orbit descent onto P1 (20 000 km), run --stream-run orbit
+            new PlanetSpawn { Name = "orbit", Dir = new PVec3(0.1383395819644689, 0.9563947640893876, 0.257237663036151), HeadingDeg = 158, AltitudeM = 2e7, Why = "20 000 km over P1" },
             new PlanetSpawn { Name = "p3", Dir = new PVec3(0.5773502691896258, 0.5773502691896258, 0.5773502691896258), HeadingDeg = 45, AltitudeM = 1000, Why = "1000 m over P2: horizon + far layer" },
             new PlanetSpawn { Name = "p3k", Dir = new PVec3(0.5773502691896258, 0.5773502691896258, 0.5773502691896258), HeadingDeg = 45, AltitudeM = 5000, Why = "5 km over P2" },
             // site of the v4 face centre: face 2 centre (the block A face), nothing on it but the planet base
