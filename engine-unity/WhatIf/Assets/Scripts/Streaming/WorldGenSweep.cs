@@ -279,7 +279,7 @@ namespace NightRacer.StreamingRuntime
                 Directory.CreateDirectory(u.ReportDir);
                 File.WriteAllText(Path.Combine(u.ReportDir, "sweep-" + u.Series + ".json"), JsonUtility.ToJson(Rep, true));
                 File.WriteAllText(Path.Combine(u.ReportDir, "sweep-" + u.Series + ".txt"), Rep.summary + "\n");
-                File.WriteAllText(Path.Combine(u.ReportDir, "edge-" + u.Series + ".csv"), "edge,class,kind,s,side,x,z,edgeY,step05,step10,step20,ny05\n" + string.Join("\n", flood.EdgeRows) + "\n");
+                File.WriteAllText(Path.Combine(u.ReportDir, "edge-" + u.Series + ".csv"), "edge,class,kind,s,side,x,z,edgeY,step05,step10,step20,ny05,ol,outx,outz\n" + string.Join("\n", flood.EdgeRows) + "\n");
             }
             catch (Exception e) { u.Check("sweep: report written", false, e.Message); ExitCode = 2; }
             Debug.Log("[sweep] " + Rep.summary);
