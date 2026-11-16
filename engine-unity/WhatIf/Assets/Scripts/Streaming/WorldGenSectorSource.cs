@@ -21,7 +21,7 @@ namespace NightRacer.StreamingRuntime
     public sealed partial class WorldGenMap
     {
         public static bool LegacyGeometry;   // RG-117: --worldgen-legacy-geo 1 = RG-115 geometry without fixes A / B (before / after shots, mesh hash comparison)
-        public const float CellSize = 256f, ShoulderM = 1.5f, Lift = 0.05f, DeckThickM = 0.3f, ShoulderY = 0.02f, ShoulderOuterY = 0.0f;
+        public const float CellSize = 256f, ShoulderM = 1.5f, Lift = 0.05f, DeckThickM = 0.3f, ShoulderY = 0.02f;
 
         sealed class Geo
         {
@@ -369,7 +369,7 @@ namespace NightRacer.StreamingRuntime
             }
             else
             {
-                float sy0 = y0 - Lift + ShoulderOuterY, sy1 = y1 - Lift + ShoulderOuterY;   // RG-119: shoulder = terrain/road height + 2 cm, not absolute
+                float sy0 = y0 - Lift + ShoulderY, sy1 = y1 - Lift + ShoulderY;   // RG-119: shoulder = terrain/road height + 2 cm, not absolute
                 Vector3 sL0 = Pt(g, k, h + ShoulderM, sy0), sR0 = Pt(g, k, -h - ShoulderM, sy0), sL1 = Pt(g, k + 1, h + ShoulderM, sy1), sR1 = Pt(g, k + 1, -h - ShoulderM, sy1);
                 float us = ShoulderM / (2f * h);
                 Quad(c, sL0, eL0, eL1, sL1, Vector3.up, new Vector2(-us, v0), new Vector2(0, v0), new Vector2(0, v1), new Vector2(-us, v1));
@@ -424,7 +424,7 @@ namespace NightRacer.StreamingRuntime
                 float h = (float)g.Half, sh = g.Bridge ? 0f : ShoulderM;
                 var l = new Leg { Angle = Math.Atan2(g.Z[k] - gn.P.Z, g.X[k] - gn.P.X) };
                 l.RoadL = Pt(g, k, sg * h, (float)g.Y[k]); l.RoadR = Pt(g, k, -sg * h, (float)g.Y[k]);
-                float shy = (float)g.Y[k] - Lift + ShoulderOuterY;
+                float shy = (float)g.Y[k] - Lift + ShoulderY;
                 l.ShL = sh > 0f ? Pt(g, k, sg * (h + sh), shy) : l.RoadL; l.ShR = sh > 0f ? Pt(g, k, -sg * (h + sh), shy) : l.RoadR;
                 legs.Add(l);
             }
@@ -471,7 +471,7 @@ namespace NightRacer.StreamingRuntime
             s.Vx[1] = s.Cx - s.Nx * s.W; s.Vz[1] = s.Cz - s.Nz * s.W;
             s.Vx[2] = s.Cx + s.Nx * s.W; s.Vz[2] = s.Cz + s.Nz * s.W;
             s.Vx[3] = s.Px + s.Nx * s.W; s.Vz[3] = s.Pz + s.Nz * s.W;
-            float h = (float)g.Half, shy = (float)g.Y[k] - Lift + ShoulderOuterY;
+            float h = (float)g.Half, shy = (float)g.Y[k] - Lift + ShoulderY;
             Vector3 roadL = Pt(g, k, sg * h, (float)g.Y[k]), roadR = Pt(g, k, -sg * h, (float)g.Y[k]);
             Vector3 shL = s.Sh > 0 ? Pt(g, k, sg * (h + ShoulderM), shy) : roadL, shR = s.Sh > 0 ? Pt(g, k, -sg * (h + ShoulderM), shy) : roadR;
             s.Corners = new[] { shR, roadR, roadL, shL };
@@ -674,7 +674,7 @@ namespace NightRacer.StreamingRuntime
             double axx = own.Px + (own.Cx - own.Px) * a, axz = own.Pz + (own.Cz - own.Pz) * a;
             double lat = Math.Abs((x - axx) * own.Nx + (z - axz) * own.Nz);
             double y = own.Y0 + (own.Y1 - own.Y0) * a;
-            if (own.Sh > 0 && lat > own.Half) y -= Math.Min(1.0, (lat - own.Half) / own.Sh) * (Lift - ShoulderOuterY);
+            if (own.Sh > 0 && lat > own.Half) y -= Math.Min(1.0, (lat - own.Half) / own.Sh) * (Lift - ShoulderY);
             return new Vector3((float)x, (float)y, (float)z);
         }
 

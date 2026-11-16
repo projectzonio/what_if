@@ -17,7 +17,7 @@ namespace NightRacer.StreamingRuntime
     //  * far ring (FarRing): 32 m chunks per sector over the spec square around the camera, a chunk is hidden while its near sector is loaded.
     public sealed partial class WorldGenMap
     {
-        public const float TileStep = 4f, SkirtM = 2f, FlatMarginM = 5.7f, FlatBiasM = 0.03f, CapTaperM = 1.5f;
+        public const float TileStep = 4f, SkirtM = 2f, FlatMarginM = 5.7f, FlatBiasM = 0.03f;
         public WG.TerrainModel Terrain;   // read-only after Generator.Run; null / disabled = the flat quad of RG-115..117
         public bool TerrainOn { get { return Terrain != null && Terrain.Enabled; } }
         public float GroundY(double x, double z) { return TerrainOn ? (float)Terrain.Height(x, z) : 0f; }
@@ -76,7 +76,7 @@ namespace NightRacer.StreamingRuntime
         // heights h of a w x w grid with origin (ox, oz) and spacing TileStep; returns the number of vertices changed
         static int Flatten(float[] h, int w, double ox, double oz, List<FlatSeg> segList, List<TunSeg> tun)
         {
-            var bestD = new float[w * w]; var bestY = new float[w * w]; var capY = new float[w * w]; var capIn = new bool[w * w];   // RG-180: the cap's own footprint + CapTaperM
+            var bestD = new float[w * w]; var bestY = new float[w * w]; var capY = new float[w * w];
             for (int i = 0; i < bestD.Length; i++) { bestD[i] = float.MaxValue; capY[i] = float.MaxValue; }
             // vertices on the tunnel side of a portal keep the carved height: nearest point on the WHOLE tunnel polyline (all segments), not a portal end point and deeper than one cell
             var tunD2 = new float[w * w]; var tunR2 = new float[w * w]; var tunEnd = new bool[w * w];
@@ -132,7 +132,7 @@ namespace NightRacer.StreamingRuntime
                         if (d2 < r2)
                         {
                             float y = s.Ya + (s.Yb - s.Ya) * t;
-                            if (s.Cap) { if (y < capY[i]) { capY[i] = y; capIn[i] = d2 <= (s.R + CapTaperM) * (s.R + CapTaperM); } }
+                            if (s.Cap) { if (y < capY[i]) capY[i] = y; }
                             else { if (grpD[i] == float.MaxValue) touched.Add(i); if (d2 < grpD[i]) { grpD[i] = d2; grpY[i] = y; } }   // nearest point per road; the LOWEST road in reach wins: where two ground roads at different heights run side by side (interchange ramps) the tile stays under both
                         }
                     }
@@ -141,7 +141,7 @@ namespace NightRacer.StreamingRuntime
             for (int i = 0; i < h.Length; i++)
             {
                 if (bestD[i] != float.MaxValue) { h[i] = bestY[i] - FlatBiasM; changed++; }
-                if (capY[i] < h[i] && (capIn[i] || bestD[i] == float.MaxValue)) { h[i] = capY[i]; changed++; }   // RG-180: a vertex of a ground road's bench outside the deck footprint keeps the bench: the cap's drop beside the approach road was a 0.3-1.0 m ledge
+                if (capY[i] < h[i]) { h[i] = capY[i]; changed++; }
             }
             return changed;
         }
