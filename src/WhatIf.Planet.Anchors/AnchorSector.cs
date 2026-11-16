@@ -25,9 +25,11 @@ namespace WhatIf.Planet.Anchors
         /// RG-183 surface code 2 (street) / 3 (shoulder) and RG-184 street carve for the settlement vertices idx[0..m) at local plane points (xs, zs), from the settlement world's
         /// StreetSet. Per vertex the street with the smallest distance - half width (ties: lower segment index) gives the road height y; the blended height hh is then shaped with the
         /// corridor rule (y inside half width + 1.5 m, then cut / fill 1 : 1.5). Inside the full-weight blend hh is already the WorldGen carved terrain, so the carve changes it only
-        /// where the nearest-street rules differ; outside (1.0 - 1.15 R, blend weight &lt; 1) it pulls the blended ground down / up to the street.
+        /// where the nearest-street rules differ; outside (1.0 - 1.15 R, blend weight &lt; 1) it pulls the blended ground down / up to the street. This pass only records the
+        /// nearest street per vertex over all settlements (sEff / sY, smaller distance - half width wins, ties: the settlement met first); Build applies codes and carve once
+        /// after every settlement blend, and the corridor carve leaves a vertex alone where a street is nearer than the corridor.
         /// </summary>
-        static void StreetPass(StreetSet st, double[] xs, double[] zs, List<int> idx, int m, byte[] code, double[] hh)
+        static void StreetPass(StreetSet st, double[] xs, double[] zs, List<int> idx, int m, double[] sEff, double[] sY)
         {
             double x0 = double.MaxValue, x1 = double.MinValue, z0 = double.MaxValue, z1 = double.MinValue;
             for (int k = 0; k < m; k++) { x0 = Math.Min(x0, xs[k]); x1 = Math.Max(x1, xs[k]); z0 = Math.Min(z0, zs[k]); z1 = Math.Max(z1, zs[k]); }
@@ -61,10 +63,7 @@ namespace WhatIf.Planet.Anchors
                     if (eff < best) { best = eff; by = d[o + 4] + (d[o + 5] - (double)d[o + 4]) * t; }
                 }
                 if (best > Reach) continue;
-                int n = idx[k];
-                if (best <= 0) code[n] = 2; else if (best <= ShoulderCode && code[n] == 0) code[n] = 3;
-                double kk = Math.Max(0, (best - TerrainModel.ShoulderM) / TerrainModel.SlopeRun), dh = hh[n] - by;
-                hh[n] = by + (dh < -kk ? -kk : (dh > kk ? kk : dh));
+                int n = idx[k]; if (best < sEff[n]) { sEff[n] = best; sY[n] = by; }
             }
         }
 
@@ -75,9 +74,10 @@ namespace WhatIf.Planet.Anchors
             var surf = AnchorWorld.ThreadSurface(w.Seed);
             var u = new double[V]; var v = new double[V];
             for (int k = 0; k < V; k++) { u[k] = Lattice.Coord(i0 + k); v[k] = Lattice.Coord(j0 + k); }
-            var sc = scratch ?? (scratch = new double[4][]);
-            for (int q = 0; q < 4; q++) if (sc[q] == null) sc[q] = new double[Cnt];
-            double[] hs = sc[0], hh = sc[1], hx = sc[2], hz = sc[3];   // hs surface only; hh working height; hx / hz batch inputs
+            var sc = scratch ?? (scratch = new double[6][]);
+            for (int q = 0; q < 6; q++) if (sc[q] == null) sc[q] = new double[Cnt];
+            double[] hs = sc[0], hh = sc[1], hx = sc[2], hz = sc[3], sEff = sc[4], sY = sc[5];   // sEff / sY: nearest street (RG-184)
+            for (int n = 0; n < Cnt; n++) sEff[n] = double.MaxValue;   // hs surface only; hh working height; hx / hz batch inputs
             var dirs = o.World;
             var surfCode = o.Surface; Array.Clear(surfCode, 0, Cnt);   // RG-183
             for (int j = 0, n = 0; j < V; j++)
@@ -116,7 +116,14 @@ namespace WhatIf.Planet.Anchors
                 for (int k = 0; k < m; k++) bh[k] = hs[idx[k]];
                 lock (sw.Gate) sw.Terrain.HeightBatch(hx, hz, m, res, bh);
                 for (int k = 0; k < m; k++) { int n = idx[k]; hh[n] = hh[n] + wt[k] * (res[k] - hh[n]); }
-                StreetPass(sw.Streets, hx, hz, idx, m, surfCode, hh);
+                StreetPass(sw.Streets, hx, hz, idx, m, sEff, sY);
+            }
+            for (int n = 0; n < Cnt; n++)   // RG-183 street codes + RG-184 street carve, after every settlement blend
+            {
+                double best = sEff[n]; if (best == double.MaxValue) continue;
+                if (best <= 0) surfCode[n] = 2; else if (best <= ShoulderCode) surfCode[n] = 3;
+                double kk = Math.Max(0, (best - TerrainModel.ShoulderM) / TerrainModel.SlopeRun), dh = hh[n] - sY[n];
+                hh[n] = sY[n] + (dh < -kk ? -kk : (dh > kk ? kk : dh));
             }
 
             // corridors that come within the carve reach of the sector disc
@@ -160,7 +167,7 @@ namespace WhatIf.Planet.Anchors
                         double eff = Math.Sqrt(bd) - cd.L.HalfWidthM; ulong key = cor.Link.Key;
                         if (!have || eff < bestEff || (eff == bestEff && key < bestKey)) { have = true; bestEff = eff; bestY = by; bestKey = key; }
                     }
-                    if (!have) continue;
+                    if (!have || sEff[n] < bestEff) continue;   // RG-184: a nearer street decides (corridor-only sectors: sEff = max, unchanged)
                     if (bestEff <= 0) surfCode[n] = 1; else if (bestEff <= ShoulderCode && surfCode[n] == 0) surfCode[n] = 3;
                     double kk = Math.Max(0, (bestEff - TerrainModel.ShoulderM) / TerrainModel.SlopeRun), dh = hh[n] - bestY;
                     hh[n] = bestY + (dh < -kk ? -kk : (dh > kk ? kk : dh));

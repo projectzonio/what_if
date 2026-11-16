@@ -36,6 +36,18 @@ namespace WhatIf.Planet.Anchors.Experiment
             if (args[0] == "hash") { Hash(dir, args.Length > 2 ? args[2] : "forward", areas); return 0; }
             if (args[0] == "corridors") return Corridors.Run(dir, areas, Opt("--md", null), Opt("--csv", null), Opt("--sha", ""), Opt("--hw", ""), Opt("--unity", ""));
             if (args[0] == "stalls" || args[0] == "seg") return Stalls.Run(dir, areas, args.Length > 3 ? args[2] : null, args.Length > 3 ? int.Parse(args[3], Inv) : -1);   // RG-184: replaces the hard-coded seg mode
+            if (args[0] == "memprobe")   // RG-184 k2 diagnosis: retained bytes of the settlement worlds of an area split into terrain model / StreetSet / rest
+            {
+                var a = areas[args.Length > 2 ? int.Parse(args[2], Inv) : 0]; var aw = new AnchorWorld(Seed);
+                var sets = AnchorSet.InRegions(aw.Field, a.Regions, false); foreach (var s in sets) aw.Field.LinksOf(s).ForEach(l => aw.Route(l));
+                long M() { GC.Collect(); GC.WaitForPendingFinalizers(); GC.Collect(); return GC.GetTotalMemory(true); }
+                long m0 = M(); var ws = sets.Select(s => aw.World(s)).ToList(); long m1 = M();
+                long segs = ws.Where(w => w.Ok).Sum(w => (long)w.Streets.Count);
+                foreach (var w in ws) w.Streets = null; long m2 = M();
+                foreach (var w in ws) w.Terrain = null; long m3 = M(); GC.KeepAlive(ws);
+                Console.WriteLine($"area {a.Name}: {ws.Count} worlds (city {ws.Count(w => w.S.Class == SettlementClass.City)}, town {ws.Count(w => w.S.Class == SettlementClass.Town)}), street segments {segs}: total {(m1 - m0) / 1048576.0:F2} MiB, StreetSet {(m1 - m2) / 1048576.0:F2}, terrain model {(m2 - m3) / 1048576.0:F2}, rest {(m3 - m0) / 1048576.0:F2}; per segment {(m1 - m0) / (double)Math.Max(1, segs):F0} B");
+                return 0;
+            }
             if (args[0] == "settlements") return SettlementRows.Run(dir, areas, Opt("--md", null), Opt("--csv", null), Opt("--sha", ""), Opt("--hw", ""), Opt("--unity", ""));
             if (args[0] == "sectors") return Sectors.Run(dir, areas, Opt("--md", null), Opt("--csv", null), Opt("--sha", ""), Opt("--hw", ""), Array.IndexOf(args, "--closeout") >= 0);
             if (args[0] == "smoke")

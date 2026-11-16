@@ -105,7 +105,7 @@ namespace WhatIf.Planet.Runtime.Experiment
             using (var s = Streamer(aw))
             {
                 var samples = new ConcurrentQueue<string>(); int cnt = 0;
-                s.OnSectorBuilt = (id, d) => { if (Interlocked.Increment(ref cnt) % 3 == 0 && samples.Count < 300) samples.Enqueue($"{id.Face} {id.Row} {id.Col} {SectorHash.Of(d)}"); };
+                s.OnSectorBuilt = (id, d) => { if (Interlocked.Increment(ref cnt) > 0 && samples.Count < 300) samples.Enqueue($"{id.Face} {id.Row} {id.Col} {SectorHash.Of(d)}"); };
                 int pre = s.PrebuildFar(3); double settleS = Scenarios.Settle(s, dirAt(0), 0.0, 180, true);
                 Console.WriteLine($"far prebuild {pre} nodes; settled after {settleS:F1} s; regions ready {s.ReadyRegionCount}");
                 var r = Scenarios.Run(s, dirAt, 0.0, secs, Warm, true, true, hs);
@@ -125,7 +125,7 @@ namespace WhatIf.Planet.Runtime.Experiment
                 double wall = r.WallS; var A = s.StatsA; var B = s.StatsB; var lat = s.LatencyS;
                 rows.Add(Row.Report("t4" + sfx, $"B {F(B.SectorsBuilt / wall, "F1")} sectors/s (max {F(B.MaxSectorMs, "F1")} ms each), {A.RegionsBuilt} region preparations (longest {F(A.MaxRegionS, "F2")} s)", $"request-to-ready P95 {F(Stats.Pct(lat, 0.95))} s, max {F(lat.Count > 0 ? lat.Max() : 0)} s; queue max {s.MaxQueue}; A busy {F(100.0 * A.BusyTicks / Stopwatch.Frequency / wall, "F1")} %, B busy {F(100.0 * B.BusyTicks / Stopwatch.Frequency / wall, "F1")} %; process CPU {F(r.ProcCpuS / wall * 100, "F0")} % of one core"));
                 double slopeA = Stats.Slope(r.MemT.Where(t => t >= secs - 100).ToList(), r.MemMiB.Where((m, i) => r.MemT[i] >= secs - 100).ToList()), slopeGc = (gcEnd - r.Gc200) / 1048576.0 / 100.0, dMiB = (gcEnd - gc0) / 1048576.0;
-                rows.Add(Row.Proto("t6-memory" + sfx, $"{F(dMiB, "F1")} MiB managed after the drive", "<= 150 MiB", dMiB <= 150.0, $"GC.GetTotalMemory(true) after minus before the streamer and its anchor world; accounted cache {F(cacheEnd / 1048576.0, "F1")} MiB; anchor world: {aw.RoutedCount} routes, {aw.WorldCount} settlement worlds"));
+                rows.Add(Row.Proto("t6-memory" + sfx, $"{F(dMiB, "F1")} MiB managed after the drive", "<= 150 MiB", dMiB <= 150.0, $"GC.GetTotalMemory(true) after minus before the streamer and its anchor world; accounted cache {F(cacheEnd / 1048576.0, "F1")} MiB; anchor world: {aw.RoutedCount} routes, {aw.WorldCount} settlement worlds cached ({aw.CachedWorldBytes / 1048576.0:F1} MiB est., cap {aw.WorldByteCap >> 20} MiB), built {aw.WorldsBuilt}, evicted {aw.WorldsEvicted}"));
                 rows.Add(Row.Proto("t6-slope" + sfx, $"{F(slopeGc, "F3")} MiB/s (GC), {F(slopeA, "F3")} MiB/s (accounted)", "<= 0.1 MiB/s", slopeGc <= 0.1 && slopeA <= 0.1, $"last 100 s: {(r.Gc200 - gc0) / 1048576.0:F1} -> {dMiB:F1} MiB"));
             }
             WriteRows(dir, "cdrive" + sfx, rows);
@@ -138,7 +138,7 @@ namespace WhatIf.Planet.Runtime.Experiment
             var all = File.ReadAllLines(Path.Combine(dir, "samples" + sfx + ".txt")).Where(l => l.Length > 0).Select(l => l.Split(' ')).Select(p => (Id: new SectorId(int.Parse(p[0]), int.Parse(p[1]), int.Parse(p[2])), Hash: p[3])).Take(200).ToList();
             var aw = new AnchorWorld(Scenarios.Seed); int same = 0; var diff = new List<string>(); var o = new AdaptedSector(); var sw = Stopwatch.StartNew();
             foreach (var x in all.AsEnumerable().Reverse()) { AnchorSector.Build(aw, new QuadSector(x.Id), o); if (SectorHash.Of(o) == x.Hash) same++; else diff.Add(x.Id.ToString()); }
-            rows.Add(Row.Proto("t8-determinism" + sfx, $"{same}/{all.Count} bit-identical", "= 200/200", all.Count >= 200 && same == all.Count, $"sectors sampled from the drive streamer (every 3rd build, hashed on the worker) vs AnchorSector.Build in this fresh process, fresh anchor world, reverse order ({sw.Elapsed.TotalSeconds:F0} s){(diff.Count > 0 ? "; differing: " + string.Join(", ", diff.Take(5)) : "")}"));
+            rows.Add(Row.Proto("t8-determinism" + sfx, $"{same}/{all.Count} bit-identical", "= 200/200", all.Count >= 200 && same == all.Count, $"sectors sampled from the drive streamer (every build up to 300, hashed on the worker) vs AnchorSector.Build in this fresh process, fresh anchor world, reverse order ({sw.Elapsed.TotalSeconds:F0} s){(diff.Count > 0 ? "; differing: " + string.Join(", ", diff.Take(5)) : "")}"));
             if (t9) rows.Add(Continuity(dir, Load(dir)));
             WriteRows(dir, "cverify" + sfx, rows);
             return 0;

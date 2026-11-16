@@ -230,7 +230,7 @@ namespace WhatIf.Planet.Anchors.Experiment
                 double aMb = (ra1 - ra0) / 1048576.0; GC.KeepAlive(tmp); tmp = null;
                 int sets = aw.Worlds.Count(x => x.Ok), setsFail = aw.Worlds.Count(x => !x.Ok);
                 Row("s4", a.Name, $"retained memory per km2 of the area ({km2:F0} km2, all {a.Regions.Count * 1024} sectors touched once, sector data dropped): A the 25 region worlds, B the anchor cache (routed corridors {aw.RoutedCount}, profiled segments, {aw.WorldCount} settlement worlds)", $"{aMb:F1} MiB; {aMb / km2 * 1024:F1} KiB/km2", $"{bMb:F1} MiB; {bMb / km2 * 1024:F1} KiB/km2", "B <= 2 x A", bMb <= 2 * aMb ? "PASS" : "FAIL");
-                notes.Add($"area {a.Name} s4: B settlement worlds generated {sets}, without a WorldGen world {setsFail}{(setsFail > 0 ? " (" + string.Join("; ", aw.Worlds.Where(x => !x.Ok).Select(x => x.Failed).Distinct()) + ")" : "")}; settlement world build median {P(Stats.Q(aw.Worlds.Where(x => x.Ok).Select(x => x.Seconds).ToList(), 0.5))} s, max {P(aw.Worlds.Max(x => x.Seconds))} s; profiled segments {aw.RoutedLinks.Sum(x => x.ProfiledSegments)} of {aw.RoutedLinks.Sum(x => x.SegmentCount)}");
+                notes.Add($"area {a.Name} s4: B settlement worlds generated {sets}, without a WorldGen world {setsFail}{(setsFail > 0 ? " (" + string.Join("; ", aw.Worlds.Where(x => !x.Ok).Select(x => x.Failed).Distinct()) + ")" : "")}; settlement world build median {P(Stats.Q(aw.Worlds.Where(x => x.Ok).Select(x => x.Seconds).ToList(), 0.5))} s, max {P(aw.Worlds.Max(x => x.Seconds))} s; profiled segments {aw.RoutedLinks.Sum(x => x.ProfiledSegments)} of {aw.RoutedLinks.Sum(x => x.SegmentCount)}; RG-184 world LRU cap {aw.WorldByteCap / 1048576.0:F0} MiB: worlds built {aw.WorldsBuilt}, evicted {aw.WorldsEvicted}, cached {aw.WorldCount} ({aw.CachedWorldBytes / 1048576.0:F1} MiB estimated)");
 
                 // ---- s1 + s2 sweep (B on the warm world, A on its region worlds)
                 var vb = VariantB(aw);
@@ -253,7 +253,9 @@ namespace WhatIf.Planet.Anchors.Experiment
                 var oo = new AdaptedSector(); var ta = new List<double>(); var tbw = new List<double>(); var tbc = new List<double>(); var names = new List<(double, SectorId, string)>();
                 foreach (var id in list) { va.Build(id, oo); }   // warm the thread surface for A
                 foreach (var id in list) { long t0 = Stopwatch.GetTimestamp(); va.Build(id, oo); ta.Add((Stopwatch.GetTimestamp() - t0) * 1000.0 / Stopwatch.Frequency); }
-                foreach (var id in list) { long t0 = Stopwatch.GetTimestamp(); vb.Build(id, oo); double ms = (Stopwatch.GetTimestamp() - t0) * 1000.0 / Stopwatch.Frequency; tbw.Add(ms); names.Add((ms, id, "")); }
+                // RG-184: the warm B timing runs on an uncapped anchor world warmed with the list (k4 = sector build cost; the world cache policy is row k2)
+                var awW = new AnchorWorld(Seed) { WorldByteCap = 0 }; var vbw = VariantB(awW); foreach (var id in list) vbw.Build(id, oo);
+                foreach (var id in list) { long t0 = Stopwatch.GetTimestamp(); vbw.Build(id, oo); double ms = (Stopwatch.GetTimestamp() - t0) * 1000.0 / Stopwatch.Frequency; tbw.Add(ms); names.Add((ms, id, "")); }
                 // cold first touch of B: a fresh AnchorWorld per run of the list (anchors, routes, settlement worlds, profiles built on demand)
                 var awc = new AnchorWorld(Seed); var vbc = VariantB(awc);
                 foreach (var id in list) { long t0 = Stopwatch.GetTimestamp(); vbc.Build(id, oo); tbc.Add((Stopwatch.GetTimestamp() - t0) * 1000.0 / Stopwatch.Frequency); }
@@ -264,7 +266,7 @@ namespace WhatIf.Planet.Anchors.Experiment
                 {
                     var ra2 = new List<double>(); var rb2 = new List<double>();
                     foreach (var id in list) { long t0 = Stopwatch.GetTimestamp(); va.Build(id, oo); ra2.Add((Stopwatch.GetTimestamp() - t0) * 1000.0 / Stopwatch.Frequency); }
-                    foreach (var id in list) { long t0 = Stopwatch.GetTimestamp(); vb.Build(id, oo); rb2.Add((Stopwatch.GetTimestamp() - t0) * 1000.0 / Stopwatch.Frequency); }
+                    foreach (var id in list) { long t0 = Stopwatch.GetTimestamp(); vbw.Build(id, oo); rb2.Add((Stopwatch.GetTimestamp() - t0) * 1000.0 / Stopwatch.Frequency); }
                     kP95[a.Name].Add((Stats.Q(ra2, 0.95), Stats.Q(rb2, 0.95)));
                 }
                 var worstW = names.OrderByDescending(x => x.Item1).First(); var worstC = tbc.Select((x, i) => (x, i)).OrderByDescending(x => x.x).First();
@@ -322,7 +324,7 @@ namespace WhatIf.Planet.Anchors.Experiment
                 foreach (var n in st.Named) notes.Add($"area {a.Name} k1 remaining stall exit: {n}");
                 bool r7 = hf != null && hr != null && ht != null && hf.TryGetValue(a.Name, out var h0) && hr.TryGetValue(a.Name, out var h1) && ht.TryGetValue(a.Name, out var h2) && h0 == h1 && h1 == h2;
                 double ratio = kMem[a.Name] / Rg181Cache[a.Name]; var ks = kSame[a.Name];
-                rows.Add(new[] { "k2", a.Name, $"s4 anchor cache after touching every sector (settlement worlds keep terrain model + StreetSet only) vs RG-181 {P(Rg181Cache[a.Name], "F1")} MiB; r7 anchor hash forward / reverse / 4 threads; s1 differing bits; 200 / 200 determinism",
+                rows.Add(new[] { "k2", a.Name, $"s4 anchor cache after touching every sector (settlement worlds keep terrain model + StreetSet only, LRU byte cap AnchorWorld.DefaultWorldByteCap) vs RG-181 {P(Rg181Cache[a.Name], "F1")} MiB; r7 anchor hash forward / reverse / 4 threads; s1 differing bits; 200 / 200 determinism",
                     "-", $"{P(kMem[a.Name], "F1")} MiB = {P(ratio)} x; r7 {(r7 ? "identical" : "DIFFERENT or missing")}; s1 {ks.diff} bits; {ks.same} / {ks.n}", "<= 3 x; r7 + s1 + 200/200 unchanged", ratio <= 3 && r7 && ks.diff == 0 && ks.same == ks.n ? "PASS" : "FAIL" });
                 var rb = s1[a.Name].b;
                 rows.Add(new[] { "k3", a.Name, "s2 street footprint (ground edges of the settlement worlds incl. entrance roads, within half width): vertices; > 0.10 m above the street; max above (m)", "-",

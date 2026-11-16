@@ -2,6 +2,7 @@ using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading;
 using WhatIf.Planet;
 using WhatIf.Planet.Surface;
 using Generator = NightRacer.WorldGen.Generator;
@@ -201,8 +202,42 @@ namespace WhatIf.Planet.Anchors
 
         /// <summary>RG-184: keep the full GenResult of the cached settlement worlds (experiments that read the street graph); default false = terrain model + StreetSet only.</summary>
         public bool KeepGraphs;
-        public SettlementWorld World(Settlement s) => worlds.GetOrAdd(s.Id, _ => new SettlementWorld(this, s, false, KeepGraphs));
+        /// <summary>RG-184 k2: byte cap of the cached settlement worlds (0 = unlimited). Dropping the graph alone left the WorldGen terrain model (~180 B per street segment,
+        /// measured: area A 12.8 of 14.9 MiB) above 3x the RG-181 cache, so the worlds are an LRU: estimated bytes = street segments x WorldBytesPerSegment (measured 207 B incl.
+        /// the StreetSet); the least recently used worlds go first, never the one just asked for. A dropped world is rebuilt on its next use (bit-identical, see the tests).</summary>
+        public long WorldByteCap = DefaultWorldByteCap;
+        public const long DefaultWorldByteCap = 6L << 20; public const int WorldBytesPerSegment = 207;
+        readonly object lruGate = new object(); readonly Dictionary<ulong, long> lastUse = new Dictionary<ulong, long>(); long useClock, cachedBytes;
+        public int WorldsEvicted, WorldsBuilt;
+        public long CachedWorldBytes { get { lock (lruGate) return cachedBytes; } }
+        static long Bytes(SettlementWorld sw) => sw.Ok ? (long)sw.Streets.Count * WorldBytesPerSegment : 4096;
+
+        public SettlementWorld World(Settlement s)
+        {
+            bool added = false;
+            var sw = worlds.GetOrAdd(s.Id, _ => { added = true; return new SettlementWorld(this, s, false, KeepGraphs); });
+            if (WorldByteCap <= 0) { if (added) Interlocked.Increment(ref WorldsBuilt); return sw; }
+            lock (lruGate)
+            {
+                worlds.TryAdd(s.Id, sw);   // another thread may have evicted it between GetOrAdd and here: keep dictionary and LRU in step
+                bool known = lastUse.ContainsKey(s.Id); lastUse[s.Id] = ++useClock;
+                if (!known) { cachedBytes += Bytes(sw); WorldsBuilt++; }
+                while (cachedBytes > WorldByteCap && lastUse.Count > 1)
+                {
+                    ulong victim = 0; long oldest = long.MaxValue;
+                    foreach (var kv in lastUse) if (kv.Key != s.Id && (kv.Value < oldest || (kv.Value == oldest && kv.Key < victim))) { oldest = kv.Value; victim = kv.Key; }
+                    if (worlds.TryRemove(victim, out var gone)) cachedBytes -= Bytes(gone);
+                    lastUse.Remove(victim); WorldsEvicted++;
+                }
+            }
+            return sw;
+        }
         /// <summary>RG-184: drops a cached settlement world; the next World(s) rebuilds it (a pure function: bit-identical sectors).</summary>
-        public bool Forget(ulong settlementId) => worlds.TryRemove(settlementId, out _);
+        public bool Forget(ulong settlementId)
+        {
+            bool r = worlds.TryRemove(settlementId, out var gone);
+            lock (lruGate) if (lastUse.Remove(settlementId) && gone != null) cachedBytes -= Bytes(gone);
+            return r;
+        }
     }
 }
