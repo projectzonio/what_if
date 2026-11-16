@@ -72,17 +72,23 @@ namespace NightRacer.Kn5Test
             File.WriteAllBytes(path, ImageConversion.EncodeToJPG(t2, 82)); Destroy(small); Destroy(t2);
         }
 
-        // magenta pixels below the sea-level horizon line (+6 px margin); screen rows run bottom-up in the pixel array
+        // RG-183: magenta pixels where the view ray hits the sea-level sphere (exact: angle between the ray and the nadir < asin(R / D) minus 0.15 deg). The v0 count compared against a straight horizon row (+6 px),
+        // but the horizon is a circle on screen and drops towards the image edges: the 2868 px "holes" of RG-179 p3 5000 m (and 3.4-3.6 k px at 5 km in o1) were that artefact.
         int CountMagenta(Color32[] px, double altAboveSeaM, double pitchDeg)
         {
-            double r = CubeSphere.Radius; double dip = Math.Acos(r / (r + Math.Max(0.0, altAboveSeaM))) * 180.0 / Math.PI;
-            double halfFov = cam.fieldOfView * 0.5 * Math.PI / 180.0; double ang = (dip - pitchDeg) * Math.PI / 180.0;   // horizon below the view axis
-            int h = 1080, w = 1920; double rowFromTop = h * 0.5 + Math.Tan(ang) / Math.Tan(halfFov) * h * 0.5;
-            int firstRowFromTop = (int)Math.Min(h, Math.Max(0, Math.Ceiling(rowFromTop) + 6)); int n = 0;
+            PVec3 c0 = new PVec3(0, 0, 0); Vector3 centre = pview.Frame.ToUnity(c0); Vector3 camP = cam.transform.position; Vector3 nadir = (centre - camP).normalized; double D = (centre - camP).magnitude;
+            double r = CubeSphere.Radius; double lim = Math.Asin(Math.Min(1.0, r / Math.Max(D, r))) - 0.15 * Math.PI / 180.0; double cosLim = Math.Cos(lim);
+            double halfFov = cam.fieldOfView * 0.5 * Math.PI / 180.0; int h = 1080, w = 1920, n = 0; double f = h * 0.5 / Math.Tan(halfFov);
+            Vector3 right = cam.transform.right, up = cam.transform.up, fwd = cam.transform.forward;
             for (int y = 0; y < h; y++)
             {
-                int fromTop = h - 1 - y; if (fromTop < firstRowFromTop) continue;
-                int o = y * w; for (int x = 0; x < w; x++) { Color32 c = px[o + x]; if (c.r > 200 && c.b > 200 && c.g < 70) n++; }
+                int o = y * w; double dy = (y + 0.5 - h * 0.5) / f;
+                for (int x = 0; x < w; x++)
+                {
+                    Color32 c = px[o + x]; if (!(c.r > 200 && c.b > 200 && c.g < 70)) continue;
+                    double dx = (x + 0.5 - w * 0.5) / f; Vector3 ray = (right * (float)dx + up * (float)dy + fwd).normalized;
+                    if (Vector3.Dot(ray, nadir) >= cosLim) n++;
+                }
             }
             return n;
         }
@@ -136,19 +142,6 @@ namespace NightRacer.Kn5Test
             return sb.ToString();
         }
 
-        // pixels of the magenta clear colour inside the globe silhouette (nadir view from altM above sea): angular radius asin(R / (R + alt)), 97 % of it
-        int CountMagentaDisc(Color32[] px, double altAboveSeaM)
-        {
-            double r = CubeSphere.Radius, alpha = Math.Asin(r / (r + altAboveSeaM)) * 0.97, halfFov = cam.fieldOfView * 0.5 * Math.PI / 180.0; int h = 1080, w = 1920, n = 0; double f = h * 0.5 / Math.Tan(halfFov);
-            for (int y = 0; y < h; y++)
-                for (int x = 0; x < w; x++)
-                {
-                    double dx = x - w * 0.5 + 0.5, dy = y - h * 0.5 + 0.5; if (Math.Atan(Math.Sqrt(dx * dx + dy * dy) / f) > alpha) continue;
-                    Color32 c = px[y * w + x]; if (c.r > 200 && c.b > 200 && c.g < 70) n++;
-                }
-            return n;
-        }
-
         // RG-183 o1: the planet from orbit down to the ground, over P1 and P2. Altitudes in km above ground; nadir view from 2000 km up, then the pitch falls.
         IEnumerator PlanetOrbitShots(string dir)
         {
@@ -165,7 +158,7 @@ namespace NightRacer.Kn5Test
                     int nodes = pview.Streamer.Selection.Nodes.Count, draws = pview.Draws; long tris = pview.Triangles; double sea = pview.CamPlanet.Length - CubeSphere.Radius;
                     Color32[] px = null; yield return RenderShot(c => px = c); SaveShot(Path.Combine(dir, tag + ".jpg"), px);
                     MagentaOn(true); yield return null; Color32[] mp = null; yield return RenderShot(c => mp = c); MagentaOn(false);
-                    int holes = pitch[k] >= 90 ? CountMagentaDisc(mp, sea) : CountMagenta(mp, sea, pitch[k]); total++; if (holes > 0) bad++;
+                    int holes = CountMagenta(mp, sea, pitch[k]); total++; if (holes > 0) bad++;
                     string row = "o1 " + tag + ": alt " + F1(alt / 1000.0) + " km, pitch " + F1(pitch[k]) + ", nodes " + nodes + ", draws " + draws + " (sectors " + pview.SectorObjects + " + far " + pview.FarObjects + "), tris " + tris + ", magenta px " + holes + (st < 0 ? " [settle timeout]" : "") + " [" + tag + ".jpg]";
                     prep.shots.Add(row); prep.rows.Add(row);
                     if (holes > 1000) prep.rows.Add("o1 diag " + tag + ": " + PlanetDiag());

@@ -162,5 +162,18 @@ Console.WriteLine($"info: {wet} routed stations on water in the sample (reported
     }
 }
 
+// RG-183 r1: sector build time (info only, printed): the settlement sector + the corridor sector, 15 builds each after one warm-up, fresh Surface array reuse
+{
+    var wt = new AnchorWorld(Seed); var area = AnchorSet.InRegions(wt.Field, new[] { new RegionId(2, 10, 606, 683) }, false); var tw = area.Where(x => x.Class != SettlementClass.Village).FirstOrDefault() ?? area[0];
+    var ids = new List<SectorId> { SectorId.At(tw.Dir) };
+    foreach (var l in wt.LinksNear(CubeSphere.RegionOf(tw.Dir, SectorId.RegionLevel))) { var r = wt.Route(l); if (r != null && r.C.X.Length > 8) { ids.Add(SectorId.At(r.C.Chart.ToDir(r.C.X[r.C.X.Length / 2], r.C.Z[r.C.X.Length / 2]))); break; } }
+    foreach (var id in ids)
+    {
+        var ob = new WhatIf.Planet.WorldGen.AdaptedSector(); AnchorSector.Build(wt, new QuadSector(id), ob); var ts = new List<double>();
+        for (int k = 0; k < 15; k++) { var sw0 = System.Diagnostics.Stopwatch.StartNew(); AnchorSector.Build(wt, new QuadSector(id), ob); ts.Add(sw0.Elapsed.TotalMilliseconds); }
+        ts.Sort(); Console.WriteLine($"BUILDTIME {id}: median {ts[7]:F2} ms, P95 {ts[13]:F2} ms, min {ts[0]:F2} ms");
+    }
+}
+
 Console.WriteLine(failures == 0 ? "ALL PASSED" : $"{failures} FAILED");
 return failures == 0 ? 0 : 1;

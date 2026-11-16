@@ -52,7 +52,7 @@ namespace NightRacer.PlanetViewer
         static Color32 Lerp(Color32 a, Color32 b, float t) { t = t < 0 ? 0 : (t > 1 ? 1 : t); return new Color32((byte)(a.r + (b.r - a.r) * t), (byte)(a.g + (b.g - a.g) * t), (byte)(a.b + (b.b - a.b) * t), 255); }
 
         // RG-183: alpha is the slope-tint flag read by SectorMesh.Finish / FarMeshBuild: 255 = natural ground (slope may turn it to rock), 254 = fixed colour (sea, road, street, shoulder)
-        public static readonly Color32 Road = new Color32(52, 52, 56, 254), Street = new Color32(98, 96, 94, 254), Shoulder = new Color32(128, 118, 98, 254);
+        public static readonly Color32 Road = new Color32(52, 52, 56, 254), Street = new Color32(84, 82, 84, 254), Shoulder = new Color32(104, 100, 86, 254);
 
         /// <summary>RG-183: colour of a road surface code (1 road, 2 street, 3 shoulder).</summary>
         public static Color32 OfCode(byte code) { return code == 1 ? Road : (code == 2 ? Street : Shoulder); }

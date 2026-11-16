@@ -39,12 +39,22 @@ namespace WhatIf.Planet.Anchors
                 }
             }
             int ns = segs.Count / 5; if (ns == 0) return;
+            // 32 m cell grid over the vertex box: each segment is listed in every cell its (width + shoulder) box touches, so a vertex only tests the segments of its own cell
+            const double Cell = 32.0; int gw = (int)((x1 - x0) / Cell) + 1, gh = (int)((z1 - z0) / Cell) + 1; var cells = new List<int>[gw * gh];
+            for (int s = 0; s < ns; s++)
+            {
+                int o = s * 5; double hw = segs[o + 4] + ShoulderCode;
+                double bx0 = Math.Min(segs[o], segs[o + 2]) - hw, bx1 = Math.Max(segs[o], segs[o + 2]) + hw, bz0 = Math.Min(segs[o + 1], segs[o + 3]) - hw, bz1 = Math.Max(segs[o + 1], segs[o + 3]) + hw;
+                int cx0 = Math.Max(0, (int)((bx0 - x0) / Cell)), cx1 = Math.Min(gw - 1, (int)((bx1 - x0) / Cell)), cz0 = Math.Max(0, (int)((bz0 - z0) / Cell)), cz1 = Math.Min(gh - 1, (int)((bz1 - z0) / Cell));
+                for (int cz = cz0; cz <= cz1; cz++) for (int cx = cx0; cx <= cx1; cx++) { var l = cells[cz * gw + cx] ?? (cells[cz * gw + cx] = new List<int>()); l.Add(s); }
+            }
             for (int k = 0; k < m; k++)
             {
                 double x = xs[k], z = zs[k], best = double.MaxValue;
-                for (int s = 0; s < ns; s++)
+                var cl = cells[Math.Min(gh - 1, (int)((z - z0) / Cell)) * gw + Math.Min(gw - 1, (int)((x - x0) / Cell))]; if (cl == null) continue;
+                for (int q = 0; q < cl.Count; q++)
                 {
-                    int o = s * 5; double ax = segs[o], az = segs[o + 1], ex = segs[o + 2] - ax, ez = segs[o + 3] - az, l2 = ex * ex + ez * ez;
+                    int o = cl[q] * 5; double ax = segs[o], az = segs[o + 1], ex = segs[o + 2] - ax, ez = segs[o + 3] - az, l2 = ex * ex + ez * ez;
                     double t = l2 > 0 ? ((x - ax) * ex + (z - az) * ez) / l2 : 0; t = t < 0 ? 0 : (t > 1 ? 1 : t);
                     double qx = ax + ex * t - x, qz = az + ez * t - z, eff = Math.Sqrt(qx * qx + qz * qz) - segs[o + 4];
                     if (eff < best) best = eff;
