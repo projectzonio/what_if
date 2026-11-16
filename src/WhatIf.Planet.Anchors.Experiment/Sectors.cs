@@ -105,8 +105,8 @@ namespace WhatIf.Planet.Anchors.Experiment
                 int n = 0; for (int k = 0; k < AdaptedSector.Count; k++) inF[k] = false;
                 foreach (var s in w.SettlementsNear(id.Region))
                 {
-                    var sw = w.World(s); if (sw.Gen == null) continue;
-                    if (!streetIdx.TryGetValue(s.Id, out var ri)) streetIdx[s.Id] = ri = new RoadIndex(sw.Gen);
+                    var sw = w.World(s); if (!sw.Ok) continue;
+                    if (!streetIdx.TryGetValue(s.Id, out var ri)) streetIdx[s.Id] = ri = new RoadIndex(sw.Streets);
                     for (int k = 0; k < AdaptedSector.Count; k++)
                     {
                         if (inF[k]) continue;
@@ -133,15 +133,20 @@ namespace WhatIf.Planet.Anchors.Experiment
                 foreach (var e in gen.Graph.Edges)
                 {
                     if (e.Span != "ground") continue;
-                    double hw = e.WidthM * 0.5;
-                    for (int i = 0; i + 1 < e.Pts.Length; i++)
-                    {
-                        int id = segs.Count; segs.Add((e.Pts[i].X, e.Pts[i].Z, e.Pts[i + 1].X, e.Pts[i + 1].Z, e.H[i], e.H[i + 1], hw));
-                        int x0 = (int)Math.Floor((Math.Min(e.Pts[i].X, e.Pts[i + 1].X) - hw) / Cell), x1 = (int)Math.Floor((Math.Max(e.Pts[i].X, e.Pts[i + 1].X) + hw) / Cell);
-                        int z0 = (int)Math.Floor((Math.Min(e.Pts[i].Z, e.Pts[i + 1].Z) - hw) / Cell), z1 = (int)Math.Floor((Math.Max(e.Pts[i].Z, e.Pts[i + 1].Z) + hw) / Cell);
-                        for (int a = x0; a <= x1; a++) for (int b = z0; b <= z1; b++) { var k = Key(a, b); if (!cells.TryGetValue(k, out var l)) cells[k] = l = new List<int>(); l.Add(id); }
-                    }
+                    for (int i = 0; i + 1 < e.Pts.Length; i++) Add(e.Pts[i].X, e.Pts[i].Z, e.Pts[i + 1].X, e.Pts[i + 1].Z, e.H[i], e.H[i + 1], e.WidthM * 0.5);
                 }
+            }
+            /// <summary>RG-184: the settlement worlds keep their streets as a StreetSet (the graph is dropped after the build).</summary>
+            public RoadIndex(StreetSet st)
+            {
+                var d = st.D; for (int o = 0; o < d.Length; o += StreetSet.Stride) Add(d[o], d[o + 1], d[o + 2], d[o + 3], d[o + 4], d[o + 5], d[o + 6]);
+            }
+            void Add(double ax, double az, double bx, double bz, double ya, double yb, double hw)
+            {
+                int id = segs.Count; segs.Add((ax, az, bx, bz, ya, yb, hw));
+                int x0 = (int)Math.Floor((Math.Min(ax, bx) - hw) / Cell), x1 = (int)Math.Floor((Math.Max(ax, bx) + hw) / Cell);
+                int z0 = (int)Math.Floor((Math.Min(az, bz) - hw) / Cell), z1 = (int)Math.Floor((Math.Max(az, bz) + hw) / Cell);
+                for (int a = x0; a <= x1; a++) for (int b = z0; b <= z1; b++) { var k = Key(a, b); if (!cells.TryGetValue(k, out var l)) cells[k] = l = new List<int>(); l.Add(id); }
             }
             public bool Nearest(double x, double z, out double y, out double hwOut)
             {
@@ -220,9 +225,9 @@ namespace WhatIf.Planet.Anchors.Experiment
                 GC.Collect(); GC.WaitForPendingFinalizers(); GC.Collect(); long a0 = GC.GetTotalMemory(true); long a1 = a0;   // A: retained = sum of the region worlds measured here via a rebuild delta
                 long ra0 = GC.GetTotalMemory(true); var tmp = new List<RegionWorld>(); foreach (var id in a.Regions) tmp.Add(RegionWorld.BuildSurface(id, Seed)); GC.Collect(); GC.WaitForPendingFinalizers(); GC.Collect(); long ra1 = GC.GetTotalMemory(true);
                 double aMb = (ra1 - ra0) / 1048576.0; GC.KeepAlive(tmp); tmp = null;
-                int sets = aw.Worlds.Count(x => x.Gen != null), setsFail = aw.Worlds.Count(x => x.Gen == null);
+                int sets = aw.Worlds.Count(x => x.Ok), setsFail = aw.Worlds.Count(x => !x.Ok);
                 Row("s4", a.Name, $"retained memory per km2 of the area ({km2:F0} km2, all {a.Regions.Count * 1024} sectors touched once, sector data dropped): A the 25 region worlds, B the anchor cache (routed corridors {aw.RoutedCount}, profiled segments, {aw.WorldCount} settlement worlds)", $"{aMb:F1} MiB; {aMb / km2 * 1024:F1} KiB/km2", $"{bMb:F1} MiB; {bMb / km2 * 1024:F1} KiB/km2", "B <= 2 x A", bMb <= 2 * aMb ? "PASS" : "FAIL");
-                notes.Add($"area {a.Name} s4: B settlement worlds generated {sets}, without a WorldGen world {setsFail}{(setsFail > 0 ? " (" + string.Join("; ", aw.Worlds.Where(x => x.Gen == null).Select(x => x.Failed).Distinct()) + ")" : "")}; settlement world build median {P(Stats.Q(aw.Worlds.Where(x => x.Gen != null).Select(x => x.Seconds).ToList(), 0.5))} s, max {P(aw.Worlds.Max(x => x.Seconds))} s; profiled segments {aw.RoutedLinks.Sum(x => x.ProfiledSegments)} of {aw.RoutedLinks.Sum(x => x.SegmentCount)}");
+                notes.Add($"area {a.Name} s4: B settlement worlds generated {sets}, without a WorldGen world {setsFail}{(setsFail > 0 ? " (" + string.Join("; ", aw.Worlds.Where(x => !x.Ok).Select(x => x.Failed).Distinct()) + ")" : "")}; settlement world build median {P(Stats.Q(aw.Worlds.Where(x => x.Ok).Select(x => x.Seconds).ToList(), 0.5))} s, max {P(aw.Worlds.Max(x => x.Seconds))} s; profiled segments {aw.RoutedLinks.Sum(x => x.ProfiledSegments)} of {aw.RoutedLinks.Sum(x => x.SegmentCount)}");
 
                 // ---- s1 + s2 sweep (B on the warm world, A on its region worlds)
                 var vb = VariantB(aw);

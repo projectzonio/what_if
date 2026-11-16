@@ -39,10 +39,10 @@ namespace WhatIf.Planet.Anchors.Experiment
             void Row(string row, string area, string metric, string before, string after, string target, string verdict) => rows.Add(new[] { row, area, metric, before, after, target, verdict });
             foreach (var a in areas)
             {
-                var aw = new AnchorWorld(Seed); var f = aw.Field;
+                var aw = new AnchorWorld(Seed) { KeepGraphs = true }; var f = aw.Field;   // RG-184: the e-rows read the street graph
                 var sets = AnchorSet.InRegions(f, a.Regions, false);
                 var worlds = sets.Select(s => (s, w: aw.World(s))).ToList();   // after: cached, in id order
-                var before = sets.Select(s => (s, w: new SettlementWorld(aw, s, true))).ToList();
+                var before = sets.Select(s => (s, w: new SettlementWorld(aw, s, true, true))).ToList();
                 notes.Add($"area {a.Name}: settlements in the 25 regions {string.Join(", ", Enumerable.Range(0, 3).Select(c => $"{sets.Count(s => (int)s.Class == c)} {ClassName[c]}"))}; routed corridors in the world cache {aw.RoutedCount} (settlement worlds route every link of their settlement, also those that leave the area)");
 
                 // ---- e1

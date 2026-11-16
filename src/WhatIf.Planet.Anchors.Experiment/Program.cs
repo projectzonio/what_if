@@ -35,15 +35,7 @@ namespace WhatIf.Planet.Anchors.Experiment
             var areas = Areas();
             if (args[0] == "hash") { Hash(dir, args.Length > 2 ? args[2] : "forward", areas); return 0; }
             if (args[0] == "corridors") return Corridors.Run(dir, areas, Opt("--md", null), Opt("--csv", null), Opt("--sha", ""), Opt("--hw", ""), Opt("--unity", ""));
-            if (args[0] == "seg")
-            {
-                var surf = new PlanetSurface(Seed); var f = new SettlementField(Seed, surf); var cb = new CorridorBuilder(surf); var sa = f.Cell(new RegionId(2, 9, 510, 79));
-                var l = f.LinksOf(sa).First(x => x.B.Id == f.Cell(new RegionId(2, 9, 511, 80)).Id || x.A.Id == f.Cell(new RegionId(2, 9, 511, 80)).Id);
-                var c = cb.Route(l); int k = 5; var sg = CorridorBuilder.Profile(c, k); Console.WriteLine($"len {c.LengthM:F0} joints {string.Join(",", c.Joints)} H {string.Join(",", c.PinH.Select(v => v.ToString("F1")))} seg beyond {sg.BeyondCurve} infeasible {sg.Infeasible} {sg.Seconds * 1000:F0} ms");
-                for (int i = c.Joints[k]; i <= c.Joints[k + 1]; i += 10) Console.WriteLine($"{c.S[i] - c.S[c.Joints[k]]:F0}	{c.Nat[i]:F1}	{sg.Y[i - c.Joints[k]]:F1}");
-                for (int i = 1; i + 1 < sg.Y.Length; i++) { double aa = c.S[c.Joints[k] + i] - c.S[c.Joints[k] + i - 1], bb = c.S[c.Joints[k] + i + 1] - c.S[c.Joints[k] + i], kk = ((sg.Y[i + 1] - sg.Y[i]) / bb - (sg.Y[i] - sg.Y[i - 1]) / aa) / ((aa + bb) / 2); if (kk < -1.0 / 6000 * 1.02 || kk > 1.0 / 3000 * 1.02) Console.WriteLine($"viol i {i} s {c.S[c.Joints[k] + i] - c.S[c.Joints[k]]:F0} k {kk:G3} Nat {c.Nat[c.Joints[k] + i]:F1} y {sg.Y[i]:F1}"); }
-                return 0;
-            }
+            if (args[0] == "stalls" || args[0] == "seg") return Stalls.Run(dir, areas, args.Length > 3 ? args[2] : null, args.Length > 3 ? int.Parse(args[3], Inv) : -1);   // RG-184: replaces the hard-coded seg mode
             if (args[0] == "settlements") return SettlementRows.Run(dir, areas, Opt("--md", null), Opt("--csv", null), Opt("--sha", ""), Opt("--hw", ""), Opt("--unity", ""));
             if (args[0] == "sectors") return Sectors.Run(dir, areas, Opt("--md", null), Opt("--csv", null), Opt("--sha", ""), Opt("--hw", ""));
             if (args[0] == "smoke")
@@ -51,7 +43,7 @@ namespace WhatIf.Planet.Anchors.Experiment
                 var a = areas[args.Length > 2 ? int.Parse(args[2]) : 1]; var w = new AnchorWorld(Seed); var vb = Sectors.VariantB(w); var o = new AdaptedSector(); var inF = new bool[AdaptedSector.Count]; var dy = new double[AdaptedSector.Count];
                 var ids = Sectors.SectorsOf(a.Centre).Take(200).ToList(); int foot = 0; double mx = -1e9;
                 foreach (var id in ids) { var sw = Stopwatch.StartNew(); vb.Build(id, o); double ms = sw.Elapsed.TotalMilliseconds; int n = vb.Foot(id, o, inF, dy); foot += n; for (int k = 0; k < inF.Length; k++) if (inF[k]) mx = Math.Max(mx, dy[k]); if (ms > 50 || n > 0) Console.WriteLine($"{id} {ms:F1} ms foot {n}"); }
-                Console.WriteLine($"foot vertices {foot}, max above {mx:F4}; routed {w.RoutedCount}, worlds {w.WorldCount} failed {w.Worlds.Count(x => x.Gen == null)}"); return 0;
+                Console.WriteLine($"foot vertices {foot}, max above {mx:F4}; routed {w.RoutedCount}, worlds {w.WorldCount} failed {w.Worlds.Count(x => !x.Ok)}"); return 0;
             }
             if (args[0] == "measure") return Measure.Run(dir, areas, int.Parse(Opt("--repeats", "3"), Inv), Opt("--md", null), Opt("--csv", null), Opt("--sha", ""), Opt("--hw", ""), Opt("--unity", ""));
             Console.Error.WriteLine("unknown mode " + args[0]); return 2;

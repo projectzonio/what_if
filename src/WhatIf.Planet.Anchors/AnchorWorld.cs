@@ -34,16 +34,45 @@ namespace WhatIf.Planet.Anchors
         public int ProfiledSegments { get { int n = 0; lock (gate) foreach (var s in segs) if (s != null) n++; return n; } }
     }
 
-    /// <summary>The WorldGen world of one settlement (Motorway = false, one centre), generated in the gnomonic chart at the settlement centre. TerrainModel is serialised by a lock.</summary>
+    /// <summary>
+    /// RG-184: the ground streets of a settlement world in compact form (what AnchorSector reads besides the terrain model): per segment of every ground edge
+    /// ax, az, bx, bz, ya, yb, half width (floats, settlement chart metres). The graph and its samples are dropped after the build.
+    /// </summary>
+    public sealed class StreetSet
+    {
+        public const int Stride = 7;
+        public readonly float[] D; public int Count => D.Length / Stride;
+        public StreetSet(NightRacer.WorldGen.RoadGraph g)
+        {
+            int n = 0; foreach (var e in g.Edges) if (e.Span == "ground" && e.Pts != null) n += Math.Max(0, e.Pts.Length - 1);
+            D = new float[n * Stride]; int o = 0;
+            foreach (var e in g.Edges)
+            {
+                if (e.Span != "ground" || e.Pts == null) continue;
+                float hw = (float)(0.5 * e.WidthM);
+                for (int k = 0; k + 1 < e.Pts.Length; k++)
+                {
+                    D[o++] = (float)e.Pts[k].X; D[o++] = (float)e.Pts[k].Z; D[o++] = (float)e.Pts[k + 1].X; D[o++] = (float)e.Pts[k + 1].Z;
+                    D[o++] = (float)e.H[k]; D[o++] = (float)e.H[k + 1]; D[o++] = hw;
+                }
+            }
+        }
+    }
+
+    /// <summary>The WorldGen world of one settlement (Motorway = false, one centre), generated in the gnomonic chart at the settlement centre. TerrainModel is serialised by a lock.
+    /// RG-184: keeps only what AnchorSector reads (terrain model, StreetSet, entrances); Gen (graph, samples, log) only with keepGraph (experiments, tests).</summary>
     public sealed class SettlementWorld
     {
         public readonly Settlement S; public readonly Chart Chart; public readonly double ReachM;
         public NightRacer.WorldGen.GenResult Gen; public double Seconds; public string Failed;
+        public TerrainModel Terrain; public StreetSet Streets; public int GraphNodes; public double StreetKm;
+        public bool Ok => Terrain != null;
         public readonly object Gate = new object();
         public double EntranceSeconds; public int EntranceCount;
         public List<NightRacer.WorldGen.Entrance> Ents = new List<NightRacer.WorldGen.Entrance>();
         /// <param name="before">the RG-181 world (village street budget for every class, no entrances) for the before columns of the RG-182 measurement</param>
-        public SettlementWorld(AnchorWorld w, Settlement s, bool before = false)
+        /// <param name="keepGraph">keep the full GenResult (graph, samples, log) after the build; the sectors do not need it</param>
+        public SettlementWorld(AnchorWorld w, Settlement s, bool before = false, bool keepGraph = false)
         {
             S = s; Chart = new Chart(s.Dir); ReachM = s.RadiusM + AnchorParams.BlendM; ulong seed = w.Seed;
             var sw = System.Diagnostics.Stopwatch.StartNew();
@@ -57,6 +86,12 @@ namespace WhatIf.Planet.Anchors
                 Gen = Generator.Run(spec, WorldRules.Synthetic(), (x, z) => AnchorWorld.ThreadSurface(seed).Height(Chart.ToDir(x, z)), (x, z) => { var k = AnchorWorld.ThreadSurface(seed).Kind(Chart.ToDir(x, z)); return k == SurfaceKind.Ocean || k == SurfaceKind.Sea || k == SurfaceKind.Lake; });
             }
             catch (InvalidOperationException e) { Failed = e.Message; }
+            if (Gen != null)
+            {
+                Terrain = Gen.Terrain; Streets = new StreetSet(Gen.Graph); GraphNodes = Gen.Graph.Nodes.Count;
+                foreach (var e in Gen.Graph.Edges) StreetKm += e.LengthM / 1000;
+                if (!keepGraph) Gen = null;
+            }
             Seconds = sw.Elapsed.TotalSeconds;
         }
     }
@@ -164,6 +199,10 @@ namespace WhatIf.Planet.Anchors
             return res;
         }
 
-        public SettlementWorld World(Settlement s) => worlds.GetOrAdd(s.Id, _ => new SettlementWorld(this, s));
+        /// <summary>RG-184: keep the full GenResult of the cached settlement worlds (experiments that read the street graph); default false = terrain model + StreetSet only.</summary>
+        public bool KeepGraphs;
+        public SettlementWorld World(Settlement s) => worlds.GetOrAdd(s.Id, _ => new SettlementWorld(this, s, false, KeepGraphs));
+        /// <summary>RG-184: drops a cached settlement world; the next World(s) rebuilds it (a pure function: bit-identical sectors).</summary>
+        public bool Forget(ulong settlementId) => worlds.TryRemove(settlementId, out _);
     }
 }

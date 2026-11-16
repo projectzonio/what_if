@@ -342,6 +342,45 @@ namespace WhatIf.Planet.Anchors
                 }
                 return;
             }
+            PinJoints(c, nseg, g, gmax);
+            if (Fix == StallFix.Slide && nseg > 1 && SlideJoints(c, nseg, g)) PinJoints(c, nseg, g, gmax);
+        }
+
+        /// <summary>Candidate (b) settings: a joint whose ground slope (over +-JointSlopeM) differs from its pinned grade by more than JointSlideTol x the class grade slides by up to
+        /// JointSlideM to the nearest station where the difference is within the tolerance (neighbour segments stay &lt;= SegmentMaxM); then heights and grades are pinned again.</summary>
+        public const double JointSlideM = 600, JointSlideTol = 0.25, JointSlopeM = 300;
+
+        static double GroundSlope(Corridor c, int j)
+        {
+            int ns = c.X.Length, h = Math.Max(1, (int)Math.Round(JointSlopeM / c.Ds)), a = Math.Max(0, j - h), b = Math.Min(ns - 1, j + h);
+            return (c.Nat[b] - c.Nat[a]) / (c.S[b] - c.S[a]);
+        }
+
+        static bool SlideJoints(Corridor c, int nseg, double g)
+        {
+            int n = Math.Max(1, (int)Math.Round(JointSlideM / c.Ds)); double tol = JointSlideTol * g; bool moved = false;
+            for (int k = 1; k < nseg; k++)
+            {
+                int j0 = c.Joints[k];
+                if (Math.Abs(GroundSlope(c, j0) - c.PinG[k]) <= tol) continue;
+                for (int d = 1; d <= n; d++)
+                {
+                    int best = -1;
+                    foreach (int j in new[] { j0 - d, j0 + d })
+                    {
+                        if (j <= c.Joints[k - 1] + 1 || j >= c.Joints[k + 1] - 1) continue;
+                        if (c.S[j] - c.S[c.Joints[k - 1]] > SegmentMaxM || c.S[c.Joints[k + 1]] - c.S[j] > SegmentMaxM) continue;
+                        if (Math.Abs(GroundSlope(c, j) - c.PinG[k]) <= tol) { best = j; break; }
+                    }
+                    if (best >= 0) { c.Joints[k] = best; moved = true; break; }
+                }
+            }
+            return moved;
+        }
+
+        void PinJoints(Corridor c, int nseg, double g, double gmax)
+        {
+            int ns = c.X.Length;
             int hw = Math.Max(1, (int)Math.Round(JointSmoothM / c.Ds));
             for (int k = 0; k <= nseg; k++)
             {
@@ -368,21 +407,36 @@ namespace WhatIf.Planet.Anchors
             }
         }
 
-        /// <summary>Vertical profile of segment k alone: target = surface, bounds surface - 25 m .. + 15 m, both joint stations and their neighbours pinned (height + grade), grade cap 0.9 x class max, the WorldGen vertical-curve pass (class limits, stall 300).</summary>
-        public static Segment Profile(Corridor c, int k)
+        /// <summary>RG-184 stall exit fix (planet only; NightRacer never routes corridors). None = the RG-182 joints; Slide = candidate (b): a joint whose ground slope contradicts its
+        /// pinned grade slides to the nearest agreeing station before the profiles are solved (SlideJoints). Candidate (a), cut / fill slack at the joints, changed no profile of
+        /// either area (every station beyond the curve limit was free, not at a bound) and was deleted.</summary>
+        public enum StallFix { None, Slide }
+        /// <summary>Per builder (the RG-184 measurement routes both; the default is the kept fix).</summary>
+        public StallFix Fix = StallFix.Slide;
+
+        /// <summary>Inputs of the profile solve of segment k (shared by Profile and the stall diagnostics): chord distance, target, bounds, grade cap, pins.</summary>
+        public static void ProfileInputs(Corridor c, int k, out double[] s, out double[] tg, out double[] lo, out double[] hi, out double[] gr, out bool[] pin)
         {
-            var sw = Stopwatch.StartNew();
             int i0 = c.Joints[k], i1 = c.Joints[k + 1], m = i1 - i0 + 1; string cls = c.Link.RoadClass;
-            var s = new double[m]; var tg = new double[m]; var lo = new double[m]; var hi = new double[m]; var gr = new double[Math.Max(1, m - 1)]; var pin = new bool[m]; var y = new double[m];
+            s = new double[m]; tg = new double[m]; lo = new double[m]; hi = new double[m]; gr = new double[Math.Max(1, m - 1)]; pin = new bool[m];
             double g = MaxGrade(cls) * GradeUse;
             for (int i = 0; i < m; i++)
             {
                 if (i > 0) { double dx = c.X[i0 + i] - c.X[i0 + i - 1], dz = c.Z[i0 + i] - c.Z[i0 + i - 1]; s[i] = s[i - 1] + Math.Sqrt(dx * dx + dz * dz); gr[i - 1] = g; }
                 tg[i] = c.Nat[i0 + i]; lo[i] = tg[i] - CutM; hi[i] = tg[i] + FillM;
             }
-            void Pin(int i, double v) { lo[i] = hi[i] = tg[i] = v; pin[i] = true; }
+            var tgs = tg; var los = lo; var his = hi; var pins = pin;
+            void Pin(int i, double v) { los[i] = his[i] = tgs[i] = v; pins[i] = true; }
             Pin(0, c.PinH[k]); Pin(m - 1, c.PinH[k + 1]);
             if (m >= 4) { Pin(1, c.PinH[k] + c.PinG[k] * s[1]); Pin(m - 2, c.PinH[k + 1] - c.PinG[k + 1] * (s[m - 1] - s[m - 2])); }
+        }
+
+        /// <summary>Vertical profile of segment k alone: target = surface, bounds surface - 25 m .. + 15 m, both joint stations and their neighbours pinned (height + grade), grade cap 0.9 x class max, the WorldGen vertical-curve pass (class limits, stall 300).</summary>
+        public static Segment Profile(Corridor c, int k)
+        {
+            var sw = Stopwatch.StartNew();
+            int i0 = c.Joints[k], i1 = c.Joints[k + 1], m = i1 - i0 + 1; string cls = c.Link.RoadClass;
+            ProfileInputs(c, k, out var s, out var tg, out var lo, out var hi, out var gr, out var pin); var y = new double[m];
             int beyond = Generator.SolveVerticalProfile(s, tg, lo, hi, gr, pin, y, cls, 1.0, c.Legacy ? 300 : StallOuter, out int infeasible);
             var seg = new Segment { Index = k, I0 = i0, I1 = i1, Y = y, BeyondCurve = beyond, Infeasible = infeasible, LengthM = s[m - 1] };
             for (int i = 1; i < m; i++) if (s[i] - s[i - 1] > 1e-6) seg.MaxGrade = Math.Max(seg.MaxGrade, Math.Abs(y[i] - y[i - 1]) / (s[i] - s[i - 1]));

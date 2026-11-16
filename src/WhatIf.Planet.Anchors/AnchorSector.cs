@@ -21,46 +21,50 @@ namespace WhatIf.Planet.Anchors
 
         const double ShoulderCode = 2.0;   // RG-183: gravel shoulder drawn this far outside the road edge (m)
 
-        /// <summary>RG-183: surface code 2 (street) / 3 (shoulder) for the settlement vertices idx[0..m) at local plane points (xs, zs), from the settlement world's ground streets. Read-only on the graph.</summary>
-        static void MarkStreets(NightRacer.WorldGen.RoadGraph g, double[] xs, double[] zs, List<int> idx, int m, byte[] code)
+        /// <summary>
+        /// RG-183 surface code 2 (street) / 3 (shoulder) and RG-184 street carve for the settlement vertices idx[0..m) at local plane points (xs, zs), from the settlement world's
+        /// StreetSet. Per vertex the street with the smallest distance - half width (ties: lower segment index) gives the road height y; the blended height hh is then shaped with the
+        /// corridor rule (y inside half width + 1.5 m, then cut / fill 1 : 1.5). Inside the full-weight blend hh is already the WorldGen carved terrain, so the carve changes it only
+        /// where the nearest-street rules differ; outside (1.0 - 1.15 R, blend weight &lt; 1) it pulls the blended ground down / up to the street.
+        /// </summary>
+        static void StreetPass(StreetSet st, double[] xs, double[] zs, List<int> idx, int m, byte[] code, double[] hh)
         {
             double x0 = double.MaxValue, x1 = double.MinValue, z0 = double.MaxValue, z1 = double.MinValue;
             for (int k = 0; k < m; k++) { x0 = Math.Min(x0, xs[k]); x1 = Math.Max(x1, xs[k]); z0 = Math.Min(z0, zs[k]); z1 = Math.Max(z1, zs[k]); }
-            var segs = new List<double>();   // ax, az, bx, bz, half width
-            foreach (var e in g.Edges)
+            const double Reach = TerrainModel.ShoulderM + TerrainModel.MaxDiffM * TerrainModel.SlopeRun;
+            var d = st.D; var segs = new List<int>();
+            for (int s = 0, o = 0; s < st.Count; s++, o += StreetSet.Stride)
             {
-                if (e.Span != "ground" || e.Pts == null) continue;
-                double hw = 0.5 * e.WidthM + ShoulderCode;
-                for (int k = 0; k + 1 < e.Pts.Length; k++)
-                {
-                    var a = e.Pts[k]; var b = e.Pts[k + 1];
-                    if (Math.Max(a.X, b.X) < x0 - hw || Math.Min(a.X, b.X) > x1 + hw || Math.Max(a.Z, b.Z) < z0 - hw || Math.Min(a.Z, b.Z) > z1 + hw) continue;
-                    segs.Add(a.X); segs.Add(a.Z); segs.Add(b.X); segs.Add(b.Z); segs.Add(0.5 * e.WidthM);
-                }
+                double pad = d[o + 6] + Reach;
+                if (Math.Max(d[o], d[o + 2]) < x0 - pad || Math.Min(d[o], d[o + 2]) > x1 + pad || Math.Max(d[o + 1], d[o + 3]) < z0 - pad || Math.Min(d[o + 1], d[o + 3]) > z1 + pad) continue;
+                segs.Add(s);
             }
-            int ns = segs.Count / 5; if (ns == 0) return;
-            // 32 m cell grid over the vertex box: each segment is listed in every cell its (width + shoulder) box touches, so a vertex only tests the segments of its own cell
+            int ns = segs.Count; if (ns == 0) return;
+            // 32 m cell grid over the vertex box: each segment is listed in every cell its (half width + carve reach) box touches, so a vertex only tests the segments of its own cell
             const double Cell = 32.0; int gw = (int)((x1 - x0) / Cell) + 1, gh = (int)((z1 - z0) / Cell) + 1; var cells = new List<int>[gw * gh];
-            for (int s = 0; s < ns; s++)
+            foreach (int s in segs)
             {
-                int o = s * 5; double hw = segs[o + 4] + ShoulderCode;
-                double bx0 = Math.Min(segs[o], segs[o + 2]) - hw, bx1 = Math.Max(segs[o], segs[o + 2]) + hw, bz0 = Math.Min(segs[o + 1], segs[o + 3]) - hw, bz1 = Math.Max(segs[o + 1], segs[o + 3]) + hw;
-                int cx0 = Math.Max(0, (int)((bx0 - x0) / Cell)), cx1 = Math.Min(gw - 1, (int)((bx1 - x0) / Cell)), cz0 = Math.Max(0, (int)((bz0 - z0) / Cell)), cz1 = Math.Min(gh - 1, (int)((bz1 - z0) / Cell));
+                int o = s * StreetSet.Stride; double pad = d[o + 6] + Reach;
+                double bx0 = Math.Min(d[o], d[o + 2]) - pad, bx1 = Math.Max(d[o], d[o + 2]) + pad, bz0 = Math.Min(d[o + 1], d[o + 3]) - pad, bz1 = Math.Max(d[o + 1], d[o + 3]) + pad;
+                int cx0 = Math.Max(0, (int)Math.Floor((bx0 - x0) / Cell)), cx1 = Math.Min(gw - 1, (int)Math.Floor((bx1 - x0) / Cell)), cz0 = Math.Max(0, (int)Math.Floor((bz0 - z0) / Cell)), cz1 = Math.Min(gh - 1, (int)Math.Floor((bz1 - z0) / Cell));
                 for (int cz = cz0; cz <= cz1; cz++) for (int cx = cx0; cx <= cx1; cx++) { var l = cells[cz * gw + cx] ?? (cells[cz * gw + cx] = new List<int>()); l.Add(s); }
             }
             for (int k = 0; k < m; k++)
             {
-                double x = xs[k], z = zs[k], best = double.MaxValue;
+                double x = xs[k], z = zs[k], best = double.MaxValue, by = 0;
                 var cl = cells[Math.Min(gh - 1, (int)((z - z0) / Cell)) * gw + Math.Min(gw - 1, (int)((x - x0) / Cell))]; if (cl == null) continue;
                 for (int q = 0; q < cl.Count; q++)
                 {
-                    int o = cl[q] * 5; double ax = segs[o], az = segs[o + 1], ex = segs[o + 2] - ax, ez = segs[o + 3] - az, l2 = ex * ex + ez * ez;
+                    int o = cl[q] * StreetSet.Stride; double ax = d[o], az = d[o + 1], ex = d[o + 2] - ax, ez = d[o + 3] - az, l2 = ex * ex + ez * ez;
                     double t = l2 > 0 ? ((x - ax) * ex + (z - az) * ez) / l2 : 0; t = t < 0 ? 0 : (t > 1 ? 1 : t);
-                    double qx = ax + ex * t - x, qz = az + ez * t - z, eff = Math.Sqrt(qx * qx + qz * qz) - segs[o + 4];
-                    if (eff < best) best = eff;
+                    double qx = ax + ex * t - x, qz = az + ez * t - z, eff = Math.Sqrt(qx * qx + qz * qz) - d[o + 6];
+                    if (eff < best) { best = eff; by = d[o + 4] + (d[o + 5] - (double)d[o + 4]) * t; }
                 }
+                if (best > Reach) continue;
                 int n = idx[k];
                 if (best <= 0) code[n] = 2; else if (best <= ShoulderCode && code[n] == 0) code[n] = 3;
+                double kk = Math.Max(0, (best - TerrainModel.ShoulderM) / TerrainModel.SlopeRun), dh = hh[n] - by;
+                hh[n] = by + (dh < -kk ? -kk : (dh > kk ? kk : dh));
             }
         }
 
@@ -96,7 +100,7 @@ namespace WhatIf.Planet.Anchors
             {
                 double reach = s.RadiusM + AnchorParams.BlendM;
                 if (SettlementField.Gc(cen, s.Dir) > rad + reach) continue;
-                var sw = w.World(s); if (sw.Gen == null) continue;
+                var sw = w.World(s); if (!sw.Ok) continue;
                 int m = 0; var idx = new List<int>(); var wt = new List<double>();
                 for (int n = 0; n < Cnt; n++)
                 {
@@ -110,9 +114,9 @@ namespace WhatIf.Planet.Anchors
                 if (m == 0) continue;
                 var bh = new double[m]; var res = new double[m];
                 for (int k = 0; k < m; k++) bh[k] = hs[idx[k]];
-                lock (sw.Gate) sw.Gen.Terrain.HeightBatch(hx, hz, m, res, bh);
+                lock (sw.Gate) sw.Terrain.HeightBatch(hx, hz, m, res, bh);
                 for (int k = 0; k < m; k++) { int n = idx[k]; hh[n] = hh[n] + wt[k] * (res[k] - hh[n]); }
-                MarkStreets(sw.Gen.Graph, hx, hz, idx, m, surfCode);
+                StreetPass(sw.Streets, hx, hz, idx, m, surfCode, hh);
             }
 
             // corridors that come within the carve reach of the sector disc

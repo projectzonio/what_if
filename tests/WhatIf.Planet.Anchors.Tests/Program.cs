@@ -122,6 +122,7 @@ Console.WriteLine($"info: {wet} routed stations on water in the sample (reported
             for (int q = 0; q < o1.World.Length; q++) { Mix(o1.World[q].X); Mix(o1.World[q].Y); Mix(o1.World[q].Z); Mix(o1.Contribution[q]); Mix(o1.PlanetBase[q]); }
             Console.WriteLine($"HEIGHTHASH {hh:X16}");
             Check("RG-183 corridor sector height hash unchanged vs pre-change build", hh == 0x5EB2BE55025B8900UL, $"{hh:X16}");
+            Check("RG-184 street carve keeps the corridor-only sector hash (no street vertex, hash pinned)", cnt[2] == 0 && hh == 0x5EB2BE55025B8900UL, $"street {cnt[2]}, {hh:X16}");
         }
         // east neighbour: its column 0 = this column 64
         var nb = new SectorId(id.Face, id.Row, id.Col + 1); var o3 = new WhatIf.Planet.WorldGen.AdaptedSector(); AnchorSector.Build(w, new QuadSector(nb), o3);
@@ -146,7 +147,7 @@ Console.WriteLine($"info: {wet} routed stations on water in the sample (reported
 
 // RG-182: the settlement world of a town / city has the corridor entrances (one per routed link end), all joined to the street graph, and its road count dwarfs the village world
 {
-    var w = new AnchorWorld(Seed); var area = AnchorSet.InRegions(w.Field, new[] { new RegionId(2, 10, 606, 683) }, false);
+    var w = new AnchorWorld(Seed) { KeepGraphs = true }; var area = AnchorSet.InRegions(w.Field, new[] { new RegionId(2, 10, 606, 683) }, false);
     var towns = area.Where(x => x.Class != SettlementClass.Village).ToList(); var s0 = towns.Count > 0 ? towns[0] : area[0];
     var sw = w.World(s0); int ends = w.Field.LinksOf(s0).Count(l => w.Route(l) != null);
     Check("settlement world builds with its entrances", sw.Gen != null && sw.Ents.Count == ends, $"{s0}: {sw.Ents.Count} entrances, {ends} routed link ends, failed '{sw.Failed}'");
@@ -158,8 +159,53 @@ Console.WriteLine($"info: {wet} routed stations on water in the sample (reported
         int centre = g.Nodes.OrderBy(n => n.P.X * n.P.X + n.P.Z * n.P.Z).First().Id, conn = 0;
         foreach (var en in sw.Ents) { var nd = g.Nodes.OrderBy(n => NightRacer.WorldGen.V2.Dist(n.P, en.Point)).First(); if (NightRacer.WorldGen.V2.Dist(nd.P, en.Point) < 0.5 && Find(nd.Id) == Find(centre)) conn++; }
         Check("every entrance is connected to the street graph", conn == sw.Ents.Count, $"{conn} of {sw.Ents.Count}");
-        if (s0.Class != SettlementClass.Village) { var vb = new SettlementWorld(w, s0, true); Check("town / city world has >= 5 x the graph nodes of its before (village budget) world", vb.Gen != null && g.Nodes.Count >= 5 * vb.Gen.Graph.Nodes.Count, $"{g.Nodes.Count} vs {vb.Gen?.Graph.Nodes.Count}"); }
+        if (s0.Class != SettlementClass.Village) { var vb = new SettlementWorld(w, s0, true, true); Check("town / city world has >= 5 x the graph nodes of its before (village budget) world", vb.Gen != null && g.Nodes.Count >= 5 * vb.Gen.Graph.Nodes.Count, $"{g.Nodes.Count} vs {vb.Gen?.Graph.Nodes.Count}"); }
     }
+}
+
+// RG-184: the settlement worlds keep only the terrain model + StreetSet; a dropped and rebuilt world (and a world that kept its graph) gives bit-identical sectors;
+// the street carve puts every street footprint vertex on the street height
+{
+    ulong Hash(WhatIf.Planet.WorldGen.AdaptedSector o) { ulong h = 14695981039346656037UL; void Mix(double d) { h = (h ^ (ulong)BitConverter.DoubleToInt64Bits(d)) * 1099511628211UL; } for (int q = 0; q < o.World.Length; q++) { Mix(o.World[q].X); Mix(o.World[q].Y); Mix(o.World[q].Z); Mix(o.Surface[q]); } return h; }
+    var wk = new AnchorWorld(Seed) { KeepGraphs = true }; var wd = new AnchorWorld(Seed);
+    var area = AnchorSet.InRegions(wd.Field, new[] { new RegionId(2, 10, 606, 683) }, false); var tw = area.Where(x => x.Class != SettlementClass.Village).FirstOrDefault() ?? area[0];
+    var ch = new Chart(tw.Dir); var ids = new List<SectorId>();
+    foreach (var (x, z) in new[] { (0.0, 0.0), (0.5, 0.0), (0.0, -0.8), (1.05, 0.0), (0.0, 1.1), (-1.1, 0.0) }) ids.Add(SectorId.At(ch.ToDir(x * tw.RadiusM, z * tw.RadiusM)));
+    ids = ids.Distinct().ToList();
+    int diffKeep = 0, diffRebuild = 0, streetV = 0, streetAbove = 0; double streetMax = 0; var o = new WhatIf.Planet.WorldGen.AdaptedSector();
+    var hd = new List<ulong>();
+    foreach (var id in ids) { AnchorSector.Build(wd, new QuadSector(id), o); hd.Add(Hash(o)); }
+    bool dropped = wd.Worlds.All(x => x.Gen == null) && wd.Worlds.Any(x => x.Ok);
+    foreach (var s in wd.Worlds.Select(x => x.S).ToList()) wd.Forget(s.Id);
+    for (int i = 0; i < ids.Count; i++)
+    {
+        AnchorSector.Build(wk, new QuadSector(ids[i]), o); if (Hash(o) != hd[i]) diffKeep++;
+        AnchorSector.Build(wd, new QuadSector(ids[i]), o); if (Hash(o) != hd[i]) diffRebuild++;
+        Console.WriteLine($"SETTLEMENTHASH {ids[i]} {hd[i]:X16}");
+        // street footprint: vertices within half width of a street centreline of the settlement world (graph kept) sit on the street height
+        var g = wk.World(tw).Gen.Graph;
+        for (int k = 0; k < o.World.Length; k++)
+        {
+            var d = o.World[k].Normalized(); var swk = wk.World(tw); swk.Chart.ToLocal(d, out double x, out double z); double best = double.MaxValue, by = 0;
+            if (x * x + z * z > swk.ReachM * swk.ReachM) continue;
+            foreach (var e in g.Edges)
+            {
+                if (e.Span != "ground") continue; double hw = e.WidthM * 0.5;
+                for (int q = 0; q + 1 < e.Pts.Length; q++)
+                {
+                    double ax = e.Pts[q].X, az = e.Pts[q].Z, ex = e.Pts[q + 1].X - ax, ez = e.Pts[q + 1].Z - az; if (Math.Abs(ax - x) > 60 || Math.Abs(az - z) > 60) continue;
+                    double l2 = ex * ex + ez * ez, t = l2 > 0 ? Math.Max(0, Math.Min(1, ((x - ax) * ex + (z - az) * ez) / l2)) : 0, qx = ax + ex * t - x, qz = az + ez * t - z, dd = Math.Sqrt(qx * qx + qz * qz);
+                    if (dd <= hw && dd - hw < best) { best = dd - hw; by = e.H[q] + (e.H[q + 1] - e.H[q]) * t; }
+                }
+            }
+            if (best == double.MaxValue || o.Surface[k] == 1) continue;   // corridor vertices: the corridor carve decides (row s2 corridor part)
+            streetV++; double above = o.World[k].Length - CubeSphere.Radius - by; if (above > 0.10) streetAbove++; streetMax = Math.Max(streetMax, above);
+        }
+    }
+    Check("RG-184 cached settlement worlds dropped their graph (terrain model + streets kept)", dropped);
+    Check("RG-184 settlement sectors identical with the graph kept and with it dropped (bits incl. surface code)", diffKeep == 0, $"{diffKeep} of {ids.Count} differ");
+    Check("RG-184 settlement sectors identical after the world was dropped and rebuilt", diffRebuild == 0, $"{diffRebuild} of {ids.Count} differ");
+    Check("RG-184 street footprint vertices on the street height (<= 0.10 m above)", streetV > 0 && streetAbove == 0, $"{streetV} street vertices, {streetAbove} above 0.10 m, max above {streetMax:F3} m ({tw}, {ids.Count} sectors)");
 }
 
 // RG-183 r1: sector build time (info only, printed): the settlement sector + the corridor sector, 15 builds each after one warm-up, fresh Surface array reuse
