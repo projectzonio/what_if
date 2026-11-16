@@ -115,6 +115,14 @@ Console.WriteLine($"info: {wet} routed stations on water in the sample (reported
         var w2 = new AnchorWorld(Seed); AnchorSector.Build(w2, new QuadSector(id), o2);
         bool same = true; for (int i = 0; i < o1.World.Length; i++) if (o1.World[i].X != o2.World[i].X || o1.World[i].Y != o2.World[i].Y || o1.World[i].Z != o2.World[i].Z) same = false;
         Check("sector identical from a fresh anchor world (bits)", same);
+        {   // RG-183: surface code present on the corridor sector; heights hash printed (compare with the pre-change build: must be identical)
+            int[] cnt = new int[4]; foreach (var sc in o1.Surface) cnt[sc]++;
+            Check("RG-183 corridor sector carries road surface code", cnt[1] > 0, $"ground {cnt[0]}, road {cnt[1]}, street {cnt[2]}, shoulder {cnt[3]}");
+            ulong hh = 14695981039346656037UL; void Mix(double d) { hh = (hh ^ (ulong)BitConverter.DoubleToInt64Bits(d)) * 1099511628211UL; }
+            for (int q = 0; q < o1.World.Length; q++) { Mix(o1.World[q].X); Mix(o1.World[q].Y); Mix(o1.World[q].Z); Mix(o1.Contribution[q]); Mix(o1.PlanetBase[q]); }
+            Console.WriteLine($"HEIGHTHASH {hh:X16}");
+            Check("RG-183 corridor sector height hash unchanged vs pre-change build", hh == 0x5EB2BE55025B8900UL, $"{hh:X16}");
+        }
         // east neighbour: its column 0 = this column 64
         var nb = new SectorId(id.Face, id.Row, id.Col + 1); var o3 = new WhatIf.Planet.WorldGen.AdaptedSector(); AnchorSector.Build(w, new QuadSector(nb), o3);
         int bad = 0; for (int j = 0; j < 65; j++) { var a = o1.World[j * 65 + 64]; var b = o3.World[j * 65]; if (a.X != b.X || a.Y != b.Y || a.Z != b.Z) bad++; }

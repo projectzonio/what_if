@@ -15,6 +15,7 @@ namespace WhatIf.Planet.WorldGen
         public readonly double[] Contribution = new double[Count];               // WorldGen height minus its base provider, before the taper (m)
         public readonly double[] Taper = new double[Count];                      // 0 on the quad edge, 1 from TaperM inwards
         public readonly double[] EdgeDistM = new double[Count];                  // distance to the nearest quad side in the local plane (m)
+        public readonly byte[] Surface = new byte[Count];                        // RG-183 (AnchorSector only): 0 ground, 1 corridor road, 2 settlement street, 3 shoulder; cleared by the builder
         public readonly Vec3[] World = new Vec3[Count];                          // dir * (R + h), planet-fixed double
         public readonly float[] Lx = new float[Count], Ly = new float[Count], Lz = new float[Count];   // float mesh relative to the centre in the sector frame
         public static int Idx(int i, int j) => j * Verts + i;

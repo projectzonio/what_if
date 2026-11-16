@@ -19,6 +19,41 @@ namespace WhatIf.Planet.Anchors
 
         [ThreadStatic] static double[][] scratch;
 
+        const double ShoulderCode = 2.0;   // RG-183: gravel shoulder drawn this far outside the road edge (m)
+
+        /// <summary>RG-183: surface code 2 (street) / 3 (shoulder) for the settlement vertices idx[0..m) at local plane points (xs, zs), from the settlement world's ground streets. Read-only on the graph.</summary>
+        static void MarkStreets(NightRacer.WorldGen.RoadGraph g, double[] xs, double[] zs, List<int> idx, int m, byte[] code)
+        {
+            double x0 = double.MaxValue, x1 = double.MinValue, z0 = double.MaxValue, z1 = double.MinValue;
+            for (int k = 0; k < m; k++) { x0 = Math.Min(x0, xs[k]); x1 = Math.Max(x1, xs[k]); z0 = Math.Min(z0, zs[k]); z1 = Math.Max(z1, zs[k]); }
+            var segs = new List<double>();   // ax, az, bx, bz, half width
+            foreach (var e in g.Edges)
+            {
+                if (e.Span != "ground" || e.Pts == null) continue;
+                double hw = 0.5 * e.WidthM + ShoulderCode;
+                for (int k = 0; k + 1 < e.Pts.Length; k++)
+                {
+                    var a = e.Pts[k]; var b = e.Pts[k + 1];
+                    if (Math.Max(a.X, b.X) < x0 - hw || Math.Min(a.X, b.X) > x1 + hw || Math.Max(a.Z, b.Z) < z0 - hw || Math.Min(a.Z, b.Z) > z1 + hw) continue;
+                    segs.Add(a.X); segs.Add(a.Z); segs.Add(b.X); segs.Add(b.Z); segs.Add(0.5 * e.WidthM);
+                }
+            }
+            int ns = segs.Count / 5; if (ns == 0) return;
+            for (int k = 0; k < m; k++)
+            {
+                double x = xs[k], z = zs[k], best = double.MaxValue;
+                for (int s = 0; s < ns; s++)
+                {
+                    int o = s * 5; double ax = segs[o], az = segs[o + 1], ex = segs[o + 2] - ax, ez = segs[o + 3] - az, l2 = ex * ex + ez * ez;
+                    double t = l2 > 0 ? ((x - ax) * ex + (z - az) * ez) / l2 : 0; t = t < 0 ? 0 : (t > 1 ? 1 : t);
+                    double qx = ax + ex * t - x, qz = az + ez * t - z, eff = Math.Sqrt(qx * qx + qz * qz) - segs[o + 4];
+                    if (eff < best) best = eff;
+                }
+                int n = idx[k];
+                if (best <= 0) code[n] = 2; else if (best <= ShoulderCode && code[n] == 0) code[n] = 3;
+            }
+        }
+
         public static void Build(AnchorWorld w, QuadSector sec, AdaptedSector o)
         {
             int face = sec.Id.Face, i0 = sec.Id.Col * QuadSector.Sub, j0 = sec.Id.Row * QuadSector.Sub;
@@ -30,6 +65,7 @@ namespace WhatIf.Planet.Anchors
             for (int q = 0; q < 4; q++) if (sc[q] == null) sc[q] = new double[Cnt];
             double[] hs = sc[0], hh = sc[1], hx = sc[2], hz = sc[3];   // hs surface only; hh working height; hx / hz batch inputs
             var dirs = o.World;
+            var surfCode = o.Surface; Array.Clear(surfCode, 0, Cnt);   // RG-183
             for (int j = 0, n = 0; j < V; j++)
                 for (int i = 0; i < V; i++, n++)
                 {
@@ -66,6 +102,7 @@ namespace WhatIf.Planet.Anchors
                 for (int k = 0; k < m; k++) bh[k] = hs[idx[k]];
                 lock (sw.Gate) sw.Gen.Terrain.HeightBatch(hx, hz, m, res, bh);
                 for (int k = 0; k < m; k++) { int n = idx[k]; hh[n] = hh[n] + wt[k] * (res[k] - hh[n]); }
+                MarkStreets(sw.Gen.Graph, hx, hz, idx, m, surfCode);
             }
 
             // corridors that come within the carve reach of the sector disc
@@ -110,6 +147,7 @@ namespace WhatIf.Planet.Anchors
                         if (!have || eff < bestEff || (eff == bestEff && key < bestKey)) { have = true; bestEff = eff; bestY = by; bestKey = key; }
                     }
                     if (!have) continue;
+                    if (bestEff <= 0) surfCode[n] = 1; else if (bestEff <= ShoulderCode && surfCode[n] == 0) surfCode[n] = 3;
                     double kk = Math.Max(0, (bestEff - TerrainModel.ShoulderM) / TerrainModel.SlopeRun), dh = hh[n] - bestY;
                     hh[n] = bestY + (dh < -kk ? -kk : (dh > kk ? kk : dh));
                 }
