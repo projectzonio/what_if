@@ -43,6 +43,7 @@ namespace NightRacer.StreamingRuntime
         public long devCells, devOver03, devOver03Bench; public float devMax; public string devWorst;
         public long floodSeeds, floodSeedsOffRoad, floodCells, floodReached, floodRoadCells, floodOffCells, floodTraps, rejectSlope, rejectUp, rejectDown, rejectClear, stepSamples, maxCellsPerStep;
         public double excludedShare, relaxedShare; public string excludedNote;
+        public long edgeStations, edgeOver, edgeSkipped, edgeSteep; public List<string> edgeHist = new List<string>();   // RG-180: per class|kind: climb at 0.5 m outside the outline in bins (<=2, <=8, <=20, <=50, >50 cm) + total
         public int unknownClusters, knownClusters; public long unknownDrops, knownDrops;
         public List<SweepTypeCount> counts = new List<SweepTypeCount>();
         public List<SweepInjectResult> injects = new List<SweepInjectResult>();
@@ -241,6 +242,8 @@ namespace NightRacer.StreamingRuntime
             Rep.floodSeeds = flood.Seeds; Rep.floodSeedsOffRoad = flood.SeedsOffRoad; Rep.floodCells = flood.Cells; Rep.floodReached = flood.Reached; Rep.floodRoadCells = flood.RoadCells; Rep.floodOffCells = flood.OffCells; Rep.floodTraps = flood.Traps;
             Rep.rejectSlope = flood.RejectSlope; Rep.rejectUp = flood.RejectUp; Rep.rejectDown = flood.RejectDown; Rep.rejectClear = flood.RejectClear; Rep.stepSamples = flood.StepSamples; Rep.maxCellsPerStep = flood.MaxCellsPerStep;
             // excluded share: flood seeds that found no road where the graph has one (they are not flooded; the rain reports what is there instead)
+            Rep.edgeStations = flood.EdgeStations; Rep.edgeOver = flood.EdgeOver; Rep.edgeSkipped = flood.EdgeSkipped; Rep.edgeSteep = flood.EdgeSteep;
+            foreach (KeyValuePair<string, long[]> kv in flood.EdgeHist) Rep.edgeHist.Add(kv.Key + ": <=2cm " + kv.Value[0] + ", <=8cm " + kv.Value[1] + ", <=20cm " + kv.Value[2] + ", <=50cm " + kv.Value[3] + ", >50cm " + kv.Value[4] + ", total " + kv.Value[5]);
             Rep.excludedShare = flood.Seeds > 0 ? (double)flood.SeedsOffRoad / flood.Seeds : 0;
             Rep.relaxedShare = rain.Drops > 0 ? (double)rain.BandDrops / rain.Drops : 0;
             Rep.excludedNote = "excludedShare = flood seeds without a road hit / seeds (not flooded, the rain classifies those places); relaxedShare = rain drops within +-" + WorldGenSweepRain.EdgeBand.ToString("F2", CultureInfo.InvariantCulture) + " m of a road outline edge, where road OR tile is accepted (measured, not excluded)";
@@ -276,6 +279,7 @@ namespace NightRacer.StreamingRuntime
                 Directory.CreateDirectory(u.ReportDir);
                 File.WriteAllText(Path.Combine(u.ReportDir, "sweep-" + u.Series + ".json"), JsonUtility.ToJson(Rep, true));
                 File.WriteAllText(Path.Combine(u.ReportDir, "sweep-" + u.Series + ".txt"), Rep.summary + "\n");
+                File.WriteAllText(Path.Combine(u.ReportDir, "edge-" + u.Series + ".csv"), "edge,class,kind,s,side,x,z,edgeY,step05,step10,step20,ny05,ol,outx,outz\n" + string.Join("\n", flood.EdgeRows) + "\n");
             }
             catch (Exception e) { u.Check("sweep: report written", false, e.Message); ExitCode = 2; }
             Debug.Log("[sweep] " + Rep.summary);

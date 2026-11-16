@@ -29,6 +29,10 @@ namespace NightRacer.StreamingRuntime
         readonly Vector3[] dirs = new Vector3[8];
         public long Seeds, SeedsOffRoad, Cells, Reached, RoadCells, OffCells, Traps, RejectSlope, RejectUp, RejectDown, RejectClear, Walls, StepSamples, MaxCellsPerStep;
         float wx0, wz0, wx1, wz1, sx0, sz0, sx1, sz1;
+        // RG-180 edge pass: histogram of the climb height at 0.5 m outside the road outline per (class|kind); bins: <=2 cm, <=8 cm, <=20 cm, <=50 cm, >50 cm, plus ground lower than the edge by <= 2 cm (flush) is bin 0
+        public readonly SortedDictionary<string, long[]> EdgeHist = new SortedDictionary<string, long[]>();
+        public readonly List<string> EdgeRows = new List<string>();
+        public long EdgeStations, EdgeOver, EdgeSkipped, EdgeSteep;
 
         public WorldGenSweepFlood()
         {
@@ -43,6 +47,7 @@ namespace NightRacer.StreamingRuntime
             sx0 = c.World.Grid.MinX(c.Centre); sz0 = c.World.Grid.MinZ(c.Centre); sx1 = sx0 + WorldGenMap.CellSize; sz1 = sz0 + WorldGenMap.CellSize;
             wx0 = sx0 - Margin; wz0 = sz0 - Margin; wx1 = sx1 + Margin; wz1 = sz1 + Margin;
             SeedRoads(c);
+            EdgeSteps(c);
             for (int qi = 0; qi < queue.Count; qi++)
             {
                 int ci = queue[qi];
@@ -251,6 +256,78 @@ namespace NightRacer.StreamingRuntime
                         int ix = Mathf.FloorToInt(q.x / Cell), iz = Mathf.FloorToInt(q.z / Cell);
                         int ci = Probe(c, ix, iz, h.point.y);
                         if (ci >= 0 && !cells[ci].Reached && cells[ci].Road) { C x = cells[ci]; x.Reached = true; cells[ci] = x; queue.Add(ci); }
+                    }
+                }
+            }
+        }
+
+        // ---------------------------------------------------------------------------------------------------- RG-180 edge_step
+        // Head-on approach from the grass onto the road: at every 2 m station on both outlines of every road of the centre sector a ray down 0.3 m inside the outline
+        // (the shoulder the car ends on) and at 0.5 / 1.0 / 2.0 m outside it. step = edge height - ground height outside; edge_step when the climb at 0.5 m exceeds EdgeThr
+        // (8 cm: a 15 inch wheel climbs ~ 0.5 x its radius head-on without a visible hit; the user's oblique "kerb" is 10-15 cm, the flood's MaxUp of 30 cm never saw it).
+        public const float EdgeThr = 0.08f;
+        static readonly float[] EdgeK = { 0.5f, 1f, 2f };
+        static readonly float[] EdgeBins = { 0.02f, 0.08f, 0.20f, 0.50f };
+
+        string EdgeKind(SweepCtx c, WG.GEdge e, double s, double len)
+        {
+            if (e.Span == "bridge") return "deck";
+            foreach (int node in new[] { e.A, e.B })
+            {
+                double d = node == e.A ? s : len - s;
+                if (c.Roads.Degree[node] >= 3 && d <= c.Roads.Trim(node) + 6f) return "junction";
+                foreach (int oi in c.Roads.Incident[node]) if (oi != e.Id && c.Graph.Edges[oi].Span == "bridge" && d <= 24.0) return "bridge_approach";
+            }
+            return e.Span == "tunnel" ? "tunnel" : "ground";
+        }
+
+        void EdgeSteps(SweepCtx c)
+        {
+            foreach (int ei in c.Roads.WindowEdges)
+            {
+                WG.GEdge e = c.Graph.Edges[ei];
+                if (e.Span == "tunnel") continue;   // the lid is not walkable ground; the tunnel road has walls
+                double len = c.Roads.LengthOf(ei);
+                float ol = SweepRoads.OutlineOf(e);
+                for (double s = 1.0; s < len - 0.5; s += Cell)
+                {
+                    Vector3 p, left;
+                    c.Roads.At(ei, s, out p, out left);
+                    if (!InCentre(p.x, p.z)) continue;
+                    string kind = EdgeKind(c, e, s, len);
+                    if (kind == "deck") { EdgeSkipped++; continue; }   // a deck edge is bridge_edge / the viaduct barrier, the ground is metres below
+                    for (int side = -1; side <= 1; side += 2)
+                    {
+                        Vector3 inn = p + left * (side * (ol - 0.3f));
+                        RaycastHit h;
+                        if (!UnityEngine.Physics.Raycast(new Vector3(inn.x, p.y + 1.5f, inn.z), Vector3.down, out h, 3f, c.Mask, QueryTriggerInteraction.Ignore) || !c.Src.IsRoad(h.collider)) { EdgeSkipped++; continue; }
+                        float edgeY = h.point.y;
+                        var g = new float[3]; float ny0 = 1f; bool ok = true;
+                        for (int k = 0; k < 3 && ok; k++)
+                        {
+                            Vector3 q = p + left * (side * (ol + EdgeK[k]));
+                            c.Roads.Query(q.x, q.z, 0.3f, hits);
+                            if (hits.Count > 0) { ok = false; break; }   // another road's outline (a junction, a parallel road): not grass
+                            if (!UnityEngine.Physics.Raycast(new Vector3(q.x, p.y + 6f, q.z), Vector3.down, out h, 14f, c.Mask, QueryTriggerInteraction.Ignore) || c.Src.IsRoad(h.collider)) { ok = false; break; }
+                            g[k] = h.point.y; if (k == 0) ny0 = h.normal.y;
+                        }
+                        if (!ok) { EdgeSkipped++; continue; }
+                        EdgeStations++;
+                        float step = edgeY - g[0];
+                        string key = e.Class + "|" + kind;
+                        long[] bins;
+                        if (!EdgeHist.TryGetValue(key, out bins)) EdgeHist[key] = bins = new long[6];
+                        int b = 0; while (b < EdgeBins.Length && step > EdgeBins[b]) b++;
+                        bins[b]++; bins[5]++;
+                        if (ny0 < 0.7f) EdgeSteep++;
+                        var ci = System.Globalization.CultureInfo.InvariantCulture;
+                        EdgeRows.Add(ei + "," + e.Class + "," + kind + "," + s.ToString("F0", ci) + "," + side + "," + p.x.ToString("F1", ci) + "," + p.z.ToString("F1", ci) + "," + edgeY.ToString("F3", ci) + "," + (edgeY - g[0]).ToString("F3", ci) + "," + (edgeY - g[1]).ToString("F3", ci) + "," + (edgeY - g[2]).ToString("F3", ci) + "," + ny0.ToString("F2", ci) + "," + ol.ToString("F2", ci) + "," + (side * left.x).ToString("F4", ci) + "," + (side * left.z).ToString("F4", ci));
+                        if (step > EdgeThr || ny0 < 0.7f && step > 0f)
+                        {
+                            EdgeOver++;
+                            Vector3 at = p + left * (side * (ol + 0.5f));
+                            c.Sink.Add("edge_step", c, at.x, g[0], at.z, ei, (float)s, step, e.Class + " " + kind + ", side " + side + ": edge " + edgeY.ToString("F2", ci) + " m, ground -" + (edgeY - g[0]).ToString("F2", ci) + " / -" + (edgeY - g[1]).ToString("F2", ci) + " / -" + (edgeY - g[2]).ToString("F2", ci) + " m at 0.5 / 1 / 2 m outside, normal.y " + ny0.ToString("F2", ci));
+                        }
                     }
                 }
             }

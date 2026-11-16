@@ -36,7 +36,7 @@ namespace NightRacer.StreamingRuntime
             public double Ms;
         }
 
-        struct FlatSeg { public float Ax, Az, Bx, Bz, Ya, Yb, R; public bool Cap; }   // Cap: a bridge span, the terrain is only kept below the deck underside
+        struct FlatSeg { public float Ax, Az, Bx, Bz, Ya, Yb, R; public bool Cap; public int Grp; }   // Grp: the road edge id (a node patch disc: -1 - node); RG-180: a vertex takes the NEAREST segment's height per group, then the lowest group   // Cap: a bridge span, the terrain is only kept below the deck underside
 
         // RG-119 rework 2: a tunnel segment; a grid vertex whose nearest point on the tunnel polyline is inside the tunnel (not the portal end point) is never benched (the bench would lift the tile over the descending tunnel road).
         struct TunSeg { public float Ax, Az, Bx, Bz, R, Ya, Yb, Half; public bool FirstOfEdge, LastOfEdge, Portal; }   // RG-120: Ya / Yb = ribbon centre y (Lift included), Half = road half width
@@ -58,7 +58,7 @@ namespace NightRacer.StreamingRuntime
                                 continue;
                             }
                             bool bridge = g.Bridge;
-                            l.Add(new FlatSeg { Ax = (float)g.X[k], Az = (float)g.Z[k], Bx = (float)g.X[k + 1], Bz = (float)g.Z[k + 1], Ya = (float)g.Y[k] - Lift - (bridge ? DeckThickM + 0.1f : 0f), Yb = (float)g.Y[k + 1] - Lift - (bridge ? DeckThickM + 0.1f : 0f), R = (float)g.Half + (bridge ? 0.6f : ShoulderM), Cap = bridge });
+                            l.Add(new FlatSeg { Ax = (float)g.X[k], Az = (float)g.Z[k], Bx = (float)g.X[k + 1], Bz = (float)g.Z[k + 1], Ya = (float)g.Y[k] - Lift - (bridge ? DeckThickM + 0.1f : 0f), Yb = (float)g.Y[k + 1] - Lift - (bridge ? DeckThickM + 0.1f : 0f), R = (float)g.Half + (bridge ? 0.6f : ShoulderM), Cap = bridge, Grp = g.Edge });
                         }
                     List<int> pl;
                     if (patches.TryGetValue(n, out pl))
@@ -68,7 +68,7 @@ namespace NightRacer.StreamingRuntime
                             foreach (int ei in incident[node]) { if (Graph.Edges[ei].Span == "ground") ground = true; half = Math.Max(half, Graph.Edges[ei].WidthM * 0.5); }
                             if (!ground) continue;
                             WG.GNode gn = Graph.Nodes[node];
-                            l.Add(new FlatSeg { Ax = (float)gn.P.X, Az = (float)gn.P.Z, Bx = (float)gn.P.X, Bz = (float)gn.P.Z, Ya = (float)gn.Y, Yb = (float)gn.Y, R = (float)half + 2f + ShoulderM });
+                            l.Add(new FlatSeg { Ax = (float)gn.P.X, Az = (float)gn.P.Z, Bx = (float)gn.P.X, Bz = (float)gn.P.Z, Ya = (float)gn.Y, Yb = (float)gn.Y, R = (float)half + 2f + ShoulderM, Grp = -1 - node });
                         }
                 }
         }
@@ -103,8 +103,20 @@ namespace NightRacer.StreamingRuntime
             }
             var inTunnel = new bool[w * w];
             for (int i = 0; i < inTunnel.Length; i++) inTunnel[i] = tunD2[i] < tunR2[i] && !tunEnd[i];
-            foreach (FlatSeg s in segList)
+            // RG-180: the bench height at a vertex is the height of the NEAREST point of each road (edge), then the lowest road wins (ramps side by side). Before, the lowest of ALL segments in reach won:
+            // on a 5.7 % grade a vertex took the road height 10 m downhill (reach = outline + 5.7 m) = a ground plateau 15-60 cm below the shoulder, a head-on kerb (edge_step).
+            segList.Sort((a, b) => a.Grp.CompareTo(b.Grp));
+            var grpD = new float[w * w]; var grpY = new float[w * w]; var touched = new List<int>();
+            for (int i = 0; i < grpD.Length; i++) grpD[i] = float.MaxValue;
+            for (int si = 0; si <= segList.Count; si++)
             {
+                if (touched.Count > 0 && (si == segList.Count || segList[si].Grp != segList[si - 1].Grp))
+                {
+                    foreach (int i in touched) { if (bestD[i] == float.MaxValue || grpY[i] < bestY[i]) bestY[i] = grpY[i]; bestD[i] = 0f; grpD[i] = float.MaxValue; }
+                    touched.Clear();
+                }
+                if (si == segList.Count) break;
+                FlatSeg s = segList[si];
                 float reach = s.R + FlatMarginM, r2 = reach * reach;
                 int ix0 = Math.Max(0, (int)Math.Floor((Math.Min(s.Ax, s.Bx) - reach - ox) / TileStep)), ix1 = Math.Min(w - 1, (int)Math.Ceiling((Math.Max(s.Ax, s.Bx) + reach - ox) / TileStep));
                 int iz0 = Math.Max(0, (int)Math.Floor((Math.Min(s.Az, s.Bz) - reach - oz) / TileStep)), iz1 = Math.Min(w - 1, (int)Math.Ceiling((Math.Max(s.Az, s.Bz) + reach - oz) / TileStep));
@@ -121,7 +133,7 @@ namespace NightRacer.StreamingRuntime
                         {
                             float y = s.Ya + (s.Yb - s.Ya) * t;
                             if (s.Cap) { if (y < capY[i]) capY[i] = y; }
-                            else { if (bestD[i] == float.MaxValue || y < bestY[i]) bestY[i] = y; bestD[i] = 0f; }   // the LOWEST road in reach wins: where two ground roads at different heights run side by side (interchange ramps) the tile stays under both
+                            else { if (grpD[i] == float.MaxValue) touched.Add(i); if (d2 < grpD[i]) { grpD[i] = d2; grpY[i] = y; } }   // nearest point per road; the LOWEST road in reach wins: where two ground roads at different heights run side by side (interchange ramps) the tile stays under both
                         }
                     }
             }
