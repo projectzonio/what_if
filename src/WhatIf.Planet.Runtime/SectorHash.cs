@@ -4,7 +4,7 @@ using WhatIf.Planet.WorldGen;
 
 namespace WhatIf.Planet.Runtime
 {
-    /// <summary>SHA-256 over every field of an AdaptedSector (the bits, not a tolerance): the determinism row compares streamer output with a direct SectorBuild.Build.</summary>
+    /// <summary>SHA-256 over every field of an AdaptedSector (the bits, not a tolerance): the determinism row compares streamer output with a direct AnchorSector.Build.</summary>
     public static class SectorHash
     {
         public static string Of(AdaptedSector s)

@@ -69,7 +69,7 @@ namespace WhatIf.Planet.Anchors.Experiment
             {
                 // walk over region neighbours: dc steps along the centre chart's E, then dr steps along N; each step takes the neighbour whose centre moves most along
                 // the wanted 3D direction (across a cube edge the cell axes rotate; chart offsets alone merged two regions there)
-                var c = RegionWorld.Chart(b.Centre);
+                var c = new RegionChart(b.Centre);
                 RegionId Walk(RegionId r, Vec3 dir, int steps)
                 {
                     for (int s0 = 0; s0 < steps; s0++)

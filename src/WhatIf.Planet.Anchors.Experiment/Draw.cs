@@ -9,14 +9,14 @@ using WhatIf.Planet.WorldGen;
 
 namespace WhatIf.Planet.Anchors.Experiment
 {
-    /// <summary>Top view of one area: A (left) and B (right) on the same surface background, the centre region's chart, north up, 600 x 600 px at 120 m each.</summary>
+    /// <summary>Top view of one area: B (anchors) on the surface background, the centre region's chart, north up, 600 x 600 px at 120 m each.</summary>
     public static class Draw
     {
         const int N = 600, Gap = 12; const double Step = 120;
 
-        public static void Image(string path, Area a, List<RegionWorld> worlds, Net na, Net nb, AnchorSet set, PlanetSurface surf)
+        public static void Image(string path, Area a, Net nb, AnchorSet set, PlanetSurface surf)
         {
-            int W = 2 * N + Gap; var img = new byte[W * N * 3]; var ch = RegionWorld.Chart(a.Centre);
+            int W = N; var img = new byte[W * N * 3]; var ch = new RegionChart(a.Centre);
             for (int i = 0; i < img.Length; i++) img[i] = 255;
             for (int py = 0; py < N; py++)
                 for (int px = 0; px < N; px++)
@@ -30,7 +30,7 @@ namespace WhatIf.Planet.Anchors.Experiment
                         case SurfaceKind.Beach: r = 225; g = 210; b = 150; break;
                         default: double f = sm.Forest; r = (byte)(165 - 120 * f); g = (byte)(175 - 60 * f); b = (byte)(95 - 50 * f); break;
                     }
-                    for (int side = 0; side < 2; side++) { int o = (py * W + px + side * (N + Gap)) * 3; img[o] = r; img[o + 1] = g; img[o + 2] = b; }
+                    { int o = (py * W + px) * 3; img[o] = r; img[o + 1] = g; img[o + 2] = b; }
                 }
             bool Px(Vec3 d, int side, out int x, out int y)
             {
@@ -58,17 +58,14 @@ namespace WhatIf.Planet.Anchors.Experiment
                 else if (cls == NightRacer.WorldGen.RoadClass.Secondary) { r = 255; g = 230; b = 60; t = 2; }
                 for (int i = 0; i + 1 < line.Count; i += Math.Max(1, line.Count / 400)) Line(line[i], line[Math.Min(line.Count - 1, i + Math.Max(1, line.Count / 400))], side, r, g, b, t);
             }
-            for (int side = 0; side < 2; side++)
-                foreach (var id in a.Regions)
-                {
-                    var w = RegionWorld.Chart(id);
-                    for (int k = 0; k < 4; k++) { int m = (k + 1) & 3; Line(w.ToDir(w.CornerX[k], w.CornerZ[k]), w.ToDir(w.CornerX[m], w.CornerZ[m]), side, 20, 20, 20, 1); }
-                }
-            foreach (var (line, cls) in na.Draw) Road(line, cls, 0);
-            foreach (var (line, cls) in nb.Draw) Road(line, cls, 1);
-            foreach (var c in set.Corridors.Where(x => !x.Routed)) Line(c.Link.A.Dir, c.Link.B.Dir, 1, 120, 120, 120, 2, 6);
-            foreach (var s in na.Settlements) if (Px(s.Dir, 0, out int x, out int y)) Dot(x, y, 230, 0, 230, s.City ? 9 : 5);
-            foreach (var s in set.Settlements) if (Px(s.Dir, 1, out int x, out int y)) Dot(x, y, 230, 0, 230, s.Class == SettlementClass.City ? 9 : s.Class == SettlementClass.Town ? 7 : 5);
+            foreach (var id in a.Regions)
+            {
+                var w = new RegionChart(id);
+                for (int k = 0; k < 4; k++) { int m = (k + 1) & 3; Line(w.ToDir(w.CornerX[k], w.CornerZ[k]), w.ToDir(w.CornerX[m], w.CornerZ[m]), 0, 20, 20, 20, 1); }
+            }
+            foreach (var (line, cls) in nb.Draw) Road(line, cls, 0);
+            foreach (var c in set.Corridors.Where(x => !x.Routed)) Line(c.Link.A.Dir, c.Link.B.Dir, 0, 120, 120, 120, 2, 6);
+            foreach (var s in set.Settlements) if (Px(s.Dir, 0, out int x, out int y)) Dot(x, y, 230, 0, 230, s.Class == SettlementClass.City ? 9 : s.Class == SettlementClass.Town ? 7 : 5);
             Png.Write(path, W, N, img);
         }
     }

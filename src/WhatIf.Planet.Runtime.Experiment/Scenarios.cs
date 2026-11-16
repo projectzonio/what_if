@@ -83,8 +83,6 @@ namespace WhatIf.Planet.Runtime.Experiment
         [DllImport("winmm.dll")] static extern uint timeBeginPeriod(uint ms);
         public static void HighResTimer() { try { timeBeginPeriod(1); } catch (Exception) { } }
 
-        /// <summary>RG-173: region worlds on the planet surface base (RegionWorld.BuildSurface). One PlanetSurface per worker thread (it keeps caches and is not thread safe: RegionWorld.ThreadSurface).</summary>
-        public static Func<RegionId, RegionWorld> Factory => id => RegionWorld.BuildSurface(id, Seed, RegionWorld.ThreadSurface(Seed));
         /// <summary>RG-173: the far layer's height function = the surface height the region base uses (PlanetSurface.Height of the unit direction); own PlanetSurface, called from the main thread only.</summary>
         public static Func<Vec3, double> HeightFunc() { var surf = new WhatIf.Planet.Surface.PlanetSurface(Seed); return d => surf.Height(d); }
 

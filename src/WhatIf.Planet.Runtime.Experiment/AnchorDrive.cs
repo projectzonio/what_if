@@ -21,7 +21,7 @@ namespace WhatIf.Planet.Runtime.Experiment
         public void Build(QuadSector sec, AdaptedSector o) => AnchorSector.Build(w, sec, o);
     }
 
-    /// <summary>RG-178 row s6: the runtime drive along a corridor chain of the RG-177 areas, region path (A) and anchor path (B) on the same camera path. Writes rows-adrive-{A|B}.txt.</summary>
+    /// <summary>RG-178 row s6: the runtime drive along a corridor chain of the RG-177 areas, anchor path (B; the region path A was removed in RG-185). Writes rows-adrive-B.txt.</summary>
     public static class AnchorDrive
     {
         static string F(double v, string f = "F3") => Stats.F(v, f);
@@ -39,18 +39,18 @@ namespace WhatIf.Planet.Runtime.Experiment
             return best;
         }
 
-        public static int Run(string dir, string variant, double seconds, double speed)
+        public static int Run(string dir, double seconds, double speed)
         {
             var path = PickPath(speed * seconds, out string area);
             double secs = Math.Min(seconds, path.LengthM / speed - 1); const double Warm = 10.0;
-            Console.WriteLine($"variant {variant}, path from area {area}: {path.LengthM / 1000:F1} km, {path.RegionBorders} region borders, {path.FaceEdges} cube edges; drive {secs:F0} s at {speed} m/s");
-            var rows = new List<Row>(); string sfx = "-" + variant;
+            Console.WriteLine($"path from area {area}: {path.LengthM / 1000:F1} km, {path.RegionBorders} region borders, {path.FaceEdges} cube edges; drive {secs:F0} s at {speed} m/s");
+            var rows = new List<Row>(); string sfx = "-B";
             rows.Add(Row.Report("s6-path" + sfx, $"{path.LengthM / 1000:F1} km, {path.RegionBorders} region borders, {path.FaceEdges} cube edges, {secs:F0} s at {speed} m/s", $"area {area}; chain: {path.Description}"));
             Func<double, Vec3> dirAt = t => path.DirAtS(speed * t);
             GC.Collect(); GC.WaitForPendingFinalizers(); GC.Collect(); long gc0 = GC.GetTotalMemory(true);
             AnchorWorld aw = new AnchorWorld(Scenarios.Seed);
             var hs = Scenarios.HeightFunc();
-            using (var s = variant == "B" ? new PlanetStreamer(id => { aw.Prepare(id); return new AnchorContent(aw); }, Scenarios.HeightFunc()) : new PlanetStreamer(Scenarios.Factory, Scenarios.HeightFunc()))
+            using (var s = new PlanetStreamer(id => { aw.Prepare(id); return new AnchorContent(aw); }, Scenarios.HeightFunc()))
             {
                 s.PrebuildFar(3);
                 double settleS = Scenarios.Settle(s, dirAt(0), 0.0, 180, true);

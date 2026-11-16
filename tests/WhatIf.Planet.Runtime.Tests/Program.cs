@@ -8,7 +8,7 @@ using WhatIf.Planet.Runtime;
 using WhatIf.Planet.WorldGen;
 
 // Dependency-free tests for WhatIf.Planet.Runtime (RG-172): exit 0 = ALL PASSED, 1 = a check failed. The streamer is driven with a cheap region factory
-// (RegionWorld.Chart, no Generator.Run) and a fake sector builder, so every test takes milliseconds; the real builders are covered by the experiment (t8).
+// (a no-op region factory) and a fake sector builder, so every test takes milliseconds; the real builders are covered by the experiment (t8).
 var failures = 0;
 void Check(string name, bool ok, string detail = "")
 {
@@ -64,9 +64,9 @@ Vec3 Tangent(Vec3 dir) => Vec3.Cross(dir, new Vec3(0.3, 0.9, 0.1)).Normalized();
 }
 
 // ---- hole only when ready ----
-PlanetStreamer Make(Func<RegionId, RegionWorld> factory, Action<RegionWorld, QuadSector, AdaptedSector> build, StreamerParams p = null)
-    => new PlanetStreamer(factory, height, p, null, build);
-void Fake(RegionWorld w, QuadSector s, AdaptedSector o) { o.Lx[0] = s.Id.Row; o.Lx[1] = s.Id.Col; o.Lx[2] = s.Id.Face; Thread.Sleep(1); }
+PlanetStreamer Make(Action<RegionId> region, Action<QuadSector, AdaptedSector> build, StreamerParams p = null)
+    => new PlanetStreamer(id => { region(id); return new FakeContent(build); }, height, p);
+void Fake(QuadSector s, AdaptedSector o) { o.Lx[0] = s.Id.Row; o.Lx[1] = s.Id.Col; o.Lx[2] = s.Id.Face; Thread.Sleep(1); }
 bool Pump(PlanetStreamer s, Vec3 dir, double alt, Func<bool> until, double seconds = 15)
 {
     var sw = Stopwatch.StartNew();
@@ -75,7 +75,7 @@ bool Pump(PlanetStreamer s, Vec3 dir, double alt, Func<bool> until, double secon
 }
 {
     var gate = new ManualResetEventSlim(false); var seenWrong = 0;
-    using (var s = Make(id => RegionWorld.Chart(id), (w, sec, o) => { gate.Wait(); Fake(w, sec, o); }))
+    using (var s = Make(id => { }, (sec, o) => { gate.Wait(); Fake(sec, o); }))
     {
         Vec3 g = At(1, -0.2, 0.4);
         for (int i = 0; i < 30; i++) { s.Update(g, 2.0, 1 / 60.0); Thread.Sleep(2); }
@@ -92,7 +92,7 @@ bool Pump(PlanetStreamer s, Vec3 dir, double alt, Func<bool> until, double secon
 // ---- a sector waits for its region world (no fallback), the far layer keeps covering ----
 {
     var gate = new ManualResetEventSlim(false);
-    using (var s = Make(id => { gate.Wait(); return RegionWorld.Chart(id); }, Fake))
+    using (var s = Make(id => gate.Wait(), Fake))
     {
         Vec3 g = At(2, 0.1, 0.1);
         for (int i = 0; i < 40; i++) { s.Update(g, 2.0, 1 / 60.0); Thread.Sleep(2); }
@@ -106,7 +106,7 @@ bool Pump(PlanetStreamer s, Vec3 dir, double alt, Func<bool> until, double secon
 // ---- altitude: no near sector requested above 1500 m, regions only below 3000 m ----
 {
     int calls = 0;
-    using (var s = Make(id => { Interlocked.Increment(ref calls); return RegionWorld.Chart(id); }, Fake))
+    using (var s = Make(id => Interlocked.Increment(ref calls), Fake))
     {
         Vec3 g = At(3, 0.3, -0.1); Vec3 t = Tangent(g);
         for (int i = 0; i < 60; i++) { s.Update(Move(g, t, i * 4.0), 5000.0, 1 / 60.0); Thread.Sleep(2); }
@@ -121,7 +121,7 @@ bool Pump(PlanetStreamer s, Vec3 dir, double alt, Func<bool> until, double secon
 // ---- caches are bounded; a moving camera keeps up ----
 {
     var p = new StreamerParams { MaxSectors = 40, MaxRegions = 3 };
-    using (var s = Make(id => RegionWorld.Chart(id), Fake, p))
+    using (var s = Make(id => { }, Fake, p))
     {
         Vec3 g = At(4, -0.4, 0.2); Vec3 t = Tangent(g); double dist = 0; int notReady300 = 0;
         var sw = Stopwatch.StartNew(); double last = 0;
@@ -140,3 +140,10 @@ bool Pump(PlanetStreamer s, Vec3 dir, double alt, Func<bool> until, double secon
 
 Console.WriteLine(failures == 0 ? "ALL PASSED" : failures + " FAILED");
 return failures == 0 ? 0 : 1;
+
+sealed class FakeContent : ISectorContent
+{
+    readonly Action<QuadSector, AdaptedSector> build;
+    public FakeContent(Action<QuadSector, AdaptedSector> build) { this.build = build; }
+    public void Build(QuadSector sec, AdaptedSector o) => build(sec, o);
+}
