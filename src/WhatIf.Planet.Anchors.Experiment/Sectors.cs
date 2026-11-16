@@ -169,7 +169,7 @@ namespace WhatIf.Planet.Anchors.Experiment
 
         public sealed class SweepResult
         {
-            public long Instances, Differing, FootInstances, FootDiffering, Sectors, FootVertices, FootAbove010, FootRoadSectors, StreetVertices, StreetAbove010; public double StreetMaxAbove = double.NegativeInfinity; public double MaxAbove = double.NegativeInfinity, MaxBelow = double.NegativeInfinity;
+            public long Instances, Differing, FootInstances, FootDiffering, Sectors, FootVertices, FootAbove010, FootRoadSectors, StreetVertices, StreetAbove010; public long[] StreetAboveByCode = new long[4]; public string StreetWorst = ""; public double StreetMaxAbove = double.NegativeInfinity; public double MaxAbove = double.NegativeInfinity, MaxBelow = double.NegativeInfinity;
             public int Hmm; public string WorstAbove = "";
         }
 
@@ -187,7 +187,7 @@ namespace WhatIf.Planet.Anchors.Experiment
                     if (v.FootStreets != null)
                     {
                         var sF = new bool[AdaptedSector.Count]; var sD = new double[AdaptedSector.Count];
-                        if (v.FootStreets(id, o, sF, sD) > 0) for (int k = 0; k < AdaptedSector.Count; k++) if (sF[k]) { res.StreetVertices++; if (sD[k] > 0.10) res.StreetAbove010++; res.StreetMaxAbove = Math.Max(res.StreetMaxAbove, sD[k]); }
+                        if (v.FootStreets(id, o, sF, sD) > 0) for (int k = 0; k < AdaptedSector.Count; k++) if (sF[k]) { res.StreetVertices++; if (sD[k] > 0.10) { res.StreetAbove010++; res.StreetAboveByCode[o.Surface[k]]++; } if (sD[k] > res.StreetMaxAbove) { res.StreetMaxAbove = sD[k]; res.StreetWorst = $"{id} vertex {k} code {o.Surface[k]}"; } }
                     }
                     for (int k = 0; k < AdaptedSector.Count; k++)
                     {
@@ -329,6 +329,7 @@ namespace WhatIf.Planet.Anchors.Experiment
                 var rb = s1[a.Name].b;
                 rows.Add(new[] { "k3", a.Name, "s2 street footprint (ground edges of the settlement worlds incl. entrance roads, within half width): vertices; > 0.10 m above the street; max above (m)", "-",
                     $"{rb.StreetVertices}; {rb.StreetAbove010}; {P(rb.StreetMaxAbove, "F3")}", "0, or each remaining one named", rb.StreetAbove010 == 0 ? "PASS" : "FAIL" });
+                notes.Add($"area {a.Name} k3 remaining street vertices > 0.10 m by surface code ground / corridor / street / shoulder: {string.Join(" / ", rb.StreetAboveByCode)}; worst {rb.StreetWorst}");
                 var rr = kP95[a.Name].Select(x => x.b / x.a).ToList(); var med = rr.OrderBy(x => x).ElementAt(rr.Count / 2);
                 rows.Add(new[] { "k4", a.Name, $"s3 warm P95 B / A, {rr.Count} repeats on the same {SeededSectors} seeded sectors (A / B ms per repeat), median of the repeats", string.Join("; ", kP95[a.Name].Select(x => P(x.a))), $"{string.Join("; ", kP95[a.Name].Select(x => P(x.b)))} -> ratios {string.Join(" / ", rr.Select(x => P(x)))}, median {P(med)} x",
                     "median <= 1.25 x (RG-181 rule)", med <= 1.25 ? "PASS" : "FAIL" });
