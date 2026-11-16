@@ -37,7 +37,7 @@ namespace WhatIf.Planet.Anchors.Experiment
             if (args[0] == "corridors") return Corridors.Run(dir, areas, Opt("--md", null), Opt("--csv", null), Opt("--sha", ""), Opt("--hw", ""), Opt("--unity", ""));
             if (args[0] == "stalls" || args[0] == "seg") return Stalls.Run(dir, areas, args.Length > 3 ? args[2] : null, args.Length > 3 ? int.Parse(args[3], Inv) : -1);   // RG-184: replaces the hard-coded seg mode
             if (args[0] == "settlements") return SettlementRows.Run(dir, areas, Opt("--md", null), Opt("--csv", null), Opt("--sha", ""), Opt("--hw", ""), Opt("--unity", ""));
-            if (args[0] == "sectors") return Sectors.Run(dir, areas, Opt("--md", null), Opt("--csv", null), Opt("--sha", ""), Opt("--hw", ""));
+            if (args[0] == "sectors") return Sectors.Run(dir, areas, Opt("--md", null), Opt("--csv", null), Opt("--sha", ""), Opt("--hw", ""), Array.IndexOf(args, "--closeout") >= 0);
             if (args[0] == "smoke")
             {
                 var a = areas[args.Length > 2 ? int.Parse(args[2]) : 1]; var w = new AnchorWorld(Seed); var vb = Sectors.VariantB(w); var o = new AdaptedSector(); var inF = new bool[AdaptedSector.Count]; var dy = new double[AdaptedSector.Count];

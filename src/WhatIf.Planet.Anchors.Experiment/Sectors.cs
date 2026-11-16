@@ -202,9 +202,12 @@ namespace WhatIf.Planet.Anchors.Experiment
             return res;
         }
 
-        public static int Run(string dir, List<Area> areas, string md, string csv, string sha, string hw)
+        public static int Run(string dir, List<Area> areas, string md, string csv, string sha, string hw, bool closeout = false)
         {
             var rows = new List<string[]>(); var notes = new List<string>();
+            // RG-184 close-out (rows k1-k4): stall summary first (warm segment timings, own anchor sets), per-area facts collected below
+            Dictionary<string, Stalls.Summary> stalls = null; var kMem = new Dictionary<string, double>(); var kCold = new Dictionary<string, double>(); var kP95 = new Dictionary<string, List<(double a, double b)>>(); var kSame = new Dictionary<string, (long diff, int same, int n)>();
+            if (closeout) { var sbs = new StringBuilder(); stalls = Stalls.Collect(areas, s => { Console.WriteLine(s); sbs.AppendLine(s); }); File.WriteAllText(Path.Combine(dir, "stalls.txt"), sbs.ToString()); }
             void Row(string row, string area, string metric, string a, string b, string target, string verdict) => rows.Add(new[] { row, area, metric, a, b, target, verdict });
             string P(double v, string f = "F2") => F(v, f);
             var s1 = new Dictionary<string, (SweepResult a, SweepResult b)>(); var s3 = new Dictionary<string, (List<double> a, List<double> b, List<double> bCold)>();
@@ -221,7 +224,7 @@ namespace WhatIf.Planet.Anchors.Experiment
                 var aw = new AnchorWorld(Seed);
                 { var o = new AdaptedSector(); foreach (var r in a.Regions) foreach (var id in SectorsOf(r)) AnchorSector.Build(aw, new QuadSector(id), o); }
                 var tsw = AnchorWorld.ThreadSurface(Seed); GC.Collect(); GC.WaitForPendingFinalizers(); GC.Collect(); long m1 = GC.GetTotalMemory(true);
-                double bMb = (m1 - m0) / 1048576.0;
+                double bMb = (m1 - m0) / 1048576.0; kMem[a.Name] = bMb;
                 GC.Collect(); GC.WaitForPendingFinalizers(); GC.Collect(); long a0 = GC.GetTotalMemory(true); long a1 = a0;   // A: retained = sum of the region worlds measured here via a rebuild delta
                 long ra0 = GC.GetTotalMemory(true); var tmp = new List<RegionWorld>(); foreach (var id in a.Regions) tmp.Add(RegionWorld.BuildSurface(id, Seed)); GC.Collect(); GC.WaitForPendingFinalizers(); GC.Collect(); long ra1 = GC.GetTotalMemory(true);
                 double aMb = (ra1 - ra0) / 1048576.0; GC.KeepAlive(tmp); tmp = null;
@@ -256,7 +259,14 @@ namespace WhatIf.Planet.Anchors.Experiment
                 foreach (var id in list) { long t0 = Stopwatch.GetTimestamp(); vbc.Build(id, oo); tbc.Add((Stopwatch.GetTimestamp() - t0) * 1000.0 / Stopwatch.Frequency); }
                 notes.Add($"area {a.Name} s3 cold ingredients (RG-181): slowest profiled segment {awc.RoutedLinks.Select(r => r.MaxSegmentSeconds).DefaultIfEmpty(0).Max() * 1000:F0} ms of {awc.RoutedLinks.Sum(r => r.ProfiledSegments)} profiled; slowest settlement world {awc.Worlds.Select(w => w.Seconds).DefaultIfEmpty(0).Max() * 1000:F0} ms of {awc.WorldCount} ({awc.Worlds.Count(w => w.Seconds > 0.1)} over 100 ms); routes {awc.RoutedCount}");
                 { var sl = awc.RoutedLinks.Select(r => (r, g: r.SlowestSegment)).Where(t => t.g != null).OrderByDescending(t => t.g.Seconds).First(); notes.Add($"area {a.Name} s3 cold slowest segment: {sl.r.C.Link.RoadClass} {sl.r.C.Link.A} - {sl.r.C.Link.B} segment {sl.g.Index} of {sl.r.SegmentCount}, {sl.g.LengthM:F0} m, {sl.g.BeyondCurve} stations beyond the curve limit, {sl.g.Seconds * 1000:F0} ms, joints H {sl.r.C.PinH[sl.g.Index]:F1} / {sl.r.C.PinH[sl.g.Index + 1]:F1} m, grades {sl.r.C.PinG[sl.g.Index]:F3} / {sl.r.C.PinG[sl.g.Index + 1]:F3}, meander scale {sl.r.C.MeanderScale}"); }
-                s3[a.Name] = (ta, tbw, tbc);
+                s3[a.Name] = (ta, tbw, tbc); kCold[a.Name] = tbc.Max(); kP95[a.Name] = new List<(double, double)> { (Stats.Q(ta, 0.95), Stats.Q(tbw, 0.95)) };
+                for (int rep = 1; closeout && rep < 3; rep++)   // k4: two more repeats of the warm A / B timing on the same list (median of 3 repeats)
+                {
+                    var ra2 = new List<double>(); var rb2 = new List<double>();
+                    foreach (var id in list) { long t0 = Stopwatch.GetTimestamp(); va.Build(id, oo); ra2.Add((Stopwatch.GetTimestamp() - t0) * 1000.0 / Stopwatch.Frequency); }
+                    foreach (var id in list) { long t0 = Stopwatch.GetTimestamp(); vb.Build(id, oo); rb2.Add((Stopwatch.GetTimestamp() - t0) * 1000.0 / Stopwatch.Frequency); }
+                    kP95[a.Name].Add((Stats.Q(ra2, 0.95), Stats.Q(rb2, 0.95)));
+                }
                 var worstW = names.OrderByDescending(x => x.Item1).First(); var worstC = tbc.Select((x, i) => (x, i)).OrderByDescending(x => x.x).First();
                 Row("s3", a.Name, $"sector build, {SeededSectors} seeded sectors of the area, single thread, warm (A: region worlds built; B: anchors, routes, profiles and settlement worlds cached): median / P95 / worst (ms)", $"{P(Stats.Q(ta, 0.5))} / {P(Stats.Q(ta, 0.95))} / {P(ta.Max())}", $"{P(Stats.Q(tbw, 0.5))} / {P(Stats.Q(tbw, 0.95))} / {P(tbw.Max())}", "P95 B <= 1.25 x A", Stats.Q(tbw, 0.95) <= 1.25 * Stats.Q(ta, 0.95) ? "PASS" : "FAIL");
                 Row("s3", a.Name, "the same list built cold by B (fresh AnchorWorld: routes, segment profiles and settlement worlds on first use, in list order): median / P95 / worst (ms)", "-", $"{P(Stats.Q(tbc, 0.5))} / {P(Stats.Q(tbc, 0.95))} / {P(tbc.Max())}", "report", "report");
@@ -284,11 +294,43 @@ namespace WhatIf.Planet.Anchors.Experiment
                 // ---- determinism of B sectors: another thread, reverse order, fresh anchor world
                 var sample = list.Take(200).ToList(); var h1 = new List<ulong>(); foreach (var id in sample) { vb.Build(id, oo); h1.Add(SectorHash(oo)); }
                 var h2 = new ulong[sample.Count]; var th = new Thread(() => { var w2 = new AnchorWorld(Seed); var o2 = new AdaptedSector(); for (int i = sample.Count - 1; i >= 0; i--) { AnchorSector.Build(w2, new QuadSector(sample[i]), o2); h2[i] = SectorHash(o2); } }); th.Start(); th.Join();
-                int same = Enumerable.Range(0, sample.Count).Count(i => h1[i] == h2[i]);
+                int same = Enumerable.Range(0, sample.Count).Count(i => h1[i] == h2[i]); kSame[a.Name] = (rb.Differing, same, sample.Count);
                 Row("s1", a.Name, "B sector determinism: 200 seeded sectors rebuilt on another thread in reverse order with a fresh anchor world: identical sector hashes", "-", $"{same} / {sample.Count}", "all", same == sample.Count ? "PASS" : "FAIL");
             }
+            if (closeout) KRows(dir, areas, rows, notes, stalls, kMem, kCold, kP95, kSame, s1);
             Write(dir, md, csv, rows, notes, areas, sha, hw);
             return 0;
+        }
+
+        /// <summary>RG-181 s4 anchor cache (MiB) per area: the k2 baseline (RG-182 outbox).</summary>
+        static readonly Dictionary<string, double> Rg181Cache = new Dictionary<string, double> { ["A"] = 4.2, ["B"] = 6.9 };
+
+        /// <summary>RG-184 rows k1-k4 from the facts this run collected (r7 from the hash-*.txt files of the runner's three hash processes in the same folder).</summary>
+        static void KRows(string dir, List<Area> areas, List<string[]> rows, List<string> notes, Dictionary<string, Stalls.Summary> stalls, Dictionary<string, double> kMem, Dictionary<string, double> kCold,
+            Dictionary<string, List<(double a, double b)>> kP95, Dictionary<string, (long diff, int same, int n)> kSame, Dictionary<string, (SweepResult a, SweepResult b)> s1)
+        {
+            string P(double v, string f = "F2") => F(v, f);
+            Dictionary<string, string> Hashes(string mode) { var f = Path.Combine(dir, $"hash-{mode}.txt"); return File.Exists(f) ? File.ReadAllLines(f).Where(l => l.Contains(",")).ToDictionary(l => l.Split(',')[0], l => l.Split(',')[1]) : null; }
+            var hf = Hashes("forward"); var hr = Hashes("reverse"); var ht = Hashes("threads4");
+            foreach (var a in areas)
+            {
+                var st = stalls[a.Name];
+                bool k1 = st.MaxMs <= 300 && kCold[a.Name] <= 300;
+                rows.Add(new[] { "k1", a.Name, $"stall exits (segments ending beyond the curve limit) / stations beyond; slowest segment profile (warm); s3 cold worst sector. Before = RG-182 joints, after = joint slide (candidate b, {st.Moved} corridors moved a joint)",
+                    $"{st.ExitsBefore} / {st.StationsBefore}; {P(st.MaxMsBefore, "F0")} ms", $"{st.Exits} / {st.Stations}; {P(st.MaxMs, "F0")} ms ({st.Slowest}); cold worst {P(kCold[a.Name], "F0")} ms",
+                    "0 stall exits or each named with cause; segment <= 300 ms; cold worst <= 300 ms", k1 ? (st.Exits == 0 ? "PASS" : $"PASS ({st.Exits} named)") : "FAIL" });
+                foreach (var n in st.Named) notes.Add($"area {a.Name} k1 remaining stall exit: {n}");
+                bool r7 = hf != null && hr != null && ht != null && hf.TryGetValue(a.Name, out var h0) && hr.TryGetValue(a.Name, out var h1) && ht.TryGetValue(a.Name, out var h2) && h0 == h1 && h1 == h2;
+                double ratio = kMem[a.Name] / Rg181Cache[a.Name]; var ks = kSame[a.Name];
+                rows.Add(new[] { "k2", a.Name, $"s4 anchor cache after touching every sector (settlement worlds keep terrain model + StreetSet only) vs RG-181 {P(Rg181Cache[a.Name], "F1")} MiB; r7 anchor hash forward / reverse / 4 threads; s1 differing bits; 200 / 200 determinism",
+                    "-", $"{P(kMem[a.Name], "F1")} MiB = {P(ratio)} x; r7 {(r7 ? "identical" : "DIFFERENT or missing")}; s1 {ks.diff} bits; {ks.same} / {ks.n}", "<= 3 x; r7 + s1 + 200/200 unchanged", ratio <= 3 && r7 && ks.diff == 0 && ks.same == ks.n ? "PASS" : "FAIL" });
+                var rb = s1[a.Name].b;
+                rows.Add(new[] { "k3", a.Name, "s2 street footprint (ground edges of the settlement worlds incl. entrance roads, within half width): vertices; > 0.10 m above the street; max above (m)", "-",
+                    $"{rb.StreetVertices}; {rb.StreetAbove010}; {P(rb.StreetMaxAbove, "F3")}", "0, or each remaining one named", rb.StreetAbove010 == 0 ? "PASS" : "FAIL" });
+                var rr = kP95[a.Name].Select(x => x.b / x.a).ToList(); var med = rr.OrderBy(x => x).ElementAt(rr.Count / 2);
+                rows.Add(new[] { "k4", a.Name, $"s3 warm P95 B / A, {rr.Count} repeats on the same {SeededSectors} seeded sectors (A / B ms per repeat), median of the repeats", string.Join("; ", kP95[a.Name].Select(x => P(x.a))), $"{string.Join("; ", kP95[a.Name].Select(x => P(x.b)))} -> ratios {string.Join(" / ", rr.Select(x => P(x)))}, median {P(med)} x",
+                    "median <= 1.25 x (RG-181 rule)", med <= 1.25 ? "PASS" : "FAIL" });
+            }
         }
 
         /// <summary>Level-15 sectors whose disc reaches the circle (centre-to-centre within radius + half diagonal): breadth-first from the sector under p.</summary>

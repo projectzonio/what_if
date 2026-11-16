@@ -38,6 +38,8 @@ switch (mode)
     case "report": return Report();
     case "profile": return Profile();
     case "adrive": return AnchorDrive.Run(dir, Opt("--variant", "B"), double.Parse(Opt("--seconds", "300")), 120.0);
+    case "cpath": case "cdrive": case "cverify": case "ccold": case "cflight": case "ct9": return AnchorRun.Run(mode, dir, Opt);   // RG-184 B5
+    case "creport": return AnchorRun.Report(dir, args[2], args[3], Opt("--sha", "?"), Opt("--hw", "?"), Opt("--wall", "?"));
 }
 Console.Error.WriteLine("unknown mode " + mode); return 2;
 
