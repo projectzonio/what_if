@@ -99,6 +99,8 @@ namespace NightRacer.Kn5Test
                 ColliderRadiusM = SF("--planet-collider-m", 200f), FarOn = Arg("--planet-far", "1") != "0"
             };
             pview.SetFrame(pspawn.Dir);
+            // RG-186: planet scatter (trees, bushes, houses, street trees, rocks), --planet-scatter 0|1 (default 1), --planet-scatter-dist a,b,c,d (tree LOD1, tree far, bush, house)
+            if (Arg("--planet-scatter", "1") == "1" && !pEmpty) { NightRacer.StreamingRuntime.WorldGenScatter.ConfigureDistances(prep.preset, Arg("--planet-scatter-dist")); pview.EnableScatter(cam); rep.notes.Add("RG-186 planet scatter on: " + NightRacer.StreamingRuntime.WorldGenScatter.DistNote); }
             if (!pEmpty) { pview.CreateWater(); pview.Streamer.PrebuildFar(3); }
             procBaseMiB = (double)Mem().PrivateUsage / MiB; prep.privateMiBStart = procBaseMiB;
             rep.notes.Add("RG-179 planet viewer: run " + pRun + ", spawn " + pspawn.Name + ", emit " + prep.emit + ", bake " + prep.bake + ", colliders " + cols + ", upload budget " + F1(pview.UploadBudgetMs) + " ms, empty " + pEmpty);
@@ -374,6 +376,7 @@ namespace NightRacer.Kn5Test
                 prep.rows.Add("v1 far node build + upload: " + pview.FarCost.Summary);
                 prep.rows.Add("v6 rebase: " + pview.RebaseCost.Summary + "; " + pview.Rebases + " rebases; re-emitted sectors " + pview.ReEmitted + "; max carried position error " + F3(prep.maxRebaseJumpM) + " m");
                 if (pview.SectorCost.Count > 0) Check("v1: sector integration P95 <= 1.0 ms", s95 <= 1.0, "P95 " + F3(s95) + " ms, max " + F3(pview.SectorCost.Max) + " ms over " + pview.SectorCost.Count + " sectors");
+                if (pview.Scatter != null) prep.rows.Add("RG-186 " + pview.Scatter.Describe());
                 pview.Dispose();
             }
             if (pRun == "fly" || pRun == "drive" || pRun == "orbit") SpikeSummary();

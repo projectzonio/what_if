@@ -48,6 +48,9 @@ namespace NightRacer.PlanetViewer
         readonly ConcurrentDictionary<SectorId, SectorMeshData> prepared = new ConcurrentDictionary<SectorId, SectorMeshData>();
         readonly ConcurrentBag<SectorMeshData> dataPool = new ConcurrentBag<SectorMeshData>();
         PObj water; AnchorWorld anchors;
+        // ---- RG-186 planet scatter (one block): created by EnableScatter, fed from OnBuilt (worker), shown from Integrate, refreshed at Rebase ----
+        public PlanetScatterLayer Scatter; [ThreadStatic] static float[] tlsForestV;
+        public void EnableScatter(Camera cam) { Scatter = new PlanetScatterLayer(Seed); Scatter.SetCamera(cam); }
         public readonly CostLog SectorCost = new CostLog(), FarCost = new CostLog(), MeshOnly = new CostLog(), ColliderCost = new CostLog(), UpdateCost = new CostLog(), SyncCost = new CostLog(), RebaseCost = new CostLog(), PlaceCost = new CostLog(), ActiveCost = new CostLog();
         public int WaterRebuilds, Rebases, ReEmitted, Reprepared, FarBuilds, SectorBuilds, SectorRemoved, FarRemoved, PreparedTrimmed;
         public double LastAltitudeM, LastGroundM; public PVec3 CamPlanet; public SectorId CamSector;
@@ -127,6 +130,7 @@ namespace NightRacer.PlanetViewer
             d.Id = id; d.Sec = new QuadSector(id); d.Emitted = false;
             Array.Copy(o.World, d.World, SectorMeshData.Count); Array.Copy(o.Lx, d.Lx, SectorMeshData.Count); Array.Copy(o.Ly, d.Ly, SectorMeshData.Count); Array.Copy(o.Lz, d.Lz, SectorMeshData.Count);
             var surf = PlanetColors.Surface(Seed); const int G = 8, V = SectorMeshData.V; var fg = new float[(G + 1) * (G + 1)];
+            var sc = Scatter; float[] forestV = sc != null ? (tlsForestV ?? (tlsForestV = new float[SectorMeshData.Count])) : null;   // RG-186
             for (int gj = 0; gj <= G; gj++) for (int gi = 0; gi <= G; gi++) { PVec3 w = o.World[gj * 8 * V + gi * 8]; fg[gj * (G + 1) + gi] = surf.Sample(w.Normalized()).Forest; }
             for (int j = 0; j < V; j++)
                 for (int i = 0; i < V; i++)
@@ -134,8 +138,10 @@ namespace NightRacer.PlanetViewer
                     int n = j * V + i; float fx = i / 8f, fy = j / 8f; int ix = Math.Min(G - 1, (int)fx), iy = Math.Min(G - 1, (int)fy); float tx = fx - ix, ty = fy - iy;
                     float f0 = fg[iy * (G + 1) + ix] * (1 - tx) + fg[iy * (G + 1) + ix + 1] * tx, f1 = fg[(iy + 1) * (G + 1) + ix] * (1 - tx) + fg[(iy + 1) * (G + 1) + ix + 1] * tx, forest = f0 * (1 - ty) + f1 * ty;
                     double h = o.PlanetBase[n] + o.Contribution[n]; byte code = o.Surface[n];
+                    if (forestV != null) forestV[n] = forest;
                     PVec3 wv = o.World[n]; d.Col[n] = code != 0 && h >= 0 ? PlanetColors.OfCode(code) : PlanetColors.Of(h, forest, (float)Math.Abs(wv.Y / wv.Length));
                 }
+            if (sc != null) sc.OnBuilt(id, o, forestV);   // RG-186: before the data is published, so Integrate always finds the list
             PlanetFrame f = Frame;
             if (Mode == EmitMode.Own) SectorMesh.EmitOwn(d); else SectorMesh.EmitShared(d, f);
             d.Bnd = SectorMesh.BoundsOf(d);
@@ -170,6 +176,7 @@ namespace NightRacer.PlanetViewer
             if (Mode == EmitMode.Shared) foreach (var kv in sectors) { ReEmit(kv.Value); }
             foreach (var kv in sectors) if (Mode == EmitMode.Own || true) PlaceSector(kv.Value);
             foreach (var kv in far) Place(kv.Value);
+            if (Scatter != null) Scatter.Rebase(Frame);   // RG-186
             if (water != null && water.Go.activeSelf) BuildWater();
             RebaseCost.Add(sw.Elapsed.TotalMilliseconds);
             return old;
@@ -229,7 +236,7 @@ namespace NightRacer.PlanetViewer
             }
         }
 
-        void PreparedRelease(SectorId id) { SectorMeshData d; if (prepared.TryRemove(id, out d)) dataPool.Add(d); }
+        void PreparedRelease(SectorId id) { if (Scatter != null) Scatter.Release(id); SectorMeshData d; if (prepared.TryRemove(id, out d)) dataPool.Add(d); }
 
         void Integrate(SectorId id)
         {
@@ -248,6 +255,7 @@ namespace NightRacer.PlanetViewer
             m.Restart(); p.Go.SetActive(true); ActiveCost.Add(m.Elapsed.TotalMilliseconds);
             p.ColliderOn = false; p.Bake = null; p.BakeDone = false;
             sectors[id] = p; SectorBuilds++;
+            if (Scatter != null) Scatter.Show(id, d.Sec, Frame);   // RG-186
             SectorCost.Add(s.Elapsed.TotalMilliseconds);
         }
 
@@ -328,6 +336,6 @@ namespace NightRacer.PlanetViewer
         public int SectorObjects => sectors.Count; public int FarObjects => far.Count; public int PreparedCount => prepared.Count;
         public int CollidersOn { get { int n = 0; foreach (var kv in sectors) if (kv.Value.ColliderOn) n++; return n; } }
 
-        public void Dispose() { Streamer.Dispose(); }
+        public void Dispose() { if (Scatter != null) Scatter.Unhook(); Streamer.Dispose(); }
     }
 }

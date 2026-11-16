@@ -26,6 +26,8 @@ namespace NightRacer.StreamingRuntime
         static readonly Dictionary<string, float[]> DistTable = new Dictionary<string, float[]>
         {
             { "Low", new[] { 60f, 250f, 50f, 250f } },
+            { "planet-low", new[] { 60f, 250f, 50f, 250f } },     // RG-186: planet viewer presets (same rows as Low / a bounded max: the near ring of the planet is a few hundred m)
+            { "planet-max", new[] { 150f, 600f, 100f, 600f } },
             { "worldgen-max", new[] { 200f, 1200f, 120f, 1200f } },   // candidate (c) of the rework-1 measurement: P95 +0.0 ms vs 60/250, no hitch (docs §12); drawn range is bounded by the loaded sector ring
         };
         public static string DistNote = "";
@@ -41,20 +43,22 @@ namespace NightRacer.StreamingRuntime
                 row = new float[4]; for (int i = 0; i < 4; i++) row[i] = float.Parse(t[i], System.Globalization.CultureInfo.InvariantCulture);
                 used = "override";
             }
-            TreeLod1M = row[0]; TreeLod2M = row[1]; BushM = row[2]; HouseM = row[3];
+            TreeLod1M = row[0]; TreeLod2M = row[1]; BushM = row[2]; HouseM = row[3]; RockM = Mathf.Max(BushM * 2f, 100f);
             DistNote = "distances (" + used + ") tree LOD1 " + TreeLod1M + " / tree far " + TreeLod2M + " / bush " + BushM + " / house " + HouseM + " m";
         }
-        static float MaxDist { get { return Mathf.Max(Mathf.Max(TreeLod2M, HouseM), BushM); } }
+        /// <summary>RG-186: rock draw distance (m), viewer-only kind (planet demo); follows BushM x 2 with a floor of 100 m.</summary>
+        public static float RockM = 100f;
+        static float MaxDist { get { return Mathf.Max(Mathf.Max(Mathf.Max(TreeLod2M, HouseM), BushM), RockM); } }
         public const float RebuildMoveM = 16f, RebuildTurnDeg = 8f, WidenDeg = 14f, CullRadiusM = 7f;
         const int Chunk = 1000;   // instances per RenderMeshInstanced call (Kn5GrassField uses 1000 on this project; Unity splits further if the platform limit is lower)
-        const int BTree1 = 0, BTree2 = 1, BBush = 2, BHouse = 3, Buckets = 4;
+        const int BTree1 = 0, BTree2 = 1, BBush = 2, BHouse = 3, BRock0 = 4, Buckets = 7;   // RG-186: three rock buckets (kind 10 + variant), only filled by the planet layer
 
-        sealed class SectorData { public Matrix4x4[] M; public byte[] Kind; public Vector3[] P; public Bounds B; }
+        sealed class SectorData { public Matrix4x4[] M; public byte[] Kind; public Vector3[] P; public Bounds B; public int N = -1; public int Count => N >= 0 ? N : M.Length; }
 
         readonly Dictionary<SectorId, SectorData> data = new Dictionary<SectorId, SectorData>();
         readonly Mesh[] mesh = new Mesh[Buckets];
         readonly Material mat;
-        readonly MaterialPropertyBlock[] mpb = new MaterialPropertyBlock[4];
+        readonly MaterialPropertyBlock[] mpb = new MaterialPropertyBlock[Buckets];
         readonly Matrix4x4[][] arr = new Matrix4x4[Buckets][];
         readonly int[] cnt = new int[Buckets];
         readonly int[] tri = new int[Buckets];
@@ -66,9 +70,13 @@ namespace NightRacer.StreamingRuntime
         public double RebuildMsSum, RebuildMsMax, AddMsSum, AddMsMax, StepMsSum, StepMsMax; public int StepCount;
         public double PrewarmMs; public int PrewarmSectors;
         public readonly int[] KindCount = new int[4];
+        public int RocksAdded;
         public readonly List<string> RebuildLog = new List<string>();
 
         public readonly WG.ScatterModel Model;
+
+        /// <summary>RG-186: planet layer without a flat-tile model (instances come in through AddMatrices).</summary>
+        public WorldGenScatter() : this(null) { }
 
         public WorldGenScatter(WG.ScatterModel model)
         {
@@ -78,6 +86,7 @@ namespace NightRacer.StreamingRuntime
             if (src == null) throw new InvalidOperationException("WorldGenScatterMat missing (Resources/WorldGenScatterMat.mat)");
             mat = new Material(src) { name = "worldgen scatter", enableInstancing = true };
             mesh[BTree1] = WorldGenScatterMeshes.TreeLod1(); mesh[BTree2] = WorldGenScatterMeshes.TreeLod2(); mesh[BBush] = WorldGenScatterMeshes.Bush(); mesh[BHouse] = WorldGenScatterMeshes.House();
+            for (int v = 0; v < 3; v++) mesh[BRock0 + v] = WorldGenScatterMeshes.Rock(v);
             for (int i = 0; i < Buckets; i++) { arr[i] = new Matrix4x4[Chunk]; tri[i] = (int)(mesh[i].GetIndexCount(0) / 3); mpb[i] = new MaterialPropertyBlock(); }
             ApplyFade();
         }
@@ -90,6 +99,7 @@ namespace NightRacer.StreamingRuntime
             mpb[BTree2].SetVector("_Fade", new Vector4(TreeLod1M - hw, TreeLod1M + hw, TreeLod2M * (1f - FarFadeFrac), TreeLod2M)); mpb[BTree2].SetFloat("_Flip", 1f);
             mpb[BBush].SetVector("_Fade", new Vector4(-1f, -0.5f, BushM * (1f - FarFadeFrac), BushM)); mpb[BBush].SetFloat("_Flip", 0f);
             mpb[BHouse].SetVector("_Fade", new Vector4(-1f, -0.5f, HouseM * (1f - FarFadeFrac), HouseM)); mpb[BHouse].SetFloat("_Flip", 0f);
+            for (int v = 0; v < 3; v++) { mpb[BRock0 + v].SetVector("_Fade", new Vector4(-1f, -0.5f, RockM * (1f - FarFadeFrac), RockM)); mpb[BRock0 + v].SetFloat("_Flip", 0f); }
         }
 
         /// <summary>Calls the placement of every village sector and a few more once, before the ride: the first call builds the village lot lists and JITs the placement (RG-151: 4-11 ms cold
@@ -143,11 +153,27 @@ namespace NightRacer.StreamingRuntime
             AddMsSum += ms; if (ms > AddMsMax) AddMsMax = ms;
         }
 
+        /// <summary>RG-186: a sector whose world matrices were made by the caller (the planet layer re-makes them at every rebase). kind: 0 tree, 1 bush, 2 house, 3 street tree, 10..12 rock variant. Replaces an earlier entry of the sector.</summary>
+        public void AddMatrices(SectorId id, Matrix4x4[] m, byte[] kind, Vector3[] p, int n)
+        {
+            Remove(id);
+            if (n == 0) return;
+            long t0 = Stopwatch.GetTimestamp();
+            var d = new SectorData { M = m, Kind = kind, P = p };
+            Vector3 lo = new Vector3(float.MaxValue, float.MaxValue, float.MaxValue), hi = -lo;
+            for (int i = 0; i < n; i++) { lo = Vector3.Min(lo, p[i]); hi = Vector3.Max(hi, p[i]); if (kind[i] < 4) KindCount[kind[i]]++; else RocksAdded++; }
+            hi.y += 14f; lo.y -= 1f; lo -= new Vector3(8, 0, 8); hi += new Vector3(8, 0, 8);
+            d.B = new Bounds((lo + hi) * 0.5f, hi - lo); d.N = n;
+            data[id] = d; dirty = true; SectorsAdded++; InstancesLoaded += n; if (InstancesLoaded > InstancesLoadedMax) InstancesLoadedMax = InstancesLoaded;
+            double ms = (Stopwatch.GetTimestamp() - t0) * 1000.0 / Stopwatch.Frequency;
+            AddMsSum += ms; if (ms > AddMsMax) AddMsMax = ms;
+        }
+
         public void Remove(SectorId id)
         {
             SectorData d;
             if (!data.TryGetValue(id, out d)) return;
-            data.Remove(id); dirty = true; InstancesLoaded -= d.M.Length;
+            data.Remove(id); dirty = true; InstancesLoaded -= d.Count;
         }
 
         // Submitted from RenderPipelineManager.beginCameraRendering for the target camera, not from the Update loop: the agent port renders its pose shots with an extra Camera.Render()
@@ -202,7 +228,7 @@ namespace NightRacer.StreamingRuntime
             float r2 = MaxDist + RebuildMoveM;
             // the camera moves up to RebuildMoveM between rebuilds: every bucket is filled with that much margin, the shader's per-pixel fade (exact distance) decides what shows
             float t1Max = TreeLod1M * (1f + SwapBandFrac * 0.5f) + RebuildMoveM, t2Min = TreeLod1M * (1f - SwapBandFrac * 0.5f) - RebuildMoveM;
-            float t2Max = TreeLod2M + RebuildMoveM, bushMax = BushM + RebuildMoveM, houseMax = HouseM + RebuildMoveM;
+            float t2Max = TreeLod2M + RebuildMoveM, bushMax = BushM + RebuildMoveM, houseMax = HouseM + RebuildMoveM, rockMax = RockM + RebuildMoveM;
             foreach (KeyValuePair<SectorId, SectorData> kv in data)
             {
                 SectorData d = kv.Value;
@@ -210,15 +236,17 @@ namespace NightRacer.StreamingRuntime
                 Vector3 c = d.B.center, e = d.B.extents;
                 float dx = Mathf.Max(0f, Mathf.Abs(p.x - c.x) - e.x), dz = Mathf.Max(0f, Mathf.Abs(p.z - c.z) - e.z);
                 if (dx * dx + dz * dz > r2 * r2) continue;
-                for (int i = 0; i < d.M.Length; i++)
+                for (int i = 0, cntI = d.Count; i < cntI; i++)
                 {
                     Vector3 q = d.P[i]; Vector3 v = q - p; float d2 = v.x * v.x + v.z * v.z;
                     byte k = d.Kind[i];
                     bool tree = k == WG.ScatterKind.Tree || k == WG.ScatterKind.StreetTree;
-                    float lim = k == WG.ScatterKind.Bush ? bushMax : tree ? t2Max : houseMax;
+                    bool rock = k >= 10;
+                    float lim = rock ? rockMax : k == WG.ScatterKind.Bush ? bushMax : tree ? t2Max : houseMax;
                     if (d2 > lim * lim) continue;
                     if (!InFrustum(q + new Vector3(0, 3f, 0))) continue;
-                    if (tree)
+                    if (rock) Push(Math.Min(Buckets - 1, BRock0 + k - 10), d.M[i]);
+                    else if (tree)
                     {
                         if (d2 <= t1Max * t1Max) Push(BTree1, d.M[i]);
                         if (d2 >= t2Min * t2Min) Push(BTree2, d.M[i]);   // both inside the swap band, complementary dither in the shader

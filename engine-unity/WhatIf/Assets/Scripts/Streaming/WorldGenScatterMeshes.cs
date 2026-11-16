@@ -82,6 +82,23 @@ namespace NightRacer.StreamingRuntime
             return b.ToMesh("scatter bush");
         }
 
+        /// <summary>RG-186 (planet demo, viewer only): boulder variant 0..2, a jittered icosahedron (20 tris), squashed in height, about 1.8 x 1.4 x 1.7 m at Scale 1, the lower third buried by the caller.</summary>
+        public static Mesh Rock(int variant)
+        {
+            var b = new B(); float t = (1f + Mathf.Sqrt(5f)) * 0.5f;
+            Vector3[] v = { new Vector3(-1, t, 0), new Vector3(1, t, 0), new Vector3(-1, -t, 0), new Vector3(1, -t, 0), new Vector3(0, -1, t), new Vector3(0, 1, t), new Vector3(0, -1, -t), new Vector3(0, 1, -t), new Vector3(t, 0, -1), new Vector3(t, 0, 1), new Vector3(-t, 0, -1), new Vector3(-t, 0, 1) };
+            int[] f = { 0, 11, 5, 0, 5, 1, 0, 1, 7, 0, 7, 10, 0, 10, 11, 1, 5, 9, 5, 11, 4, 11, 10, 2, 10, 7, 6, 7, 1, 8, 3, 9, 4, 3, 4, 2, 3, 2, 6, 3, 6, 8, 3, 8, 9, 4, 9, 5, 2, 4, 11, 6, 2, 10, 8, 6, 7, 9, 8, 1 };
+            for (int i = 0; i < v.Length; i++)
+            {
+                float j = 0.78f + 0.44f * Mathf.Abs(Mathf.Sin((i + 1) * 12.9898f + variant * 78.233f));   // deterministic radius jitter per vertex and variant
+                Vector3 d = v[i].normalized * j; d.x *= variant == 1 ? 1.25f : 1.0f; d.z *= variant == 2 ? 1.2f : 1.0f; d.y *= 0.72f; v[i] = d * 0.9f + new Vector3(0, 0.45f, 0);
+            }
+            Color32 c = variant == 0 ? new Color32(112, 108, 100, 255) : variant == 1 ? new Color32(96, 94, 92, 255) : new Color32(124, 114, 98, 255);
+            var inside = new Vector3(0, 0.45f, 0);
+            for (int k = 0; k < f.Length; k += 3) b.Tri(v[f[k]], v[f[k + 1]], v[f[k + 2]], c, inside);
+            return b.ToMesh("scatter rock " + variant);
+        }
+
         /// <summary>House: 9 x 11 m footprint (X = width axis along the street, Z = depth), walls 5 m, gable roof with the ridge along X at 7.5 m, eaves 0.5 m; 14 tris (walls 10, roof 4).</summary>
         public static Mesh House()
         {
