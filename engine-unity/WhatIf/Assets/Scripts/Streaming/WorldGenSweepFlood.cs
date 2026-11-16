@@ -321,7 +321,7 @@ namespace NightRacer.StreamingRuntime
                         bins[b]++; bins[5]++;
                         if (ny0 < 0.7f) EdgeSteep++;
                         var ci = System.Globalization.CultureInfo.InvariantCulture;
-                        EdgeRows.Add(ei + "," + e.Class + "," + kind + "," + s.ToString("F0", ci) + "," + side + "," + p.x.ToString("F1", ci) + "," + p.z.ToString("F1", ci) + "," + edgeY.ToString("F3", ci) + "," + (edgeY - g[0]).ToString("F3", ci) + "," + (edgeY - g[1]).ToString("F3", ci) + "," + (edgeY - g[2]).ToString("F3", ci) + "," + ny0.ToString("F2", ci));
+                        EdgeRows.Add(ei + "," + e.Class + "," + kind + "," + s.ToString("F0", ci) + "," + side + "," + p.x.ToString("F1", ci) + "," + p.z.ToString("F1", ci) + "," + edgeY.ToString("F3", ci) + "," + (edgeY - g[0]).ToString("F3", ci) + "," + (edgeY - g[1]).ToString("F3", ci) + "," + (edgeY - g[2]).ToString("F3", ci) + "," + ny0.ToString("F2", ci) + "," + ol.ToString("F2", ci) + "," + (side * left.x).ToString("F4", ci) + "," + (side * left.z).ToString("F4", ci));
                         if (step > EdgeThr || ny0 < 0.7f && step > 0f)
                         {
                             EdgeOver++;
