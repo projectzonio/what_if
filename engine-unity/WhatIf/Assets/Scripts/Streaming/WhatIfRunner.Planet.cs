@@ -288,33 +288,36 @@ namespace NightRacer.Kn5Test
                 FrameCap.ApplyForDrive(gameObject, "kn5-planet-manual");
             }
             var hud = gameObject.AddComponent<PlanetHud>();
+            if (manual) { PlayerInit(ctl, rig); if (Arg("--planet-script", "") == "walk") StartCoroutine(PlanetWalkScript()); }   // RG-188
             PVec3 rollPos = pview.Frame.FromUnity(spawn), rollFwd = pheading; double rollT = 0;
             var path = new PlanetPath { D0 = d0, H0 = pheading, Speed = pSpeed };
             PVec3 pn = PVec3.Cross(d0, pheading).Normalized();
             double warm = SF("--warmup", 10f), dur = manual ? SF("--kn5-seconds", 1800f) : SF("--duration", 300f), rebaseM = SF("--planet-rebase-m", 1000f);
             var frameMs = new List<double>(40000); double t = 0, stuckS = 0, peakPriv = 0, nextMem = 0, travelled = 0; int drawsMax = 0, drawsSum = 0, recorded = 0; long trisMax = 0;
             Vector3 lastPos = spawn; bool restoreInterp = false; RigidbodyInterpolation interp = rb.interpolation; int resets = ctl != null ? ctl.ResetsRequested : 0; double maxJump = 0;
-            hud.Text = () => "planet " + pspawn.Name + "  " + F1(rb.linearVelocity.magnitude * 3.6) + " km/h  alt " + F1(pview.LastAltitudeM) + " m  sectors " + pview.SectorObjects + " far " + pview.FarObjects + "  rebases " + pview.Rebases + "  " + pview.Streamer.Info.CameraRegion + (pview.Streamer.Info.CameraRegionReady ? "" : " (region pending)");
+            hud.Text = () => "planet " + pspawn.Name + "  " + F1(rb.linearVelocity.magnitude * 3.6) + " km/h  alt " + F1(pview.LastAltitudeM) + " m  sectors " + pview.SectorObjects + " far " + pview.FarObjects + "  rebases " + pview.Rebases + "  " + pview.Streamer.Info.CameraRegion + (pview.Streamer.Info.CameraRegionReady ? "" : " (region pending)") + PlayerHint();
             Check("planet: car spawned", true, "at " + F1(spawn.y) + " m above sea, " + (manual ? "manual (R = rolling checkpoint, Esc exits)" : "bot at " + F1(pSpeed) + " m/s"));
-            while (!UnityEngine.Input.GetKeyDown(KeyCode.Escape) && !AgentQuitRequested && t < (manual ? dur : warm + dur))
+            while (!UnityEngine.Input.GetKeyDown(KeyCode.Escape) && !AgentQuitRequested && !walkDone && t < (manual ? dur : warm + dur))
             {
                 yield return null;
                 float dt = Time.unscaledDeltaTime; t += dt; if (!manual && t > warm) SpikeCheck(t - warm, dt);
                 if (restoreInterp) { rb.interpolation = interp; restoreInterp = false; }
                 // rebase when the car is rebaseM away from the origin (horizontal)
-                Vector3 cp = rb.position;
+                PlayerFrame(pview.Frame.ToUnity(rollPos) + Vector3.up * 0.6f);   // RG-188: F / R
+                Vector3 cp = onFoot ? pplayer.transform.position : rb.position;
                 if (new Vector2(cp.x, cp.z).magnitude > rebaseM)
                 {
-                    PlanetFrame old = pview.Frame; PVec3 pc = old.FromUnity(cp), pcam = old.FromUnity(cam.transform.position); Quaternion camR = cam.transform.rotation;
+                    PlanetFrame old = pview.Frame; PVec3 pc = old.FromUnity(rb.position), pfoc = old.FromUnity(cp), pcam = old.FromUnity(cam.transform.position); Quaternion camR = cam.transform.rotation;
                     Vector3 lv = rb.linearVelocity, av = rb.angularVelocity; Quaternion rr = rb.rotation;
-                    pview.Rebase(pc.Normalized()); PlanetFrame nf = pview.Frame; Quaternion q = PlanetFrame.Between(old, nf);
+                    pview.Rebase(pfoc.Normalized()); PlanetFrame nf = pview.Frame; Quaternion q = PlanetFrame.Between(old, nf);
                     rb.interpolation = RigidbodyInterpolation.None; restoreInterp = true;
                     Vector3 np = nf.ToUnity(pc); rb.position = np; rb.rotation = q * rr; rb.linearVelocity = q * lv; rb.angularVelocity = q * av;
                     car.transform.SetPositionAndRotation(np, q * rr); cam.transform.SetPositionAndRotation(nf.ToUnity(pcam), q * camR); UPhysics.SyncTransforms();
                     maxJump = Math.Max(maxJump, (nf.FromUnity(np) - pc).Length);   // exactness of the carried position (planet frame, m)
-                    lastPos = np; rollPos = pc;
+                    if (onFoot) pplayer.Rebased(nf.ToUnity(pfoc)); else rollPos = pc;
+                    lastPos = nf.ToUnity(pfoc);
                 }
-                cp = rb.position; travelled += (cp - lastPos).magnitude; lastPos = cp;
+                cp = onFoot ? pplayer.transform.position : rb.position; travelled += (cp - lastPos).magnitude; lastPos = cp;
                 if (!pEmpty) pview.Tick(cam.transform.position, cp, dt);
                 // rolling checkpoint (planet coordinates, safe against a rebase) every 4 s while upright and moving
                 rollT += dt;
@@ -347,7 +350,7 @@ namespace NightRacer.Kn5Test
                     if (t > nextMem) { nextMem = t + 1; peakPriv = Math.Max(peakPriv, (double)Mem().PrivateUsage / MiB); }
                 }
             }
-            Destroy(hud);
+            Destroy(hud); PlayerDestroy();
             prep.distanceM = travelled; prep.maxRebaseJumpM = maxJump;
             if (!manual) FillFrameStats(frameMs, drawsMax, drawsSum, trisMax, peakPriv, recorded);
             else rep.notes.Add("planet manual drive: " + prep.resets + " resets (R), " + pview.Rebases + " rebases; user verdict is recorded separately");
