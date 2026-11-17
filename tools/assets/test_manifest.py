@@ -151,5 +151,84 @@ class ManifestTests(unittest.TestCase):
             shutil.rmtree(tmp, ignore_errors=True)
 
 
+H4, H5, H6 = ("%064x" % (0xabcdef1234567890abcdef1234567890abcdef1234567890abcdef123456789 + i) for i in range(3))
+
+
+def valid_model():
+    """kind 'model' record (RG-191, ADR-039): sources under files/, derivatives under files/derivatives/."""
+    m = valid()
+    m["asset_id"] = "fix-model"
+    m["kind"] = "model"
+    m["source"] = {"site": "polyhaven", "asset_url": "https://polyhaven.com/a/fix_model", "author": "Fixture Studio", "retrieved_on": "2026-11-17"}
+    m["licence"]["page_url"] = "https://polyhaven.com/license"
+    m["declared"] = {"capture_method": "unknown", "method_source": "site-rule", "ai_generated": "not-stated", "native_resolution": 8192, "tileable": "not-stated"}
+    m["files"] = [{"path": "files/fix_1k.gltf", "role": "model", "sha256": H1, "bytes": 9000, "format": "gltf", "url": "https://dl.polyhaven.org/file/x/fix_1k.gltf"},
+                  {"path": "files/fix.bin", "role": "buffer", "sha256": H2, "bytes": 90000, "format": "bin"},
+                  {"path": "files/textures/fix_diff_1k.jpg", "role": "albedo-tex", "sha256": H3, "bytes": 5000, "format": "jpg"}]
+    del m["material"]
+    m["model"] = {"source_tris": 3319, "height_m": 0.4, "bounds_m": [0.5, 0.4, 0.5], "import_format": "gltf", "resolution": "1k"}
+    m["derivatives"] = [{"id": "fix-bake-v1", "parent_sha256": H1, "blender": {"version": "Blender 5.2.2 LTS"},
+                         "script": {"path": "tools/assets/blender/bake_vegetation.py", "sha256": H4}, "settings": {"lod0_tris": 1500},
+                         "outputs": [{"path": "files/derivatives/fix_lod0.nrm", "sha256": H5, "bytes": 1000, "tris": 990}]}]
+    return m
+
+
+class ModelManifestTests(unittest.TestCase):
+    def test_valid_model_passes_and_texture_still_passes(self):
+        self.assertEqual(manifest.validate(valid_model(), "fix-model"), [])
+        self.assertEqual(manifest.validate(valid(), "fix-asset"), [])
+
+    def test_model_without_derivatives_is_valid(self):
+        m = valid_model()
+        del m["derivatives"]
+        self.assertEqual(manifest.validate(m, "fix-model"), [])
+
+    def test_model_rejections(self):
+        cases = {
+            "unknown kind": ("kind", "mesh"), "no source tris": ("model.source_tris", 0), "bad height": ("model.height_m", -1),
+            "bad bounds": ("model.bounds_m", [1, 2]), "fbx import": ("model.import_format", "fbx"), "resolution 8k": ("model.resolution", "8k"),
+            "file role texture": ("files.1.role", "albedo"), "file format png-less": ("files.2.format", "exe"), "file outside files": ("files.1.path", "other/fix.bin"),
+            "parent hash not in files": ("derivatives.0.parent_sha256", H6), "derivative output outside": ("derivatives.0.outputs.0.path", "files/fix_lod0.nrm"),
+            "derivative traversal": ("derivatives.0.outputs.0.path", "files/derivatives/../x.nrm"), "no blender version": ("derivatives.0.blender", {}),
+            "script hash zero": ("derivatives.0.script.sha256", "0" * 64), "empty settings": ("derivatives.0.settings", {}),
+            "output hash placeholder": ("derivatives.0.outputs.0.sha256", "<sha>"), "negative tris": ("derivatives.0.outputs.0.tris", -1),
+        }
+        for name, (path, val) in cases.items():
+            m = valid_model()
+            put(m, path, val)
+            self.assertTrue(manifest.validate(m, "fix-model"), "accepted: " + name)
+
+    def test_model_needs_exactly_one_gltf(self):
+        m = valid_model()
+        m["files"][1]["role"] = "model"
+        self.assertTrue(manifest.validate(m, "fix-model"))
+        m = valid_model()
+        del m["files"][0]
+        self.assertTrue(manifest.validate(m, "fix-model"))
+
+    def test_verify_checks_derivative_outputs(self):
+        tmp = tempfile.mkdtemp()
+        try:
+            d = os.path.join(tmp, "fix-model")
+            os.makedirs(os.path.join(d, "evidence"))
+            m = valid_model()
+            open(os.path.join(d, "evidence", "licence.html"), "wb").write(EVIDENCE)
+            os.makedirs(os.path.join(d, "files", "textures"))
+            os.makedirs(os.path.join(d, "files", "derivatives"))
+            for f in m["files"]:
+                open(os.path.join(d, *f["path"].split("/")), "wb").write(b"x")
+                f["sha256"] = hashlib.sha256(b"x").hexdigest()
+            m["derivatives"][0]["parent_sha256"] = m["files"][0]["sha256"]
+            m["files"][1]["sha256"] = m["files"][2]["sha256"] = m["files"][0]["sha256"]
+            json.dump(m, open(os.path.join(d, "manifest.json"), "w"))
+            errs = manifest.check_folder(d, verify_files=True)
+            self.assertTrue(any("fix_lod0.nrm is missing" in e for e in errs), errs)
+            open(os.path.join(d, "files", "derivatives", "fix_lod0.nrm"), "wb").write(b"y")
+            errs = manifest.check_folder(d, verify_files=True)
+            self.assertTrue(any("fix_lod0.nrm sha256" in e for e in errs), errs)
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
+
+
 if __name__ == "__main__":
     unittest.main()

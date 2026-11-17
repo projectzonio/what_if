@@ -21,7 +21,7 @@ from urllib.parse import urlparse
 
 USER_AGENT = "NightRacer-texture-fetch/1.0 (personal noncommercial project; single-asset fetch)"
 # ambientCG redirects /get?file=... to a signed URL on its storage CDN (measured 2026-11-09), so that host is allowlisted too.
-DEFAULT_HOSTS = ("polyhaven.com", "dl.polyhaven.org", "ambientcg.com", "acg-download.struffelproductions.com")
+DEFAULT_HOSTS = ("polyhaven.com", "dl.polyhaven.org", "api.polyhaven.com", "ambientcg.com", "acg-download.struffelproductions.com")
 MAX_REDIRECTS = 5
 TIMEOUT_S = 60
 

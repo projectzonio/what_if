@@ -1,0 +1,193 @@
+{
+  "schema": "nightracer.thirdparty-asset.v1",
+  "asset_id": "polyhaven-grass_medium_02",
+  "title": "Grass Medium 02 (Poly Haven model)",
+  "kind": "model",
+  "source": {
+    "site": "polyhaven",
+    "asset_url": "https://polyhaven.com/a/grass_medium_02",
+    "author": "Rico Cilliers (All)",
+    "retrieved_on": "2026-11-17"
+  },
+  "licence": {
+    "id": "CC0-1.0",
+    "page_url": "https://polyhaven.com/license",
+    "quote": "Our assets are all licensed as CC0",
+    "page_sha256": "19ac9db5d7c49287026209d3f17f277a6d5c2246b17a9d0eb6def413f6d70989"
+  },
+  "declared": {
+    "capture_method": "unknown",
+    "method_source": "site-rule",
+    "ai_generated": "not-stated",
+    "native_resolution": 4096,
+    "tileable": "not-stated"
+  },
+  "files": [
+    {
+      "path": "files/grass_medium_02_1k.gltf",
+      "role": "model",
+      "sha256": "7037f8d2dfc6aeec0bf72f4eeb96cfa3f6b3a5e6c6f0bc5de537c055b2fd5d04",
+      "bytes": 8864,
+      "format": "gltf",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/grass_medium_02/grass_medium_02_1k.gltf"
+    },
+    {
+      "path": "files/grass_medium_02.bin",
+      "role": "buffer",
+      "sha256": "aa8493bc1544a89e08bf440c7ba361042bfe6ea48b1fefc7e4af2dfff42fdf4a",
+      "bytes": 272048,
+      "format": "bin",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/4k/grass_medium_02/grass_medium_02.bin"
+    },
+    {
+      "path": "files/textures/grass_medium_02_diff_1k.jpg",
+      "role": "albedo-tex",
+      "sha256": "91ae99005b449011aceb207a68a937258fd9bfd66ff367d344c50398b1df389c",
+      "bytes": 161235,
+      "format": "jpg",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/grass_medium_02/grass_medium_02_diff_1k.jpg"
+    },
+    {
+      "path": "files/textures/grass_medium_02_alpha_1k.png",
+      "role": "alpha-tex",
+      "sha256": "15976877b3dbd22cd496a9549f1eb7d86710846a3631fb87eedbf046519e339f",
+      "bytes": 110617,
+      "format": "png",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Models/png/1k/grass_medium_02/grass_medium_02_alpha_1k.png",
+      "width": 1024,
+      "height": 1024
+    }
+  ],
+  "model": {
+    "source_tris": 7842,
+    "api_polycount": 1043926,
+    "height_m": 0.4,
+    "bounds_m": [
+      0.433,
+      0.4,
+      0.433
+    ],
+    "api_dimensions_m": [
+      3.58,
+      1.407,
+      1.448
+    ],
+    "import_format": "gltf",
+    "resolution": "1k",
+    "lods_flag": false,
+    "geonodes_flag": true
+  },
+  "qa": {
+    "tool": "build_vegetation.py",
+    "version": "1.0.0",
+    "run_on": "2026-11-17",
+    "result": "pass",
+    "checks": [
+      {
+        "id": "licence_quote_in_saved_page",
+        "value": false,
+        "threshold": "informational: the saved page is the site's JS shell (meta says 'CC0 means absolute freedom.'); the quote was read on the rendered page (RG-157 V, RG-152 precedent)",
+        "status": "n/a"
+      },
+      {
+        "id": "source_tris_vs_api",
+        "value": [
+          7842,
+          1043926
+        ],
+        "threshold": "informational",
+        "status": "n/a"
+      }
+    ]
+  },
+  "review": {
+    "visual_by": "pending",
+    "notes": ""
+  },
+  "derivatives": [
+    {
+      "id": "grass_medium_02-bake-v1",
+      "parent_sha256": "7037f8d2dfc6aeec0bf72f4eeb96cfa3f6b3a5e6c6f0bc5de537c055b2fd5d04",
+      "blender": {
+        "version": "Blender 5.2.2 LTS"
+      },
+      "script": {
+        "path": "tools/assets/blender/bake_vegetation.py",
+        "sha256": "725c40a47a33aa350bcbe9f75fabacd4897e2b4177ba56ad334239cd2f636fb1"
+      },
+      "orchestrator": {
+        "path": "tools/assets/build_vegetation.py",
+        "sha256": "c8948a0e15776f691cfd74e39d4804c90aeac263438fa64c70c5e6c1eeb6687a"
+      },
+      "settings": {
+        "kind": "grass",
+        "nodes": [
+          0,
+          1,
+          2,
+          3,
+          4
+        ],
+        "foliage_re": "grass",
+        "seed": 7,
+        "tile_px": 256,
+        "samples": 16,
+        "engine": "CYCLES cpu",
+        "atlas": {
+          "cols": 4,
+          "rows": 2,
+          "w": 1024,
+          "h": 512
+        },
+        "decimate": "COLLAPSE delimit UV (seam-crossing fallback for plants)"
+      },
+      "outputs": [
+        {
+          "path": "files/derivatives/grass_medium_02.json",
+          "sha256": "44e3e82f51fb573afed84701844a51567f971d51cbc127c56b833bc7e27340bd",
+          "bytes": 3195
+        },
+        {
+          "path": "files/derivatives/grass_medium_02_bark.png",
+          "sha256": "8b0f911db26d9e9b63a58bb14b83de08d162da1f330164a0b6e013f712d1761b",
+          "bytes": 76
+        },
+        {
+          "path": "files/derivatives/grass_medium_02_foliage.png",
+          "sha256": "071504cda3493e2cde59634a5d842b80b8d80b8f008f6c77be5ebc04a0413d7b",
+          "bytes": 244405
+        },
+        {
+          "path": "files/derivatives/grass_medium_02_tuft0.nrm",
+          "sha256": "51c4997ea8cddb285b8dddb36d6b9674767f394f467dc609863a7b5e52535487",
+          "bytes": 564,
+          "tris": 6
+        },
+        {
+          "path": "files/derivatives/grass_medium_02_tuft1.nrm",
+          "sha256": "441dfb256de24c203e437ad6d2620cfd0a4f79aa4842df92684422aad890c7b6",
+          "bytes": 564,
+          "tris": 6
+        },
+        {
+          "path": "files/derivatives/grass_medium_02_tuft2.nrm",
+          "sha256": "4313b57dbb99cad4995e9b1fcb8f7d94280c092f2ef28151df05ff5271aeeb1a",
+          "bytes": 564,
+          "tris": 6
+        },
+        {
+          "path": "files/derivatives/grass_medium_02_tuft3.nrm",
+          "sha256": "6b60d8fc9a3b9ff45ba6b14375eb64614bfacd82eb993d7707d9dbe69e3a03eb",
+          "bytes": 564,
+          "tris": 6
+        },
+        {
+          "path": "files/derivatives/grass_medium_02_tuft4.nrm",
+          "sha256": "06b672a4d6877454d3568fc1ed44e82d8f0b35e028eb1b18964dc6f93be63cd4",
+          "bytes": 564,
+          "tris": 6
+        }
+      ]
+    }
+  ]
+}
