@@ -1,0 +1,300 @@
+{
+  "schema": "nightracer.thirdparty-asset.v1",
+  "asset_id": "polyhaven-clay_roof_tiles_02",
+  "title": "Clay Roof Tiles 02 (Poly Haven)",
+  "kind": "texture-material",
+  "source": {
+    "site": "polyhaven",
+    "asset_url": "https://polyhaven.com/a/clay_roof_tiles_02",
+    "author": "Amal Kumar (All)",
+    "retrieved_on": "2026-11-17"
+  },
+  "licence": {
+    "id": "CC0-1.0",
+    "page_url": "https://polyhaven.com/license",
+    "quote": "Our assets are all licensed as CC0",
+    "page_sha256": "2904dda3b01b63b035b53dfc0f47eef48f4c1dc183397da0ffe719ee35a32902"
+  },
+  "declared": {
+    "capture_method": "unknown",
+    "method_source": "site-rule",
+    "ai_generated": "not-stated",
+    "native_resolution": 8192,
+    "tileable": "not-stated"
+  },
+  "files": [
+    {
+      "path": "files/albedo_2k.png",
+      "role": "albedo",
+      "sha256": "0d899b0e0ef4bd8e212fd78dda7c6f38a0b04f731885b8c12fa4343e86bb0233",
+      "bytes": 22384677,
+      "format": "png",
+      "width": 2048,
+      "height": 2048,
+      "bit_depth": 16,
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/png/2k/clay_roof_tiles_02/clay_roof_tiles_02_diff_2k.png"
+    },
+    {
+      "path": "files/normal_2k.png",
+      "role": "normal",
+      "sha256": "49109d12e60213e6f89b5beb5f32305a5d4ad26a774cc482fb52795b3806ef49",
+      "bytes": 22043810,
+      "format": "png",
+      "width": 2048,
+      "height": 2048,
+      "bit_depth": 16,
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/png/2k/clay_roof_tiles_02/clay_roof_tiles_02_nor_gl_2k.png"
+    },
+    {
+      "path": "files/roughness_2k.png",
+      "role": "roughness",
+      "sha256": "6a657988670600f486f50fc791c348af32d01d71de79d127e0b608aa085f0d9e",
+      "bytes": 6641629,
+      "format": "png",
+      "width": 2048,
+      "height": 2048,
+      "bit_depth": 16,
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/png/2k/clay_roof_tiles_02/clay_roof_tiles_02_rough_2k.png"
+    },
+    {
+      "path": "files/ao_2k.png",
+      "role": "ao",
+      "sha256": "6f852345501cc23464e852bd352ec71cb55794ef51b9fb56345ce071a90fb4e4",
+      "bytes": 4207025,
+      "format": "png",
+      "width": 2048,
+      "height": 2048,
+      "bit_depth": 16,
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/png/2k/clay_roof_tiles_02/clay_roof_tiles_02_ao_2k.png"
+    },
+    {
+      "path": "files/height_2k.png",
+      "role": "height",
+      "sha256": "09f49ee7be65bce1d54c1d75eed6c418d27e28d00cd8a4b56a195e8d88306e02",
+      "bytes": 6201530,
+      "format": "png",
+      "width": 2048,
+      "height": 2048,
+      "bit_depth": 16,
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/png/2k/clay_roof_tiles_02/clay_roof_tiles_02_disp_2k.png"
+    }
+  ],
+  "material": {
+    "maps": {
+      "albedo": "files/albedo_2k.png",
+      "normal": "files/normal_2k.png",
+      "roughness": "files/roughness_2k.png",
+      "ao": "files/ao_2k.png",
+      "height": "files/height_2k.png"
+    },
+    "colour_space": {
+      "albedo": "srgb",
+      "normal": "linear",
+      "roughness": "linear",
+      "ao": "linear",
+      "height": "linear"
+    },
+    "normal_convention": "opengl_y_up",
+    "normal_source": "scan",
+    "height_encoding": "normalised",
+    "tile_size_m": [
+      2.5,
+      2.5
+    ],
+    "tile_size_basis": "source-page",
+    "texel_density_px_per_m": 819.2
+  },
+  "qa": {
+    "tool": "texture-qa.py",
+    "version": "1.0.0",
+    "run_on": "2026-11-17",
+    "result": "flag",
+    "checks": [
+      {
+        "id": "4.1_albedo_range",
+        "value": {
+          "lin_luma_p1": 0.0168,
+          "lin_luma_p99": 0.2623,
+          "lin_luma_mean": 0.1246,
+          "mean_saturation": 0.6999
+        },
+        "threshold": "p1>=0.01, p99<=0.90, sat<=0.60",
+        "status": "flag"
+      },
+      {
+        "id": "4.2_baked_lighting",
+        "value": {
+          "half_ratio_lr": 1.0038,
+          "half_ratio_tb": 1.046,
+          "plane_variance_fraction": 0.003
+        },
+        "threshold": "ratios in [0.85,1.18], plane fraction<=0.15",
+        "status": "pass"
+      },
+      {
+        "id": "4.3a_normal_unit",
+        "value": {
+          "median_len": 1.0024,
+          "p5_len": 0.9918,
+          "off_share": 0.0014,
+          "z_negative_share": 0.0,
+          "png_gamma": 0.4546,
+          "median_len_if_gamma_decoded": 1.1466,
+          "gamma_verdict": "tag only, data linear"
+        },
+        "threshold": "median in [0.93,1.07] and off-share(>0.15)<=0.15 (flag); median outside [0.70,1.40] or z<0 >1% (fail)",
+        "status": "flag"
+      },
+      {
+        "id": "4.3b_normal_convention",
+        "value": {
+          "estimated": "opengl_y_up",
+          "confidence": 0.753,
+          "corr_x": -0.8677,
+          "corr_y": 0.753,
+          "declared": "opengl_y_up"
+        },
+        "threshold": "estimate == declared, confidence>=0.30",
+        "status": "pass"
+      },
+      {
+        "id": "4.3c_normal_consistency",
+        "value": {
+          "corr_height_gradient": 0.8104,
+          "corr_albedo_gradient": 0.3148
+        },
+        "threshold": "corr_height>=0.50 and corr_albedo<corr_height",
+        "status": "pass"
+      },
+      {
+        "id": "4.4_roughness",
+        "value": {
+          "mean": 0.915,
+          "std": 0.0217,
+          "saturated_share": 0.0,
+          "max_rough_share": 0.0
+        },
+        "threshold": "std>=0.01, glossy-clipped(<=0.02)<=0.25, mean in [0.50,0.98]",
+        "status": "pass"
+      },
+      {
+        "id": "4.5_tiling_seam",
+        "value": {
+          "seam_ratio_x": 1.3959,
+          "seam_ratio_y": 0.7658
+        },
+        "threshold": "ratio<=2.0",
+        "status": "pass"
+      },
+      {
+        "id": "4.6_dimensions_format",
+        "value": [
+          {
+            "role": "albedo",
+            "size": "2048x2048",
+            "bit_depth": 16,
+            "colour": "RGB",
+            "pillow_mode": "RGB"
+          },
+          {
+            "role": "normal",
+            "size": "2048x2048",
+            "bit_depth": 16,
+            "colour": "RGB",
+            "pillow_mode": "RGB"
+          },
+          {
+            "role": "roughness",
+            "size": "2048x2048",
+            "bit_depth": 16,
+            "colour": "gray",
+            "pillow_mode": "I;16"
+          },
+          {
+            "role": "ao",
+            "size": "2048x2048",
+            "bit_depth": 16,
+            "colour": "gray",
+            "pillow_mode": "I;16"
+          },
+          {
+            "role": "height",
+            "size": "2048x2048",
+            "bit_depth": 16,
+            "colour": "gray",
+            "pillow_mode": "I;16"
+          }
+        ],
+        "threshold": "power-of-two sides, equal size for all maps, aspect <= 2:1 (square preferred: flag), mode per role, matches files[]",
+        "status": "pass"
+      },
+      {
+        "id": "4.7_effective_resolution",
+        "value": {
+          "native_crop_loss": 0.5207,
+          "half_scale_loss": 0.4896,
+          "ratio": 1.0634
+        },
+        "threshold": "ratio>=0.70 (flag below, fail below 0.25)",
+        "status": "pass"
+      },
+      {
+        "id": "4.8_metadata",
+        "value": {
+          "albedo": {
+            "text_fields": 25,
+            "max_field_len": 35,
+            "flagged_fields": 0,
+            "instruction_like": false,
+            "ai_tag": false,
+            "c2pa_marker": false,
+            "fields_sha256_12": "d4ccecb1e9ee"
+          },
+          "normal": {
+            "text_fields": 25,
+            "max_field_len": 35,
+            "flagged_fields": 0,
+            "instruction_like": false,
+            "ai_tag": false,
+            "c2pa_marker": false,
+            "fields_sha256_12": "ef9d6e7b51fc"
+          },
+          "roughness": {
+            "text_fields": 0,
+            "max_field_len": 0,
+            "flagged_fields": 0,
+            "instruction_like": false,
+            "ai_tag": false,
+            "c2pa_marker": false,
+            "fields_sha256_12": "e3b0c44298fc"
+          },
+          "ao": {
+            "text_fields": 0,
+            "max_field_len": 0,
+            "flagged_fields": 0,
+            "instruction_like": false,
+            "ai_tag": false,
+            "c2pa_marker": false,
+            "fields_sha256_12": "e3b0c44298fc"
+          },
+          "height": {
+            "text_fields": 0,
+            "max_field_len": 0,
+            "flagged_fields": 0,
+            "instruction_like": false,
+            "ai_tag": false,
+            "c2pa_marker": false,
+            "fields_sha256_12": "e3b0c44298fc"
+          }
+        },
+        "threshold": "no AI tool named (fail); fields<=256 chars, no instruction-like text, no C2PA (flag)",
+        "status": "pass"
+      }
+    ]
+  },
+  "review": {
+    "visual_by": "claude-opus-5.5-orchestrator",
+    "visual_on": "2026-11-17",
+    "notes": "Orchestrator 2026-11-17, 2x2 tiling + 1:1/normal/roughness crops: weathered barrel clay roof tiles with mossy dark patina, chipped edges, strong normal relief and clean 2x2 tiling. Flags 4.1 (mean sat 0.70; tone down in shader) and 4.3a (gAMA tag only, data linear) acceptable. Usable for terracotta roofs in RG-194."
+  }
+}
