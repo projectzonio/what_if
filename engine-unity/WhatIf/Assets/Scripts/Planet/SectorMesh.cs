@@ -97,12 +97,23 @@ namespace NightRacer.PlanetViewer
             new VertexAttributeDescriptor(VertexAttribute.Color, VertexAttributeFormat.UNorm8, 4),
         };
 
-        /// <summary>Uploads the emitted vertices + the shared index buffer into mesh (main thread). readable = true when a collider will use it.</summary>
-        public static void Upload(Mesh mesh, PVert[] verts, int count, ushort[] idx, Bounds bounds, bool readable)
+        // RG-187: second vertex stream of the ground look (PGround: road distance, forest, height, lattice uv)
+        static readonly VertexAttributeDescriptor[] LayoutGround =
+        {
+            new VertexAttributeDescriptor(VertexAttribute.Position, VertexAttributeFormat.Float32, 3),
+            new VertexAttributeDescriptor(VertexAttribute.Normal, VertexAttributeFormat.Float32, 3),
+            new VertexAttributeDescriptor(VertexAttribute.Color, VertexAttributeFormat.UNorm8, 4),
+            new VertexAttributeDescriptor(VertexAttribute.TexCoord0, VertexAttributeFormat.Float32, 4, 1),
+            new VertexAttributeDescriptor(VertexAttribute.TexCoord1, VertexAttributeFormat.Float32, 4, 1),
+        };
+
+        /// <summary>Uploads the emitted vertices + the shared index buffer into mesh (main thread). readable = true when a collider will use it. aux (RG-187) = the ground stream, same vertex count.</summary>
+        public static void Upload(Mesh mesh, PVert[] verts, int count, ushort[] idx, Bounds bounds, bool readable, PGround[] aux = null)
         {
             mesh.Clear();
-            mesh.SetVertexBufferParams(count, Layout);
+            mesh.SetVertexBufferParams(count, aux != null ? LayoutGround : Layout);
             mesh.SetVertexBufferData(verts, 0, 0, count, 0, MeshUpdateFlags.DontValidateIndices | MeshUpdateFlags.DontRecalculateBounds | MeshUpdateFlags.DontNotifyMeshUsers);
+            if (aux != null) mesh.SetVertexBufferData(aux, 0, 0, count, 1, MeshUpdateFlags.DontValidateIndices | MeshUpdateFlags.DontRecalculateBounds | MeshUpdateFlags.DontNotifyMeshUsers);
             mesh.SetIndexBufferParams(idx.Length, IndexFormat.UInt16);
             mesh.SetIndexBufferData(idx, 0, 0, idx.Length, MeshUpdateFlags.DontValidateIndices | MeshUpdateFlags.DontRecalculateBounds | MeshUpdateFlags.DontNotifyMeshUsers);
             mesh.subMeshCount = 1;

@@ -16,6 +16,7 @@ namespace NightRacer.PlanetViewer
         static readonly ushort[] ibuf = new ushort[Q * Q * 6 + 4096 * 3];
         static readonly PVec3[] pbuf = new PVec3[N * N]; static readonly Vector3[] radial = new Vector3[N * N]; static readonly bool[] seaV = new bool[N * N];
         public static int VertCount, IndexCount;
+        public const byte WaterAlpha = 128; static readonly Color32 WaterCol = new Color32(30, 92, 150, WaterAlpha);   // RG-187
         public static PVert[] Verts => vbuf; public static ushort[] Indices => ibuf;
 
         /// <summary>Skirt depth for a node: 15 % of the quad edge plus 4 m, at most 400 m (the gap between two LOD levels grows with the quad edge).</summary>
@@ -36,7 +37,7 @@ namespace NightRacer.PlanetViewer
                     radial[k] = new Vector3((float)PVec3.Dot(p, f.E), (float)PVec3.Dot(p, f.U), (float)PVec3.Dot(p, f.N)) / (float)pl2;
                     Vector3 u = new Vector3((float)PVec3.Dot(r, f.E), (float)PVec3.Dot(r, f.U), (float)PVec3.Dot(r, f.N));
                     vbuf[k].pos = u;
-                    Color32 cc = PlanetColors.Of(h, 0.35f, (float)Math.Abs(p.Y / pl2)); if (seaV[k]) cc = h < 0 ? PlanetColors.Of(Math.Max(h, -300), 0, 0) : cc; vbuf[k].col = cc;
+                    Color32 cc = PlanetColors.Of(h, 0.35f, (float)Math.Abs(p.Y / pl2)); if (seaV[k]) cc = h < 0 ? PlanetColors.Of(Math.Max(h, -300), 0, 0) : cc; if (h < 0) cc.a = WaterAlpha; vbuf[k].col = cc;   // RG-187: alpha 128 = water (PlanetWater.hlsl)
                     lo = Vector3.Min(lo, u); hi = Vector3.Max(hi, u);
                 }
             for (int j = 0; j < N; j++)
@@ -82,7 +83,7 @@ namespace NightRacer.PlanetViewer
         {
             PVec3 c = f.U * CubeSphere.Radius; centre = c; int vcount = 1 + rings * segs;
             var verts = new PVert[vcount]; var idx = new List<ushort>();
-            verts[0] = new PVert { pos = new Vector3(0, -0.4f, 0), nrm = Vector3.up, col = PlanetColors.Water };
+            verts[0] = new PVert { pos = new Vector3(0, -0.4f, 0), nrm = Vector3.up, col = WaterCol };
             for (int r = 1; r <= rings; r++)
             {
                 double t = thetaMax * (double)r / rings * (double)r / rings;
@@ -90,7 +91,7 @@ namespace NightRacer.PlanetViewer
                 {
                     double a = 2 * Math.PI * s / segs; PVec3 d = (f.U * Math.Cos(t) + (f.E * Math.Cos(a) + f.N * Math.Sin(a)) * Math.Sin(t)).Normalized();
                     PVec3 p = d * (CubeSphere.Radius - 0.4) - c;
-                    verts[1 + (r - 1) * segs + s] = new PVert { pos = new Vector3((float)PVec3.Dot(p, f.E), (float)PVec3.Dot(p, f.U), (float)PVec3.Dot(p, f.N)), nrm = new Vector3((float)PVec3.Dot(d, f.E), (float)PVec3.Dot(d, f.U), (float)PVec3.Dot(d, f.N)), col = PlanetColors.Water };
+                    verts[1 + (r - 1) * segs + s] = new PVert { pos = new Vector3((float)PVec3.Dot(p, f.E), (float)PVec3.Dot(p, f.U), (float)PVec3.Dot(p, f.N)), nrm = new Vector3((float)PVec3.Dot(d, f.E), (float)PVec3.Dot(d, f.U), (float)PVec3.Dot(d, f.N)), col = WaterCol };
                 }
             }
             for (int s = 0; s < segs; s++) { idx.Add(0); idx.Add((ushort)(1 + s)); idx.Add((ushort)(1 + (s + 1) % segs)); }
