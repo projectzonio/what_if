@@ -1,0 +1,184 @@
+{
+  "schema": "nightracer.thirdparty-asset.v1",
+  "asset_id": "polyhaven-shrub_03",
+  "title": "Shrub 03 (Poly Haven model)",
+  "kind": "model",
+  "source": {
+    "site": "polyhaven",
+    "asset_url": "https://polyhaven.com/a/shrub_03",
+    "author": "Rico Cilliers (All)",
+    "retrieved_on": "2026-11-17"
+  },
+  "licence": {
+    "id": "CC0-1.0",
+    "page_url": "https://polyhaven.com/license",
+    "quote": "Our assets are all licensed as CC0",
+    "page_sha256": "19ac9db5d7c49287026209d3f17f277a6d5c2246b17a9d0eb6def413f6d70989"
+  },
+  "declared": {
+    "capture_method": "unknown",
+    "method_source": "site-rule",
+    "ai_generated": "not-stated",
+    "native_resolution": 4096,
+    "tileable": "not-stated"
+  },
+  "files": [
+    {
+      "path": "files/shrub_03_1k.gltf",
+      "role": "model",
+      "sha256": "b76d7c14bc027e834e82d3f984c32b5d060e62908aa90ff9420a637ca253a8ea",
+      "bytes": 7296,
+      "format": "gltf",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/shrub_03/shrub_03_1k.gltf"
+    },
+    {
+      "path": "files/shrub_03.bin",
+      "role": "buffer",
+      "sha256": "bf4df21e6d2a2bc5f00b4c9142f776171fe7da00cf960001825748067af542b6",
+      "bytes": 238684,
+      "format": "bin",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/4k/shrub_03/shrub_03.bin"
+    },
+    {
+      "path": "files/textures/shrub_03_diff_1k.jpg",
+      "role": "albedo-tex",
+      "sha256": "3cadc7aba46d3aabbd7d6d2b1d04aa32e2a7da0bc87c2d38ef3cb1ee42cb03ec",
+      "bytes": 481841,
+      "format": "jpg",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/shrub_03/shrub_03_diff_1k.jpg"
+    },
+    {
+      "path": "files/textures/shrub_03_alpha_1k.png",
+      "role": "alpha-tex",
+      "sha256": "daef00278879a024fd05216aaa1376067a5f25f1b911d08d9bbdc50fda4a0d66",
+      "bytes": 79069,
+      "format": "png",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Models/png/1k/shrub_03/shrub_03_alpha_1k.png",
+      "width": 1024,
+      "height": 1024
+    }
+  ],
+  "model": {
+    "source_tris": 8287,
+    "api_polycount": 16955,
+    "height_m": 0.401,
+    "bounds_m": [
+      0.255,
+      0.401,
+      0.255
+    ],
+    "api_dimensions_m": [
+      1.367,
+      0.151,
+      0.403
+    ],
+    "import_format": "gltf",
+    "resolution": "1k",
+    "lods_flag": true,
+    "geonodes_flag": false
+  },
+  "qa": {
+    "tool": "build_vegetation.py",
+    "version": "1.0.0",
+    "run_on": "2026-11-17",
+    "result": "pass",
+    "checks": [
+      {
+        "id": "licence_quote_in_saved_page",
+        "value": false,
+        "threshold": "informational: the saved page is the site's JS shell (meta says 'CC0 means absolute freedom.'); the quote was read on the rendered page (RG-157 V, RG-152 precedent)",
+        "status": "n/a"
+      },
+      {
+        "id": "source_tris_vs_api",
+        "value": [
+          8287,
+          16955
+        ],
+        "threshold": "informational",
+        "status": "n/a"
+      },
+      {
+        "id": "budget_lod0_tris",
+        "value": 1493,
+        "threshold": "<= 1500",
+        "status": "pass"
+      },
+      {
+        "id": "budget_lod1_tris",
+        "value": 395,
+        "threshold": "<= 400",
+        "status": "pass"
+      }
+    ]
+  },
+  "review": {
+    "visual_by": "pending",
+    "notes": ""
+  },
+  "derivatives": [
+    {
+      "id": "shrub_03-bake-v1",
+      "parent_sha256": "b76d7c14bc027e834e82d3f984c32b5d060e62908aa90ff9420a637ca253a8ea",
+      "blender": {
+        "version": "Blender 5.2.2 LTS"
+      },
+      "script": {
+        "path": "tools/assets/blender/bake_vegetation.py",
+        "sha256": "725c40a47a33aa350bcbe9f75fabacd4897e2b4177ba56ad334239cd2f636fb1"
+      },
+      "orchestrator": {
+        "path": "tools/assets/build_vegetation.py",
+        "sha256": "c8948a0e15776f691cfd74e39d4804c90aeac263438fa64c70c5e6c1eeb6687a"
+      },
+      "settings": {
+        "kind": "plant",
+        "method": "drop",
+        "node": "max",
+        "foliage_re": "shrub",
+        "lod0_tris": 1500,
+        "lod1_tris": 400,
+        "seed": 7,
+        "tile_px": 256,
+        "samples": 16,
+        "engine": "CYCLES cpu",
+        "atlas": {
+          "cols": 1,
+          "rows": 1,
+          "w": 1024,
+          "h": 1024
+        },
+        "decimate": "COLLAPSE delimit UV (seam-crossing fallback for plants)"
+      },
+      "outputs": [
+        {
+          "path": "files/derivatives/shrub_03.json",
+          "sha256": "5b2783e29039903850ced63754d8059f1d6a0c067081d32428beef28c98e9a66",
+          "bytes": 1803
+        },
+        {
+          "path": "files/derivatives/shrub_03_bark.png",
+          "sha256": "8b0f911db26d9e9b63a58bb14b83de08d162da1f330164a0b6e013f712d1761b",
+          "bytes": 76
+        },
+        {
+          "path": "files/derivatives/shrub_03_foliage.png",
+          "sha256": "693c76e1941b06da0a2ba442417b328c61ebd9108ea7e548d71e2acd054cab8d",
+          "bytes": 721278
+        },
+        {
+          "path": "files/derivatives/shrub_03_lod0.nrm",
+          "sha256": "6d61586ab411904083fd2c5f4bb940502d94314e97cf6935f5fc90e1cf45325f",
+          "bytes": 56496,
+          "tris": 1493
+        },
+        {
+          "path": "files/derivatives/shrub_03_lod1.nrm",
+          "sha256": "152f83cc41bf04af09e35ea6ae5921b7a374f431ed22b74480028a41547eefa5",
+          "bytes": 17256,
+          "tris": 395
+        }
+      ]
+    }
+  ]
+}

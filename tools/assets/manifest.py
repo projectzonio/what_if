@@ -15,6 +15,7 @@ from datetime import date
 from urllib.parse import urlparse
 
 SCHEMA = "nightracer.thirdparty-asset.v1"
+KINDS = ("texture-material", "model")  # RG-191: kind "model" added to v1 (ADR-039); v1 texture records stay valid
 SITES = {"polyhaven": ("polyhaven.com",), "ambientcg": ("ambientcg.com",)}
 LICENCES = ("CC0-1.0",)
 CAPTURE_METHODS = ("photogrammetry", "photometric-stereo", "photo", "multi-angle-lighting", "procedural", "approximation", "unknown")
@@ -98,68 +99,8 @@ def _need(d, key, prefix, errs, pred, what):
     return True
 
 
-def validate(m, folder_name):
-    errs = []
-    if not isinstance(m, dict):
-        return ["manifest must be a JSON object"]
-    if m.get("schema") != SCHEMA:
-        errs.append("schema must be exactly %r" % SCHEMA)
-    if not (isinstance(m.get("asset_id"), str) and ID_RE.match(m["asset_id"])):
-        errs.append("asset_id must match [a-z0-9][a-z0-9_-]*")
-    elif m["asset_id"] != folder_name:
-        errs.append("asset_id %r does not match folder %r" % (m["asset_id"], folder_name))
-    if not (_str(m.get("title")) and len(m["title"]) <= MAX_TITLE):
-        errs.append("title must be a non-empty string of at most %d chars" % MAX_TITLE)
-    if m.get("kind") != "texture-material":
-        errs.append("kind must be 'texture-material'")
-
-    # source
-    src = _obj(m, "source", errs)
-    site = src.get("site")
-    if site not in SITES:
-        errs.append("source.site must be one of %s" % sorted(SITES))
-    url = src.get("asset_url")
-    pu = urlparse(url) if isinstance(url, str) else None
-    if not (pu and pu.scheme == "https" and pu.hostname and site in SITES and
-            any(pu.hostname == h or pu.hostname.endswith("." + h) for h in SITES[site])):
-        errs.append("source.asset_url must be an https page on the host of source.site")
-    if not _str(src.get("author")) or src["author"].strip().lower() == "unknown":
-        errs.append("source.author must name a person or studio ('unknown' is rejected)")
-    if not _valid_date(src.get("retrieved_on")):
-        errs.append("source.retrieved_on must be a valid date YYYY-MM-DD")
-
-    # licence
-    lic = _obj(m, "licence", errs)
-    if lic.get("id") not in LICENCES:
-        errs.append("licence.id must be one of %s" % list(LICENCES))
-    lu = urlparse(lic["page_url"]) if isinstance(lic.get("page_url"), str) else None
-    if not (lu and lu.scheme == "https" and lu.hostname):
-        errs.append("licence.page_url must be an https URL")
-    q = lic.get("quote")
-    if not _str(q) or len(q.split()) > MAX_QUOTE_WORDS:
-        errs.append("licence.quote must be a non-empty verbatim quote of at most %d words" % MAX_QUOTE_WORDS)
-    hp = hash_problem(lic.get("page_sha256"))
-    if hp:
-        errs.append("licence.page_sha256: %s" % hp)
-
-    # declared
-    d = _obj(m, "declared", errs)
-    if d.get("capture_method") not in CAPTURE_METHODS:
-        errs.append("declared.capture_method must be one of %s" % list(CAPTURE_METHODS))
-    if d.get("method_source") not in METHOD_SOURCES:
-        errs.append("declared.method_source must be one of %s" % list(METHOD_SOURCES))
-    if d.get("ai_generated") == "yes":
-        errs.append("declared.ai_generated is 'yes': AI-generated textures are rejected")
-    elif d.get("ai_generated") not in AI_VALUES:
-        errs.append("declared.ai_generated must be 'no' or 'not-stated'")
-    elif d["ai_generated"] == "not-stated" and not (d.get("method_source") == "site-rule" or
-                                                    (d.get("method_source") == "asset-page" and d.get("capture_method") in PHYSICAL_CAPTURE)):
-        errs.append("declared.ai_generated 'not-stated' needs a site rule (method_source 'site-rule') or a physical capture method stated on the asset page")
-    if not (_is_int(d.get("native_resolution")) and d["native_resolution"] > 0):
-        errs.append("declared.native_resolution must be a positive integer")
-    if not (isinstance(d.get("tileable"), bool) or d.get("tileable") == "not-stated"):
-        errs.append("declared.tileable must be a boolean or 'not-stated' (as the source declares)")
-
+def _texture_sections(m, errs):
+    """files[] + material for kind texture-material (schema v1, unchanged since RG-147)."""
     # files
     files = m.get("files")
     paths = {}
@@ -256,6 +197,196 @@ def validate(m, folder_name):
         if abs(td - want) > 0.01 * want:
             errs.append("material.texel_density_px_per_m %s != width/tile_size_m[0] = %.3f (computed, not typed)" % (td, want))
 
+
+
+MODEL_ROLES = ("model", "buffer", "albedo-tex", "alpha-tex")
+MODEL_FORMATS = ("gltf", "bin", "jpg", "png")
+IMPORT_RESOLUTIONS = ("1k", "2k")
+KIND_PREFIXES = ("polyhaven-",)
+
+
+def _out_path_problem(p, prefix):
+    pp = _rel_path_problem(p)
+    if pp:
+        return pp
+    if not p.startswith(prefix):
+        return "must be below %s" % prefix
+    return None
+
+
+def _model_sections(m, errs):
+    """files[] + model + derivatives[] for kind model (RG-191, ADR-039). Sources stay under files/, derived outputs under files/derivatives/ (git-ignored with the rest of files/)."""
+    files = m.get("files")
+    paths = {}
+    if not (isinstance(files, list) and files):
+        errs.append("files must be a non-empty array")
+        files = []
+    for i, f in enumerate(files):
+        pre = "files[%d]." % i
+        if not isinstance(f, dict):
+            errs.append("files[%d] must be an object" % i)
+            continue
+        pp = _out_path_problem(f.get("path"), "files/")
+        if pp:
+            errs.append(pre + "path " + pp)
+        elif f["path"] in paths:
+            errs.append(pre + "path duplicates another entry")
+        else:
+            paths[f["path"]] = f
+        if f.get("role") not in MODEL_ROLES:
+            errs.append(pre + "role must be one of %s" % list(MODEL_ROLES))
+        hp = hash_problem(f.get("sha256"))
+        if hp:
+            errs.append(pre + "sha256: " + hp)
+        if not (_is_int(f.get("bytes")) and f["bytes"] > 0):
+            errs.append(pre + "bytes must be a positive integer")
+        if f.get("format") not in MODEL_FORMATS:
+            errs.append(pre + "format must be one of %s" % list(MODEL_FORMATS))
+        if "url" in f:
+            fu = urlparse(f["url"]) if isinstance(f["url"], str) else None
+            if not (fu and fu.scheme == "https" and fu.hostname):
+                errs.append(pre + "url must be an https URL")
+    roles = [f.get("role") for f in paths.values()]
+    if roles.count("model") != 1:
+        errs.append("files[] needs exactly one role 'model' (the glTF)")
+    model = m.get("model")
+    if not isinstance(model, dict):
+        errs.append("model must be an object")
+        model = {}
+    if not (_is_int(model.get("source_tris")) and model["source_tris"] > 0):
+        errs.append("model.source_tris must be a positive integer (triangles of the source file)")
+    if not (_is_num(model.get("height_m")) and model["height_m"] > 0):
+        errs.append("model.height_m must be a positive number (metres)")
+    b = model.get("bounds_m")
+    if not (isinstance(b, list) and len(b) == 3 and all(_is_num(x) and x > 0 for x in b)):
+        errs.append("model.bounds_m must be [x, y, z] positive numbers (metres)")
+    if model.get("import_format") != "gltf":
+        errs.append("model.import_format must be 'gltf'")
+    if model.get("resolution") not in IMPORT_RESOLUTIONS:
+        errs.append("model.resolution must be one of %s" % list(IMPORT_RESOLUTIONS))
+    ders = m.get("derivatives", [])
+    if not isinstance(ders, list):
+        errs.append("derivatives must be an array")
+        ders = []
+    src_hashes = {f.get("sha256") for f in paths.values()}
+    seen_ids = set()
+    for i, d in enumerate(ders):
+        pre = "derivatives[%d]." % i
+        if not isinstance(d, dict):
+            errs.append("derivatives[%d] must be an object" % i)
+            continue
+        if not (isinstance(d.get("id"), str) and ID_RE.match(d["id"])) or d["id"] in seen_ids:
+            errs.append(pre + "id must be a unique [a-z0-9][a-z0-9_-]* string")
+        else:
+            seen_ids.add(d["id"])
+        hp = hash_problem(d.get("parent_sha256"))
+        if hp:
+            errs.append(pre + "parent_sha256: " + hp)
+        elif d["parent_sha256"] not in src_hashes:
+            errs.append(pre + "parent_sha256 matches no file in files[]")
+        bl = d.get("blender")
+        if not (isinstance(bl, dict) and _str(bl.get("version"))):
+            errs.append(pre + "blender.version must be a non-empty string")
+        sc = d.get("script")
+        if not isinstance(sc, dict):
+            errs.append(pre + "script must be an object {path, sha256}")
+        else:
+            pp = _rel_path_problem(sc.get("path"))
+            if pp:
+                errs.append(pre + "script.path " + pp)
+            hp = hash_problem(sc.get("sha256"))
+            if hp:
+                errs.append(pre + "script.sha256: " + hp)
+        if not (isinstance(d.get("settings"), dict) and d["settings"]):
+            errs.append(pre + "settings must be a non-empty object")
+        outs = d.get("outputs")
+        if not (isinstance(outs, list) and outs):
+            errs.append(pre + "outputs must be a non-empty array")
+            outs = []
+        for j, o in enumerate(outs):
+            op = "%soutputs[%d]." % (pre, j)
+            if not isinstance(o, dict):
+                errs.append(op[:-1] + " must be an object")
+                continue
+            pp = _out_path_problem(o.get("path"), "files/derivatives/")
+            if pp:
+                errs.append(op + "path " + pp)
+            hp = hash_problem(o.get("sha256"))
+            if hp:
+                errs.append(op + "sha256: " + hp)
+            if not (_is_int(o.get("bytes")) and o["bytes"] > 0):
+                errs.append(op + "bytes must be a positive integer")
+            if "tris" in o and not (_is_int(o["tris"]) and o["tris"] >= 0):
+                errs.append(op + "tris must be a non-negative integer")
+
+
+def validate(m, folder_name):
+    errs = []
+    if not isinstance(m, dict):
+        return ["manifest must be a JSON object"]
+    if m.get("schema") != SCHEMA:
+        errs.append("schema must be exactly %r" % SCHEMA)
+    if not (isinstance(m.get("asset_id"), str) and ID_RE.match(m["asset_id"])):
+        errs.append("asset_id must match [a-z0-9][a-z0-9_-]*")
+    elif m["asset_id"] != folder_name:
+        errs.append("asset_id %r does not match folder %r" % (m["asset_id"], folder_name))
+    if not (_str(m.get("title")) and len(m["title"]) <= MAX_TITLE):
+        errs.append("title must be a non-empty string of at most %d chars" % MAX_TITLE)
+    if m.get("kind") not in KINDS:
+        errs.append("kind must be one of %s" % list(KINDS))
+
+    # source
+    src = _obj(m, "source", errs)
+    site = src.get("site")
+    if site not in SITES:
+        errs.append("source.site must be one of %s" % sorted(SITES))
+    url = src.get("asset_url")
+    pu = urlparse(url) if isinstance(url, str) else None
+    if not (pu and pu.scheme == "https" and pu.hostname and site in SITES and
+            any(pu.hostname == h or pu.hostname.endswith("." + h) for h in SITES[site])):
+        errs.append("source.asset_url must be an https page on the host of source.site")
+    if not _str(src.get("author")) or src["author"].strip().lower() == "unknown":
+        errs.append("source.author must name a person or studio ('unknown' is rejected)")
+    if not _valid_date(src.get("retrieved_on")):
+        errs.append("source.retrieved_on must be a valid date YYYY-MM-DD")
+
+    # licence
+    lic = _obj(m, "licence", errs)
+    if lic.get("id") not in LICENCES:
+        errs.append("licence.id must be one of %s" % list(LICENCES))
+    lu = urlparse(lic["page_url"]) if isinstance(lic.get("page_url"), str) else None
+    if not (lu and lu.scheme == "https" and lu.hostname):
+        errs.append("licence.page_url must be an https URL")
+    q = lic.get("quote")
+    if not _str(q) or len(q.split()) > MAX_QUOTE_WORDS:
+        errs.append("licence.quote must be a non-empty verbatim quote of at most %d words" % MAX_QUOTE_WORDS)
+    hp = hash_problem(lic.get("page_sha256"))
+    if hp:
+        errs.append("licence.page_sha256: %s" % hp)
+
+    # declared
+    d = _obj(m, "declared", errs)
+    if d.get("capture_method") not in CAPTURE_METHODS:
+        errs.append("declared.capture_method must be one of %s" % list(CAPTURE_METHODS))
+    if d.get("method_source") not in METHOD_SOURCES:
+        errs.append("declared.method_source must be one of %s" % list(METHOD_SOURCES))
+    if d.get("ai_generated") == "yes":
+        errs.append("declared.ai_generated is 'yes': AI-generated textures are rejected")
+    elif d.get("ai_generated") not in AI_VALUES:
+        errs.append("declared.ai_generated must be 'no' or 'not-stated'")
+    elif d["ai_generated"] == "not-stated" and not (d.get("method_source") == "site-rule" or
+                                                    (d.get("method_source") == "asset-page" and d.get("capture_method") in PHYSICAL_CAPTURE)):
+        errs.append("declared.ai_generated 'not-stated' needs a site rule (method_source 'site-rule') or a physical capture method stated on the asset page")
+    if not (_is_int(d.get("native_resolution")) and d["native_resolution"] > 0):
+        errs.append("declared.native_resolution must be a positive integer")
+    if not (isinstance(d.get("tileable"), bool) or d.get("tileable") == "not-stated"):
+        errs.append("declared.tileable must be a boolean or 'not-stated' (as the source declares)")
+
+    if m.get("kind") == "model":
+        _model_sections(m, errs)
+    else:
+        _texture_sections(m, errs)
+
     # qa
     qa = _obj(m, "qa", errs)
     for k in ("tool", "version"):
@@ -327,6 +458,16 @@ def check_folder(folder, verify_files=False):
                 errs.append("%s is missing (run fetch-texture.py)" % f["path"])
             elif sha256_file(p) != f.get("sha256"):
                 errs.append("%s sha256 does not match the manifest" % f["path"])
+    if verify_files and isinstance(m, dict) and isinstance(m.get("derivatives"), list):
+        for d in m["derivatives"]:
+            for o in (d.get("outputs") if isinstance(d, dict) and isinstance(d.get("outputs"), list) else []):
+                if not (isinstance(o, dict) and isinstance(o.get("path"), str) and not _rel_path_problem(o["path"])):
+                    continue
+                p = os.path.join(folder, *o["path"].split("/"))
+                if not os.path.isfile(p):
+                    errs.append("%s is missing (run build_vegetation.py)" % o["path"])
+                elif sha256_file(p) != o.get("sha256"):
+                    errs.append("%s sha256 does not match the manifest" % o["path"])
     return errs
 
 

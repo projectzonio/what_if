@@ -1,0 +1,215 @@
+{
+  "schema": "nightracer.thirdparty-asset.v1",
+  "asset_id": "polyhaven-tree_small_02",
+  "title": "Tree Small 02 (Poly Haven model)",
+  "kind": "model",
+  "source": {
+    "site": "polyhaven",
+    "asset_url": "https://polyhaven.com/a/tree_small_02",
+    "author": "Rico Cilliers (All)",
+    "retrieved_on": "2026-11-17"
+  },
+  "licence": {
+    "id": "CC0-1.0",
+    "page_url": "https://polyhaven.com/license",
+    "quote": "Our assets are all licensed as CC0",
+    "page_sha256": "19ac9db5d7c49287026209d3f17f277a6d5c2246b17a9d0eb6def413f6d70989"
+  },
+  "declared": {
+    "capture_method": "unknown",
+    "method_source": "site-rule",
+    "ai_generated": "not-stated",
+    "native_resolution": 8192,
+    "tileable": "not-stated"
+  },
+  "files": [
+    {
+      "path": "files/tree_small_02_1k.gltf",
+      "role": "model",
+      "sha256": "3062a709614c05b80fdc1e56583998bc3cb1027b0d52f956c8ecfb882ff8ca6d",
+      "bytes": 9075,
+      "format": "gltf",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/tree_small_02/tree_small_02_1k.gltf"
+    },
+    {
+      "path": "files/textures/tree_small_02_branch_diff_1k.jpg",
+      "role": "albedo-tex",
+      "sha256": "a71b768e330c0c6cca097e30314f6b4e842ef724a1370f6aab14b4434eec64cb",
+      "bytes": 449977,
+      "format": "jpg",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/tree_small_02/tree_small_02_branch_diff_1k.jpg"
+    },
+    {
+      "path": "files/textures/tree_small_02_diff_1k.jpg",
+      "role": "albedo-tex",
+      "sha256": "4e0093f407b3a1120a36de49a48ebe5a465a9a9b77e361c7a3e66866e115e404",
+      "bytes": 863246,
+      "format": "jpg",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/tree_small_02/tree_small_02_diff_1k.jpg"
+    },
+    {
+      "path": "files/textures/tree_small_02_leaves_diff_1k.jpg",
+      "role": "albedo-tex",
+      "sha256": "261e7d7a5ac7d2e16ea8823ff8510be8f3f615999724232994039ad2885e5c36",
+      "bytes": 340003,
+      "format": "jpg",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/tree_small_02/tree_small_02_leaves_diff_1k.jpg"
+    },
+    {
+      "path": "files/tree_small_02.bin",
+      "role": "buffer",
+      "sha256": "8da6c3c389ad8748286d1b7488cd827f75ebdad9d8f59ef7dfb0916df5edc634",
+      "bytes": 95102324,
+      "format": "bin",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/8k/tree_small_02/tree_small_02.bin"
+    },
+    {
+      "path": "files/textures/tree_small_02_leaves_alpha_1k.png",
+      "role": "alpha-tex",
+      "sha256": "4f143e2dda8a6a572f427ac378b92255d21761e4611de0d26e21816c01aa533b",
+      "bytes": 264711,
+      "format": "png",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Models/png/1k/tree_small_02/tree_small_02_leaves_alpha_1k.png",
+      "width": 1024,
+      "height": 1024
+    }
+  ],
+  "model": {
+    "source_tris": 2062487,
+    "api_polycount": 4652585,
+    "height_m": 4.533,
+    "bounds_m": [
+      5.85,
+      4.533,
+      5.85
+    ],
+    "api_dimensions_m": [
+      2.921,
+      4.293,
+      4.65
+    ],
+    "import_format": "gltf",
+    "resolution": "1k",
+    "lods_flag": true,
+    "geonodes_flag": true
+  },
+  "qa": {
+    "tool": "build_vegetation.py",
+    "version": "1.0.0",
+    "run_on": "2026-11-17",
+    "result": "pass",
+    "checks": [
+      {
+        "id": "licence_quote_in_saved_page",
+        "value": false,
+        "threshold": "informational: the saved page is the site's JS shell (meta says 'CC0 means absolute freedom.'); the quote was read on the rendered page (RG-157 V, RG-152 precedent)",
+        "status": "n/a"
+      },
+      {
+        "id": "source_tris_vs_api",
+        "value": [
+          2062487,
+          4652585
+        ],
+        "threshold": "informational",
+        "status": "n/a"
+      },
+      {
+        "id": "budget_lod0_tris",
+        "value": 2640,
+        "threshold": "<= 4000",
+        "status": "pass"
+      },
+      {
+        "id": "budget_lod1_tris",
+        "value": 474,
+        "threshold": "<= 1000",
+        "status": "pass"
+      }
+    ]
+  },
+  "review": {
+    "visual_by": "pending",
+    "notes": ""
+  },
+  "derivatives": [
+    {
+      "id": "tree_small_02-bake-v1",
+      "parent_sha256": "3062a709614c05b80fdc1e56583998bc3cb1027b0d52f956c8ecfb882ff8ca6d",
+      "blender": {
+        "version": "Blender 5.2.2 LTS"
+      },
+      "script": {
+        "path": "tools/assets/blender/bake_vegetation.py",
+        "sha256": "725c40a47a33aa350bcbe9f75fabacd4897e2b4177ba56ad334239cd2f636fb1"
+      },
+      "orchestrator": {
+        "path": "tools/assets/build_vegetation.py",
+        "sha256": "c8948a0e15776f691cfd74e39d4804c90aeac263438fa64c70c5e6c1eeb6687a"
+      },
+      "settings": {
+        "kind": "tree",
+        "node": 0,
+        "foliage_re": "leaves",
+        "bark_re": "trunk",
+        "lod0_bark": 1800,
+        "lod1_bark": 300,
+        "cells0": 210,
+        "cells1": 44,
+        "card_scale0": 1.4,
+        "card_scale1": 1.4,
+        "seed": 7,
+        "tile_px": 256,
+        "samples": 16,
+        "engine": "CYCLES cpu",
+        "atlas": {
+          "cols": 4,
+          "rows": 4,
+          "w": 1024,
+          "h": 1024
+        },
+        "decimate": "COLLAPSE delimit UV (seam-crossing fallback for plants)"
+      },
+      "outputs": [
+        {
+          "path": "files/derivatives/tree_small_02.json",
+          "sha256": "8b986b20d05f9f1be07059d3e17237422b524b3b19b6b219346246953df8ac47",
+          "bytes": 2665
+        },
+        {
+          "path": "files/derivatives/tree_small_02_bark.png",
+          "sha256": "ec2accf804a3162489b03f49377150f6c77142ffa96f2c4414e04f72a388457e",
+          "bytes": 508983
+        },
+        {
+          "path": "files/derivatives/tree_small_02_foliage.png",
+          "sha256": "efc3cbe771a65176cb748031481f1ddaf4e405dc5cbc91e79e40a7a5dd777459",
+          "bytes": 713670
+        },
+        {
+          "path": "files/derivatives/tree_small_02_impostor.nrm",
+          "sha256": "2d79df103fae5f9666568d6fb29f3431f43b62312e0005f839e6e19d019e4dec",
+          "bytes": 228,
+          "tris": 2
+        },
+        {
+          "path": "files/derivatives/tree_small_02_impostor.png",
+          "sha256": "5677ffa3df1fc07cae3d9c9e119471c9ec1da9f56e0b4edf2d45a05658a8055a",
+          "bytes": 389062
+        },
+        {
+          "path": "files/derivatives/tree_small_02_lod0.nrm",
+          "sha256": "de54824d3225387a99a6a987b8508c4bad177eb9db8c7346c57974ebb48ff765",
+          "bytes": 193068,
+          "tris": 2640
+        },
+        {
+          "path": "files/derivatives/tree_small_02_lod1.nrm",
+          "sha256": "7f7e895fd3ee6277ebc89d21c8349b36f5e991c7092028e9c259c3fdbd68b1d2",
+          "bytes": 29016,
+          "tris": 474
+        }
+      ]
+    }
+  ]
+}
