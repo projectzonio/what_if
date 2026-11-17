@@ -213,6 +213,7 @@ namespace NightRacer.GraphicsLab
                 string aw = atmosphere.Apply(ctx.Sun, ctx.Cam, cfg.sky, cfg.sunPitch, cfg.sunHeading, cfg.sunColor, cfg.ambient, cfg.fog, cfg.fogDistance, cfg.clouds);
                 if (aw != null) return "graphics lab: " + aw;
             }
+            if (cfg.postProcessing == "on") GraphicsLabPostVolume.Create(ctx.Cam);   // RG-192 (ADR-039)
             if (cfg.anisoTrack.HasValue || cfg.anisoCar.HasValue)
             {
                 bool any = (cfg.anisoTrack ?? 0) > 0 || (cfg.anisoCar ?? 0) > 0;

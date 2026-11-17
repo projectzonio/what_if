@@ -37,10 +37,7 @@ namespace NightRacer.GraphicsLab
             { "sun pitch 120", Head + ",\"sunPitch\":120}" },
             { "sun colour not hex", Head + ",\"sunColor\":\"orange\"}" },
             { "fog distance without fog", Head + ",\"fogDistance\":500}" },
-            { "fxaa (capability)", Head + ",\"postAA\":\"fxaa\"}" },
-            { "smaa (capability)", Head + ",\"postAA\":\"smaa\"}" },
-            { "post-processing on (capability)", Head + ",\"postProcessing\":\"on\"}" },
-            { "hdr (capability)", Head + ",\"hdr\":true}" },
+            // RG-192: the capability cases (fxaa / smaa / hdr / post-processing on) are not here: since the renderer has PostProcessData this player really has the capability (tools/graphics-lab/tests covers the gating)
             { "trailing content", Head + "} x" },
         };
 

@@ -57,12 +57,35 @@ namespace NightRacer.PlanetViewer
         static readonly string[] Props = { "_TexGrass", "_TexForest", "_TexRock", "_TexBeach" };
         static readonly string[] AvgProps = { "_AvgGrass", "_AvgForest", "_AvgRock", "_AvgBeach" };
 
-        static string FindDir()
+        public static string FindDir()
         {
             string a = Arg("--planet-ground-tex-dir"); if (a != null && Directory.Exists(a)) return a;
             string p = Application.dataPath;
             for (int k = 0; k < 10 && !string.IsNullOrEmpty(p); k++) { string c = Path.Combine(p, "assets", "thirdparty"); if (Directory.Exists(c)) return c; p = Path.GetDirectoryName(p); }
             return null;
+        }
+
+        /// <summary>RG-192: CC0 albedo of assets/thirdparty/<id> halved to <= 1024, DXT1, trilinear aniso 4, repeat; avg = mean colour (last mip). Shared with PlanetRoadLook.</summary>
+        public static Texture2D LoadAlbedo(string dir, string id, out Color avg)
+        {
+            string f = Path.Combine(dir, id, "files", "albedo_2k.png");
+            var big = new Texture2D(2, 2, TextureFormat.RGBA32, true, false);
+            if (!ImageConversion.LoadImage(big, File.ReadAllBytes(f), false)) throw new InvalidDataException("PNG not decoded: " + f);
+            int f0 = Math.Max(1, big.width / 1024), w = big.width / f0, h = big.height / f0; Color32[] src = big.GetPixels32(0), dst = new Color32[w * h];
+            for (int y = 0; y < h; y++)
+                for (int xx = 0; xx < w; xx++)
+                {
+                    int r = 0, g = 0, b = 0;
+                    for (int dy = 0; dy < f0; dy++) for (int dx = 0; dx < f0; dx++) { Color32 c = src[(y * f0 + dy) * big.width + xx * f0 + dx]; r += c.r; g += c.g; b += c.b; }
+                    int nn = f0 * f0; dst[y * w + xx] = new Color32((byte)(r / nn), (byte)(g / nn), (byte)(b / nn), 255);
+                }
+            var t = new Texture2D(w, h, TextureFormat.RGBA32, true, false);
+            t.SetPixels32(dst); UnityEngine.Object.Destroy(big);
+            t.Apply(true);
+            Color32[] one = t.GetPixels32(t.mipmapCount - 1); avg = new Color(one[0].r / 255f, one[0].g / 255f, one[0].b / 255f);
+            t.Compress(false); t.Apply(false, true);
+            t.wrapMode = TextureWrapMode.Repeat; t.filterMode = FilterMode.Trilinear; t.anisoLevel = 4; t.name = id;
+            return t;
         }
 
         /// <summary>The near-sector material (null when disabled or a texture / the shader is missing: the viewer then keeps the vertex-colour look). Textures are CC0 PNGs from assets/thirdparty (manifest per id), read at start, halved to 1024 and DXT-compressed.</summary>
@@ -78,23 +101,7 @@ namespace NightRacer.PlanetViewer
             {
                 for (int k = 0; k < Ids.Length; k++)
                 {
-                    string f = Path.Combine(dir, Ids[k], "files", "albedo_2k.png");
-                    var big = new Texture2D(2, 2, TextureFormat.RGBA32, true, false);
-                    if (!ImageConversion.LoadImage(big, File.ReadAllBytes(f), false)) throw new InvalidDataException("PNG not decoded: " + f);
-                    int f0 = Math.Max(1, big.width / 1024), w = big.width / f0, h = big.height / f0; Color32[] src = big.GetPixels32(0), dst = new Color32[w * h];
-                    for (int y = 0; y < h; y++)
-                        for (int xx = 0; xx < w; xx++)
-                        {
-                            int r = 0, g = 0, b = 0;
-                            for (int dy = 0; dy < f0; dy++) for (int dx = 0; dx < f0; dx++) { Color32 c = src[(y * f0 + dy) * big.width + xx * f0 + dx]; r += c.r; g += c.g; b += c.b; }
-                            int nn = f0 * f0; dst[y * w + xx] = new Color32((byte)(r / nn), (byte)(g / nn), (byte)(b / nn), 255);
-                        }
-                    var t = new Texture2D(w, h, TextureFormat.RGBA32, true, false);
-                    t.SetPixels32(dst); UnityEngine.Object.Destroy(big);
-                    t.Apply(true);
-                    Color32[] one = t.GetPixels32(t.mipmapCount - 1); Color avg = new Color(one[0].r / 255f, one[0].g / 255f, one[0].b / 255f);
-                    t.Compress(false); t.Apply(false, true);
-                    t.wrapMode = TextureWrapMode.Repeat; t.filterMode = FilterMode.Trilinear; t.anisoLevel = 4; t.name = Ids[k];
+                    Color avg; Texture2D t = LoadAlbedo(dir, Ids[k], out avg);
                     Tex[k] = t; Avg[k] = avg; m.SetTexture(Props[k], t); m.SetColor(AvgProps[k], new Color(Mathf.Max(0.05f, avg.r), Mathf.Max(0.05f, avg.g), Mathf.Max(0.05f, avg.b)));
                 }
             }

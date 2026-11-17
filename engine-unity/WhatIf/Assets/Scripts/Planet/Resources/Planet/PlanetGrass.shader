@@ -14,16 +14,16 @@ Shader "NightRacer/PlanetGrass"
             HLSLPROGRAM
             #pragma vertex Vert
             #pragma fragment Frag
-            #pragma multi_compile_fog
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
+            #include "PlanetLight.hlsl"
 
             CBUFFER_START(UnityPerMaterial)
                 float _Fade0, _Fade1; half4 _Base, _Tip;
             CBUFFER_END
 
             struct Attributes { float3 pos : POSITION; float4 uv : TEXCOORD0; };   // pos = world position, uv = (height 0..1, tuft origin xyz)
-            struct Varyings { float4 cs : SV_POSITION; half3 col : TEXCOORD0; half fog : TEXCOORD1; };
+            struct Varyings { float4 cs : SV_POSITION; half3 col : TEXCOORD0; float3 posWS : TEXCOORD1; };
 
             float Hash(float2 p) { return frac(sin(dot(p, float2(12.9898, 78.233))) * 43758.5453); }
 
@@ -40,15 +40,15 @@ Shader "NightRacer/PlanetGrass"
                 o.cs = TransformWorldToHClip(wp);
                 half3 baseC = _Base.rgb * (0.8 + 0.4 * h), tipC = _Tip.rgb * (0.85 + 0.3 * frac(h * 7.0));
                 o.col = lerp(baseC, tipC, (half)hgt);
-                o.fog = (half)ComputeFogFactor(o.cs.z);
+                o.posWS = wp;
                 return o;
             }
 
             half4 Frag(Varyings i) : SV_Target
             {
                 Light l = GetMainLight();
-                half3 lit = l.color * 0.55h + half3(0.2h, 0.22h, 0.27h) * 0.9h;
-                half3 c = MixFog(i.col * lit, i.fog);
+                half3 lit = l.color * 0.55h + PlanetAmbient(half3(0, 1, 0)) * 1.0h;   // RG-192: ambient from the trilight (up), fog as the ground
+                half3 c = PlanetFog(i.col * lit, i.posWS);
                 return half4(c, 1);
             }
             ENDHLSL

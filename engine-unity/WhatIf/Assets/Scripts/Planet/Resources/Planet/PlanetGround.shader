@@ -1,6 +1,6 @@
 // RG-187: What If planet near-sector ground: CC0 albedo detail (grass / forest floor / rock / beach by forest density, slope and height) modulating the vertex colour
 // (texture / its average colour, so the mean colour of the far layer is kept); roads are not drawn here (rework 1: they are the WorldGen road meshes, PlanetRoad),
-// everything fades to the plain vertex colour with camera distance (no seam at the near / far switch). Lighting as PlanetTerrain: lambert + flat ambient, no shadows.
+// everything fades to the plain vertex colour with camera distance (no seam at the near / far switch). Lighting as PlanetTerrain (RG-192: shadow receive + trilight ambient).
 Shader "NightRacer/PlanetGround"
 {
     Properties
@@ -24,9 +24,11 @@ Shader "NightRacer/PlanetGround"
             HLSLPROGRAM
             #pragma vertex Vert
             #pragma fragment Frag
-            #pragma multi_compile_fog
+            #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE
+            #pragma multi_compile_fragment _ _SHADOWS_SOFT
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
+            #include "PlanetLight.hlsl"
 
             TEXTURE2D(_TexGrass); SAMPLER(sampler_TexGrass);
             TEXTURE2D(_TexForest); SAMPLER(sampler_TexForest);
@@ -38,7 +40,7 @@ Shader "NightRacer/PlanetGround"
             CBUFFER_END
 
             struct Attributes { float3 pos : POSITION; float3 nrm : NORMAL; half4 col : COLOR; float4 aux0 : TEXCOORD0; };   // aux0 = (forest, height, lattice u, v)
-            struct Varyings { float4 cs : SV_POSITION; half3 nrm : TEXCOORD0; half4 col : TEXCOORD1; half fog : TEXCOORD2; float4 aux0 : TEXCOORD3; float2 uvr : TEXCOORD4; float3 posWS : TEXCOORD5; };
+            struct Varyings { float4 cs : SV_POSITION; half3 nrm : TEXCOORD0; half4 col : TEXCOORD1; float4 aux0 : TEXCOORD3; float2 uvr : TEXCOORD4; float3 posWS : TEXCOORD5; };
 
             Varyings Vert(Attributes i)
             {
@@ -46,7 +48,6 @@ Shader "NightRacer/PlanetGround"
                 o.cs = TransformObjectToHClip(i.pos);
                 o.nrm = (half3)i.nrm;   // object space: the sector's y is the local up, the slope is nrm.y
                 o.col = i.col * _Tint;
-                o.fog = (half)ComputeFogFactor(o.cs.z);
                 o.aux0 = i.aux0; o.uvr = i.aux0.zw * _UvScale;
                 o.posWS = TransformObjectToWorld(i.pos);
                 return o;
@@ -91,12 +92,11 @@ Shader "NightRacer/PlanetGround"
 
                 half3 alb = land;
 
-                Light l = GetMainLight();
+                Light l = PlanetMainLight(i.posWS);
                 half3 n = normalize(TransformObjectToWorldNormal(nOS));
-                half ndl = saturate(dot(n, l.direction));
-                half3 lit = l.color * ndl * 0.95h + half3(0.2h, 0.22h, 0.27h) * (0.55h + 0.45h * n.y);
+                half3 lit = PlanetLit(l, n) + PlanetAmbient(n);
                 half3 c = alb * lit;
-                c = MixFog(c, i.fog);
+                c = PlanetFog(c, i.posWS);
                 return half4(c, 1);
             }
             ENDHLSL

@@ -334,7 +334,7 @@ namespace NightRacer.PlanetViewer
         static void Materials()
         {
             if (roadMat != null) return;
-            roadMat = Make(new Color(0.18f, 0.18f, 0.19f)); tunnelMat = Make(new Color(0.42f, 0.42f, 0.43f)); bridgeMat = Make(new Color(0.55f, 0.55f, 0.53f));   // the colours of WorldGenSectorSource
+            roadMat = PlanetRoadLook.Material() ?? Make(new Color(0.18f, 0.18f, 0.19f)); tunnelMat = Make(new Color(0.42f, 0.42f, 0.43f)); bridgeMat = Make(new Color(0.55f, 0.55f, 0.53f));   // the colours of WorldGenSectorSource
             lampMat = Make(new Color(0.9f, 0.85f, 0.7f)); lampMat.EnableKeyword("_EMISSION"); lampMat.SetColor("_EmissionColor", new Color(2.2f, 1.9f, 1.4f)); lampMat.globalIlluminationFlags = MaterialGlobalIlluminationFlags.None;
         }
 

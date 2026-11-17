@@ -17,6 +17,7 @@ namespace NightRacer.StreamingRuntime
         // --- switches (Kn5TestRunner.Stream.cs: --worldgen-scatter 1, --worldgen-scatter-mask <offset>) ---
         public static bool Enabled;
         public static double MaskOffset;
+        public static bool CastShadows;   // RG-192: planet viewer only (instances cast into the main light shadow map); NightRacer keeps Off
         public static bool UpdatePath;   // --worldgen-scatter-path update: submit from the Update loop (debug); default = beginCameraRendering
 
         // --- draw distances (m) per quality level (rework 1): tree LOD1 to TreeLod1M, tree LOD2 to TreeLod2M, bush to BushM, house to HouseM. Low = the first round (60/250/50/250); the level name is the
@@ -194,7 +195,7 @@ namespace NightRacer.StreamingRuntime
             Vector3 p = cam.transform.position; Quaternion r = cam.transform.rotation;
             if (dirty || !haveLast || (p - lastPos).sqrMagnitude > RebuildMoveM * RebuildMoveM || Quaternion.Angle(r, lastRot) > RebuildTurnDeg) { Rebuild(cam, p); lastPos = p; lastRot = r; haveLast = true; dirty = false; }
             int calls = 0, insts = 0, tris = 0;
-            var rp = new RenderParams(mat) { worldBounds = new Bounds(p, Vector3.one * (2f * MaxDist + 60f)), shadowCastingMode = ShadowCastingMode.Off, receiveShadows = false };
+            var rp = new RenderParams(mat) { worldBounds = new Bounds(p, Vector3.one * (2f * MaxDist + 60f)), shadowCastingMode = CastShadows ? ShadowCastingMode.On : ShadowCastingMode.Off, receiveShadows = false };
             for (int b = 0; b < Buckets; b++)
             {
                 int n = cnt[b]; if (n == 0) continue;

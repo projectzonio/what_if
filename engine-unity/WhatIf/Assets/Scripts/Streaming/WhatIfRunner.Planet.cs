@@ -87,7 +87,8 @@ namespace NightRacer.Kn5Test
             yield return AttachStreamGraphicsLab();
             if (rep.status == "fail" || rep.exitCode != 0) yield break;
             cam.nearClipPlane = 0.3f; cam.farClipPlane = (float)SF("--planet-far-clip", 400000f);
-            if (Arg("--planet-magenta", "0") == "1") MagentaOn(true); else { cam.clearFlags = CameraClearFlags.SolidColor; cam.backgroundColor = new Color(0.55f, 0.72f, 0.92f); }
+            PlanetLookInit();   // RG-192: keeps the preset sky (was: always a flat blue)
+            if (Arg("--planet-magenta", "0") == "1") MagentaOn(true);
             if (Arg("--planet-fog", "-") != "-") RenderSettings.fog = Arg("--planet-fog") == "1";
             origFog = RenderSettings.fog;
 
@@ -120,7 +121,8 @@ namespace NightRacer.Kn5Test
         {
             cam.nearClipPlane = altM < 20 ? 0.3f : (altM < 300 ? 1f : (altM < 2000 ? 3f : (float)(altM * 0.01)));
             cam.farClipPlane = (float)Math.Max(SF("--planet-far-clip", 400000f), altM < 2000 ? 0 : (altM + 2 * CubeSphere.Radius) * 1.1);
-            RenderSettings.fog = origFog && altM < 3000;
+            RenderSettings.fog = origFog && altM < 3000 && !planetMagenta;
+            PlanetSkyAdapt(altM);
         }
 
         // RG-183 spike log: a frame slower than 16.7 ms is attributed to the streamer events of the previous Tick (the frame time of frame N includes the Update of frame N-1)
@@ -148,8 +150,9 @@ namespace NightRacer.Kn5Test
 
         void MagentaOn(bool on)
         {
+            planetMagenta = on;
             if (on) { cam.clearFlags = CameraClearFlags.SolidColor; cam.backgroundColor = new Color(1f, 0f, 1f); RenderSettings.fog = false; RenderSettings.skybox = null; }
-            else { cam.backgroundColor = new Color(0.55f, 0.72f, 0.92f); }
+            else { RenderSettings.fog = origFog && planetAlt < 3000; PlanetSkyAdapt(planetAlt); }   // RG-192: back to the preset sky
             var urp = cam.GetComponent<UnityEngine.Rendering.Universal.UniversalAdditionalCameraData>();
             if (urp != null && on) urp.renderPostProcessing = false;
         }

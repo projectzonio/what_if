@@ -153,7 +153,7 @@ namespace NightRacer.Kn5Test
                 for (int k = 0; k < altKm.Length; k++)
                 {
                     double alt = altKm[k] * 1000.0; string tag = "orbit-" + sn + "-" + (altKm[k] >= 1 ? ((int)altKm[k]) + "km" : "x");
-                    MagentaOn(false); cam.clearFlags = CameraClearFlags.SolidColor; cam.backgroundColor = new Color(0.02f, 0.03f, 0.08f);
+                    MagentaOn(false);
                     PlaceAt(d, hd, alt, pitch[k]); double st = -1; yield return PlanetStable(300, 12, v => st = v);
                     for (int q = 0; q < 4; q++) { pview.Tick(cam.transform.position, cam.transform.position, 0.016, true); yield return null; }
                     int nodes = pview.Streamer.Selection.Nodes.Count, draws = pview.Draws; long tris = pview.Triangles; double sea = pview.CamPlanet.Length - CubeSphere.Radius;
@@ -179,7 +179,7 @@ namespace NightRacer.Kn5Test
             foreach (object[] e in list)
             {
                 string name = (string)e[0]; PVec3 pd = (PVec3)e[1], ph = (PVec3)e[2]; double alt = (double)e[3], pitch = (double)e[4];
-                pview.Rebase(pd); MagentaOn(false); cam.clearFlags = CameraClearFlags.SolidColor; cam.backgroundColor = new Color(0.55f, 0.72f, 0.92f);
+                pview.Rebase(pd); MagentaOn(false);
                 PlaceAt(pd, ph, alt, pitch); double st = -1; yield return PlanetStable(240, 12, v => st = v);
                 for (int q = 0; q < 4; q++) { pview.Tick(cam.transform.position, cam.transform.position, 0.016, true); yield return null; }
                 Color32[] px = null; yield return RenderShot(c => px = c); SaveShot(Path.Combine(dir, name + ".jpg"), px);
@@ -206,7 +206,7 @@ namespace NightRacer.Kn5Test
             foreach (object[] e in list)
             {
                 string name = (string)e[0]; PVec3 pd = (PVec3)e[1], ph = (PVec3)e[2]; double alt = (double)e[3], pitch = (double)e[4];
-                pview.Rebase(pd); MagentaOn(false); cam.clearFlags = CameraClearFlags.SolidColor; cam.backgroundColor = new Color(0.55f, 0.72f, 0.92f);
+                pview.Rebase(pd); MagentaOn(false);
                 PlaceAt(pd, ph, alt, pitch); double st = -1; yield return PlanetStable(240, 12, v => st = v);
                 for (int q = 0; q < 6; q++) { pview.Tick(cam.transform.position, cam.transform.position, 0.016, true); yield return null; }
                 double th; if (alt < 5.0 && pview.TerrainH(pd.Normalized(), out th)) { PVec3 dd = pd.Normalized(); double pr = pitch * Math.PI / 180.0; PlaceCamera(dd * (CubeSphere.Radius + th + alt), ph * Math.Cos(pr) - dd * Math.Sin(pr)); for (int q = 0; q < 3; q++) { pview.Tick(cam.transform.position, cam.transform.position, 0.016, true); yield return null; } }   // the camera stands on the benched mesh (PlaceAt uses the natural height: under a road cut that is underground)
@@ -219,6 +219,7 @@ namespace NightRacer.Kn5Test
             }
             prep.rows.Add("r1 " + PlanetRoad.Summary());
             Check("r1: road feel (wheel-track step < 0.20 m, terrain never above the ribbon) on " + checkedSites + " sites with samples", checkedSites > 0 && failSites == 0, checkedSites + " sites, " + checkSamples + " samples, failing sites " + failSites + " " + failText);
+            Check("r1 RG-192: lake cells: 0 non-lake vertices below the water level - 0.05 m", PlanetRoad.ShoreN > 0 && PlanetRoad.ShoreMinM >= -0.05, PlanetRoad.ShoreN + " shore-ring vertices, lowest " + PlanetRoad.ShoreMinM.ToString("F3", CultureInfo.InvariantCulture) + " m vs the level; bed lowered by the clamp " + PlanetRoad.BedLowered + " vertices");
             Check("r1: lake bed below the water surface on every lake vertex", PlanetRoad.LakeBad == 0 && PlanetRoad.LakeVerts > 0, PlanetRoad.LakeVerts + " lake vertices, " + PlanetRoad.LakeBad + " with the bed at or above the level");
         }
 
@@ -238,7 +239,7 @@ namespace NightRacer.Kn5Test
                 string name = (string)e[0], sn = (string)e[1]; double alt = (double)e[2], pitch = (double)e[3];
                 PlanetSpawn sp; PlanetSpawn.Find(sn, out sp); PVec3 d = sp.Dir.Normalized(), hd = sp.Heading();
                 if (sn != lastSpawn) { pview.Rebase(d); lastSpawn = sn; }
-                MagentaOn(false); cam.clearFlags = CameraClearFlags.SolidColor; cam.backgroundColor = new Color(0.55f, 0.72f, 0.92f);
+                MagentaOn(false);
                 PlaceAt(d, hd, alt, pitch); double st = -1; yield return PlanetStable(240, 12, v => st = v);
                 // frame time with the planet layer running: 90 frames
                 var ms = new List<double>(); for (int k = 0; k < 90; k++) { yield return null; pview.Tick(cam.transform.position, cam.transform.position, Time.unscaledDeltaTime, false); ms.Add(Time.unscaledDeltaTime * 1000.0); }
@@ -246,7 +247,6 @@ namespace NightRacer.Kn5Test
                 int nodes = pview.Streamer.Selection.Nodes.Count, draws = pview.Draws; long tris = pview.Triangles; double sea = pview.CamPlanet.Length - CubeSphere.Radius;
                 Color32[] px = null; yield return RenderShot(c => px = c); SaveShot(Path.Combine(dir, name + ".jpg"), px);
                 MagentaOn(true); yield return null; Color32[] mp = null; yield return RenderShot(c => mp = c); int holes = CountMagenta(mp, sea, pitch); MagentaOn(false);
-                cam.clearFlags = CameraClearFlags.SolidColor; cam.backgroundColor = new Color(0.55f, 0.72f, 0.92f);
                 string row = "v5 " + name + ": alt " + F1(alt) + " m, nodes selected " + nodes + ", drawn objects " + draws + " (sectors " + pview.SectorObjects + " + far " + pview.FarObjects + "), triangles " + tris + ", frame mean " + F2(mean) + " ms / P95 " + F2(ms[(int)(ms.Count * 0.95) - 1]) + " ms, holes (magenta px below the horizon) " + holes + (st < 0 ? " [settle timeout]" : "");
                 prep.shots.Add(row); prep.rows.Add(row);
                 if (holes > 1000) prep.rows.Add("v5 diag " + name + ": " + PlanetDiag());
