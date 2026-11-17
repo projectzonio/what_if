@@ -67,6 +67,18 @@ namespace WhatIf.Planet.Anchors
             }
         }
 
+        // RG-192: the ground detail (+-DetailM) pulled shore vertices up to 4.9 m under the lake level (the water sheet showed over the bank). Weight 0 at the shore growing smoothly (squared smoothstep) to 1 at
+        // Lake.BankM (the bank ramp of the lake carve); the bed (kind Lake) gets no detail at all. Last-cell cache: a sector lies in one or two 8192 m cells.
+        [ThreadStatic] static long lbx, lby, lbz; [ThreadStatic] static Lake lbLake; [ThreadStatic] static PlanetSurface lbSurf;
+        static double LakeBankWeight(PlanetSurface surf, Vec3 d)
+        {
+            Vec3 p = d * CubeSphere.Radius; long ix = PlanetSurface.CellOf(p.X), iy = PlanetSurface.CellOf(p.Y), iz = PlanetSurface.CellOf(p.Z);
+            if (!ReferenceEquals(lbSurf, surf) || ix != lbx || iy != lby || iz != lbz) { lbLake = surf.LakeOfCell(ix, iy, iz); lbx = ix; lby = iy; lbz = iz; lbSurf = surf; }
+            if (lbLake == null || !lbLake.Locate(d, out double sh)) return 1.0;
+            double u = -sh; if (u >= Lake.BankM) return 1.0; if (u <= 0) return 0.0;
+            double t = u / Lake.BankM, sm = t * t * (3.0 - 2.0 * t); return sm * sm;
+        }
+
         public static void Build(AnchorWorld w, QuadSector sec, AdaptedSector o)
         {
             int face = sec.Id.Face, i0 = sec.Id.Col * QuadSector.Sub, j0 = sec.Id.Row * QuadSector.Sub;
@@ -86,8 +98,8 @@ namespace WhatIf.Planet.Anchors
                     int I = i0 + i, J = j0 + j;
                     Vec3 d = Lattice.OnEdge(I, J) ? Lattice.Direction(face, I, J) : Lattice.Compose(face, u[i], v[j]);
                     dirs[n] = d;
-                    double s0 = surf.HeightKind(d, out _);
-                    hs[n] = s0; o.PlanetBase[n] = s0 + Ground.Detail(w.Seed, d);
+                    double s0 = surf.HeightKind(d, out SurfaceKind k0);
+                    hs[n] = s0; o.PlanetBase[n] = s0 + (k0 == SurfaceKind.Lake ? 0.0 : Ground.Detail(w.Seed, d) * LakeBankWeight(surf, d));   // RG-192: no ground detail on the bed, faded out on the bank
                     hh[n] = o.PlanetBase[n];
                 }
             var cen = (dirs[0] + dirs[Cnt - 1]).Normalized(); double rad = 0;

@@ -12,7 +12,7 @@
   "shadowCascades": 4,
   "msaa": 4,
   "postAA": "none",
-  "postProcessing": "off",
+  "postProcessing": "on",
   "hdr": false,
   "renderScale": 1.25,
   "sky": "gradient",

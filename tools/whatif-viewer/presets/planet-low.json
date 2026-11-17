@@ -6,13 +6,13 @@
   "vsync": 0,
   "frameCap": -1,
   "light": true,
-  "shadows": "hard",
+  "shadows": "off",
   "shadowResolution": 1024,
   "shadowDistance": 60,
   "shadowCascades": 1,
   "msaa": 1,
   "postAA": "none",
-  "postProcessing": "off",
+  "postProcessing": "on",
   "hdr": false,
   "renderScale": 1.0
 }

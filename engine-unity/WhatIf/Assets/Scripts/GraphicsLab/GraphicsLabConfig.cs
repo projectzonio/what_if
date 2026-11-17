@@ -25,7 +25,7 @@ namespace NightRacer.GraphicsLab
         public double? shadowCascade2Split;  // RG-111: 0.05..0.9, fraction of shadowDistance where cascade 1 ends; needs shadowCascades 2
         public int? msaa;                    // 1 | 2 | 4 | 8 (checked against the adapter)
         public string postAA;                // none | fxaa | smaa (fxaa/smaa: unsupported, the renderer has no post-processing)
-        public string postProcessing;        // off | on (on: unsupported)
+        public string postProcessing;        // off | on (RG-192: on = camera post-processing + runtime Volume, needs PostProcessData in the renderer)
         public bool? hdr;                    // false | true (true: unsupported, nothing would tonemap it)
         public int? anisoTrack, anisoCar;    // 0 (off) | 2 | 4 | 8 | 16
         public string textureTrack, textureCar;   // baseline | high | medium | low: loaded by --kn5-texture-profile / --car-texture-profile, verified here
