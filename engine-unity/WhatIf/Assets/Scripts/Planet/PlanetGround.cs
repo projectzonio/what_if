@@ -52,10 +52,10 @@ namespace NightRacer.PlanetViewer
 
         // ------------------------------------------------------------------ main thread: materials
         static Material ground;
-        public static Texture2D[] Tex = new Texture2D[4]; public static Color[] Avg = new Color[4];
-        static readonly string[] Ids = { "polyhaven-leafy_grass", "polyhaven-forest_ground_05", "ambientcg-rock063", "polyhaven-brown_mud_03" };
-        static readonly string[] Props = { "_TexGrass", "_TexForest", "_TexRock", "_TexBeach" };
-        static readonly string[] AvgProps = { "_AvgGrass", "_AvgForest", "_AvgRock", "_AvgBeach" };
+        public static Color[] Avg = new Color[4];   // linear mean colour of the albedo (grass, forest, rock, beach)
+        static readonly string[] Ids = { "ambientcg-grass001", "polyhaven-forest_ground_05", "ambientcg-rock063", "polyhaven-gravel_floor_04" };
+        static readonly string[] Props = { "Grass", "Forest", "Rock", "Beach" };
+        public static long TexBytes;   // texture memory added by the loaded sets (GPU, after DXT5 + mips)
 
         public static string FindDir()
         {
@@ -65,30 +65,63 @@ namespace NightRacer.PlanetViewer
             return null;
         }
 
-        /// <summary>RG-192: CC0 albedo of assets/thirdparty/<id> halved to <= 1024, DXT1, trilinear aniso 4, repeat; avg = mean colour (last mip). Shared with PlanetRoadLook.</summary>
-        public static Texture2D LoadAlbedo(string dir, string id, out Color avg)
+        public sealed class TexSet { public Texture2D A, B; public Color Avg; public float RoughMean, HeightMin, HeightMax; }
+        static readonly Dictionary<string, TexSet> sets = new Dictionary<string, TexSet>();
+        static float[] lin;
+
+        static Color32[] ReadPng(string f, out int w, out int h)
         {
-            string f = Path.Combine(dir, id, "files", "albedo_2k.png");
-            var big = new Texture2D(2, 2, TextureFormat.RGBA32, true, false);
+            w = h = 0; if (!File.Exists(f)) return null;
+            var big = new Texture2D(2, 2, TextureFormat.RGBA32, false, true);
             if (!ImageConversion.LoadImage(big, File.ReadAllBytes(f), false)) throw new InvalidDataException("PNG not decoded: " + f);
-            int f0 = Math.Max(1, big.width / 1024), w = big.width / f0, h = big.height / f0; Color32[] src = big.GetPixels32(0), dst = new Color32[w * h];
-            for (int y = 0; y < h; y++)
-                for (int xx = 0; xx < w; xx++)
-                {
-                    int r = 0, g = 0, b = 0;
-                    for (int dy = 0; dy < f0; dy++) for (int dx = 0; dx < f0; dx++) { Color32 c = src[(y * f0 + dy) * big.width + xx * f0 + dx]; r += c.r; g += c.g; b += c.b; }
-                    int nn = f0 * f0; dst[y * w + xx] = new Color32((byte)(r / nn), (byte)(g / nn), (byte)(b / nn), 255);
-                }
-            var t = new Texture2D(w, h, TextureFormat.RGBA32, true, false);
-            t.SetPixels32(dst); UnityEngine.Object.Destroy(big);
-            t.Apply(true);
-            Color32[] one = t.GetPixels32(t.mipmapCount - 1); avg = new Color(one[0].r / 255f, one[0].g / 255f, one[0].b / 255f);
-            t.Compress(false); t.Apply(false, true);
-            t.wrapMode = TextureWrapMode.Repeat; t.filterMode = FilterMode.Trilinear; t.anisoLevel = 4; t.name = id;
-            return t;
+            w = big.width; h = big.height; var px = big.GetPixels32(0); UnityEngine.Object.Destroy(big); return px;
         }
 
-        /// <summary>The near-sector material (null when disabled or a texture / the shader is missing: the viewer then keeps the vertex-colour look). Textures are CC0 PNGs from assets/thirdparty (manifest per id), read at start, halved to 1024 and DXT-compressed.</summary>
+        /// <summary>RG-192 rework 1: CC0 PBR set of assets/thirdparty/&lt;id&gt; (albedo/height/normal/ao/roughness _2k.png) packed into two DXT5 textures at &lt;= maxSize: A = albedo rgb (sRGB) + height a (stretched to 0..1),
+        /// B = ao r, normal y g, roughness b, normal x a (linear). Trilinear, aniso 4, repeat, mips. Cached per id (the ground and the road share sets). Missing ao = 1, missing / 16-bit-broken roughness = 0.8.</summary>
+        public static TexSet LoadSet(string dir, string id, int maxSize)
+        {
+            TexSet ts; string key = id + "@" + maxSize; if (sets.TryGetValue(key, out ts)) return ts;
+            if (lin == null) { lin = new float[256]; for (int k = 0; k < 256; k++) lin[k] = Mathf.GammaToLinearSpace(k / 255f); }
+            string d = Path.Combine(dir, id, "files"); int W, H, w2, h2;
+            Color32[] alb = ReadPng(Path.Combine(d, "albedo_2k.png"), out W, out H); if (alb == null) throw new FileNotFoundException(Path.Combine(d, "albedo_2k.png"));
+            Color32[] hgt = ReadPng(Path.Combine(d, "height_2k.png"), out w2, out h2); if (hgt != null && (w2 != W || h2 != H)) hgt = null;
+            Color32[] nor = ReadPng(Path.Combine(d, "normal_2k.png"), out w2, out h2); if (nor != null && (w2 != W || h2 != H)) nor = null;
+            Color32[] aoM = ReadPng(Path.Combine(d, "ao_2k.png"), out w2, out h2); if (aoM != null && (w2 != W || h2 != H)) aoM = null;
+            Color32[] rgh = ReadPng(Path.Combine(d, "roughness_2k.png"), out w2, out h2); if (rgh != null && (w2 != W || h2 != H)) rgh = null;
+            int f0 = Math.Max(1, Math.Max(W, H) / maxSize), w = W / f0, h = H / f0, nn = f0 * f0;
+            var pa = new Color32[w * h]; var pb = new Color32[w * h];
+            double sr = 0, sg = 0, sb = 0, rm = 0; int hmin = 255, hmax = 0; var hv = new int[w * h];
+            for (int y = 0; y < h; y++)
+                for (int x = 0; x < w; x++)
+                {
+                    int r = 0, g = 0, b = 0, hh = 0, nx = 0, ny = 0, ao = 0, ro = 0; float lr = 0, lg = 0, lb = 0;
+                    for (int dy = 0; dy < f0; dy++)
+                        for (int dx = 0; dx < f0; dx++)
+                        {
+                            int k = (y * f0 + dy) * W + x * f0 + dx; Color32 c = alb[k]; r += c.r; g += c.g; b += c.b; lr += lin[c.r]; lg += lin[c.g]; lb += lin[c.b];
+                            hh += hgt != null ? hgt[k].r : 128; if (nor != null) { nx += nor[k].r; ny += nor[k].g; } else { nx += 128; ny += 128; }
+                            ao += aoM != null ? aoM[k].r : 255; ro += rgh != null ? rgh[k].r : 204;
+                        }
+                    sr += lr / nn; sg += lg / nn; sb += lb / nn; rm += ro / nn; int hq = hh / nn; hv[y * w + x] = hq; if (hq < hmin) hmin = hq; if (hq > hmax) hmax = hq;
+                    pa[y * w + x] = new Color32((byte)(r / nn), (byte)(g / nn), (byte)(b / nn), 255);
+                    pb[y * w + x] = new Color32((byte)(ao / nn), (byte)(ny / nn), (byte)(ro / nn), (byte)(nx / nn));
+                }
+            float rmean = (float)(rm / (w * h) / 255.0), span = Math.Max(1, hmax - hmin);
+            for (int k = 0; k < pa.Length; k++) pa[k].a = (byte)Mathf.Clamp(Mathf.RoundToInt((hv[k] - hmin) * 255f / span), 0, 255);
+            if (rmean < 0.08f) { for (int k = 0; k < pb.Length; k++) pb[k].b = 204; rmean = 0.8f; }   // a 16-bit roughness PNG decoded to ~0: use a matte default
+            ts = new TexSet { Avg = new Color((float)(sr / (w * h)), (float)(sg / (w * h)), (float)(sb / (w * h)), 1f), RoughMean = rmean, HeightMin = hmin, HeightMax = hmax };
+            ts.A = Pack(pa, w, h, false, id + ".A"); ts.B = Pack(pb, w, h, true, id + ".B");
+            sets[key] = ts; return ts;
+        }
+
+        static Texture2D Pack(Color32[] px, int w, int h, bool linear, string name)
+        {
+            var t = new Texture2D(w, h, TextureFormat.RGBA32, true, linear); t.SetPixels32(px); t.Apply(true); t.Compress(false); TexBytes += t.GetRawTextureData<byte>().Length; t.Apply(false, true);
+            t.wrapMode = TextureWrapMode.Repeat; t.filterMode = FilterMode.Trilinear; t.anisoLevel = 4; t.name = name; return t;
+        }
+
+        /// <summary>The near-sector material (null when disabled or a texture / the shader is missing: the viewer then keeps the vertex-colour look). Textures are CC0 PBR PNGs from assets/thirdparty (manifest per id), read at start, halved to 1024 and DXT5-packed.</summary>
         public static Material GroundMaterial()
         {
             if (!Enabled) return null;
@@ -99,14 +132,17 @@ namespace NightRacer.PlanetViewer
             var m = new Material(sh) { name = "planet ground" };
             try
             {
+                var sw = System.Diagnostics.Stopwatch.StartNew(); string rm = "";
                 for (int k = 0; k < Ids.Length; k++)
                 {
-                    Color avg; Texture2D t = LoadAlbedo(dir, Ids[k], out avg);
-                    Tex[k] = t; Avg[k] = avg; m.SetTexture(Props[k], t); m.SetColor(AvgProps[k], new Color(Mathf.Max(0.05f, avg.r), Mathf.Max(0.05f, avg.g), Mathf.Max(0.05f, avg.b)));
+                    TexSet t = LoadSet(dir, Ids[k], 1024); Avg[k] = t.Avg;
+                    m.SetTexture("_" + Props[k] + "A", t.A); m.SetTexture("_" + Props[k] + "B", t.B); m.SetColor("_Avg" + Props[k], t.Avg); Shader.SetGlobalColor("_PlanetAvg" + Props[k], k == 1 ? (Avg[0] + t.Avg) * 0.5f : t.Avg);   // forest: half meadow grass (shader weight), half needle litter
+                    rm += " " + Props[k] + "=" + t.RoughMean.ToString("0.00");
                 }
+                Shader.SetGlobalFloat("_PlanetGradeOn", 1f);
+                Note = "ground look on: 4 CC0 PBR sets from " + dir + " (1024, DXT5 albedo+height / ao+normal+rough), mean roughness" + rm + ", " + (TexBytes / 1048576.0).ToString("0.0") + " MB, load " + sw.ElapsedMilliseconds + " ms, grass " + (GrassEnabled ? "on" : "off");
             }
-            catch (Exception e) { Note = "ground look off: " + e.Message; Enabled = false; UnityEngine.Object.Destroy(m); return null; }
-            Note = "ground look on: 4 CC0 albedo textures from " + dir + " (1024, DXT1), grass " + (GrassEnabled ? "on" : "off");
+            catch (Exception e) { Note = "ground look off: " + e.Message; Enabled = false; Shader.SetGlobalFloat("_PlanetGradeOn", 0f); UnityEngine.Object.Destroy(m); return null; }
             ground = m; return m;
         }
     }

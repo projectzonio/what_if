@@ -293,7 +293,7 @@ namespace NightRacer.Kn5Test
                 FrameCap.ApplyForDrive(gameObject, "kn5-planet-manual");
             }
             var hud = gameObject.AddComponent<PlanetHud>();
-            if (manual) { PlayerInit(ctl, rig); if (Arg("--planet-script", "") == "walk") StartCoroutine(PlanetWalkScript()); }   // RG-188
+            if (manual) { PlayerInit(ctl, rig); if (Arg("--planet-script", "") == "walk") StartCoroutine(PlanetWalkScript()); else if (Arg("--planet-script", "") == "chase") StartCoroutine(PlanetChaseScript()); }   // RG-188; RG-192 rework 1: chase shots
             PVec3 rollPos = pview.Frame.FromUnity(spawn), rollFwd = pheading; double rollT = 0;
             var path = new PlanetPath { D0 = d0, H0 = pheading, Speed = pSpeed };
             PVec3 pn = PVec3.Cross(d0, pheading).Normalized();
