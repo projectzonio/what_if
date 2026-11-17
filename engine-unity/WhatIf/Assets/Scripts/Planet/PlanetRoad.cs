@@ -53,7 +53,7 @@ namespace NightRacer.PlanetViewer
         {
             return "roads: sectors " + SectorsBaked + " (with roads " + SectorsWithRoad + "), road tris " + RoadTris + " (tunnel " + TunnelTris + ", bridge " + BridgeTris + "), maps built " + MapsBuilt + " (failed " + MapFails + ", " + MapBuildMsSum.ToString("F0") + " ms)"
                 + "; bench changed " + BenchChanged + " (raised " + BenchRaised + ", lowered " + BenchLowered + "), road bake " + (SectorsBaked > 0 ? (BakeMsSum / SectorsBaked).ToString("F2") : "0") + " ms mean / " + BakeMsMax.ToString("F1") + " ms max, bench " + (SectorsBaked > 0 ? (BenchMsSum / SectorsBaked).ToString("F2") : "0")
-                + " ms mean; lake sectors " + LakeSectors + ", lake vertices " + LakeVerts + ", bed above water " + LakeBad + "; first lake level " + LakeLevelM.ToString("F2") + " m, shore ring (non-lake vertices of lake cells) min height above the level " + (ShoreN > 0 ? ShoreMinM.ToString("F2") : "n/a") + " m over " + ShoreN + " vertices";
+                + " ms mean; lake sectors " + LakeSectors + ", lake vertices " + LakeVerts + ", bed above water " + LakeBad + "; first lake level " + LakeLevelM.ToString("F2") + " m, bed lowered " + BedLowered + " (max " + BedLoweredMaxM.ToString("F2") + " m) , shore ring (non-lake vertices of lake cells) min height above the level " + (ShoreN > 0 ? ShoreMinM.ToString("F2") : "n/a") + " m over " + ShoreN + " vertices";
         }
 
         static readonly ConditionalWeakTable<SectorMeshData, RoadSector> table = new ConditionalWeakTable<SectorMeshData, RoadSector>();
@@ -152,11 +152,12 @@ namespace NightRacer.PlanetViewer
 
         /// <summary>Runs on the sector bake before the vertices are copied: the terrain vertices inside the reach of a ground road get the WorldGen bench height (road - 3 cm), a bridge deck caps the terrain below it. Changes o in place
         /// (Contribution, World, Lx / Ly / Lz) so the mesh, the scatter and the streamer's own copy agree. eff[n] = distance to the nearest ground road outline (1e9: none in reach). Returns the road meshes of the sector (null: none).</summary>
-        public static RoadSector Bake(AnchorWorld w, QuadSector sec, AdaptedSector o, float[] eff)
+        public static RoadSector Bake(AnchorWorld w, QuadSector sec, AdaptedSector o, float[] eff, out double[] lakeLevel)
         {
             var sw0 = System.Diagnostics.Stopwatch.StartNew();
             if (tx == null) { tx = new double[Cnt]; tz = new double[Cnt]; bBench = new float[Cnt]; bCap = new float[Cnt]; bEff = new float[Cnt]; mBench = new float[Cnt]; mCap = new float[Cnt]; srcs = new List<Source>(); }
             var dirs = new PVec3[Cnt]; for (int n = 0; n < Cnt; n++) dirs[n] = o.World[n].Normalized();
+            lakeLevel = LakeFix(PlanetColors.Surface(w.Seed), sec, dirs, o);   // lakes first: a road across a bank is benched afterwards and wins
             Sources(w, sec, dirs, srcs);
             for (int n = 0; n < Cnt; n++) { eff[n] = 1e9f; mBench[n] = float.NaN; mCap[n] = float.PositiveInfinity; }
             foreach (var s in srcs)
@@ -240,25 +241,54 @@ namespace NightRacer.PlanetViewer
             }
         }
 
-        // ------------------------------------------------------------------ worker thread: the water surface of a lake
+        // ------------------------------------------------------------------ worker thread: the lakes
         static readonly Color32 WaterCol = new Color32(30, 92, 150, FarMeshBuild.WaterAlpha);
+        public const double BedBelowM = 0.5;
+        public static long BedLowered; public static double BedLoweredMaxM;
 
-        /// <summary>A water surface at the lake's WaterLevelM over every cell that has a lake vertex (cells beside the lake lie under the bank, which is at or above the level: the depth test hides them). Called after the bench with
-        /// the final heights h (m above sea). The terrain under the water is the lake bed. Counts the lake vertices whose bed is not below the level (must be 0).</summary>
-        public static void BakeLake(PlanetSurface surf, QuadSector sec, PVec3[] dirs, AdaptedSector o, RoadSector rs, out bool any)
+        static void SetH(QuadSector sec, AdaptedSector o, PVec3[] dirs, int n, double nh)
         {
-            any = false;
+            o.Contribution[n] = nh - o.PlanetBase[n];
+            PVec3 p = dirs[n] * (R + nh), rel = p - sec.Centre; o.World[n] = p;
+            o.Lx[n] = (float)PVec3.Dot(rel, sec.East); o.Ly[n] = (float)PVec3.Dot(rel, sec.Up); o.Lz[n] = (float)PVec3.Dot(rel, sec.North);
+        }
+
+        /// <summary>
+        /// Lake levels of the sector (NaN = not a lake vertex; null = no lake vertex at all) and the correction of the bed to the surface contract (RG-168: bed below WaterLevelM). AnchorSector adds the global ground detail
+        /// on top of the surface height, which lifts the bed over the level (measured: 12 % of the lake vertices): a lake vertex is held to level - BedBelowM, before the bench (a road across the bank wins). A pure function of the
+        /// vertex, so neighbouring sectors agree. The same detail also sinks bank vertices under the level (down to -4.9 m, reported): not corrected here, a rule on the neighbours of a lake vertex would differ across a sector seam.
+        /// Changes o in place like the bench.
+        /// </summary>
+        static double[] LakeFix(PlanetSurface surf, QuadSector sec, PVec3[] dirs, AdaptedSector o)
+        {
             bool coarse = false;
             for (int j = 0; j < V && !coarse; j += 4) for (int i = 0; i < V; i += 4) if (surf.Kind(dirs[j * V + i]) == PSurfaceKind.Lake) { coarse = true; break; }
-            if (!coarse) return;
-            var level = new double[Cnt]; int lv = 0, bad = 0;
+            if (!coarse) return null;
+            var level = new double[Cnt]; int lv = 0;
             for (int n = 0; n < Cnt; n++)
             {
                 level[n] = double.NaN; if (surf.Kind(dirs[n]) != PSurfaceKind.Lake) continue;
                 SurfaceSample s; surf.Sample(dirs[n], out s); level[n] = s.WaterLevelM; lv++;
-                if (s.WaterLevelM - (o.PlanetBase[n] + o.Contribution[n]) < 0) bad++;
             }
-            if (lv == 0) return;
+            if (lv == 0) return null;
+            long lowered = 0; double lowMax = 0;
+            for (int n = 0; n < Cnt; n++)
+            {
+                if (double.IsNaN(level[n])) continue;
+                double h = o.PlanetBase[n] + o.Contribution[n], want = level[n] - BedBelowM;
+                if (h > want) { SetH(sec, o, dirs, n, want); lowered++; lowMax = Math.Max(lowMax, h - want); }
+            }
+            lock (statLock) { BedLowered += lowered; BedLoweredMaxM = Math.Max(BedLoweredMaxM, lowMax); }
+            return level;
+        }
+
+        /// <summary>A water surface at the lake's WaterLevelM over every cell that has a lake vertex (cells beside the lake lie under the bank, which is at or above the level: the depth test hides them). Called after the
+        /// bake with the final heights; the terrain under the water is the lake bed. Counts the lake vertices whose bed is not below the level (must be 0) and the lowest bank vertex.</summary>
+        public static void BakeLake(double[] level, QuadSector sec, PVec3[] dirs, AdaptedSector o, RoadSector rs)
+        {
+            if (level == null) return;
+            int lv = 0, bad = 0;
+            for (int n = 0; n < Cnt; n++) if (!double.IsNaN(level[n])) { lv++; if (level[n] - (o.PlanetBase[n] + o.Contribution[n]) < 0) bad++; }
             var b = rs.Part[Lake];
             for (int j = 0; j < V - 1; j++)
                 for (int i = 0; i < V - 1; i++)
@@ -270,7 +300,7 @@ namespace NightRacer.PlanetViewer
                     Water(b, sec, dirs[a], lvl); Water(b, sec, dirs[c], lvl); Water(b, sec, dirs[bb], lvl);
                     Water(b, sec, dirs[bb], lvl); Water(b, sec, dirs[c], lvl); Water(b, sec, dirs[d], lvl);
                 }
-            any = true; double shoreMin = double.PositiveInfinity, lvl0 = double.NaN; long shoreN = 0;
+            double shoreMin = double.PositiveInfinity, lvl0 = double.NaN; long shoreN = 0;
             for (int n = 0; n < Cnt; n++) if (!double.IsNaN(level[n])) { lvl0 = level[n]; break; }
             for (int j = 0; j < V - 1; j++)
                 for (int i = 0; i < V - 1; i++)

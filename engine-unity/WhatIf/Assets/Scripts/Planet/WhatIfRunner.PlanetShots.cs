@@ -191,15 +191,15 @@ namespace NightRacer.Kn5Test
         // Rows: PlanetRoad.Summary (bake costs, bench, lakes), pview.RoadCheck (wheel-track steps, terrain above the ribbon), lake counts. Poses are logged as planet directions so a spawn can be added.
         IEnumerator PlanetRoadCheckRun(string dir)
         {
-            var list = new List<object[]>();
+            var list = new List<object[]>(); int checkedSites = 0, failSites = 0; long checkSamples = 0; string failText = "";
             foreach (string sn in new[] { "p1", "p2" })
             {
                 PlanetSpawn sp; PlanetSpawn.Find(sn, out sp); PVec3 d = sp.Dir.Normalized(), hd = sp.Heading();
                 list.Add(new object[] { "r1-" + sn + "-street", d, hd, 1.7, 0.0 }); list.Add(new object[] { "r1-" + sn + "-air50", d, hd, 50.0, 25.0 });
                 PVec3 cd, ch; if (pview.CorridorSpot(d, out cd, out ch)) { list.Add(new object[] { "r1-" + sn + "-corridor-driver", cd, ch, 1.7, 0.0 }); list.Add(new object[] { "r1-" + sn + "-corridor-air60", cd, ch, 60.0, 15.0 }); }
                 else prep.rows.Add("r1: no routed corridor > 3 km in the region of " + sn);
-                PVec3 ld, lh; if (pview.LakeSpot(d, 9000, out ld, out lh)) { list.Add(new object[] { "r1-" + sn + "-lake-shore", ld, lh, 1.7, 0.0 }); list.Add(new object[] { "r1-" + sn + "-lake-air25", ld, lh, 25.0, 12.0 }); }
-                else prep.rows.Add("r1: no lake within 9 km of " + sn);
+                PVec3 ld, lh; if (pview.LakeSpot(d, 30000, out ld, out lh)) { list.Add(new object[] { "r1-" + sn + "-lake-shore", ld, lh, 1.7, 0.0 }); list.Add(new object[] { "r1-" + sn + "-lake-air25", ld, lh, 25.0, 12.0 }); }
+                else prep.rows.Add("r1: no lake within 30 km of " + sn);
             }
             foreach (object[] e in list)
             {
@@ -207,15 +207,16 @@ namespace NightRacer.Kn5Test
                 pview.Rebase(pd); MagentaOn(false); cam.clearFlags = CameraClearFlags.SolidColor; cam.backgroundColor = new Color(0.55f, 0.72f, 0.92f);
                 PlaceAt(pd, ph, alt, pitch); double st = -1; yield return PlanetStable(240, 12, v => st = v);
                 for (int q = 0; q < 6; q++) { pview.Tick(cam.transform.position, cam.transform.position, 0.016, true); yield return null; }
+                double th; if (alt < 5.0 && pview.TerrainH(pd.Normalized(), out th)) { PVec3 dd = pd.Normalized(); double pr = pitch * Math.PI / 180.0; PlaceCamera(dd * (CubeSphere.Radius + th + alt), ph * Math.Cos(pr) - dd * Math.Sin(pr)); for (int q = 0; q < 3; q++) { pview.Tick(cam.transform.position, cam.transform.position, 0.016, true); yield return null; } }   // the camera stands on the benched mesh (PlaceAt uses the natural height: under a road cut that is underground)
                 Color32[] px = null; yield return RenderShot(c => px = c); SaveShot(Path.Combine(dir, name + ".jpg"), px);
                 string row = "r1 " + name + ": dir (" + pd.X.ToString("R", CultureInfo.InvariantCulture) + ", " + pd.Y.ToString("R", CultureInfo.InvariantCulture) + ", " + pd.Z.ToString("R", CultureInfo.InvariantCulture) + ") heading (" + ph.X.ToString("F4", CultureInfo.InvariantCulture) + ", " + ph.Y.ToString("F4", CultureInfo.InvariantCulture) + ", " + ph.Z.ToString("F4", CultureInfo.InvariantCulture) + "), alt " + F1(alt) + " m, pitch " + F1(pitch) + (st < 0 ? " [settle timeout]" : "") + " [" + name + ".jpg]";
                 prep.shots.Add(row); prep.rows.Add(row);
                 // the check runs at every site, over the sectors integrated there (maps accumulate, the samples are counted once per run: the last run covers the union that is still loaded)
-                bool pass; string rc = pview.RoadCheck(out pass); prep.rows.Add("r1 check at " + name + ": " + rc);
+                bool pass; int smp; string rc = pview.RoadCheck(out pass, out smp); prep.rows.Add("r1 check at " + name + ": " + rc);
+                if (smp > 0) { checkedSites++; checkSamples += smp; if (!pass) { failSites++; failText += name + ": " + rc + " | "; } }
             }
-            bool ok; string fin = pview.RoadCheck(out ok);
             prep.rows.Add("r1 " + PlanetRoad.Summary());
-            Check("r1: road feel (wheel-track step < 0.20 m, terrain never above the ribbon)", ok, fin);
+            Check("r1: road feel (wheel-track step < 0.20 m, terrain never above the ribbon) on " + checkedSites + " sites with samples", checkedSites > 0 && failSites == 0, checkedSites + " sites, " + checkSamples + " samples, failing sites " + failSites + " " + failText);
             Check("r1: lake bed below the water surface on every lake vertex", PlanetRoad.LakeBad == 0 && PlanetRoad.LakeVerts > 0, PlanetRoad.LakeVerts + " lake vertices, " + PlanetRoad.LakeBad + " with the bed at or above the level");
         }
 

@@ -99,10 +99,10 @@ namespace NightRacer.PlanetViewer
         public bool LakeSpot(PVec3 near, double maxR, out PVec3 dir, out PVec3 heading)
         {
             dir = near; heading = near; var surf = PlanetColors.Surface(Seed); PVec3 n = near.Normalized(), e, nn; CubeSphere.TangentAxes(SectorId.At(n).Face, n, out e, out nn);
-            for (double r = 100; r <= maxR; r += 100)
-                for (int k = 0; k < 24; k++)
+            for (double r = 150; r <= maxR; r += 150)
+                for (int k = 0, nk = Math.Max(24, (int)(2 * Math.PI * r / 200.0)); k < nk; k++)
                 {
-                    double a = k * 2 * Math.PI / 24; PVec3 d = (n * CubeSphere.Radius + e * (r * Math.Cos(a)) + nn * (r * Math.Sin(a))).Normalized();
+                    double a = k * 2 * Math.PI / nk; PVec3 d = (n * CubeSphere.Radius + e * (r * Math.Cos(a)) + nn * (r * Math.Sin(a))).Normalized();
                     if (surf.Kind(d) != WhatIf.Planet.Surface.SurfaceKind.Lake) continue;
                     PVec3 back = (e * (-Math.Cos(a)) + nn * (-Math.Sin(a))).Normalized();   // from the lake hit towards near: the shore side (near is on land)
                     PVec3 s = (d * CubeSphere.Radius + back * 40.0).Normalized(); PVec3 t = d - s; t = t - s * PVec3.Dot(t, s);
@@ -127,7 +127,7 @@ namespace NightRacer.PlanetViewer
         /// RG-187 road check without a ride, over every WorldGen road map built so far, restricted to the integrated sectors: (1) both wheel tracks (+-0.8 m) sampled every 1 m at the ribbon height: the largest step between
         /// consecutive samples (FAIL >= 0.20 m, as roadfeel); (2) every 4 m across the asphalt width: terrain (the benched mesh) minus ribbon height, must be <= 0. Counts, not just PASS.
         /// </summary>
-        public string RoadCheck(out bool pass)
+        public string RoadCheck(out bool pass, out int samples)
         {
             var maps = PlanetRoad.AllMaps(); var trk = new List<WorldGenMap.RoadSample>(); var acr = new List<WorldGenMap.RoadSample>(); var last = new Dictionary<long, WorldGenMap.RoadSample>();
             int tracks = 0, steps = 0, stepBad = 0, across = 0, over = 0, noTerrain = 0; double maxStep = 0, maxOver = double.MinValue; string worstStep = "-", worstOver = "-"; var bySrc = new System.Text.StringBuilder();
@@ -159,7 +159,7 @@ namespace NightRacer.PlanetViewer
                 }
                 if (tracks > t0 || across > a0) bySrc.Append("\n  " + m.Name + ": track samples " + (tracks - t0) + ", across samples " + (across - a0));
             }
-            pass = steps > 0 && stepBad == 0 && over == 0;
+            pass = stepBad == 0 && over == 0; samples = steps + across;
             return "wheel-track samples " + tracks + " (" + steps + " 1 m steps over " + maps.Length + " maps): max step " + maxStep.ToString("F3") + " m at " + worstStep + ", steps >= 0.20 m: " + stepBad
                 + "; across-asphalt samples " + across + ": max(terrain - ribbon) " + (across > 0 ? maxOver.ToString("F3") : "n/a") + " m at " + worstOver + ", samples with terrain above the ribbon: " + over + " (no terrain mesh: " + noTerrain + ")" + bySrc;
         }
@@ -207,7 +207,8 @@ namespace NightRacer.PlanetViewer
             d.Id = id; d.Sec = new QuadSector(id); d.Emitted = false;
             // RG-187 rework 1: the WorldGen road meshes of the sector + the terrain bench under them (changes o in place, so everything below sees the benched heights)
             var eff = tlsEff ?? (tlsEff = new float[SectorMeshData.Count]); RoadSector rs = null;
-            try { rs = PlanetRoad.Bake(anchors, d.Sec, o, eff); }
+            double[] lakeLevel = null;
+            try { rs = PlanetRoad.Bake(anchors, d.Sec, o, eff, out lakeLevel); }
             catch (Exception e) { UnityEngine.Debug.LogWarning("RG-187 road bake failed for " + id + ": " + e); Array.Clear(eff, 0, eff.Length); for (int n = 0; n < eff.Length; n++) eff[n] = 1e9f; }
             Array.Copy(o.World, d.World, SectorMeshData.Count); Array.Copy(o.Lx, d.Lx, SectorMeshData.Count); Array.Copy(o.Ly, d.Ly, SectorMeshData.Count); Array.Copy(o.Lz, d.Lz, SectorMeshData.Count);
             var surf = PlanetColors.Surface(Seed); const int G = 8, V = SectorMeshData.V; var fg = new float[(G + 1) * (G + 1)];
@@ -227,8 +228,8 @@ namespace NightRacer.PlanetViewer
                 }
             {   // RG-187: lake water surface at the lake's WaterLevelM (the terrain under it is the bed)
                 var dirs = tlsDirs ?? (tlsDirs = new PVec3[SectorMeshData.Count]); for (int n = 0; n < dirs.Length; n++) dirs[n] = o.World[n].Normalized();
-                if (rs == null) rs = new RoadSector(); bool lake;
-                try { PlanetRoad.BakeLake(surf, d.Sec, dirs, o, rs, out lake); } catch (Exception e) { UnityEngine.Debug.LogWarning("RG-187 lake bake failed for " + id + ": " + e); rs.Part[PlanetRoad.Lake].P.Clear(); rs.Part[PlanetRoad.Lake].N.Clear(); rs.Part[PlanetRoad.Lake].Uv.Clear(); rs.Part[PlanetRoad.Lake].C.Clear(); }
+                if (rs == null) rs = new RoadSector();
+                try { PlanetRoad.BakeLake(lakeLevel, d.Sec, dirs, o, rs); } catch (Exception e) { UnityEngine.Debug.LogWarning("RG-187 lake bake failed for " + id + ": " + e); rs.Part[PlanetRoad.Lake].P.Clear(); rs.Part[PlanetRoad.Lake].N.Clear(); rs.Part[PlanetRoad.Lake].Uv.Clear(); rs.Part[PlanetRoad.Lake].C.Clear(); }
                 if (!rs.Any) rs = null; PlanetRoad.Set(d, rs);
             }
             if (sc != null) sc.OnBuilt(id, o, forestV);   // RG-186: before the data is published, so Integrate always finds the list
