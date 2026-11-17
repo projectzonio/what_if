@@ -1,0 +1,112 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+using GSectorId = NightRacer.Streaming.SectorId;
+
+namespace NightRacer.StreamingRuntime
+{
+    /// <summary>
+    /// RG-187: planet entry points of the WorldGen road map (partial class, additive, the Streaming files are untouched). The planet bakes its terrain on its own 65 x 65 lattice, not on the WorldGen 4 m tile,
+    /// so the road bench of WorldGenTerrain (Flatten: RG-119 bench, RG-180 nearest point per road, lowest road wins, -3 cm) is evaluated per point here with the same segments (CollectFlat) and the same rules.
+    /// </summary>
+    public sealed partial class WorldGenMap
+    {
+        public struct RoadSample { public float X, Z, Y, Off; public int Run; }
+
+        /// <summary>The cells that own ribbon segments (RG-187 road check).</summary>
+        public IEnumerable<GSectorId> ContentCells { get { foreach (var k in segs.Keys) yield return k; } }
+
+        /// <summary>
+        /// RG-187 road check: the ground ribbon segments owned by the cell, sampled every 1 m: trk = both wheel tracks (offset -0.8 / +0.8 m from the centreline, Run = edge x 4 + side) at the ribbon height (Y includes the 5 cm lift),
+        /// across = every 4 m across the asphalt (1 m steps from -half to +half width). Bridges and tunnels are skipped (the terrain is not under them).
+        /// </summary>
+        public void RoadSamples(GSectorId cell, List<RoadSample> trk, List<RoadSample> across)
+        {
+            List<long> l; if (!segs.TryGetValue(cell, out l)) return;
+            foreach (long p in l)
+            {
+                Geo g = geo[(int)(p >> 20)]; int k = (int)(p & 0xFFFFF); if (g.Bridge || g.Tunnel) continue;
+                double len = Math.Sqrt((g.X[k + 1] - g.X[k]) * (g.X[k + 1] - g.X[k]) + (g.Z[k + 1] - g.Z[k]) * (g.Z[k + 1] - g.Z[k])); int n = Math.Max(1, (int)Math.Ceiling(len)); bool last = k + 2 >= g.N;
+                for (int s = 0; s <= (last ? n : n - 1); s++)
+                {
+                    double t = s / (double)n, y = g.Y[k] + (g.Y[k + 1] - g.Y[k]) * t;
+                    for (int side = 0; side < 2; side++) { double off = side == 0 ? -0.8 : 0.8; Vector3 a = Pt(g, k, off, 0f), b = Pt(g, k + 1, off, 0f); trk.Add(new RoadSample { X = a.x + (b.x - a.x) * (float)t, Z = a.z + (b.z - a.z) * (float)t, Y = (float)y, Off = (float)off, Run = g.Edge * 4 + side }); }
+                    if (s % 4 != 0) continue;
+                    for (double off = -g.Half; off <= g.Half + 1e-9; off += 1.0) { Vector3 a = Pt(g, k, off, 0f), b = Pt(g, k + 1, off, 0f); across.Add(new RoadSample { X = a.x + (b.x - a.x) * (float)t, Z = a.z + (b.z - a.z) * (float)t, Y = (float)y, Off = (float)off, Run = g.Edge * 4 }); }
+                }
+            }
+        }
+
+        /// <summary>True when the 256 m cell owns a ribbon segment or a junction patch (BuildSector of any other cell only returns the empty ground quad).</summary>
+        public bool HasContent(GSectorId id) { return segs.ContainsKey(id) || patches.ContainsKey(id); }
+
+        /// <summary>
+        /// The road bench at n points (map chart metres xs / zs): bench[i] = terrain height the WorldGen rule wants (NaN: no ground road in reach), cap[i] = a bridge deck's terrain ceiling (+inf: none),
+        /// eff[i] = distance to the nearest road outline minus nothing, i.e. (distance to the centreline - road half width) of the nearest ground road (1e9: none in reach). All arrays hold at least n entries and are overwritten.
+        /// </summary>
+        public void BenchPoints(double[] xs, double[] zs, int n, float[] bench, float[] cap, float[] eff)
+        {
+            double x0 = double.MaxValue, x1 = double.MinValue, z0 = double.MaxValue, z1 = double.MinValue;
+            for (int i = 0; i < n; i++) { x0 = Math.Min(x0, xs[i]); x1 = Math.Max(x1, xs[i]); z0 = Math.Min(z0, zs[i]); z1 = Math.Max(z1, zs[i]); bench[i] = float.NaN; cap[i] = float.PositiveInfinity; eff[i] = 1e9f; }
+            if (n == 0) return;
+            float cs = CellSize;
+            int cx0 = (int)Math.Floor(x0 / cs) - 1, cx1 = (int)Math.Floor(x1 / cs) + 1, cz0 = (int)Math.Floor(z0 / cs) - 1, cz1 = (int)Math.Floor(z1 / cs) + 1;
+            var fs = new List<FlatSeg>(); var tun = new List<TunSeg>();
+            for (int cz = cz0; cz <= cz1; cz += 3)
+                for (int cx = cx0; cx <= cx1; cx += 3)
+                {
+                    // CollectFlat(id) reads the 3 x 3 cells around id: step 3 covers the range once
+                    bool any = false;
+                    for (int dz = -1; dz <= 1 && !any; dz++) for (int dx = -1; dx <= 1 && !any; dx++) any = HasContent(new GSectorId(cx + 1 + dx, cz + 1 + dz));
+                    if (any) CollectFlat(new GSectorId(cx + 1, cz + 1), fs, tun);
+                }
+            if (fs.Count == 0 && tun.Count == 0) return;
+            // keep what can reach the points
+            double pad = FlatMarginM + 30.0;
+            fs.RemoveAll(s => Math.Max(s.Ax, s.Bx) < x0 - pad || Math.Min(s.Ax, s.Bx) > x1 + pad || Math.Max(s.Az, s.Bz) < z0 - pad || Math.Min(s.Az, s.Bz) > z1 + pad);
+            tun.RemoveAll(s => Math.Max(s.Ax, s.Bx) < x0 - pad || Math.Min(s.Ax, s.Bx) > x1 + pad || Math.Max(s.Az, s.Bz) < z0 - pad || Math.Min(s.Az, s.Bz) > z1 + pad);
+            if (fs.Count == 0) return;
+            fs.Sort((a, b) => a.Grp.CompareTo(b.Grp));
+            for (int i = 0; i < n; i++)
+            {
+                float px = (float)xs[i], pz = (float)zs[i];
+                // tunnel veto (Flatten): nearest tunnel segment, inside the tube and not at a portal end -> the vertex keeps the carved height
+                float tD2 = float.MaxValue, tR2 = 0; bool tEnd = false;
+                for (int q = 0; q < tun.Count; q++)
+                {
+                    TunSeg s = tun[q];
+                    float dx = s.Bx - s.Ax, dz = s.Bz - s.Az, l2 = dx * dx + dz * dz, len = (float)Math.Sqrt(l2);
+                    float raw = l2 > 1e-6f ? ((px - s.Ax) * dx + (pz - s.Az) * dz) / l2 : 0f; float t = Mathf.Clamp01(raw);
+                    float ex = px - (s.Ax + dx * t), ez = pz - (s.Az + dz * t), d2 = ex * ex + ez * ez;
+                    if (d2 >= tD2) continue;
+                    tD2 = d2; tR2 = s.R * s.R; tEnd = (s.FirstOfEdge && raw * len < TileStep) || (s.LastOfEdge && (1f - raw) * len < TileStep);
+                }
+                if (tD2 < tR2 && !tEnd) continue;
+                float bestY = float.MaxValue, capY = float.MaxValue, grpD = float.MaxValue, grpY = 0, effMin = 1e9f; int grp = int.MinValue; bool have = false;
+                for (int q = 0; q <= fs.Count; q++)
+                {
+                    if (q == fs.Count || (grp != int.MinValue && fs[q].Grp != grp))
+                    {
+                        if (grpD != float.MaxValue) { if (!have || grpY < bestY) bestY = grpY; have = true; }
+                        grpD = float.MaxValue;
+                        if (q == fs.Count) break;
+                    }
+                    FlatSeg s = fs[q]; grp = s.Grp;
+                    float reach = s.R + FlatMarginM;
+                    if (px < Math.Min(s.Ax, s.Bx) - reach || px > Math.Max(s.Ax, s.Bx) + reach || pz < Math.Min(s.Az, s.Bz) - reach || pz > Math.Max(s.Az, s.Bz) + reach) continue;
+                    float dx = s.Bx - s.Ax, dz = s.Bz - s.Az, l2 = dx * dx + dz * dz;
+                    float t = l2 > 1e-6f ? Mathf.Clamp01(((px - s.Ax) * dx + (pz - s.Az) * dz) / l2) : 0f;
+                    float ex = px - (s.Ax + dx * t), ez = pz - (s.Az + dz * t), d2 = ex * ex + ez * ez;
+                    if (d2 >= reach * reach) continue;
+                    float y = s.Ya + (s.Yb - s.Ya) * t;
+                    if (s.Cap) { if (y < capY) capY = y; continue; }
+                    if (d2 < grpD) { grpD = d2; grpY = y; }
+                    float e = (float)Math.Sqrt(d2) - (s.R - ShoulderM); if (e < effMin) effMin = e;
+                }
+                if (have) bench[i] = bestY - FlatBiasM;
+                if (capY != float.MaxValue) cap[i] = capY;
+                eff[i] = effMin;
+            }
+        }
+    }
+}

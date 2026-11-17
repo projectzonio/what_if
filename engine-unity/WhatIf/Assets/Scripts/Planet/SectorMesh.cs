@@ -97,14 +97,13 @@ namespace NightRacer.PlanetViewer
             new VertexAttributeDescriptor(VertexAttribute.Color, VertexAttributeFormat.UNorm8, 4),
         };
 
-        // RG-187: second vertex stream of the ground look (PGround: road distance, forest, height, lattice uv)
+        // RG-187: second vertex stream of the ground look (PGround: forest, height, lattice uv)
         static readonly VertexAttributeDescriptor[] LayoutGround =
         {
             new VertexAttributeDescriptor(VertexAttribute.Position, VertexAttributeFormat.Float32, 3),
             new VertexAttributeDescriptor(VertexAttribute.Normal, VertexAttributeFormat.Float32, 3),
             new VertexAttributeDescriptor(VertexAttribute.Color, VertexAttributeFormat.UNorm8, 4),
             new VertexAttributeDescriptor(VertexAttribute.TexCoord0, VertexAttributeFormat.Float32, 4, 1),
-            new VertexAttributeDescriptor(VertexAttribute.TexCoord1, VertexAttributeFormat.Float32, 4, 1),
         };
 
         /// <summary>Uploads the emitted vertices + the shared index buffer into mesh (main thread). readable = true when a collider will use it. aux (RG-187) = the ground stream, same vertex count.</summary>

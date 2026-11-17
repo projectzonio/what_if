@@ -77,11 +77,11 @@ namespace NightRacer.PlanetViewer
                         Vector3 pc = m.MultiplyPoint3x4((vt[a].pos + vt[dd].pos) * 0.5f); float dx = pc.x - cam.x, dz = pc.z - cam.z;
                         if (dx * dx + dz * dz > r2 + 30f * Radius) continue;
                         // eligibility of the cell: natural ground on all four corners
-                        float minEff = 1e9f, maxForest = 0, minH = 1e9f, minNy = 1;
+                        float minEff = 1e9f, maxForest = 0, minH = 1e9f, minNy = 1; var eff = ex.Eff;   // eff: distance to the nearest WorldGen road outline (PlanetRoad.Bake)
                         for (int q = 0; q < 4; q++)
                         {
                             int n = q == 0 ? a : (q == 1 ? b : (q == 2 ? cc : dd));
-                            float e = g[n].hw > 0.01f && g[n].rel > 0.3f ? Mathf.Abs(g[n].sd) - g[n].hw : 99f; minEff = Mathf.Min(minEff, e);
+                            minEff = Mathf.Min(minEff, eff[n]);
                             maxForest = Mathf.Max(maxForest, g[n].forest); minH = Mathf.Min(minH, g[n].h); minNy = Mathf.Min(minNy, vt[n].nrm.y);
                         }
                         if (minEff < 2.2f || minH < 2.5f || minNy < 0.8f) continue;

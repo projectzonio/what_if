@@ -1,13 +1,13 @@
 // RG-187: What If planet near-sector ground: CC0 albedo detail (grass / forest floor / rock / beach by forest density, slope and height) modulating the vertex colour
-// (texture / its average colour, so the mean colour of the far layer is kept), crisp asphalt + shoulder from the baked signed road distance (aux0.x, half width aux0.y, reliability aux1.z),
+// (texture / its average colour, so the mean colour of the far layer is kept); roads are not drawn here (rework 1: they are the WorldGen road meshes, PlanetRoad),
 // everything fades to the plain vertex colour with camera distance (no seam at the near / far switch). Lighting as PlanetTerrain: lambert + flat ambient, no shadows.
 Shader "NightRacer/PlanetGround"
 {
     Properties
     {
         _Tint ("Tint", Color) = (1, 1, 1, 1)
-        _TexGrass ("Grass", 2D) = "gray" {} _TexForest ("Forest", 2D) = "gray" {} _TexRock ("Rock", 2D) = "gray" {} _TexBeach ("Beach", 2D) = "gray" {} _TexAsphalt ("Asphalt", 2D) = "gray" {} _TexShoulder ("Shoulder", 2D) = "gray" {}
-        _AvgGrass ("avg", Color) = (0.5, 0.5, 0.5, 1) _AvgForest ("avg", Color) = (0.5, 0.5, 0.5, 1) _AvgRock ("avg", Color) = (0.5, 0.5, 0.5, 1) _AvgBeach ("avg", Color) = (0.5, 0.5, 0.5, 1) _AvgAsphalt ("avg", Color) = (0.3, 0.3, 0.3, 1) _AvgShoulder ("avg", Color) = (0.4, 0.35, 0.3, 1)
+        _TexGrass ("Grass", 2D) = "gray" {} _TexForest ("Forest", 2D) = "gray" {} _TexRock ("Rock", 2D) = "gray" {} _TexBeach ("Beach", 2D) = "gray" {}
+        _AvgGrass ("avg", Color) = (0.5, 0.5, 0.5, 1) _AvgForest ("avg", Color) = (0.5, 0.5, 0.5, 1) _AvgRock ("avg", Color) = (0.5, 0.5, 0.5, 1) _AvgBeach ("avg", Color) = (0.5, 0.5, 0.5, 1)
         _UvScale ("Cells to uv", Float) = 2
         _FadeNear ("Detail fade start (m)", Float) = 180
         _FadeFar ("Detail fade end (m)", Float) = 520
@@ -32,15 +32,13 @@ Shader "NightRacer/PlanetGround"
             TEXTURE2D(_TexForest); SAMPLER(sampler_TexForest);
             TEXTURE2D(_TexRock); SAMPLER(sampler_TexRock);
             TEXTURE2D(_TexBeach); SAMPLER(sampler_TexBeach);
-            TEXTURE2D(_TexAsphalt); SAMPLER(sampler_TexAsphalt);
-            TEXTURE2D(_TexShoulder); SAMPLER(sampler_TexShoulder);
             CBUFFER_START(UnityPerMaterial)
-                half4 _Tint; half4 _AvgGrass, _AvgForest, _AvgRock, _AvgBeach, _AvgAsphalt, _AvgShoulder;
+                half4 _Tint; half4 _AvgGrass, _AvgForest, _AvgRock, _AvgBeach;
                 float _UvScale, _FadeNear, _FadeFar;
             CBUFFER_END
 
-            struct Attributes { float3 pos : POSITION; float3 nrm : NORMAL; half4 col : COLOR; float4 aux0 : TEXCOORD0; float4 aux1 : TEXCOORD1; };
-            struct Varyings { float4 cs : SV_POSITION; half3 nrm : TEXCOORD0; half4 col : TEXCOORD1; half fog : TEXCOORD2; float4 aux0 : TEXCOORD3; float3 uvr : TEXCOORD4; float3 posWS : TEXCOORD5; };
+            struct Attributes { float3 pos : POSITION; float3 nrm : NORMAL; half4 col : COLOR; float4 aux0 : TEXCOORD0; };   // aux0 = (forest, height, lattice u, v)
+            struct Varyings { float4 cs : SV_POSITION; half3 nrm : TEXCOORD0; half4 col : TEXCOORD1; half fog : TEXCOORD2; float4 aux0 : TEXCOORD3; float2 uvr : TEXCOORD4; float3 posWS : TEXCOORD5; };
 
             Varyings Vert(Attributes i)
             {
@@ -49,7 +47,7 @@ Shader "NightRacer/PlanetGround"
                 o.nrm = (half3)i.nrm;   // object space: the sector's y is the local up, the slope is nrm.y
                 o.col = i.col * _Tint;
                 o.fog = (half)ComputeFogFactor(o.cs.z);
-                o.aux0 = i.aux0; o.uvr = float3(i.aux1.xy * _UvScale, i.aux1.z);
+                o.aux0 = i.aux0; o.uvr = i.aux0.zw * _UvScale;
                 o.posWS = TransformObjectToWorld(i.pos);
                 return o;
             }
@@ -57,13 +55,13 @@ Shader "NightRacer/PlanetGround"
             half4 Frag(Varyings i) : SV_Target
             {
                 half3 nOS = normalize(i.nrm);
-                float2 uv = i.uvr.xy; float2 gx = ddx(uv), gy = ddy(uv);
+                float2 uv = i.uvr; float2 gx = ddx(uv), gy = ddy(uv);
                 float dist = distance(_WorldSpaceCameraPos, i.posWS);
                 half f = 1.0h - (half)smoothstep(_FadeNear, _FadeFar, dist);
                 half3 vc = i.col.rgb;
 
                 // ---- natural ground: weights from slope, height, forest density
-                half hgt = (half)i.aux0.w, forest = (half)i.aux0.z;
+                half hgt = (half)i.aux0.y, forest = (half)i.aux0.x;
                 half wr = max((half)smoothstep(0.9, 0.62, nOS.y), (half)smoothstep(700.0, 1600.0, hgt));
                 half wb = (1.0h - (half)smoothstep(1.6, 3.2, hgt)) * step(-1.0h, hgt);
                 half rest = (1.0h - wr) * (1.0h - wb);
@@ -91,24 +89,7 @@ Shader "NightRacer/PlanetGround"
                 ratio *= lerp(1.0h, 0.78h + 0.44h * macro, f);
                 half3 land = vc * ratio;
 
-                // ---- roads: signed distance to the centreline, half width, reliability (both neighbours near a road); the edge is anti-aliased with the pixel derivative of e
                 half3 alb = land;
-                float rel = i.uvr.z;
-                float e = abs(i.aux0.x) - i.aux0.y;
-                float aa = max(fwidth(e) * 0.8, 0.02);
-                if (rel > 0.45 && i.aux0.y > 0.01)
-                {
-                    half rm = (half)(1.0 - smoothstep(-aa, aa, e));
-                    half sm = (half)((1.0 - smoothstep(-aa, aa, e - 1.4)) * (1.0 - rm));   // 1.4 m verge
-                    half3 asphalt = _AvgAsphalt.rgb * 0.62h, shoulder = _AvgShoulder.rgb;
-                    if (f > 0.001h && (rm > 0.01h || sm > 0.01h))
-                    {
-                        if (rm > 0.01h) asphalt = lerp(asphalt, SAMPLE_TEXTURE2D_GRAD(_TexAsphalt, sampler_TexAsphalt, uv, gx, gy).rgb * 0.62h, f);
-                        if (sm > 0.01h) shoulder = lerp(shoulder, SAMPLE_TEXTURE2D_GRAD(_TexShoulder, sampler_TexShoulder, uv, gx, gy).rgb, f);
-                    }
-                    alb = lerp(alb, shoulder * 0.9h, sm * 0.85h);
-                    alb = lerp(alb, asphalt, rm);
-                }
 
                 Light l = GetMainLight();
                 half3 n = normalize(TransformObjectToWorldNormal(nOS));

@@ -18,6 +18,8 @@ namespace WhatIf.Planet.Anchors
     {
         public readonly Corridor C; public readonly double HalfWidthM; readonly Segment[] segs; readonly object gate = new object();
         public readonly double MinX, MaxX, MinZ, MaxZ;   // chart bounding box of the centreline
+        /// <summary>RG-187: slot of the viewer (the WorldGenMap of this corridor as a road graph); the library never reads it.</summary>
+        public object ViewCache;
         public RoutedLink(Corridor c)
         {
             C = c; HalfWidthM = 0.5 * NightRacer.WorldGen.RoadClass.Width(c.Link.RoadClass);
@@ -67,13 +69,15 @@ namespace WhatIf.Planet.Anchors
         public readonly Settlement S; public readonly Chart Chart; public readonly double ReachM;
         public NightRacer.WorldGen.GenResult Gen; public double Seconds; public string Failed;
         public TerrainModel Terrain; public StreetSet Streets; public int GraphNodes; public double StreetKm;
+        /// <summary>RG-187 (keepRoads): the road graph + spec of the settlement world, for a viewer that builds the WorldGen road meshes (ribbon, junction patches, bridges, tunnels) from it. Null by default.</summary>
+        public NightRacer.WorldGen.RoadGraph Roads; public NightRacer.WorldGen.WorldSpec Spec; public object ViewCache;
         public bool Ok => Terrain != null;
         public readonly object Gate = new object();
         public double EntranceSeconds; public int EntranceCount;
         public List<NightRacer.WorldGen.Entrance> Ents = new List<NightRacer.WorldGen.Entrance>();
         /// <param name="before">the RG-181 world (village street budget for every class, no entrances) for the before columns of the RG-182 measurement</param>
         /// <param name="keepGraph">keep the full GenResult (graph, samples, log) after the build; the sectors do not need it</param>
-        public SettlementWorld(AnchorWorld w, Settlement s, bool before = false, bool keepGraph = false)
+        public SettlementWorld(AnchorWorld w, Settlement s, bool before = false, bool keepGraph = false, bool keepRoads = false)
         {
             S = s; Chart = new Chart(s.Dir); ReachM = s.RadiusM + AnchorParams.BlendM; ulong seed = w.Seed;
             var sw = System.Diagnostics.Stopwatch.StartNew();
@@ -91,6 +95,7 @@ namespace WhatIf.Planet.Anchors
             {
                 Terrain = Gen.Terrain; Streets = new StreetSet(Gen.Graph); GraphNodes = Gen.Graph.Nodes.Count;
                 foreach (var e in Gen.Graph.Edges) StreetKm += e.LengthM / 1000;
+                if (keepRoads) { Roads = Gen.Graph; Spec = spec; }
                 if (!keepGraph) Gen = null;
             }
             Seconds = sw.Elapsed.TotalSeconds;
@@ -202,6 +207,8 @@ namespace WhatIf.Planet.Anchors
 
         /// <summary>RG-184: keep the full GenResult of the cached settlement worlds (experiments that read the street graph); default false = terrain model + StreetSet only.</summary>
         public bool KeepGraphs;
+        /// <summary>RG-187: keep the road graph of every cached settlement world (viewer road meshes). Counted in the LRU with RoadGraphBytesPerSegment per street segment (estimate).</summary>
+        public bool KeepRoadGraphs; public const int RoadGraphBytesPerSegment = 300;
         /// <summary>RG-184 k2: byte cap of the cached settlement worlds (0 = unlimited). Dropping the graph alone left the WorldGen terrain model (~180 B per street segment,
         /// measured: area A 12.8 of 14.9 MiB) above 3x the RG-181 cache, so the worlds are an LRU: estimated bytes = street segments x WorldBytesPerSegment (measured 207 B incl.
         /// the StreetSet); the least recently used worlds go first, never the one just asked for. A dropped world is rebuilt on its next use (bit-identical, see the tests).</summary>
@@ -210,12 +217,12 @@ namespace WhatIf.Planet.Anchors
         readonly object lruGate = new object(); readonly Dictionary<ulong, long> lastUse = new Dictionary<ulong, long>(); long useClock, cachedBytes;
         public int WorldsEvicted, WorldsBuilt;
         public long CachedWorldBytes { get { lock (lruGate) return cachedBytes; } }
-        static long Bytes(SettlementWorld sw) => sw.Ok ? (long)sw.Streets.Count * WorldBytesPerSegment : 4096;
+        static long Bytes(SettlementWorld sw) => sw.Ok ? (long)sw.Streets.Count * (WorldBytesPerSegment + (sw.Roads != null ? RoadGraphBytesPerSegment : 0)) : 4096;
 
         public SettlementWorld World(Settlement s)
         {
             bool added = false;
-            var sw = worlds.GetOrAdd(s.Id, _ => { added = true; return new SettlementWorld(this, s, false, KeepGraphs); });
+            var sw = worlds.GetOrAdd(s.Id, _ => { added = true; return new SettlementWorld(this, s, false, KeepGraphs, KeepRoadGraphs); });
             if (WorldByteCap <= 0) { if (added) Interlocked.Increment(ref WorldsBuilt); return sw; }
             lock (lruGate)
             {
