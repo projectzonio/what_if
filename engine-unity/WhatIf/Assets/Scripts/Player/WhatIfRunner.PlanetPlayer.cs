@@ -15,12 +15,12 @@ namespace NightRacer.Kn5Test
     //   --planet-script walk   scripted check: exit, walk 100 m, back, enter, drive 200 m, exit, long walk (--planet-walk-s, default 300) across sector borders + rebases; JPG per step in <report>/shots-<series>/
     public sealed partial class Kn5TestRunner
     {
-        PlanetPlayer pplayer; bool onFoot, walkDone; InputController pctl; CameraRig prig; RigidbodyConstraints carConstraints;
+        PlanetPlayer pplayer; bool onFoot, walkDone; InputController pctl; CameraRig prig; float carMass; Vector3 carCom, carInertia; Quaternion carInertiaRot;
         const float EnterRangeM = 4f;
 
         void PlayerInit(InputController ctl, CameraRig rig)
         {
-            pctl = ctl; prig = rig; carConstraints = rb.constraints;
+            pctl = ctl; prig = rig; carMass = rb.mass; carCom = rb.centerOfMass; carInertia = rb.inertiaTensor; carInertiaRot = rb.inertiaTensorRotation;
             Renderer r = car.GetComponentInChildren<Renderer>();
             pplayer = PlanetPlayer.Create(cam, r != null ? r.sharedMaterial : null);
             pplayer.transform.SetParent(null);
@@ -29,7 +29,7 @@ namespace NightRacer.Kn5Test
         void PlayerDestroy()
         {
             if (pplayer != null) { pplayer.Leave(); Destroy(pplayer.gameObject); pplayer = null; }
-            if (onFoot) { rb.constraints = carConstraints; onFoot = false; }
+            if (onFoot) { RestoreCarBody(); onFoot = false; }
         }
 
         float CarDistance() { return pplayer == null ? 999f : Vector3.Distance(pplayer.transform.position, car.transform.position); }
@@ -41,6 +41,30 @@ namespace NightRacer.Kn5Test
             return CarDistance() < EnterRangeM ? "  [F] enter car" : "  on foot " + F1(CarDistance()) + " m from the car (R = back to road)";
         }
 
+        // back from the foot freeze: dynamic again, mass properties from the VehicleSpec re-applied, plugin wheel/contact state restarted from rest
+        void RestoreCarBody()
+        {
+            rb.isKinematic = false;
+            rb.mass = carMass; rb.centerOfMass = carCom; rb.inertiaTensor = carInertia; rb.inertiaTensorRotation = carInertiaRot;
+            rb.linearVelocity = Vector3.zero; rb.angularVelocity = Vector3.zero; rb.WakeUp();
+            adapter.RequestTeleport(rb.position, rb.rotation, Vector3.zero, Vector3.zero);
+        }
+
+        // scripted steering probe: ~3 s full throttle straight, ~3 s full steer; returns the yaw change (deg) of the steering phase
+        IEnumerator SteerProbe(Action<float> done)
+        {
+            pctl.enabled = false; float t = 0;
+            while (t < 3f && !AgentQuitRequested) { adapter.Input = new DriverInput { Throttle = 1f }; yield return null; t += Time.unscaledDeltaTime; }
+            float yaw = 0, last = car.transform.eulerAngles.y; t = 0;
+            while (t < 3f && !AgentQuitRequested)
+            {
+                adapter.Input = new DriverInput { Throttle = 0.6f, Steer = 1f }; yield return null; t += Time.unscaledDeltaTime;
+                float y = car.transform.eulerAngles.y; yaw += Mathf.DeltaAngle(last, y); last = y;
+            }
+            adapter.Input = new DriverInput { Brake = 1f }; yield return PlayerWait(3f); adapter.Input = default(DriverInput);
+            pctl.enabled = true; done(Mathf.Abs(yaw));
+        }
+
         /// <summary>F: toggle between the car and the character. Returns false when the switch was refused (too far from the car, no ground at the exit spot).</summary>
         bool ToggleFoot()
         {
@@ -50,7 +74,7 @@ namespace NightRacer.Kn5Test
                 Vector3 p = car.transform.position - car.transform.right * 1.7f; RaycastHit h; Vector3 feet;
                 if (UPhysics.Raycast(p + Vector3.up * 3f, Vector3.down, out h, 12f, ~0, QueryTriggerInteraction.Ignore)) feet = h.point + Vector3.up * 0.05f;
                 else return false;
-                rb.linearVelocity = Vector3.zero; rb.angularVelocity = Vector3.zero; rb.constraints = RigidbodyConstraints.FreezeAll;
+                rb.linearVelocity = Vector3.zero; rb.angularVelocity = Vector3.zero; rb.isKinematic = true;   // not constraints: changing them makes PhysX recompute the mass distribution (RG-188 rework: steering lost)
                 if (pctl != null) pctl.enabled = false;
                 adapter.Input = new DriverInput { Handbrake = 1f };
                 if (prig != null) prig.enabled = false;
@@ -59,7 +83,7 @@ namespace NightRacer.Kn5Test
                 return true;
             }
             if (CarDistance() >= EnterRangeM) return false;
-            pplayer.Leave(); onFoot = false; rb.constraints = carConstraints; rb.WakeUp();
+            pplayer.Leave(); onFoot = false; RestoreCarBody();
             adapter.Input = default(DriverInput);
             if (pctl != null) pctl.enabled = true;
             if (prig != null) { prig.enabled = true; prig.Attach(car.transform); }
@@ -111,6 +135,8 @@ namespace NightRacer.Kn5Test
             var regions = new HashSet<string>(); int rebases0 = pview.Rebases, sectors0 = pview.SectorBuilds;
             yield return PlayerWait(3f);
             yield return PlanetWalkShot(dir, "w1-in-car");
+            float yawBefore = 0; Vector3 comBefore = rb.centerOfMass, inBefore = rb.inertiaTensor;
+            yield return SteerProbe(v => yawBefore = v); yield return PlayerWait(1f);
             bool ok = ToggleFoot(); Check("walk: exit car (F)", ok && onFoot, ok ? "beside the driver door" : "refused");
             if (!ok) { walkDone = true; yield break; }
             yield return PlayerWait(1.5f); yield return PlanetWalkShot(dir, "w2-exited");
@@ -130,6 +156,10 @@ namespace NightRacer.Kn5Test
             ok = ToggleFoot(); Check("walk: enter car (F)", ok && !onFoot, ok ? "" : "refused");
             if (!ok) { walkDone = true; yield break; }
             yield return PlayerWait(1.5f); yield return PlanetWalkShot(dir, "w5-entered");
+            float yawAfter = 0; yield return SteerProbe(v => yawAfter = v);
+            Check("walk: steering after re-enter", yawAfter >= 0.7f * yawBefore, "yaw change " + F1(yawAfter) + " deg after enter vs " + F1(yawBefore) + " deg before exit (3 s full steer)");
+            Check("walk: mass properties restored", (rb.centerOfMass - comBefore).magnitude < 1e-3f && (rb.inertiaTensor - inBefore).magnitude < 1e-3f,
+                "COM " + comBefore.ToString("F3") + " -> " + rb.centerOfMass.ToString("F3") + ", inertia " + inBefore.ToString("F2") + " -> " + rb.inertiaTensor.ToString("F2"));
             // drive 200 m: scripted throttle (the input controller is bypassed), straight
             pctl.enabled = false; Vector3 d0 = car.transform.position; float t = 0, tshot = 0; bool shot6 = false;
             while (t < 60f && Vector3.Distance(d0, car.transform.position) < 200f && !AgentQuitRequested)
