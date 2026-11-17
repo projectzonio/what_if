@@ -49,7 +49,7 @@ namespace NightRacer.PlanetViewer
         readonly Stack<PObj> sectorPool = new Stack<PObj>(), farPool = new Stack<PObj>();
         readonly ConcurrentDictionary<SectorId, SectorMeshData> prepared = new ConcurrentDictionary<SectorId, SectorMeshData>();
         readonly ConcurrentBag<SectorMeshData> dataPool = new ConcurrentBag<SectorMeshData>();
-        PObj water; AnchorWorld anchors;
+        PObj water; AnchorWorld anchors; public AnchorWorld Anchors => anchors;
         // ---- RG-186 planet scatter (one block): created by EnableScatter, fed from OnBuilt (worker), shown from Integrate, refreshed at Rebase ----
         public PlanetScatterLayer Scatter; [ThreadStatic] static float[] tlsForestV;
         // ---- RG-187 grass (one block): instanced tufts within ~40 m of the camera, off in planet-low (PlanetGround.GrassEnabled)

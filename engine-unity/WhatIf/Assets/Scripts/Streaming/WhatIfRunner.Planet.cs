@@ -93,12 +93,15 @@ namespace NightRacer.Kn5Test
             origFog = RenderSettings.fog;
 
             // the planet layer
-            bool cols = Arg("--planet-colliders", (pRun == "drive" || pRun == "manual") ? "1" : "0") == "1";
-            pview = new PlanetView(1UL, planetRoot, planetMat)
+            ulong pSeed = ulong.Parse(Arg("--planet-seed", "1"), CultureInfo.InvariantCulture);
+            bool isAgentPort = pRun == "agent" && Has("--agent-port");
+            bool cols = Arg("--planet-colliders", (pRun == "drive" || pRun == "manual" || isAgentPort) ? "1" : "0") == "1";
+            pview = new PlanetView(pSeed, planetRoot, planetMat)
             {
                 Mode = prep.emit == "shared" ? EmitMode.Shared : EmitMode.Own, Colliders = cols, BakeThread = prep.bake == "thread", UploadBudgetMs = SF("--planet-upload-ms", 1.5f),
                 ColliderRadiusM = SF("--planet-collider-m", 200f), FarOn = Arg("--planet-far", "1") != "0"
             };
+            if (pRun == "drive" || pRun == "manual" || isAgentPort) PlanetAdjustSpawn(pSeed, isAgentPort);
             pview.SetFrame(pspawn.Dir);
             // RG-186: planet scatter (trees, bushes, houses, street trees, rocks), --planet-scatter 0|1 (default 1), --planet-scatter-dist a,b,c,d (tree LOD1, tree far, bush, house)
             if (Arg("--planet-scatter", "1") == "1" && !pEmpty) { NightRacer.StreamingRuntime.WorldGenScatter.ConfigureDistances(prep.preset, Arg("--planet-scatter-dist")); pview.EnableScatter(cam); rep.notes.Add("RG-186 planet scatter on: " + NightRacer.StreamingRuntime.WorldGenScatter.DistNote); }
@@ -109,7 +112,7 @@ namespace NightRacer.Kn5Test
             if (!AttachAgentPortPlanet()) yield break;
             if (pRun == "fly") yield return PlanetFly();
             else if (pRun == "orbit") yield return PlanetOrbit();
-            else if (pRun == "drive" || pRun == "manual") yield return PlanetCar(pRun == "manual");
+            else if (pRun == "drive" || pRun == "manual" || isAgentPort) yield return PlanetCar(pRun == "manual" || isAgentPort);
             else yield return PlanetShotsRun();
             PlanetFinish();
         }
@@ -146,7 +149,7 @@ namespace NightRacer.Kn5Test
             prep.rows.Add("spikes: " + prep.spikes16 + " frames > 16.7 ms, " + prep.spikes33 + " frames > 33.4 ms; attribution (spike frames with the event): " + (parts.Count > 0 ? string.Join(", ", parts.ToArray()) : "none"));
             try { File.WriteAllText(Path.Combine(reportDir, "planet-" + series + "-spikes.txt"), spikeLog.ToString()); } catch (Exception e) { rep.notes.Add("spike log: " + e.Message); }
         }
-        bool AttachAgentPortPlanet() { if (Has("--agent-port")) { Refuse("--agent-port is not wired for --stream-map planet in v0 (--stream-run agent = scripted shots; see the outbox)"); return false; } return true; }
+        bool AttachAgentPortPlanet() { return AttachAgentPort(); }
 
         void MagentaOn(bool on)
         {
@@ -282,18 +285,21 @@ namespace NightRacer.Kn5Test
             Vector3 headU = pview.Frame.DirToUnity(pheading); headU.y = 0; headU.Normalize();
             Vector3 spawn = hit.point + Vector3.up * 0.4f; Quaternion rot = Quaternion.LookRotation(headU, Vector3.up);
             if (!SpawnCar(spawn, rot)) { rep.status = "fail"; rep.exitCode = 1; yield break; }
+            PlanetFixCarCollider();
             QualitySettings.vSyncCount = manual ? 1 : 0;
             CameraRig rig = cam.GetComponent<CameraRig>() ?? cam.gameObject.AddComponent<CameraRig>(); rig.Attach(car.transform);
             adapter.Input = default(DriverInput);
             InputController ctl = null;
-            if (manual)
+            bool isAgent = pRun == "agent" && Has("--agent-port");
+            if (manual && !isAgent)
             {
                 InputSettingsResult settings = InputSettingsLoader.LoadDefaultLocations();
                 ctl = car.AddComponent<InputController>(); ctl.Init(adapter, InputPipeline.Create(settings.Settings)); ctl.SetResetPose(spawn, rot);
                 FrameCap.ApplyForDrive(gameObject, "kn5-planet-manual");
             }
             var hud = gameObject.AddComponent<PlanetHud>();
-            if (manual) { PlayerInit(ctl, rig); if (Arg("--planet-script", "") == "walk") StartCoroutine(PlanetWalkScript()); else if (Arg("--planet-script", "") == "chase") StartCoroutine(PlanetChaseScript()); }   // RG-188; RG-192 rework 1: chase shots
+            if (isAgent) PlanetAgentInit(rig);
+            else if (manual) { PlayerInit(ctl, rig); string sc = Arg("--planet-script", ""); if (sc == "walk") StartCoroutine(PlanetWalkScript()); else if (sc == "chase") StartCoroutine(PlanetChaseScript()); else if (sc == "jshot") StartCoroutine(PlanetJunctionShotScript()); }   // RG-188; RG-192 rework 1/2: chase + junction shots
             PVec3 rollPos = pview.Frame.FromUnity(spawn), rollFwd = pheading; double rollT = 0;
             var path = new PlanetPath { D0 = d0, H0 = pheading, Speed = pSpeed };
             PVec3 pn = PVec3.Cross(d0, pheading).Normalized();
@@ -333,7 +339,7 @@ namespace NightRacer.Kn5Test
                     ctl.SetResetPose(rp, Quaternion.LookRotation(rf.normalized, Vector3.up));
                     if (ctl.ResetsRequested != resets) { resets = ctl.ResetsRequested; prep.resets++; }
                 }
-                else
+                else if (!isAgent)
                 {
                     Vector3 v = rb.linearVelocity; PVec3 dN = pview.Frame.FromUnity(cp).Normalized();
                     PVec3 th = PVec3.Cross(pn, dN).Normalized(); Vector3 tu = pview.Frame.DirToUnity(th); tu.y = 0; Vector3 fu = rb.transform.forward; fu.y = 0;
@@ -355,6 +361,7 @@ namespace NightRacer.Kn5Test
                     if (t > nextMem) { nextMem = t + 1; peakPriv = Math.Max(peakPriv, (double)Mem().PrivateUsage / MiB); }
                 }
             }
+            if (isAgent) PlanetAgentEnd();
             Destroy(hud); PlayerDestroy();
             prep.distanceM = travelled; prep.maxRebaseJumpM = maxJump;
             if (!manual) FillFrameStats(frameMs, drawsMax, drawsSum, trisMax, peakPriv, recorded);
@@ -370,6 +377,7 @@ namespace NightRacer.Kn5Test
         // ---------------------------------------------------------------------------------------------------------------- finish
         void PlanetFinish()
         {
+            AgentPortFinish();
             if (pview != null)
             {
                 prep.sectorCost = pview.SectorCost.Summary; prep.meshOnly = pview.MeshOnly.Summary; prep.colliderCost = pview.ColliderCost.Summary; prep.farCost = pview.FarCost.Summary;

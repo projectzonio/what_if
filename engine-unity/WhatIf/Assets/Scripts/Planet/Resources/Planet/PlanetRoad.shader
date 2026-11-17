@@ -41,14 +41,16 @@ Shader "NightRacer/PlanetRoad"
             CBUFFER_END
 
             struct Attributes { float3 pos : POSITION; float3 nrm : NORMAL; float2 uv : TEXCOORD0; };
-            struct Varyings { float4 cs : SV_POSITION; half3 nrm : TEXCOORD0; float2 uv : TEXCOORD1; float3 posWS : TEXCOORD2; };
+            struct Varyings { float4 cs : SV_POSITION; half3 nrm : TEXCOORD0; float2 uv : TEXCOORD1; float3 posWS : TEXCOORD2; float3 posOS : TEXCOORD3; };
+
+            float _PlanetFlatPatch;
 
             Varyings Vert(Attributes i)
             {
                 Varyings o;
                 o.cs = TransformObjectToHClip(i.pos);
                 o.nrm = (half3)TransformObjectToWorldNormal(i.nrm);
-                o.uv = i.uv; o.posWS = TransformObjectToWorld(i.pos);
+                o.uv = i.uv; o.posWS = TransformObjectToWorld(i.pos); o.posOS = i.pos;
                 return o;
             }
 
@@ -58,18 +60,20 @@ Shader "NightRacer/PlanetRoad"
             half4 Frag(Varyings i) : SV_Target
             {
                 float u = i.uv.x, v = i.uv.y;
-                // ribbon frame from the derivatives: dP/du (across, width in metres) and dP/dv (along)
+                // ribbon frame from the derivatives: dP/du (across, width in metres) and dP/dv (along); StarPatch has uv = (0,0) (det == 0) and uses sector-local metres posOS.xz
                 float3 dpx = ddx(i.posWS), dpy = ddy(i.posWS); float2 dux = ddx(i.uv), duy = ddy(i.uv);
                 float det = dux.x * duy.y - duy.x * dux.y;
                 float3 dPdu = (dpx * duy.y - dpy * dux.y), dPdv = (dpy * dux.x - dpx * duy.x);
                 half3 N = normalize(i.nrm);
                 half3 T, B; float W = 7.0;
-                if (abs(det) > 1e-14) { dPdu /= det; dPdv /= det; W = clamp(length(dPdu), 2.0, 30.0); T = (half3)normalize(dPdu); B = (half3)normalize(dPdv); }
-                else { T = normalize(cross(N, half3(0, 0, 1))); B = normalize(cross(T, N)); }
+                bool isRibbon = abs(det) > 1e-14;
+                if (isRibbon) { dPdu /= det; dPdv /= det; W = clamp(length(dPdu), 2.0, 30.0); T = (half3)normalize(dPdu); B = (half3)normalize(dPdv); }
+                else { T = (half3)TransformObjectToWorldDir(float3(1, 0, 0)); B = (half3)TransformObjectToWorldDir(float3(0, 0, 1)); }
                 T = normalize(T - N * dot(T, N)); B = normalize(B - N * dot(B, N));
 
                 float xm = u * W;                                   // metres from the left edge (asphalt: 0..W)
                 float eu = min(u, 1.0 - u) * W;                     // metres inside the asphalt edge (negative on the verge)
+                if (!isRibbon && _PlanetFlatPatch < 0.5) { xm = i.posOS.x; v = i.posOS.z; eu = 1.0; }
                 half inRoad = (half)smoothstep(-0.10, 0.04, eu);    // soft gravel-asphalt border
                 float outM = max(-eu, 0.0);                         // metres outside the asphalt edge (0 on the asphalt)
 
@@ -95,7 +99,7 @@ Shader "NightRacer/PlanetRoad"
                 float cd = abs(u - 0.5) * W, aac = max(fwidth(cd), 0.004);
                 float dash = step(frac(v / 12.0), 0.25);
                 float centre = (1.0 - smoothstep(0.06 - aac, 0.06 + aac, cd)) * dash * step(6.0, W);
-                half paint = (half)saturate(edgeLine + centre) * (0.55h + 0.45h * (half)smoothstep(0.25, 0.75, VNoise(float2(xm, v) * 6.0)));   // worn paint
+                half paint = isRibbon ? (half)saturate(edgeLine + centre) * (0.55h + 0.45h * (half)smoothstep(0.25, 0.75, VNoise(float2(xm, v) * 6.0))) : 0.0h;   // worn paint (ribbon only)
                 paint *= (half)smoothstep(0.0, 0.1, eu);
 
                 half3 alb = lerp(vergeAlb, asp, inRoad);

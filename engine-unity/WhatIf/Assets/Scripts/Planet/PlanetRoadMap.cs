@@ -108,5 +108,71 @@ namespace NightRacer.StreamingRuntime
                 eff[i] = effMin;
             }
         }
+
+        public struct EdgeCross
+        {
+            public string MapName; public int Edge, Station, Side; public float Half, Ol;
+            public Vector3 RoadPos, OutDir, StartPos; public float InwardYaw;
+            public float YRoad, YAsphaltEdge, YShoulderIn, YShoulderOut, YGrass05, YGrass20;
+            public string ColRoad, ColShoulder, ColGrass05;
+        }
+
+        /// <summary>RG-192 rework 2: candidate grass -> road edge crossing stations in the loaded sectors around the origin of frame (within maxDistM). Pass 0 picks at most one station per road leg (edge).</summary>
+        public void EdgeCrossings(string mapName, WhatIf.Planet.Anchors.Chart ch, NightRacer.PlanetViewer.PlanetFrame frame, float maxDistM, List<EdgeCross> res)
+        {
+            int mask = ~(1 << NightRacer.Game.VehiclePhysicsAdapter.CarLayer);
+            for (int pass = 0; pass < 2; pass++)
+            {
+                if (pass == 1 && res.Count >= 12) break;
+                for (int ei = 0; ei < geo.Length; ei++)
+                {
+                    Geo g = geo[ei]; if (g == null || g.Bridge || g.Tunnel || g.N < 3) continue;
+                    double totalLen = g.S[g.N - 1] - g.S[0]; if (totalLen < (pass == 0 ? 14.0 : 24.0)) continue;
+                    bool edgeAdded = false;
+                    for (int k = 1; k < g.N - 1 && !edgeAdded; k++)
+                    {
+                        if (g.S[k] - g.S[0] < 6.0 || g.S[g.N - 1] - g.S[k] < 6.0) continue;
+                        WhatIf.Planet.Vec3 d = ch.ToDir(g.X[k], g.Z[k]);
+                        Vector3 rp = frame.ToUnity(d * (WhatIf.Planet.CubeSphere.Radius + g.Y[k]));
+                        if (rp.x * rp.x + rp.z * rp.z > maxDistM * maxDistM) continue;
+                        float half = (float)g.Half, ol = half + ShoulderM;
+                        for (int side = -1; side <= 1; side += 2)
+                        {
+                            WhatIf.Planet.Vec3 np = ch.E * (side * g.Nx[k]) + ch.N * (side * g.Nz[k]);
+                            Vector3 outU = frame.DirToUnity(np); outU.y = 0f; if (outU.sqrMagnitude < 1e-6f) continue; outU.Normalize();
+                            bool tooClose = false;
+                            for (int q = 0; q < res.Count; q++)
+                            {
+                                if (pass == 0 && res[q].MapName == mapName && res[q].Edge == g.Edge) { tooClose = true; break; }
+                                if ((res[q].RoadPos - rp).sqrMagnitude < 16f * 16f && res[q].Side == side) { tooClose = true; break; }
+                            }
+                            if (tooClose) continue;
+                            RaycastHit hRoad, hAsp, hShIn, hShOut, hG05, hG20, hG60, hG10, hG14;
+                            if (!UnityEngine.Physics.Raycast(rp + Vector3.up * 20f, Vector3.down, out hRoad, 40f, mask)) continue;
+                            if (!UnityEngine.Physics.Raycast(rp + outU * (half - 0.2f) + Vector3.up * 20f, Vector3.down, out hAsp, 40f, mask)) continue;
+                            if (!UnityEngine.Physics.Raycast(rp + outU * (half + 0.1f) + Vector3.up * 20f, Vector3.down, out hShIn, 40f, mask)) continue;
+                            if (!UnityEngine.Physics.Raycast(rp + outU * (ol - 0.1f) + Vector3.up * 20f, Vector3.down, out hShOut, 40f, mask)) continue;
+                            if (!UnityEngine.Physics.Raycast(rp + outU * (ol + 0.5f) + Vector3.up * 20f, Vector3.down, out hG05, 40f, mask)) continue;
+                            if (!UnityEngine.Physics.Raycast(rp + outU * (ol + 2.0f) + Vector3.up * 20f, Vector3.down, out hG20, 40f, mask)) continue;
+                            if (!UnityEngine.Physics.Raycast(rp + outU * (ol + 6.0f) + Vector3.up * 20f, Vector3.down, out hG60, 40f, mask)) continue;
+                            if (!UnityEngine.Physics.Raycast(rp + outU * (ol + 10.0f) + Vector3.up * 20f, Vector3.down, out hG10, 40f, mask)) continue;
+                            if (!UnityEngine.Physics.Raycast(rp + outU * (ol + 14.0f) + Vector3.up * 20f, Vector3.down, out hG14, 40f, mask)) continue;
+                            if (hRoad.collider.name != "road" || hG05.collider.name != "sector" || hG20.collider.name != "sector" || hG60.collider.name != "sector" || hG10.collider.name != "sector" || hG14.collider.name != "sector") continue;
+                            if (hG14.normal.y < 0.9f || hG05.normal.y < 0.85f) continue;
+                            if (hG60.normal.y < 0.88f || hG10.normal.y < 0.88f) continue;
+                            float yaw = Mathf.Atan2(-outU.x, -outU.z) * Mathf.Rad2Deg;
+                            res.Add(new EdgeCross
+                            {
+                                MapName = mapName, Edge = g.Edge, Station = k, Side = side, Half = half, Ol = ol,
+                                RoadPos = rp, OutDir = outU, StartPos = hG14.point, InwardYaw = yaw,
+                                YRoad = hRoad.point.y, YAsphaltEdge = hAsp.point.y, YShoulderIn = hShIn.point.y, YShoulderOut = hShOut.point.y, YGrass05 = hG05.point.y, YGrass20 = hG20.point.y,
+                                ColRoad = hRoad.collider.name, ColShoulder = hShOut.collider.name, ColGrass05 = hG05.collider.name,
+                            });
+                            if (pass == 0) { edgeAdded = true; break; }
+                        }
+                    }
+                }
+            }
+        }
     }
 }
