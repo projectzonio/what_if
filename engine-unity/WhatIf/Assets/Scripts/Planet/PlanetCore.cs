@@ -107,6 +107,10 @@ namespace NightRacer.PlanetViewer
             new PlanetSpawn { Name = "p2", Dir = new PVec3(0.5773502691896258, 0.5773502691896258, 0.5773502691896258), HeadingDeg = 45, AltitudeM = 2, Why = "cube vertex (1,1,1): three faces meet, forest" },
             // P2e: a point exactly on the cube edge inside the block B centre region (F0.r160.c1023, Lattice I = N): forest 0.5, 300 m; the block B town lies 2.5 km away
             new PlanetSpawn { Name = "p2e", Dir = Lattice.Direction(0, Lattice.N, 160 * 2048 + 1024), HeadingDeg = 0, AltitudeM = 2, Why = "block B cube edge (exact lattice edge)" },
+            // RG-187 rework 1: the forest road of P2 (a routed corridor) and the shore of the nearest lakes (found by the roadcheck run, PlanetView.CorridorSpot / LakeSpot), the user falls / drives into the water 40 m ahead
+            new PlanetSpawn { Name = "p2road", Dir = new PVec3(0.57838441874164692, 0.57606007688317251, 0.57760388847223043), HeadingDeg = 109.1, AltitudeM = 2, Why = "P2 forest road (corridor)" },
+            new PlanetSpawn { Name = "p2lake", Dir = new PVec3(0.57844790892337172, 0.57860291452214541, 0.57499276862292581), HeadingDeg = -177.8, AltitudeM = 2, Why = "P2 lake shore, water 40 m ahead" },
+            new PlanetSpawn { Name = "p1lake", Dir = new PVec3(0.13910968416157973, 0.95597142566723348, 0.25839336113805755), HeadingDeg = 34.5, AltitudeM = 2, Why = "P1 lake shore, water 40 m ahead" },
             // RG-183: orbit descent onto P1 (20 000 km), run --stream-run orbit
             new PlanetSpawn { Name = "orbit", Dir = new PVec3(0.1383395819644689, 0.9563947640893876, 0.257237663036151), HeadingDeg = 158, AltitudeM = 2e7, Why = "20 000 km over P1" },
             new PlanetSpawn { Name = "p3", Dir = new PVec3(0.5773502691896258, 0.5773502691896258, 0.5773502691896258), HeadingDeg = 45, AltitudeM = 1000, Why = "1000 m over P2: horizon + far layer" },

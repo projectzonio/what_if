@@ -189,6 +189,8 @@ namespace NightRacer.Kn5Test
 
         // RG-187 rework 1: the road check without a ride + the shots of the rework: P1 street / air, a routed corridor at driver height and from the air (P1 and P2: the forest road), the shore of a lake near P1 and P2.
         // Rows: PlanetRoad.Summary (bake costs, bench, lakes), pview.RoadCheck (wheel-track steps, terrain above the ribbon), lake counts. Poses are logged as planet directions so a spawn can be added.
+        static double HeadingDegOf(PVec3 d, PVec3 h) { PVec3 n = d.Normalized(), e, nn; CubeSphere.TangentAxes(SectorId.At(n).Face, n, out e, out nn); return Math.Atan2(PVec3.Dot(h, nn), PVec3.Dot(h, e)) * 180.0 / Math.PI; }
+
         IEnumerator PlanetRoadCheckRun(string dir)
         {
             var list = new List<object[]>(); int checkedSites = 0, failSites = 0; long checkSamples = 0; string failText = "";
@@ -209,7 +211,7 @@ namespace NightRacer.Kn5Test
                 for (int q = 0; q < 6; q++) { pview.Tick(cam.transform.position, cam.transform.position, 0.016, true); yield return null; }
                 double th; if (alt < 5.0 && pview.TerrainH(pd.Normalized(), out th)) { PVec3 dd = pd.Normalized(); double pr = pitch * Math.PI / 180.0; PlaceCamera(dd * (CubeSphere.Radius + th + alt), ph * Math.Cos(pr) - dd * Math.Sin(pr)); for (int q = 0; q < 3; q++) { pview.Tick(cam.transform.position, cam.transform.position, 0.016, true); yield return null; } }   // the camera stands on the benched mesh (PlaceAt uses the natural height: under a road cut that is underground)
                 Color32[] px = null; yield return RenderShot(c => px = c); SaveShot(Path.Combine(dir, name + ".jpg"), px);
-                string row = "r1 " + name + ": dir (" + pd.X.ToString("R", CultureInfo.InvariantCulture) + ", " + pd.Y.ToString("R", CultureInfo.InvariantCulture) + ", " + pd.Z.ToString("R", CultureInfo.InvariantCulture) + ") heading (" + ph.X.ToString("F4", CultureInfo.InvariantCulture) + ", " + ph.Y.ToString("F4", CultureInfo.InvariantCulture) + ", " + ph.Z.ToString("F4", CultureInfo.InvariantCulture) + "), alt " + F1(alt) + " m, pitch " + F1(pitch) + (st < 0 ? " [settle timeout]" : "") + " [" + name + ".jpg]";
+                string row = "r1 " + name + ": dir (" + pd.X.ToString("R", CultureInfo.InvariantCulture) + ", " + pd.Y.ToString("R", CultureInfo.InvariantCulture) + ", " + pd.Z.ToString("R", CultureInfo.InvariantCulture) + ") heading (" + ph.X.ToString("F4", CultureInfo.InvariantCulture) + ", " + ph.Y.ToString("F4", CultureInfo.InvariantCulture) + ", " + ph.Z.ToString("F4", CultureInfo.InvariantCulture) + "), heading deg " + HeadingDegOf(pd, ph).ToString("F1", CultureInfo.InvariantCulture) + ", alt " + F1(alt) + " m, pitch " + F1(pitch) + (st < 0 ? " [settle timeout]" : "") + " [" + name + ".jpg]";
                 prep.shots.Add(row); prep.rows.Add(row);
                 // the check runs at every site, over the sectors integrated there (maps accumulate, the samples are counted once per run: the last run covers the union that is still loaded)
                 bool pass; int smp; string rc = pview.RoadCheck(out pass, out smp); prep.rows.Add("r1 check at " + name + ": " + rc);

@@ -214,6 +214,7 @@ namespace NightRacer.PlanetViewer
             var surf = PlanetColors.Surface(Seed); const int G = 8, V = SectorMeshData.V; var fg = new float[(G + 1) * (G + 1)];
             var gx = groundMat != null ? PlanetGround.Begin(d) : null;   // RG-187
             if (gx != null) Array.Copy(eff, gx.Eff, SectorMeshData.Count);
+            if (gx != null && lakeLevel != null) for (int n = 0; n < lakeLevel.Length; n++) if (!double.IsNaN(lakeLevel[n])) gx.Eff[n] = -10f;   // no grass on a cell with a lake vertex (the tufts stood in the water)
             var sc = Scatter; float[] forestV = sc != null ? (tlsForestV ?? (tlsForestV = new float[SectorMeshData.Count])) : null;   // RG-186
             for (int gj = 0; gj <= G; gj++) for (int gi = 0; gi <= G; gi++) { PVec3 w = o.World[gj * 8 * V + gi * 8]; fg[gj * (G + 1) + gi] = surf.Sample(w.Normalized()).Forest; }
             for (int j = 0; j < V; j++)
