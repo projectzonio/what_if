@@ -1,0 +1,49 @@
+{
+  "schema": "nightracer.seasonal-veg-manifest.v1",
+  "species": "oak_deciduous",
+  "kind": "tree",
+  "rig_preset": "deciduous_tree",
+  "seed": 101,
+  "stages": [
+    {"name": "g0", "growth": 0.15},
+    {"name": "g1", "growth": 0.40},
+    {"name": "g2", "growth": 0.70},
+    {"name": "g3", "growth": 1.00}
+  ],
+  "poly_budgets": {
+    "lod0_max_tris": 3500,
+    "lod1_max_tris": 900
+  },
+  "atlas": {
+    "size_px": 2048,
+    "cols": 4,
+    "rows": 4,
+    "rows_layout": {
+      "row0_1": "wood_twig_and_leaf",
+      "row2": "bud_and_blossom",
+      "row3": "fruit_or_cone"
+    }
+  },
+  "impostor": {
+    "size_px": [1024, 512],
+    "cols": 4,
+    "rows": 2,
+    "views": 8
+  },
+  "sources": {
+    "bark": "polyhaven-jolcham_oak_bark_01",
+    "leaf_spring": "ambientcg-leafset016",
+    "leaf_autumn": "ambientcg-leafset012",
+    "blossom": "polyhaven-flower_gazania",
+    "fruit": "polyhaven-food_pears_asian_01",
+    "floor_ref": "polyhaven-winter_leaves"
+  },
+  "tint": {
+    "leaf_spring": [0.42, 0.62, 0.24],
+    "leaf_summer": [0.22, 0.44, 0.16],
+    "blossom": [0.76, 0.74, 0.38],
+    "fruit": [0.46, 0.34, 0.18],
+    "autumn_stops": [[0.82, 0.66, 0.18], [0.76, 0.38, 0.12], [0.48, 0.22, 0.10]]
+  },
+  "pbr_seasons": ["bare", "buds", "blossoms", "fruits", "autumn"]
+}

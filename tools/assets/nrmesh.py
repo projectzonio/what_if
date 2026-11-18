@@ -144,6 +144,44 @@ def tri_count(path):
     return ni // 3
 
 
+def _to_u8(v):
+    if v <= 0.0:
+        return 0
+    if v >= 1.0:
+        return 255
+    return int(round(v * 255.0))
+
+
+def pack_rgba8_channels(r_vals, g_vals, b_vals, a_vals):
+    """Pack per-vertex float [0,1] channels (branch_growth_order, cluster_random_phase, crown_ao, wind_weight) into flat RGBA8 list."""
+    out = []
+    for r, g, b, a in zip(r_vals, g_vals, b_vals, a_vals):
+        out.extend((_to_u8(r), _to_u8(g), _to_u8(b), _to_u8(a)))
+    return out
+
+
+def unpack_rgba8_channels(colors):
+    """Unpack flat RGBA8 vertex colors into 4 float [0,1] lists (r, g, b, a)."""
+    return (
+        [c / 255.0 for c in colors[0::4]],
+        [c / 255.0 for c in colors[1::4]],
+        [c / 255.0 for c in colors[2::4]],
+        [c / 255.0 for c in colors[3::4]],
+    )
+
+
+def validate_file(path):
+    """Read and validate an NRM1 file, returning a summary dict or raising FormatError."""
+    m = read(path)
+    return {
+        "vertices": m.vertex_count,
+        "tris": m.tri_count,
+        "submeshes": [(s, c // 3, slot) for s, c, slot in m.submeshes],
+        "bounds": m.bounds(),
+        "flags": m.flags,
+    }
+
+
 def main(argv):
     if len(argv) != 3 or argv[1] != "info":
         print("usage: nrmesh.py info <file.nrm>", file=sys.stderr)

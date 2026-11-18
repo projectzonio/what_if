@@ -381,17 +381,29 @@ def to_rgba8(w, tint=(255, 255, 255)):
     return a
 
 
+def pack_vertex_colors(col_or_wind):
+    """Accept 1D wind weight (N,) or 2D RGBA (N, 4) float [0..1] / uint8 [0..255] and return (N, 4) uint8."""
+    arr = np.asarray(col_or_wind)
+    if arr.ndim == 1:
+        return to_rgba8(arr)
+    if arr.ndim == 2 and arr.shape[1] == 4:
+        if arr.dtype == np.uint8:
+            return arr
+        return np.round(np.clip(arr, 0.0, 1.0) * 255.0).astype(np.uint8)
+    raise ValueError("expected (N,) wind or (N, 4) RGBA vertex colors, got %s" % (arr.shape,))
+
+
 def make_nrm(parts):
-    """parts: list of (slot, pos_gl, nor_gl, uv_gl, idx, wind) -> nrmesh.Mesh in Unity convention (submesh per part, in order)."""
+    """parts: list of (slot, pos_gl, nor_gl, uv_gl, idx, wind_or_rgba) -> nrmesh.Mesh in Unity convention (submesh per part, in order)."""
     pos_l, nor_l, uv_l, col_l, idx_l, subs = [], [], [], [], [], []
     base = 0
     istart = 0
-    for slot, pos, nor, uv, idx, wind in parts:
+    for slot, pos, nor, uv, idx, col_or_wind in parts:
         p, n, u, ix = unity_from_gltf(pos, nor, uv, idx)
         pos_l.append(p)
         nor_l.append(n)
         uv_l.append(u)
-        col_l.append(to_rgba8(wind))
+        col_l.append(pack_vertex_colors(col_or_wind))
         idx_l.append((ix + base).reshape(-1))
         subs.append((istart, len(ix) * 3, slot))
         base += len(p)
