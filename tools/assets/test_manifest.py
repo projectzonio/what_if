@@ -150,6 +150,37 @@ class ManifestTests(unittest.TestCase):
         finally:
             shutil.rmtree(tmp, ignore_errors=True)
 
+    def test_opacity_scattering_and_phenology_metadata(self):
+        m = valid()
+        m["atlas_kind"] = "cutout"
+        m["phenology_tags"] = ["spring", "summer", "leaf", "oak"]
+        m["files"].extend([
+            {"path": "files/opacity_2k.png", "role": "opacity", "sha256": H4, "bytes": 900, "format": "png", "width": 2048, "height": 2048, "bit_depth": 8},
+            {"path": "files/scattering_2k.png", "role": "scattering", "sha256": H5, "bytes": 950, "format": "png", "width": 2048, "height": 2048, "bit_depth": 8},
+        ])
+        m["material"]["maps"]["opacity"] = "files/opacity_2k.png"
+        m["material"]["maps"]["scattering"] = "files/scattering_2k.png"
+        m["material"]["colour_space"]["opacity"] = "linear"
+        m["material"]["colour_space"]["scattering"] = "linear"
+        self.assertEqual(manifest.validate(m, "fix-asset"), [])
+
+        bad_cs = copy.deepcopy(m)
+        bad_cs["material"]["colour_space"]["opacity"] = "srgb"
+        self.assertTrue(manifest.validate(bad_cs, "fix-asset"))
+
+        bad_sc = copy.deepcopy(m)
+        bad_sc["material"]["colour_space"]["scattering"] = "srgb"
+        self.assertTrue(manifest.validate(bad_sc, "fix-asset"))
+
+        bad_ak = copy.deepcopy(m)
+        bad_ak["atlas_kind"] = "sprite-sheet"
+        self.assertTrue(manifest.validate(bad_ak, "fix-asset"))
+
+        for bad_tags in ([], ["spring", "spring"], ["Bad Tag!"]):
+            bt = copy.deepcopy(m)
+            bt["phenology_tags"] = bad_tags
+            self.assertTrue(manifest.validate(bt, "fix-asset"), str(bad_tags))
+
 
 H4, H5, H6 = ("%064x" % (0xabcdef1234567890abcdef1234567890abcdef1234567890abcdef123456789 + i) for i in range(3))
 
@@ -228,6 +259,37 @@ class ModelManifestTests(unittest.TestCase):
             self.assertTrue(any("fix_lod0.nrm sha256" in e for e in errs), errs)
         finally:
             shutil.rmtree(tmp, ignore_errors=True)
+
+    def test_opacity_scattering_and_phenology_metadata(self):
+        m = valid()
+        m["atlas_kind"] = "cutout"
+        m["phenology_tags"] = ["spring", "summer", "leaf", "oak"]
+        m["files"].extend([
+            {"path": "files/opacity_2k.png", "role": "opacity", "sha256": H4, "bytes": 900, "format": "png", "width": 2048, "height": 2048, "bit_depth": 8},
+            {"path": "files/scattering_2k.png", "role": "scattering", "sha256": H5, "bytes": 950, "format": "png", "width": 2048, "height": 2048, "bit_depth": 8},
+        ])
+        m["material"]["maps"]["opacity"] = "files/opacity_2k.png"
+        m["material"]["maps"]["scattering"] = "files/scattering_2k.png"
+        m["material"]["colour_space"]["opacity"] = "linear"
+        m["material"]["colour_space"]["scattering"] = "linear"
+        self.assertEqual(manifest.validate(m, "fix-asset"), [])
+
+        bad_cs = copy.deepcopy(m)
+        bad_cs["material"]["colour_space"]["opacity"] = "srgb"
+        self.assertTrue(manifest.validate(bad_cs, "fix-asset"))
+
+        bad_sc = copy.deepcopy(m)
+        bad_sc["material"]["colour_space"]["scattering"] = "srgb"
+        self.assertTrue(manifest.validate(bad_sc, "fix-asset"))
+
+        bad_ak = copy.deepcopy(m)
+        bad_ak["atlas_kind"] = "sprite-sheet"
+        self.assertTrue(manifest.validate(bad_ak, "fix-asset"))
+
+        for bad_tags in ([], ["spring", "spring"], ["Bad Tag!"]):
+            bt = copy.deepcopy(m)
+            bt["phenology_tags"] = bad_tags
+            self.assertTrue(manifest.validate(bt, "fix-asset"), str(bad_tags))
 
 
 if __name__ == "__main__":

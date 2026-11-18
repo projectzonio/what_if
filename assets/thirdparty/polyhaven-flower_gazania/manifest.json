@@ -1,0 +1,115 @@
+{
+  "schema": "nightracer.thirdparty-asset.v1",
+  "asset_id": "polyhaven-flower_gazania",
+  "title": "Flower Gazania (Poly Haven model)",
+  "kind": "model",
+  "atlas_kind": "reference",
+  "source": {
+    "site": "polyhaven",
+    "asset_url": "https://polyhaven.com/a/flower_gazania",
+    "author": "James Ray Cock (modeling), Jenelle van Heerden (Photography)",
+    "retrieved_on": "2026-11-18"
+  },
+  "licence": {
+    "id": "CC0-1.0",
+    "page_url": "https://polyhaven.com/license",
+    "quote": "Our assets are all licensed as CC0",
+    "page_sha256": "19ac9db5d7c49287026209d3f17f277a6d5c2246b17a9d0eb6def413f6d70989"
+  },
+  "declared": {
+    "capture_method": "unknown",
+    "method_source": "site-rule",
+    "ai_generated": "not-stated",
+    "native_resolution": 8192,
+    "tileable": "not-stated"
+  },
+  "files": [
+    {
+      "path": "files/flower_gazania_1k.gltf",
+      "role": "model",
+      "sha256": "73c7f4094f2ad78ddfbe6373f8372ddb736a5d9fc6485db08ae32301edc95a24",
+      "bytes": 19686,
+      "format": "gltf",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/flower_gazania/flower_gazania_1k.gltf"
+    },
+    {
+      "path": "files/flower_gazania.bin",
+      "role": "buffer",
+      "sha256": "a3864c51fce2dacb01629a0c364730e5988ac5a7a937acc0e2635c946d786797",
+      "bytes": 848136,
+      "format": "bin",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/8k/flower_gazania/flower_gazania.bin"
+    },
+    {
+      "path": "files/textures/flower_gazania_diff_1k.jpg",
+      "role": "albedo-tex",
+      "sha256": "9d3022ebe7bfe0493a3e46aad87ea4746ea51df8c8b3e19294f1bb718a3147bb",
+      "bytes": 435784,
+      "format": "jpg",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/flower_gazania/flower_gazania_diff_1k.jpg"
+    },
+    {
+      "path": "files/textures/flower_gazania_alpha_1k.png",
+      "role": "alpha-tex",
+      "sha256": "b6e4db1c4925217bfbb7da0c030f88acb15cc28fbfbf977a585f6b35fb2cf711",
+      "bytes": 110222,
+      "format": "png",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Models/png/1k/flower_gazania/flower_gazania_alpha_1k.png",
+      "width": 1024,
+      "height": 1024
+    }
+  ],
+  "model": {
+    "source_tris": 14340,
+    "api_polycount": 25819,
+    "height_m": 1.627,
+    "bounds_m": [
+      1.961,
+      1.627,
+      2.105
+    ],
+    "api_dimensions_m": [
+      1.579,
+      0.81,
+      0.401
+    ],
+    "import_format": "gltf",
+    "resolution": "1k",
+    "lods_flag": true,
+    "geonodes_flag": false
+  },
+  "qa": {
+    "tool": "fetch_model.py",
+    "version": "1.0.0",
+    "run_on": "2026-11-18",
+    "result": "pass",
+    "checks": [
+      {
+        "id": "licence_quote_in_saved_page",
+        "value": false,
+        "threshold": "informational: the saved page is the site's JS shell (meta says 'CC0 means absolute freedom.'); the quote was read on the rendered page (RG-157 V, RG-152 precedent)",
+        "status": "n/a"
+      },
+      {
+        "id": "source_tris_vs_api",
+        "value": [
+          14340,
+          25819
+        ],
+        "threshold": "informational",
+        "status": "n/a"
+      }
+    ]
+  },
+  "review": {
+    "visual_by": "claude-sonnet-rg198",
+    "visual_on": "2026-11-18",
+    "notes": "Contact sheet OK (2026-11-18): 1K glTF reference model with vibrant orange gazania blossoms/stems and clean Alpha mask for RG-200 Cycles baking."
+  },
+  "phenology_tags": [
+    "blossom",
+    "flower",
+    "spring",
+    "orange"
+  ]
+}
