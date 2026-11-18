@@ -10,22 +10,23 @@ using WhatIf.Planet.WorldGen;
 namespace NightRacer.PlanetViewer
 {
     /// <summary>
-    /// RG-186 / RG-193: the Unity side of the planet scatter. Worker thread (PlanetView.OnBuilt): PlanetScatter.Build per sector + quantized forest density per instance.
-    /// Main thread (Push): splits houses/rocks to WorldGenScatter (procedural) and trees/bushes/street trees to PlanetVegetation (real Poly Haven species with biome selection and real heights +-20%).
+    /// RG-186 / RG-193 / RG-194: the Unity side of the planet scatter. Worker thread (PlanetView.OnBuilt): PlanetScatter.Build per sector + quantized forest density per instance.
+    /// Main thread (Push): routes rocks to WorldGenScatter (procedural), trees/bushes/street trees to PlanetVegetation, and houses to PlanetHouses (12 procedural PBR variants).
     /// </summary>
     public sealed class PlanetScatterLayer
     {
         public readonly ulong Seed;
         public readonly WorldGenScatter Draw;
         public readonly PlanetVegetation Veg;
+        public readonly PlanetHouses Houses;
 
         sealed class SectorEntry
         {
             public List<PInst> List;
-            public Matrix4x4[] ProcLoc, VegLoc, ProcW, VegW;
-            public byte[] ProcKind, VegSp;
-            public Vector3[] ProcPos, VegPos;
-            public int ProcN, VegN;
+            public Matrix4x4[] ProcLoc, VegLoc, HouseLoc, ProcW, VegW, HouseW;
+            public byte[] ProcKind, VegSp, HouseVar;
+            public Vector3[] ProcPos, VegPos, HousePos;
+            public int ProcN, VegN, HouseN;
         }
         readonly ConcurrentDictionary<SectorId, SectorEntry> lists = new ConcurrentDictionary<SectorId, SectorEntry>();
         readonly Dictionary<SectorId, QuadSector> shown = new Dictionary<SectorId, QuadSector>();
@@ -41,10 +42,11 @@ namespace NightRacer.PlanetViewer
             Seed = seed;
             Draw = new WorldGenScatter();
             Veg = new PlanetVegetation();
+            Houses = new PlanetHouses();
         }
 
-        public void SetCamera(Camera cam) { Draw.SetCamera(cam); Veg.SetCamera(cam); }
-        public void Unhook() { Draw.Unhook(); Veg.Unhook(); }
+        public void SetCamera(Camera cam) { Draw.SetCamera(cam); Veg.SetCamera(cam); Houses.SetCamera(cam); }
+        public void Unhook() { Draw.Unhook(); Veg.Unhook(); Houses.Dispose(); }
 
         /// <summary>Worker thread: forest per vertex already computed by the caller (same smoothing as the vertex colour).</summary>
         public void OnBuilt(SectorId id, AdaptedSector o, float[] forest)
@@ -53,11 +55,11 @@ namespace NightRacer.PlanetViewer
             var h = tlsH ?? (tlsH = new float[AdaptedSector.Count]);
             for (int n = 0; n < AdaptedSector.Count; n++) h[n] = (float)(o.PlanetBase[n] + o.Contribution[n]);
             List<PInst> l = PlanetScatter.Build(Seed, id, o.Lx, o.Ly, o.Lz, o.Surface, h, forest);
-            int cnt = l.Count, nProc = 0, nVeg = 0;
-            for (int i = 0; i < cnt; i++) { byte kd = l[i].Kind; if (kd == PlanetScatter.House || kd >= PlanetScatter.Rock) nProc++; else nVeg++; }
+            int cnt = l.Count, nProc = 0, nVeg = 0, nHouse = 0;
+            for (int i = 0; i < cnt; i++) { byte kd = l[i].Kind; if (kd == PlanetScatter.House) nHouse++; else if (kd >= PlanetScatter.Rock) nProc++; else nVeg++; }
             var e = new SectorEntry
             {
-                List = l, ProcN = nProc, VegN = nVeg,
+                List = l, ProcN = nProc, VegN = nVeg, HouseN = nHouse,
                 ProcLoc = nProc > 0 ? new Matrix4x4[nProc] : Array.Empty<Matrix4x4>(),
                 ProcW = nProc > 0 ? new Matrix4x4[nProc] : Array.Empty<Matrix4x4>(),
                 ProcKind = nProc > 0 ? new byte[nProc] : Array.Empty<byte>(),
@@ -66,18 +68,43 @@ namespace NightRacer.PlanetViewer
                 VegW = nVeg > 0 ? new Matrix4x4[nVeg] : Array.Empty<Matrix4x4>(),
                 VegSp = nVeg > 0 ? new byte[nVeg] : Array.Empty<byte>(),
                 VegPos = nVeg > 0 ? new Vector3[nVeg] : Array.Empty<Vector3>(),
+                HouseLoc = nHouse > 0 ? new Matrix4x4[nHouse] : Array.Empty<Matrix4x4>(),
+                HouseW = nHouse > 0 ? new Matrix4x4[nHouse] : Array.Empty<Matrix4x4>(),
+                HouseVar = nHouse > 0 ? new byte[nHouse] : Array.Empty<byte>(),
+                HousePos = nHouse > 0 ? new Vector3[nHouse] : Array.Empty<Vector3>(),
             };
             const int V = AdaptedSector.Verts;
             float x0 = o.Lx[0], z0 = o.Lz[0], dx = o.Lx[V - 1] - x0, dz = o.Lz[(V - 1) * V] - z0;
             float invX = Mathf.Abs(dx) > 1e-3f ? (V - 1) / dx : 0f, invZ = Mathf.Abs(dz) > 1e-3f ? (V - 1) / dz : 0f;
-            int ip = 0, iv = 0;
+            int ip = 0, iv = 0, ih = 0;
+            float[] hx = nHouse > 0 ? new float[nHouse] : Array.Empty<float>();
+            float[] hz = nHouse > 0 ? new float[nHouse] : Array.Empty<float>();
             for (int i = 0; i < cnt; i++)
             {
                 PInst it = l[i];
-                if (it.Kind == PlanetScatter.House || it.Kind >= PlanetScatter.Rock)
+                if (it.Kind == PlanetScatter.House)
+                {
+                    int vr = (int)(HashInst(id, i) % PlanetHouseMeshes.VariantCount);
+                    for (int attempt = 0; attempt < PlanetHouseMeshes.VariantCount; attempt++)
+                    {
+                        bool clash = false;
+                        for (int j = 0; j < ih; j++)
+                        {
+                            float ddx = it.X - hx[j], ddz = it.Z - hz[j];
+                            if (ddx * ddx + ddz * ddz < 1024f && e.HouseVar[j] == vr) { clash = true; break; }
+                        }
+                        if (!clash) break;
+                        vr = (vr + 1) % PlanetHouseMeshes.VariantCount;
+                    }
+                    hx[ih] = it.X; hz[ih] = it.Z;
+                    e.HouseLoc[ih] = Matrix4x4.TRS(new Vector3(it.X, it.Y, it.Z), Quaternion.Euler(0f, -it.Yaw * Mathf.Rad2Deg, 0f), new Vector3(it.Scale, it.Scale, it.Scale));
+                    e.HouseVar[ih] = (byte)vr;
+                    ih++;
+                }
+                else if (it.Kind >= PlanetScatter.Rock)
                 {
                     e.ProcLoc[ip] = Matrix4x4.TRS(new Vector3(it.X, it.Y, it.Z), Quaternion.Euler(0f, -it.Yaw * Mathf.Rad2Deg, 0f), new Vector3(it.Scale, it.Scale, it.Scale));
-                    e.ProcKind[ip] = it.Kind == PlanetScatter.Rock ? (byte)(10 + it.Variant) : it.Kind;
+                    e.ProcKind[ip] = (byte)(10 + it.Variant);
                     ip++;
                 }
                 else
@@ -125,6 +152,7 @@ namespace NightRacer.PlanetViewer
             {
                 Draw.Remove(SKey(id));
                 Veg.Remove(id);
+                Houses.Remove(id);
             }
         }
 
@@ -213,15 +241,22 @@ namespace NightRacer.PlanetViewer
                 entry.VegW[i] = w;
                 entry.VegPos[i] = new Vector3(w.m03, w.m13, w.m23);
             }
+            for (int i = 0; i < entry.HouseN; i++)
+            {
+                Matrix4x4 w = ms * entry.HouseLoc[i];
+                entry.HouseW[i] = w;
+                entry.HousePos[i] = new Vector3(w.m03, w.m13, w.m23);
+            }
             Draw.AddMatrices(SKey(id), entry.ProcW, entry.ProcKind, entry.ProcPos, entry.ProcN);
             Veg.AddMatrices(id, entry.VegW, entry.VegSp, entry.VegPos, entry.VegN);
+            Houses.AddMatrices(id, entry.HouseW, entry.HouseVar, entry.HousePos, entry.HouseN);
         }
 
         public string Describe()
         {
             string kinds = "tree " + KindTotal[0] + ", bush " + KindTotal[1] + ", house " + KindTotal[2] + ", street tree " + KindTotal[3] + ", rock " + (KindTotal[PlanetScatter.Rock] + KindTotal[PlanetScatter.Rock + 1] + KindTotal[PlanetScatter.Rock + 2]);
             return "planet scatter: " + Sectors + " sectors built, " + Instances + " instances (" + kinds + "), max " + MaxInSector + " in one sector, mean " + (Sectors > 0 ? (Instances / (double)Sectors).ToString("F0") : "0")
-                + "; worker build ms " + BuildMs.Summary + "; main-thread show ms " + ShowMs.Summary + "; rebase re-matrix ms " + RebaseMs.Summary + "; " + Draw.Describe() + "; " + Veg.Describe();
+                + "; worker build ms " + BuildMs.Summary + "; main-thread show ms " + ShowMs.Summary + "; rebase re-matrix ms " + RebaseMs.Summary + "; " + Draw.Describe() + "; " + Veg.Describe() + "; " + Houses.Describe();
         }
     }
 }
