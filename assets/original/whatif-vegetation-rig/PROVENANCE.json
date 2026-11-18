@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "asset_id": "whatif-vegetation-rig",
+  "title": "What If original procedural seasonal vegetation Geometry Nodes rig (RG-199)",
+  "author": "Agent claude for the NightRacer owner, ticket RG-199",
+  "origin": "original",
+  "created_on": "2026-11-18",
+  "generator": "tools/assets/blender/procedural_veg_rig.py",
+  "tools": [
+    "Blender 5.2.2 LTS (bpy Geometry Nodes & Cycles)",
+    "Python 3.13.3",
+    "tools/assets/blender/procedural_veg_rig.py"
+  ],
+  "source_files": [
+    "presets/deciduous_tree.json",
+    "presets/conifer_tree.json",
+    "presets/flowering_shrub.json",
+    "presets/meadow_grass.json"
+  ],
+  "third_party_inputs": [],
+  "rights_note": "All preset parameters, Geometry Nodes node trees, and Cycles shader networks are authored from scratch for personal noncommercial NightRacer / What If use; zero third-party models, textures, scans, or external assets were used."
+}
