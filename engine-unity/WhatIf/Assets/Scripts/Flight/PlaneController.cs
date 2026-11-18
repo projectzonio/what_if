@@ -25,6 +25,9 @@ namespace NightRacer.Flight
         public Rigidbody Body { get; private set; }
         public PlaneMesh.VisualRefs Visual { get; private set; }
         public PlaneCamera PlaneCam;
+        public SpaceplaneEffects Effects { get; private set; }
+        public bool ExternalKinematicMode { get; private set; }
+        public bool IsSpaceplane { get; private set; }
 
         public bool ManualInputEnabled = true;
         public bool AssistEnabled { get => Assist.Enabled; set => Assist.Enabled = value; }
@@ -80,15 +83,18 @@ namespace NightRacer.Flight
         float nextPadProbeTime;
         bool padConnected;
 
-        public void Init(PlanetView pv, ulong seed, bool manualInput, float initialThrottle, bool gearDown, float flaps = 0f)
+        public void Init(PlanetView pv, ulong seed, bool manualInput, float initialThrottle, bool gearDown, float flaps = 0f, bool useSpaceplane = false)
         {
             pview = pv;
             planetSeed = seed;
             ManualInputEnabled = manualInput;
+            IsSpaceplane = useSpaceplane;
             manualThrottle = Mathf.Clamp01(initialThrottle);
             manualGear = gearDown;
             manualFlaps = Mathf.Clamp01(flaps);
             worldMask = ~(1 << PlaneLayer);
+
+            if (useSpaceplane) Aero.ApplySpaceplaneConfig();
 
             Body = gameObject.AddComponent<Rigidbody>();
             Body.mass = Aero.MassKg;
@@ -97,15 +103,53 @@ namespace NightRacer.Flight
             Body.angularDamping = 0.05f;
             Body.interpolation = RigidbodyInterpolation.Interpolate;
             Body.collisionDetectionMode = CollisionDetectionMode.ContinuousDynamic;
-            Visual = PlaneMesh.Build(gameObject, PlaneLayer);
-            Body.centerOfMass = Vector3.zero;
-            Body.inertiaTensor = new Vector3(14500f, 18500f, 5200f);
+            if (useSpaceplane)
+            {
+                Visual = SpaceplaneMesh.Build(gameObject, PlaneLayer, out MeshRenderer plasmaRen, out Material plasmaMat);
+                Effects = gameObject.AddComponent<SpaceplaneEffects>();
+                Effects.Init(plasmaRen, plasmaMat);
+                Body.centerOfMass = Vector3.zero;
+                Body.inertiaTensor = new Vector3(38000f, 52000f, 16000f);
+            }
+            else
+            {
+                Visual = PlaneMesh.Build(gameObject, PlaneLayer);
+                Body.centerOfMass = Vector3.zero;
+                Body.inertiaTensor = new Vector3(14500f, 18500f, 5200f);
+            }
             Body.inertiaTensorRotation = Quaternion.identity;
 
             Gear.Deploy = gearDown ? 1f : 0f;
             PlaneMesh.SetGearPose(Visual, Gear.Deploy);
 
             if (manualInput) xinput = new NativeXInputBackend();
+        }
+
+        /// <summary>RG-190: drives the spaceplane kinematically from double-precision ReentrySimulation above ~28 km.</summary>
+        public void SyncExternalState(Vector3 pos, Quaternion rot, Vector3 velW, double altMslM, double mach, float gLoad, double rho, double heatFluxWm2)
+        {
+            ExternalKinematicMode = true;
+            if (Body != null && !Body.isKinematic) Body.isKinematic = true;
+            transform.SetPositionAndRotation(pos, rot);
+            if (Body != null) Body.position = pos;
+
+            SampleState(pos, rot, velW, Vector3.zero);
+            AltMslM = altMslM;
+            LoadFactorG = gLoad;
+            LastAtmo = new AtmosphereSample { AltitudeM = altMslM, DensityKgM3 = rho, DensityRatio = rho / Atmosphere.SeaLevelDensity };
+            LastAero = new AeroOutput { AirspeedMs = velW.magnitude, Mach = (float)mach, DynamicPressurePa = (float)(0.5 * rho * velW.sqrMagnitude) };
+            if (Effects != null) Effects.UpdateEffects(heatFluxWm2, rho, altMslM, mach, gLoad);
+        }
+
+        /// <summary>RG-190: hands over smoothly from ReentrySimulation to Rigidbody flight below ~28 km.</summary>
+        public void HandoffFromExternal(Vector3 pos, Quaternion rot, Vector3 velW, float throttle = 0.2f)
+        {
+            ExternalKinematicMode = false;
+            Place(pos, rot, velW, false, throttle, true);
+            Body.mass = Aero.MassKg;
+            Body.centerOfMass = Vector3.zero;
+            Body.inertiaTensor = IsSpaceplane ? new Vector3(38000f, 52000f, 16000f) : new Vector3(14500f, 18500f, 5200f);
+            Body.inertiaTensorRotation = Quaternion.identity;
         }
 
         public void Place(Vector3 pos, Quaternion rot, Vector3 vel, bool gearDown, float throttle, bool resetAssist = true)
@@ -275,7 +319,7 @@ namespace NightRacer.Flight
 
         void FixedUpdate()
         {
-            if (Body == null || pview == null || InCrashFreeze) return;
+            if (Body == null || pview == null || InCrashFreeze || ExternalKinematicMode) return;
             float dt = Time.fixedDeltaTime;
 
             Vector3 pos = Body.position;
@@ -370,6 +414,12 @@ namespace NightRacer.Flight
             LoadFactorG = (aeroOut.ForceBodyN.Y + gearLocal.y) / (Aero.MassKg * 9.81f);
             float stallThresh = Aero.WingAreaM2 > 21f ? (cmd.Flaps > 0.5f ? 31f : 37f) : (cmd.Flaps > 0.5f ? 39f : 46f);
             StallWarning = airborne && (aeroOut.Stalled || (SpeedMs < stallThresh && AltAglM > 8.0));
+
+            if (Effects != null)
+            {
+                double qSub = ReentrySimulation.SuttonGravesK * Math.Sqrt(atmo.DensityKgM3 / Math.Max(0.05, Aero.NoseRadiusM)) * SpeedMs * SpeedMs * SpeedMs;
+                Effects.UpdateEffects(qSub, atmo.DensityKgM3, AltMslM, aeroOut.Mach, LoadFactorG);
+            }
 
             // Record safe air pose (>= 300 m AGL, level, flying)
             if (AltAglM >= 300.0 && Mathf.Abs(BankDeg) < 25f && SpeedMs > 55f)

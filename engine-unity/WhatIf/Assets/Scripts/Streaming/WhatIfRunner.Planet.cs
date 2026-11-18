@@ -22,6 +22,7 @@ namespace NightRacer.Kn5Test
     //   --stream-run agent|shots   scripted shots + magenta seam counts at the named spawns (v4 / v5), JPGs in <report>/shots-<series>/
     //   --stream-run orbit    (RG-183) camera descends from the spawn altitude (orbit spawn: 20 000 km) to --planet-altitude (default 50 m) over P1 on a log-altitude path in --planet-descent-s (default 120 s), then holds; frame CSV + spike log
     //   --stream-run fly-plane (RG-195) aeroplane over the planet (--plane-start air|road, --plane-alt-m 800, --plane-speed 150, --plane-script trim|cruise|low|takeoff|land|shots)
+    //   --stream-run reentry (RG-190) spaceplane orbital reentry from 400 km -> plasma -> flight -> landing (--reentry-script check)
     //   --planet-spawn p1|p1c|p2|p2e|p3|p3k|fc|orbit   --planet-heading <deg east=0 ccw>   --planet-emit own|shared   --planet-bake thread|main (default thread since RG-183)   --planet-upload-ms 1.5
     //   --planet-rebase-m 1000   --planet-collider-m 200   --planet-far 0|1   --planet-empty 1 (baseline: no planet objects)   --planet-magenta 1 (clear colour magenta)
     //   --planet-colliders 0|1 (default: on for drive/manual)   --warmup / --duration (seconds)   --resolution WxH
@@ -61,7 +62,7 @@ namespace NightRacer.Kn5Test
                 spawnArg = "p1";
             }
             if (!PlanetSpawn.Find(spawnArg, out pspawn)) { Refuse("--planet-spawn unknown (p1|p1c|p2|p2e|p3|p3k|fc|orbit|mountain)"); yield break; }
-            if (pRun != "orbit" && pRun != "fly" && pRun != "drive" && pRun != "manual" && pRun != "agent" && pRun != "shots" && pRun != "fly-plane") { Refuse("--stream-run " + pRun + " is not available for --stream-map planet (fly|drive|manual|agent|shots|orbit|fly-plane)"); yield break; }
+            if (pRun != "orbit" && pRun != "fly" && pRun != "drive" && pRun != "manual" && pRun != "agent" && pRun != "shots" && pRun != "fly-plane" && pRun != "reentry") { Refuse("--stream-run " + pRun + " is not available for --stream-map planet (fly|drive|manual|agent|shots|orbit|fly-plane|reentry)"); yield break; }
             if (pspawn.Name == "p1" && Arg("--planet-heading") == null && (pRun == "fly" || pRun == "drive")) pspawn.HeadingDeg = 45;   // 45 deg: no sea within 30 km (the user ride heads for the sea at 158 deg)
             if (Arg("--planet-heading") != null) pspawn.HeadingDeg = double.Parse(Arg("--planet-heading"), CultureInfo.InvariantCulture);
             pAlt = Arg("--planet-altitude") != null ? double.Parse(Arg("--planet-altitude"), CultureInfo.InvariantCulture) : (pRun == "fly" ? (pspawn.AltitudeM > 100 ? pspawn.AltitudeM : 50.0) : pspawn.AltitudeM);
@@ -121,6 +122,8 @@ namespace NightRacer.Kn5Test
             if (!AttachAgentPortPlanet()) yield break;
             // RG-195: aeroplane over the planet
             if (pRun == "fly-plane") { yield return PlanetPlaneRun(); PlanetFinish(); yield break; }
+            // RG-190: spaceplane orbital reentry -> flight -> landing
+            if (pRun == "reentry") { yield return PlanetReentryRun(); PlanetFinish(); yield break; }
             if (pRun == "fly") yield return PlanetFly();
             else if (pRun == "orbit") yield return PlanetOrbit();
             else if (pRun == "drive" || pRun == "manual" || isAgentPort) yield return PlanetCar(pRun == "manual" || isAgentPort);

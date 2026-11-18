@@ -26,6 +26,11 @@ namespace NightRacer.Flight
         public ulong Seed = 1;
         public string StreamInfo = "";
         public bool ShowControlsHint = true;
+        public bool ReentryHudActive;
+        public string ReentryLine1 = "";
+        public string ReentryLine2 = "";
+        public bool CommsBlackout;
+        public string FootHint = "";
 
         public bool CfitWarning { get; private set; }
         public double CfitClearanceM { get; private set; } = double.MaxValue;
@@ -403,8 +408,39 @@ namespace NightRacer.Flight
             DrawAltimeter(new Rect(Screen.width - 280f, Screen.height - 238f, 196f, 196f));
             DrawCfitProfile();
             DrawWarningsAndHints();
+            DrawReentryHud();
 
             GUI.color = Color.white;
+        }
+
+        void DrawReentryHud()
+        {
+            if (ReentryHudActive)
+            {
+                GUI.color = new Color(0.04f, 0.06f, 0.10f, 0.80f);
+                GUI.DrawTexture(new Rect(14f, 88f, 430f, 48f), whiteTex);
+                GUI.color = new Color(0.95f, 0.78f, 0.35f, 1f);
+                GUI.Label(new Rect(22f, 92f, 414f, 20f), ReentryLine1, smallStyle);
+                GUI.color = Color.white;
+                GUI.Label(new Rect(22f, 112f, 414f, 20f), ReentryLine2, smallStyle);
+            }
+
+            if (CommsBlackout)
+            {
+                float bx = (Screen.width - 420f) * 0.5f;
+                GUI.color = new Color(0.75f, 0.18f, 0.05f, 0.88f);
+                GUI.DrawTexture(new Rect(bx, 114f, 420f, 34f), whiteTex);
+                GUI.color = new Color(1f, 0.92f, 0.70f, 1f);
+                GUI.Label(new Rect(bx + 42f, 121f, 360f, 22f), "COMMS BLACKOUT — PLASMA IONIZATION", medStyle);
+            }
+
+            if (!string.IsNullOrEmpty(FootHint))
+            {
+                GUI.color = new Color(0.04f, 0.06f, 0.10f, 0.80f);
+                GUI.DrawTexture(new Rect(14f, ReentryHudActive ? 142f : 88f, 260f, 24f), whiteTex);
+                GUI.color = new Color(0.45f, 1f, 0.65f, 1f);
+                GUI.Label(new Rect(22f, ReentryHudActive ? 144f : 90f, 244f, 20f), FootHint, smallStyle);
+            }
         }
 
         void DrawTopStatus()

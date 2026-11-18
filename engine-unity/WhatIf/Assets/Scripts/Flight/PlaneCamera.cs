@@ -85,9 +85,9 @@ namespace NightRacer.Flight
             Quaternion pRot = tr.rotation;
 
             // Compute smooth acceleration lag in world space without jitter
-            Vector3 velW = Plane.Body != null ? Plane.Body.linearVelocity : Vector3.zero;
+            Vector3 velW = (!Plane.ExternalKinematicMode && Plane.Body != null) ? Plane.Body.linearVelocity : Vector3.zero;
             Vector3 targetLag = Vector3.zero;
-            if (hasPrevVel && dt > 1e-4f)
+            if (!Plane.ExternalKinematicMode && hasPrevVel && dt > 1e-4f)
             {
                 Vector3 accelW = (velW - prevVelW) / dt;
                 targetLag = Vector3.ClampMagnitude(-accelW * 0.035f, 1.8f);
@@ -122,6 +122,13 @@ namespace NightRacer.Flight
             }
 
             Vector3 lookTarget = pPos + baseFwd * LookAheadZ + Vector3.up * 0.4f;
+            if (Plane.Effects != null && Plane.Effects.CameraShakeAmplitude > 0.001f)
+            {
+                float amp = Plane.Effects.CameraShakeAmplitude;
+                float t = Time.unscaledTime * 47.0f;
+                Vector3 shake = new Vector3(Mathf.Sin(t * 1.13f), Mathf.Cos(t * 1.71f), Mathf.Sin(t * 0.89f)) * amp;
+                desiredCam += shake;
+            }
             Cam.transform.SetPositionAndRotation(desiredCam, Quaternion.LookRotation((lookTarget - desiredCam).normalized, Vector3.up));
             AdaptAltitude?.Invoke(Plane.AltMslM);
             if (Cam.nearClipPlane > 1.5f) Cam.nearClipPlane = 1.5f;

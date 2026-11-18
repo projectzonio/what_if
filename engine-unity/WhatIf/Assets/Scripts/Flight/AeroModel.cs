@@ -38,12 +38,40 @@ namespace NightRacer.Flight
 
         // Pitch stability & control (around +X; nose-up = -tau.x)
         public float Cm0 = 0.0f;
+        public bool UseMachCurves = false;
+        public float NoseRadiusM = 0.42f;
 
         public void ApplyHighSpeedTrim()
         {
             WingAreaM2 = 19.0f;
             Cd0 = 0.0235f;
             MaxThrustN = 16500f;
+        }
+
+        /// <summary>RG-190 delta-wing spaceplane configuration with Mach-dependent hypersonic/supersonic curves.</summary>
+        public void ApplySpaceplaneConfig()
+        {
+            UseMachCurves = true;
+            MassKg = 9200f;
+            WingAreaM2 = 28.0f;
+            WingSpanM = 11.4f;
+            MeanChordM = 3.2f;
+            MaxThrustN = 42000f;
+            Cl0 = 0.04f;
+            ClAlpha = 4.2f;
+            ClFlaps = 0.68f;
+            StallAngleDeg = 22.0f;
+            StallBlendDeg = 8.0f;
+            Cd0 = 0.028f;
+            InducedK = 0.085f;
+            CdFlaps = 0.014f;
+            CdGear = 0.015f;
+            CdAirbrake = 0.22f;
+            Cm0 = 0.0f;
+            CmAlpha = -0.55f;
+            CmQ = -12.0f;
+            CmElevator = 0.42f;
+            NoseRadiusM = 0.42f;
         }
         public float CmAlpha = -0.70f;
         public float CmQ = -14.0f;
@@ -86,8 +114,10 @@ namespace NightRacer.Flight
 
             float throttle = Clamp01(input.Throttle);
             float thrust = throttle * MaxThrustN * (float)atmo.DensityRatio;
+            float mach = atmo.SpeedOfSoundMs > 1.0 ? (float)(v / atmo.SpeedOfSoundMs) : 0f;
+            float minRho = UseMachCurves ? 1e-10f : 1e-7f;
 
-            if (v < 0.25f || rho <= 1e-7f)
+            if (v < 0.25f || rho <= minRho)
             {
                 return new AeroOutput
                 {
@@ -96,7 +126,7 @@ namespace NightRacer.Flight
                     AirspeedMs = v,
                     DynamicPressurePa = qBar,
                     ThrustN = thrust,
-                    Mach = atmo.SpeedOfSoundMs > 1.0 ? (float)(v / atmo.SpeedOfSoundMs) : 0f
+                    Mach = mach
                 };
             }
 
@@ -127,6 +157,18 @@ namespace NightRacer.Flight
             float sinA = (float)Math.Sin(alpha);
             float cosA = (float)Math.Cos(alpha);
             float cd = Cd0 + flaps * CdFlaps + gear * CdGear + airbrake * CdAirbrake + InducedK * cl * cl + stallFactor * 0.90f * sinA * sinA;
+
+            // Mach-dependent transonic wave drag + supersonic/hypersonic Newtonian blend (RG-190)
+            if (UseMachCurves && mach > 0.75f)
+            {
+                float transonicBump = 0.045f * (float)Math.Exp(-Math.Pow((mach - 1.05f) / 0.22f, 2.0));
+                float supBlend = SmoothStep(1.2f, 5.0f, mach);
+                float absSin = Math.Abs(sinA);
+                float clHyp = Math.Sign(alpha) * (1.65f * absSin * absSin * Math.Abs(cosA)) + 0.14f * (float)Math.Sin(2.0 * alpha);
+                float cdHyp = 0.055f + airbrake * (CdAirbrake * 0.6f) + 1.85f * absSin * absSin * absSin + 0.22f * absSin * absSin;
+                cl = cl * (1f - supBlend) + clHyp * supBlend;
+                cd = (cd + transonicBump) * (1f - supBlend) + cdHyp * supBlend;
+            }
 
             float qS = qBar * WingAreaM2;
             float lift = qS * cl;
