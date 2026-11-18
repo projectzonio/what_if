@@ -21,6 +21,7 @@ namespace NightRacer.Kn5Test
     //   --stream-run manual   keyboard / gamepad drive, R = last rolling checkpoint, Esc exits
     //   --stream-run agent|shots   scripted shots + magenta seam counts at the named spawns (v4 / v5), JPGs in <report>/shots-<series>/
     //   --stream-run orbit    (RG-183) camera descends from the spawn altitude (orbit spawn: 20 000 km) to --planet-altitude (default 50 m) over P1 on a log-altitude path in --planet-descent-s (default 120 s), then holds; frame CSV + spike log
+    //   --stream-run fly-plane (RG-195) aeroplane over the planet (--plane-start air|road, --plane-alt-m 800, --plane-speed 150, --plane-script trim|cruise|low|takeoff|land|shots)
     //   --planet-spawn p1|p1c|p2|p2e|p3|p3k|fc|orbit   --planet-heading <deg east=0 ccw>   --planet-emit own|shared   --planet-bake thread|main (default thread since RG-183)   --planet-upload-ms 1.5
     //   --planet-rebase-m 1000   --planet-collider-m 200   --planet-far 0|1   --planet-empty 1 (baseline: no planet objects)   --planet-magenta 1 (clear colour magenta)
     //   --planet-colliders 0|1 (default: on for drive/manual)   --warmup / --duration (seconds)   --resolution WxH
@@ -52,7 +53,7 @@ namespace NightRacer.Kn5Test
             pRun = Arg("--stream-run", "fly");
             prep = new PlanetReport { run = pRun };
             if (!PlanetSpawn.Find(Arg("--planet-spawn", "p1"), out pspawn)) { Refuse("--planet-spawn unknown (p1|p1c|p2|p2e|p3|p3k|fc|orbit)"); yield break; }
-            if (pRun != "orbit" && pRun != "fly" && pRun != "drive" && pRun != "manual" && pRun != "agent" && pRun != "shots") { Refuse("--stream-run " + pRun + " is not available for --stream-map planet (fly|drive|manual|agent|shots|orbit)"); yield break; }
+            if (pRun != "orbit" && pRun != "fly" && pRun != "drive" && pRun != "manual" && pRun != "agent" && pRun != "shots" && pRun != "fly-plane") { Refuse("--stream-run " + pRun + " is not available for --stream-map planet (fly|drive|manual|agent|shots|orbit|fly-plane)"); yield break; }
             if (pspawn.Name == "p1" && Arg("--planet-heading") == null && (pRun == "fly" || pRun == "drive")) pspawn.HeadingDeg = 45;   // 45 deg: no sea within 30 km (the user ride heads for the sea at 158 deg)
             if (Arg("--planet-heading") != null) pspawn.HeadingDeg = double.Parse(Arg("--planet-heading"), CultureInfo.InvariantCulture);
             pAlt = Arg("--planet-altitude") != null ? double.Parse(Arg("--planet-altitude"), CultureInfo.InvariantCulture) : (pRun == "fly" ? (pspawn.AltitudeM > 100 ? pspawn.AltitudeM : 50.0) : pspawn.AltitudeM);
@@ -95,7 +96,7 @@ namespace NightRacer.Kn5Test
             // the planet layer
             ulong pSeed = ulong.Parse(Arg("--planet-seed", "1"), CultureInfo.InvariantCulture);
             bool isAgentPort = pRun == "agent" && Has("--agent-port");
-            bool cols = Arg("--planet-colliders", (pRun == "drive" || pRun == "manual" || isAgentPort) ? "1" : "0") == "1";
+            bool cols = Arg("--planet-colliders", (pRun == "drive" || pRun == "manual" || isAgentPort || pRun == "fly-plane") ? "1" : "0") == "1";
             pview = new PlanetView(pSeed, planetRoot, planetMat)
             {
                 Mode = prep.emit == "shared" ? EmitMode.Shared : EmitMode.Own, Colliders = cols, BakeThread = prep.bake == "thread", UploadBudgetMs = SF("--planet-upload-ms", 1.5f),
@@ -110,6 +111,8 @@ namespace NightRacer.Kn5Test
             rep.notes.Add("RG-179 planet viewer: run " + pRun + ", spawn " + pspawn.Name + ", emit " + prep.emit + ", bake " + prep.bake + ", colliders " + cols + ", upload budget " + F1(pview.UploadBudgetMs) + " ms, empty " + pEmpty);
 
             if (!AttachAgentPortPlanet()) yield break;
+            // RG-195: aeroplane over the planet
+            if (pRun == "fly-plane") { yield return PlanetPlaneRun(); PlanetFinish(); yield break; }
             if (pRun == "fly") yield return PlanetFly();
             else if (pRun == "orbit") yield return PlanetOrbit();
             else if (pRun == "drive" || pRun == "manual" || isAgentPort) yield return PlanetCar(pRun == "manual" || isAgentPort);
