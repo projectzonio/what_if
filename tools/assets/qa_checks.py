@@ -31,8 +31,13 @@ TH = {
     "seam_ratio_max": 2.0,                                                                    # 4.5
     "eff_res_flag": 0.70, "eff_res_fail": 0.25,                                               # 4.7
     "meta_field_max": 256, "meta_known_max": 8192,                                            # 4.8
+    "cutout_cov_range": (0.03, 0.95), "cutout_cov_fail": (0.01, 0.98),                        # 4.9
+    "scattering_nonzero_min": 0.01,                                                           # 4.10
 }
-ROLE_COLORTYPES = {"albedo": (2, 6), "normal": (2, 6), "roughness": (0, 2), "ao": (0, 2), "height": (0, 2, 4, 6), "metallic": (0, 2)}
+ROLE_COLORTYPES = {
+    "albedo": (2, 6), "normal": (2, 6), "roughness": (0, 2), "ao": (0, 2),
+    "height": (0, 2, 4, 6), "metallic": (0, 2), "opacity": (0, 2), "scattering": (0, 2, 6),
+}
 COLORTYPE_NAME = {0: "gray", 2: "RGB", 3: "palette", 4: "gray+alpha", 6: "RGBA"}
 
 
@@ -133,6 +138,25 @@ def hist_percentile(hist, q):
     return len(hist) - 1
 
 
+def has_cutout_alpha(albedo_im):
+    """True when albedo has an alpha channel with actual transparency (not solid 255)."""
+    return "A" in albedo_im.getbands() and albedo_im.getchannel("A").getextrema()[0] < 250
+
+
+def cutout_mask_image(opacity_im, albedo_im):
+    """Return single-band mask image for alpha-cutout atlases, or None for opaque textures."""
+    if opacity_im is not None:
+        return opacity_im
+    if albedo_im is not None and has_cutout_alpha(albedo_im):
+        return albedo_im.getchannel("A")
+    return None
+
+
+def _fg_indices(mask_im, size, threshold=0.5):
+    m = plane(mask_im, size, 0)
+    return [i for i, v in enumerate(m) if v >= threshold]
+
+
 # ---------------------------------------------------------------- PNG container reading (never decodes IDAT)
 def png_chunks(path, max_text=1 << 20):
     """Yield (type, length, payload_or_None). IDAT payload is skipped; other payloads are read up to 8 MiB."""
@@ -194,13 +218,32 @@ def text_fields(path):
 
 
 # ---------------------------------------------------------------- 4.1
-def check_albedo_range(im):
+def check_albedo_range(im, mask_im=None):
     rgb = im.convert("RGB")
-    hist = rgb.convert("L").histogram()
+    fg_masked = False
+    if mask_im is not None:
+        sz = min(ANALYSIS_MAX, rgb.size[0], rgb.size[1])
+        r_s = rgb.resize((sz, sz), Image.BOX)
+        idx = _fg_indices(mask_im, sz)
+        if idx:
+            fg_masked = True
+            luma_bytes = r_s.convert("L").tobytes()
+            sat_bytes = r_s.convert("HSV").split()[1].tobytes()
+            hist = [0] * 256
+            sat_sum = 0
+            for i in idx:
+                hist[luma_bytes[i]] += 1
+                sat_sum += sat_bytes[i]
+            sat = (sat_sum / len(idx)) / 255.0
+        else:
+            hist = rgb.convert("L").histogram()
+            sat = ImageStat.Stat(rgb.convert("HSV").split()[1]).mean[0] / 255.0
+    else:
+        hist = rgb.convert("L").histogram()
+        sat = ImageStat.Stat(rgb.convert("HSV").split()[1]).mean[0] / 255.0
     p1 = srgb_to_linear(hist_percentile(hist, 0.01) / 255.0)
     p99 = srgb_to_linear(hist_percentile(hist, 0.99) / 255.0)
     mean_lin = sum(srgb_to_linear(i / 255.0) * c for i, c in enumerate(hist)) / sum(hist)
-    sat = ImageStat.Stat(rgb.convert("HSV").split()[1]).mean[0] / 255.0
     bad = []
     if p1 < TH["albedo_p1_min"]:
         bad.append("p1 below %.2f" % TH["albedo_p1_min"])
@@ -208,29 +251,58 @@ def check_albedo_range(im):
         bad.append("p99 above %.2f" % TH["albedo_p99_max"])
     if sat > TH["albedo_sat_max"]:
         bad.append("mean saturation above %.2f" % TH["albedo_sat_max"])
+    note = "; ".join(bad)
+    if fg_masked:
+        note = (note + "; " if note else "") + "foreground-masked via cutout alpha/opacity"
     return result("4.1_albedo_range", {"lin_luma_p1": _r(p1), "lin_luma_p99": _r(p99), "lin_luma_mean": _r(mean_lin), "mean_saturation": _r(sat)},
                   "p1>=%.2f, p99<=%.2f, sat<=%.2f" % (TH["albedo_p1_min"], TH["albedo_p99_max"], TH["albedo_sat_max"]),
-                  "flag" if bad else "pass", "; ".join(bad))
+                  "flag" if bad else "pass", note)
 
 
 # ---------------------------------------------------------------- 4.2
-def check_baked_lighting(im):
+def check_baked_lighting(im, mask_im=None):
     n = BAKE_SIZE
     L = luma_image(im).resize((n, n), Image.BOX)
     a = [srgb_to_linear(v / 255.0) for v in L.tobytes()]
-    N = n * n
-    mean = sum(a) / N
-    var = sum(v * v for v in a) / N - mean * mean
-    cm = [sum(a[c::n]) / n for c in range(n)]
-    rm = [sum(a[r * n:(r + 1) * n]) / n for r in range(n)]
-    cbar = (n - 1) / 2.0
-    sxx = sum((c - cbar) ** 2 for c in range(n))
-    sx = sum(cm[c] * (c - cbar) for c in range(n)) / sxx
-    sy = sum(rm[r] * (r - cbar) for r in range(n)) / sxx
-    plane_var = (sx * sx + sy * sy) * sxx / n
-    frac = plane_var / var if var > 1e-12 else 0.0
-    lr = (sum(cm[:n // 2]) / (n // 2)) / max(sum(cm[n // 2:]) / (n // 2), 1e-9)
-    tb = (sum(rm[:n // 2]) / (n // 2)) / max(sum(rm[n // 2:]) / (n // 2), 1e-9)
+    if mask_im is not None:
+        m = plane(mask_im, n, 0)
+        fg = [i for i, mv in enumerate(m) if mv >= 0.5]
+        if len(fg) < 64:
+            return result("4.2_baked_lighting", "n/a", "needs >= 64 foreground texels", "n/a", "cutout foreground too sparse")
+        left_fg = [a[i] for i in fg if (i % n) < n // 2]
+        right_fg = [a[i] for i in fg if (i % n) >= n // 2]
+        top_fg = [a[i] for i in fg if (i // n) < n // 2]
+        bot_fg = [a[i] for i in fg if (i // n) >= n // 2]
+        if not left_fg or not right_fg or not top_fg or not bot_fg:
+            return result("4.2_baked_lighting", "n/a", "needs foreground in all halves", "n/a", "cutout atlas occupies one side only")
+        lr = (sum(left_fg) / len(left_fg)) / max(sum(right_fg) / len(right_fg), 1e-9)
+        tb = (sum(top_fg) / len(top_fg)) / max(sum(bot_fg) / len(bot_fg), 1e-9)
+        vals = [a[i] for i in fg]
+        mean = sum(vals) / len(vals)
+        var = sum(v * v for v in vals) / len(vals) - mean * mean
+        # Fit linear plane over foreground coordinates
+        xs = [(i % n) - (n - 1) / 2.0 for i in fg]
+        ys = [(i // n) - (n - 1) / 2.0 for i in fg]
+        sxx = sum(x * x for x in xs) or 1.0
+        syy = sum(y * y for y in ys) or 1.0
+        sx = sum((v - mean) * x for v, x in zip(vals, xs)) / sxx
+        sy = sum((v - mean) * y for v, y in zip(vals, ys)) / syy
+        plane_var = sum((sx * x + sy * y) ** 2 for x, y in zip(xs, ys)) / len(fg)
+        frac = plane_var / var if var > 1e-12 else 0.0
+    else:
+        N = n * n
+        mean = sum(a) / N
+        var = sum(v * v for v in a) / N - mean * mean
+        cm = [sum(a[c::n]) / n for c in range(n)]
+        rm = [sum(a[r * n:(r + 1) * n]) / n for r in range(n)]
+        cbar = (n - 1) / 2.0
+        sxx = sum((c - cbar) ** 2 for c in range(n))
+        sx = sum(cm[c] * (c - cbar) for c in range(n)) / sxx
+        sy = sum(rm[r] * (r - cbar) for r in range(n)) / sxx
+        plane_var = (sx * sx + sy * sy) * sxx / n
+        frac = plane_var / var if var > 1e-12 else 0.0
+        lr = (sum(cm[:n // 2]) / (n // 2)) / max(sum(cm[n // 2:]) / (n // 2), 1e-9)
+        tb = (sum(rm[:n // 2]) / (n // 2)) / max(sum(rm[n // 2:]) / (n // 2), 1e-9)
     lo, hi = TH["half_ratio"]
     bad = []
     if not (lo <= lr <= hi):
@@ -266,17 +338,32 @@ def _length_stats(planes, gamma_exp=1.0):
     return {"median_len": lens[n // 2], "p5_len": lens[n // 20], "off_share": off, "z_negative_share": zneg / n}
 
 
-def check_normal_unit(im, gamma=None):
-    crop = center_crop(im, 512)  # native pixels: resampling would shorten averaged vectors
-    s = crop.size[0]
-    planes = [plane(crop, s, c) for c in range(3)]
+def check_normal_unit(im, gamma=None, mask_im=None):
+    notes = []
+    if mask_im is not None:
+        # Native pixels via nearest-neighbour stride (never average normals), masked to cutout foreground.
+        step = max(1, max(im.size) // 512)
+        nw, nh = max(1, im.size[0] // step), max(1, im.size[1] // step)
+        nsamp = im.resize((nw, nh), Image.NEAREST) if step > 1 else im
+        msamp = mask_im.resize((nw, nh), Image.NEAREST) if mask_im.size != (nw, nh) else mask_im
+        mplane = plane(msamp, nw, 0) if nw == nh else [v / 255.0 for v in msamp.convert("L").tobytes()]
+        fg = [i for i, mv in enumerate(mplane) if mv >= 0.5]
+        raw_planes = [[v / 255.0 for v in nsamp.convert("RGB").split()[c].tobytes()] for c in range(3)]
+        if fg:
+            planes = [[p[i] for i in fg] for p in raw_planes]
+            notes.append("foreground-masked (%d texels)" % len(fg))
+        else:
+            planes = raw_planes
+    else:
+        crop = center_crop(im, 512)  # native pixels: resampling would shorten averaged vectors
+        s = crop.size[0]
+        planes = [plane(crop, s, c) for c in range(3)]
     st = _length_stats(planes)
     mlo, mhi = TH["normal_median_ok"]
     flo, fhi = TH["normal_median_fail"]
     thr = "median in [%.2f,%.2f] and off-share(>%.2f)<=%.2f (flag); median outside [%.2f,%.2f] or z<0 >1%% (fail)" % (
         mlo, mhi, TH["normal_len_tol"], TH["normal_off_max"], flo, fhi)
     val = {k: _r(v) for k, v in st.items()}
-    notes = []
     status = "pass"
     if st["median_len"] < flo or st["median_len"] > fhi or st["z_negative_share"] > 0.01:
         status = "fail"
@@ -299,11 +386,20 @@ def check_normal_unit(im, gamma=None):
     return result("4.3a_normal_unit", val, thr, status, "; ".join(notes))
 
 
-def normal_vs_height(normal_im, height_im):
+def normal_vs_height(normal_im, height_im, mask_im=None):
     """Correlations of normal X/Y with the height gradient on a CORR_SIZE plane: (corr_x, corr_y)."""
     n = CORR_SIZE
     nx, ny = interior(plane(normal_im, n, 0), n), interior(plane(normal_im, n, 1), n)
     dx, dy = grads(plane(height_im, n, 0), n)
+    if mask_im is not None:
+        m = plane(mask_im, n, 0)
+        keep = [
+            idx for idx, (r, c) in enumerate((r, c) for r in range(1, n - 1) for c in range(1, n - 1))
+            if m[r * n + c] >= 0.5 and m[r * n + c - 1] >= 0.5 and m[r * n + c + 1] >= 0.5
+            and m[(r - 1) * n + c] >= 0.5 and m[(r + 1) * n + c] >= 0.5
+        ]
+        if len(keep) >= 500:
+            return pearson([nx[i] for i in keep], [dx[i] for i in keep]), pearson([ny[i] for i in keep], [dy[i] for i in keep])
     return pearson(nx, dx), pearson(ny, dy)
 
 
@@ -313,11 +409,11 @@ def estimate_convention(cx, cy):
     return conv, min(abs(cx), abs(cy))
 
 
-def check_normal_convention(normal_im, height_im, declared):
+def check_normal_convention(normal_im, height_im, declared, mask_im=None):
     if height_im is None:
         return result("4.3b_normal_convention", "declared only", "needs a height map", "n/a",
                       "no height map: convention stays declared-only (%s); reviewer checks lighting direction" % declared)
-    cx, cy = normal_vs_height(normal_im, height_im)
+    cx, cy = normal_vs_height(normal_im, height_im, mask_im=mask_im)
     conv, conf = estimate_convention(cx, cy)
     val = {"estimated": conv, "confidence": _r(conf), "corr_x": _r(cx), "corr_y": _r(cy), "declared": declared}
     thr = "estimate == declared, confidence>=%.2f" % TH["conv_conf_min"]
@@ -328,14 +424,24 @@ def check_normal_convention(normal_im, height_im, declared):
     return result("4.3b_normal_convention", val, thr, "pass")
 
 
-def check_normal_consistency(normal_im, height_im, albedo_im):
+def check_normal_consistency(normal_im, height_im, albedo_im, mask_im=None):
     if height_im is None:
         return result("4.3c_normal_consistency", "n/a", "needs a height map", "n/a", "no height map: normal_source cannot be tested, declared-only")
     n = CORR_SIZE
-    cx, cy = normal_vs_height(normal_im, height_im)
+    cx, cy = normal_vs_height(normal_im, height_im, mask_im=mask_im)
     ch = (abs(cx) + abs(cy)) / 2
     ax, ay = grads(plane(luma_image(albedo_im), n, 0), n)
     nx, ny = interior(plane(normal_im, n, 0), n), interior(plane(normal_im, n, 1), n)
+    if mask_im is not None:
+        m = plane(mask_im, n, 0)
+        keep = [
+            idx for idx, (r, c) in enumerate((r, c) for r in range(1, n - 1) for c in range(1, n - 1))
+            if m[r * n + c] >= 0.5 and m[r * n + c - 1] >= 0.5 and m[r * n + c + 1] >= 0.5
+            and m[(r - 1) * n + c] >= 0.5 and m[(r + 1) * n + c] >= 0.5
+        ]
+        if len(keep) >= 500:
+            nx, ny = [nx[i] for i in keep], [ny[i] for i in keep]
+            ax, ay = [ax[i] for i in keep], [ay[i] for i in keep]
     ca = (abs(pearson(nx, ax)) + abs(pearson(ny, ay))) / 2
     bad = []
     if ch < TH["height_corr_min"]:
@@ -347,8 +453,15 @@ def check_normal_consistency(normal_im, height_im, albedo_im):
 
 
 # ---------------------------------------------------------------- 4.4
-def check_roughness(im):
-    a = plane(im, ANALYSIS_MAX if im.size[0] >= ANALYSIS_MAX else im.size[0], 0)
+def check_roughness(im, mask_im=None):
+    sz = ANALYSIS_MAX if im.size[0] >= ANALYSIS_MAX else im.size[0]
+    a = plane(im, sz, 0)
+    fg_masked = False
+    if mask_im is not None:
+        idx = _fg_indices(mask_im, sz)
+        if idx:
+            a = [a[i] for i in idx]
+            fg_masked = True
     n = len(a)
     mean = sum(a) / n
     std = math.sqrt(max(sum(v * v for v in a) / n - mean * mean, 0.0))
@@ -364,8 +477,11 @@ def check_roughness(im):
     lo, hi = TH["rough_mean"]
     if not (lo <= mean <= hi):
         bad.append("mean outside [%.2f,%.2f] (inverted glossiness map or not a rough surface?)" % (lo, hi))
+    note = "; ".join(bad)
+    if fg_masked:
+        note = (note + "; " if note else "") + "foreground-masked"
     return result("4.4_roughness", {"mean": _r(mean), "std": _r(std), "saturated_share": _r(sat), "max_rough_share": _r(sat_high)},
-                  "std>=%.2f, glossy-clipped(<=0.02)<=%.2f, mean in [%.2f,%.2f]" % (TH["rough_std_min"], TH["rough_sat_max"], lo, hi), "flag" if bad else "pass", "; ".join(bad))
+                  "std>=%.2f, glossy-clipped(<=0.02)<=%.2f, mean in [%.2f,%.2f]" % (TH["rough_std_min"], TH["rough_sat_max"], lo, hi), "flag" if bad else "pass", note)
 
 
 # ---------------------------------------------------------------- 4.5
@@ -378,7 +494,10 @@ def _mean_abs_diff(cols_a, cols_b):
     return tot / cnt
 
 
-def check_tiling_seam(im):
+def check_tiling_seam(im, is_cutout=False):
+    if is_cutout:
+        return result("4.5_tiling_seam", "n/a", "not applicable to alpha-cutout atlas", "n/a",
+                      "alpha-cutout atlas does not tile across borders")
     n = min(ANALYSIS_MAX, im.size[0])
     a = plane(luma_image(im), n, 0)
     cols = [a[c::n] for c in range(n)]
@@ -427,7 +546,7 @@ def check_dimensions(entries):
         if g is not None and abs(g - 1.0) > 0.01 and e["role"] != "albedo":
             notes.append("%s has a PNG gAMA chunk %.5f (data map: an importer that ignores gAMA reads the raw bytes)" % (tag, g))
         # RG-152 (M): Poly Haven leafy_grass ships roughness as 16-bit RGB (R == G == B, verified): a scalar map stored in three channels is harmless
-        if ct == 2 and e["role"] in ("roughness", "ao", "metallic"):
+        if ct == 2 and e["role"] in ("roughness", "ao", "metallic", "opacity"):
             notes.append("%s is stored as RGB (a scalar map in three channels: the first channel is read)" % tag)
         if d == 16 and ct in (2, 6):
             notes.append("%s is 16-bit %s: Pillow reads it as 8-bit, analysis uses 8-bit precision" % (tag, COLORTYPE_NAME[ct]))
@@ -530,22 +649,96 @@ def check_metadata(paths_by_role):
     return result("4.8_metadata", per, "no AI tool named (fail); fields<=%d chars, no instruction-like text, no C2PA (flag)" % TH["meta_field_max"], status, note)
 
 
+# ---------------------------------------------------------------- 4.9 & 4.10 (RG-198: cutout & scattering)
+def check_cutout_silhouette(opacity_im, albedo_im=None):
+    """Verify alpha-cutout mask coverage in [3% .. 95%] without misclassifying intentional grey/translucent edges."""
+    src_im = opacity_im
+    source = "opacity"
+    if src_im is None and albedo_im is not None and has_cutout_alpha(albedo_im):
+        src_im = albedo_im.getchannel("A")
+        source = "albedo_alpha"
+    if src_im is None:
+        return result("4.9_cutout_silhouette", "n/a", "needs opacity map or cutout RGBA albedo", "n/a", "opaque material")
+    sz = min(ANALYSIS_MAX, src_im.size[0], src_im.size[1])
+    m = plane(src_im, sz, 0)
+    n = len(m)
+    cov = sum(1 for v in m if v >= 0.5) / n
+    translucent = sum(1 for v in m if 0.02 < v < 0.98) / n
+    transparent = sum(1 for v in m if v <= 0.02) / n
+    lo, hi = TH["cutout_cov_range"]
+    flo, fhi = TH["cutout_cov_fail"]
+    val = {
+        "source": source,
+        "coverage": _r(cov),
+        "translucent_edge_share": _r(translucent),
+        "transparent_share": _r(transparent),
+    }
+    if opacity_im is not None and albedo_im is not None:
+        val["albedo_has_alpha"] = has_cutout_alpha(albedo_im)
+    thr = "coverage in [%.2f, %.2f] (flag below %.2f/above %.2f; fail outside [%.2f, %.2f])" % (lo, hi, lo, hi, flo, fhi)
+    if cov < flo or cov > fhi:
+        return result("4.9_cutout_silhouette", val, thr, "fail",
+                      "cutout silhouette coverage %.1f%% outside [%.0f%%..%.0f%%]" % (cov * 100, flo * 100, fhi * 100))
+    if cov < lo or cov > hi:
+        return result("4.9_cutout_silhouette", val, thr, "flag",
+                      "sparse/dense cutout coverage %.1f%% outside nominal [%.0f%%..%.0f%%]; verify thin stems visually" % (cov * 100, lo * 100, hi * 100))
+    note = "grey/translucent edges accepted (%.1f%%)" % (translucent * 100) if translucent > 0 else "hard binary cutout"
+    return result("4.9_cutout_silhouette", val, thr, "pass", note)
+
+
+def check_scattering(scattering_im, mask_im=None):
+    """Verify linear subsurface scattering / translucency map is non-empty and within [0, 1]."""
+    if scattering_im is None:
+        return result("4.10_scattering", "n/a", "needs a scattering map", "n/a", "no scattering map in this material")
+    sz = min(ANALYSIS_MAX, scattering_im.size[0], scattering_im.size[1])
+    if scattering_im.mode in ("RGB", "RGBA"):
+        chs = [plane(scattering_im, sz, c) for c in range(3)]
+        vals = [(chs[0][i] + chs[1][i] + chs[2][i]) / 3.0 for i in range(len(chs[0]))]
+    else:
+        vals = list(plane(scattering_im, sz, 0))
+    fg_masked = False
+    if mask_im is not None:
+        idx = _fg_indices(mask_im, sz)
+        if idx:
+            vals = [vals[i] for i in idx]
+            fg_masked = True
+    n = len(vals)
+    mean = sum(vals) / n
+    std = math.sqrt(max(sum(v * v for v in vals) / n - mean * mean, 0.0))
+    vmin, vmax = min(vals), max(vals)
+    nz = sum(1 for v in vals if v > 0.01) / n
+    val = {"mean": _r(mean), "std": _r(std), "min": _r(vmin), "max": _r(vmax), "nonzero_share": _r(nz)}
+    thr = "nonzero_share>=%.2f and max<=1.0" % TH["scattering_nonzero_min"]
+    st = "pass" if (nz >= TH["scattering_nonzero_min"] and vmax <= 1.0) else "flag"
+    note = "foreground-masked" if fg_masked else ""
+    if st != "pass":
+        note = (note + "; " if note else "") + "scattering map is near-empty or out of range"
+    return result("4.10_scattering", val, thr, st, note)
+
+
 # ---------------------------------------------------------------- driver
-def run_checks(maps, declared_convention=None, declared_entries=None):
+def run_checks(maps, declared_convention=None, declared_entries=None, atlas_kind=None):
     """maps: role -> path. Returns list of check results."""
     images = {role: open_image(p) for role, p in maps.items()}
+    opacity_im = images.get("opacity")
+    mask_im = cutout_mask_image(opacity_im, images["albedo"])
+    is_cutout = (atlas_kind == "cutout") or (mask_im is not None)
     out = []
     entries = [{"role": r, "path": p, "ihdr": png_ihdr(p), "mode": images[r].mode, "gamma": png_gamma(p), "declared": (declared_entries or {}).get(r)} for r, p in maps.items()]
-    out.append(check_albedo_range(images["albedo"]))
-    out.append(check_baked_lighting(images["albedo"]))
-    out.append(check_normal_unit(images["normal"], png_gamma(maps["normal"])))
-    out.append(check_normal_convention(images["normal"], images.get("height"), declared_convention))
-    out.append(check_normal_consistency(images["normal"], images.get("height"), images["albedo"]))
-    out.append(check_roughness(images["roughness"]) if "roughness" in images else result("4.4_roughness", "n/a", "needs a roughness map", "n/a", "no roughness map in this material"))
-    out.append(check_tiling_seam(images["albedo"]))
+    out.append(check_albedo_range(images["albedo"], mask_im=mask_im))
+    out.append(check_baked_lighting(images["albedo"], mask_im=mask_im))
+    out.append(check_normal_unit(images["normal"], png_gamma(maps["normal"]), mask_im=mask_im))
+    out.append(check_normal_convention(images["normal"], images.get("height"), declared_convention, mask_im=mask_im))
+    out.append(check_normal_consistency(images["normal"], images.get("height"), images["albedo"], mask_im=mask_im))
+    out.append(check_roughness(images["roughness"], mask_im=mask_im) if "roughness" in images else result("4.4_roughness", "n/a", "needs a roughness map", "n/a", "no roughness map in this material"))
+    out.append(check_tiling_seam(images["albedo"], is_cutout=is_cutout))
     out.append(check_dimensions(entries))
     out.append(check_effective_resolution(images["albedo"]))
     out.append(check_metadata(maps))
+    if is_cutout:
+        out.append(check_cutout_silhouette(opacity_im, images["albedo"]))
+    if "scattering" in images:
+        out.append(check_scattering(images["scattering"], mask_im=mask_im))
     return out
 
 

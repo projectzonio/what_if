@@ -1,0 +1,307 @@
+{
+  "schema": "nightracer.thirdparty-asset.v1",
+  "asset_id": "polyhaven-sakura_bark",
+  "title": "Sakura Bark (Poly Haven)",
+  "kind": "texture-material",
+  "atlas_kind": "tile",
+  "source": {
+    "site": "polyhaven",
+    "asset_url": "https://polyhaven.com/a/sakura_bark",
+    "author": "Charlotte Baglioni (All)",
+    "retrieved_on": "2026-11-18"
+  },
+  "licence": {
+    "id": "CC0-1.0",
+    "page_url": "https://polyhaven.com/license",
+    "quote": "Our assets are all licensed as CC0",
+    "page_sha256": "19ac9db5d7c49287026209d3f17f277a6d5c2246b17a9d0eb6def413f6d70989"
+  },
+  "declared": {
+    "capture_method": "unknown",
+    "method_source": "site-rule",
+    "ai_generated": "not-stated",
+    "native_resolution": 8192,
+    "tileable": "not-stated"
+  },
+  "files": [
+    {
+      "path": "files/albedo_2k.png",
+      "role": "albedo",
+      "sha256": "fb38387e78f1626d9a71c238bbcb4c3840ca0ce565ae549a8a3bd0972d0ebbe8",
+      "bytes": 23010810,
+      "format": "png",
+      "width": 2048,
+      "height": 2048,
+      "bit_depth": 16,
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/png/2k/sakura_bark/sakura_bark_diff_2k.png"
+    },
+    {
+      "path": "files/normal_2k.png",
+      "role": "normal",
+      "sha256": "88382ba89b14f03f94bf7be5496d3de63b1ef1673b8136ed3966dfae731ca207",
+      "bytes": 22911492,
+      "format": "png",
+      "width": 2048,
+      "height": 2048,
+      "bit_depth": 16,
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/png/2k/sakura_bark/sakura_bark_nor_gl_2k.png"
+    },
+    {
+      "path": "files/roughness_2k.png",
+      "role": "roughness",
+      "sha256": "a51eb86edd6fbc67b0f1e5aaaf0ba841c3e9ef78197738addf700315fc33d992",
+      "bytes": 10566194,
+      "format": "png",
+      "width": 2048,
+      "height": 2048,
+      "bit_depth": 16,
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/png/2k/sakura_bark/sakura_bark_rough_2k.png"
+    },
+    {
+      "path": "files/ao_2k.png",
+      "role": "ao",
+      "sha256": "089d737560c903f222541faf3a031993ace47e65f931553386281f3590ec4520",
+      "bytes": 7310316,
+      "format": "png",
+      "width": 2048,
+      "height": 2048,
+      "bit_depth": 16,
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/png/2k/sakura_bark/sakura_bark_ao_2k.png"
+    },
+    {
+      "path": "files/height_2k.png",
+      "role": "height",
+      "sha256": "1b7f4f49de7a8a4aec1e7cff4412214dd2e814b5d6876ca58acec735f91ae866",
+      "bytes": 6620107,
+      "format": "png",
+      "width": 2048,
+      "height": 2048,
+      "bit_depth": 16,
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/png/2k/sakura_bark/sakura_bark_disp_2k.png"
+    }
+  ],
+  "material": {
+    "maps": {
+      "albedo": "files/albedo_2k.png",
+      "normal": "files/normal_2k.png",
+      "roughness": "files/roughness_2k.png",
+      "ao": "files/ao_2k.png",
+      "height": "files/height_2k.png"
+    },
+    "colour_space": {
+      "albedo": "srgb",
+      "normal": "linear",
+      "roughness": "linear",
+      "ao": "linear",
+      "height": "linear"
+    },
+    "normal_convention": "opengl_y_up",
+    "normal_source": "scan",
+    "height_encoding": "normalised",
+    "tile_size_m": [
+      1.6,
+      1.6
+    ],
+    "tile_size_basis": "source-page",
+    "texel_density_px_per_m": 1280.0
+  },
+  "qa": {
+    "tool": "texture-qa.py",
+    "version": "1.0.0",
+    "run_on": "2026-11-18",
+    "result": "flag",
+    "checks": [
+      {
+        "id": "4.1_albedo_range",
+        "value": {
+          "lin_luma_p1": 0.0685,
+          "lin_luma_p99": 0.3613,
+          "lin_luma_mean": 0.1562,
+          "mean_saturation": 0.2796
+        },
+        "threshold": "p1>=0.01, p99<=0.90, sat<=0.60",
+        "status": "pass"
+      },
+      {
+        "id": "4.2_baked_lighting",
+        "value": {
+          "half_ratio_lr": 0.9917,
+          "half_ratio_tb": 1.0468,
+          "plane_variance_fraction": 0.0215
+        },
+        "threshold": "ratios in [0.85,1.18], plane fraction<=0.15",
+        "status": "pass"
+      },
+      {
+        "id": "4.3a_normal_unit",
+        "value": {
+          "median_len": 1.0004,
+          "p5_len": 0.9685,
+          "off_share": 0.0021,
+          "z_negative_share": 0.0,
+          "png_gamma": 0.4546,
+          "median_len_if_gamma_decoded": 1.2576,
+          "gamma_verdict": "tag only, data linear"
+        },
+        "threshold": "median in [0.93,1.07] and off-share(>0.15)<=0.15 (flag); median outside [0.70,1.40] or z<0 >1% (fail)",
+        "status": "flag"
+      },
+      {
+        "id": "4.3b_normal_convention",
+        "value": {
+          "estimated": "opengl_y_up",
+          "confidence": 0.7382,
+          "corr_x": -0.7382,
+          "corr_y": 0.7787,
+          "declared": "opengl_y_up"
+        },
+        "threshold": "estimate == declared, confidence>=0.30",
+        "status": "pass"
+      },
+      {
+        "id": "4.3c_normal_consistency",
+        "value": {
+          "corr_height_gradient": 0.7585,
+          "corr_albedo_gradient": 0.174
+        },
+        "threshold": "corr_height>=0.50 and corr_albedo<corr_height",
+        "status": "pass"
+      },
+      {
+        "id": "4.4_roughness",
+        "value": {
+          "mean": 0.6157,
+          "std": 0.0788,
+          "saturated_share": 0.0,
+          "max_rough_share": 0.0
+        },
+        "threshold": "std>=0.01, glossy-clipped(<=0.02)<=0.25, mean in [0.50,0.98]",
+        "status": "pass"
+      },
+      {
+        "id": "4.5_tiling_seam",
+        "value": {
+          "seam_ratio_x": 1.0506,
+          "seam_ratio_y": 0.9187
+        },
+        "threshold": "ratio<=2.0",
+        "status": "pass"
+      },
+      {
+        "id": "4.6_dimensions_format",
+        "value": [
+          {
+            "role": "albedo",
+            "size": "2048x2048",
+            "bit_depth": 16,
+            "colour": "RGB",
+            "pillow_mode": "RGB"
+          },
+          {
+            "role": "normal",
+            "size": "2048x2048",
+            "bit_depth": 16,
+            "colour": "RGB",
+            "pillow_mode": "RGB"
+          },
+          {
+            "role": "roughness",
+            "size": "2048x2048",
+            "bit_depth": 16,
+            "colour": "RGB",
+            "pillow_mode": "RGB"
+          },
+          {
+            "role": "ao",
+            "size": "2048x2048",
+            "bit_depth": 16,
+            "colour": "gray",
+            "pillow_mode": "I;16"
+          },
+          {
+            "role": "height",
+            "size": "2048x2048",
+            "bit_depth": 16,
+            "colour": "gray",
+            "pillow_mode": "I;16"
+          }
+        ],
+        "threshold": "power-of-two sides, equal size for all maps, aspect <= 2:1 (square preferred: flag), mode per role, matches files[]",
+        "status": "pass"
+      },
+      {
+        "id": "4.7_effective_resolution",
+        "value": {
+          "native_crop_loss": 0.6392,
+          "half_scale_loss": 0.6456,
+          "ratio": 0.9902
+        },
+        "threshold": "ratio>=0.70 (flag below, fail below 0.25)",
+        "status": "pass"
+      },
+      {
+        "id": "4.8_metadata",
+        "value": {
+          "albedo": {
+            "text_fields": 1,
+            "max_field_len": 4,
+            "flagged_fields": 0,
+            "instruction_like": false,
+            "ai_tag": false,
+            "c2pa_marker": false,
+            "fields_sha256_12": "c18f1218b89f"
+          },
+          "normal": {
+            "text_fields": 1,
+            "max_field_len": 4,
+            "flagged_fields": 0,
+            "instruction_like": false,
+            "ai_tag": false,
+            "c2pa_marker": false,
+            "fields_sha256_12": "c18f1218b89f"
+          },
+          "roughness": {
+            "text_fields": 21,
+            "max_field_len": 35,
+            "flagged_fields": 0,
+            "instruction_like": false,
+            "ai_tag": false,
+            "c2pa_marker": false,
+            "fields_sha256_12": "903fc835efe9"
+          },
+          "ao": {
+            "text_fields": 1,
+            "max_field_len": 4,
+            "flagged_fields": 0,
+            "instruction_like": false,
+            "ai_tag": false,
+            "c2pa_marker": false,
+            "fields_sha256_12": "c18f1218b89f"
+          },
+          "height": {
+            "text_fields": 1,
+            "max_field_len": 4,
+            "flagged_fields": 0,
+            "instruction_like": false,
+            "ai_tag": false,
+            "c2pa_marker": false,
+            "fields_sha256_12": "c18f1218b89f"
+          }
+        },
+        "threshold": "no AI tool named (fail); fields<=256 chars, no instruction-like text, no C2PA (flag)",
+        "status": "pass"
+      }
+    ]
+  },
+  "review": {
+    "visual_by": "claude-sonnet-rg198",
+    "visual_on": "2026-11-18",
+    "notes": "Contact sheet OK (2026-11-18): 2K grey-brown cherry bark with lenticels; clean 2x2 tiling. QA flag 4.3a is gAMA tag only (raw data linear)."
+  },
+  "phenology_tags": [
+    "bark",
+    "sakura",
+    "cherry",
+    "deciduous"
+  ]
+}

@@ -1,0 +1,104 @@
+{
+  "schema": "nightracer.thirdparty-asset.v1",
+  "asset_id": "polyhaven-food_pears_asian_01",
+  "title": "Pears Asian 01 (Poly Haven model)",
+  "kind": "model",
+  "atlas_kind": "reference",
+  "source": {
+    "site": "polyhaven",
+    "asset_url": "https://polyhaven.com/a/food_pears_asian_01",
+    "author": "Amal Kumar (All)",
+    "retrieved_on": "2026-11-18"
+  },
+  "licence": {
+    "id": "CC0-1.0",
+    "page_url": "https://polyhaven.com/license",
+    "quote": "Our assets are all licensed as CC0",
+    "page_sha256": "19ac9db5d7c49287026209d3f17f277a6d5c2246b17a9d0eb6def413f6d70989"
+  },
+  "declared": {
+    "capture_method": "unknown",
+    "method_source": "site-rule",
+    "ai_generated": "not-stated",
+    "native_resolution": 8192,
+    "tileable": "not-stated"
+  },
+  "files": [
+    {
+      "path": "files/food_pears_asian_01_1k.gltf",
+      "role": "model",
+      "sha256": "ff3373b91eef143a3921198f61a3b10aa87bcb870f905b2271ce3917b34ff300",
+      "bytes": 9955,
+      "format": "gltf",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/food_pears_asian_01/food_pears_asian_01_1k.gltf"
+    },
+    {
+      "path": "files/food_pears_asian_01.bin",
+      "role": "buffer",
+      "sha256": "a647edc202dbdeec6e4eb3c4d721f0acb91ddf5a82f26a3a751ec709cebdd77e",
+      "bytes": 300136,
+      "format": "bin",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/8k/food_pears_asian_01/food_pears_asian_01.bin"
+    },
+    {
+      "path": "files/textures/food_pears_asian_01_diff_1k.jpg",
+      "role": "albedo-tex",
+      "sha256": "c07a55c97b966d49a0a3e6a628fcd38ce9d2abdddc57e24a742110245f4085c5",
+      "bytes": 539427,
+      "format": "jpg",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/food_pears_asian_01/food_pears_asian_01_diff_1k.jpg"
+    }
+  ],
+  "model": {
+    "source_tris": 12572,
+    "api_polycount": 12572,
+    "height_m": 0.086,
+    "bounds_m": [
+      0.045,
+      0.086,
+      0.054
+    ],
+    "api_dimensions_m": [
+      0.156,
+      0.178,
+      0.11
+    ],
+    "import_format": "gltf",
+    "resolution": "1k",
+    "lods_flag": false,
+    "geonodes_flag": false
+  },
+  "qa": {
+    "tool": "fetch_model.py",
+    "version": "1.0.0",
+    "run_on": "2026-11-18",
+    "result": "pass",
+    "checks": [
+      {
+        "id": "licence_quote_in_saved_page",
+        "value": false,
+        "threshold": "informational: the saved page is the site's JS shell (meta says 'CC0 means absolute freedom.'); the quote was read on the rendered page (RG-157 V, RG-152 precedent)",
+        "status": "n/a"
+      },
+      {
+        "id": "source_tris_vs_api",
+        "value": [
+          12572,
+          12572
+        ],
+        "threshold": "informational",
+        "status": "n/a"
+      }
+    ]
+  },
+  "review": {
+    "visual_by": "claude-sonnet-rg198",
+    "visual_on": "2026-11-18",
+    "notes": "Contact sheet OK (2026-11-18): 1K glTF reference model with golden-olive pear skin texture for RG-200 fruit atlas baking."
+  },
+  "phenology_tags": [
+    "fruit",
+    "pear",
+    "ripe"
+  ]
+}

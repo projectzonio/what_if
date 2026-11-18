@@ -103,10 +103,11 @@ def pick_files(files_json, res):
     for rel, inc in sorted(g["include"].items()):
         if rel.endswith(".bin"):
             out.append({"path": "files/" + rel, "role": "buffer", "format": "bin", "url": inc["url"], "size": inc["size"]})
-        elif "_diff_" in rel and rel.endswith(".jpg"):
-            out.append({"path": "files/" + rel, "role": "albedo-tex", "format": "jpg", "url": inc["url"], "size": inc["size"]})
+        elif ("_diff_" in rel or "_col_" in rel) and (rel.endswith(".jpg") or rel.endswith(".png")):
+            fmt = "png" if rel.endswith(".png") else "jpg"
+            out.append({"path": "files/" + rel, "role": "albedo-tex", "format": fmt, "url": inc["url"], "size": inc["size"]})
     for key, v in sorted(files_json.items()):
-        if "alpha" in key.lower() and isinstance(v, dict) and res in v and "png" in v[res]:
+        if ("alpha" in key.lower() or "opacity" in key.lower()) and isinstance(v, dict) and res in v and "png" in v[res]:
             e = v[res]["png"]
             out.append({"path": "files/textures/" + os.path.basename(e["url"]), "role": "alpha-tex", "format": "png", "url": e["url"], "size": e["size"]})
     return out
@@ -140,7 +141,33 @@ def _tri_count_from_gltf(gltf_path):
     return sum(t * max(u, 1) for t, u in zip(per_mesh, uses)), g
 
 
-def pin(asset_id, root, res="1k", policy=ft.DEFAULT_POLICY, log=print):
+def _gltf_bounds_m(g, fallback_dims=None):
+    """Compute [x, y, z] extent and height_m from glTF POSITION accessor min/max (metres, Y-up)."""
+    mins, maxs = [float("inf")] * 3, [float("-inf")] * 3
+    found = False
+    accessors = g.get("accessors") or []
+    for m in g.get("meshes", []):
+        for p in m.get("primitives", []):
+            pos_idx = (p.get("attributes") or {}).get("POSITION")
+            if pos_idx is None or pos_idx >= len(accessors):
+                continue
+            acc = accessors[pos_idx]
+            lo, hi = acc.get("min"), acc.get("max")
+            if isinstance(lo, list) and isinstance(hi, list) and len(lo) == 3 and len(hi) == 3:
+                found = True
+                for i in range(3):
+                    mins[i] = min(mins[i], lo[i])
+                    maxs[i] = max(maxs[i], hi[i])
+    if found:
+        b = [max(round(maxs[i] - mins[i], 3), 0.001) for i in range(3)]
+        return b[1], b
+    if isinstance(fallback_dims, list) and len(fallback_dims) == 3 and all(x > 0 for x in fallback_dims):
+        return fallback_dims[1], fallback_dims
+    return None, None
+
+
+def pin(asset_id, root, res="1k", policy=ft.DEFAULT_POLICY, log=print, tags=None, atlas_kind="reference"):
+    ft._ensure_not_forbidden(asset_id)
     if not ID_RE.match(asset_id):
         raise ft.FetchError("asset id must match [a-z0-9_]+")
     folder = os.path.join(os.path.abspath(root), "polyhaven-" + asset_id)
@@ -174,16 +201,19 @@ def pin(asset_id, root, res="1k", policy=ft.DEFAULT_POLICY, log=print):
     authors = info.get("authors") or {}
     author = ", ".join("%s (%s)" % (k, v) for k, v in sorted(authors.items())) or "unknown"
     dims = [round(x / 1000.0, 3) for x in (info.get("dimensions") or [])]
+    height_m, bounds_m = _gltf_bounds_m(g, dims)
+    ptags = ft._norm_tags(tags if tags is not None else info.get("tags"))
     m = {
         "schema": "nightracer.thirdparty-asset.v1", "asset_id": "polyhaven-" + asset_id,
         "title": "%s (Poly Haven model)" % info.get("name", asset_id), "kind": "model",
+        "atlas_kind": atlas_kind,
         "source": {"site": "polyhaven", "asset_url": "https://polyhaven.com/a/" + asset_id, "author": author,
                    "retrieved_on": date.today().isoformat()},
         "licence": {"id": "CC0-1.0", "page_url": LICENCE_URL, "quote": LICENCE_QUOTE, "page_sha256": sha_lic},
         "declared": {"capture_method": "unknown", "method_source": "site-rule", "ai_generated": "not-stated",
                      "native_resolution": int((info.get("max_resolution") or [0])[0]) or 1024, "tileable": "not-stated"},
         "files": files,
-        "model": {"source_tris": tris, "api_polycount": info.get("polycount"), "height_m": None, "bounds_m": None,
+        "model": {"source_tris": tris, "api_polycount": info.get("polycount"), "height_m": height_m, "bounds_m": bounds_m,
                   "api_dimensions_m": dims, "import_format": "gltf", "resolution": res,
                   "lods_flag": bool(info.get("lods")), "geonodes_flag": bool(info.get("geonodes"))},
         "qa": {"tool": "fetch_model.py", "version": "1.0.0", "run_on": date.today().isoformat(), "result": "pass",
@@ -194,6 +224,8 @@ def pin(asset_id, root, res="1k", policy=ft.DEFAULT_POLICY, log=print):
                           {"id": "source_tris_vs_api", "value": [tris, info.get("polycount")], "threshold": "informational", "status": "n/a"}]},
         "review": {"visual_by": "pending", "notes": ""},
     }
+    if ptags:
+        m["phenology_tags"] = ptags
     with open(os.path.join(folder, "manifest.json"), "w", encoding="utf-8", newline="\n") as fh:
         json.dump(m, fh, indent=2)
         fh.write("\n")

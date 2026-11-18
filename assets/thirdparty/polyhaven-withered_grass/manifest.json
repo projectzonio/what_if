@@ -1,0 +1,308 @@
+{
+  "schema": "nightracer.thirdparty-asset.v1",
+  "asset_id": "polyhaven-withered_grass",
+  "title": "Withered Grass (Poly Haven)",
+  "kind": "texture-material",
+  "atlas_kind": "tile",
+  "source": {
+    "site": "polyhaven",
+    "asset_url": "https://polyhaven.com/a/withered_grass",
+    "author": "Charlotte Baglioni (All)",
+    "retrieved_on": "2026-11-18"
+  },
+  "licence": {
+    "id": "CC0-1.0",
+    "page_url": "https://polyhaven.com/license",
+    "quote": "Our assets are all licensed as CC0",
+    "page_sha256": "19ac9db5d7c49287026209d3f17f277a6d5c2246b17a9d0eb6def413f6d70989"
+  },
+  "declared": {
+    "capture_method": "unknown",
+    "method_source": "site-rule",
+    "ai_generated": "not-stated",
+    "native_resolution": 8192,
+    "tileable": "not-stated"
+  },
+  "files": [
+    {
+      "path": "files/albedo_1k.png",
+      "role": "albedo",
+      "sha256": "30bdaa96e88b7194d7d6b5f9c385d1155b34843c5e4eb4da3b93b48f328f4198",
+      "bytes": 5999305,
+      "format": "png",
+      "width": 1024,
+      "height": 1024,
+      "bit_depth": 16,
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/png/1k/withered_grass/withered_grass_diff_1k.png"
+    },
+    {
+      "path": "files/normal_1k.png",
+      "role": "normal",
+      "sha256": "96a6c76dc4e98824bea0e091b749d13b87fbab53b85c5bc95779111b1b0301f4",
+      "bytes": 6142710,
+      "format": "png",
+      "width": 1024,
+      "height": 1024,
+      "bit_depth": 16,
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/png/1k/withered_grass/withered_grass_nor_gl_1k.png"
+    },
+    {
+      "path": "files/roughness_1k.png",
+      "role": "roughness",
+      "sha256": "6ab173c63ab25ca2211df5e8efa2a36d12a5c8001b5c4a82e47507e8eabe8afa",
+      "bytes": 2604585,
+      "format": "png",
+      "width": 1024,
+      "height": 1024,
+      "bit_depth": 16,
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/png/1k/withered_grass/withered_grass_rough_1k.png"
+    },
+    {
+      "path": "files/ao_1k.png",
+      "role": "ao",
+      "sha256": "70b48535f24c474c9178956ceee44ffa506d37ede74ea49eef3f9609c543b8d9",
+      "bytes": 2005102,
+      "format": "png",
+      "width": 1024,
+      "height": 1024,
+      "bit_depth": 16,
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/png/1k/withered_grass/withered_grass_ao_1k.png"
+    },
+    {
+      "path": "files/height_1k.png",
+      "role": "height",
+      "sha256": "681c1d5af85df99d5f27cde8fdac40ecce51dbbe7cfc567daeb0e59cb448bd1d",
+      "bytes": 1885120,
+      "format": "png",
+      "width": 1024,
+      "height": 1024,
+      "bit_depth": 16,
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/png/1k/withered_grass/withered_grass_disp_1k.png"
+    }
+  ],
+  "material": {
+    "maps": {
+      "albedo": "files/albedo_1k.png",
+      "normal": "files/normal_1k.png",
+      "roughness": "files/roughness_1k.png",
+      "ao": "files/ao_1k.png",
+      "height": "files/height_1k.png"
+    },
+    "colour_space": {
+      "albedo": "srgb",
+      "normal": "linear",
+      "roughness": "linear",
+      "ao": "linear",
+      "height": "linear"
+    },
+    "normal_convention": "opengl_y_up",
+    "normal_source": "scan",
+    "height_encoding": "normalised",
+    "tile_size_m": [
+      2.0,
+      2.0
+    ],
+    "tile_size_basis": "source-page",
+    "texel_density_px_per_m": 512.0
+  },
+  "qa": {
+    "tool": "texture-qa.py",
+    "version": "1.0.0",
+    "run_on": "2026-11-18",
+    "result": "flag",
+    "checks": [
+      {
+        "id": "4.1_albedo_range",
+        "value": {
+          "lin_luma_p1": 0.1095,
+          "lin_luma_p99": 0.5583,
+          "lin_luma_mean": 0.3244,
+          "mean_saturation": 0.2981
+        },
+        "threshold": "p1>=0.01, p99<=0.90, sat<=0.60",
+        "status": "pass"
+      },
+      {
+        "id": "4.2_baked_lighting",
+        "value": {
+          "half_ratio_lr": 0.9798,
+          "half_ratio_tb": 0.9822,
+          "plane_variance_fraction": 0.0065
+        },
+        "threshold": "ratios in [0.85,1.18], plane fraction<=0.15",
+        "status": "pass"
+      },
+      {
+        "id": "4.3a_normal_unit",
+        "value": {
+          "median_len": 0.8663,
+          "p5_len": 0.687,
+          "off_share": 0.431,
+          "z_negative_share": 0.0,
+          "png_gamma": 0.4546,
+          "median_len_if_gamma_decoded": 0.9927,
+          "gamma_verdict": "data gamma-encoded"
+        },
+        "threshold": "median in [0.93,1.07] and off-share(>0.15)<=0.15 (flag); median outside [0.70,1.40] or z<0 >1% (fail)",
+        "status": "flag"
+      },
+      {
+        "id": "4.3b_normal_convention",
+        "value": {
+          "estimated": "opengl_y_up",
+          "confidence": 0.5813,
+          "corr_x": -0.5813,
+          "corr_y": 0.6022,
+          "declared": "opengl_y_up"
+        },
+        "threshold": "estimate == declared, confidence>=0.30",
+        "status": "pass"
+      },
+      {
+        "id": "4.3c_normal_consistency",
+        "value": {
+          "corr_height_gradient": 0.5918,
+          "corr_albedo_gradient": 0.1694
+        },
+        "threshold": "corr_height>=0.50 and corr_albedo<corr_height",
+        "status": "pass"
+      },
+      {
+        "id": "4.4_roughness",
+        "value": {
+          "mean": 0.8095,
+          "std": 0.051,
+          "saturated_share": 0.0,
+          "max_rough_share": 0.0
+        },
+        "threshold": "std>=0.01, glossy-clipped(<=0.02)<=0.25, mean in [0.50,0.98]",
+        "status": "pass"
+      },
+      {
+        "id": "4.5_tiling_seam",
+        "value": {
+          "seam_ratio_x": 0.9808,
+          "seam_ratio_y": 0.9353
+        },
+        "threshold": "ratio<=2.0",
+        "status": "pass"
+      },
+      {
+        "id": "4.6_dimensions_format",
+        "value": [
+          {
+            "role": "albedo",
+            "size": "1024x1024",
+            "bit_depth": 16,
+            "colour": "RGB",
+            "pillow_mode": "RGB"
+          },
+          {
+            "role": "normal",
+            "size": "1024x1024",
+            "bit_depth": 16,
+            "colour": "RGB",
+            "pillow_mode": "RGB"
+          },
+          {
+            "role": "roughness",
+            "size": "1024x1024",
+            "bit_depth": 16,
+            "colour": "RGB",
+            "pillow_mode": "RGB"
+          },
+          {
+            "role": "ao",
+            "size": "1024x1024",
+            "bit_depth": 16,
+            "colour": "gray",
+            "pillow_mode": "I;16"
+          },
+          {
+            "role": "height",
+            "size": "1024x1024",
+            "bit_depth": 16,
+            "colour": "gray",
+            "pillow_mode": "I;16"
+          }
+        ],
+        "threshold": "power-of-two sides, equal size for all maps, aspect <= 2:1 (square preferred: flag), mode per role, matches files[]",
+        "status": "pass"
+      },
+      {
+        "id": "4.7_effective_resolution",
+        "value": {
+          "native_crop_loss": 0.714,
+          "half_scale_loss": 0.7297,
+          "ratio": 0.9785
+        },
+        "threshold": "ratio>=0.70 (flag below, fail below 0.25)",
+        "status": "pass"
+      },
+      {
+        "id": "4.8_metadata",
+        "value": {
+          "albedo": {
+            "text_fields": 1,
+            "max_field_len": 4,
+            "flagged_fields": 0,
+            "instruction_like": false,
+            "ai_tag": false,
+            "c2pa_marker": false,
+            "fields_sha256_12": "c18f1218b89f"
+          },
+          "normal": {
+            "text_fields": 1,
+            "max_field_len": 4,
+            "flagged_fields": 0,
+            "instruction_like": false,
+            "ai_tag": false,
+            "c2pa_marker": false,
+            "fields_sha256_12": "c18f1218b89f"
+          },
+          "roughness": {
+            "text_fields": 1,
+            "max_field_len": 4,
+            "flagged_fields": 0,
+            "instruction_like": false,
+            "ai_tag": false,
+            "c2pa_marker": false,
+            "fields_sha256_12": "c18f1218b89f"
+          },
+          "ao": {
+            "text_fields": 1,
+            "max_field_len": 4,
+            "flagged_fields": 0,
+            "instruction_like": false,
+            "ai_tag": false,
+            "c2pa_marker": false,
+            "fields_sha256_12": "c18f1218b89f"
+          },
+          "height": {
+            "text_fields": 1,
+            "max_field_len": 4,
+            "flagged_fields": 0,
+            "instruction_like": false,
+            "ai_tag": false,
+            "c2pa_marker": false,
+            "fields_sha256_12": "c18f1218b89f"
+          }
+        },
+        "threshold": "no AI tool named (fail); fields<=256 chars, no instruction-like text, no C2PA (flag)",
+        "status": "pass"
+      }
+    ]
+  },
+  "review": {
+    "visual_by": "claude-sonnet-rg198",
+    "visual_on": "2026-11-18",
+    "notes": "Contact sheet OK (2026-11-18): 1K pale tan dried grass mat; clean 2x2 tiling. QA flag 4.3a: normal is data gamma-encoded (gAMA 0.45455, decode 1/gamma before linear use)."
+  },
+  "phenology_tags": [
+    "autumn",
+    "winter",
+    "ground",
+    "grass",
+    "dry"
+  ]
+}

@@ -1,0 +1,367 @@
+{
+  "schema": "nightracer.thirdparty-asset.v1",
+  "asset_id": "ambientcg-leafset030",
+  "title": "LeafSet030 (ambientCG, multi-angle-lighting)",
+  "kind": "texture-material",
+  "atlas_kind": "cutout",
+  "source": {
+    "site": "ambientcg",
+    "asset_url": "https://ambientcg.com/view?id=LeafSet030",
+    "author": "ambientCG (single operator, no per-asset author)",
+    "retrieved_on": "2026-11-18"
+  },
+  "licence": {
+    "id": "CC0-1.0",
+    "page_url": "https://docs.ambientcg.com/license/",
+    "quote": "All ambientCG assets are provided under the Creative Commons CC0 1.0 Universal License.",
+    "page_sha256": "86d690c1384e979c84fcb607c66dcd4802ff75f917a2fbef1658add632d1b11b"
+  },
+  "declared": {
+    "capture_method": "multi-angle-lighting",
+    "method_source": "asset-page",
+    "ai_generated": "not-stated",
+    "native_resolution": 2048,
+    "tileable": false
+  },
+  "files": [
+    {
+      "path": "files/albedo_2k.png",
+      "role": "albedo",
+      "sha256": "9a521a210cb41159783a1a9d40789680a8a50dc4e879e8cd00b6e0c666b4c6ba",
+      "bytes": 2068452,
+      "format": "png",
+      "width": 2048,
+      "height": 2048,
+      "bit_depth": 8,
+      "url": "https://ambientcg.com/get?file=LeafSet030_2K-PNG.zip",
+      "archive_member": "LeafSet030_2K-PNG_Color.png",
+      "archive_sha256": "79d0bfef8422d00996c29e69585168d2cb31c0ad61e28068a2a9ed7893fd6882"
+    },
+    {
+      "path": "files/normal_2k.png",
+      "role": "normal",
+      "sha256": "c5c09993691c13cf2cf2e49ffa8a26e56bb1638f62d24025161291d36ede4198",
+      "bytes": 9646083,
+      "format": "png",
+      "width": 2048,
+      "height": 2048,
+      "bit_depth": 16,
+      "url": "https://ambientcg.com/get?file=LeafSet030_2K-PNG.zip",
+      "archive_member": "LeafSet030_2K-PNG_NormalGL.png",
+      "archive_sha256": "79d0bfef8422d00996c29e69585168d2cb31c0ad61e28068a2a9ed7893fd6882"
+    },
+    {
+      "path": "files/roughness_2k.png",
+      "role": "roughness",
+      "sha256": "2b023e0dca7ab6b54209c602e3d776c09f15c1d0878b8ff358da0cc84b33cb38",
+      "bytes": 920386,
+      "format": "png",
+      "width": 2048,
+      "height": 2048,
+      "bit_depth": 8,
+      "url": "https://ambientcg.com/get?file=LeafSet030_2K-PNG.zip",
+      "archive_member": "LeafSet030_2K-PNG_Roughness.png",
+      "archive_sha256": "79d0bfef8422d00996c29e69585168d2cb31c0ad61e28068a2a9ed7893fd6882"
+    },
+    {
+      "path": "files/height_2k.png",
+      "role": "height",
+      "sha256": "c7f498db3d409b4f78356416abe09f3543653dcf7130a3959910dd6e6cadb478",
+      "bytes": 3681504,
+      "format": "png",
+      "width": 2048,
+      "height": 2048,
+      "bit_depth": 16,
+      "url": "https://ambientcg.com/get?file=LeafSet030_2K-PNG.zip",
+      "archive_member": "LeafSet030_2K-PNG_Displacement.png",
+      "archive_sha256": "79d0bfef8422d00996c29e69585168d2cb31c0ad61e28068a2a9ed7893fd6882"
+    },
+    {
+      "path": "files/opacity_2k.png",
+      "role": "opacity",
+      "sha256": "25b776e3a81a3e1eb29e655a23656f2a0dab0dcccf4baeda2a85595b87d11c3a",
+      "bytes": 146672,
+      "format": "png",
+      "width": 2048,
+      "height": 2048,
+      "bit_depth": 8,
+      "url": "https://ambientcg.com/get?file=LeafSet030_2K-PNG.zip",
+      "archive_member": "LeafSet030_2K-PNG_Opacity.png",
+      "archive_sha256": "79d0bfef8422d00996c29e69585168d2cb31c0ad61e28068a2a9ed7893fd6882"
+    },
+    {
+      "path": "files/scattering_2k.png",
+      "role": "scattering",
+      "sha256": "a04ea92dae07db71039cb59ec12c6fd785612de81144c6992c19e7e0e9b9bd01",
+      "bytes": 2022238,
+      "format": "png",
+      "width": 2048,
+      "height": 2048,
+      "bit_depth": 8,
+      "url": "https://ambientcg.com/get?file=LeafSet030_2K-PNG.zip",
+      "archive_member": "LeafSet030_2K-PNG_Scattering.png",
+      "archive_sha256": "79d0bfef8422d00996c29e69585168d2cb31c0ad61e28068a2a9ed7893fd6882"
+    }
+  ],
+  "material": {
+    "maps": {
+      "albedo": "files/albedo_2k.png",
+      "normal": "files/normal_2k.png",
+      "roughness": "files/roughness_2k.png",
+      "height": "files/height_2k.png",
+      "opacity": "files/opacity_2k.png",
+      "scattering": "files/scattering_2k.png"
+    },
+    "colour_space": {
+      "albedo": "srgb",
+      "normal": "linear",
+      "roughness": "linear",
+      "height": "linear",
+      "opacity": "linear",
+      "scattering": "linear"
+    },
+    "normal_convention": "opengl_y_up",
+    "normal_source": "scan",
+    "height_encoding": "normalised",
+    "tile_size_m": [
+      2.0,
+      2.0
+    ],
+    "tile_size_basis": "estimate",
+    "texel_density_px_per_m": 1024.0
+  },
+  "qa": {
+    "tool": "texture-qa.py",
+    "version": "1.0.0",
+    "run_on": "2026-11-18",
+    "result": "flag",
+    "checks": [
+      {
+        "id": "4.1_albedo_range",
+        "value": {
+          "lin_luma_p1": 0.0319,
+          "lin_luma_p99": 0.4072,
+          "lin_luma_mean": 0.1981,
+          "mean_saturation": 0.5786
+        },
+        "threshold": "p1>=0.01, p99<=0.90, sat<=0.60",
+        "status": "pass"
+      },
+      {
+        "id": "4.2_baked_lighting",
+        "value": {
+          "half_ratio_lr": 1.3613,
+          "half_ratio_tb": 0.709,
+          "plane_variance_fraction": 0.1154
+        },
+        "threshold": "ratios in [0.85,1.18], plane fraction<=0.15",
+        "status": "flag"
+      },
+      {
+        "id": "4.3a_normal_unit",
+        "value": {
+          "median_len": 1.0001,
+          "p5_len": 0.9807,
+          "off_share": 0.0,
+          "z_negative_share": 0.0
+        },
+        "threshold": "median in [0.93,1.07] and off-share(>0.15)<=0.15 (flag); median outside [0.70,1.40] or z<0 >1% (fail)",
+        "status": "pass"
+      },
+      {
+        "id": "4.3b_normal_convention",
+        "value": {
+          "estimated": "opengl_y_up",
+          "confidence": 0.9395,
+          "corr_x": -0.9572,
+          "corr_y": 0.9395,
+          "declared": "opengl_y_up"
+        },
+        "threshold": "estimate == declared, confidence>=0.30",
+        "status": "pass"
+      },
+      {
+        "id": "4.3c_normal_consistency",
+        "value": {
+          "corr_height_gradient": 0.9484,
+          "corr_albedo_gradient": 0.058
+        },
+        "threshold": "corr_height>=0.50 and corr_albedo<corr_height",
+        "status": "pass"
+      },
+      {
+        "id": "4.4_roughness",
+        "value": {
+          "mean": 0.489,
+          "std": 0.0636,
+          "saturated_share": 0.0,
+          "max_rough_share": 0.0
+        },
+        "threshold": "std>=0.01, glossy-clipped(<=0.02)<=0.25, mean in [0.50,0.98]",
+        "status": "flag"
+      },
+      {
+        "id": "4.5_tiling_seam",
+        "value": "n/a",
+        "threshold": "not applicable to alpha-cutout atlas",
+        "status": "n/a"
+      },
+      {
+        "id": "4.6_dimensions_format",
+        "value": [
+          {
+            "role": "albedo",
+            "size": "2048x2048",
+            "bit_depth": 8,
+            "colour": "RGB",
+            "pillow_mode": "RGB"
+          },
+          {
+            "role": "normal",
+            "size": "2048x2048",
+            "bit_depth": 16,
+            "colour": "RGBA",
+            "pillow_mode": "RGBA"
+          },
+          {
+            "role": "roughness",
+            "size": "2048x2048",
+            "bit_depth": 8,
+            "colour": "gray",
+            "pillow_mode": "L"
+          },
+          {
+            "role": "height",
+            "size": "2048x2048",
+            "bit_depth": 16,
+            "colour": "gray",
+            "pillow_mode": "I;16"
+          },
+          {
+            "role": "opacity",
+            "size": "2048x2048",
+            "bit_depth": 8,
+            "colour": "gray",
+            "pillow_mode": "L"
+          },
+          {
+            "role": "scattering",
+            "size": "2048x2048",
+            "bit_depth": 8,
+            "colour": "RGB",
+            "pillow_mode": "RGB"
+          }
+        ],
+        "threshold": "power-of-two sides, equal size for all maps, aspect <= 2:1 (square preferred: flag), mode per role, matches files[]",
+        "status": "pass"
+      },
+      {
+        "id": "4.7_effective_resolution",
+        "value": {
+          "native_crop_loss": 0.5809,
+          "half_scale_loss": 0.5408,
+          "ratio": 1.0742
+        },
+        "threshold": "ratio>=0.70 (flag below, fail below 0.25)",
+        "status": "pass"
+      },
+      {
+        "id": "4.8_metadata",
+        "value": {
+          "albedo": {
+            "text_fields": 10,
+            "max_field_len": 1927,
+            "flagged_fields": 0,
+            "instruction_like": false,
+            "ai_tag": false,
+            "c2pa_marker": false,
+            "fields_sha256_12": "44f7c3dce2cb"
+          },
+          "normal": {
+            "text_fields": 10,
+            "max_field_len": 1927,
+            "flagged_fields": 0,
+            "instruction_like": false,
+            "ai_tag": false,
+            "c2pa_marker": false,
+            "fields_sha256_12": "2dd3a7fa9d62"
+          },
+          "roughness": {
+            "text_fields": 10,
+            "max_field_len": 1927,
+            "flagged_fields": 0,
+            "instruction_like": false,
+            "ai_tag": false,
+            "c2pa_marker": false,
+            "fields_sha256_12": "56e1d4d7a762"
+          },
+          "height": {
+            "text_fields": 10,
+            "max_field_len": 1927,
+            "flagged_fields": 0,
+            "instruction_like": false,
+            "ai_tag": false,
+            "c2pa_marker": false,
+            "fields_sha256_12": "0ed872bbe32b"
+          },
+          "opacity": {
+            "text_fields": 10,
+            "max_field_len": 1927,
+            "flagged_fields": 0,
+            "instruction_like": false,
+            "ai_tag": false,
+            "c2pa_marker": false,
+            "fields_sha256_12": "8e2cdf957217"
+          },
+          "scattering": {
+            "text_fields": 10,
+            "max_field_len": 1927,
+            "flagged_fields": 0,
+            "instruction_like": false,
+            "ai_tag": false,
+            "c2pa_marker": false,
+            "fields_sha256_12": "e6518510bd22"
+          }
+        },
+        "threshold": "no AI tool named (fail); fields<=256 chars, no instruction-like text, no C2PA (flag)",
+        "status": "pass"
+      },
+      {
+        "id": "4.9_cutout_silhouette",
+        "value": {
+          "source": "opacity",
+          "coverage": 0.1582,
+          "translucent_edge_share": 0.0224,
+          "transparent_share": 0.8311,
+          "albedo_has_alpha": false
+        },
+        "threshold": "coverage in [0.03, 0.95]",
+        "status": "pass"
+      },
+      {
+        "id": "4.10_scattering",
+        "value": {
+          "mean": 0.2887,
+          "std": 0.09,
+          "min": 0.0977,
+          "max": 0.7542,
+          "nonzero_share": 1.0
+        },
+        "threshold": "nonzero_share>=0.01 and max<=1.0",
+        "status": "pass"
+      }
+    ]
+  },
+  "review": {
+    "visual_by": "claude-sonnet-rg198",
+    "visual_on": "2026-11-18",
+    "notes": "Contact sheet OK (2026-11-18): 15 dry brown-ochre oak leaves, clean opacity (15.8%), GL normals, scattering. QA flags 4.2/4.4 are atlas layout + leaf roughness (0.49)."
+  },
+  "phenology_tags": [
+    "autumn",
+    "dry",
+    "leaf",
+    "beige",
+    "brown"
+  ]
+}

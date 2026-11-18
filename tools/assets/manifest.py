@@ -22,8 +22,13 @@ CAPTURE_METHODS = ("photogrammetry", "photometric-stereo", "photo", "multi-angle
 METHOD_SOURCES = ("asset-page", "site-rule")
 PHYSICAL_CAPTURE = ("photogrammetry", "photometric-stereo", "photo", "multi-angle-lighting")
 AI_VALUES = ("no", "not-stated")  # "yes" is rejected on purpose
-ROLES = ("albedo", "normal", "roughness", "ao", "height", "metallic")
-COLOUR = {"albedo": "srgb", "normal": "linear", "roughness": "linear", "ao": "linear", "height": "linear", "metallic": "linear"}
+ROLES = ("albedo", "normal", "roughness", "ao", "height", "metallic", "opacity", "scattering")
+COLOUR = {
+    "albedo": "srgb", "normal": "linear", "roughness": "linear", "ao": "linear",
+    "height": "linear", "metallic": "linear", "opacity": "linear", "scattering": "linear",
+}
+ATLAS_KINDS = ("cutout", "tile", "reference")
+TAG_RE = re.compile(r"^[a-z0-9][a-z0-9_-]{0,39}$")
 NORMAL_CONVENTIONS = ("opengl_y_up", "directx_y_down")
 NORMAL_SOURCES = ("scan", "height", "unknown")  # "derived_from_albedo" is rejected
 HEIGHT_ENCODINGS = ("displacement_m", "normalised", "none")
@@ -334,6 +339,21 @@ def validate(m, folder_name):
         errs.append("title must be a non-empty string of at most %d chars" % MAX_TITLE)
     if m.get("kind") not in KINDS:
         errs.append("kind must be one of %s" % list(KINDS))
+    if "atlas_kind" in m and m["atlas_kind"] not in ATLAS_KINDS:
+        errs.append("atlas_kind must be one of %s" % list(ATLAS_KINDS))
+    if "phenology_tags" in m:
+        tags = m["phenology_tags"]
+        if not isinstance(tags, list) or not tags:
+            errs.append("phenology_tags must be a non-empty array of strings")
+        else:
+            seen_tags = set()
+            for idx, tag in enumerate(tags):
+                if not (isinstance(tag, str) and TAG_RE.match(tag)):
+                    errs.append("phenology_tags[%d] must match [a-z0-9][a-z0-9_-]{0,39}" % idx)
+                elif tag in seen_tags:
+                    errs.append("phenology_tags[%d] duplicates %r" % (idx, tag))
+                else:
+                    seen_tags.add(tag)
 
     # source
     src = _obj(m, "source", errs)
