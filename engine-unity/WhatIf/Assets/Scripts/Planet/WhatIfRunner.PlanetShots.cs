@@ -29,6 +29,7 @@ namespace NightRacer.Kn5Test
             if (what == "orbit" || what == "all") yield return PlanetOrbitShots(dir);
             if (what == "roads") yield return PlanetRoadShots(dir);
             if (what == "roadcheck") yield return PlanetRoadCheckRun(dir);
+            if (what == "houses") yield return PlanetHouseShots(dir);
             Destroy(shotRt); Destroy(shotTex);
         }
 
@@ -255,6 +256,90 @@ namespace NightRacer.Kn5Test
                 if (holes > 1000) prep.rows.Add("v5 diag " + name + ": " + PlanetDiag());
                 if (name.StartsWith("p3")) Check("v5: " + name + " no holes at the near/far border", holes == 0, holes + " magenta px");
             }
+        }
+
+        // RG-194: procedural house shots: P1 street at driver height, P1 from 50 m (8+ variants), and a close-up of 3 different houses.
+        IEnumerator PlanetHouseShots(string dir)
+        {
+            PlanetSpawn sp; PlanetSpawn.Find("p1", out sp); PVec3 d = sp.Dir.Normalized(), hd = sp.Heading();
+            pview.Rebase(d);
+            MagentaOn(false);
+            PlaceAt(d, hd, 50.0, 28.0);
+            double st = -1; yield return PlanetStable(240, 12, v => st = v);
+            for (int q = 0; q < 6; q++) { pview.Tick(cam.transform.position, cam.transform.position, 0.016, true); yield return null; }
+
+            // 1) P1 from 50 m
+            Color32[] px50 = null; yield return RenderShot(c => px50 = c); SaveShot(Path.Combine(dir, "h1-p1-50m.jpg"), px50);
+            int hDraws50 = pview.Scatter != null ? pview.Scatter.Houses.DrawCallsLast : 0;
+            int hTris50 = pview.Scatter != null ? pview.Scatter.Houses.TrianglesLast : 0;
+            int hInst50 = pview.Scatter != null ? pview.Scatter.Houses.InstancesLast : 0;
+            string row50 = "h1 h1-p1-50m: alt 50.0 m, houses " + hInst50 + ", house draws " + hDraws50 + ", house tris " + hTris50 + " [h1-p1-50m.jpg]";
+            prep.shots.Add(row50); prep.rows.Add(row50);
+
+            // Find houses near the camera to place driver-height street & 3-house close-up poses
+            var houses = new List<Vector3>();
+            var houseDirs = new List<Vector3>();
+            if (pview.Scatter != null)
+            {
+                var mats = new List<Matrix4x4>();
+                pview.Scatter.Houses.GetNearHouses(cam.transform.position, 220f, mats);
+                for (int i = 0; i < mats.Count; i++)
+                {
+                    Vector3 wp = mats[i].GetColumn(3);
+                    Vector3 toStreet = mats[i].MultiplyVector(-Vector3.forward);
+                    toStreet.y = 0f;
+                    houses.Add(wp);
+                    houseDirs.Add(toStreet.sqrMagnitude > 1e-4f ? toStreet.normalized : Vector3.forward);
+                }
+            }
+
+            // 2) P1 street at driver height (1.7 m) with clear view along houses
+            Vector3 streetCam = cam.transform.position;
+            Vector3 streetFwd = cam.transform.forward;
+            if (houses.Count > 0)
+            {
+                Vector3 h0 = houses[0], ts = houseDirs[0];
+                Vector3 along = Vector3.Cross(Vector3.up, ts).normalized;
+                streetCam = h0 + ts * 12f - along * 14f;
+                streetCam.y = h0.y + 1.7f;
+                streetFwd = ((h0 + Vector3.up * 2.2f) - streetCam).normalized;
+            }
+            cam.transform.SetPositionAndRotation(streetCam, Quaternion.LookRotation(streetFwd, Vector3.up));
+            AdaptCamera(1.7);
+            for (int q = 0; q < 6; q++) { pview.Tick(cam.transform.position, cam.transform.position, 0.016, true); yield return null; }
+            Color32[] pxSt = null; yield return RenderShot(c => pxSt = c); SaveShot(Path.Combine(dir, "h1-p1-street.jpg"), pxSt);
+            int hDrawsSt = pview.Scatter != null ? pview.Scatter.Houses.DrawCallsLast : 0;
+            int hTrisSt = pview.Scatter != null ? pview.Scatter.Houses.TrianglesLast : 0;
+            string rowSt = "h1 h1-p1-street: alt 1.7 m, house draws " + hDrawsSt + ", house tris " + hTrisSt + " [h1-p1-street.jpg]";
+            prep.shots.Add(rowSt); prep.rows.Add(rowSt);
+
+            // 3) Close-up of 3 different houses (find 3 houses closest to each other)
+            Vector3 cuCam = streetCam, cuFwd = streetFwd;
+            if (houses.Count >= 3)
+            {
+                int bestA = 0, bestB = 1, bestC = 2; float bestSpan = 1e9f;
+                for (int a = 0; a < houses.Count; a++)
+                    for (int b = a + 1; b < houses.Count; b++)
+                        for (int c = b + 1; c < houses.Count; c++)
+                        {
+                            float span = (houses[a] - houses[b]).magnitude + (houses[b] - houses[c]).magnitude + (houses[a] - houses[c]).magnitude;
+                            if (span < bestSpan) { bestSpan = span; bestA = a; bestB = b; bestC = c; }
+                        }
+                Vector3 mid = (houses[bestA] + houses[bestB] + houses[bestC]) / 3f;
+                Vector3 avgStreet = (houseDirs[bestA] + houseDirs[bestB] + houseDirs[bestC]).normalized;
+                if (avgStreet.sqrMagnitude < 0.1f) avgStreet = Vector3.forward;
+                cuCam = mid + avgStreet * 26f + Vector3.up * 5.5f;
+                cuFwd = (mid + Vector3.up * 2.2f - cuCam).normalized;
+            }
+            cam.transform.SetPositionAndRotation(cuCam, Quaternion.LookRotation(cuFwd, Vector3.up));
+            AdaptCamera(5.5);
+            for (int q = 0; q < 6; q++) { pview.Tick(cam.transform.position, cam.transform.position, 0.016, true); yield return null; }
+            Color32[] pxCu = null; yield return RenderShot(c => pxCu = c); SaveShot(Path.Combine(dir, "h1-closeup-3houses.jpg"), pxCu);
+            int hDrawsCu = pview.Scatter != null ? pview.Scatter.Houses.DrawCallsLast : 0;
+            int hTrisCu = pview.Scatter != null ? pview.Scatter.Houses.TrianglesLast : 0;
+            string rowCu = "h1 h1-closeup-3houses: house draws " + hDrawsCu + ", house tris " + hTrisCu + " [h1-closeup-3houses.jpg]";
+            prep.shots.Add(rowCu); prep.rows.Add(rowCu);
+            if (pview.Scatter != null) prep.rows.Add("h1 " + pview.Scatter.Houses.Describe());
         }
     }
 }
