@@ -28,8 +28,8 @@ sys.path.insert(0, os.path.abspath(os.path.join(HERE, "..")))
 import gltf_np  # noqa: E402
 import nrmesh  # noqa: E402
 
-TILE = 256
-ATLAS_TILES = 4  # 4x4 tiles of 256 = 1024
+TILE = 512
+ATLAS_TILES = 4  # 4x4 tiles of 512 = 2048
 LIB = 16
 
 
@@ -88,12 +88,17 @@ def reset_scene():
     return sc
 
 
-def mesh_object(name, pos_bl, uv, idx, mat=None):
+def mesh_object(name, pos_bl, uv, idx, mat=None, wind=None):
     """bpy mesh with one UV layer; positions already Blender space; uv per vertex (v up)."""
     me = bpy.data.meshes.new(name)
     n = len(pos_bl)
     me.vertices.add(n)
     me.vertices.foreach_set("co", np.ascontiguousarray(pos_bl, dtype=np.float32).ravel())
+    if wind is not None:
+        ca = me.color_attributes.new(name="wind", type="FLOAT_COLOR", domain="POINT")
+        rgba = np.ones((n, 4), dtype=np.float32)
+        rgba[:, 0] = rgba[:, 1] = rgba[:, 2] = wind
+        ca.data.foreach_set("color", np.ascontiguousarray(rgba, dtype=np.float32).ravel())
     nt = len(idx)
     me.loops.add(nt * 3)
     me.polygons.add(nt)
@@ -121,7 +126,7 @@ def load_image(path, nc=False):
     return _img_cache[key]
 
 
-def material(name, tex_path, alpha=True, lit=False, tint=None):
+def material(name, tex_path, alpha=True, lit=False, ao_dist=0.0, ao_min=0.45, crown_ao_min=1.0):
     """Emission (flat, for tiles/impostor: albedo only) or lit diffuse (previews). RGBA PNG/JPG; alpha mixes Transparent."""
     mat = bpy.data.materials.new(name)
     mat.use_nodes = True
@@ -135,8 +140,36 @@ def material(name, tex_path, alpha=True, lit=False, tint=None):
         sh = nt.nodes.new("ShaderNodeBsdfDiffuse")
     else:
         sh = nt.nodes.new("ShaderNodeEmission")
-    col_in = "Color"
-    nt.links.new(tex.outputs["Color"], sh.inputs[col_in])
+    col_sock = tex.outputs["Color"]
+    if not lit and ao_dist > 0.0:
+        ao = nt.nodes.new("ShaderNodeAmbientOcclusion")
+        ao.samples = 4
+        ao.only_local = True
+        ao.inputs["Distance"].default_value = ao_dist
+        mr = nt.nodes.new("ShaderNodeMapRange")
+        mr.clamp = True
+        mr.inputs[3].default_value = ao_min
+        mr.inputs[4].default_value = 1.0
+        nt.links.new(ao.outputs["AO"], mr.inputs[0])
+        mul = nt.nodes.new("ShaderNodeVectorMath")
+        mul.operation = "MULTIPLY"
+        nt.links.new(col_sock, mul.inputs[0])
+        nt.links.new(mr.outputs[0], mul.inputs[1])
+        col_sock = mul.outputs[0]
+    if not lit and crown_ao_min < 0.999:
+        attr = nt.nodes.new("ShaderNodeAttribute")
+        attr.attribute_name = "wind"
+        mr2 = nt.nodes.new("ShaderNodeMapRange")
+        mr2.clamp = True
+        mr2.inputs[3].default_value = crown_ao_min
+        mr2.inputs[4].default_value = 1.0
+        nt.links.new(attr.outputs["Fac"], mr2.inputs[0])
+        mul2 = nt.nodes.new("ShaderNodeVectorMath")
+        mul2.operation = "MULTIPLY"
+        nt.links.new(col_sock, mul2.inputs[0])
+        nt.links.new(mr2.outputs[0], mul2.inputs[1])
+        col_sock = mul2.outputs[0]
+    nt.links.new(col_sock, sh.inputs["Color"])
     last = sh.outputs[0]
     if alpha:
         tr = nt.nodes.new("ShaderNodeBsdfTransparent")
@@ -443,8 +476,8 @@ def card_frame(normal, major):
     return u, v, n
 
 
-def render_tile(pos, uv, idx, tris_sel, mat, centre, frame, side, out_path):
-    """Render selected twig triangles orthographically along -n (flat albedo + alpha) into a TILE x TILE png."""
+def render_tile(pos, uv, idx, tris_sel, mat, centre, frame, side, out_path, tile_px=TILE):
+    """Render selected twig triangles orthographically along -n (flat albedo + alpha) into a tile_px x tile_px png."""
     u, v, n = frame
     clear_objs_only()
     sel = np.unique(idx[tris_sel].ravel())
@@ -455,8 +488,8 @@ def render_tile(pos, uv, idx, tris_sel, mat, centre, frame, side, out_path):
     c = to_bl(np.asarray([centre], dtype=np.float32))[0]
     nb = to_bl(np.asarray([n], dtype=np.float32))[0]
     ub = to_bl(np.asarray([v], dtype=np.float32))[0]
-    cam = ortho_camera(c, -nb, ub, side, TILE)
-    render_png(out_path, TILE, TILE)
+    cam = ortho_camera(c, -nb, ub, side, tile_px)
+    render_png(out_path, tile_px, tile_px)
     bpy.data.objects.remove(ob, do_unlink=True)
     bpy.data.objects.remove(cam, do_unlink=True)
 
@@ -469,7 +502,7 @@ def clear_objs_only():
 
 
 # ---------------------------------------------------------------- stage 1: geometry + tiles
-def atlas_uv_rect(slot, cols, rows, inset_px=2.0, atlas_w=1024, atlas_h=1024):
+def atlas_uv_rect(slot, cols, rows, inset_px=4.0, atlas_w=2048, atlas_h=2048):
     r, c = divmod(slot, cols)
     du, dv = inset_px / atlas_w, inset_px / atlas_h
     return (c / cols + du, 1.0 - (r + 1) / rows + dv, (c + 1) / cols - du, 1.0 - r / rows - dv)  # u0, v0, u1, v1 (v up)
@@ -531,23 +564,26 @@ def frame_b(normal, major):
     return u, v, n
 
 
-def build_cards(cl, cells, side, tile_of):
+def build_cards(cl, cells, side, tile_of, atlas_px=2048):
     """Two cards per cell: A in the PCA plane of the cell's twigs, B vertical and perpendicular to the spread (side view). Slots 2b / 2b+1."""
     quads = []
+    inset = 2.0 * atlas_px / 1024.0
     for c in cells:
         n = cl["normals"][c].astype(np.float64)
         maj = cl["major"][c].astype(np.float64)
         cen = cl["centres"][c].astype(np.float64)
         b = int(tile_of[c])
         u, v, n = card_frame(n, maj)
-        quads.append(quad(cen, u, v, n, side, side, atlas_uv_rect(2 * b, ATLAS_TILES, ATLAS_TILES)))
+        quads.append(quad(cen, u, v, n, side, side, atlas_uv_rect(2 * b, ATLAS_TILES, ATLAS_TILES, inset, atlas_px, atlas_px)))
         u, v, n = frame_b(cl["normals"][c], maj)
-        quads.append(quad(cen, u, v, n, side, side, atlas_uv_rect(2 * b + 1, ATLAS_TILES, ATLAS_TILES)))
+        quads.append(quad(cen, u, v, n, side, side, atlas_uv_rect(2 * b + 1, ATLAS_TILES, ATLAS_TILES, inset, atlas_px, atlas_px)))
     return cat_quads(quads)
 
 
 def bake_tree(cfg, g, prims):
     out = cfg["out"]
+    tile_px = int(cfg.get("tile_px", TILE))
+    atlas_px = ATLAS_TILES * tile_px
     bark_p, fol_p = split_prims(prims, cfg["foliage_re"])
     fpos, fnor, fuv, fidx = merge_prims(fol_p)
     allpos = np.concatenate([p["pos"] for p in prims])
@@ -572,7 +608,7 @@ def bake_tree(cfg, g, prims):
     clear_objects()
     reset_scene()
     setup_world(0.0)
-    mat = material("fol", cfg["foliage_rgba"], alpha=True, lit=False)
+    mat = material("fol", cfg["foliage_rgba"], alpha=True, lit=False, ao_dist=0.55, ao_min=0.50)
     order = np.argsort(cl0["counts"])
     NB = LIB // 2
     picks = order[np.linspace(0, len(order) - 1, NB).astype(int)]
@@ -587,7 +623,7 @@ def bake_tree(cfg, g, prims):
         maj = cl0["major"][c].astype(np.float64)
         for view, frame in enumerate((card_frame(n, maj), frame_b(n, maj))):
             path = os.path.join(tiles_dir, "tile_%02d.png" % (2 * k + view))
-            render_tile(fpos, fuv, fidx, sel, mat, cl0["centres"][c], frame, side0, path)
+            render_tile(fpos, fuv, fidx, sel, mat, cl0["centres"][c], frame, side0, path, tile_px)
             tile_files.append(path)
     log("tiles rendered", len(tile_files))
     # --- cards per LOD: tile by rank
@@ -597,13 +633,13 @@ def bake_tree(cfg, g, prims):
         rank = np.empty(len(cl["counts"]), dtype=np.int64)
         rank[np.argsort(cl["counts"])] = np.arange(len(cl["counts"]))
         tile_of = np.minimum(NB - 1, rank * NB // max(len(rank), 1) + (np.arange(len(rank)) % 2) * (rank * NB // max(len(rank), 1) < NB - 1))
-        cp, cn, cu, ci = build_cards(cl, range(len(cl["counts"])), sides[lod], tile_of)
+        cp, cn, cu, ci = build_cards(cl, range(len(cl["counts"])), sides[lod], tile_of, atlas_px)
         bp, bn, bu, bi = bark[lod]
         parts[lod] = [(nrmesh.SLOT_BARK, bp, bn, bu, bi, wind_weight(bp, H, rmax, False)),
                       (nrmesh.SLOT_FOLIAGE, cp, cn, cu, ci, wind_weight(cp, H, rmax, True))]
     res = {"height": H, "rmax": rmax, "source_tris": int(len(fidx) + sum(len(p["idx"]) for p in bark_p)),
            "cells": {"lod0": int(len(cl0["counts"])), "lod1": int(len(cl1["counts"]))}, "tiles": tile_files,
-           "atlas": {"cols": ATLAS_TILES, "rows": ATLAS_TILES, "w": 1024, "h": 1024}, "card_side_m": sides, "components": int(len(starts))}
+           "atlas": {"cols": ATLAS_TILES, "rows": ATLAS_TILES, "w": atlas_px, "h": atlas_px}, "card_side_m": sides, "components": int(len(starts))}
     return parts, res
 
 
@@ -653,6 +689,9 @@ def bake_plant(cfg, g, prims):
 
 def bake_grass(cfg, g):
     out = cfg["out"]
+    tile_px = int(cfg.get("tile_px", TILE))
+    aw, ah = 4 * tile_px, 2 * tile_px
+    inset = 2.0 * tile_px / 256.0
     clear_objects()
     reset_scene()
     setup_world(0.0)
@@ -669,9 +708,9 @@ def bake_grass(cfg, g):
         side = 1.08 * max(w, h)
         centre = np.array([(lo[0] + hi[0]) / 2, side / 2, (lo[2] + hi[2]) / 2], dtype=np.float32)
         path = os.path.join(tiles_dir, "tile_%02d.png" % k)
-        render_tile(pos, uv, idx, np.arange(len(idx)), mat, centre, (np.array([1.0, 0, 0]), np.array([0, 1.0, 0]), np.array([0, 0, 1.0])), side, path)
+        render_tile(pos, uv, idx, np.arange(len(idx)), mat, centre, (np.array([1.0, 0, 0]), np.array([0, 1.0, 0]), np.array([0, 0, 1.0])), side, path, tile_px)
         tile_files.append(path)
-        rect = atlas_uv_rect(k, 4, 2, atlas_w=1024, atlas_h=512)
+        rect = atlas_uv_rect(k, 4, 2, inset_px=inset, atlas_w=aw, atlas_h=ah)
         quads = []
         for a in (0.0, 60.0, 120.0):
             r = math.radians(a)
@@ -684,7 +723,7 @@ def bake_grass(cfg, g):
         dims.append({"tuft": k, "width_m": round(w, 4), "height_m": round(h, 4), "card_side_m": round(side, 4)})
     H = max(d["height_m"] for d in dims)
     res = {"height": H, "rmax": max(d["width_m"] for d in dims) / 2, "source_tris": int(tris_src), "tiles": tile_files, "tufts": dims,
-           "atlas": {"cols": 4, "rows": 2, "w": 1024, "h": 512}}
+           "atlas": {"cols": 4, "rows": 2, "w": aw, "h": ah}}
     return parts, res
 
 
@@ -728,19 +767,20 @@ def add_sun():
     bpy.context.scene.collection.objects.link(ob)
 
 
-def lod_objects(nrm_path, bark_png, fol_png, lit, x_gl=0.0):
+def lod_objects(nrm_path, bark_png, fol_png, lit, x_gl=0.0, crown_ao_min=1.0):
     """Objects for each submesh of an NRM file with the species textures. Returns list of objects."""
     m = nrmesh.read(nrm_path)
     pos, uv, idx_all = bl_from_nrm(m)
     pos = pos + to_bl(np.array([[x_gl, 0, 0]], dtype=np.float32))[0]
+    wind = np.array(m.colors[3::4], dtype=np.float32) / 255.0 if crown_ao_min < 0.999 else None
     obs = []
     for k, (start, count, slot) in enumerate(m.submeshes):
         idx = idx_all[start // 3:(start + count) // 3]
         if slot == nrmesh.SLOT_BARK:
             mat = material("bark%d" % k, bark_png, alpha=False, lit=lit)
         else:
-            mat = material("fol%d" % k, fol_png, alpha=True, lit=lit)
-        obs.append(mesh_object("sub%d" % k, pos, uv, idx, mat))
+            mat = material("fol%d" % k, fol_png, alpha=True, lit=lit, crown_ao_min=crown_ao_min)
+        obs.append(mesh_object("sub%d" % k, pos, uv, idx, mat, wind=wind))
     return obs
 
 
@@ -816,9 +856,10 @@ def impostor_billboard(cfg, res, az):
 
 
 def stage_impostor(cfg):
-    """Stage 2a (tree): 8 views of LOD0 (flat albedo, alpha) -> tiles; build_vegetation composes the atlas."""
+    """Stage 2a (tree): 8 views of LOD0 (flat albedo, alpha, crown-depth AO) -> tiles; build_vegetation composes the atlas."""
     res = cfg["bake"]
     sp, out = cfg["species"], cfg["out"]
+    tile_px = int(cfg.get("tile_px", TILE))
     H, rmax = res["height"], res["rmax"]
     S = max(H * 1.05, 2.0 * rmax * 1.05)
     tiles = os.path.join(out, "impostor_tiles")
@@ -826,15 +867,15 @@ def stage_impostor(cfg):
     clear_objects()
     reset_scene()
     setup_world(0.0)
-    lod_objects(os.path.join(out, sp + "_lod0.nrm"), os.path.join(out, sp + "_bark.png"), os.path.join(out, sp + "_foliage.png"), False)
+    lod_objects(os.path.join(out, sp + "_lod0.nrm"), os.path.join(out, sp + "_bark.png"), os.path.join(out, sp + "_foliage.png"), False, crown_ao_min=0.48)
     paths = []
     for k in range(8):
         a = math.radians(k * 45.0)
         d = to_bl(np.array([[-math.sin(a), 0.0, -math.cos(a)]], dtype=np.float32))[0]
         centre = to_bl(np.array([[0.0, S * 0.5 if cfg["kind"] != "tree" else H * 0.5, 0.0]], dtype=np.float32))[0]
-        cam = ortho_camera(centre, d, (0, 0, 1), S, TILE)
+        cam = ortho_camera(centre, d, (0, 0, 1), S, tile_px)
         p = os.path.join(tiles, "view_%d.png" % k)
-        render_png(p, TILE, TILE)
+        render_png(p, tile_px, tile_px)
         bpy.data.objects.remove(cam, do_unlink=True)
         paths.append(p)
     with open(os.path.join(out, "impostor_result.json"), "w", encoding="utf-8") as fh:

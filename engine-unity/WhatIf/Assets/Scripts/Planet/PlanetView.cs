@@ -56,7 +56,14 @@ namespace NightRacer.PlanetViewer
         public PlanetGrassLayer Grass;
         [ThreadStatic] static float[] tlsEff; [ThreadStatic] static PVec3[] tlsDirs;
         public void EnableGrass() { if (PlanetGround.GrassEnabled && groundMat != null && Grass == null) Grass = new PlanetGrassLayer(); }
-        public void EnableScatter(Camera cam) { Scatter = new PlanetScatterLayer(Seed); Scatter.SetCamera(cam); if (Grass != null) Grass.SetCamera(cam); }
+        public void EnableScatter(Camera cam)
+        {
+            string[] args = Environment.GetCommandLineArgs();
+            string preset = null;
+            for (int i = 0; i + 1 < args.Length; i++) if (args[i] == "--graphics-lab") { preset = System.IO.Path.GetFileNameWithoutExtension(args[i + 1]); break; }
+            PlanetVegetation.ConfigureDistances(preset);
+            Scatter = new PlanetScatterLayer(Seed); Scatter.SetCamera(cam); if (Grass != null) Grass.SetCamera(cam);
+        }
         public readonly CostLog SectorCost = new CostLog(), FarCost = new CostLog(), MeshOnly = new CostLog(), ColliderCost = new CostLog(), UpdateCost = new CostLog(), SyncCost = new CostLog(), RebaseCost = new CostLog(), PlaceCost = new CostLog(), ActiveCost = new CostLog();
         public int WaterRebuilds, Rebases, ReEmitted, Reprepared, FarBuilds, SectorBuilds, SectorRemoved, FarRemoved, PreparedTrimmed;
         public double LastAltitudeM, LastGroundM; public PVec3 CamPlanet; public SectorId CamSector;
@@ -65,6 +72,7 @@ namespace NightRacer.PlanetViewer
         public PlanetView(ulong seed, Transform parent, Material terrain)
         {
             Seed = seed; root = new GameObject("PlanetView").transform; root.SetParent(parent, false); mat = terrain;
+            PlanetVegetationLoader.BeginLoad();   // RG-193: start reading vegetation files on worker thread immediately
             groundMat = PlanetGround.GroundMaterial();   // RG-187
             EnableGrass(); UnityEngine.Debug.Log("RG-187 " + PlanetGround.Note + "; grass " + (Grass != null));
             anchors = new AnchorWorld(seed); anchors.KeepRoadGraphs = true;   // RG-187: the settlements keep their road graph for the WorldGen road meshes
@@ -322,7 +330,7 @@ namespace NightRacer.PlanetViewer
         {
             var near = Streamer.Near.Sectors;
             tmpIds.Clear(); foreach (var kv in sectors) if (!near.Contains(kv.Key)) tmpIds.Add(kv.Key);
-            foreach (var id in tmpIds) { Release(sectors[id], sectorPool); sectors.Remove(id); SectorRemoved++; PreparedRelease(id); }
+            foreach (var id in tmpIds) { Release(sectors[id], sectorPool); sectors.Remove(id); SectorRemoved++; if (Scatter != null) Scatter.Hide(id); }
             tmpNew.Clear();
             foreach (var id in near) if (!sectors.ContainsKey(id) && prepared.ContainsKey(id)) { Vector3 c = Frame.ToUnity(new QuadSector(id).Centre); tmpNew.Add(new KeyValuePair<double, SectorId>((c - camU).sqrMagnitude, id)); }
             if (tmpNew.Count > 1) tmpNew.Sort((a, b) => a.Key.CompareTo(b.Key));
@@ -400,7 +408,7 @@ namespace NightRacer.PlanetViewer
             double rr = ColliderRadiusM + 160.0; int starts = 0;
             foreach (var kv in sectors)
             {
-                PObj p = kv.Value; float dist = (p.Go.transform.position - focusU).magnitude;
+                PObj p = kv.Value; Vector3 d = p.Go.transform.position - focusU; float dist = Mathf.Sqrt(d.x * d.x + d.z * d.z);
                 if (dist > rr + 200.0) { if (p.ColliderOn) { p.Col.sharedMesh = null; p.ColliderOn = false; p.Bake = null; p.BakeDone = false; } PlanetRoad.Colliders(p.Road, false); continue; }
                 if (dist > rr || p.ColliderOn) continue;
                 if (BakeThread)
@@ -419,20 +427,22 @@ namespace NightRacer.PlanetViewer
         public bool Settled(Vector3 focusU, double radiusM)
         {
             int n = 0;
-            foreach (var w in Streamer.Wanted) { if (w.DistM > radiusM) continue; n++; PObj p; if (!sectors.TryGetValue(w.Id, out p)) return false; if (Colliders && !p.ColliderOn && (p.Go.transform.position - focusU).magnitude < ColliderRadiusM + 160) return false; }
+            foreach (var w in Streamer.Wanted) { if (w.DistM > radiusM) continue; n++; PObj p; if (!sectors.TryGetValue(w.Id, out p)) return false; Vector3 dp = p.Go.transform.position - focusU; float hdist = Mathf.Sqrt(dp.x * dp.x + dp.z * dp.z); if (Colliders && !p.ColliderOn && hdist < ColliderRadiusM + 160) return false; }
             return n > 0;
         }
 
         void TrimPrepared()
         {
-            if (prepared.Count <= 120) return;
+            if (prepared.Count <= 200) return;
             tmpIds.Clear(); foreach (var kv in prepared) if (!sectors.ContainsKey(kv.Key) && !Streamer.Near.Sectors.Contains(kv.Key)) tmpIds.Add(kv.Key);
             foreach (var id in tmpIds) { PreparedRelease(id); PreparedTrimmed++; }
         }
 
         // ------------------------------------------------------------------ numbers for v3
-        public int Draws { get { int n = water != null ? 1 : 0; n += sectors.Count + far.Count; return n; } }
-        public long Triangles { get { long t = 0; foreach (var kv in sectors) t += kv.Value.Tris + (kv.Value.Road != null ? kv.Value.Road.Tris : 0); foreach (var kv in far) t += kv.Value.Tris; return t; } }
+        public int Draws { get { int n = water != null ? 1 : 0; n += sectors.Count + far.Count; if (Scatter != null) n += Scatter.Draw.DrawCallsLast + Scatter.Veg.DrawCallsLast; if (Grass != null && Grass.Instances > 0) n++; return n; } }
+        public long Triangles { get { long t = 0; foreach (var kv in sectors) t += kv.Value.Tris + (kv.Value.Road != null ? kv.Value.Road.Tris : 0); foreach (var kv in far) t += kv.Value.Tris; if (Scatter != null) t += Scatter.Draw.TrianglesLast + Scatter.Veg.TrianglesLast; if (Grass != null) t += Grass.Triangles; return t; } }
+        public int VegDraws => Scatter != null ? Scatter.Veg.DrawCallsLast : 0;
+        public long VegTriangles => Scatter != null ? Scatter.Veg.TrianglesLast : 0;
         public int SectorObjects => sectors.Count; public int FarObjects => far.Count; public int PreparedCount => prepared.Count;
         public int CollidersOn { get { int n = 0; foreach (var kv in sectors) if (kv.Value.ColliderOn) n++; return n; } }
 

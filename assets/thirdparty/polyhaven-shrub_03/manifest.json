@@ -80,7 +80,7 @@
   "qa": {
     "tool": "build_vegetation.py",
     "version": "1.0.0",
-    "run_on": "2026-11-17",
+    "run_on": "2026-11-18",
     "result": "pass",
     "checks": [
       {
@@ -125,11 +125,11 @@
       },
       "script": {
         "path": "tools/assets/blender/bake_vegetation.py",
-        "sha256": "725c40a47a33aa350bcbe9f75fabacd4897e2b4177ba56ad334239cd2f636fb1"
+        "sha256": "ac123b9f3c039e31c447ae7bcf5e60c7c51058fce52da581567df9f7c13500e3"
       },
       "orchestrator": {
         "path": "tools/assets/build_vegetation.py",
-        "sha256": "c8948a0e15776f691cfd74e39d4804c90aeac263438fa64c70c5e6c1eeb6687a"
+        "sha256": "b04155f8c4ffb74efdc25eb0a484a37dc63e94d8d9db3d830301860a66ce5120"
       },
       "settings": {
         "kind": "plant",
@@ -139,7 +139,7 @@
         "lod0_tris": 1500,
         "lod1_tris": 400,
         "seed": 7,
-        "tile_px": 256,
+        "tile_px": 512,
         "samples": 16,
         "engine": "CYCLES cpu",
         "atlas": {

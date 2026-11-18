@@ -88,7 +88,7 @@
   "qa": {
     "tool": "build_vegetation.py",
     "version": "1.0.0",
-    "run_on": "2026-11-17",
+    "run_on": "2026-11-18",
     "result": "pass",
     "checks": [
       {
@@ -133,11 +133,11 @@
       },
       "script": {
         "path": "tools/assets/blender/bake_vegetation.py",
-        "sha256": "725c40a47a33aa350bcbe9f75fabacd4897e2b4177ba56ad334239cd2f636fb1"
+        "sha256": "ac123b9f3c039e31c447ae7bcf5e60c7c51058fce52da581567df9f7c13500e3"
       },
       "orchestrator": {
         "path": "tools/assets/build_vegetation.py",
-        "sha256": "c8948a0e15776f691cfd74e39d4804c90aeac263438fa64c70c5e6c1eeb6687a"
+        "sha256": "b04155f8c4ffb74efdc25eb0a484a37dc63e94d8d9db3d830301860a66ce5120"
       },
       "settings": {
         "kind": "tree",
@@ -151,22 +151,22 @@
         "card_scale0": 1.4,
         "card_scale1": 1.4,
         "seed": 7,
-        "tile_px": 256,
+        "tile_px": 512,
         "samples": 16,
         "engine": "CYCLES cpu",
         "atlas": {
           "cols": 4,
           "rows": 4,
-          "w": 1024,
-          "h": 1024
+          "w": 2048,
+          "h": 2048
         },
         "decimate": "COLLAPSE delimit UV (seam-crossing fallback for plants)"
       },
       "outputs": [
         {
           "path": "files/derivatives/fir_sapling.json",
-          "sha256": "345ad677254a99689362a754e868caa9ffd4b427d1a1bc083755006defe5f97b",
-          "bytes": 2635
+          "sha256": "ed2e71745be103973ee2d04d409124c4582d8010c7b778a89e9a79f0feeee2f5",
+          "bytes": 2638
         },
         {
           "path": "files/derivatives/fir_sapling_bark.png",
@@ -175,8 +175,8 @@
         },
         {
           "path": "files/derivatives/fir_sapling_foliage.png",
-          "sha256": "99c4fbe3320ed160c2aaccf6e4ea6a3eb122b114d001c681cbd6f1dd86b6d2d7",
-          "bytes": 427711
+          "sha256": "92eb75e4cf242001da406729997a67bc6427f9dc5382f0fbf15b5c886eb2e769",
+          "bytes": 1308848
         },
         {
           "path": "files/derivatives/fir_sapling_impostor.nrm",
@@ -186,8 +186,8 @@
         },
         {
           "path": "files/derivatives/fir_sapling_impostor.png",
-          "sha256": "7ad9286777ec71b9c10846c53ccdb8ae74831bd18df482f1b347dba02c240823",
-          "bytes": 519899
+          "sha256": "ae0396629f6a923cb6cf538c7d100bc6bd4da8ebb8e575c9e2a71a9fb3e53e14",
+          "bytes": 1720586
         },
         {
           "path": "files/derivatives/fir_sapling_lod0.nrm",

@@ -80,7 +80,7 @@
   "qa": {
     "tool": "build_vegetation.py",
     "version": "1.0.0",
-    "run_on": "2026-11-17",
+    "run_on": "2026-11-18",
     "result": "pass",
     "checks": [
       {
@@ -113,11 +113,11 @@
       },
       "script": {
         "path": "tools/assets/blender/bake_vegetation.py",
-        "sha256": "725c40a47a33aa350bcbe9f75fabacd4897e2b4177ba56ad334239cd2f636fb1"
+        "sha256": "ac123b9f3c039e31c447ae7bcf5e60c7c51058fce52da581567df9f7c13500e3"
       },
       "orchestrator": {
         "path": "tools/assets/build_vegetation.py",
-        "sha256": "c8948a0e15776f691cfd74e39d4804c90aeac263438fa64c70c5e6c1eeb6687a"
+        "sha256": "b04155f8c4ffb74efdc25eb0a484a37dc63e94d8d9db3d830301860a66ce5120"
       },
       "settings": {
         "kind": "grass",
@@ -130,22 +130,22 @@
         ],
         "foliage_re": "grass",
         "seed": 7,
-        "tile_px": 256,
+        "tile_px": 512,
         "samples": 16,
         "engine": "CYCLES cpu",
         "atlas": {
           "cols": 4,
           "rows": 2,
-          "w": 1024,
-          "h": 512
+          "w": 2048,
+          "h": 1024
         },
         "decimate": "COLLAPSE delimit UV (seam-crossing fallback for plants)"
       },
       "outputs": [
         {
           "path": "files/derivatives/grass_medium_02.json",
-          "sha256": "44e3e82f51fb573afed84701844a51567f971d51cbc127c56b833bc7e27340bd",
-          "bytes": 3195
+          "sha256": "a993fd89e8ba024c737125e28a7655cecf4f7a3e3237c078247f67c36f2bc830",
+          "bytes": 3196
         },
         {
           "path": "files/derivatives/grass_medium_02_bark.png",
@@ -154,8 +154,8 @@
         },
         {
           "path": "files/derivatives/grass_medium_02_foliage.png",
-          "sha256": "071504cda3493e2cde59634a5d842b80b8d80b8f008f6c77be5ebc04a0413d7b",
-          "bytes": 244405
+          "sha256": "1e3c097b65db5326dd0c442a526db05fb954bb59bbdc331fd3bcad01864a86e3",
+          "bytes": 709241
         },
         {
           "path": "files/derivatives/grass_medium_02_tuft0.nrm",

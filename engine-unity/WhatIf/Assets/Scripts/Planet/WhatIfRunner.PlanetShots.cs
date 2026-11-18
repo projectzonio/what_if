@@ -203,6 +203,8 @@ namespace NightRacer.Kn5Test
                 PVec3 ld, lh; if (pview.LakeSpot(d, 30000, out ld, out lh)) { list.Add(new object[] { "r1-" + sn + "-lake-shore", ld, lh, 1.7, 0.0 }); list.Add(new object[] { "r1-" + sn + "-lake-air25", ld, lh, 25.0, 12.0 }); }
                 else prep.rows.Add("r1: no lake within 30 km of " + sn);
             }
+            PlanetSpawn p2r; if (PlanetSpawn.Find("p2road", out p2r)) { list.Add(new object[] { "r1-p2road-closeup", p2r.Dir.Normalized(), p2r.Heading(), 1.7, 0.0 }); list.Add(new object[] { "r1-p2road-forest-300m", p2r.Dir.Normalized(), p2r.Heading(), 120.0, 22.0 }); }
+            PlanetSpawn p2s; if (PlanetSpawn.Find("p2", out p2s)) { list.Add(new object[] { "r1-p2-forest-air300", p2s.Dir.Normalized(), p2s.Heading(), 300.0, 25.0 }); }
             foreach (object[] e in list)
             {
                 string name = (string)e[0]; PVec3 pd = (PVec3)e[1], ph = (PVec3)e[2]; double alt = (double)e[3], pitch = (double)e[4];
@@ -211,7 +213,8 @@ namespace NightRacer.Kn5Test
                 for (int q = 0; q < 6; q++) { pview.Tick(cam.transform.position, cam.transform.position, 0.016, true); yield return null; }
                 double th; if (alt < 5.0 && pview.TerrainH(pd.Normalized(), out th)) { PVec3 dd = pd.Normalized(); double pr = pitch * Math.PI / 180.0; PlaceCamera(dd * (CubeSphere.Radius + th + alt), ph * Math.Cos(pr) - dd * Math.Sin(pr)); for (int q = 0; q < 3; q++) { pview.Tick(cam.transform.position, cam.transform.position, 0.016, true); yield return null; } }   // the camera stands on the benched mesh (PlaceAt uses the natural height: under a road cut that is underground)
                 Color32[] px = null; yield return RenderShot(c => px = c); SaveShot(Path.Combine(dir, name + ".jpg"), px);
-                string row = "r1 " + name + ": dir (" + pd.X.ToString("R", CultureInfo.InvariantCulture) + ", " + pd.Y.ToString("R", CultureInfo.InvariantCulture) + ", " + pd.Z.ToString("R", CultureInfo.InvariantCulture) + ") heading (" + ph.X.ToString("F4", CultureInfo.InvariantCulture) + ", " + ph.Y.ToString("F4", CultureInfo.InvariantCulture) + ", " + ph.Z.ToString("F4", CultureInfo.InvariantCulture) + "), heading deg " + HeadingDegOf(pd, ph).ToString("F1", CultureInfo.InvariantCulture) + ", alt " + F1(alt) + " m, pitch " + F1(pitch) + (st < 0 ? " [settle timeout]" : "") + " [" + name + ".jpg]";
+                string vegInfo = ", draws " + pview.Draws + " (veg " + pview.VegDraws + "), tris " + pview.Triangles + " (veg " + pview.VegTriangles + ")";
+                string row = "r1 " + name + ": dir (" + pd.X.ToString("R", CultureInfo.InvariantCulture) + ", " + pd.Y.ToString("R", CultureInfo.InvariantCulture) + ", " + pd.Z.ToString("R", CultureInfo.InvariantCulture) + ") heading (" + ph.X.ToString("F4", CultureInfo.InvariantCulture) + ", " + ph.Y.ToString("F4", CultureInfo.InvariantCulture) + ", " + ph.Z.ToString("F4", CultureInfo.InvariantCulture) + "), heading deg " + HeadingDegOf(pd, ph).ToString("F1", CultureInfo.InvariantCulture) + ", alt " + F1(alt) + " m, pitch " + F1(pitch) + vegInfo + (st < 0 ? " [settle timeout]" : "") + " [" + name + ".jpg]";
                 prep.shots.Add(row); prep.rows.Add(row);
                 // the check runs at every site, over the sectors integrated there (maps accumulate, the samples are counted once per run: the last run covers the union that is still loaded)
                 bool pass; int smp; string rc = pview.RoadCheck(out pass, out smp); prep.rows.Add("r1 check at " + name + ": " + rc);
