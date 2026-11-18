@@ -34,6 +34,7 @@ STORE = os.environ.get("NR_THIRDPARTY_ROOT", r"D:\workspace\race_game\assets\thi
 WORK = os.path.join(ROOT, "artifacts", "rg191", "work")
 PREVIEWS = os.path.join(ROOT, "artifacts", "rg191", "previews")
 SEED = 7
+TILE_PX = 512
 
 # kind tree: bark decimated, foliage -> alpha cards (cells = card count target); plant: decimate card mesh; grass: tuft atlas + crossed quads.
 SPECIES = {
@@ -144,10 +145,13 @@ def prepare_textures(sp, cfg, folder, work):
 
 def compose_atlas(tile_paths, cols, rows, out_path, w, h):
     atlas = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+    tw, th = w // cols, h // rows
     for k, p in enumerate(tile_paths):
         r, c = divmod(k, cols)
         t = Image.open(p).convert("RGBA")
-        atlas.paste(t, (c * 256, r * 256))
+        if t.size != (tw, th):
+            t = t.resize((tw, th), Image.LANCZOS)
+        atlas.paste(t, (c * tw, r * th))
     atlas = bleed(atlas)
     atlas.save(out_path)
     return atlas.size
@@ -206,7 +210,7 @@ def build_species(sp, out_root, previews=True):
     shutil.rmtree(work, ignore_errors=True)
     os.makedirs(out, exist_ok=True)
     os.makedirs(work, exist_ok=True)
-    cfg.update({"species": sp, "out": out, "previews": PREVIEWS})
+    cfg.update({"species": sp, "out": out, "previews": PREVIEWS, "tile_px": TILE_PX})
     tex = prepare_textures(sp, cfg, folder, work)
     run_blender(dict(cfg, stage="bake"), sp + "_bake", work)
     with open(os.path.join(out, "bake_result.json"), "r", encoding="utf-8") as fh:
@@ -215,16 +219,16 @@ def build_species(sp, out_root, previews=True):
     kind = cfg["kind"]
     fol_png = os.path.join(out, sp + "_foliage.png")
     if kind == "tree":
-        compose_atlas(res["tiles"], 4, 4, fol_png, 1024, 1024)
+        compose_atlas(res["tiles"], 4, 4, fol_png, 4 * TILE_PX, 4 * TILE_PX)
     elif kind == "grass":
-        compose_atlas(res["tiles"], 4, 2, fol_png, 1024, 512)
+        compose_atlas(res["tiles"], 4, 2, fol_png, 4 * TILE_PX, 2 * TILE_PX)
     else:
         shutil.copyfile(cfg["foliage_rgba"], fol_png)
     if kind == "tree":
         run_blender(dict(cfg, stage="impostor", bake=res), sp + "_impostor", work)
         with open(os.path.join(out, "impostor_result.json"), "r", encoding="utf-8") as fh:
             imp = json.load(fh)
-        compose_atlas(imp["tiles"], 4, 2, os.path.join(out, sp + "_impostor.png"), 1024, 512)
+        compose_atlas(imp["tiles"], 4, 2, os.path.join(out, sp + "_impostor.png"), 4 * TILE_PX, 2 * TILE_PX)
         impostor_quad_nrm(os.path.join(out, sp + "_impostor.nrm"), imp["size_m"], imp["centre_y"])
         res["impostor"] = imp
     for d in ("tiles", "impostor_tiles"):
@@ -282,7 +286,7 @@ def write_sidecar(sp, cfg, res, out, tex):
     if kind == "tree":
         sc["impostor"] = {"file": sp + "_impostor.nrm", "texture": sp + "_impostor.png", "views": 8, "atlas": {"cols": 4, "rows": 2}, "view_azimuth_deg": "k * 45, camera looks along -(sin a, 0, cos a) in glTF space",
                           "size_m": round(res["impostor"]["size_m"], 3), "centre_y_m": round(res["impostor"]["centre_y"], 3), "albedo_only": True}
-        sc["atlas_foliage"] = {"cols": 4, "rows": 4, "tile_px": 256}
+        sc["atlas_foliage"] = {"cols": 4, "rows": 4, "tile_px": TILE_PX}
     sc["textures_source"] = tex
     with open(os.path.join(out, sp + ".json"), "w", encoding="utf-8", newline="\n") as fh:
         json.dump(sc, fh, indent=1, sort_keys=True)
@@ -310,7 +314,7 @@ def update_manifest(sp, cfg, res, out):
     for f in os.listdir(out):
         shutil.copyfile(os.path.join(out, f), os.path.join(der_dir, f))
     settings = {k: v for k, v in cfg.items() if k in ("kind", "node", "nodes", "foliage_re", "bark_re", "lod0_bark", "lod1_bark", "method", "cells0", "cells1", "card_scale0", "card_scale1", "lod0_tris", "lod1_tris")}
-    settings.update({"seed": SEED, "tile_px": 256, "samples": 16, "engine": "CYCLES cpu", "atlas": res["atlas"], "decimate": "COLLAPSE delimit UV (seam-crossing fallback for plants)"})
+    settings.update({"seed": SEED, "tile_px": TILE_PX, "samples": 16, "engine": "CYCLES cpu", "atlas": res["atlas"], "decimate": "COLLAPSE delimit UV (seam-crossing fallback for plants)"})
     ver = subprocess.run([BLENDER, "--version"], capture_output=True, text=True).stdout.splitlines()[0].strip()
     m["model"]["height_m"] = round(res["height"], 3)
     m["model"]["bounds_m"] = [round(2 * res["rmax"], 3), round(res["height"], 3), round(2 * res["rmax"], 3)]

@@ -1,31 +1,90 @@
 using System;
 using System.Collections.Generic;
+using System.Threading.Tasks;
 using UnityEngine;
 using UnityEngine.Rendering;
 
 namespace NightRacer.PlanetViewer
 {
     /// <summary>
-    /// RG-187: instanced grass tufts within ~40 m of the camera, on natural ground only (no road / street / verge, no beach, no steep slope, thinner in forest). Rebuilt when the camera moved
-    /// 10 m, the frame was rebased or the sector set changed: positions come from the emitted sector vertices (bilinear in the cell) through the sector object matrix, so it works in both emit modes.
+    /// RG-187 / RG-193: merged-mesh grass tufts within ~40 m of the camera, on natural ground only (no road / street / verge, no beach, no steep slope, thinner in forest).
+    /// RG-193 replaces the procedural blades with the 5 RG-191 grass_medium_02 card tuft variants + 4x2 atlas (falls back to procedural blades if missing). No shadow casting.
     /// </summary>
     public sealed class PlanetGrassLayer : IDisposable
     {
-        public const float Radius = 42f; public const int MaxInstances = 6000; const int PerCell = 16;
-        readonly Mesh mesh; readonly Material mat; readonly Matrix4x4[] all = new Matrix4x4[MaxInstances]; Mesh frameMesh; Vector3[] tv; Vector4[] tuv; int[] tidx; Vector3[] tmplV; Vector2[] tmplUv; int[] tmplI;
+        public const float Radius = 42f; public const int MaxInstances = 8000; const int PerCell = 20;
+        readonly Mesh fallbackMesh; readonly Material mat; readonly Matrix4x4[] all = new Matrix4x4[MaxInstances]; readonly byte[] variants = new byte[MaxInstances];
+        Mesh frameMesh;
+        Vector3[] tv; Vector2[] tuv0; Vector4[] tuv1; int[] tidx;
+        Vector3[][] tmplV; Vector2[][] tmplUv; float[][] tmplW; int[][] tmplI; int tmplCount;
+        Texture2D atlasTex;
+        Task<PlanetVegetationLoader.PackRaw> loadTask;
+        bool cardsChecked, useCards;
         int count, logs; Vector3 builtAt = new Vector3(1e9f, 0, 0); int sig = -1;
-        public int Instances => count; public double BuildMs;
+        public int Instances => count;
+        public int Triangles { get; private set; }
+        public double BuildMs;
 
         public PlanetGrassLayer()
         {
-            mesh = BuildTuft();
+            fallbackMesh = BuildTuft();
             Shader sh = Resources.Load<Shader>("Planet/PlanetGrass");
-            mat = new Material(sh) { name = "planet grass" };   // not GPU-instanced: the instancing variants of a Resources shader are stripped when no build material uses them; the tufts are merged into one mesh per rebuild instead
+            mat = new Material(sh) { name = "planet grass" };
             frameMesh = new Mesh { name = "planet grass merged" }; frameMesh.indexFormat = IndexFormat.UInt32; frameMesh.MarkDynamic();
-            tmplV = mesh.vertices; tmplUv = mesh.uv; tmplI = mesh.triangles;
+            SetFallbackTemplates();
+            loadTask = PlanetVegetationLoader.BeginLoad();
         }
 
-        // 6 thin blades fanned around the tuft centre (single triangles, uv.y = height 0..1)
+        void SetFallbackTemplates()
+        {
+            tmplCount = 1;
+            tmplV = new[] { fallbackMesh.vertices };
+            Vector2[] uvs = fallbackMesh.uv;
+            var w = new float[uvs.Length];
+            for (int i = 0; i < uvs.Length; i++) w[i] = uvs[i].y;
+            tmplUv = new[] { uvs };
+            tmplW = new[] { w };
+            tmplI = new[] { fallbackMesh.triangles };
+            mat.SetFloat("_UseTex", 0f);
+        }
+
+        void EnsureCards()
+        {
+            if (cardsChecked || loadTask == null || !loadTask.IsCompleted) return;
+            cardsChecked = true;
+            var raw = loadTask.Result;
+            if (!raw.Ok || raw.Grass == null || raw.Grass.Tufts == null || raw.Grass.Tufts.Length == 0)
+            {
+                Debug.LogWarning("RG-193 grass cards missing (" + (raw.Error ?? "no grass_medium_02") + "); keeping procedural grass blades.");
+                return;
+            }
+            try
+            {
+                atlasTex = PlanetVegetationLoader.LoadCutoutTexture(raw.Grass.FoliagePng, 0.42f, TextureWrapMode.Clamp, "planet_grass_atlas");
+                int n = raw.Grass.Tufts.Length;
+                tmplV = new Vector3[n][]; tmplUv = new Vector2[n][]; tmplW = new float[n][]; tmplI = new int[n][];
+                for (int t = 0; t < n; t++)
+                {
+                    var td = raw.Grass.Tufts[t];
+                    tmplV[t] = td.Pos; tmplUv[t] = td.Uv; tmplI[t] = td.Indices;
+                    var w = new float[td.Col.Length];
+                    for (int i = 0; i < w.Length; i++) w[i] = td.Col[i].a / 255f;
+                    tmplW[t] = w;
+                }
+                tmplCount = n;
+                mat.SetTexture("_MainTex", atlasTex);
+                mat.SetFloat("_UseTex", 1f);
+                useCards = true;
+                sig = -1;   // force rebuild with real grass cards
+            }
+            catch (Exception e)
+            {
+                Debug.LogWarning("RG-193 grass card load failed (" + e.Message + "); keeping procedural grass blades.");
+                SetFallbackTemplates();
+            }
+        }
+
+        // Fallback: 6 thin blades fanned around the tuft centre (single triangles, uv.y = height 0..1)
         static Mesh BuildTuft()
         {
             var v = new List<Vector3>(); var uv = new List<Vector2>(); var idx = new List<int>();
@@ -46,11 +105,11 @@ namespace NightRacer.PlanetViewer
         /// <summary>Call once per frame after the sectors were synced. sig changes whenever the sector set / frame changed.</summary>
         internal void Update(Vector3 cam, Dictionary<WhatIf.Planet.SectorId, PObj> sectors, int signature, bool shadowsOff = true)
         {
+            EnsureCards();
             if (signature != sig || (cam - builtAt).sqrMagnitude > 100f) { builtAt = cam; Rebuild(cam, sectors); BuildMesh(); sig = signature; }
             camPos = cam; if (target == null) { Camera c = Camera.main; if (c == null && Camera.allCamerasCount > 0) c = Camera.allCameras[0]; if (c != null) SetCamera(c); }
         }
 
-        // submitted from beginCameraRendering for the viewer camera (the shot tool renders with an extra Camera.Render() at the end of a frame, like PlanetScatterLayer / WorldGenScatter)
         Vector3 camPos; Camera target; bool hooked;
         public void SetCamera(Camera c) { target = c; if (!hooked) { RenderPipelineManager.beginCameraRendering += OnBegin; hooked = true; } }
         void OnBegin(ScriptableRenderContext ctx, Camera c)
@@ -76,8 +135,7 @@ namespace NightRacer.PlanetViewer
                         int a = j * V + i, b = a + 1, cc = a + V, dd = cc + 1;
                         Vector3 pc = m.MultiplyPoint3x4((vt[a].pos + vt[dd].pos) * 0.5f); float dx = pc.x - cam.x, dz = pc.z - cam.z;
                         if (dx * dx + dz * dz > r2 + 30f * Radius) continue;
-                        // eligibility of the cell: natural ground on all four corners
-                        float minEff = 1e9f, maxForest = 0, minH = 1e9f, minNy = 1; var eff = ex.Eff;   // eff: distance to the nearest WorldGen road outline (PlanetRoad.Bake)
+                        float minEff = 1e9f, maxForest = 0, minH = 1e9f, minNy = 1; var eff = ex.Eff;
                         for (int q = 0; q < 4; q++)
                         {
                             int n = q == 0 ? a : (q == 1 ? b : (q == 2 ? cc : dd));
@@ -85,7 +143,7 @@ namespace NightRacer.PlanetViewer
                             maxForest = Mathf.Max(maxForest, g[n].forest); minH = Mathf.Min(minH, g[n].h); minNy = Mathf.Min(minNy, vt[n].nrm.y);
                         }
                         if (minEff < 2.2f || minH < 2.5f || minNy < 0.8f) continue;
-                        float dens = 1f - 0.7f * maxForest;
+                        float dens = 1f - 0.45f * maxForest;
                         uint seed = Hash((uint)(d.Id.Col * 73856093) ^ (uint)(d.Id.Row * 19349663) ^ (uint)(d.Id.Face * 83492791) ^ (uint)(a * 2654435761u));
                         for (int k = 0; k < PerCell; k++)
                         {
@@ -96,31 +154,53 @@ namespace NightRacer.PlanetViewer
                             if (ddx * ddx + ddz * ddz > r2) continue;
                             if (count >= MaxInstances) { BuildMs = sw.Elapsed.TotalMilliseconds; return; }
                             float yaw = ((seed >> 16) & 0xffff) / 65535f * 360f; Quaternion rot = p.Go.transform.rotation * Quaternion.Euler(0, yaw, 0);
+                            variants[count] = (byte)(((seed >> 8) & 0xff) % tmplCount);
                             all[count++] = Matrix4x4.TRS(wp, rot, Vector3.one);
                         }
                     }
             }
             BuildMs = sw.Elapsed.TotalMilliseconds;
-            if (logs++ < 40) Debug.Log("RG-187 grass: " + count + " tufts, " + BuildMs.ToString("F2") + " ms, sectors " + sectors.Count);
+            if (logs++ < 40) Debug.Log("RG-193 grass (" + (useCards ? "cards" : "fallback") + "): " + count + " tufts, " + BuildMs.ToString("F2") + " ms, sectors " + sectors.Count);
         }
 
-        // merges the tufts into one world-space mesh: position, uv0 = (height 0..1, origin xyz) for the shader's per-tuft variation and fade
         void BuildMesh()
         {
-            int tvn = tmplV.Length, n = count * tvn, ni = count * tmplI.Length;
-            if (tv == null || tv.Length < n) { tv = new Vector3[n + 4096]; tuv = new Vector4[n + 4096]; tidx = new int[ni + 8192]; }
+            int n = 0, ni = 0;
+            for (int k = 0; k < count; k++) { int t = variants[k]; n += tmplV[t].Length; ni += tmplI[t].Length; }
+            if (tv == null || tv.Length < n) { tv = new Vector3[n + 4096]; tuv0 = new Vector2[n + 4096]; tuv1 = new Vector4[n + 4096]; }
+            if (tidx == null || tidx.Length < ni) { tidx = new int[ni + 8192]; }
+            int vo = 0, io = 0;
             for (int k = 0; k < count; k++)
             {
-                Matrix4x4 m = all[k]; Vector3 org = m.GetColumn(3); int vo = k * tvn;
-                for (int v = 0; v < tvn; v++) { tv[vo + v] = m.MultiplyPoint3x4(tmplV[v]); tuv[vo + v] = new Vector4(tmplUv[v].y, org.x, org.y, org.z); }
-                int io = k * tmplI.Length; for (int i = 0; i < tmplI.Length; i++) tidx[io + i] = vo + tmplI[i];
+                int t = variants[k];
+                Vector3[] sv = tmplV[t]; Vector2[] suv = tmplUv[t]; float[] sw = tmplW[t]; int[] si = tmplI[t];
+                Matrix4x4 m = all[k]; Vector3 org = m.GetColumn(3);
+                for (int v = 0; v < sv.Length; v++)
+                {
+                    tv[vo + v] = m.MultiplyPoint3x4(sv[v]);
+                    tuv0[vo + v] = suv[v];
+                    tuv1[vo + v] = new Vector4(sw[v], org.x, org.y, org.z);
+                }
+                for (int i = 0; i < si.Length; i++) tidx[io + i] = vo + si[i];
+                vo += sv.Length; io += si.Length;
             }
             frameMesh.Clear();
+            Triangles = ni / 3;
             if (count == 0) return;
-            frameMesh.SetVertices(tv, 0, n); frameMesh.SetUVs(0, tuv, 0, n); frameMesh.SetIndices(tidx, 0, ni, MeshTopology.Triangles, 0, false);
+            frameMesh.SetVertices(tv, 0, n);
+            frameMesh.SetUVs(0, tuv0, 0, n);
+            frameMesh.SetUVs(1, tuv1, 0, n);
+            frameMesh.SetIndices(tidx, 0, ni, MeshTopology.Triangles, 0, false);
             frameMesh.bounds = new Bounds(builtAt, Vector3.one * (2f * Radius + 60f));
         }
 
-        public void Dispose() { if (hooked) { RenderPipelineManager.beginCameraRendering -= OnBegin; hooked = false; } UnityEngine.Object.Destroy(mesh); UnityEngine.Object.Destroy(frameMesh); UnityEngine.Object.Destroy(mat); }
+        public void Dispose()
+        {
+            if (hooked) { RenderPipelineManager.beginCameraRendering -= OnBegin; hooked = false; }
+            UnityEngine.Object.Destroy(fallbackMesh);
+            UnityEngine.Object.Destroy(frameMesh);
+            UnityEngine.Object.Destroy(mat);
+            if (atlasTex != null) UnityEngine.Object.Destroy(atlasTex);
+        }
     }
 }

@@ -16,9 +16,11 @@ namespace NightRacer.PlanetViewer
     public static class PlanetScatter
     {
         public const byte Tree = 0, Bush = 1, House = 2, StreetTree = 3, Rock = 10;
-        public const int RockVariants = 3, V = 65, Cap = 1600;
+        public const int RockVariants = 3, V = 65, Cap = 1800, TreeCap = 1750, BushCap = 2200;
         // clearances (m) from the nearest road / street lattice vertex, measured on top of one cell for the discretisation
-        public const float ClearTreeM = 7f, ClearBushM = 5f, ClearRockM = 6f, ClearHouseM = 12f, StreetTreeMinM = 2.2f, StreetTreeMaxM = 5.5f, TreeLineSlope = 0.8660254f /* cos 30 deg */, HouseSlope = 0.9945219f /* cos 6 deg */, RockSlope = 0.9063078f /* cos 25 deg */;
+        public const float ClearTreeM = 5.5f, ClearBushM = 2.5f, ClearRockM = 6f, ClearHouseM = 12f, StreetTreeMinM = 2.2f, StreetTreeMaxM = 5.5f, TreeLineSlope = 0.8660254f /* cos 30 deg */, HouseSlope = 0.9945219f /* cos 6 deg */, RockSlope = 0.9063078f /* cos 25 deg */;
+        // RG-193: raised forest tree & understorey density on a 1-cell (~4 m) lattice so forest crowns close at the forest edge
+        public const float ForestTreeDensity = 0.28f, ForestBushDensity = 0.24f;
         const int Win = 4;   // search window (cells) of the road distance field
 
         sealed class Scratch { public float[] DAny = new float[V * V], DStreet = new float[V * V], Ny = new float[V * V]; public sbyte[] Sx = new sbyte[V * V], Sz = new sbyte[V * V]; }
@@ -105,36 +107,38 @@ namespace NightRacer.PlanetViewer
                         res.Add(new PInst { Kind = StreetTree, Variant = 0, X = Bil(lx, fi, fj), Y = Bil(ly, fi, fj), Z = Bil(lz, fi, fj), Yaw = U01(Mix(k ^ 5UL)) * 6.2831853f, Scale = 0.7f + U01(Mix(k ^ 9UL)) * 0.25f });
                     }
 
-            // forest trees: 2-cell lattice, density = forest, not on / next to a road, not in water, slope < 30 deg, not within 12 m of a house
+            // forest trees: 1-cell lattice (~4 m), density = forest * ForestTreeDensity, not on / next to a road, not in water, slope < 30 deg, not within 12 m of a house
             int trees = 0;
-            for (int gj = 0; gj < (V - 1) / 2; gj++)
-                for (int gi = 0; gi < (V - 1) / 2; gi++)
+            for (int gj = 0; gj < V - 1 && trees < TreeCap; gj++)
+                for (int gi = 0; gi < V - 1 && trees < TreeCap; gi++)
                 {
                     ulong k = Key(seed, id, Tree, gi, gj);
-                    float fi = gi * 2f + 0.5f + U01(k) * 1.5f, fj = gj * 2f + 0.5f + U01(Mix(k)) * 1.5f;
+                    float fi = gi + 0.12f + U01(k) * 0.76f, fj = gj + 0.12f + U01(Mix(k)) * 0.76f;
                     int ci = (int)(fi + 0.5f), cj = (int)(fj + 0.5f), cn = cj * V + ci;
                     float f = Bil(forest, fi, fj); if (f <= 0.02f) continue;
-                    if (U01(Mix(Mix(k))) > f * 0.85f) continue;
+                    if (U01(Mix(Mix(k))) > f * ForestTreeDensity) continue;
                     if (!Free(s, surf, h, cn, ci, cj, cs, ClearTreeM, 2.0f)) continue;
                     if (s.Ny[cn] < TreeLineSlope) continue;
                     float x = Bil(lx, fi, fj), z = Bil(lz, fi, fj);
                     if (NearHouse(houses, x, z, 12f)) continue;
-                    if (++trees > 1500) break;
+                    trees++;
                     res.Add(new PInst { Kind = Tree, Variant = 0, X = x, Y = Bil(ly, fi, fj), Z = z, Yaw = U01(Mix(k ^ 3UL)) * 6.2831853f, Scale = 0.75f + U01(Mix(k ^ 11UL)) * 0.6f });
                 }
 
-            // bushes: 3-cell lattice, thinner, also at clearings (half the forest density + a floor), 5 m from a road
-            for (int gj = 0; gj < (V - 1) / 3; gj++)
-                for (int gi = 0; gi < (V - 1) / 3; gi++)
+            // bushes / understorey: 1-cell lattice (~4 m) in forest & forest edges, ClearBushM from a road
+            int bushes = 0;
+            for (int gj = 0; gj < V - 1 && bushes < BushCap; gj++)
+                for (int gi = 0; gi < V - 1 && bushes < BushCap; gi++)
                 {
                     ulong k = Key(seed, id, Bush, gi, gj);
-                    float fi = gi * 3f + 0.5f + U01(k) * 2.2f, fj = gj * 3f + 0.5f + U01(Mix(k)) * 2.2f;
+                    float fi = gi + 0.12f + U01(k) * 0.76f, fj = gj + 0.12f + U01(Mix(k)) * 0.76f;
                     int ci = (int)(fi + 0.5f), cj = (int)(fj + 0.5f), cn = cj * V + ci;
-                    float f = Bil(forest, fi, fj); float p = f * 0.5f + (f > 0.02f ? 0.05f : 0f); if (p <= 0f) continue;
+                    float f = Bil(forest, fi, fj); float p = f * ForestBushDensity + (f > 0.02f ? 0.05f : 0f); if (p <= 0f) continue;
                     if (U01(Mix(Mix(k))) > p) continue;
                     if (!Free(s, surf, h, cn, ci, cj, cs, ClearBushM, 1.5f)) continue;
                     if (s.Ny[cn] < TreeLineSlope) continue;
                     float x = Bil(lx, fi, fj), z = Bil(lz, fi, fj); if (NearHouse(houses, x, z, 9f)) continue;
+                    bushes++;
                     res.Add(new PInst { Kind = Bush, Variant = 0, X = x, Y = Bil(ly, fi, fj), Z = z, Yaw = U01(Mix(k ^ 3UL)) * 6.2831853f, Scale = 0.7f + U01(Mix(k ^ 13UL)) * 0.8f });
                 }
 
