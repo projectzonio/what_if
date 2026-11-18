@@ -29,6 +29,7 @@ namespace NightRacer.Flight
         public bool ManualInputEnabled = true;
         public bool AssistEnabled { get => Assist.Enabled; set => Assist.Enabled = value; }
         public bool AutopilotOverride;
+        public bool GodMode;
         public FlightControlInput ScriptInput;
         public Func<float, FlightControlInput> AutopilotTick;
         public Action OnManualReset;
@@ -37,6 +38,9 @@ namespace NightRacer.Flight
         public FlightControlInput AppliedInput { get; private set; }
         public AeroOutput LastAero { get; private set; }
         public AtmosphereSample LastAtmo { get; private set; }
+        public float EnginePower { get; private set; }
+        public float Airbrake { get; private set; }
+        public PVec3 PlanetDir { get; private set; } = new PVec3(0, 1, 0);
 
         public float SpeedMs { get; private set; }
         public float VerticalSpeedMs { get; private set; }
@@ -68,6 +72,7 @@ namespace NightRacer.Flight
         // Smooth keyboard stick state
         float keyElev, keyAil, keyRud;
         float manualThrottle = 0.65f;
+        float manualAirbrake;
         bool manualGear = true;
         float manualFlaps;
 
@@ -115,6 +120,9 @@ namespace NightRacer.Flight
 
             manualGear = gearDown;
             manualThrottle = Mathf.Clamp01(throttle);
+            EnginePower = manualThrottle;
+            manualAirbrake = 0f;
+            Airbrake = 0f;
             Gear.Deploy = gearDown ? 1f : 0f;
             PlaneMesh.SetGearPose(Visual, Gear.Deploy);
             if (resetAssist) Assist.Reset();
@@ -126,7 +134,7 @@ namespace NightRacer.Flight
             safeDir = dir.Normalized();
             safeHeading = heading.Normalized();
             safeAltAglM = Math.Max(320.0, altAglM);
-            safeSpeedMs = Mathf.Max(speedMs, 110f);
+            safeSpeedMs = Mathf.Max(speedMs, 90f);
             hasSafePose = true;
         }
 
@@ -190,6 +198,7 @@ namespace NightRacer.Flight
             if (Input.GetKeyDown(KeyCode.G)) manualGear = !manualGear;
             if (Input.GetKeyDown(KeyCode.V)) manualFlaps = manualFlaps > 0.5f ? 0f : 1f;
             if (Input.GetKeyDown(KeyCode.T)) Assist.Enabled = !Assist.Enabled;
+            if (Input.GetKeyDown(KeyCode.I)) GodMode = !GodMode;
             if (Input.GetKeyDown(KeyCode.R))
             {
                 if (OnManualReset != null) OnManualReset();
@@ -197,21 +206,24 @@ namespace NightRacer.Flight
                 return;
             }
 
-            // Throttle
+            // Throttle (0.40/s ramp)
             float thrDelta = 0f;
-            if (Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift)) thrDelta += 0.55f;
-            if (Input.GetKey(KeyCode.LeftControl) || Input.GetKey(KeyCode.RightControl)) thrDelta -= 0.55f;
+            if (Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift)) thrDelta += 0.40f;
+            bool ctrlHeld = Input.GetKey(KeyCode.LeftControl) || Input.GetKey(KeyCode.RightControl);
+            if (ctrlHeld) thrDelta -= 0.40f;
 
             // Keyboard flight controls: W/S nose down/up, A/D roll, Q/E yaw
             float targetElev = (Input.GetKey(KeyCode.S) ? 1f : 0f) - (Input.GetKey(KeyCode.W) ? 1f : 0f);
             float targetAil = (Input.GetKey(KeyCode.D) ? 1f : 0f) - (Input.GetKey(KeyCode.A) ? 1f : 0f);
             float targetRud = (Input.GetKey(KeyCode.E) ? 1f : 0f) - (Input.GetKey(KeyCode.Q) ? 1f : 0f);
-            float brakes = Input.GetKey(KeyCode.B) ? 1f : 0f;
+            bool bHeld = Input.GetKey(KeyCode.B);
+            float brakes = bHeld ? 1f : 0f;
 
-            float rate = 7.5f;
-            keyElev = Mathf.MoveTowards(keyElev, targetElev, dt * rate);
-            keyAil = Mathf.MoveTowards(keyAil, targetAil, dt * rate);
-            keyRud = Mathf.MoveTowards(keyRud, targetRud, dt * rate);
+            const float pressRate = 3.5f;
+            const float releaseRate = 5.5f;
+            keyElev = Mathf.MoveTowards(keyElev, targetElev, dt * (Mathf.Abs(targetElev) > 0.05f ? pressRate : releaseRate));
+            keyAil = Mathf.MoveTowards(keyAil, targetAil, dt * (Mathf.Abs(targetAil) > 0.05f ? pressRate : releaseRate));
+            keyRud = Mathf.MoveTowards(keyRud, targetRud, dt * (Mathf.Abs(targetRud) > 0.05f ? pressRate : releaseRate));
 
             float elev = keyElev, ail = keyAil, rud = keyRud;
 
@@ -230,15 +242,23 @@ namespace NightRacer.Flight
                     if (Mathf.Abs(ly) > 0.01f) elev = Mathf.Clamp(elev - ly, -1f, 1f); // pull back = nose up
                     float rt = xs.Gamepad.RightTrigger / 255f;
                     float lt = xs.Gamepad.LeftTrigger / 255f;
-                    if (rt > 0.08f) thrDelta += rt * 0.65f;
-                    if (lt > 0.08f) thrDelta -= lt * 0.65f;
+                    if (rt > 0.08f) thrDelta += rt * 0.50f;
+                    if (lt > 0.08f) thrDelta -= lt * 0.50f;
                     if ((xs.Gamepad.Buttons & 0x0100) != 0) rud = Mathf.Clamp(rud - 1f, -1f, 1f); // LeftShoulder
                     if ((xs.Gamepad.Buttons & 0x0200) != 0) rud = Mathf.Clamp(rud + 1f, -1f, 1f); // RightShoulder
                     if ((xs.Gamepad.Buttons & 0x1000) != 0) brakes = 1f; // A
                 }
             }
 
+            elev = StickCurve(Mathf.Clamp(elev, -1f, 1f));
+            ail = StickCurve(Mathf.Clamp(ail, -1f, 1f));
+            rud = StickCurve(Mathf.Clamp(rud, -1f, 1f));
+
             manualThrottle = Mathf.Clamp01(manualThrottle + thrDelta * dt);
+            bool airborne = Gear.GroundedCount == 0 && AltAglM > 1.2;
+            bool wantAirbrake = airborne && (brakes > 0.5f || (ctrlHeld && manualThrottle <= 0.08f));
+            manualAirbrake = Mathf.MoveTowards(manualAirbrake, wantAirbrake ? 1f : 0f, dt * 2.5f);
+            Airbrake = manualAirbrake;
 
             RawInput = new FlightControlInput
             {
@@ -248,7 +268,8 @@ namespace NightRacer.Flight
                 Rudder = rud,
                 Flaps = manualFlaps,
                 GearDown = manualGear,
-                Brakes = brakes
+                Brakes = brakes,
+                Airbrake = manualAirbrake
             };
         }
 
@@ -273,10 +294,29 @@ namespace NightRacer.Flight
             if (ss.Kind == SurfaceKind.Ocean || ss.Kind == SurfaceKind.Sea || ss.Kind == SurfaceKind.Lake)
             {
                 double waterLevel = ss.Kind == SurfaceKind.Lake ? ss.WaterLevelM : 0.0;
-                if (AltMslM <= waterLevel + 0.65)
+                if (AltMslM <= waterLevel + 0.8)
                 {
-                    TriggerCrash("water contact");
-                    return;
+                    if (GodMode)
+                    {
+                        Vector3 upW = pview.Frame.DirToUnity(dir).normalized;
+                        Vector3 minPos = pview.Frame.ToUnity(dir * (CubeSphere.Radius + waterLevel + 0.85));
+                        if (Vector3.Dot(pos - minPos, upW) < 0f)
+                        {
+                            pos = minPos;
+                            Body.position = pos;
+                        }
+                        float vUp = Vector3.Dot(velW, upW);
+                        if (vUp < 1.5f)
+                        {
+                            velW += upW * (1.5f - vUp);
+                            Body.linearVelocity = velW;
+                        }
+                    }
+                    else if (AltMslM <= waterLevel + 0.65)
+                    {
+                        TriggerCrash("water contact");
+                        return;
+                    }
                 }
             }
 
@@ -289,6 +329,13 @@ namespace NightRacer.Flight
                 : Assist.ApplyAssist(raw, SpeedMs, FpaDeg, PitchDeg, BankDeg, PitchRateDegS, RollRateDegS, LastAero.BetaDeg, airborne, dt);
             AppliedInput = cmd;
 
+            // Engine spool (1.8/s) & nonlinear thrust curve (0.25*p + 0.75*p^2)
+            float cmdThr = Mathf.Clamp01(cmd.Throttle);
+            EnginePower = Mathf.MoveTowards(EnginePower, cmdThr, dt * 1.8f);
+            Airbrake = Mathf.Clamp01(cmd.Airbrake);
+            FlightControlInput aeroCmd = cmd;
+            aeroCmd.Throttle = 0.25f * EnginePower + 0.75f * EnginePower * EnginePower;
+
             // Body-frame velocities
             Quaternion invRot = Quaternion.Inverse(rot);
             Vector3 vBodyU = invRot * velW;
@@ -297,10 +344,10 @@ namespace NightRacer.Flight
             var atmo = Atmosphere.Sample(AltMslM);
             LastAtmo = atmo;
             var aeroOut = Aero.Evaluate(
-                new FlightVec3(vBodyU.x, vBodyU.y, vBodyU.z),
+                new Vector3(vBodyU.x, vBodyU.y, vBodyU.z) is Vector3 vb ? new FlightVec3(vb.x, vb.y, vb.z) : FlightVec3.Zero,
                 new FlightVec3(wBodyU.x, wBodyU.y, wBodyU.z),
                 atmo,
-                cmd);
+                aeroCmd);
             LastAero = aeroOut;
 
             Body.AddRelativeForce(new Vector3(aeroOut.ForceBodyN.X, aeroOut.ForceBodyN.Y, aeroOut.ForceBodyN.Z), ForceMode.Force);
@@ -312,7 +359,7 @@ namespace NightRacer.Flight
             PlaneMesh.SetGearPose(Visual, Gear.Deploy);
 
             // Hard landing / high-bank ground check on gear
-            if (Gear.GroundedCount > 0 && (-VerticalSpeedMs > 8.0f || Mathf.Abs(BankDeg) > 30f))
+            if (!GodMode && Gear.GroundedCount > 0 && (-VerticalSpeedMs > 8.0f || Mathf.Abs(BankDeg) > 30f))
             {
                 TriggerCrash("hard landing / bank > 30 deg");
                 return;
@@ -321,7 +368,8 @@ namespace NightRacer.Flight
             // Load factor G (lift + normal gear reaction along body +Y)
             Vector3 gearLocal = invRot * (Vector3.up * (Gear.States[0].NormalForceN + Gear.States[1].NormalForceN + Gear.States[2].NormalForceN));
             LoadFactorG = (aeroOut.ForceBodyN.Y + gearLocal.y) / (Aero.MassKg * 9.81f);
-            StallWarning = airborne && (aeroOut.Stalled || (SpeedMs < (cmd.Flaps > 0.5f ? 39f : 46f) && AltAglM > 8.0));
+            float stallThresh = Aero.WingAreaM2 > 21f ? (cmd.Flaps > 0.5f ? 31f : 37f) : (cmd.Flaps > 0.5f ? 39f : 46f);
+            StallWarning = airborne && (aeroOut.Stalled || (SpeedMs < stallThresh && AltAglM > 8.0));
 
             // Record safe air pose (>= 300 m AGL, level, flying)
             if (AltAglM >= 300.0 && Mathf.Abs(BankDeg) < 25f && SpeedMs > 55f)
@@ -336,7 +384,7 @@ namespace NightRacer.Flight
 
         void CheckCollisionCrash(Collision col)
         {
-            if (InCrashFreeze) return;
+            if (GodMode || InCrashFreeze) return;
             if (col.collider == null || col.collider.gameObject.layer == PlaneLayer) return;
             if (-VerticalSpeedMs > 8.0f || Mathf.Abs(BankDeg) > 30f || !AppliedInput.GearDown)
             {
@@ -389,6 +437,7 @@ namespace NightRacer.Flight
             {
                 PVec3 pPlanet = pview.Frame.FromUnity(pos);
                 PVec3 dir = pPlanet.Normalized();
+                PlanetDir = dir;
                 AltMslM = pPlanet.Length - CubeSphere.Radius;
                 double gh = PlanetColors.Surface(planetSeed).Height(dir);
                 AltAglM = Math.Max(0.0, AltMslM - gh);
@@ -408,14 +457,25 @@ namespace NightRacer.Flight
 
             PitchDeg = Mathf.Asin(Mathf.Clamp(fwd.y, -1f, 1f)) * Mathf.Rad2Deg;
             BankDeg = Mathf.Atan2(-right.y, up.y) * Mathf.Rad2Deg;
-            float hdg = Mathf.Atan2(fwd.x, fwd.z) * Mathf.Rad2Deg;
-            HeadingDeg = (hdg % 360f + 360f) % 360f;
+            if (pview != null)
+            {
+                Vector3 fwdFlat = new Vector3(fwd.x, 0f, fwd.z);
+                if (fwdFlat.sqrMagnitude < 1e-6f) fwdFlat = Vector3.forward;
+                HeadingDeg = (float)PlanetNavigation.TrueNorthHeadingDeg(PlanetDir, pview.Frame.DirFromUnity(fwdFlat));
+            }
+            else
+            {
+                float hdg = Mathf.Atan2(fwd.x, fwd.z) * Mathf.Rad2Deg;
+                HeadingDeg = (hdg % 360f + 360f) % 360f;
+            }
             FpaDeg = SpeedMs > 2f ? Mathf.Asin(Mathf.Clamp(velW.y / SpeedMs, -1f, 1f)) * Mathf.Rad2Deg : 0f;
 
             Vector3 angLocal = Quaternion.Inverse(rot) * angW;
             PitchRateDegS = -angLocal.x * Mathf.Rad2Deg;
             RollRateDegS = -angLocal.z * Mathf.Rad2Deg;
         }
+
+        static float StickCurve(float x) => Mathf.Sign(x) * (0.35f * Mathf.Abs(x) + 0.65f * x * x);
 
         static float DeadzoneStick(float v, float dz)
         {

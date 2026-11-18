@@ -110,8 +110,8 @@ namespace NightRacer.Flight
 
             // 6. Colliders (on planeLayer, excluded from gear raycasts)
             var fuseCol = rootGo.AddComponent<BoxCollider>();
-            fuseCol.center = new Vector3(0f, 0.08f, 0.35f);
-            fuseCol.size = new Vector3(1.10f, 0.72f, 7.6f);
+            fuseCol.center = new Vector3(0f, 0.22f, 0.35f);
+            fuseCol.size = new Vector3(1.10f, 0.56f, 7.6f);
 
             var wingGo = new GameObject("WingCollider");
             wingGo.layer = planeLayer;
@@ -186,27 +186,28 @@ namespace NightRacer.Flight
             }
         }
 
+        // (z, rx, ry, yOffset) from nose (+5.25) to tail (-5.45)
+        static readonly float[,] FuselageStations =
+        {
+            {  5.25f, 0.03f, 0.03f, -0.08f },
+            {  4.70f, 0.22f, 0.20f, -0.06f },
+            {  3.80f, 0.40f, 0.36f, -0.04f },
+            {  2.60f, 0.54f, 0.48f, -0.01f },
+            {  1.20f, 0.62f, 0.54f,  0.02f },
+            { -0.40f, 0.64f, 0.56f,  0.02f },
+            { -2.20f, 0.56f, 0.50f,  0.03f },
+            { -4.00f, 0.44f, 0.42f,  0.04f },
+            { -5.45f, 0.33f, 0.33f,  0.04f },
+        };
+
         static void AddLoftedFuselage(MeshBuild mb, int radial)
         {
-            // (z, rx, ry, yOffset) from nose (+5.2) to tail (-5.5)
-            float[,] stations =
-            {
-                {  5.25f, 0.03f, 0.03f, -0.08f },
-                {  4.70f, 0.22f, 0.20f, -0.06f },
-                {  3.80f, 0.40f, 0.36f, -0.04f },
-                {  2.60f, 0.54f, 0.48f, -0.01f },
-                {  1.20f, 0.62f, 0.54f,  0.02f },
-                { -0.40f, 0.64f, 0.56f,  0.02f },
-                { -2.20f, 0.56f, 0.50f,  0.03f },
-                { -4.00f, 0.44f, 0.42f,  0.04f },
-                { -5.45f, 0.33f, 0.33f,  0.04f },
-            };
-            int n = stations.GetLength(0);
+            int n = FuselageStations.GetLength(0);
             var rings = new Vector3[n][];
             for (int s = 0; s < n; s++)
             {
                 rings[s] = new Vector3[radial];
-                float z = stations[s, 0], rx = stations[s, 1], ry = stations[s, 2], yo = stations[s, 3];
+                float z = FuselageStations[s, 0], rx = FuselageStations[s, 1], ry = FuselageStations[s, 2], yo = FuselageStations[s, 3];
                 for (int r = 0; r < radial; r++)
                 {
                     float a = 2f * Mathf.PI * r / radial;
@@ -218,21 +219,23 @@ namespace NightRacer.Flight
                 for (int r = 0; r < radial; r++)
                 {
                     int rn = (r + 1) % radial;
-                    mb.AddQuad(rings[s][r], rings[s + 1][r], rings[s + 1][rn], rings[s][rn]);
+                    mb.AddQuad(rings[s][r], rings[s][rn], rings[s + 1][rn], rings[s + 1][r]);
                 }
             }
-            // Nose cap & tail cap
+            // Nose cap (+Z outward) & tail cap (-Z outward)
             Vector3 noseTip = new Vector3(0f, -0.08f, 5.35f);
+            Vector3 tailCenter = new Vector3(0f, FuselageStations[n - 1, 3], FuselageStations[n - 1, 0]);
             for (int r = 0; r < radial; r++)
             {
                 int rn = (r + 1) % radial;
                 mb.AddTri(noseTip, rings[0][rn], rings[0][r]);
+                mb.AddTri(tailCenter, rings[n - 1][r], rings[n - 1][rn]);
             }
         }
 
         static void AddCanopy(MeshBuild mb, int radial)
         {
-            // Raised cockpit canopy along z = +2.8 .. +0.3
+            // Raised cockpit canopy along z = +2.85 .. +0.05
             float[,] st =
             {
                 { 2.85f, 0.16f, 0.05f, 0.38f },
@@ -250,7 +253,8 @@ namespace NightRacer.Flight
                 for (int r = 0; r < radial; r++)
                 {
                     float a = Mathf.PI * ((float)r / (radial - 1) - 0.5f); // upper arch -pi/2 .. +pi/2
-                    rings[s][r] = new Vector3(Mathf.Sin(a) * rx, Mathf.Cos(a) * ry + yo, z);
+                    float y = (r == 0 || r == radial - 1) ? yo - 0.10f : Mathf.Cos(a) * ry + yo;
+                    rings[s][r] = new Vector3(Mathf.Sin(a) * rx, y, z);
                 }
             }
             for (int s = 0; s < n - 1; s++)
@@ -259,6 +263,13 @@ namespace NightRacer.Flight
                 {
                     mb.AddQuad(rings[s][r], rings[s][r + 1], rings[s + 1][r + 1], rings[s + 1][r]);
                 }
+            }
+            Vector3 frontCenter = new Vector3(0f, st[0, 3] - 0.10f, st[0, 0]);
+            Vector3 rearCenter = new Vector3(0f, st[n - 1, 3] - 0.10f, st[n - 1, 0]);
+            for (int r = 0; r < radial - 1; r++)
+            {
+                mb.AddTri(frontCenter, rings[0][r + 1], rings[0][r]);
+                mb.AddTri(rearCenter, rings[n - 1][r], rings[n - 1][r + 1]);
             }
         }
 
@@ -323,14 +334,23 @@ namespace NightRacer.Flight
 
         static void AddFuselageStripes(MeshBuild mb)
         {
+            int n = FuselageStations.GetLength(0);
             for (int side = -1; side <= 1; side += 2)
             {
-                float xF = side * 0.56f, xM = side * 0.65f, xA = side * 0.46f;
-                Vector3 a1 = new Vector3(xF, 0.08f, 2.8f), a2 = new Vector3(xF, -0.06f, 2.8f);
-                Vector3 b1 = new Vector3(xM, 0.12f, -0.4f), b2 = new Vector3(xM, -0.04f, -0.4f);
-                Vector3 c1 = new Vector3(xA, 0.14f, -4.0f), c2 = new Vector3(xA, 0.00f, -4.0f);
-                if (side > 0) { mb.AddQuad(a1, b1, b2, a2); mb.AddQuad(b1, c1, c2, b2); }
-                else { mb.AddQuad(b1, a1, a2, b2); mb.AddQuad(c1, b1, b2, c2); }
+                float aTop = side * (Mathf.PI * 0.5f - 0.15f);
+                float aBot = side * (Mathf.PI * 0.5f + 0.15f);
+                for (int s = 1; s < n - 2; s++)
+                {
+                    float z0 = FuselageStations[s, 0], rx0 = FuselageStations[s, 1] + 0.008f, ry0 = FuselageStations[s, 2] + 0.008f, yo0 = FuselageStations[s, 3];
+                    float z1 = FuselageStations[s + 1, 0], rx1 = FuselageStations[s + 1, 1] + 0.008f, ry1 = FuselageStations[s + 1, 2] + 0.008f, yo1 = FuselageStations[s + 1, 3];
+
+                    Vector3 t0 = new Vector3(Mathf.Sin(aTop) * rx0, Mathf.Cos(aTop) * ry0 + yo0, z0);
+                    Vector3 b0 = new Vector3(Mathf.Sin(aBot) * rx0, Mathf.Cos(aBot) * ry0 + yo0, z0);
+                    Vector3 t1 = new Vector3(Mathf.Sin(aTop) * rx1, Mathf.Cos(aTop) * ry1 + yo1, z1);
+                    Vector3 b1 = new Vector3(Mathf.Sin(aBot) * rx1, Mathf.Cos(aBot) * ry1 + yo1, z1);
+                    if (side > 0) mb.AddQuad(t0, b0, b1, t1);
+                    else mb.AddQuad(t0, t1, b1, b0);
+                }
             }
         }
 
@@ -353,11 +373,12 @@ namespace NightRacer.Flight
                 rA[i] = new Vector3(Mathf.Sin(a) * r0, Mathf.Cos(a) * r0 + 0.04f, zStart);
                 rB[i] = new Vector3(Mathf.Sin(a) * r1, Mathf.Cos(a) * r1 + 0.04f, zEnd);
             }
+            Vector3 aftCenter = new Vector3(0f, 0.04f, zEnd);
             for (int i = 0; i < segs; i++)
             {
                 int n = (i + 1) % segs;
-                mb.AddQuad(rA[i], rB[i], rB[n], rA[n]);
-                mb.AddTri(new Vector3(0f, 0.04f, zEnd), rB[n], rB[i]);
+                mb.AddQuad(rA[i], rA[n], rB[n], rB[i]);
+                mb.AddTri(aftCenter, rB[i], rB[n]);
             }
         }
 
@@ -368,12 +389,12 @@ namespace NightRacer.Flight
             Vector3 p010 = c + new Vector3(-h.x, h.y, -h.z), p110 = c + new Vector3(h.x, h.y, -h.z);
             Vector3 p001 = c + new Vector3(-h.x, -h.y, h.z), p101 = c + new Vector3(h.x, -h.y, h.z);
             Vector3 p011 = c + new Vector3(-h.x, h.y, h.z), p111 = c + new Vector3(h.x, h.y, h.z);
-            mb.AddQuad(p001, p011, p111, p101); // +Z
-            mb.AddQuad(p100, p110, p010, p000); // -Z
-            mb.AddQuad(p101, p111, p110, p100); // +X
-            mb.AddQuad(p000, p010, p011, p001); // -X
-            mb.AddQuad(p011, p010, p110, p111); // +Y
-            mb.AddQuad(p000, p001, p101, p100); // -Y
+            mb.AddQuad(p001, p101, p111, p011); // +Z
+            mb.AddQuad(p100, p000, p010, p110); // -Z
+            mb.AddQuad(p101, p100, p110, p111); // +X
+            mb.AddQuad(p000, p001, p011, p010); // -X
+            mb.AddQuad(p011, p111, p110, p010); // +Y
+            mb.AddQuad(p000, p100, p101, p001); // -Y
         }
 
         static void AddWheelDisc(MeshBuild mb, Vector3 center, float radius, float width, int segs)
@@ -391,9 +412,9 @@ namespace NightRacer.Flight
             for (int i = 0; i < segs; i++)
             {
                 int n = (i + 1) % segs;
-                mb.AddQuad(left[i], right[i], right[n], left[n]);
-                mb.AddTri(center + new Vector3(-hw, 0f, 0f), left[i], left[n]);
-                mb.AddTri(center + new Vector3(hw, 0f, 0f), right[n], right[i]);
+                mb.AddQuad(left[i], left[n], right[n], right[i]);
+                mb.AddTri(center + new Vector3(-hw, 0f, 0f), left[n], left[i]);
+                mb.AddTri(center + new Vector3(hw, 0f, 0f), right[i], right[n]);
             }
         }
     }

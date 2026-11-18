@@ -98,5 +98,83 @@ Check("ocean and land both occur", kinds[0] > 0 && kinds[3] > 0, string.Join("/"
     }
     Check("coast detail: heights along 1.6 km walks across the coast are continuous (max step per 4 m < 40 m)", crossings >= 10 && worst < 40, crossings + " walks, max step " + worst.ToString("F2"));
 }
+
+// RG-197: PlanetNavigation unit tests
+{
+    // 1. TangentNorthEast continuity across (1,1,1) cube vertex & poles
+    Vec3 p2 = new Vec3(1, 1, 1).Normalized();
+    Vec3 tangentWalk = Vec3.Cross(new Vec3(0, 1, 0), p2).Normalized();
+    double prevHdg = PlanetNavigation.TrueNorthHeadingDeg(p2, tangentWalk);
+    double maxHdgJump = 0.0;
+    for (int k = -20; k <= 20; k++)
+    {
+        Vec3 d = (p2 * CubeSphere.Radius + new Vec3(1, -0.5, -0.5).Normalized() * (k * 500.0)).Normalized();
+        double hdg = PlanetNavigation.TrueNorthHeadingDeg(d, tangentWalk);
+        if (k > -20)
+        {
+            double diff = Math.Abs(((hdg - prevHdg + 540.0) % 360.0) - 180.0);
+            if (diff > maxHdgJump) maxHdgJump = diff;
+        }
+        prevHdg = hdg;
+    }
+    PlanetNavigation.TangentNorthEast(new Vec3(0, 1, 0), out Vec3 ePole, out Vec3 nPole);
+    PlanetNavigation.TangentNorthEast(new Vec3(0, -1, 0), out Vec3 eSPole, out Vec3 nSPole);
+    bool poleOrtho = Math.Abs(ePole.Length - 1.0) < 1e-9 && Math.Abs(nPole.Length - 1.0) < 1e-9 && Math.Abs(Vec3.Dot(ePole, nPole)) < 1e-9
+        && Math.Abs(eSPole.Length - 1.0) < 1e-9 && Math.Abs(nSPole.Length - 1.0) < 1e-9 && Math.Abs(Vec3.Dot(eSPole, nSPole)) < 1e-9;
+    Check("RG-197: TangentNorthEast continuous across (1,1,1) cube vertex and orthonormal at poles", maxHdgJump < 0.25 && poleOrtho, $"maxJump={maxHdgJump:F4} deg");
+
+    // 2. Great-circle distance, bearing, XTK, GreatCirclePoint
+    Vec3 eq0 = new Vec3(0, 0, 1);
+    Vec3 eqE = new Vec3(1, 0, 0);
+    double qDist = PlanetNavigation.GreatCircleDistanceM(eq0, eqE);
+    double qExpected = 0.5 * Math.PI * CubeSphere.Radius;
+    double bEast = PlanetNavigation.GreatCircleBearingDeg(eq0, eqE);
+    Vec3 mid = PlanetNavigation.GreatCirclePoint(eq0, eqE, 0.5);
+    double xtkMid = PlanetNavigation.CrossTrackErrorM(mid, eq0, eqE);
+    Vec3 southOfMid = (mid * CubeSphere.Radius + new Vec3(0, -1, 0) * 1000.0).Normalized();
+    double xtkRight = PlanetNavigation.CrossTrackErrorM(southOfMid, eq0, eqE);
+    Check("RG-197: great-circle distance, bearing, midpoint & cross-track error",
+        Math.Abs(qDist - qExpected) < 1.0 && Math.Abs(bEast - 90.0) < 1e-6 && Math.Abs(xtkMid) < 1e-3 && Math.Abs(xtkRight - 1000.0) < 2.0,
+        $"distErr={Math.Abs(qDist - qExpected):F2}, b={bEast:F2}, xtkR={xtkRight:F2}");
+
+    // 3. ScanPeaks (>= 1500 m) + FindMountainStrip (<= 5% slope) across seeds 1, 7, 42
+    ulong[] seeds = { 1UL, 7UL, 42UL };
+    bool allSeedsOk = true;
+    var seedSummary = new System.Collections.Generic.List<string>();
+    foreach (ulong sd in seeds)
+    {
+        var ps = sd == Seed ? a : new PlanetSurface(sd);
+        var sw = System.Diagnostics.Stopwatch.StartNew();
+        var peaks = PlanetNavigation.ScanPeaks(ps, 8, 1500.0, 500000.0);
+        double scanMs = sw.Elapsed.TotalMilliseconds;
+        bool peaksOk = peaks.Count >= 4 && peaks[0].HeightM >= 1500.0;
+        StripInfo strip = default;
+        double stripMs = 0.0;
+        for (int pIdx = 0; pIdx < peaks.Count; pIdx++)
+        {
+            sw.Restart();
+            strip = PlanetNavigation.FindMountainStrip(ps, peaks[pIdx].Dir, 15000.0);
+            stripMs = sw.Elapsed.TotalMilliseconds;
+            if (strip.Found) break;
+        }
+        bool stripOk = strip.Found && strip.Slope <= 0.05 && strip.MaxDeviationM <= 1.5 && strip.DistanceFromCenterM <= 15000.0;
+        if (!peaksOk || !stripOk) allSeedsOk = false;
+        seedSummary.Add($"s{sd}:peaks={peaks.Count}(max={peaks[0].HeightM:F0}m,{scanMs:F0}ms),strip={(strip.Found ? $"slope={strip.Slope:F3},dev={strip.MaxDeviationM:F2}m,d={strip.DistanceFromCenterM:F0}m,{stripMs:F1}ms" : "NONE")}");
+    }
+    Check("RG-197: ScanPeaks (>= 1500 m) + FindMountainStrip (<= 5% slope) on seeds 1, 7, 42", allSeedsOk, string.Join("; ", seedSummary));
+
+    // 4. SampleTerrainAhead CFIT look-ahead
+    var s1 = new PlanetSurface(1UL);
+    var p1Peaks = PlanetNavigation.ScanPeaks(s1, 4, 1500.0, 500000.0);
+    Vec3 pkDir = p1Peaks[0].Dir;
+    PlanetNavigation.TangentNorthEast(pkDir, out Vec3 pe, out _);
+    Vec3 approachDir = (pkDir * CubeSphere.Radius - pe * 2500.0).Normalized();
+    var cfitHit = PlanetNavigation.SampleTerrainAhead(s1, approachDir, pe, p1Peaks[0].HeightM - 50.0, 95.0);
+    var cfitClear = PlanetNavigation.SampleTerrainAhead(s1, approachDir, pe, p1Peaks[0].HeightM + 500.0, 95.0);
+    Check("RG-197: SampleTerrainAhead triggers CFIT alert ahead of peak and clears above",
+        cfitHit.CfitAlert && cfitHit.MinTimeToImpactS >= 5.0 && !cfitClear.CfitAlert,
+        $"hit={cfitHit.CfitAlert}(clr={cfitHit.MinClearanceM:F1}m,tti={cfitHit.MinTimeToImpactS:F1}s), clear={cfitClear.CfitAlert}");
+}
+
 Console.WriteLine(failures == 0 ? "ALL PASSED" : failures + " FAILED");
 return failures == 0 ? 0 : 1;

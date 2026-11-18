@@ -43,6 +43,8 @@ namespace NightRacer.Flight
         public bool GearDown;
         /// <summary>0..1 wheel brake application.</summary>
         public float Brakes;
+        /// <summary>0..1 aerodynamic airbrake / speedbrake extension.</summary>
+        public float Airbrake;
     }
 
     /// <summary>Atmospheric properties at a given altitude.</summary>
