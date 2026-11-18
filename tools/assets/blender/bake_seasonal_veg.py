@@ -53,6 +53,67 @@ def _ensure_mat(name):
     return mat, nt
 
 
+def make_cell_material_shaded(name, base_rgb, roughness=0.55, noise_scale=18.0, noise_amp=0.18, ao_dist=0.22):
+    """Cycles-shaded 3D organic material (Principled BSDF + AO + subtle noise) for buds, blossoms, fruits, cones."""
+    mat, nt = _ensure_mat(name)
+    out = nt.nodes.new("ShaderNodeOutputMaterial")
+    bsdf = nt.nodes.new("ShaderNodeBsdfPrincipled")
+    bsdf.inputs["Roughness"].default_value = float(roughness)
+
+    tex_coord = nt.nodes.new("ShaderNodeTexCoord")
+    noise = nt.nodes.new("ShaderNodeTexNoise")
+    noise.inputs["Scale"].default_value = float(noise_scale)
+    noise.inputs["Detail"].default_value = 4.0
+    nt.links.new(tex_coord.outputs["Object"], noise.inputs["Vector"])
+
+    # Map noise [0,1] -> [1 - noise_amp, 1 + noise_amp * 0.5]
+    mr_n = nt.nodes.new("ShaderNodeMapRange")
+    mr_n.clamp = True
+    mr_n.inputs[3].default_value = max(0.2, 1.0 - float(noise_amp))
+    mr_n.inputs[4].default_value = min(1.3, 1.0 + float(noise_amp) * 0.5)
+    nt.links.new(noise.outputs["Fac"], mr_n.inputs[0])
+
+    ao = nt.nodes.new("ShaderNodeAmbientOcclusion")
+    ao.samples = 6
+    ao.only_local = True
+    ao.inputs["Distance"].default_value = float(ao_dist)
+    mr_ao = nt.nodes.new("ShaderNodeMapRange")
+    mr_ao.clamp = True
+    mr_ao.inputs[3].default_value = 0.42
+    mr_ao.inputs[4].default_value = 1.0
+    nt.links.new(ao.outputs["AO"], mr_ao.inputs[0])
+
+    mul_mod = nt.nodes.new("ShaderNodeMath")
+    mul_mod.operation = "MULTIPLY"
+    nt.links.new(mr_n.outputs[0], mul_mod.inputs[0])
+    nt.links.new(mr_ao.outputs[0], mul_mod.inputs[1])
+
+    col_mul = nt.nodes.new("ShaderNodeVectorMath")
+    col_mul.operation = "MULTIPLY"
+    col_mul.inputs[0].default_value = tuple(float(c) for c in base_rgb)
+    nt.links.new(mul_mod.outputs[0], col_mul.inputs[1])
+    nt.links.new(col_mul.outputs[0], bsdf.inputs["Base Color"])
+    nt.links.new(bsdf.outputs["BSDF"], out.inputs["Surface"])
+    return mat
+
+
+def _setup_cell_lights():
+    """Add deterministic directional key + fill lights for shaded 3D organs in albedo pass."""
+    key_data = bpy.data.lights.new("cell_key", type="SUN")
+    key_data.energy = 3.2
+    key_data.angle = math.radians(18.0)
+    key_ob = bpy.data.objects.new("cell_key", key_data)
+    key_ob.rotation_euler = (math.radians(48.0), math.radians(-22.0), math.radians(32.0))
+    bpy.context.scene.collection.objects.link(key_ob)
+
+    fill_data = bpy.data.lights.new("cell_fill", type="SUN")
+    fill_data.energy = 1.15
+    fill_data.angle = math.radians(45.0)
+    fill_ob = bpy.data.objects.new("cell_fill", fill_data)
+    fill_ob.rotation_euler = (math.radians(-35.0), math.radians(30.0), math.radians(-140.0))
+    bpy.context.scene.collection.objects.link(fill_ob)
+
+
 def make_cell_material_albedo(name, tex_path, tint=(1.0, 1.0, 1.0), use_alpha=True):
     mat, nt = _ensure_mat(name)
     out = nt.nodes.new("ShaderNodeOutputMaterial")
@@ -216,9 +277,8 @@ def _quad_mesh_part(center, u, v, size_u, size_v):
     return pts, uv, idx
 
 
-def _create_ovoid_object(name, center_bl, rx, ry, rz, mat):
-    """Create a deterministic low-poly ovoid/berry/bud/cone mesh in Blender space."""
-    segs, rings = 8, 5
+def _create_ovoid_object(name, center_bl, rx, ry, rz, mat, segs=16, rings=10, rot_euler=(0.0, 0.0, 0.0)):
+    """Create a deterministic smooth 3D ovoid/berry/bud/cone mesh in Blender space."""
     verts = []
     faces = []
     verts.append((0.0, 0.0, -rz))
@@ -245,13 +305,89 @@ def _create_ovoid_object(name, center_bl, rx, ry, rz, mat):
         faces.append((base + s, base + s2, top))
     me = bpy.data.meshes.new(name)
     me.from_pydata(verts, [], faces)
+    me.polygons.foreach_set("use_smooth", [True] * len(me.polygons))
     me.update()
     ob = bpy.data.objects.new(name, me)
     ob.location = center_bl
+    ob.rotation_euler = rot_euler
     bpy.context.scene.collection.objects.link(ob)
     if mat is not None:
         me.materials.append(mat)
     return ob
+
+
+def _add_flower_5petal(prefix, center_bl, radius, petal_mat, center_mat, rot_z=0.0):
+    """Create a 3D 5-petal blossom cluster with cupped petals and central stamen."""
+    cx, cy, cz = center_bl
+    for p in range(5):
+        ang = rot_z + 2.0 * math.pi * p / 5.0
+        px = cx + math.cos(ang) * radius * 0.55
+        pz = cz + math.sin(ang) * radius * 0.55
+        _create_ovoid_object(
+            f"{prefix}_p{p}",
+            (px, cy - 0.01, pz),
+            radius * 0.42,
+            radius * 0.16,
+            radius * 0.50,
+            petal_mat,
+            segs=12,
+            rings=8,
+            rot_euler=(0.25, -(ang - math.pi * 0.5), 0.0),
+        )
+    _create_ovoid_object(
+        f"{prefix}_ctr",
+        (cx, cy - 0.025, cz),
+        radius * 0.24,
+        radius * 0.18,
+        radius * 0.24,
+        center_mat,
+        segs=12,
+        rings=8,
+    )
+
+
+def _add_oak_catkin(prefix, attach_bl, rng, catkin_mat, stem_mat):
+    """Create a pendulous hanging oak catkin tassel."""
+    ax, ay, az = attach_bl
+    length = float(rng.uniform(0.24, 0.34))
+    _create_twig_stem(f"{prefix}_stem", (ax, ay, az), (ax, ay, az - length), 0.005, 0.003, stem_mat)
+    n_beads = 7
+    for k in range(1, n_beads + 1):
+        t = k / float(n_beads)
+        bx = ax + float(rng.uniform(-0.012, 0.012))
+        bz = az - t * length
+        _create_ovoid_object(f"{prefix}_fl{k}", (bx, ay - 0.005, bz), 0.022, 0.022, 0.028, catkin_mat, segs=10, rings=6)
+
+
+def _add_acorn(prefix, attach_bl, cap_mat, nut_mat, stem_mat):
+    """Create a 3D acorn with rough dark-brown cupule cap and smooth tan nut."""
+    ax, ay, az = attach_bl
+    _create_twig_stem(f"{prefix}_ped", (ax, ay, az + 0.07), (ax, ay, az + 0.02), 0.006, 0.006, stem_mat)
+    _create_ovoid_object(f"{prefix}_cap", (ax, ay, az + 0.015), 0.056, 0.056, 0.036, cap_mat, segs=14, rings=8)
+    _create_ovoid_object(f"{prefix}_nut", (ax, ay, az - 0.035), 0.048, 0.048, 0.068, nut_mat, segs=14, rings=10)
+
+
+def _add_pine_cone(prefix, center_bl, scale, cone_mat, scale_mat):
+    """Create a 3D woody pine cone with layered scale rings."""
+    cx, cy, cz = center_bl
+    _create_ovoid_object(f"{prefix}_core", (cx, cy, cz), 0.065 * scale, 0.065 * scale, 0.115 * scale, cone_mat, segs=14, rings=10)
+    for ring_i, rz_off in enumerate((-0.06, -0.02, 0.02, 0.06)):
+        r_ring = (0.068 - abs(rz_off) * 0.35) * scale
+        n_sc = 6
+        for s in range(n_sc):
+            ang = 2.0 * math.pi * (s + 0.5 * ring_i) / n_sc
+            sx = cx + math.cos(ang) * r_ring * 0.65
+            sy = cy + math.sin(ang) * r_ring * 0.65
+            _create_ovoid_object(
+                f"{prefix}_sc{ring_i}_{s}",
+                (sx, sy, cz + rz_off * scale),
+                0.028 * scale,
+                0.022 * scale,
+                0.026 * scale,
+                scale_mat,
+                segs=8,
+                rings=6,
+            )
 
 
 def _create_twig_stem(name, p0_bl, p1_bl, r0, r1, mat):
@@ -294,11 +430,14 @@ def _build_cell_scene(cell_idx, cfg, pass_kind, cam_u, cam_v, cam_n):
     bv.reset_scene()
     bv.setup_world(0.0)
     set_color_management(linear_raw=(pass_kind != "albedo"))
+    if pass_kind == "albedo":
+        _setup_cell_lights()
 
     rng = np.random.default_rng(int(cfg["seed"]) * 100 + cell_idx)
     tint = cfg["tint"]
     prep = cfg["prepared"]
     kind = cfg["kind"]
+    sp = cfg["species"]
 
     def mat_for(organ_name, organ_id, tex_key, tint_rgb, phase_val):
         tex_info = prep.get(tex_key) or {}
@@ -324,8 +463,28 @@ def _build_cell_scene(cell_idx, cfg, pass_kind, cam_u, cam_v, cam_n):
             alpha_path=tex_info.get("albedo"),
         )
 
+    def shaded_mat_for(organ_name, organ_id, base_rgb, phase_val, roughness=0.55, noise_scale=18.0, noise_amp=0.18):
+        if pass_kind == "albedo":
+            return make_cell_material_shaded(
+                f"ms_{organ_name}_{cell_idx}",
+                base_rgb,
+                roughness=roughness,
+                noise_scale=noise_scale,
+                noise_amp=noise_amp,
+            )
+        if pass_kind == "normal":
+            return make_cell_material_normal(f"ms_{organ_name}_{cell_idx}", None, None, cam_u, cam_v, cam_n)
+        return make_cell_material_pheno(
+            f"ms_{organ_name}_{cell_idx}",
+            organ_id=organ_id,
+            phase_val=phase_val,
+            scatter_path=None,
+            alpha_path=None,
+        )
+
     bark_tint = (0.36, 0.28, 0.22)
     bark_mat = mat_for("bark", 0.12, "bark", bark_tint, 0.1)
+    culm_mat = shaded_mat_for("culm", 0.37, (0.28, 0.48, 0.16), 0.15, roughness=0.65, noise_amp=0.15)
 
     if cell_idx < 8:
         # Row 0-1: twig + leaf / needle / grass cluster
@@ -360,43 +519,112 @@ def _build_cell_scene(cell_idx, cfg, pass_kind, cam_u, cam_v, cam_n):
             bv.mesh_object(f"leaf_{i}", pts, uv, idx, lmat)
 
     elif cell_idx in (8, 9):
-        # Row 2 cols 0-1: swelling buds on woody twig
-        _create_twig_stem("twig_bud", (0.0, 0.0, -0.40), (0.0, 0.0, 0.32), 0.030, 0.015, bark_mat)
-        for i, (bx, bz) in enumerate([(-0.14, 0.04), (0.15, 0.14), (0.0, 0.34)]):
-            _create_twig_stem(f"stub_{i}", (0.0, 0.0, bz - 0.10), (bx, 0.0, bz), 0.012, 0.008, bark_mat)
-            phase = float(rng.uniform(0.15, 0.85))
-            bmat = mat_for(f"bud_{i}", 0.55, "", (0.58, 0.72, 0.32), phase)
-            _create_ovoid_object(f"bud_{i}", (bx, 0.0, bz + 0.06), 0.075, 0.075, 0.13, bmat)
+        # Row 2 cols 0-1: swelling buds (grass culms/sheaths for grass; shaded scale buds on twig for trees/shrubs)
+        if kind == "grass":
+            for i, bx in enumerate((-0.18, -0.05, 0.08, 0.20)):
+                top_x = bx + float(rng.uniform(-0.05, 0.05))
+                top_z = float(rng.uniform(0.16, 0.34))
+                _create_twig_stem(f"gculm_{i}", (bx, 0.0, -0.40), (top_x, 0.0, top_z), 0.011, 0.005, culm_mat)
+                phase = float(rng.uniform(0.15, 0.85))
+                bmat = shaded_mat_for(f"gbud_{i}", 0.55, (0.44, 0.58, 0.22), phase, roughness=0.60, noise_amp=0.22)
+                _create_ovoid_object(f"gbud_{i}", (top_x, 0.0, top_z + 0.05), 0.024, 0.024, 0.095, bmat, segs=12, rings=8)
+        else:
+            _create_twig_stem("twig_bud", (0.0, 0.0, -0.40), (0.0, 0.0, 0.32), 0.026, 0.012, bark_mat)
+            tip_col = (0.62, 0.36, 0.38) if sp == "cherry_blossom" else (0.44, 0.54, 0.24)
+            for i, (bx, bz) in enumerate([(-0.14, -0.02), (0.14, 0.08), (-0.10, 0.20), (0.0, 0.34)]):
+                _create_twig_stem(f"stub_{i}", (0.0, 0.0, bz - 0.10), (bx, 0.0, bz), 0.010, 0.007, bark_mat)
+                phase = float(rng.uniform(0.15, 0.85))
+                b_scale_mat = shaded_mat_for(f"bud_sc_{i}", 0.55, (0.34, 0.24, 0.15), phase, roughness=0.72, noise_scale=28.0, noise_amp=0.25)
+                b_tip_mat = shaded_mat_for(f"bud_tp_{i}", 0.55, tip_col, phase, roughness=0.55, noise_scale=22.0, noise_amp=0.18)
+                _create_ovoid_object(f"bud_sc_{i}", (bx, 0.0, bz + 0.02), 0.040, 0.040, 0.052, b_scale_mat, segs=12, rings=8)
+                _create_ovoid_object(f"bud_tp_{i}", (bx, 0.0, bz + 0.06), 0.030, 0.030, 0.058, b_tip_mat, segs=12, rings=8)
 
     elif cell_idx in (10, 11):
-        # Row 2 cols 2-3: open blossoms
-        _create_twig_stem("twig_bl", (0.0, 0.0, -0.40), (0.0, 0.0, 0.20), 0.024, 0.012, bark_mat)
-        for i, (bx, bz) in enumerate([(-0.14, 0.02), (0.14, 0.12), (0.0, 0.22)]):
-            phase = float(rng.uniform(0.10, 0.90))
-            fmat = mat_for(f"blossom_{i}", 0.68, "blossom", tint["blossom"], phase)
-            ang = float(rng.uniform(-0.3, 0.3))
-            u = np.array([math.cos(ang), 0.0, math.sin(ang)], dtype=np.float32)
-            v = np.array([-math.sin(ang), 0.1, math.cos(ang)], dtype=np.float32)
-            v /= np.linalg.norm(v)
-            pts, uv, idx = _quad_mesh_part((bx, 0.0, bz), u, v, 0.44, 0.44)
-            bv.mesh_object(f"blossom_{i}", pts, uv, idx, fmat)
+        # Row 2 cols 2-3: clean Cycles-shaded procedural 3D blossoms / catkins / pollen cones (zero raw UV sheets)
+        if kind == "grass":
+            for i, bx in enumerate((-0.18, -0.04, 0.10, 0.21)):
+                top_x = bx + float(rng.uniform(-0.04, 0.04))
+                top_z = float(rng.uniform(0.10, 0.30))
+                _create_twig_stem(f"gfl_stem_{i}", (bx, 0.0, -0.40), (top_x, 0.0, top_z), 0.010, 0.005, culm_mat)
+                phase = float(rng.uniform(0.10, 0.90))
+                p_rgb = (0.96, 0.84, 0.22) if i % 2 == 0 else (0.96, 0.95, 0.86)
+                pmat = shaded_mat_for(f"gf_p_{i}", 0.68, p_rgb, phase, roughness=0.50, noise_amp=0.12)
+                cmat = shaded_mat_for(f"gf_c_{i}", 0.68, (0.86, 0.56, 0.12), phase, roughness=0.45, noise_amp=0.15)
+                _add_flower_5petal(f"gf_{i}", (top_x, 0.0, top_z + 0.03), 0.095, pmat, cmat, rot_z=float(rng.uniform(0, 1.2)))
+        elif sp == "oak_deciduous":
+            _create_twig_stem("twig_bl", (0.0, 0.0, -0.35), (0.0, 0.0, 0.30), 0.022, 0.012, bark_mat)
+            _create_twig_stem("twig_bl_l", (0.0, 0.0, 0.05), (-0.22, 0.0, 0.24), 0.012, 0.007, bark_mat)
+            _create_twig_stem("twig_bl_r", (0.0, 0.0, 0.10), (0.22, 0.0, 0.26), 0.012, 0.007, bark_mat)
+            for i, pos_bl in enumerate([(-0.18, 0.0, 0.20), (-0.06, 0.0, 0.26), (0.08, 0.0, 0.28), (0.20, 0.0, 0.22)]):
+                phase = float(rng.uniform(0.10, 0.90))
+                cmat = shaded_mat_for(f"catkin_{i}", 0.68, tint["blossom"], phase, roughness=0.65, noise_amp=0.20)
+                _add_oak_catkin(f"cat_{i}", pos_bl, rng, cmat, culm_mat)
+        elif sp == "pine_conifer":
+            _create_twig_stem("twig_bl", (0.0, 0.0, -0.40), (0.0, 0.0, 0.14), 0.026, 0.016, bark_mat)
+            for i, (px, pz, rz) in enumerate([(-0.10, 0.14, 0.22), (0.10, 0.14, -0.22), (-0.05, 0.22, 0.10), (0.06, 0.22, -0.10), (0.0, 0.26, 0.0)]):
+                phase = float(rng.uniform(0.10, 0.90))
+                pc_mat = shaded_mat_for(f"pcone_{i}", 0.68, (0.84, 0.66, 0.22), phase, roughness=0.62, noise_scale=26.0, noise_amp=0.22)
+                _create_ovoid_object(f"pcone_{i}", (px, 0.0, pz), 0.042, 0.042, 0.105, pc_mat, segs=12, rings=8, rot_euler=(0.0, rz, 0.0))
+        else:
+            # cherry_blossom & berry_shrub: lush 5-petal blossom clusters
+            _create_twig_stem("twig_bl", (0.0, 0.0, -0.42), (0.0, 0.0, 0.32), 0.022, 0.011, bark_mat)
+            _create_twig_stem("twig_bl_l", (0.0, 0.0, -0.05), (-0.22, 0.0, 0.20), 0.012, 0.007, bark_mat)
+            _create_twig_stem("twig_bl_r", (0.0, 0.0, 0.04), (0.22, 0.0, 0.24), 0.012, 0.007, bark_mat)
+            ctr_rgb = (0.88, 0.36, 0.50) if sp == "cherry_blossom" else (0.86, 0.80, 0.32)
+            locs = [(-0.20, 0.0, 0.16), (-0.11, -0.02, -0.02), (0.02, -0.01, 0.26), (0.16, 0.0, 0.20), (0.14, -0.02, 0.02), (-0.04, 0.01, 0.12)]
+            if sp == "cherry_blossom":
+                locs.append((-0.18, -0.01, 0.28))
+            for i, loc in enumerate(locs):
+                phase = float(rng.uniform(0.10, 0.90))
+                pmat = shaded_mat_for(f"bl_p_{i}", 0.68, tint["blossom"], phase, roughness=0.45, noise_amp=0.12)
+                cmat = shaded_mat_for(f"bl_c_{i}", 0.68, ctr_rgb, phase, roughness=0.42, noise_amp=0.15)
+                rad = 0.135 if sp == "cherry_blossom" else 0.115
+                _add_flower_5petal(f"bl_{i}", loc, rad, pmat, cmat, rot_z=float(rng.uniform(0, 1.25)))
 
     else:
-        # Row 3 (cells 12..15): fruits / berries / pine cones / seed heads
-        _create_twig_stem("twig_fr", (0.0, 0.0, -0.35), (0.0, 0.0, 0.35), 0.026, 0.014, bark_mat)
-        n_fr = 3 if kind != "grass" else 5
-        for i in range(n_fr):
-            phase = float(rng.uniform(0.10, 0.90))
-            fr_mat = mat_for(f"fruit_{i}", 0.87, "fruit" if kind == "grass" else "", tint["fruit"], phase)
-            fx = float(rng.uniform(-0.18, 0.18))
-            fz = float(rng.uniform(-0.15, 0.22))
-            if kind == "grass":
-                pts, uv, idx = _quad_mesh_part((fx, 0.0, fz), np.array([1, 0, 0], np.float32), np.array([0, 0, 1], np.float32), 0.38, 0.54)
-                bv.mesh_object(f"seed_{i}", pts, uv, idx, fr_mat)
-            else:
-                rx = 0.11 if cfg["species"] != "berry_shrub" else 0.085
-                rz = 0.16 if cfg["species"] == "pine_conifer" else rx * 1.1
-                _create_ovoid_object(f"fruit_{i}", (fx, 0.0, fz), rx, rx, rz, fr_mat)
+        # Row 3 (cells 12..15): shaded 3D fruits / berries / acorns / pine cones / grass seed panicles
+        if kind == "grass":
+            for i, bx in enumerate((-0.20, -0.06, 0.07, 0.19)):
+                top_x = bx + float(rng.uniform(-0.04, 0.04))
+                top_z = float(rng.uniform(0.18, 0.34))
+                _create_twig_stem(f"gseed_culm_{i}", (bx, 0.0, -0.40), (top_x, 0.0, top_z), 0.010, 0.004, culm_mat)
+                phase = float(rng.uniform(0.10, 0.90))
+                smat = shaded_mat_for(f"gseed_{i}", 0.87, tint["fruit"], phase, roughness=0.62, noise_scale=24.0, noise_amp=0.22)
+                for k in range(4):
+                    sx = top_x + float(rng.uniform(-0.035, 0.035))
+                    sz = top_z - 0.12 + k * 0.045
+                    _create_ovoid_object(f"gseed_{i}_{k}", (sx, 0.0, sz), 0.022, 0.016, 0.045, smat, segs=10, rings=6, rot_euler=(0.0, float(rng.uniform(-0.3, 0.3)), 0.0))
+        elif sp == "oak_deciduous":
+            _create_twig_stem("twig_fr", (0.0, 0.0, -0.34), (0.0, 0.0, 0.34), 0.024, 0.012, bark_mat)
+            for i, (fx, fz) in enumerate([(-0.15, 0.06), (0.14, 0.14), (-0.06, -0.10)]):
+                phase = float(rng.uniform(0.10, 0.90))
+                cap_m = shaded_mat_for(f"ac_cap_{i}", 0.87, (0.30, 0.20, 0.12), phase, roughness=0.82, noise_scale=36.0, noise_amp=0.28)
+                nut_m = shaded_mat_for(f"ac_nut_{i}", 0.87, tint["fruit"], phase, roughness=0.40, noise_scale=18.0, noise_amp=0.14)
+                _add_acorn(f"acorn_{i}", (fx, 0.0, fz), cap_m, nut_m, bark_mat)
+        elif sp == "pine_conifer":
+            _create_twig_stem("twig_fr", (0.0, 0.0, -0.36), (0.0, 0.0, 0.30), 0.026, 0.014, bark_mat)
+            for i, (fx, fz, sc_f) in enumerate([(-0.14, 0.04, 1.05), (0.15, 0.12, 0.95), (0.0, -0.12, 1.0)]):
+                phase = float(rng.uniform(0.10, 0.90))
+                cm = shaded_mat_for(f"cone_c_{i}", 0.87, (0.28, 0.17, 0.09), phase, roughness=0.80, noise_scale=28.0, noise_amp=0.22)
+                sm = shaded_mat_for(f"cone_s_{i}", 0.87, tint["fruit"], phase, roughness=0.68, noise_scale=32.0, noise_amp=0.24)
+                _add_pine_cone(f"cone_{i}", (fx, 0.0, fz), sc_f, cm, sm)
+        elif sp == "cherry_blossom":
+            _create_twig_stem("twig_fr", (0.0, 0.0, -0.20), (0.0, 0.0, 0.36), 0.022, 0.012, bark_mat)
+            for i, (fx, fz) in enumerate([(-0.16, 0.10), (0.14, 0.18), (-0.02, -0.04)]):
+                phase = float(rng.uniform(0.10, 0.90))
+                ch_m = shaded_mat_for(f"cherry_{i}", 0.87, tint["fruit"], phase, roughness=0.18, noise_scale=14.0, noise_amp=0.10)
+                _create_twig_stem(f"ch_stL_{i}", (fx, 0.0, fz + 0.12), (fx - 0.05, 0.0, fz - 0.02), 0.005, 0.004, culm_mat)
+                _create_twig_stem(f"ch_stR_{i}", (fx, 0.0, fz + 0.12), (fx + 0.05, 0.0, fz - 0.04), 0.005, 0.004, culm_mat)
+                _create_ovoid_object(f"chL_{i}", (fx - 0.05, 0.0, fz - 0.05), 0.062, 0.062, 0.064, ch_m, segs=16, rings=10)
+                _create_ovoid_object(f"chR_{i}", (fx + 0.05, 0.0, fz - 0.07), 0.062, 0.062, 0.064, ch_m, segs=16, rings=10)
+        else:
+            # berry_shrub: dense clusters of glossy ruby berries
+            _create_twig_stem("twig_fr", (0.0, 0.0, -0.34), (0.0, 0.0, 0.32), 0.022, 0.012, bark_mat)
+            for i, (cx, cz) in enumerate([(-0.14, 0.06), (0.14, 0.14), (0.0, -0.10)]):
+                phase = float(rng.uniform(0.10, 0.90))
+                bm = shaded_mat_for(f"berry_{i}", 0.87, tint["fruit"], phase, roughness=0.20, noise_scale=16.0, noise_amp=0.12)
+                for k, (dx, dz) in enumerate([(0.0, 0.0), (-0.05, -0.04), (0.05, -0.04), (-0.03, 0.05), (0.04, 0.04)]):
+                    _create_ovoid_object(f"berry_{i}_{k}", (cx + dx, -0.01 * (k % 2), cz + dz), 0.042, 0.042, 0.044, bm, segs=14, rings=8)
 
     bv.ortho_camera((0.0, 0.0, 0.0), (0.0, 1.0, 0.0), (0.0, 0.0, 1.0), 0.96, cfg["tile_px"])
 
@@ -490,24 +718,36 @@ def _extract_wood_and_organs(preset, growth, seed):
     return (w_pos_gl, w_uv, w_idx, w_rgba), (o_pts_gl, o_rgba), res
 
 
-def _build_foliage_cards(o_pts_gl, o_rgba, n_cards, card_size, atlas_px, seed):
+def _build_foliage_cards(o_pts_gl, o_rgba, n_cards, card_size, atlas_px, seed, species=""):
     if len(o_pts_gl) == 0 or n_cards <= 0:
         return None
     rng = np.random.default_rng(seed)
     sel = rng.choice(len(o_pts_gl), size=min(n_cards, len(o_pts_gl)), replace=(len(o_pts_gl) < n_cards))
     quads = []
     q_rgba = []
+    flowering = species in ("cherry_blossom", "berry_shrub")
     for k, idx in enumerate(sel):
         c = o_pts_gl[idx]
         attr = o_rgba[idx]
-        # Distribute across 4x4 atlas rows: 70% leaf/twig (0..7), 18% bud/blossom (8..11), 12% fruit (12..15)
         r_roll = (k % 100) / 100.0
-        if r_roll < 0.70:
-            slot = int(rng.integers(0, 8))
-        elif r_roll < 0.88:
-            slot = int(rng.integers(8, 12))
+        if flowering:
+            # 54% leaf/twig (0..7), 8% bud (8..9), 28% blossom (10..11), 10% fruit (12..15)
+            if r_roll < 0.54:
+                slot = int(rng.integers(0, 8))
+            elif r_roll < 0.62:
+                slot = int(rng.integers(8, 10))
+            elif r_roll < 0.90:
+                slot = int(rng.integers(10, 12))
+            else:
+                slot = int(rng.integers(12, 16))
         else:
-            slot = int(rng.integers(12, 16))
+            # 70% leaf/twig (0..7), 18% bud/blossom (8..11), 12% fruit (12..15)
+            if r_roll < 0.70:
+                slot = int(rng.integers(0, 8))
+            elif r_roll < 0.88:
+                slot = int(rng.integers(8, 12))
+            else:
+                slot = int(rng.integers(12, 16))
         uvrect = bv.atlas_uv_rect(slot, 4, 4, inset_px=4.0, atlas_w=atlas_px, atlas_h=atlas_px)
         n = rng.normal(size=3)
         n[1] = abs(n[1]) + 0.35
@@ -586,7 +826,7 @@ def build_stage_mesh(cfg, preset, st, lod_level, out_path):
 
     h = max(0.3, float(res.get("height", 1.0)))
     card_sz = max(0.22, min(1.1, h * (0.14 if lod_level == 0 else 0.22)))
-    fol = _build_foliage_cards(o_pts_gl, o_rgba, n_cards, card_sz, atlas_px, int(cfg["seed"]) + lod_level * 17)
+    fol = _build_foliage_cards(o_pts_gl, o_rgba, n_cards, card_sz, atlas_px, int(cfg["seed"]) + lod_level * 17, species=cfg["species"])
     if fol is not None:
         fp, fn, fu, fix, frgba = fol
         parts.append((nrmesh.SLOT_FOLIAGE, fp, fn, fu, fix, frgba))

@@ -282,13 +282,14 @@ def _eval_season_rgba_and_masks(alb_im, ph_im, tint, species, season_name):
     rgb = alb_im.convert("RGB")
     if season_name == "autumn":
         stops = tint["autumn_stops"]
-        lut_r, lut_g, lut_b = [], [], []
+        lut_r, lut_g, lut_b, shift_lut = [], [], [], []
         for p8 in range(256):
             ph = p8 / 255.0
             if ev_ret > 0.0 and ph < ev_ret:
-                lut_r.append(180)
-                lut_g.append(200)
-                lut_b.append(170)
+                lut_r.append(0)
+                lut_g.append(0)
+                lut_b.append(0)
+                shift_lut.append(0)
             else:
                 s_local = (s_val - 4.0) * 1.45 - ph * 0.40
                 t = max(0.0, min(1.0, s_local / 0.90))
@@ -299,9 +300,11 @@ def _eval_season_rgba_and_masks(alb_im, ph_im, tint, species, season_name):
                 lut_r.append(min(255, int(round((c0[0] * (1.0 - fr) + c1[0] * fr) * 255.0))))
                 lut_g.append(min(255, int(round((c0[1] * (1.0 - fr) + c1[1] * fr) * 255.0))))
                 lut_b.append(min(255, int(round((c0[2] * (1.0 - fr) + c1[2] * fr) * 255.0))))
+                shift_lut.append(255)
         aut_rgb = Image.merge("RGB", (phase_g.point(lut_r), phase_g.point(lut_g), phase_g.point(lut_b)))
         blended_leaf = Image.blend(rgb, aut_rgb, 0.65)
-        rgb = Image.composite(blended_leaf, rgb, m_leaf)
+        m_leaf_shift = ImageChops.darker(m_leaf, phase_g.point(shift_lut))
+        rgb = Image.composite(blended_leaf, rgb, m_leaf_shift)
 
     rgba_out = rgb.copy()
     rgba_out.putalpha(opacity)
@@ -339,7 +342,7 @@ def generate_pbr_packs(manifest, out_dir, pbr_root):
 
 
 def _render_mesh_season_thumb(mesh_path, alb_px, ph_px, atlas_size, bark_rgb, tint, species, season_name, size=(220, 220)):
-    """Orthographic software projection of an NRM1 growth stage at a given season."""
+    """Orthographic software projection of an NRM1 growth stage at a given season with alpha-masked UVs."""
     W, Hpx = size
     m = nrmesh.read(mesh_path)
     pos = m.positions
@@ -359,6 +362,11 @@ def _render_mesh_season_thumb(mesh_path, alb_px, ph_px, atlas_size, bark_rgb, ti
         for ti in range(s_start // 3, (s_start + s_count) // 3):
             tri_slot[ti] = slot
 
+    nv = len(pos) // 3
+    inv_span = 1.0 / (span * 1.15)
+    sx = [((pos[3 * k] - cx) * inv_span + 0.5) * W for k in range(nv)]
+    sy = [(0.5 - (pos[3 * k + 1] - cy) * inv_span) * Hpx for k in range(nv)]
+
     z_order = sorted(range(nt), key=lambda ti: (pos[idx[3 * ti] * 3 + 2] + pos[idx[3 * ti + 1] * 3 + 2] + pos[idx[3 * ti + 2] * 3 + 2]))
     im = Image.new("RGB", size, (210, 214, 220))
     draw = ImageDraw.Draw(im)
@@ -366,39 +374,67 @@ def _render_mesh_season_thumb(mesh_path, alb_px, ph_px, atlas_size, bark_rgb, ti
     bark_col = tuple(int(c * 255) for c in bark_rgb)
 
     for ti in z_order:
+        if tri_slot[ti] != nrmesh.SLOT_BARK:
+            continue
         i0, i1, i2 = idx[3 * ti], idx[3 * ti + 1], idx[3 * ti + 2]
-        poly = [
-            (((pos[3 * k] - cx) / (span * 1.15) + 0.5) * W, (0.5 - (pos[3 * k + 1] - cy) / (span * 1.15)) * Hpx)
-            for k in (i0, i1, i2)
-        ]
-        if tri_slot[ti] == nrmesh.SLOT_BARK:
-            draw.polygon(poly, fill=bark_col)
-            continue
+        draw.polygon([(sx[i0], sy[i0]), (sx[i1], sy[i1]), (sx[i2], sy[i2])], fill=bark_col)
 
-        u_m = max(0.0, min(0.999, (uv[2 * i0] + uv[2 * i1] + uv[2 * i2]) / 3.0))
-        v_m = max(0.0, min(0.999, 1.0 - (uv[2 * i0 + 1] + uv[2 * i1 + 1] + uv[2 * i2 + 1]) / 3.0))
-        ix, iy = int(u_m * (aw - 1)), int(v_m * (ah - 1))
-        al = alb_px[ix, iy]
-        ph = ph_px[ix, iy]
-        org = ph[0] / 255.0
-        vis = 1.0
-        if 0.25 <= org < 0.50:
-            vis = c_mid["leaf_scale"]
-        elif 0.50 <= org < 0.61:
-            vis = c_mid["bud_scale"]
-        elif 0.61 <= org < 0.75:
-            vis = c_mid["blossom_weight"]
-        elif org >= 0.75:
-            vis = c_mid["fruit_weight"]
-        if vis < 0.20 or al[3] < 12:
+    px_out = im.load()
+    n_stops = len(stops)
+    for ti in z_order:
+        if tri_slot[ti] == nrmesh.SLOT_BARK:
             continue
-        r, g, bl = al[0] / 255.0, al[1] / 255.0, al[2] / 255.0
-        if season_name == "autumn" and 0.25 <= org < 0.50 and not (ev_ret > 0.0 and (ph[1] / 255.0) < ev_ret):
-            st = stops[min(len(stops) - 1, int((ph[1] / 255.0) * len(stops)))]
-            r = r * 0.35 + st[0] * 0.65
-            g = g * 0.35 + st[1] * 0.65
-            bl = bl * 0.35 + st[2] * 0.65
-        draw.polygon(poly, fill=(int(min(1.0, r) * 255), int(min(1.0, g) * 255), int(min(1.0, bl) * 255)))
+        i0, i1, i2 = idx[3 * ti], idx[3 * ti + 1], idx[3 * ti + 2]
+        x0, y0 = sx[i0], sy[i0]
+        x1, y1 = sx[i1], sy[i1]
+        x2, y2 = sx[i2], sy[i2]
+        minx = max(0, int(min(x0, x1, x2)))
+        maxx = min(W - 1, int(max(x0, x1, x2)) + 1)
+        miny = max(0, int(min(y0, y1, y2)))
+        maxy = min(Hpx - 1, int(max(y0, y1, y2)) + 1)
+        if minx > maxx or miny > maxy:
+            continue
+        denom = (y1 - y2) * (x0 - x2) + (x2 - x1) * (y0 - y2)
+        if abs(denom) < 1e-4:
+            continue
+        inv_d = 1.0 / denom
+        u0, v0 = uv[2 * i0], uv[2 * i0 + 1]
+        u1, v1 = uv[2 * i1], uv[2 * i1 + 1]
+        u2, v2 = uv[2 * i2], uv[2 * i2 + 1]
+        for py_i in range(miny, maxy + 1):
+            py_f = py_i + 0.5
+            for px_i in range(minx, maxx + 1):
+                px_f = px_i + 0.5
+                w0 = ((y1 - y2) * (px_f - x2) + (x2 - x1) * (py_f - y2)) * inv_d
+                w1 = ((y2 - y0) * (px_f - x2) + (x0 - x2) * (py_f - y2)) * inv_d
+                w2 = 1.0 - w0 - w1
+                if w0 < -0.02 or w1 < -0.02 or w2 < -0.02:
+                    continue
+                u_p = max(0.0, min(0.999, w0 * u0 + w1 * u1 + w2 * u2))
+                v_p = max(0.0, min(0.999, 1.0 - (w0 * v0 + w1 * v1 + w2 * v2)))
+                al = alb_px[int(u_p * (aw - 1)), int(v_p * (ah - 1))]
+                if al[3] < 32:
+                    continue
+                ph = ph_px[int(u_p * (aw - 1)), int(v_p * (ah - 1))]
+                org = ph[0] / 255.0
+                vis = 1.0
+                if 0.25 <= org < 0.50:
+                    vis = c_mid["leaf_scale"]
+                elif 0.50 <= org < 0.61:
+                    vis = c_mid["bud_scale"]
+                elif 0.61 <= org < 0.75:
+                    vis = c_mid["blossom_weight"]
+                elif org >= 0.75:
+                    vis = c_mid["fruit_weight"]
+                if vis < 0.20:
+                    continue
+                r, g, bl = al[0] / 255.0, al[1] / 255.0, al[2] / 255.0
+                if season_name == "autumn" and 0.25 <= org < 0.50 and not (ev_ret > 0.0 and (ph[1] / 255.0) < ev_ret):
+                    st = stops[min(n_stops - 1, int((ph[1] / 255.0) * n_stops))]
+                    r = r * 0.35 + st[0] * 0.65
+                    g = g * 0.35 + st[1] * 0.65
+                    bl = bl * 0.35 + st[2] * 0.65
+                px_out[px_i, py_i] = (int(min(1.0, r) * 255), int(min(1.0, g) * 255), int(min(1.0, bl) * 255))
     return im
 
 

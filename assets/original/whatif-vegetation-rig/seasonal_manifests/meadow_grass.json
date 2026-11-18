@@ -31,9 +31,9 @@
   "sources": {
     "bark": "polyhaven-withered_grass",
     "leaf_spring": "ambientcg-foliage007",
-    "leaf_summer": "ambientcg-foliage008",
+    "leaf_summer": "ambientcg-foliage007",
     "leaf_autumn": "ambientcg-leafset030",
-    "blossom": "polyhaven-flower_gazania",
+    "blossom": "ambientcg-leafset026",
     "fruit": "ambientcg-leafset020"
   },
   "tint": {
