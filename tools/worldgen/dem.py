@@ -14,6 +14,7 @@ import math
 import os
 import struct
 import time
+import urllib.error
 import urllib.request
 import zlib
 from array import array
@@ -64,31 +65,47 @@ def sha256_file(path):
 
 def fetch_tiles(bbox, dem_dir, log=print):
     """Download the tiles that cover bbox into dem_dir (cache: an existing file with a sidecar is not fetched again).
-    Returns the list of provenance dicts (url, date, bytes, sha256, licence, credit, path)."""
+    Pure-ocean 1-degree tiles that return HTTP 404 are cached as ocean_404=True (0.0 m sea-level fallback) when at least one land tile exists.
+    Returns the list of provenance dicts (url, date, bytes, sha256, licence, credit, file) or ocean_404 markers."""
     os.makedirs(dem_dir, exist_ok=True)
     metas = []
     for lat, lon in tile_names(bbox):
         path = os.path.join(dem_dir, tile_file(lat, lon))
         side = path + ".meta.json"
-        if not (os.path.exists(path) and os.path.exists(side)):
+        cached = None
+        if os.path.exists(side):
+            with open(side, encoding="utf-8") as f:
+                cached = json.load(f)
+        if cached is None or (not cached.get("ocean_404") and not os.path.exists(path)):
             url = tile_url(lat, lon)
             log("dem: GET %s" % url)
             req = urllib.request.Request(url, headers={"User-Agent": "NightRacer-worldgen/0.1 (personal noncommercial research)"})
             tmp = path + ".part"
-            with urllib.request.urlopen(req, timeout=120) as r, open(tmp, "wb") as f:
-                while True:
-                    chunk = r.read(1 << 20)
-                    if not chunk:
-                        break
-                    f.write(chunk)
-            os.replace(tmp, path)
             date = time.strftime("%Y-%m-%d", time.gmtime())
-            meta = {"kind": "dem-tile", "url": url, "date": date, "bytes": os.path.getsize(path), "sha256": sha256_file(path),
-                    "licence": DEM_LICENCE, "credit": DEM_CREDIT.format(date=date), "file": os.path.basename(path)}
+            try:
+                with urllib.request.urlopen(req, timeout=120) as r, open(tmp, "wb") as f:
+                    while True:
+                        chunk = r.read(1 << 20)
+                        if not chunk:
+                            break
+                        f.write(chunk)
+                os.replace(tmp, path)
+                meta = {"kind": "dem-tile", "url": url, "date": date, "bytes": os.path.getsize(path), "sha256": sha256_file(path),
+                        "licence": DEM_LICENCE, "credit": DEM_CREDIT.format(date=date), "file": os.path.basename(path)}
+            except urllib.error.HTTPError as ex:
+                if os.path.exists(tmp):
+                    os.remove(tmp)
+                if ex.code != 404:
+                    raise
+                log("dem: 404 ocean/missing tile %s -> 0.0 m sea-level fallback" % os.path.basename(path))
+                meta = {"kind": "dem-tile", "url": url, "date": date, "ocean_404": True, "lat": lat, "lon": lon,
+                        "licence": DEM_LICENCE, "credit": DEM_CREDIT.format(date=date), "file": os.path.basename(path)}
             with open(side, "w", encoding="utf-8") as f:
                 json.dump(meta, f, indent=1)
-        with open(side, encoding="utf-8") as f:
-            metas.append(json.load(f))
+            cached = meta
+        metas.append(cached)
+    if not any(not m.get("ocean_404") for m in metas):
+        raise DemError("no land DEM tiles found for bbox %r" % (bbox,))
     return metas
 
 
@@ -240,15 +257,16 @@ class DemTile:
 
 
 class DemSet:
-    """Several tiles; counts the void samples (reported in the provenance)."""
+    """Several tiles; counts the void samples (reported in the provenance). Missing ocean 1-degree cells return 0.0 m cleanly."""
 
-    def __init__(self, paths):
+    def __init__(self, paths, ocean_cells=()):
         self.tiles = [DemTile(p) for p in paths]
+        self.ocean_cells = set(ocean_cells)
         self.queries = 0
         self.voids = 0
 
     def height(self, lat, lon):
-        """Height in metres, or 0.0 for a void (counted in .voids)."""
+        """Height in metres, 0.0 for ocean_404 cells, or 0.0 for a void (counted in .voids)."""
         self.queries += 1
         for t in self.tiles:
             if t.contains(lat, lon):
@@ -256,6 +274,8 @@ class DemSet:
                 if h is not None:
                     return h
                 break
+        if (int(math.floor(lat)), int(math.floor(lon))) in self.ocean_cells:
+            return 0.0
         self.voids += 1
         return 0.0
 
