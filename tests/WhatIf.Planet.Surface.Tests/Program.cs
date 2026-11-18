@@ -176,5 +176,7 @@ Check("ocean and land both occur", kinds[0] > 0 && kinds[3] > 0, string.Join("/"
         $"hit={cfitHit.CfitAlert}(clr={cfitHit.MinClearanceM:F1}m,tti={cfitHit.MinTimeToImpactS:F1}s), clear={cfitClear.CfitAlert}");
 }
 
+WhatIf.Planet.Surface.Tests.PlanetPhenologyTests.Run(Check);
+
 Console.WriteLine(failures == 0 ? "ALL PASSED" : failures + " FAILED");
 return failures == 0 ? 0 : 1;
