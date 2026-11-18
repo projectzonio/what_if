@@ -1,0 +1,49 @@
+{
+  "schema": "nightracer.seasonal-veg-manifest.v1",
+  "species": "pine_conifer",
+  "kind": "tree",
+  "rig_preset": "conifer_tree",
+  "seed": 303,
+  "stages": [
+    {"name": "g0", "growth": 0.15},
+    {"name": "g1", "growth": 0.40},
+    {"name": "g2", "growth": 0.70},
+    {"name": "g3", "growth": 1.00}
+  ],
+  "poly_budgets": {
+    "lod0_max_tris": 3500,
+    "lod1_max_tris": 900
+  },
+  "atlas": {
+    "size_px": 2048,
+    "cols": 4,
+    "rows": 4,
+    "rows_layout": {
+      "row0_1": "wood_twig_and_leaf",
+      "row2": "bud_and_blossom",
+      "row3": "fruit_or_cone"
+    }
+  },
+  "impostor": {
+    "size_px": [1024, 512],
+    "cols": 4,
+    "rows": 2,
+    "views": 8
+  },
+  "sources": {
+    "bark": "polyhaven-pine_bark",
+    "leaf_spring": "ambientcg-foliage008",
+    "leaf_autumn": "ambientcg-leafset030",
+    "blossom": "ambientcg-leafset027",
+    "fruit": "polyhaven-food_pears_asian_01",
+    "floor_ref": "polyhaven-withered_grass"
+  },
+  "tint": {
+    "leaf_spring": [0.34, 0.56, 0.22],
+    "leaf_summer": [0.16, 0.34, 0.14],
+    "blossom": [0.64, 0.70, 0.28],
+    "fruit": [0.42, 0.28, 0.16],
+    "autumn_stops": [[0.24, 0.36, 0.18], [0.32, 0.34, 0.18], [0.38, 0.28, 0.16]]
+  },
+  "pbr_seasons": ["bare", "buds", "blossoms", "fruits", "autumn"]
+}

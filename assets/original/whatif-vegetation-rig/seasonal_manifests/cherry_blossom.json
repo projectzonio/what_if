@@ -1,0 +1,48 @@
+{
+  "schema": "nightracer.seasonal-veg-manifest.v1",
+  "species": "cherry_blossom",
+  "kind": "tree",
+  "rig_preset": "deciduous_tree",
+  "seed": 202,
+  "stages": [
+    {"name": "g0", "growth": 0.15},
+    {"name": "g1", "growth": 0.40},
+    {"name": "g2", "growth": 0.70},
+    {"name": "g3", "growth": 1.00}
+  ],
+  "poly_budgets": {
+    "lod0_max_tris": 3500,
+    "lod1_max_tris": 900
+  },
+  "atlas": {
+    "size_px": 2048,
+    "cols": 4,
+    "rows": 4,
+    "rows_layout": {
+      "row0_1": "wood_twig_and_leaf",
+      "row2": "bud_and_blossom",
+      "row3": "fruit_or_cone"
+    }
+  },
+  "impostor": {
+    "size_px": [1024, 512],
+    "cols": 4,
+    "rows": 2,
+    "views": 8
+  },
+  "sources": {
+    "bark": "polyhaven-sakura_bark",
+    "leaf_spring": "ambientcg-leafset014",
+    "leaf_autumn": "ambientcg-leafset021",
+    "blossom": "polyhaven-periwinkle_plant",
+    "fruit": "polyhaven-food_apple_01"
+  },
+  "tint": {
+    "leaf_spring": [0.48, 0.66, 0.30],
+    "leaf_summer": [0.26, 0.48, 0.20],
+    "blossom": [0.96, 0.72, 0.80],
+    "fruit": [0.72, 0.12, 0.16],
+    "autumn_stops": [[0.92, 0.68, 0.24], [0.84, 0.34, 0.18], [0.58, 0.18, 0.14]]
+  },
+  "pbr_seasons": ["bare", "buds", "blossoms", "fruits", "autumn"]
+}
