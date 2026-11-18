@@ -15,6 +15,8 @@ namespace NightRacer.Flight
 
         float fpaIntegral;
         float altIntegral;
+        float fpaCaptureDelay;
+        float elevTrim;
 
         public void Reset()
         {
@@ -22,6 +24,8 @@ namespace NightRacer.Flight
             FpaCaptured = false;
             fpaIntegral = 0f;
             altIntegral = 0f;
+            fpaCaptureDelay = 0f;
+            elevTrim = 0f;
         }
 
         // Scale angular-rate loop gain inversely with dynamic pressure so inner loops stay damped at 45..230 m/s
@@ -50,13 +54,15 @@ namespace NightRacer.Flight
             {
                 FpaCaptured = false;
                 fpaIntegral = 0f;
+                fpaCaptureDelay = 0f;
+                elevTrim = 0f;
                 return raw;
             }
 
             FlightControlInput outIn = raw;
             float qScale = QGainScale(speedMs);
 
-            // Roll wing-leveler when aileron stick is centered
+            // Roll wing-leveler when aileron stick is centered; rate damping stays active during stick input
             if (Math.Abs(raw.Aileron) < 0.05f)
             {
                 if (Math.Abs(bankDeg) < 70f)
@@ -69,25 +75,53 @@ namespace NightRacer.Flight
                     outIn.Aileron = Clamp(-rollRateDegS * 0.025f * qScale, -0.5f, 0.5f);
                 }
             }
+            else
+            {
+                float desiredRollRate = raw.Aileron * 52f;
+                outIn.Aileron = Clamp((desiredRollRate - rollRateDegS) * 0.028f * qScale, -0.85f, 0.85f);
+            }
 
-            // Flight-path angle hold when elevator stick is centered
+            // Flight-path angle hold when elevator stick is centered (with 0.25 s pure rate-damping settle window);
+            // rate-command damping stays active while stick is deflected
             if (Math.Abs(raw.Elevator) < 0.05f)
             {
-                if (!FpaCaptured)
+                if (fpaCaptureDelay > 0f)
                 {
-                    TargetFpaDeg = Clamp(fpaDeg, -25f, 25f);
-                    FpaCaptured = true;
-                    fpaIntegral = 0f;
+                    fpaCaptureDelay = Math.Max(0f, fpaCaptureDelay - dt);
+                    FpaCaptured = false;
+                    outIn.Elevator = Clamp(-pitchRateDegS * 0.06f * qScale, -0.75f, 0.75f);
                 }
-                float fpaErr = TargetFpaDeg - fpaDeg;
-                fpaIntegral = Clamp(fpaIntegral + fpaErr * dt, -10f, 10f);
-                float desiredPitchRate = Clamp(fpaErr * 1.2f + fpaIntegral * 0.45f, -15f, 15f);
-                outIn.Elevator = Clamp((desiredPitchRate - pitchRateDegS) * 0.055f * qScale, -0.75f, 0.75f);
+                else
+                {
+                    if (!FpaCaptured)
+                    {
+                        TargetFpaDeg = Clamp(fpaDeg, -25f, 25f);
+                        FpaCaptured = true;
+                        fpaIntegral = 0f;
+                    }
+                    float bankRad = bankDeg * (float)(Math.PI / 180.0);
+                    float bankScale = Math.Max(0f, (float)Math.Cos(bankRad));
+                    float fpaErr = TargetFpaDeg - fpaDeg;
+                    if (Math.Abs(bankDeg) < 25f && Math.Abs(fpaErr) < 5f)
+                    {
+                        fpaIntegral = Clamp(fpaIntegral + fpaErr * dt, -8f, 8f);
+                    }
+                    else if (Math.Abs(bankDeg) >= 25f)
+                    {
+                        fpaIntegral *= (1f - Math.Min(1f, dt * 2f));
+                    }
+                    float desiredPitchRate = Clamp((fpaErr * 1.4f + fpaIntegral * 0.55f) * bankScale, -14f, 14f);
+                    outIn.Elevator = Clamp((desiredPitchRate - pitchRateDegS) * 0.055f * qScale, -0.75f, 0.75f);
+                }
             }
             else
             {
                 FpaCaptured = false;
                 fpaIntegral = 0f;
+                fpaCaptureDelay = 0.25f;
+                elevTrim = 0f;
+                float desiredPitchRate = raw.Elevator * 22f;
+                outIn.Elevator = Clamp((desiredPitchRate - pitchRateDegS) * 0.055f * qScale, -0.85f, 0.85f);
             }
 
             // Gentle yaw damper / turn coordination when rudder pedals are centered (+beta = nose left of velocity -> yaw right)

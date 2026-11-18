@@ -11,32 +11,40 @@ namespace NightRacer.Flight
     /// </summary>
     public sealed class AeroModel
     {
-        // Reference airframe parameters (light jet trainer class, non-replica)
+        // Reference airframe parameters (light jet trainer class, non-replica; RG-197 manual default)
         public float MassKg = 4500f;
-        public float WingAreaM2 = 19.0f;
+        public float WingAreaM2 = 24.0f;
         public float WingSpanM = 10.6f;
         public float MeanChordM = 1.85f;
-        public float MaxThrustN = 14500f;
+        public float MaxThrustN = 11500f;
 
         // Lift & stall
-        public float Cl0 = 0.16f;
+        public float Cl0 = 0.04f;
         public float ClAlpha = 6.2f;
         public float ClFlaps = 0.84f;
         public float StallAngleDeg = 15.0f;
         public float StallBlendDeg = 6.0f;
 
         // Drag polar
-        public float Cd0 = 0.0235f;
+        public float Cd0 = 0.032f;
         public float InducedK = 0.055f;
         public float CdFlaps = 0.011f;
         public float CdGear = 0.010f;
+        public float CdAirbrake = 0.16f;
 
         // Side force
         public float CyBeta = -0.65f;
         public float CyRudder = -0.10f;
 
         // Pitch stability & control (around +X; nose-up = -tau.x)
-        public float Cm0 = 0.004f;
+        public float Cm0 = 0.0f;
+
+        public void ApplyHighSpeedTrim()
+        {
+            WingAreaM2 = 19.0f;
+            Cd0 = 0.0235f;
+            MaxThrustN = 16500f;
+        }
         public float CmAlpha = -0.70f;
         public float CmQ = -14.0f;
         public float CmElevator = 0.45f;
@@ -94,6 +102,7 @@ namespace NightRacer.Flight
 
             float flaps = Clamp01(input.Flaps);
             float gear = input.GearDown ? 1f : 0f;
+            float airbrake = Clamp01(input.Airbrake);
             float elev = Clamp11(input.Elevator);
             float ail = Clamp11(input.Aileron);
             float rud = Clamp11(input.Rudder);
@@ -114,10 +123,10 @@ namespace NightRacer.Flight
             float clPost = (float)(Math.Sign(alpha) * 1.15 * Math.Sin(2.0 * alpha));
             float cl = clLin * (1f - stallFactor) + clPost * stallFactor;
 
-            // Drag polar + flap/gear/post-stall pressure drag
+            // Drag polar + flap/gear/airbrake/post-stall pressure drag
             float sinA = (float)Math.Sin(alpha);
             float cosA = (float)Math.Cos(alpha);
-            float cd = Cd0 + flaps * CdFlaps + gear * CdGear + InducedK * cl * cl + stallFactor * 0.90f * sinA * sinA;
+            float cd = Cd0 + flaps * CdFlaps + gear * CdGear + airbrake * CdAirbrake + InducedK * cl * cl + stallFactor * 0.90f * sinA * sinA;
 
             float qS = qBar * WingAreaM2;
             float lift = qS * cl;

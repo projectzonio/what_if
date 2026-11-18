@@ -42,6 +42,7 @@ namespace NightRacer.Kn5Test
 
         PlanetView pview; PlanetReport prep; Transform planetRoot; Material planetMat; PlanetSpawn pspawn; PVec3 pheading;
         double pAlt, pSpeed; string pRun; bool pEmpty;
+        bool pMountainSpawn;
 
         string F1(double v) { return v.ToString("F1", CultureInfo.InvariantCulture); }
         string F3(double v) { return v.ToString("F3", CultureInfo.InvariantCulture); }
@@ -52,7 +53,14 @@ namespace NightRacer.Kn5Test
             srep.map = "planet";
             pRun = Arg("--stream-run", "fly");
             prep = new PlanetReport { run = pRun };
-            if (!PlanetSpawn.Find(Arg("--planet-spawn", "p1"), out pspawn)) { Refuse("--planet-spawn unknown (p1|p1c|p2|p2e|p3|p3k|fc|orbit)"); yield break; }
+            pMountainSpawn = false;
+            string spawnArg = Arg("--planet-spawn", "p1");
+            if (pRun == "fly-plane" && string.Equals(spawnArg, "mountain", StringComparison.OrdinalIgnoreCase))
+            {
+                pMountainSpawn = true;
+                spawnArg = "p1";
+            }
+            if (!PlanetSpawn.Find(spawnArg, out pspawn)) { Refuse("--planet-spawn unknown (p1|p1c|p2|p2e|p3|p3k|fc|orbit|mountain)"); yield break; }
             if (pRun != "orbit" && pRun != "fly" && pRun != "drive" && pRun != "manual" && pRun != "agent" && pRun != "shots" && pRun != "fly-plane") { Refuse("--stream-run " + pRun + " is not available for --stream-map planet (fly|drive|manual|agent|shots|orbit|fly-plane)"); yield break; }
             if (pspawn.Name == "p1" && Arg("--planet-heading") == null && (pRun == "fly" || pRun == "drive")) pspawn.HeadingDeg = 45;   // 45 deg: no sea within 30 km (the user ride heads for the sea at 158 deg)
             if (Arg("--planet-heading") != null) pspawn.HeadingDeg = double.Parse(Arg("--planet-heading"), CultureInfo.InvariantCulture);

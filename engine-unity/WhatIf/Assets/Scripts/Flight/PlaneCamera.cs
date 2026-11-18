@@ -15,6 +15,7 @@ namespace NightRacer.Flight
         public PlaneController Plane;
         public Action<double> AdaptAltitude;
         public bool ManualOrbitEnabled = true;
+        public Func<bool> SuppressManualOrbit;
 
         public float BoomDistance = 14.5f;
         public float BoomHeight = 2.6f;
@@ -62,7 +63,7 @@ namespace NightRacer.Flight
         void LateUpdate()
         {
             if (Cam == null || Plane == null) return;
-            if (ManualOrbitEnabled)
+            if (ManualOrbitEnabled && (SuppressManualOrbit == null || !SuppressManualOrbit()))
             {
                 if (Input.GetKeyDown(KeyCode.C)) { orbitYawDeg = 0f; orbitPitchDeg = 7.5f; }
                 bool orbiting = Cursor.lockState == CursorLockMode.Locked || Input.GetMouseButton(1) || Input.GetMouseButton(0);
