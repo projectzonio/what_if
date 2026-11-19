@@ -1,0 +1,154 @@
+// RG-202: shared seasonal phenology, sub-stage growth scaling, and complementary Bayer 4x4 dither for PlanetFoliageSeasonal*, PlanetGrassSeasonal.
+// Include after Core.hlsl + Lighting.hlsl + PlanetLight.hlsl.
+#ifndef NR_PLANET_SEASONAL_VEG
+#define NR_PLANET_SEASONAL_VEG
+
+// 4x4 ordered Bayer threshold in (0, 1) so alpha + (1 - alpha) partitions pixels cleanly without overlap or holes.
+float SeasonalBayer4x4(float2 posCS)
+{
+    int x = int(posCS.x) & 3;
+    int y = int(posCS.y) & 3;
+    int idx = (y << 2) + x;
+    // Standard 4x4 Bayer matrix / 16.0, offset by 0.5/16
+    static const float b[16] = {
+        0.5/16.0,  8.5/16.0,  2.5/16.0, 10.5/16.0,
+       12.5/16.0,  4.5/16.0, 14.5/16.0,  6.5/16.0,
+        3.5/16.0, 11.5/16.0,  1.5/16.0,  9.5/16.0,
+       15.5/16.0,  7.5/16.0, 13.5/16.0,  5.5/16.0
+    };
+    return b[idx];
+}
+
+void ClipSeasonalDither(float2 posCS, float ditherAlpha, float flip)
+{
+    if (ditherAlpha >= 0.999) return;
+    if (ditherAlpha <= 0.001) { clip(-1); return; }
+    float t = SeasonalBayer4x4(posCS);
+    if (flip > 0.5) t = 1.0 - t;
+    clip(ditherAlpha - t);
+}
+
+// Smooth sub-stage branch/leaf scaling driven by branch_growth_order (vertexColor.r).
+// Scales tips (order near 1) more strongly than trunk base (order near 0) between baked stageGrowth and target growth.
+float3 ApplySeasonalGrowth(float3 posOS, float branchOrder, float growth, float stageGrowth)
+{
+    float g = clamp(growth, 0.05, 1.05);
+    float sg = max(stageGrowth, 0.12);
+    float delta = g - sg;
+    float orderW = lerp(0.45, 1.15, saturate(branchOrder));
+    float s = clamp(1.0 + delta * orderW * 0.85 / sg, 0.40, 1.45);
+    // Keep vertical trunk base anchored while expanding crown radially and upward.
+    return float3(posOS.x * s, posOS.y * lerp(1.0, s, 0.65 + 0.35 * branchOrder), posOS.z * s);
+}
+
+// Evaluates RG-199/RG-200 5-stage phenology curves for an organ pixel.
+// organClass: <0.24 wood, 0.24..0.49 leaf, 0.49..0.61 bud, 0.61..0.75 blossom, >=0.75 fruit.
+void EvalSeasonalOrgan(
+    float organClass,
+    float organPhase,
+    float clusterPhase,
+    float season,
+    float evergreen,
+    out float autumnT,
+    out float springT,
+    out float organWeight)
+{
+    float s = fmod(max(season, 0.0), 5.0);
+    float phase = frac(organPhase * 0.65 + clusterPhase * 0.35);
+
+    // Wood/twig always remains
+    if (organClass < 0.24)
+    {
+        autumnT = 0.0;
+        springT = 0.0;
+        organWeight = 1.0;
+        return;
+    }
+
+    // Bud: swells 0.80..1.70, drops 1.90..2.25, dormant return 4.75..5.00
+    if (organClass >= 0.49 && organClass < 0.61)
+    {
+        float swell = smoothstep(0.80, 1.70, s);
+        float drop = 1.0 - smoothstep(1.90, 2.25, s);
+        float dormant = smoothstep(4.75, 5.00, s) * 0.38;
+        organWeight = max(lerp(0.38, 1.0, swell) * drop * smoothstep(0.35, 0.85, s), dormant);
+        autumnT = 0.0;
+        springT = 0.0;
+        return;
+    }
+
+    // Blossom: blooms 1.85..2.82 (peak ~2.35)
+    if (organClass >= 0.61 && organClass < 0.75)
+    {
+        float wIn = smoothstep(1.85, 2.22, s);
+        float wOut = 1.0 - smoothstep(2.45, 2.85, s);
+        organWeight = wIn * wOut;
+        autumnT = 0.0;
+        springT = 0.0;
+        return;
+    }
+
+    // Fruit/cone: swells 2.95..4.40 (peak ~3.65)
+    if (organClass >= 0.75)
+    {
+        float wIn = smoothstep(2.95, 3.45, s);
+        float wOut = 1.0 - smoothstep(3.95, 4.45, s);
+        organWeight = wIn * wOut;
+        autumnT = 0.0;
+        springT = 0.0;
+        return;
+    }
+
+    // Leaf (0.24..0.49): spring flush 1.95..2.65, asynchronous autumn abscission across 4.0..5.0
+    float flush = smoothstep(1.90, 2.60, s);
+    float sLocal = (s - 4.0) * 1.45 - phase * 0.40;
+    float abscission = 1.0 - smoothstep(0.20, 0.90, sLocal);
+    float decLeaf = flush * abscission;
+    bool isEvg = (evergreen > 0.5) && (phase < 0.85);
+    organWeight = isEvg ? max(0.85, decLeaf) : decLeaf;
+    autumnT = (s >= 3.95 && !isEvg) ? saturate(sLocal / 0.90) : 0.0;
+    springT = (s >= 1.80 && s <= 3.10) ? (1.0 - smoothstep(2.20, 3.05, s)) : 0.0;
+}
+
+half3 ApplySeasonalTint(
+    half3 albedo,
+    float organClass,
+    float organPhase,
+    float clusterPhase,
+    float autumnT,
+    float springT,
+    float snowFactor,
+    half3 normalWS)
+{
+    half3 col = albedo;
+    float phase = frac(organPhase * 0.65 + clusterPhase * 0.35);
+
+    if (organClass >= 0.24 && organClass < 0.49)
+    {
+        // Fresh spring yellow-green tint
+        col = lerp(col, col * half3(1.12h, 1.22h, 0.72h), (half)(springT * 0.45));
+
+        // Asynchronous autumn yellow -> orange-red -> russet brown
+        if (autumnT > 0.001)
+        {
+            half3 gold = half3(0.86h, 0.62h, 0.12h);
+            half3 red  = half3(0.76h, 0.24h, 0.07h);
+            half3 brown = half3(0.38h, 0.22h, 0.09h);
+            half3 warm = lerp(gold, red, (half)smoothstep(0.25, 0.75, phase));
+            half3 aut = lerp(warm, brown, (half)smoothstep(0.55, 1.0, autumnT));
+            half lum = dot(col, half3(0.299h, 0.587h, 0.114h));
+            half3 autShaded = aut * max(lum * 1.85h, 0.35h);
+            col = lerp(col, autShaded, (half)smoothstep(0.0, 0.55, autumnT));
+        }
+    }
+
+    // Subtle winter snow dusting on upward surfaces
+    if (snowFactor > 0.001)
+    {
+        half up = saturate(normalWS.y * 0.8h + 0.2h);
+        col = lerp(col, half3(0.88h, 0.92h, 0.97h), (half)(snowFactor * up * 0.55));
+    }
+    return col;
+}
+
+#endif

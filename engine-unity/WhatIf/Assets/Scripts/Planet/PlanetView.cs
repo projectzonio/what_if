@@ -62,6 +62,7 @@ namespace NightRacer.PlanetViewer
             string preset = null;
             for (int i = 0; i + 1 < args.Length; i++) if (args[i] == "--graphics-lab") { preset = System.IO.Path.GetFileNameWithoutExtension(args[i + 1]); break; }
             PlanetVegetation.ConfigureDistances(preset);
+            PlanetVegetationSeasonal.ConfigureDistances(preset);
             Scatter = new PlanetScatterLayer(Seed); Scatter.SetCamera(cam); if (Grass != null) Grass.SetCamera(cam);
         }
         public readonly CostLog SectorCost = new CostLog(), FarCost = new CostLog(), MeshOnly = new CostLog(), ColliderCost = new CostLog(), UpdateCost = new CostLog(), SyncCost = new CostLog(), RebaseCost = new CostLog(), PlaceCost = new CostLog(), ActiveCost = new CostLog();
@@ -72,7 +73,9 @@ namespace NightRacer.PlanetViewer
         public PlanetView(ulong seed, Transform parent, Material terrain)
         {
             Seed = seed; root = new GameObject("PlanetView").transform; root.SetParent(parent, false); mat = terrain;
-            PlanetVegetationLoader.BeginLoad();   // RG-193: start reading vegetation files on worker thread immediately
+            PlanetSeasonalVegState.InitFromArgs();
+            if (PlanetSeasonalVegState.Enabled) PlanetVegetationSeasonalLoader.BeginLoad();
+            else PlanetVegetationLoader.BeginLoad();   // RG-193: start reading vegetation files on worker thread immediately
             groundMat = PlanetGround.GroundMaterial();   // RG-187
             EnableGrass(); UnityEngine.Debug.Log("RG-187 " + PlanetGround.Note + "; grass " + (Grass != null));
             anchors = new AnchorWorld(seed); anchors.KeepRoadGraphs = true;   // RG-187: the settlements keep their road graph for the WorldGen road meshes
@@ -439,10 +442,10 @@ namespace NightRacer.PlanetViewer
         }
 
         // ------------------------------------------------------------------ numbers for v3
-        public int Draws { get { int n = water != null ? 1 : 0; n += sectors.Count + far.Count; if (Scatter != null) n += Scatter.Draw.DrawCallsLast + Scatter.Veg.DrawCallsLast; if (Grass != null && Grass.Instances > 0) n++; return n; } }
-        public long Triangles { get { long t = 0; foreach (var kv in sectors) t += kv.Value.Tris + (kv.Value.Road != null ? kv.Value.Road.Tris : 0); foreach (var kv in far) t += kv.Value.Tris; if (Scatter != null) t += Scatter.Draw.TrianglesLast + Scatter.Veg.TrianglesLast; if (Grass != null) t += Grass.Triangles; return t; } }
-        public int VegDraws => Scatter != null ? Scatter.Veg.DrawCallsLast : 0;
-        public long VegTriangles => Scatter != null ? Scatter.Veg.TrianglesLast : 0;
+        public int Draws { get { int n = water != null ? 1 : 0; n += sectors.Count + far.Count; if (Scatter != null) n += Scatter.Draw.DrawCallsLast + (Scatter.VegSeasonal != null ? Scatter.VegSeasonal.DrawCallsLast : Scatter.Veg.DrawCallsLast); if (Grass != null && Grass.Instances > 0) n++; return n; } }
+        public long Triangles { get { long t = 0; foreach (var kv in sectors) t += kv.Value.Tris + (kv.Value.Road != null ? kv.Value.Road.Tris : 0); foreach (var kv in far) t += kv.Value.Tris; if (Scatter != null) t += Scatter.Draw.TrianglesLast + (Scatter.VegSeasonal != null ? Scatter.VegSeasonal.TrianglesLast : Scatter.Veg.TrianglesLast); if (Grass != null) t += Grass.Triangles; return t; } }
+        public int VegDraws => Scatter != null ? (Scatter.VegSeasonal != null ? Scatter.VegSeasonal.DrawCallsLast : Scatter.Veg.DrawCallsLast) : 0;
+        public long VegTriangles => Scatter != null ? (Scatter.VegSeasonal != null ? Scatter.VegSeasonal.TrianglesLast : Scatter.Veg.TrianglesLast) : 0;
         public int SectorObjects => sectors.Count; public int FarObjects => far.Count; public int PreparedCount => prepared.Count;
         public int CollidersOn { get { int n = 0; foreach (var kv in sectors) if (kv.Value.ColliderOn) n++; return n; } }
 

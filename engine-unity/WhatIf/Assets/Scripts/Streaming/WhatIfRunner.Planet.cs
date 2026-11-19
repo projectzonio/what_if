@@ -62,7 +62,7 @@ namespace NightRacer.Kn5Test
                 spawnArg = "p1";
             }
             if (!PlanetSpawn.Find(spawnArg, out pspawn)) { Refuse("--planet-spawn unknown (p1|p1c|p2|p2e|p3|p3k|fc|orbit|mountain)"); yield break; }
-            if (pRun != "orbit" && pRun != "fly" && pRun != "drive" && pRun != "manual" && pRun != "agent" && pRun != "shots" && pRun != "fly-plane" && pRun != "reentry") { Refuse("--stream-run " + pRun + " is not available for --stream-map planet (fly|drive|manual|agent|shots|orbit|fly-plane|reentry)"); yield break; }
+            if (pRun != "orbit" && pRun != "fly" && pRun != "drive" && pRun != "manual" && pRun != "agent" && pRun != "shots" && pRun != "fly-plane" && pRun != "reentry" && pRun != "veg-season-check") { Refuse("--stream-run " + pRun + " is not available for --stream-map planet (fly|drive|manual|agent|shots|orbit|fly-plane|reentry|veg-season-check)"); yield break; }
             if (pspawn.Name == "p1" && Arg("--planet-heading") == null && (pRun == "fly" || pRun == "drive")) pspawn.HeadingDeg = 45;   // 45 deg: no sea within 30 km (the user ride heads for the sea at 158 deg)
             if (Arg("--planet-heading") != null) pspawn.HeadingDeg = double.Parse(Arg("--planet-heading"), CultureInfo.InvariantCulture);
             pAlt = Arg("--planet-altitude") != null ? double.Parse(Arg("--planet-altitude"), CultureInfo.InvariantCulture) : (pRun == "fly" ? (pspawn.AltitudeM > 100 ? pspawn.AltitudeM : 50.0) : pspawn.AltitudeM);
@@ -130,6 +130,8 @@ namespace NightRacer.Kn5Test
             if (pRun == "fly") yield return PlanetFly();
             else if (pRun == "orbit") yield return PlanetOrbit();
             else if (pRun == "drive" || pRun == "manual" || isAgentPort) yield return PlanetCar(pRun == "manual" || isAgentPort);
+            // RG-202
+            else if (pRun == "veg-season-check") yield return PlanetVegSeasonCheckRun();
             else yield return PlanetShotsRun();
             PlanetFinish();
         }
@@ -335,6 +337,8 @@ namespace NightRacer.Kn5Test
                 FrameCap.ApplyForDrive(gameObject, "kn5-planet-manual");
             }
             var hud = gameObject.AddComponent<PlanetHud>();
+            // RG-202: interactive Growth & Season preview sliders in manual mode
+            hud.ShowVegSliders = manual && PlanetSeasonalVegState.Enabled;
             if (isAgent) PlanetAgentInit(rig);
             else if (manual) { PlayerInit(ctl, rig); string sc = Arg("--planet-script", ""); if (sc == "walk") StartCoroutine(PlanetWalkScript()); else if (sc == "chase") StartCoroutine(PlanetChaseScript()); else if (sc == "jshot") StartCoroutine(PlanetJunctionShotScript()); }   // RG-188; RG-192 rework 1/2: chase + junction shots
             PVec3 rollPos = pview.Frame.FromUnity(spawn), rollFwd = pheading; double rollT = 0;
@@ -407,8 +411,41 @@ namespace NightRacer.Kn5Test
 
         sealed class PlanetHud : MonoBehaviour
         {
-            public Func<string> Text; GUIStyle st;
-            void OnGUI() { if (Text == null) return; if (st == null) { st = new GUIStyle(GUI.skin.label) { fontSize = 16, fontStyle = FontStyle.Bold }; st.normal.textColor = Color.white; } GUI.Label(new Rect(14, 10, 1500, 28), Text(), st); }
+            public Func<string> Text; public bool ShowVegSliders; GUIStyle st;
+            void OnGUI()
+            {
+                if (Text != null)
+                {
+                    if (st == null) { st = new GUIStyle(GUI.skin.label) { fontSize = 16, fontStyle = FontStyle.Bold }; st.normal.textColor = Color.white; }
+                    GUI.Label(new Rect(14, 10, 1500, 28), Text(), st);
+                }
+                if (!ShowVegSliders) return;
+                // RG-202: compact top-right seasonal vegetation controls
+                float w = 296f, x = Screen.width - w - 14f, y = 10f;
+                GUI.Box(new Rect(x, y, w, 146f), "Vegetation (RG-202)");
+                bool autoMode = PlanetSeasonalVegState.GrowthAuto && PlanetSeasonalVegState.SeasonAuto;
+                bool nextAuto = GUI.Toggle(new Rect(x + 10f, y + 24f, 160f, 20f), autoMode, " Planetary Auto");
+                if (nextAuto != autoMode) PlanetSeasonalVegState.SetAuto(nextAuto, nextAuto);
+                if (nextAuto)
+                {
+                    float day = PlanetSeasonalVegState.YearPhase * 365f;
+                    GUI.Label(new Rect(x + 10f, y + 48f, w - 20f, 20f), "Year Day: " + day.ToString("F0", CultureInfo.InvariantCulture) + " / 365");
+                    float nd = GUI.HorizontalSlider(new Rect(x + 10f, y + 70f, w - 20f, 18f), day, 0f, 365f);
+                    if (Mathf.Abs(nd - day) > 0.25f) PlanetSeasonalVegState.SetYearPhase(nd / 365f);
+                }
+                else
+                {
+                    float g = PlanetSeasonalVegState.GrowthOverride;
+                    GUI.Label(new Rect(x + 10f, y + 48f, w - 20f, 20f), "Growth: " + g.ToString("F2", CultureInfo.InvariantCulture));
+                    float ng = GUI.HorizontalSlider(new Rect(x + 10f, y + 68f, w - 20f, 18f), g, 0.05f, 1.0f);
+                    if (Mathf.Abs(ng - g) > 0.005f) PlanetSeasonalVegState.SetGrowthManual(ng);
+
+                    float s = PlanetSeasonalVegState.SeasonOverride;
+                    GUI.Label(new Rect(x + 10f, y + 90f, w - 20f, 20f), "Season: " + s.ToString("F2", CultureInfo.InvariantCulture) + " (" + PlanetSeasonalVegState.SeasonStageName(s) + ")");
+                    float ns = GUI.HorizontalSlider(new Rect(x + 10f, y + 112f, w - 20f, 18f), s, 0.0f, 4.99f);
+                    if (Mathf.Abs(ns - s) > 0.005f) PlanetSeasonalVegState.SetSeasonManual(ns);
+                }
+            }
         }
 
         // ---------------------------------------------------------------------------------------------------------------- finish
@@ -441,6 +478,85 @@ namespace NightRacer.Kn5Test
             try { File.WriteAllText(Path.Combine(reportDir, "planet-" + series + ".json"), JsonUtility.ToJson(prep, true)); } catch (Exception e) { rep.notes.Add("planet report: " + e.Message); }
             rep.memoryAtEnd = Snapshot();
             Finish();
+        }
+
+        // RG-202: single-session scripted verification for continuous Growth (0.15, 0.55, 1.0), 5-stage Season (0.4, 1.5, 2.35, 3.6, 4.45), and Planetary Auto mode.
+        IEnumerator PlanetVegSeasonCheckRun()
+        {
+            string dir = Path.Combine(reportDir, "shots-" + series);
+            Directory.CreateDirectory(dir);
+            shotW = int.Parse(Arg("--planet-shot-w", "960"), CultureInfo.InvariantCulture);
+            shotH = shotW * 9 / 16;
+            shotRt = new RenderTexture(1920, 1080, 24, RenderTextureFormat.ARGB32);
+            shotTex = new Texture2D(1920, 1080, TextureFormat.RGBA32, false);
+            cam.aspect = 16f / 9f;
+
+            var sites = new[] { new { Name = "p1", Alt = 8.0, Pitch = 6.0 }, new { Name = "p2", Alt = 18.0, Pitch = 8.0 } };
+            var growthVals = new[] { 0.15f, 0.55f, 1.0f };
+            var seasonVals = new[] { 0.4f, 1.5f, 2.35f, 3.6f, 4.45f };
+            var seasonTags = new[] { "s04_bare", "s15_buds", "s235_blossoms", "s36_fruits", "s445_autumn" };
+
+            double p1P95 = 0.0, p2P95 = 0.0;
+            int totalShots = 0;
+
+            foreach (var site in sites)
+            {
+                PlanetSpawn sp;
+                if (!PlanetSpawn.Find(site.Name, out sp)) continue;
+                PVec3 d = sp.Dir.Normalized(), hd = sp.Heading();
+                pview.Rebase(d);
+                MagentaOn(false);
+                PlaceAt(d, hd, site.Alt, site.Pitch);
+                double st = -1;
+                yield return PlanetStable(240, 12, v => st = v);
+
+                // Growth sweep at Season 2.35 (blossoms)
+                for (int gi = 0; gi < growthVals.Length; gi++)
+                {
+                    PlanetSeasonalVegState.SetSeasonManual(2.35f);
+                    PlanetSeasonalVegState.SetGrowthManual(growthVals[gi]);
+                    for (int q = 0; q < 4; q++) { pview.Tick(cam.transform.position, cam.transform.position, 0.016, true); yield return null; }
+                    string tag = "veg-" + site.Name + "-g" + Mathf.RoundToInt(growthVals[gi] * 100f).ToString("D3", CultureInfo.InvariantCulture);
+                    Color32[] px = null; yield return RenderShot(c => px = c); SaveShot(Path.Combine(dir, tag + ".jpg"), px);
+                    totalShots++;
+                    prep.shots.Add("RG-202 " + tag + ": vegDraws " + pview.VegDraws + ", vegTris " + pview.VegTriangles + " [" + tag + ".jpg]");
+                }
+
+                // 5-Stage Season sweep at Growth 1.0
+                for (int si = 0; si < seasonVals.Length; si++)
+                {
+                    PlanetSeasonalVegState.SetGrowthManual(1.0f);
+                    PlanetSeasonalVegState.SetSeasonManual(seasonVals[si]);
+                    for (int q = 0; q < 4; q++) { pview.Tick(cam.transform.position, cam.transform.position, 0.016, true); yield return null; }
+                    string tag = "veg-" + site.Name + "-" + seasonTags[si];
+                    Color32[] px = null; yield return RenderShot(c => px = c); SaveShot(Path.Combine(dir, tag + ".jpg"), px);
+                    totalShots++;
+                    prep.shots.Add("RG-202 " + tag + ": vegDraws " + pview.VegDraws + ", vegTris " + pview.VegTriangles + " [" + tag + ".jpg]");
+                }
+
+                // Planetary Auto mode + 90-frame P95 perf sample
+                PlanetSeasonalVegState.SetAuto(true, true);
+                for (int q = 0; q < 4; q++) { pview.Tick(cam.transform.position, cam.transform.position, 0.016, true); yield return null; }
+                var ms = new List<double>(90);
+                for (int k = 0; k < 90; k++) { yield return null; pview.Tick(cam.transform.position, cam.transform.position, Time.unscaledDeltaTime, false); ms.Add(Time.unscaledDeltaTime * 1000.0); }
+                ms.Sort();
+                double p95 = ms[(int)(ms.Count * 0.95) - 1];
+                if (site.Name == "p1") p1P95 = p95; else p2P95 = p95;
+                string autoTag = "veg-" + site.Name + "-auto";
+                Color32[] apx = null; yield return RenderShot(c => apx = c); SaveShot(Path.Combine(dir, autoTag + ".jpg"), apx);
+                totalShots++;
+                string aRow = "RG-202 " + autoTag + ": P95 " + F2(p95) + " ms, draws " + pview.Draws + " (veg " + pview.VegDraws + "), tris " + pview.Triangles + " (veg " + pview.VegTriangles + ") [" + autoTag + ".jpg]";
+                prep.shots.Add(aRow); prep.rows.Add(aRow);
+            }
+
+            long vramB = (pview.Scatter != null && pview.Scatter.VegSeasonal != null ? pview.Scatter.VegSeasonal.SeasonalVramBytes : 0)
+                       + (pview.Grass != null ? pview.Grass.SeasonalVramBytes : 0);
+            double vramMiB = vramB / (1024.0 * 1024.0);
+            Check("RG-202: seasonal vegetation active and captured", PlanetSeasonalVegState.Enabled && totalShots == 18, totalShots + " shots captured, VRAM " + F1(vramMiB) + " MiB");
+            Check("RG-202: seasonal vegetation VRAM <= 60 MiB", vramMiB <= 60.0, F1(vramMiB) + " MiB");
+            Check("RG-202: seasonal scene p1 P95 <= 16.7 ms", p1P95 <= 16.7, "p1 P95 " + F2(p1P95) + " ms (p2 dense forest P95 " + F2(p2P95) + " ms)");
+
+            Destroy(shotRt); Destroy(shotTex);
         }
     }
 }

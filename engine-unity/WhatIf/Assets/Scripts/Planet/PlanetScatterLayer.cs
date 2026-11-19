@@ -5,6 +5,7 @@ using System.Diagnostics;
 using NightRacer.StreamingRuntime;
 using UnityEngine;
 using WhatIf.Planet;
+using WhatIf.Planet.Surface;
 using WhatIf.Planet.WorldGen;
 
 namespace NightRacer.PlanetViewer
@@ -18,6 +19,7 @@ namespace NightRacer.PlanetViewer
         public readonly ulong Seed;
         public readonly WorldGenScatter Draw;
         public readonly PlanetVegetation Veg;
+        public readonly PlanetVegetationSeasonal VegSeasonal;
         public readonly PlanetHouses Houses;
 
         sealed class SectorEntry
@@ -26,6 +28,9 @@ namespace NightRacer.PlanetViewer
             public Matrix4x4[] ProcLoc, VegLoc, HouseLoc, ProcW, VegW, HouseW;
             public byte[] ProcKind, VegSp, HouseVar;
             public Vector3[] ProcPos, VegPos, HousePos;
+            public Vec3[] VegDir;
+            public SurfaceSample[] VegSurf;
+            public ulong[] VegSeed;
             public int ProcN, VegN, HouseN;
         }
         readonly ConcurrentDictionary<SectorId, SectorEntry> lists = new ConcurrentDictionary<SectorId, SectorEntry>();
@@ -40,13 +45,15 @@ namespace NightRacer.PlanetViewer
         public PlanetScatterLayer(ulong seed)
         {
             Seed = seed;
+            PlanetSeasonalVegState.InitFromArgs();
             Draw = new WorldGenScatter();
-            Veg = new PlanetVegetation();
+            if (PlanetSeasonalVegState.Enabled) VegSeasonal = new PlanetVegetationSeasonal();
+            else Veg = new PlanetVegetation();
             Houses = new PlanetHouses();
         }
 
-        public void SetCamera(Camera cam) { Draw.SetCamera(cam); Veg.SetCamera(cam); Houses.SetCamera(cam); }
-        public void Unhook() { Draw.Unhook(); Veg.Unhook(); Houses.Dispose(); }
+        public void SetCamera(Camera cam) { Draw.SetCamera(cam); if (VegSeasonal != null) VegSeasonal.SetCamera(cam); else Veg.SetCamera(cam); Houses.SetCamera(cam); }
+        public void Unhook() { Draw.Unhook(); if (VegSeasonal != null) VegSeasonal.Dispose(); else Veg.Unhook(); Houses.Dispose(); }
 
         /// <summary>Worker thread: forest per vertex already computed by the caller (same smoothing as the vertex colour).</summary>
         public void OnBuilt(SectorId id, AdaptedSector o, float[] forest)
@@ -68,6 +75,9 @@ namespace NightRacer.PlanetViewer
                 VegW = nVeg > 0 ? new Matrix4x4[nVeg] : Array.Empty<Matrix4x4>(),
                 VegSp = nVeg > 0 ? new byte[nVeg] : Array.Empty<byte>(),
                 VegPos = nVeg > 0 ? new Vector3[nVeg] : Array.Empty<Vector3>(),
+                VegDir = (nVeg > 0 && VegSeasonal != null) ? new Vec3[nVeg] : null,
+                VegSurf = (nVeg > 0 && VegSeasonal != null) ? new SurfaceSample[nVeg] : null,
+                VegSeed = (nVeg > 0 && VegSeasonal != null) ? new ulong[nVeg] : null,
                 HouseLoc = nHouse > 0 ? new Matrix4x4[nHouse] : Array.Empty<Matrix4x4>(),
                 HouseW = nHouse > 0 ? new Matrix4x4[nHouse] : Array.Empty<Matrix4x4>(),
                 HouseVar = nHouse > 0 ? new byte[nHouse] : Array.Empty<byte>(),
@@ -117,9 +127,19 @@ namespace NightRacer.PlanetViewer
                         fval = forest[cj * V + ci];
                     }
                     byte sp; float sc;
-                    PickSpecies(it.Kind, fval, HashInst(id, i), out sp, out sc);
+                    uint ih2 = HashInst(id, i);
+                    PickSpecies(it.Kind, fval, ih2, out sp, out sc);
                     e.VegLoc[iv] = Matrix4x4.TRS(new Vector3(it.X, it.Y, it.Z), Quaternion.Euler(0f, -it.Yaw * Mathf.Rad2Deg, 0f), new Vector3(sc, sc, sc));
                     e.VegSp[iv] = sp;
+                    if (e.VegDir != null)
+                    {
+                        var sec = new QuadSector(id);
+                        Vec3 wp = sec.Centre + sec.East * it.X + sec.Up * it.Y + sec.North * it.Z;
+                        Vec3 dir = wp.Normalized();
+                        e.VegDir[iv] = dir;
+                        e.VegSurf[iv] = PlanetColors.Surface(Seed).Sample(dir);
+                        e.VegSeed[iv] = Seed ^ ((ulong)ih2 << 32) ^ (ulong)(uint)i;
+                    }
                     iv++;
                 }
             }
@@ -151,7 +171,7 @@ namespace NightRacer.PlanetViewer
             if (shown.Remove(id))
             {
                 Draw.Remove(SKey(id));
-                Veg.Remove(id);
+                if (VegSeasonal != null) VegSeasonal.Remove(id); else Veg.Remove(id);
                 Houses.Remove(id);
             }
         }
@@ -248,15 +268,17 @@ namespace NightRacer.PlanetViewer
                 entry.HousePos[i] = new Vector3(w.m03, w.m13, w.m23);
             }
             Draw.AddMatrices(SKey(id), entry.ProcW, entry.ProcKind, entry.ProcPos, entry.ProcN);
-            Veg.AddMatrices(id, entry.VegW, entry.VegSp, entry.VegPos, entry.VegN);
+            if (VegSeasonal != null) VegSeasonal.AddMatrices(id, entry.VegW, entry.VegSp, entry.VegPos, entry.VegDir, entry.VegSurf, entry.VegSeed, entry.VegN);
+            else Veg.AddMatrices(id, entry.VegW, entry.VegSp, entry.VegPos, entry.VegN);
             Houses.AddMatrices(id, entry.HouseW, entry.HouseVar, entry.HousePos, entry.HouseN);
         }
 
         public string Describe()
         {
             string kinds = "tree " + KindTotal[0] + ", bush " + KindTotal[1] + ", house " + KindTotal[2] + ", street tree " + KindTotal[3] + ", rock " + (KindTotal[PlanetScatter.Rock] + KindTotal[PlanetScatter.Rock + 1] + KindTotal[PlanetScatter.Rock + 2]);
+            string vegDesc = VegSeasonal != null ? VegSeasonal.Describe() : Veg.Describe();
             return "planet scatter: " + Sectors + " sectors built, " + Instances + " instances (" + kinds + "), max " + MaxInSector + " in one sector, mean " + (Sectors > 0 ? (Instances / (double)Sectors).ToString("F0") : "0")
-                + "; worker build ms " + BuildMs.Summary + "; main-thread show ms " + ShowMs.Summary + "; rebase re-matrix ms " + RebaseMs.Summary + "; " + Draw.Describe() + "; " + Veg.Describe() + "; " + Houses.Describe();
+                + "; worker build ms " + BuildMs.Summary + "; main-thread show ms " + ShowMs.Summary + "; rebase re-matrix ms " + RebaseMs.Summary + "; " + Draw.Describe() + "; " + vegDesc + "; " + Houses.Describe();
         }
     }
 }

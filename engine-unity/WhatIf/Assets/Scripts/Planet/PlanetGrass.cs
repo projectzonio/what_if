@@ -3,6 +3,8 @@ using System.Collections.Generic;
 using System.Threading.Tasks;
 using UnityEngine;
 using UnityEngine.Rendering;
+using WhatIf.Planet;
+using WhatIf.Planet.Surface;
 
 namespace NightRacer.PlanetViewer
 {
@@ -13,26 +15,31 @@ namespace NightRacer.PlanetViewer
     public sealed class PlanetGrassLayer : IDisposable
     {
         public const float Radius = 42f; public const int MaxInstances = 8000; const int PerCell = 20;
-        readonly Mesh fallbackMesh; readonly Material mat; readonly Matrix4x4[] all = new Matrix4x4[MaxInstances]; readonly byte[] variants = new byte[MaxInstances];
+        readonly Mesh fallbackMesh; readonly Material mat; Material seasonalMat; readonly Matrix4x4[] all = new Matrix4x4[MaxInstances]; readonly byte[] variants = new byte[MaxInstances];
+        readonly Vector4[] tuftPheno = new Vector4[MaxInstances];
         Mesh frameMesh;
-        Vector3[] tv; Vector2[] tuv0; Vector4[] tuv1; int[] tidx;
+        Vector3[] tv; Vector2[] tuv0; Vector4[] tuv1, tuv2; int[] tidx;
         Vector3[][] tmplV; Vector2[][] tmplUv; float[][] tmplW; int[][] tmplI; int tmplCount;
-        Texture2D atlasTex;
+        Texture2D atlasTex, phenoTex;
         Task<PlanetVegetationLoader.PackRaw> loadTask;
-        bool cardsChecked, useCards;
-        int count, logs; Vector3 builtAt = new Vector3(1e9f, 0, 0); int sig = -1;
+        Task<PlanetVegetationSeasonalLoader.SeasonalPackRaw> seasonalTask;
+        bool cardsChecked, useCards, useSeasonal;
+        int count, logs, lastStateVer = -1; Vector3 builtAt = new Vector3(1e9f, 0, 0); int sig = -1;
+        public long SeasonalVramBytes { get; private set; }
         public int Instances => count;
         public int Triangles { get; private set; }
         public double BuildMs;
 
         public PlanetGrassLayer()
         {
+            PlanetSeasonalVegState.InitFromArgs();
             fallbackMesh = BuildTuft();
             Shader sh = Resources.Load<Shader>("Planet/PlanetGrass");
             mat = new Material(sh) { name = "planet grass" };
             frameMesh = new Mesh { name = "planet grass merged" }; frameMesh.indexFormat = IndexFormat.UInt32; frameMesh.MarkDynamic();
             SetFallbackTemplates();
-            loadTask = PlanetVegetationLoader.BeginLoad();
+            if (PlanetSeasonalVegState.Enabled) seasonalTask = PlanetVegetationSeasonalLoader.BeginLoad();
+            else loadTask = PlanetVegetationLoader.BeginLoad();
         }
 
         void SetFallbackTemplates()
@@ -50,7 +57,53 @@ namespace NightRacer.PlanetViewer
 
         void EnsureCards()
         {
-            if (cardsChecked || loadTask == null || !loadTask.IsCompleted) return;
+            if (cardsChecked) return;
+            if (seasonalTask != null)
+            {
+                if (!seasonalTask.IsCompleted) return;
+                cardsChecked = true;
+                var sraw = seasonalTask.Result;
+                Material sSrc = Resources.Load<Material>("Planet/PlanetGrassSeasonalMat");
+                if (sraw.Ok && sSrc != null && sraw.Species != null && sraw.Species.Length > PlanetVegetationSeasonalLoader.MeadowGrass)
+                {
+                    try
+                    {
+                        var mg = sraw.Species[PlanetVegetationSeasonalLoader.MeadowGrass];
+                        atlasTex = PlanetVegetationLoader.LoadCutoutTexture(mg.AlbedoPng, 0.40f, TextureWrapMode.Clamp, "planet_grass_seasonal_alb");
+                        phenoTex = PlanetVegetationSeasonalLoader.LoadPhenoTexture(mg.PhenoPng, 0.40f, TextureWrapMode.Clamp, "planet_grass_seasonal_pheno", out long phB);
+                        SeasonalVramBytes = (long)(atlasTex.width * atlasTex.height * 4L / 3L) + phB;
+                        seasonalMat = new Material(sSrc) { name = "planet grass seasonal" };
+                        seasonalMat.SetTexture("_MainTex", atlasTex);
+                        seasonalMat.SetTexture("_PhenoMap", phenoTex);
+
+                        int n = mg.Stages.Length;
+                        tmplV = new Vector3[n][]; tmplUv = new Vector2[n][]; tmplW = new float[n][]; tmplI = new int[n][];
+                        for (int t = 0; t < n; t++)
+                        {
+                            var td = mg.Stages[t];
+                            tmplV[t] = td.Pos; tmplUv[t] = td.Uv; tmplI[t] = td.Indices;
+                            var w = new float[td.Col.Length];
+                            for (int i = 0; i < w.Length; i++) w[i] = td.Col[i].a / 255f;
+                            tmplW[t] = w;
+                        }
+                        tmplCount = n;
+                        useCards = true;
+                        useSeasonal = true;
+                        sig = -1;
+                        return;
+                    }
+                    catch (Exception e)
+                    {
+                        Debug.LogWarning("RG-202 seasonal grass load failed (" + e.Message + "); falling back.");
+                    }
+                }
+                if (loadTask == null) loadTask = PlanetVegetationLoader.BeginLoad();
+                cardsChecked = false;
+                seasonalTask = null;
+                return;
+            }
+
+            if (loadTask == null || !loadTask.IsCompleted) return;
             cardsChecked = true;
             var raw = loadTask.Result;
             if (!raw.Ok || raw.Grass == null || raw.Grass.Tufts == null || raw.Grass.Tufts.Length == 0)
@@ -106,6 +159,19 @@ namespace NightRacer.PlanetViewer
         internal void Update(Vector3 cam, Dictionary<WhatIf.Planet.SectorId, PObj> sectors, int signature, bool shadowsOff = true)
         {
             EnsureCards();
+            bool stateChanged = useSeasonal && lastStateVer != PlanetSeasonalVegState.Version;
+            if (stateChanged)
+            {
+                lastStateVer = PlanetSeasonalVegState.Version;
+                bool manualOver = !PlanetSeasonalVegState.GrowthAuto || !PlanetSeasonalVegState.SeasonAuto;
+                if (seasonalMat != null)
+                {
+                    float g = PlanetSeasonalVegState.GrowthAuto ? 1f : PlanetSeasonalVegState.GrowthOverride;
+                    float s = PlanetSeasonalVegState.SeasonAuto ? 3f : PlanetSeasonalVegState.SeasonOverride;
+                    seasonalMat.SetVector("_VegOverride", new Vector4(g, s, 0f, manualOver ? 1f : 0f));
+                }
+                if (!manualOver) sig = -1;
+            }
             if (signature != sig || (cam - builtAt).sqrMagnitude > 100f) { builtAt = cam; Rebuild(cam, sectors); BuildMesh(); sig = signature; }
             camPos = cam; if (target == null) { Camera c = Camera.main; if (c == null && Camera.allCamerasCount > 0) c = Camera.allCameras[0]; if (c != null) SetCamera(c); }
         }
@@ -115,7 +181,8 @@ namespace NightRacer.PlanetViewer
         void OnBegin(ScriptableRenderContext ctx, Camera c)
         {
             if (c != target || c == null || count == 0) return;
-            var rp = new RenderParams(mat) { worldBounds = new Bounds(builtAt, Vector3.one * (2f * Radius + 60f)), shadowCastingMode = ShadowCastingMode.Off, receiveShadows = false };
+            Material activeMat = (useSeasonal && seasonalMat != null) ? seasonalMat : mat;
+            var rp = new RenderParams(activeMat) { worldBounds = new Bounds(builtAt, Vector3.one * (2f * Radius + 60f)), shadowCastingMode = ShadowCastingMode.Off, receiveShadows = false };
             Graphics.RenderMesh(rp, frameMesh, 0, Matrix4x4.identity);
         }
 
@@ -154,7 +221,20 @@ namespace NightRacer.PlanetViewer
                             if (ddx * ddx + ddz * ddz > r2) continue;
                             if (count >= MaxInstances) { BuildMs = sw.Elapsed.TotalMilliseconds; return; }
                             float yaw = ((seed >> 16) & 0xffff) / 65535f * 360f; Quaternion rot = p.Go.transform.rotation * Quaternion.Euler(0, yaw, 0);
-                            variants[count] = (byte)(((seed >> 8) & 0xff) % tmplCount);
+                            if (useSeasonal)
+                            {
+                                var surf = new SurfaceSample { HeightM = minH, Forest = maxForest, Biome = Biome.Temperate };
+                                var ph = PlanetPhenology.Sample(new Vec3(0, 0.5, 0.866), in surf, PlanetSeasonalVegState.YearPhase, PlanetSeasonalVegState.AxialTiltDeg, seed);
+                                float gEff = PlanetSeasonalVegState.GrowthAuto ? ph.Growth : PlanetSeasonalVegState.GrowthOverride;
+                                float sEff = PlanetSeasonalVegState.SeasonAuto ? ph.Season : PlanetSeasonalVegState.SeasonOverride;
+                                float cPhase = ((seed >> 24) & 0xff) / 255f;
+                                tuftPheno[count] = new Vector4(gEff, sEff, ph.WinterSnowFactor, cPhase);
+                                variants[count] = (byte)Mathf.Clamp(Mathf.RoundToInt(gEff * (tmplCount - 1)), 0, tmplCount - 1);
+                            }
+                            else
+                            {
+                                variants[count] = (byte)(((seed >> 8) & 0xff) % tmplCount);
+                            }
                             all[count++] = Matrix4x4.TRS(wp, rot, Vector3.one);
                         }
                     }
@@ -167,7 +247,7 @@ namespace NightRacer.PlanetViewer
         {
             int n = 0, ni = 0;
             for (int k = 0; k < count; k++) { int t = variants[k]; n += tmplV[t].Length; ni += tmplI[t].Length; }
-            if (tv == null || tv.Length < n) { tv = new Vector3[n + 4096]; tuv0 = new Vector2[n + 4096]; tuv1 = new Vector4[n + 4096]; }
+            if (tv == null || tv.Length < n) { tv = new Vector3[n + 4096]; tuv0 = new Vector2[n + 4096]; tuv1 = new Vector4[n + 4096]; tuv2 = new Vector4[n + 4096]; }
             if (tidx == null || tidx.Length < ni) { tidx = new int[ni + 8192]; }
             int vo = 0, io = 0;
             for (int k = 0; k < count; k++)
@@ -175,11 +255,13 @@ namespace NightRacer.PlanetViewer
                 int t = variants[k];
                 Vector3[] sv = tmplV[t]; Vector2[] suv = tmplUv[t]; float[] sw = tmplW[t]; int[] si = tmplI[t];
                 Matrix4x4 m = all[k]; Vector3 org = m.GetColumn(3);
+                Vector4 ph = useSeasonal ? tuftPheno[k] : new Vector4(1f, 3f, 0f, 0.5f);
                 for (int v = 0; v < sv.Length; v++)
                 {
                     tv[vo + v] = m.MultiplyPoint3x4(sv[v]);
                     tuv0[vo + v] = suv[v];
                     tuv1[vo + v] = new Vector4(sw[v], org.x, org.y, org.z);
+                    tuv2[vo + v] = ph;
                 }
                 for (int i = 0; i < si.Length; i++) tidx[io + i] = vo + si[i];
                 vo += sv.Length; io += si.Length;
@@ -190,6 +272,7 @@ namespace NightRacer.PlanetViewer
             frameMesh.SetVertices(tv, 0, n);
             frameMesh.SetUVs(0, tuv0, 0, n);
             frameMesh.SetUVs(1, tuv1, 0, n);
+            if (useSeasonal) frameMesh.SetUVs(2, tuv2, 0, n);
             frameMesh.SetIndices(tidx, 0, ni, MeshTopology.Triangles, 0, false);
             frameMesh.bounds = new Bounds(builtAt, Vector3.one * (2f * Radius + 60f));
         }
@@ -200,7 +283,9 @@ namespace NightRacer.PlanetViewer
             UnityEngine.Object.Destroy(fallbackMesh);
             UnityEngine.Object.Destroy(frameMesh);
             UnityEngine.Object.Destroy(mat);
+            if (seasonalMat != null) UnityEngine.Object.Destroy(seasonalMat);
             if (atlasTex != null) UnityEngine.Object.Destroy(atlasTex);
+            if (phenoTex != null) UnityEngine.Object.Destroy(phenoTex);
         }
     }
 }
