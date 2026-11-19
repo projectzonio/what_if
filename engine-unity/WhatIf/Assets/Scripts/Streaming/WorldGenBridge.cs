@@ -13,6 +13,10 @@ namespace NightRacer.StreamingRuntime
     {
         public const float RailH = 1.0f, RailT = 0.25f, PierSpacingM = 35f, PierMinClearM = 2f, PierSizeM = 1.2f, PierFootM = 0.5f;
         public int RailsSkipped, PiersBuilt, PiersSkippedClear, PiersSkippedRoad;
+        /// <summary>RG-206: optional ground-height and lower-road callbacks for planet corridor bridge maps (which do not own a WorldGen TerrainModel or the crossed corridor's edges).</summary>
+        public Func<double, double, float> GroundFootY;
+        public Func<double, double, bool> ExternalRoadBelow;
+        public float PierExtraFootM;
 
         // RG-136: why a deck segment has no barrier on one side. Reason null = barrier built. Used by BridgeSegment and by the pitcheck --rails report (one decision, no copy).
         public struct RailSkip { public string Reason; public int Edge, K, Side, Other; public bool OtherBridge; public double DeckMinusOther; public Vector3 Pos; }
@@ -83,10 +87,10 @@ namespace NightRacer.StreamingRuntime
                 for (int side = -1; side <= 1; side += 2)
                 {
                     double px = x + nx * side * h * 0.5, pz = z + nz * side * h * 0.5;
-                    float foot = TerrainOn ? (float)Terrain.Natural(px, pz) : 0f;
-                    if ((TerrainOn && Math.Abs(Terrain.Height(px, pz) - foot) > 0.5) || RoadBelow(g.Edge, px, pz)) { PiersSkippedRoad++; continue; }
+                    float foot = TerrainOn ? (float)Terrain.Natural(px, pz) : (GroundFootY != null ? GroundFootY(px, pz) : 0f);
+                    if ((TerrainOn && Math.Abs(Terrain.Height(px, pz) - foot) > 0.5) || RoadBelow(g.Edge, px, pz) || (ExternalRoadBelow != null && ExternalRoadBelow(px, pz))) { PiersSkippedRoad++; continue; }
                     if (yd - foot < PierMinClearM) { PiersSkippedClear++; continue; }
-                    Pier(b, (float)px, (float)pz, foot - PierFootM, yd, nx, nz);
+                    Pier(b, (float)px, (float)pz, foot - PierFootM - PierExtraFootM, yd, nx, nz);
                     PiersBuilt++;
                 }
             }

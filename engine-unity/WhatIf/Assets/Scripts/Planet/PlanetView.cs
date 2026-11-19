@@ -106,6 +106,54 @@ namespace NightRacer.PlanetViewer
             return false;
         }
 
+        /// <summary>RG-206 pose: a viewpoint 55 m along the lower road looking directly at a corridor overpass bridge in region (e.g. F2.L10.r605.c684 sector F2.r19381.c21892).</summary>
+        public bool OverpassSpot(RegionId region, out PVec3 dir, out PVec3 heading)
+        {
+            dir = CubeSphere.RegionCentre(region); heading = dir;
+            anchors.Prepare(region);
+            foreach (var l in anchors.LinksNear(region))
+            {
+                var r = anchors.Route(l); if (r == null) continue;
+                for (int k = 0; k < r.SegmentCount; k++)
+                {
+                    var seg = r.Seg(k);
+                    if (seg.Bridges == null || seg.Bridges.Count == 0) continue;
+                    var br = seg.Bridges[0];
+                    int mid = seg.I0 + (br[0] + br[1]) / 2;
+                    PVec3 bridgeDir = r.C.Chart.ToDir(r.C.X[mid], r.C.Z[mid]).Normalized();
+                    if (!SectorId.At(bridgeDir).Region.Equals(region)) continue;
+                    if (seg.UnderSegments != null && seg.UnderSegments.Count > 0)
+                    {
+                        double bx = r.C.X[mid], bz = r.C.Z[mid];
+                        double[] bestUs = seg.UnderSegments[0]; double bestD2 = double.MaxValue;
+                        for (int u = 0; u < seg.UnderSegments.Count; u++)
+                        {
+                            var us = seg.UnderSegments[u];
+                            double mx = 0.5 * (us[0] + us[2]), mz = 0.5 * (us[1] + us[3]);
+                            double d2 = (mx - bx) * (mx - bx) + (mz - bz) * (mz - bz);
+                            if (d2 < bestD2) { bestD2 = d2; bestUs = us; }
+                        }
+                        double ux = bestUs[2] - bestUs[0], uz = bestUs[3] - bestUs[1], ul = Math.Sqrt(ux * ux + uz * uz);
+                        if (ul > 1e-4)
+                        {
+                            ux /= ul; uz /= ul;
+                            double mx = 0.5 * (bestUs[0] + bestUs[2]), mz = 0.5 * (bestUs[1] + bestUs[3]);
+                            double cx = mx - ux * 45.0, cz = mz - uz * 45.0;
+                            dir = r.C.Chart.ToDir(cx, cz).Normalized();
+                            PVec3 targetDir = r.C.Chart.ToDir(mx, mz).Normalized();
+                            PVec3 t = targetDir - dir; t = t - dir * PVec3.Dot(t, dir); heading = t.Normalized();
+                            return true;
+                        }
+                    }
+                    int back = Math.Max(0, mid - 5);
+                    dir = r.C.Chart.ToDir(r.C.X[back], r.C.Z[back]).Normalized();
+                    PVec3 t2 = bridgeDir - dir; t2 = t2 - dir * PVec3.Dot(t2, dir); heading = t2.Normalized();
+                    return true;
+                }
+            }
+            return false;
+        }
+
         /// <summary>RG-187 pose: the shore of the nearest lake within maxR metres of near (ring search); dir = 40 m back from the water on the shore side, heading = towards the water. False when no lake.</summary>
         public bool LakeSpot(PVec3 near, double maxR, out PVec3 dir, out PVec3 heading)
         {
@@ -135,16 +183,27 @@ namespace NightRacer.PlanetViewer
         }
 
         /// <summary>
-        /// RG-187 road check without a ride, over every WorldGen road map built so far, restricted to the integrated sectors: (1) both wheel tracks (+-0.8 m) sampled every 1 m at the ribbon height: the largest step between
-        /// consecutive samples (FAIL >= 0.20 m, as roadfeel); (2) every 4 m across the asphalt width: terrain (the benched mesh) minus ribbon height, must be <= 0. Counts, not just PASS.
+        /// RG-187 / RG-206 road check without a ride, over every WorldGen road map built so far, restricted to the integrated sectors:
+        /// (1) both wheel tracks (+-0.8 m) sampled every 1 m at the ribbon height: the largest step between consecutive samples (FAIL >= 0.20 m, as roadfeel);
+        /// (2) every 4 m across the asphalt width: terrain (the benched mesh) minus ribbon height, must be <= 0;
+        /// (3) cross-map 3D overlap &amp; clearance check across all loaded road maps (0 un-noded ground crossings and 0 multi-level overlaps with 0.05 m &lt; |dy| &lt; 4.95 m);
+        /// (4) collider-consistency raycast probe (from above and from below against active road/bridge MeshColliders).
         /// </summary>
         public string RoadCheck(out bool pass, out int samples)
         {
+            if (Colliders) UpdateColliders(camLast, Stopwatch.StartNew(), 1e9);
+            UnityEngine.Physics.SyncTransforms();
+            int rayMask = ~(1 << NightRacer.Game.VehiclePhysicsAdapter.CarLayer);
+            var loaded = new HashSet<SectorId>(sectors.Keys);
+            var commonCh = new Chart(CamPlanet.Length > 1.0 ? CamPlanet.Normalized() : Frame.U);
+            var quads = new List<WorldGenMap.RibbonQuad>();
             var maps = PlanetRoad.AllMaps(); var trk = new List<WorldGenMap.RoadSample>(); var acr = new List<WorldGenMap.RoadSample>(); var last = new Dictionary<long, WorldGenMap.RoadSample>();
             int tracks = 0, steps = 0, stepBad = 0, across = 0, over = 0, noTerrain = 0; double maxStep = 0, maxOver = double.MinValue; string worstStep = "-", worstOver = "-"; var bySrc = new System.Text.StringBuilder();
+            int colProbes = 0, colMissTop = 0, colMissBottom = 0; string worstCol = "-";
             for (int mi = 0; mi < maps.Length; mi++)
             {
                 var m = maps[mi]; int t0 = tracks, a0 = across;
+                m.Map.CollectRibbonQuads(mi, m.Name, m.Ch, commonCh, loaded, quads);
                 foreach (var cell in m.Map.ContentCells)
                 {
                     trk.Clear(); acr.Clear(); m.Map.RoadSamples(cell, trk, acr);
@@ -162,17 +221,122 @@ namespace NightRacer.PlanetViewer
                     }
                     foreach (var s in acr)
                     {
-                        PVec3 d = m.Ch.ToDir(s.X, s.Z); double h; if (!sectors.ContainsKey(SectorId.At(d))) continue;
-                        if (!TerrainH(d, out h)) { noTerrain++; continue; }
-                        across++; double diff = h - s.Y; if (diff > 0) over++;
-                        if (diff > maxOver) { maxOver = diff; worstOver = m.Name + " cell " + cell + " (" + s.X.ToString("F1") + ", " + s.Z.ToString("F1") + ") offset " + s.Off.ToString("F1") + " m"; }
+                        PVec3 d = m.Ch.ToDir(s.X, s.Z); SectorId sid = SectorId.At(d); PObj pObj;
+                        if (!sectors.TryGetValue(sid, out pObj)) continue;
+                        if (!s.Bridge)
+                        {
+                            double h;
+                            if (!TerrainH(d, out h)) { noTerrain++; continue; }
+                            across++; double diff = h - s.Y; if (diff > 0) over++;
+                            if (diff > maxOver) { maxOver = diff; worstOver = m.Name + " cell " + cell + " (" + s.X.ToString("F1") + ", " + s.Z.ToString("F1") + ") offset " + s.Off.ToString("F1") + " m"; }
+                        }
+                        if (s.Off >= -0.05f && s.Off <= 0.6f && pObj.ColliderOn && pObj.Road != null && pObj.Road.ColOn)
+                        {
+                            Vector3 rp = Frame.ToUnity(d * (CubeSphere.Radius + s.Y));
+                            if ((rp - camLast).sqrMagnitude > 160f * 160f) continue;
+                            Vector3 upU = Frame.DirToUnity(d).normalized;
+                            colProbes++;
+                            bool hitTop = false, hitBot = false, hitSide = false;
+                            foreach (var rh in UnityEngine.Physics.RaycastAll(rp + upU * 2.5f, -upU, 5.0f, rayMask, QueryTriggerInteraction.Ignore))
+                                if (rh.collider != null && (rh.collider.name == "road" || rh.collider.name == "bridge") && Mathf.Abs(Vector3.Dot(rh.point - rp, upU)) < 0.35f) { hitTop = true; break; }
+                            foreach (var rh in UnityEngine.Physics.RaycastAll(rp - upU * 1.2f, upU, 1.8f, rayMask, QueryTriggerInteraction.Ignore))
+                                if (rh.collider != null && (rh.collider.name == "road" || rh.collider.name == "bridge")) { hitBot = true; break; }
+                            if (s.Bridge)
+                            {
+                                Vector3 sideDir = Vector3.Cross(upU, Vector3.forward);
+                                if (sideDir.sqrMagnitude < 0.01f) sideDir = Vector3.Cross(upU, Vector3.right);
+                                sideDir.Normalize();
+                                Vector3 midSide = rp - upU * 0.15f;
+                                foreach (var rh in UnityEngine.Physics.RaycastAll(midSide + sideDir * 20f, -sideDir, 22f, rayMask, QueryTriggerInteraction.Ignore))
+                                    if (rh.collider != null && rh.collider.name == "bridge") { hitSide = true; break; }
+                            }
+                            else hitSide = true;
+                            if (!hitTop) { colMissTop++; if (worstCol == "-") worstCol = "top miss at " + m.Name + " (" + s.X.ToString("F1") + "," + s.Z.ToString("F1") + ")"; }
+                            if (!hitBot) { colMissBottom++; if (worstCol == "-") worstCol = "underside miss at " + m.Name + " (" + s.X.ToString("F1") + "," + s.Z.ToString("F1") + ")"; }
+                            if (!hitSide) { colMissBottom++; if (worstCol == "-") worstCol = "bridge side miss at " + m.Name + " (" + s.X.ToString("F1") + "," + s.Z.ToString("F1") + ")"; }
+                        }
                     }
                 }
                 if (tracks > t0 || across > a0) bySrc.Append("\n  " + m.Name + ": track samples " + (tracks - t0) + ", across samples " + (across - a0));
             }
-            pass = stepBad == 0 && over == 0; samples = steps + across;
+            int overlapBad = CheckRibbonOverlaps(quads, out int bridgeCrossings, out double minBridgeClearM, out string worstOverlap);
+            pass = stepBad == 0 && over == 0 && overlapBad == 0 && colMissTop == 0 && colMissBottom == 0;
+            samples = steps + across + quads.Count + colProbes;
             return "wheel-track samples " + tracks + " (" + steps + " 1 m steps over " + maps.Length + " maps): max step " + maxStep.ToString("F3") + " m at " + worstStep + ", steps >= 0.20 m: " + stepBad
-                + "; across-asphalt samples " + across + ": max(terrain - ribbon) " + (across > 0 ? maxOver.ToString("F3") : "n/a") + " m at " + worstOver + ", samples with terrain above the ribbon: " + over + " (no terrain mesh: " + noTerrain + ")" + bySrc;
+                + "; across-asphalt samples " + across + ": max(terrain - ribbon) " + (across > 0 ? maxOver.ToString("F3") : "n/a") + " m at " + worstOver + ", samples with terrain above the ribbon: " + over + " (no terrain mesh: " + noTerrain + ")"
+                + "; RG-206 3D overlaps: " + overlapBad + " across " + quads.Count + " quads (grade-separated bridge crossings: " + bridgeCrossings + ", min clearance " + (bridgeCrossings > 0 ? minBridgeClearM.ToString("F2") + " m" : "n/a") + ", worst overlap: " + worstOverlap + ")"
+                + "; RG-206 collider probes: " + colProbes + " (top miss " + colMissTop + ", underside miss " + colMissBottom + ", worst: " + worstCol + ")" + bySrc;
+        }
+
+        static int CheckRibbonOverlaps(List<WorldGenMap.RibbonQuad> quads, out int bridgeCrossings, out double minBridgeClearM, out string worstOverlap)
+        {
+            bridgeCrossings = 0; minBridgeClearM = double.PositiveInfinity; worstOverlap = "-";
+            int bad = 0;
+            const double Cell = 40.0;
+            var grid = new Dictionary<long, List<int>>();
+            for (int i = 0; i < quads.Count; i++)
+            {
+                var s = quads[i]; double pad = s.HalfTotal + 1.0;
+                int x0 = (int)Math.Floor((Math.Min(s.Ax, s.Bx) - pad) / Cell), x1 = (int)Math.Floor((Math.Max(s.Ax, s.Bx) + pad) / Cell);
+                int z0 = (int)Math.Floor((Math.Min(s.Az, s.Bz) - pad) / Cell), z1 = (int)Math.Floor((Math.Max(s.Az, s.Bz) + pad) / Cell);
+                for (int cz = z0; cz <= z1; cz++)
+                    for (int cx = x0; cx <= x1; cx++)
+                    {
+                        long key = ((long)cx << 32) | (uint)cz;
+                        List<int> l; if (!grid.TryGetValue(key, out l)) grid[key] = l = new List<int>();
+                        l.Add(i);
+                    }
+            }
+            for (int i = 0; i < quads.Count; i++)
+            {
+                var a = quads[i];
+                int cx0 = (int)Math.Floor((Math.Min(a.Ax, a.Bx) - a.HalfTotal) / Cell), cx1 = (int)Math.Floor((Math.Max(a.Ax, a.Bx) + a.HalfTotal) / Cell);
+                int cz0 = (int)Math.Floor((Math.Min(a.Az, a.Bz) - a.HalfTotal) / Cell), cz1 = (int)Math.Floor((Math.Max(a.Az, a.Bz) + a.HalfTotal) / Cell);
+                var qa = a.Quad();
+                for (int cz = cz0; cz <= cz1; cz++)
+                    for (int cx = cx0; cx <= cx1; cx++)
+                    {
+                        List<int> l; if (!grid.TryGetValue(((long)cx << 32) | (uint)cz, out l)) continue;
+                        foreach (int j in l)
+                        {
+                            if (j <= i) continue;
+                            var b = quads[j];
+                            if (a.MapIdx == b.MapIdx)
+                            {
+                                if (a.Edge == b.Edge) continue;
+                                if (a.NodeA == b.NodeA || a.NodeA == b.NodeB || a.NodeB == b.NodeA || a.NodeB == b.NodeB) continue;
+                            }
+                            else
+                            {
+                                if (a.CorridorPrefix.Length > 0 && a.CorridorPrefix == b.CorridorPrefix) continue;
+                                if ((a.IsStartEnd || a.IsEndEnd) && (b.IsStartEnd || b.IsEndEnd))
+                                {
+                                    double dx = a.Ax - b.Ax, dz = a.Az - b.Az;
+                                    if (dx * dx + dz * dz < 35.0 * 35.0 && Math.Abs(a.Ay - b.Ay) < 0.25) continue;
+                                }
+                            }
+                            var poly = NightRacer.WorldGen.Validators.ClipConvexQuads(qa, b.Quad());
+                            if (NightRacer.WorldGen.Validators.PolygonArea(poly, out double px, out double pz) < NightRacer.WorldGen.Validators.FootprintMinAreaM2) continue;
+                            double minDy = double.MaxValue, maxDy = 0;
+                            foreach (var pt in poly)
+                            {
+                                double dy = Math.Abs(a.HeightAt(pt.X, pt.Z) - b.HeightAt(pt.X, pt.Z));
+                                if (dy < minDy) minDy = dy;
+                                if (dy > maxDy) maxDy = dy;
+                            }
+                            if ((a.Bridge || b.Bridge) && minDy >= 4.95)
+                            {
+                                bridgeCrossings++;
+                                if (minDy < minBridgeClearM) minBridgeClearM = minDy;
+                                continue;
+                            }
+                            bad++;
+                            if (worstOverlap == "-")
+                                worstOverlap = a.MapName + " edge " + a.Edge + " vs " + b.MapName + " edge " + b.Edge + " dy=[" + minDy.ToString("F2") + ".." + maxDy.ToString("F2") + "m] at (" + px.ToString("F0") + "," + pz.ToString("F0") + ")";
+                        }
+                    }
+            }
+            return bad;
         }
 
         public void SetFrame(PVec3 dir) { Frame = new PlanetFrame(dir); }
@@ -419,7 +583,7 @@ namespace NightRacer.PlanetViewer
                     if (p.Bake == null) { int id = p.Mesh.GetInstanceID(); p.Bake = Task.Run(() => { UnityEngine.Physics.BakeMesh(id, false); }); }
                     else if (p.Bake.IsCompleted) { var c = Stopwatch.StartNew(); p.Col.sharedMesh = p.Mesh; p.ColliderOn = true; PlanetRoad.Colliders(p.Road, true); ColliderCost.Add(c.Elapsed.TotalMilliseconds); }
                 }
-                else if (starts < 3 && t0.Elapsed.TotalMilliseconds < budgetMs + 50)
+                else if ((budgetMs > 1e6 || starts < 3) && t0.Elapsed.TotalMilliseconds < budgetMs + 50)
                 {
                     var c = Stopwatch.StartNew(); p.Col.sharedMesh = p.Mesh; p.ColliderOn = true; PlanetRoad.Colliders(p.Road, true); ColliderCost.Add(c.Elapsed.TotalMilliseconds); starts++;
                 }

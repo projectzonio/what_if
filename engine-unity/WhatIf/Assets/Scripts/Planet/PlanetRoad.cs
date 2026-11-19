@@ -87,7 +87,7 @@ namespace NightRacer.PlanetViewer
         const int ChunkStations = 200;   // WorldGenMap.MakeGeo scans from the edge start for every station: keep an edge short (degree-2 joins are mitred, so the cut is invisible)
 
         /// <summary>The WorldGen map of one profiled piece (stations Joints[k] .. Joints[k+1]) of a routed corridor: a chain of ground edges of its road class at the profile heights, chart = the corridor chart.</summary>
-        static WorldGenMap PieceMap(RoutedLink rl, int k)
+        static WorldGenMap PieceMap(ulong seed, RoutedLink rl, int k)
         {
             var arr = rl.ViewCache as WorldGenMap[];
             if (arr == null) lock (mapLock) { arr = rl.ViewCache as WorldGenMap[]; if (arr == null) { arr = new WorldGenMap[rl.SegmentCount]; rl.ViewCache = arr; } }
@@ -101,16 +101,53 @@ namespace NightRacer.PlanetViewer
                     var c = rl.C; var seg = rl.Seg(k); int i0 = c.Joints[k], i1 = c.Joints[k + 1]; var g = new WG.RoadGraph(); string cls = c.Link.RoadClass;
                     int n = i1 - i0 + 1; var pts = new WG.V2[n]; var h = new double[n];
                     for (int i = 0; i < n; i++) { pts[i] = new WG.V2(c.X[i0 + i], c.Z[i0 + i]); h[i] = seg.Y[i0 + i - seg.I0]; }
-                    var cuts = new List<int> { 0 }; for (int i = ChunkStations; i < n - 1; i += ChunkStations) cuts.Add(i); cuts.Add(n - 1);
+                    var cuts = new List<int> { 0, n - 1 };
+                    if (seg.Bridges != null)
+                        foreach (var br in seg.Bridges)
+                        {
+                            if (br[0] > 0 && br[0] < n - 1 && !cuts.Contains(br[0])) cuts.Add(br[0]);
+                            if (br[1] > 0 && br[1] < n - 1 && !cuts.Contains(br[1])) cuts.Add(br[1]);
+                        }
+                    for (int i = ChunkStations; i < n - 1; i += ChunkStations)
+                    {
+                        if (seg.IsBridgeStation(i)) continue;
+                        bool nearCut = false;
+                        for (int q = 0; q < cuts.Count; q++) if (Math.Abs(cuts[q] - i) < 5) { nearCut = true; break; }
+                        if (!nearCut) cuts.Add(i);
+                    }
+                    cuts.Sort();
                     var nodes = new List<WG.GNode>();
                     for (int q = 0; q < cuts.Count; q++) nodes.Add(g.AddNode(pts[cuts[q]], h[cuts[q]], q == 0 || q == cuts.Count - 1 ? WG.NodeKind.End : WG.NodeKind.Joint));
                     for (int q = 0; q + 1 < cuts.Count; q++)
                     {
                         int a = cuts[q], b = cuts[q + 1], len = b - a + 1; var ep = new WG.V2[len]; var eh = new double[len];
                         Array.Copy(pts, a, ep, 0, len); Array.Copy(h, a, eh, 0, len);
-                        g.AddEdge(nodes[q].Id, nodes[q + 1].Id, cls, ep, eh, new double[len]);
+                        bool isBr = seg.IsBridgeStation(a);
+                        g.AddEdge(nodes[q].Id, nodes[q + 1].Id, cls, ep, eh, new double[len], isBr ? 1 : 0, isBr ? "bridge" : "ground");
                     }
-                    m = new WorldGenMap(new WG.WorldSpec(), g, null); arr[k] = m; built.Add(new Source { Map = m, Ch = c.Chart, Name = "corridor " + c.Link.Key + " #" + k }); Interlocked.Increment(ref MapsBuilt);
+                    m = new WorldGenMap(new WG.WorldSpec(), g, null);
+                    if (seg.Bridges != null && seg.Bridges.Count > 0)
+                    {
+                        var surf = AnchorWorld.ThreadSurface(seed);
+                        m.PierExtraFootM = 4.0f;
+                        m.GroundFootY = (px, pz) => (float)WhatIf.Planet.Anchors.Ground.Height(surf, c.Chart.ToDir(px, pz), out _);
+                        if (seg.UnderSegments != null && seg.UnderSegments.Count > 0)
+                        {
+                            var us = seg.UnderSegments;
+                            m.ExternalRoadBelow = (px, pz) =>
+                            {
+                                for (int u = 0; u < us.Count; u++)
+                                {
+                                    var s = us[u]; double ax = s[0], az = s[1], ex = s[2] - ax, ez = s[3] - az, l2 = ex * ex + ez * ez;
+                                    double t = l2 > 1e-9 ? Math.Max(0.0, Math.Min(1.0, ((px - ax) * ex + (pz - az) * ez) / l2)) : 0.0;
+                                    double qx = ax + ex * t - px, qz = az + ez * t - pz;
+                                    if (qx * qx + qz * qz < s[4] * s[4]) return true;
+                                }
+                                return false;
+                            };
+                        }
+                    }
+                    arr[k] = m; built.Add(new Source { Map = m, Ch = c.Chart, Name = "corridor " + c.Link.Key + " #" + k }); Interlocked.Increment(ref MapsBuilt);
                 }
                 catch (Exception e) { Interlocked.Increment(ref MapFails); UnityEngine.Debug.LogWarning("RG-187 road map of a corridor piece failed: " + e); m = null; }
                 lock (statLock) MapBuildMsSum += t0.Elapsed.TotalMilliseconds;
@@ -142,7 +179,7 @@ namespace NightRacer.PlanetViewer
                     bool hit = false;
                     for (int i = cor.Joints[k]; i <= cor.Joints[k + 1] && !hit; i++) { double dx = cor.X[i] - cx, dz = cor.Z[i] - cz; hit = dx * dx + dz * dz <= lim * lim; }
                     if (!hit) continue;
-                    var map = PieceMap(rl, k); if (map != null) res.Add(new Source { Map = map, Ch = cor.Chart, Name = "corridor " + cor.Link.Key + " #" + k });
+                    var map = PieceMap(w.Seed, rl, k); if (map != null) res.Add(new Source { Map = map, Ch = cor.Chart, Name = "corridor " + cor.Link.Key + " #" + k });
                 }
             }
         }

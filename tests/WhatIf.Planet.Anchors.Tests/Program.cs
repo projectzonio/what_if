@@ -6,6 +6,7 @@ using WhatIf.Planet.Anchors;
 using WhatIf.Planet.Surface;
 
 // Dependency-free tests for WhatIf.Planet.Anchors (RG-177 spike): exit 0 = ALL PASSED, 1 = a check failed. No files.
+if (args.Length > 0 && (args[0] == "scan" || args[0] == "--scan")) return Rg206Scan.Run();
 var failures = 0;
 void Check(string name, bool ok, string detail = "")
 {
@@ -280,6 +281,39 @@ Console.WriteLine($"info: {wet} routed stations on water in the sample (reported
     Check("planet scatter: every kind present (tree, bush, house, street tree, rock)", perKind.All(c => c > 0) && rocks > 0, $"{string.Join("/", perKind)} rocks {rocks}");
     Check("planet scatter: no instance within a street half width + 0.5 m or a corridor half width + 0.5 m (real geometry)", streetBad == 0 && corrBad == 0, $"street {streetBad}, corridor {corrBad}, min {minStreet:F2} / {minCorr:F2} m");
     Check("planet scatter: no instance in water (height below sea level)", scWet == 0, $"{scWet}");
+}
+
+// RG-206: cross-corridor, corridor-vs-settlement, and bridge-overpass regression tests (p1, F2.L10.r605.c684, p1c, p2road, p2)
+{
+    var regions = new[]
+    {
+        ("p1", new RegionId(2, 10, 605, 683)),
+        ("p1-overpass", new RegionId(2, 10, 605, 684)),
+        ("p1c", new RegionId(2, 10, 606, 683)),
+        ("p2road", new RegionId(0, 10, 1023, 1022)),
+        ("p2", new RegionId(0, 10, 1023, 1023))
+    };
+    int totalBad = 0, p1OverpassBridges = 0; double p1MinClear = double.PositiveInfinity; string badDetail = "";
+    foreach (var (rlabel, reg) in regions)
+    {
+        int bad = Rg206Scan.CheckRegionOverlaps(reg, Seed, out int brCnt, out double minClr, out string detail);
+        totalBad += bad;
+        if (bad > 0 && badDetail.Length == 0) badDetail = $"{rlabel}: {detail}";
+        if (rlabel == "p1-overpass") { p1OverpassBridges = brCnt; p1MinClear = minClr; }
+    }
+    Check("RG-206: zero multi-level non-bridge road overlaps and zero un-noded crossings across p1, p1-overpass, p1c, p2road, p2", totalBad == 0, $"{totalBad} findings {badDetail}");
+    Check("RG-206: F2.L10.r605.c684 corridor crossings resolved via grade-separated overpass bridges (>= 5.0 m)", p1OverpassBridges > 0 && p1MinClear >= 4.95, $"{p1OverpassBridges} bridge spans, min clearance {p1MinClear:F2} m");
+
+    // Determinism on the overpass sector F2.r19381.c21892 across two fresh AnchorWorld instances
+    var secOv = new QuadSector(new SectorId(2, 19381, 21892));
+    var wa = new AnchorWorld(Seed); wa.Prepare(secOv.Id.Region);
+    var wb = new AnchorWorld(Seed); wb.Prepare(secOv.Id.Region);
+    var oa = new WhatIf.Planet.WorldGen.AdaptedSector(); AnchorSector.Build(wa, secOv, oa);
+    var ob = new WhatIf.Planet.WorldGen.AdaptedSector(); AnchorSector.Build(wb, secOv, ob);
+    bool sameOv = oa.World.Length == ob.World.Length;
+    for (int i = 0; i < oa.World.Length && sameOv; i++)
+        if (oa.World[i].X != ob.World[i].X || oa.World[i].Y != ob.World[i].Y || oa.World[i].Z != ob.World[i].Z || oa.Surface[i] != ob.Surface[i]) sameOv = false;
+    Check("RG-206: overpass sector F2.r19381.c21892 deterministic across fresh AnchorWorld instances", sameOv);
 }
 
 Console.WriteLine(failures == 0 ? "ALL PASSED" : $"{failures} FAILED");

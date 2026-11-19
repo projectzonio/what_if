@@ -26,6 +26,16 @@ namespace WhatIf.Planet.Anchors
     {
         public int Index, I0, I1; public double[] Y; public double Seconds, MaxGrade; public int BeyondCurve, Infeasible;
         public double LengthM;
+        /// <summary>RG-206: local station index ranges [b0, b1] (0..I1-I0) where this corridor piece crosses over a higher-priority corridor on a bridge span.</summary>
+        public List<int[]> Bridges;
+        /// <summary>RG-206: lower-road segments [ax, az, bx, bz, clearRadius] in corridor chart metres under this piece's bridges (for pier avoidance).</summary>
+        public List<double[]> UnderSegments;
+        public bool IsBridgeStation(int localK)
+        {
+            if (Bridges == null) return false;
+            for (int i = 0; i < Bridges.Count; i++) if (localK >= Bridges[i][0] && localK < Bridges[i][1]) return true;
+            return false;
+        }
     }
 
     /// <summary>
@@ -65,6 +75,8 @@ namespace WhatIf.Planet.Anchors
         public const int PullLookahead = 30, StallOuter = 5;   // RG-181: 300 -> 5 outer rounds without improvement (one round of a 5 km segment ~ 45 ms; a contradicting segment ground on for 2.7 s cold)
         public static readonly WorldRules Rules = WorldRules.Synthetic();
         readonly PlanetSurface surf;
+        SettlementField field;
+        SettlementField Field => field ?? (field = new SettlementField(surf.Seed, surf));
         public CorridorBuilder(PlanetSurface surface) { surf = surface; }
         /// <summary>The RG-177/178 corridor (20 m pull tolerance, no meander, joints pinned to the raw surface): only for the before column of the RG-181 measurement.</summary>
         public bool Legacy;
@@ -93,6 +105,59 @@ namespace WhatIf.Planet.Anchors
         public Corridor Route(Link link)
         {
             var sw = Stopwatch.StartNew();
+            var c = RouteCore(link, sw, null);
+            if (!Legacy && c.Routed)
+            {
+                var obstacles = FindInvadedSettlements(c, link);
+                if (obstacles != null && obstacles.Count > 0)
+                {
+                    var c2 = RouteCore(link, sw, obstacles);
+                    if (c2.Routed) return c2;
+                }
+            }
+            return c;
+        }
+
+        List<double[]> FindInvadedSettlements(Corridor c, Link link)
+        {
+            c.Chart.ToLocal(link.A.Dir, out double ax, out double az);
+            c.Chart.ToLocal(link.B.Dir, out double bx, out double bz);
+            double searchRad = Math.Sqrt((bx - ax) * (bx - ax) + (bz - az) * (bz - az)) * 0.65 + MarginM + AnchorParams.RadiusM[2] + 300.0;
+            var all = new List<double[]>();
+            bool invaded = false;
+            foreach (var s in Field.Within(c.Chart.C, searchRad, 0))
+            {
+                if (s.Id == link.A.Id || s.Id == link.B.Id) continue;
+                c.Chart.ToLocal(s.Dir, out double sx, out double sz);
+                double blockR = s.RadiusM + 100.0, checkR = s.RadiusM + 60.0;
+                if ((ax - sx) * (ax - sx) + (az - sz) * (az - sz) <= (blockR + 250.0) * (blockR + 250.0)) continue;
+                if ((bx - sx) * (bx - sx) + (bz - sz) * (bz - sz) <= (blockR + 250.0) * (blockR + 250.0)) continue;
+                all.Add(new[] { sx, sz, blockR });
+                if (!invaded)
+                {
+                    for (int k = 0; k < c.X.Length; k++)
+                    {
+                        double dx = c.X[k] - sx, dz = c.Z[k] - sz;
+                        if (dx * dx + dz * dz < checkR * checkR) { invaded = true; break; }
+                    }
+                }
+            }
+            return invaded ? all : null;
+        }
+
+        static bool IsBlocked(List<double[]> obstacles, double x, double z)
+        {
+            if (obstacles == null) return false;
+            for (int i = 0; i < obstacles.Count; i++)
+            {
+                var o = obstacles[i]; double dx = x - o[0], dz = z - o[1];
+                if (dx * dx + dz * dz < o[2] * o[2]) return true;
+            }
+            return false;
+        }
+
+        Corridor RouteCore(Link link, Stopwatch sw, List<double[]> obstacles)
+        {
             var c = Domain(link, out double L, out int n, out double hu, out double hv, out int mu, out int mv, out var ab);
             double ax = ab[0], az = ab[1], bx = ab[2], bz = ab[3];
             string cls = link.RoadClass; double g = MaxGrade(cls);
@@ -101,7 +166,13 @@ namespace WhatIf.Planet.Anchors
             void P(int idx, out double x, out double z) { int i = idx / nv, j = idx % nv; double u = (i - mu) * hu, v = (j - mv) * hv; x = ax + u * c.Ux - v * c.Uz; z = az + u * c.Uz + v * c.Ux; }
             bool Land(int idx)
             {
-                if (st[idx] == 0) { P(idx, out double x, out double z); h[idx] = Ground.Height(surf, c.Chart.ToDir(x, z), out var k); st[idx] = Water(k) ? (byte)2 : (byte)1; }
+                if (st[idx] == 0)
+                {
+                    P(idx, out double x, out double z);
+                    if (obstacles != null && IsBlocked(obstacles, x, z)) { st[idx] = 2; return false; }
+                    h[idx] = Ground.Height(surf, c.Chart.ToDir(x, z), out var k);
+                    st[idx] = Water(k) ? (byte)2 : (byte)1;
+                }
                 return st[idx] == 1;
             }
             int s0 = mu * nv + mv, s1 = (mu + n) * nv + mv;
@@ -133,41 +204,43 @@ namespace WhatIf.Planet.Anchors
             var px = new List<double>(); var pz = new List<double>(); var ph = new List<double>();
             foreach (int q in path) { P(q, out double x, out double z); px.Add(x); pz.Add(z); ph.Add(h[q]); }
             px[0] = ax; pz[0] = az; px[px.Count - 1] = bx; pz[pz.Count - 1] = bz;
-            Pull(c.Chart, px, pz, ph, g, out var vx, out var vz);
+            Pull(c.Chart, px, pz, ph, g, obstacles, out var vx, out var vz);
             c.Vertices = vx.Count;
-            Stations(c, vx, vz, MinRadius(cls) * DesignRadiusFactor);
+            Stations(c, vx, vz, MinRadius(cls) * DesignRadiusFactor, obstacles);
             c.Routed = true; c.RouteSeconds = sw.Elapsed.TotalSeconds;
             return c;
         }
 
         /// <summary>String pulling: from vertex i the farthest j (&lt;= i + PullLookahead) whose straight chord is dry every 40 m, climbs at most the class grade and stays within 20 m of the linear height between the ends.</summary>
-        void Pull(Chart ch, List<double> px, List<double> pz, List<double> ph, double g, out List<double> vx, out List<double> vz)
+        void Pull(Chart ch, List<double> px, List<double> pz, List<double> ph, double g, List<double[]> obstacles, out List<double> vx, out List<double> vz)
         {
             vx = new List<double> { px[0] }; vz = new List<double> { pz[0] };
             int i = 0, last = px.Count - 1;
             while (i < last)
             {
                 int best = i + 1;
-                for (int j = Math.Min(last, i + PullLookahead); j > i + 1; j--) if (Straight(ch, px[i], pz[i], ph[i], px[j], pz[j], ph[j], g)) { best = j; break; }
+                for (int j = Math.Min(last, i + PullLookahead); j > i + 1; j--) if (Straight(ch, px[i], pz[i], ph[i], px[j], pz[j], ph[j], g, obstacles)) { best = j; break; }
                 vx.Add(px[best]); vz.Add(pz[best]); i = best;
             }
         }
 
-        bool Straight(Chart ch, double x0, double z0, double h0, double x1, double z1, double h1, double g)
+        bool Straight(Chart ch, double x0, double z0, double h0, double x1, double z1, double h1, double g, List<double[]> obstacles)
         {
             double len = Math.Sqrt((x1 - x0) * (x1 - x0) + (z1 - z0) * (z1 - z0));
             if (Math.Abs(h1 - h0) > g * len) return false;
             int m = Math.Max(2, (int)Math.Ceiling(len / PullSampleM));
             for (int k = 1; k < m; k++)
             {
-                double t = (double)k / m, hh = Ground.Height(surf, ch.ToDir(x0 + (x1 - x0) * t, z0 + (z1 - z0) * t), out var kind);
+                double t = (double)k / m, x = x0 + (x1 - x0) * t, z = z0 + (z1 - z0) * t;
+                if (obstacles != null && IsBlocked(obstacles, x, z)) return false;
+                double hh = Ground.Height(surf, ch.ToDir(x, z), out var kind);
                 if (Water(kind) || Math.Abs(hh - (h0 + (h1 - h0) * t)) > PullDev) return false;
             }
             return true;
         }
 
         /// <summary>Fillets every interior vertex with the design radius (shrunk so the two tangent lengths fit their legs: half a shared leg, an end leg up to 30 m from the end), samples the result at ~10 m stations, and the surface along it.</summary>
-        void Stations(Corridor c, List<double> vx, List<double> vz, double rDesign)
+        void Stations(Corridor c, List<double> vx, List<double> vz, double rDesign, List<double[]> obstacles)
         {
             int nv = vx.Count; var ox = new List<double> { vx[0] }; var oz = new List<double> { vz[0] };
             double Leg(int a) => Math.Sqrt((vx[a + 1] - vx[a]) * (vx[a + 1] - vx[a]) + (vz[a + 1] - vz[a]) * (vz[a + 1] - vz[a]));
@@ -205,11 +278,12 @@ namespace WhatIf.Planet.Anchors
             {
                 var mx = bx; var mz = bz;
                 if (sc > 0 && L < MeanderMinM) continue;
-                if (sc > 0) Meander(c, bx, bz, ds0, L, sc, out mx, out mz);
+                if (sc > 0) Meander(c, bx, bz, ds0, L, sc, obstacles, out mx, out mz);
                 FillStations(c, mx, mz);
                 c.MeanderScale = sc;
                 if (sc == 0) break;
-                bool wet = false; for (int k = 0; k < ns && !wet; k++) wet = c.OnWater[k];
+                bool wet = false;
+                for (int k = 0; k < ns && !wet; k++) wet = c.OnWater[k] || (obstacles != null && IsBlocked(obstacles, mx[k], mz[k]));
                 if (!wet && c.MeasuredRadiusM >= rMin * RadiusTol) break;
             }
             if (c.X == null) FillStations(c, bx, bz);
@@ -232,7 +306,15 @@ namespace WhatIf.Planet.Anchors
             int cap = (int)(TrimMaxShare * (ns - 1)), k0 = 0, k1 = ns - 1;
             while (k0 < cap && Math.Sqrt((c.X[k0] - ax) * (c.X[k0] - ax) + (c.Z[k0] - az) * (c.Z[k0] - az)) < ra) k0++;
             while (ns - 1 - k1 < cap && Math.Sqrt((c.X[k1] - bx) * (c.X[k1] - bx) + (c.Z[k1] - bz) * (c.Z[k1] - bz)) < rb) k1--;
+            // RG-206: when a corridor connects a large City/Town to a nearby Village (< 3.5 km), TrimMaxShare (0.4) stops inside the City/Town radius; continue trimming outside ra/rb while keeping >= 10 stations
+            while (k0 < k1 - 10 && Math.Sqrt((c.X[k0] - ax) * (c.X[k0] - ax) + (c.Z[k0] - az) * (c.Z[k0] - az)) < ra) k0++;
+            while (k1 > k0 + 10 && Math.Sqrt((c.X[k1] - bx) * (c.X[k1] - bx) + (c.Z[k1] - bz) * (c.Z[k1] - bz)) < rb) k1--;
             c.TrimStart = k0; c.TrimEnd = ns - 1 - k1;
+            ApplyTrimSlice(c, k0, k1);
+        }
+
+        static void ApplyTrimSlice(Corridor c, int k0, int k1)
+        {
             int m = k1 - k0 + 1;
             var x = new double[m]; var z = new double[m]; var nat = new double[m]; var wet = new bool[m]; var s = new double[m];
             for (int k = 0; k < m; k++)
@@ -241,6 +323,16 @@ namespace WhatIf.Planet.Anchors
                 if (k > 0) s[k] = s[k - 1] + Math.Sqrt((x[k] - x[k - 1]) * (x[k] - x[k - 1]) + (z[k] - z[k - 1]) * (z[k] - z[k - 1]));
             }
             c.X = x; c.Z = z; c.Nat = nat; c.OnWater = wet; c.S = s; c.LengthM = s[m - 1]; c.Ds = c.LengthM / (m - 1);
+        }
+
+        /// <summary>RG-206: trims additional stations at the start/end of c when two corridors sharing a settlement cross just outside its entrance, and re-pins the corridor joints.</summary>
+        public void TrimFurther(Corridor c, int addStart, int addEnd)
+        {
+            int ns = c.X.Length, k0 = Math.Max(0, addStart), k1 = Math.Min(ns - 1, ns - 1 - Math.Max(0, addEnd));
+            if ((k0 == 0 && k1 == ns - 1) || k1 - k0 < 10) return;
+            c.TrimStart += k0; c.TrimEnd += (ns - 1 - k1);
+            ApplyTrimSlice(c, k0, k1);
+            Joints(c);
         }
 
         /// <summary>Stations from positions: ground height and water per station, cumulative chord length, length and the measured horizontal radius (circle through stations i-3, i, i+3 = 30 m chords).</summary>
@@ -271,7 +363,7 @@ namespace WhatIf.Planet.Anchors
         /// offset points (every 40 m) are dry and within MeanderDevM of the height of the line point, so the road bends where the terrain is flat and stays straight on slopes.
         /// f is blended smoothstep between lobe centres (no kinks).
         /// </summary>
-        void Meander(Corridor c, double[] bx, double[] bz, double ds, double L, double scale, out double[] mx, out double[] mz)
+        void Meander(Corridor c, double[] bx, double[] bz, double ds, double L, double scale, List<double[]> obstacles, out double[] mx, out double[] mz)
         {
             int ns = bx.Length; mx = new double[ns]; mz = new double[ns];
             ulong st = c.Link.Key ^ 0x51A0D3B2C4E6F871UL;
@@ -301,7 +393,9 @@ namespace WhatIf.Planet.Anchors
                     for (int k = k0; k <= k1 && ok; k += step)
                     {
                         double d = amp * Taper(k) * f * Math.Sin(w * k * ds + phi); if (Math.Abs(d) < 0.5) continue;
-                        double hh = Ground.Height(surf, c.Chart.ToDir(bx[k] + nx[k] * d, bz[k] + nz[k] * d), out var kind);
+                        double ox = bx[k] + nx[k] * d, oz = bz[k] + nz[k] * d;
+                        if (obstacles != null && IsBlocked(obstacles, ox, oz)) { ok = false; break; }
+                        double hh = Ground.Height(surf, c.Chart.ToDir(ox, oz), out var kind);
                         ok = !Water(kind) && Math.Abs(hh - Hb(k)) <= MeanderDevM;
                     }
                     if (ok) { fl[q] = f; break; }

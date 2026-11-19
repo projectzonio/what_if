@@ -18,16 +18,22 @@ namespace WhatIf.Planet.Anchors
     {
         public readonly Corridor C; public readonly double HalfWidthM; readonly Segment[] segs; readonly object gate = new object();
         public readonly double MinX, MaxX, MinZ, MaxZ;   // chart bounding box of the centreline
+        public readonly AnchorWorld World;
         /// <summary>RG-187: slot of the viewer (the WorldGenMap of this corridor as a road graph); the library never reads it.</summary>
         public object ViewCache;
-        public RoutedLink(Corridor c)
+        public RoutedLink(Corridor c, AnchorWorld world = null)
         {
-            C = c; HalfWidthM = 0.5 * NightRacer.WorldGen.RoadClass.Width(c.Link.RoadClass);
+            C = c; World = world; HalfWidthM = 0.5 * NightRacer.WorldGen.RoadClass.Width(c.Link.RoadClass);
             segs = new Segment[c.Joints.Length - 1];
             MinX = MinZ = double.MaxValue; MaxX = MaxZ = double.MinValue;
             for (int i = 0; i < c.X.Length; i++) { MinX = Math.Min(MinX, c.X[i]); MaxX = Math.Max(MaxX, c.X[i]); MinZ = Math.Min(MinZ, c.Z[i]); MaxZ = Math.Max(MaxZ, c.Z[i]); }
         }
-        public Segment Seg(int k) { var s = segs[k]; if (s != null) return s; s = CorridorBuilder.Profile(C, k); lock (gate) { if (segs[k] == null) segs[k] = s; return segs[k]; } }
+        public Segment Seg(int k)
+        {
+            var s = segs[k]; if (s != null) return s;
+            s = World != null && !C.Legacy ? World.ProfileSegment(this, k) : CorridorBuilder.Profile(C, k);
+            lock (gate) { if (segs[k] == null) segs[k] = s; return segs[k]; }
+        }
         public int SegmentCount => segs.Length;
         /// <summary>Segment index that owns the station interval [i, i+1].</summary>
         public int SegOf(int i) { int k = 0; while (k + 1 < segs.Length && C.Joints[k + 1] <= i) k++; return k; }
@@ -149,11 +155,231 @@ namespace WhatIf.Planet.Anchors
             });
         }
 
+        public static bool HigherPriority(Link a, Link b) => a.Layer < b.Layer || (a.Layer == b.Layer && a.Key < b.Key);
+
         public RoutedLink Route(Link l)
         {
             if (routed.TryGetValue(l.Key, out var r)) return r;
-            var c = Builder.Route(l); r = c.Routed ? new RoutedLink(c) : null;
+            var c = Builder.Route(l);
+            if (c.Routed && !Builder.Legacy) TrimSharedEntranceCrossings(c, l);
+            r = c.Routed ? new RoutedLink(c, this) : null;
             return routed.GetOrAdd(l.Key, r);
+        }
+
+        static NightRacer.WorldGen.V2[] MakeQuad(double x0, double z0, double x1, double z1, double hw)
+        {
+            double dx = x1 - x0, dz = z1 - z0, len = Math.Sqrt(dx * dx + dz * dz);
+            if (len < 1e-4) return null;
+            double nx = -dz / len * hw, nz = dx / len * hw;
+            return new[]
+            {
+                new NightRacer.WorldGen.V2(x0 - nx, z0 - nz),
+                new NightRacer.WorldGen.V2(x1 - nx, z1 - nz),
+                new NightRacer.WorldGen.V2(x1 + nx, z1 + nz),
+                new NightRacer.WorldGen.V2(x0 + nx, z0 + nz)
+            };
+        }
+
+        static double PointSegDist(double px, double pz, double ax, double az, double bx, double bz)
+        {
+            double dx = bx - ax, dz = bz - az, l2 = dx * dx + dz * dz;
+            double t = l2 > 1e-9 ? Math.Max(0.0, Math.Min(1.0, ((px - ax) * dx + (pz - az) * dz) / l2)) : 0.0;
+            double ex = ax + dx * t - px, ez = az + dz * t - pz;
+            return Math.Sqrt(ex * ex + ez * ez);
+        }
+
+        /// <summary>RG-206: when two corridors sharing an endpoint settlement S cross within 180 m outside S's radius (too close to the pinned entrance for an overpass bridge),
+        /// advances the lower-priority corridor's entrance trim past the crossing (still within S's settlement world reach) so the two corridors enter S without crossing outside.</summary>
+        void TrimSharedEntranceCrossings(Corridor c, Link l)
+        {
+            int ns = c.X.Length; if (ns < 30) return;
+            double hwA = 0.5 * NightRacer.WorldGen.RoadClass.Width(l.RoadClass) + NightRacer.WorldGen.Validators.ShoulderM;
+            int addStart = 0, addEnd = 0;
+            for (int end = 0; end < 2; end++)
+            {
+                Settlement s = end == 0 ? l.A : l.B, otherEnd = end == 0 ? l.B : l.A;
+                c.Chart.ToLocal(s.Dir, out double sx, out double sz);
+                c.Chart.ToLocal(otherEnd.Dir, out double ox, out double oz);
+                double ux = ox - sx, uz = oz - sz, ul = Math.Sqrt(ux * ux + uz * uz);
+                if (ul > 0) { ux /= ul; uz /= ul; }
+                foreach (var inc in Field.LinksOf(s))
+                {
+                    if (!HigherPriority(inc, l)) continue;
+                    Settlement incOther = inc.A.Id == s.Id ? inc.B : inc.A;
+                    c.Chart.ToLocal(incOther.Dir, out double ix, out double iz);
+                    double vx = ix - sx, vz = iz - sz, vl = Math.Sqrt(vx * vx + vz * vz);
+                    if (vl > 0) { vx /= vl; vz /= vl; }
+                    if (ux * vx + uz * vz < 0.25) continue;
+                    var major = Route(inc); if (major == null) continue;
+                    var mc = major.C; int mns = mc.X.Length;
+                    bool majAtA = inc.A.Id == s.Id;
+                    int mCheck = Math.Min(25, mns - 1);
+                    var mx = new double[mCheck + 1]; var mz = new double[mCheck + 1];
+                    for (int q = 0; q <= mCheck; q++)
+                    {
+                        int mi = majAtA ? q : (mns - 1 - mCheck + q);
+                        c.Chart.ToLocal(mc.Chart.ToDir(mc.X[mi], mc.Z[mi]), out mx[q], out mz[q]);
+                    }
+                    double hwB = major.HalfWidthM + NightRacer.WorldGen.Validators.ShoulderM;
+                    int cCheck = Math.Min(18, ns - 1);
+                    bool overlaps = false;
+                    for (int p = 0; p < cCheck && !overlaps; p++)
+                    {
+                        int ci = end == 0 ? p : (ns - 2 - p);
+                        var qa = MakeQuad(c.X[ci], c.Z[ci], c.X[ci + 1], c.Z[ci + 1], hwA);
+                        if (qa == null) continue;
+                        for (int q = 0; q < mCheck; q++)
+                        {
+                            var qb = MakeQuad(mx[q], mz[q], mx[q + 1], mz[q + 1], hwB);
+                            if (qb == null) continue;
+                            var poly = NightRacer.WorldGen.Validators.ClipConvexQuads(qa, qb);
+                            if (NightRacer.WorldGen.Validators.PolygonArea(poly, out _, out _) >= NightRacer.WorldGen.Validators.FootprintMinAreaM2) { overlaps = true; break; }
+                        }
+                    }
+                    if (!overlaps) continue;
+                    double clearDist = hwA + hwB + 3.0, maxReach = s.RadiusM + AnchorParams.BlendM - 15.0;
+                    int lastBad = 0;
+                    for (int p = 0; p <= cCheck; p++)
+                    {
+                        int ci = end == 0 ? p : (ns - 1 - p);
+                        double ds = Math.Sqrt((c.X[ci] - sx) * (c.X[ci] - sx) + (c.Z[ci] - sz) * (c.Z[ci] - sz));
+                        if (ds > maxReach) break;
+                        double minD = double.MaxValue;
+                        for (int q = 0; q < mCheck; q++) minD = Math.Min(minD, PointSegDist(c.X[ci], c.Z[ci], mx[q], mz[q], mx[q + 1], mz[q + 1]));
+                        if (minD < clearDist) lastBad = p + 1;
+                    }
+                    if (end == 0) addStart = Math.Max(addStart, lastBad);
+                    else addEnd = Math.Max(addEnd, lastBad);
+                }
+            }
+            if (addStart > 0 || addEnd > 0) Builder.TrimFurther(c, addStart, addEnd);
+        }
+
+        /// <summary>RG-206: profiles segment k of rl; if it crosses any higher-priority corridor in 2D footprint, lifts rl onto a bridge span with >= 5.0 m + deck clearance over the lower corridor.</summary>
+        internal Segment ProfileSegment(RoutedLink rl, int k)
+        {
+            var c = rl.C; int i0 = c.Joints[k], i1 = c.Joints[k + 1], m = i1 - i0 + 1;
+            double minX = double.MaxValue, maxX = double.MinValue, minZ = double.MaxValue, maxZ = double.MinValue;
+            for (int i = i0; i <= i1; i++) { minX = Math.Min(minX, c.X[i]); maxX = Math.Max(maxX, c.X[i]); minZ = Math.Min(minZ, c.Z[i]); maxZ = Math.Max(maxZ, c.Z[i]); }
+
+            var candLinks = new Dictionary<ulong, Link>();
+            foreach (int idx in new[] { i0, (i0 + i1) / 2, i1 })
+            {
+                var reg = CubeSphere.RegionOf(c.Chart.ToDir(c.X[idx], c.Z[idx]), SectorId.RegionLevel);
+                foreach (var other in LinksNear(reg)) if (HigherPriority(other, c.Link)) candLinks[other.Key] = other;
+            }
+            if (candLinks.Count == 0) return CorridorBuilder.Profile(c, k);
+
+            double hwA = rl.HalfWidthM + NightRacer.WorldGen.Validators.ShoulderM;
+            double[] overY = null;
+            List<double[]> underSegs = null;
+
+            foreach (var other in candLinks.Values)
+            {
+                var major = Route(other); if (major == null) continue;
+                var mc = major.C; int mns = mc.X.Length;
+                double hwB = major.HalfWidthM + NightRacer.WorldGen.Validators.ShoulderM, pad = hwA + hwB + 25.0, coarsePad = pad + 160.0;
+                int hLo = -1, hHi = -1;
+                for (int h = 0; h < mns; h += 10)
+                {
+                    c.Chart.ToLocal(mc.Chart.ToDir(mc.X[h], mc.Z[h]), out double qx, out double qz);
+                    if (qx >= minX - coarsePad && qx <= maxX + coarsePad && qz >= minZ - coarsePad && qz <= maxZ + coarsePad) { if (hLo < 0) hLo = Math.Max(0, h - 10); hHi = Math.Min(mns - 1, h + 10); }
+                }
+                if (hLo < 0)
+                {
+                    c.Chart.ToLocal(mc.Chart.ToDir(mc.X[mns - 1], mc.Z[mns - 1]), out double qx, out double qz);
+                    if (qx >= minX - coarsePad && qx <= maxX + coarsePad && qz >= minZ - coarsePad && qz <= maxZ + coarsePad) { hLo = Math.Max(0, mns - 12); hHi = mns - 1; }
+                }
+                if (hLo < 0 || hHi <= hLo) continue;
+
+                int spanN = hHi - hLo + 1;
+                var mx = new double[spanN]; var mz = new double[spanN];
+                bool anyInBox = false;
+                for (int q = 0; q < spanN; q++)
+                {
+                    int h = hLo + q;
+                    c.Chart.ToLocal(mc.Chart.ToDir(mc.X[h], mc.Z[h]), out mx[q], out mz[q]);
+                    if (mx[q] >= minX - pad && mx[q] <= maxX + pad && mz[q] >= minZ - pad && mz[q] <= maxZ + pad) anyInBox = true;
+                }
+                if (!anyInBox) continue;
+
+                for (int q = 0; q + 1 < spanN; q++)
+                {
+                    double bx0 = mx[q], bz0 = mz[q], bx1 = mx[q + 1], bz1 = mz[q + 1];
+                    if (Math.Max(bx0, bx1) < minX - pad || Math.Min(bx0, bx1) > maxX + pad || Math.Max(bz0, bz1) < minZ - pad || Math.Min(bz0, bz1) > maxZ + pad) continue;
+                    var qb = MakeQuad(bx0, bz0, bx1, bz1, hwB);
+                    if (qb == null) continue;
+                    int h = hLo + q;
+                    for (int li = 0; li + 1 < m; li++)
+                    {
+                        int i = i0 + li;
+                        if (Math.Abs(c.X[i] - bx0) > pad && Math.Abs(c.X[i + 1] - bx0) > pad) continue;
+                        if (Math.Abs(c.Z[i] - bz0) > pad && Math.Abs(c.Z[i + 1] - bz0) > pad) continue;
+                        var qa = MakeQuad(c.X[i], c.Z[i], c.X[i + 1], c.Z[i + 1], hwA);
+                        if (qa == null) continue;
+                        var poly = NightRacer.WorldGen.Validators.ClipConvexQuads(qa, qb);
+                        if (NightRacer.WorldGen.Validators.PolygonArea(poly, out _, out _) < NightRacer.WorldGen.Validators.FootprintMinAreaM2) continue;
+
+                        if (overY == null) { overY = new double[m]; for (int z = 0; z < m; z++) overY[z] = double.NegativeInfinity; underSegs = new List<double[]>(); }
+                        var majSeg = major.Seg(major.SegOf(h));
+                        double majY = Math.Max(majSeg.Y[h - majSeg.I0], majSeg.Y[h + 1 - majSeg.I0]);
+                        if (majY > overY[li]) overY[li] = majY;
+                        if (majY > overY[li + 1]) overY[li + 1] = majY;
+                        for (int u = Math.Max(0, q - 2); u <= Math.Min(spanN - 2, q + 2); u++)
+                            underSegs.Add(new[] { mx[u], mz[u], mx[u + 1], mz[u + 1], hwB + 2.0 });
+                    }
+                }
+            }
+            if (overY == null) return CorridorBuilder.Profile(c, k);
+
+            var sw = System.Diagnostics.Stopwatch.StartNew();
+            CorridorBuilder.ProfileInputs(c, k, out var s, out var tg, out var lo, out var hi, out var gr, out var pin);
+            var bridges = new List<int[]>();
+            int idx0 = 0;
+            while (idx0 < m)
+            {
+                while (idx0 < m && double.IsNegativeInfinity(overY[idx0])) idx0++;
+                if (idx0 >= m) break;
+                int c0 = idx0, c1 = idx0;
+                while (true)
+                {
+                    int next = c1 + 1;
+                    while (next < m && next <= c1 + 8 && double.IsNegativeInfinity(overY[next])) next++;
+                    if (next < m && next <= c1 + 8 && !double.IsNegativeInfinity(overY[next])) c1 = next;
+                    else break;
+                }
+                idx0 = c1 + 1;
+                double maxMajY = double.NegativeInfinity;
+                for (int j = c0; j <= c1; j++) if (overY[j] > maxMajY) maxMajY = overY[j];
+                double reqY = maxMajY + 5.75;
+                int b0 = Math.Max(1, c0 - 3), b1 = Math.Min(m - 2, c1 + 3);
+                if (b1 - b0 < 6) { b0 = Math.Max(1, (c0 + c1) / 2 - 3); b1 = Math.Min(m - 2, b0 + 6); b0 = Math.Max(1, b1 - 6); }
+                bridges.Add(new[] { b0, b1 });
+
+                if (b0 < 35 && k > 0)
+                {
+                    pin[0] = pin[1] = false;
+                    lo[0] = tg[0] - CorridorBuilder.CutM; hi[0] = Math.Max(tg[0] + CorridorBuilder.FillM, reqY + 4.0);
+                    lo[1] = tg[1] - CorridorBuilder.CutM; hi[1] = Math.Max(tg[1] + CorridorBuilder.FillM, reqY + 4.0);
+                }
+                if (m - 1 - b1 < 35 && k + 1 < c.Joints.Length - 1)
+                {
+                    pin[m - 1] = pin[m - 2] = false;
+                    lo[m - 1] = tg[m - 1] - CorridorBuilder.CutM; hi[m - 1] = Math.Max(tg[m - 1] + CorridorBuilder.FillM, reqY + 4.0);
+                    lo[m - 2] = tg[m - 2] - CorridorBuilder.CutM; hi[m - 2] = Math.Max(tg[m - 2] + CorridorBuilder.FillM, reqY + 4.0);
+                }
+                for (int j = Math.Max(0, b0 - 65); j <= Math.Min(m - 1, b1 + 65); j++)
+                    if (!pin[j]) hi[j] = Math.Max(hi[j], reqY + 4.0);
+                for (int j = b0; j <= b1; j++)
+                    if (!pin[j]) { lo[j] = Math.Max(lo[j], reqY); hi[j] = Math.Max(hi[j], lo[j] + 4.0); tg[j] = Math.Max(tg[j], reqY); }
+            }
+
+            var y = new double[m];
+            int beyond = Generator.SolveVerticalProfile(s, tg, lo, hi, gr, pin, y, c.Link.RoadClass, 1.0, c.Legacy ? 300 : CorridorBuilder.StallOuter, out int infeasible);
+            var seg = new Segment { Index = k, I0 = i0, I1 = i1, Y = y, BeyondCurve = beyond, Infeasible = infeasible, LengthM = s[m - 1], Bridges = bridges, UnderSegments = underSegs };
+            for (int i = 1; i < m; i++) if (s[i] - s[i - 1] > 1e-6) seg.MaxGrade = Math.Max(seg.MaxGrade, Math.Abs(y[i] - y[i - 1]) / (s[i] - s[i - 1]));
+            seg.Seconds = sw.Elapsed.TotalSeconds;
+            return seg;
         }
 
         /// <summary>Settlements whose centre lies within reach (radius + blend) of the region (level 10) disc.</summary>

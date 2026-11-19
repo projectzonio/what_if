@@ -584,6 +584,60 @@ namespace NightRacer.WorldGen
                 if (!changed) break;
             }
 
+            // RG-206: ensure the full 2D footprint overlap under any motorway bridge has >= ClearanceM (5.0 m) vertical separation at all corners.
+            // Triggers only on motorway bridge spans when an oblique crossing corner drops below 5.0 m clearance (seed 1 is untouched).
+            if (!motorway && motor != null && r.Class != RoadClass.Link)
+            {
+                double hwRs = RoadClass.Width(r.Class) * 0.5 + Validators.ShoulderM;
+                double hwMot = RoadClass.Width(RoadClass.Motorway) * 0.5;
+                bool adjusted = false;
+                var hits = new List<int>();
+                for (int i = 0; i + 1 < m; i++)
+                {
+                    V2 a0 = rs.P[i], a1 = rs.P[i + 1];
+                    bool nearShared = false;
+                    foreach (int cn in rs.CutNode)
+                        if (V2.Dist(_g.Nodes[cn].P, a0) < 60.0 && NearestOnMotor(motor, _g.Nodes[cn].P) < 1.0) { nearShared = true; break; }
+                    if (nearShared) continue;
+                    double alen = V2.Dist(a0, a1); if (alen < 1e-4) continue;
+                    V2 at = (a1 - a0) * (1.0 / alen), an = new V2(-at.Z, at.X);
+                    V2[] qa = { a0 - an * hwRs, a1 - an * hwRs, a1 + an * hwRs, a0 + an * hwRs };
+                    V2 pad = new V2(hwRs + hwMot + 2.0, hwRs + hwMot + 2.0);
+                    motorIdx.Query(new V2(Math.Min(a0.X, a1.X), Math.Min(a0.Z, a1.Z)) - pad, new V2(Math.Max(a0.X, a1.X), Math.Max(a0.Z, a1.Z)) + pad, hits);
+                    foreach (int h in hits)
+                    {
+                        if (!InCross(motor, h, h + 1)) continue;
+                        V2 b0 = motor.P[h], b1 = motor.P[h + 1];
+                        double blen = V2.Dist(b0, b1); if (blen < 1e-4) continue;
+                        V2 bt = (b1 - b0) * (1.0 / blen), bn = new V2(-bt.Z, bt.X);
+                        V2[] qb = { b0 - bn * hwMot, b1 - bn * hwMot, b1 + bn * hwMot, b0 + bn * hwMot };
+                        var poly = Validators.ClipConvexQuads(qa, qb);
+                        if (Validators.PolygonArea(poly, out _, out _) < Validators.FootprintMinAreaM2) continue;
+                        double minClear = double.MaxValue;
+                        foreach (var pt in poly)
+                        {
+                            double ta = Math.Max(0, Math.Min(1, V2.Dot(pt - a0, at) / alen));
+                            double tb = Math.Max(0, Math.Min(1, V2.Dot(pt - b0, bt) / blen));
+                            double ya = y[i] + (y[i + 1] - y[i]) * ta;
+                            double yb = motor.Y[h] + (motor.Y[h + 1] - motor.Y[h]) * tb;
+                            if (yb - ya < minClear) minClear = yb - ya;
+                        }
+                        if (minClear < _rules.ClearanceM - 0.02)
+                        {
+                            double drop = (_rules.ClearanceM + 0.35) - minClear;
+                            for (int j = Math.Max(0, i - 4); j <= Math.Min(m - 1, i + 5); j++)
+                                if (!pinned[j]) hi[j] = Math.Min(hi[j], y[j] - drop);
+                            adjusted = true;
+                        }
+                    }
+                }
+                if (adjusted)
+                {
+                    using (new Prof.Scope("PR.Solve")) bad = SolveProfile(rs.S, target, lo, hi, g, y);
+                    using (new Prof.Scope("PR.VCurves")) vcBad = VerticalCurves(rs, target, lo, hi, g, pinned, y);
+                }
+            }
+
             // the crossing bridges of the motorway (W3) join the viaduct runs; overlapping or touching bridge runs merge into one span.
             // A crossing inside a tunnel run stays part of the tunnel (two tunnels crossing); only its edges get layer 1.
             foreach (var cr in rs.CrossRanges)

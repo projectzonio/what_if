@@ -194,6 +194,8 @@ namespace NightRacer.Kn5Test
 
         IEnumerator PlanetRoadCheckRun(string dir)
         {
+            bool origCols = pview.Colliders, origBake = pview.BakeThread;
+            pview.Colliders = true; pview.BakeThread = false;
             var list = new List<object[]>(); int checkedSites = 0, failSites = 0; long checkSamples = 0; string failText = "";
             foreach (string sn in new[] { "p1", "p2" })
             {
@@ -206,6 +208,13 @@ namespace NightRacer.Kn5Test
             }
             PlanetSpawn p2r; if (PlanetSpawn.Find("p2road", out p2r)) { list.Add(new object[] { "r1-p2road-closeup", p2r.Dir.Normalized(), p2r.Heading(), 1.7, 0.0 }); list.Add(new object[] { "r1-p2road-forest-300m", p2r.Dir.Normalized(), p2r.Heading(), 120.0, 22.0 }); }
             PlanetSpawn p2s; if (PlanetSpawn.Find("p2", out p2s)) { list.Add(new object[] { "r1-p2-forest-air300", p2s.Dir.Normalized(), p2s.Heading(), 300.0, 25.0 }); }
+            PVec3 od, oh;
+            if (pview.OverpassSpot(new RegionId(2, 10, 605, 684), out od, out oh))
+            {
+                list.Add(new object[] { "r1-p1-overpass-driver", od, oh, 1.7, 0.0 });
+                list.Add(new object[] { "r1-p1-overpass-air45", od, oh, 45.0, 22.0 });
+            }
+            else prep.rows.Add("r1 RG-206: no overpass bridge found in F2.L10.r605.c684");
             foreach (object[] e in list)
             {
                 string name = (string)e[0]; PVec3 pd = (PVec3)e[1], ph = (PVec3)e[2]; double alt = (double)e[3], pitch = (double)e[4];
@@ -225,6 +234,7 @@ namespace NightRacer.Kn5Test
             Check("r1: road feel (wheel-track step < 0.20 m, terrain never above the ribbon) on " + checkedSites + " sites with samples", checkedSites > 0 && failSites == 0, checkedSites + " sites, " + checkSamples + " samples, failing sites " + failSites + " " + failText);
             Check("r1 RG-192: lake cells: 0 non-lake vertices below the water level - 0.05 m", PlanetRoad.ShoreN > 0 && PlanetRoad.ShoreMinM >= -0.05, PlanetRoad.ShoreN + " shore-ring vertices, lowest " + PlanetRoad.ShoreMinM.ToString("F3", CultureInfo.InvariantCulture) + " m vs the level; bed lowered by the clamp " + PlanetRoad.BedLowered + " vertices");
             Check("r1: lake bed below the water surface on every lake vertex", PlanetRoad.LakeBad == 0 && PlanetRoad.LakeVerts > 0, PlanetRoad.LakeVerts + " lake vertices, " + PlanetRoad.LakeBad + " with the bed at or above the level");
+            pview.Colliders = origCols; pview.BakeThread = origBake;
         }
 
         IEnumerator PlanetFarShots(string dir)

@@ -11,7 +11,72 @@ namespace NightRacer.StreamingRuntime
     /// </summary>
     public sealed partial class WorldGenMap
     {
-        public struct RoadSample { public float X, Z, Y, Off; public int Run; }
+        public struct RoadSample { public float X, Z, Y, Off; public int Run; public bool Bridge; }
+
+        public struct RibbonQuad
+        {
+            public int MapIdx, Edge, Sample, NodeA, NodeB;
+            public string MapName, CorridorPrefix;
+            public bool Bridge, IsStartEnd, IsEndEnd;
+            public double Ax, Az, Ay, Bx, Bz, By, Tx, Tz, Nx, Nz, Len, HalfTotal;
+            public double HeightAt(double x, double z)
+            {
+                if (Len < 1e-6) return 0.5 * (Ay + By);
+                double t = ((x - Ax) * Tx + (z - Az) * Tz) / Len;
+                if (t < 0) t = 0; else if (t > 1) t = 1;
+                return Ay + (By - Ay) * t;
+            }
+            public NightRacer.WorldGen.V2[] Quad()
+            {
+                double wx = Nx * HalfTotal, wz = Nz * HalfTotal;
+                return new[]
+                {
+                    new NightRacer.WorldGen.V2(Ax - wx, Az - wz),
+                    new NightRacer.WorldGen.V2(Bx - wx, Bz - wz),
+                    new NightRacer.WorldGen.V2(Bx + wx, Bz + wz),
+                    new NightRacer.WorldGen.V2(Ax + wx, Az + wz)
+                };
+            }
+        }
+
+        /// <summary>RG-206: projects all non-tunnel ribbon segments of this map that lie in loadedSectors into commonCh for the cross-map 3D overlap &amp; clearance gate.</summary>
+        public void CollectRibbonQuads(int mapIdx, string mapName, WhatIf.Planet.Anchors.Chart mapCh, WhatIf.Planet.Anchors.Chart commonCh, HashSet<WhatIf.Planet.SectorId> loadedSectors, List<RibbonQuad> dst)
+        {
+            string corrPrefix = "";
+            if (mapName != null && mapName.StartsWith("corridor ", StringComparison.Ordinal))
+            {
+                int hashIdx = mapName.IndexOf(" #", StringComparison.Ordinal);
+                corrPrefix = hashIdx > 0 ? mapName.Substring(0, hashIdx) : mapName;
+            }
+            for (int ei = 0; ei < geo.Length; ei++)
+            {
+                Geo g = geo[ei]; if (g == null || g.Tunnel || g.N < 2) continue;
+                var e = Graph.Edges[g.Edge];
+                double hw = g.Half + (g.Bridge ? 0.0 : ShoulderM);
+                for (int k = 0; k < g.N - 1; k++)
+                {
+                    WhatIf.Planet.Vec3 da = mapCh.ToDir(g.X[k], g.Z[k]);
+                    if (loadedSectors != null && !loadedSectors.Contains(WhatIf.Planet.SectorId.At(da))) continue;
+                    WhatIf.Planet.Vec3 db = mapCh.ToDir(g.X[k + 1], g.Z[k + 1]);
+                    commonCh.ToLocal(da, out double ax, out double az);
+                    commonCh.ToLocal(db, out double bx, out double bz);
+                    double dx = bx - ax, dz = bz - az, len = Math.Sqrt(dx * dx + dz * dz);
+                    if (len < 1e-4) continue;
+                    double tx = dx / len, tz = dz / len;
+                    dst.Add(new RibbonQuad
+                    {
+                        MapIdx = mapIdx, MapName = mapName, CorridorPrefix = corrPrefix,
+                        Edge = g.Edge, Sample = k, NodeA = e.A, NodeB = e.B,
+                        Bridge = g.Bridge,
+                        IsStartEnd = k < 2 && degree[e.A] == 1,
+                        IsEndEnd = k >= g.N - 3 && degree[e.B] == 1,
+                        Ax = ax, Az = az, Ay = g.Y[k] - Lift,
+                        Bx = bx, Bz = bz, By = g.Y[k + 1] - Lift,
+                        Tx = tx, Tz = tz, Nx = -tz, Nz = tx, Len = len, HalfTotal = hw
+                    });
+                }
+            }
+        }
 
         /// <summary>The cells that own ribbon segments (RG-187 road check).</summary>
         public IEnumerable<GSectorId> ContentCells { get { foreach (var k in segs.Keys) yield return k; } }
@@ -25,14 +90,20 @@ namespace NightRacer.StreamingRuntime
             List<long> l; if (!segs.TryGetValue(cell, out l)) return;
             foreach (long p in l)
             {
-                Geo g = geo[(int)(p >> 20)]; int k = (int)(p & 0xFFFFF); if (g.Bridge || g.Tunnel) continue;
+                Geo g = geo[(int)(p >> 20)]; int k = (int)(p & 0xFFFFF); if (g.Tunnel) continue;
                 double len = Math.Sqrt((g.X[k + 1] - g.X[k]) * (g.X[k + 1] - g.X[k]) + (g.Z[k + 1] - g.Z[k]) * (g.Z[k + 1] - g.Z[k])); int n = Math.Max(1, (int)Math.Ceiling(len)); bool last = k + 2 >= g.N;
                 for (int s = 0; s <= (last ? n : n - 1); s++)
                 {
                     double t = s / (double)n, y = g.Y[k] + (g.Y[k + 1] - g.Y[k]) * t;
-                    for (int side = 0; side < 2; side++) { double off = side == 0 ? -0.8 : 0.8; Vector3 a = Pt(g, k, off, 0f), b = Pt(g, k + 1, off, 0f); trk.Add(new RoadSample { X = a.x + (b.x - a.x) * (float)t, Z = a.z + (b.z - a.z) * (float)t, Y = (float)y, Off = (float)off, Run = g.Edge * 4 + side }); }
+                    if (!g.Bridge)
+                        for (int side = 0; side < 2; side++) { double off = side == 0 ? -0.8 : 0.8; Vector3 a = Pt(g, k, off, 0f), b = Pt(g, k + 1, off, 0f); trk.Add(new RoadSample { X = a.x + (b.x - a.x) * (float)t, Z = a.z + (b.z - a.z) * (float)t, Y = (float)y, Off = (float)off, Run = g.Edge * 4 + side }); }
                     if (s % 4 != 0) continue;
-                    for (double off = -g.Half; off <= g.Half + 1e-9; off += 1.0) { Vector3 a = Pt(g, k, off, 0f), b = Pt(g, k + 1, off, 0f); across.Add(new RoadSample { X = a.x + (b.x - a.x) * (float)t, Z = a.z + (b.z - a.z) * (float)t, Y = (float)y, Off = (float)off, Run = g.Edge * 4 }); }
+                    for (double off = -g.Half; off <= g.Half + 1e-9; off += 1.0)
+                    {
+                        if (g.Bridge && Math.Abs(off) > 0.1) continue;
+                        Vector3 a = Pt(g, k, off, 0f), b = Pt(g, k + 1, off, 0f);
+                        across.Add(new RoadSample { X = a.x + (b.x - a.x) * (float)t, Z = a.z + (b.z - a.z) * (float)t, Y = (float)y, Off = (float)off, Run = g.Edge * 4, Bridge = g.Bridge });
+                    }
                 }
             }
         }

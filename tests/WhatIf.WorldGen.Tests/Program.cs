@@ -793,5 +793,60 @@ GNode N(RoadGraph g, double x, double z, string kind = NodeKind.Joint) => g.AddN
     }
 }
 
+// RG-206: FootprintOverlaps negative/positive tests + multi-seed sweep
+{
+    var r = WorldRules.Synthetic();
+    // 1) Crafted negative test: two non-noded ribbons overlapping with 1.5 m vertical step must fail
+    var bad15 = new RoadGraph();
+    var bn0 = bad15.AddNode(new V2(-60, 0), 0, NodeKind.End); var bn1 = bad15.AddNode(new V2(60, 0), 0, NodeKind.End);
+    var bn2 = bad15.AddNode(new V2(0, -60), 1.5, NodeKind.End); var bn3 = bad15.AddNode(new V2(0, 60), 1.5, NodeKind.End);
+    bad15.AddEdge(bn0.Id, bn1.Id, RoadClass.Secondary, new[] { bn0.P, bn1.P }, new[] { 0.0, 0.0 }, new[] { 0.0, 0.0 });
+    bad15.AddEdge(bn2.Id, bn3.Id, RoadClass.Secondary, new[] { bn2.P, bn3.P }, new[] { 1.5, 1.5 }, new[] { 0.0, 0.0 });
+    var bf15 = Validators.FootprintOverlaps(bad15, r);
+    Check("RG-206 footprint validator: crafted 1.5 m overlapping two-level ribbon fails", bf15.Count > 0, string.Join("; ", bf15));
+
+    // 2) Crafted negative test: two parallel ground ribbons overlapping sideways (offset 6 m < 7 m + 3 m shoulders, dy = 0) must fail
+    var badPar = new RoadGraph();
+    var pn0 = badPar.AddNode(new V2(-60, 0), 0, NodeKind.End); var pn1 = badPar.AddNode(new V2(60, 0), 0, NodeKind.End);
+    var pn2 = badPar.AddNode(new V2(-60, 6), 0, NodeKind.End); var pn3 = badPar.AddNode(new V2(60, 6), 0, NodeKind.End);
+    badPar.AddEdge(pn0.Id, pn1.Id, RoadClass.Secondary, new[] { pn0.P, pn1.P }, new[] { 0.0, 0.0 }, new[] { 0.0, 0.0 });
+    badPar.AddEdge(pn2.Id, pn3.Id, RoadClass.Secondary, new[] { pn2.P, pn3.P }, new[] { 0.0, 0.0 }, new[] { 0.0, 0.0 });
+    var bfPar = Validators.FootprintOverlaps(badPar, r);
+    Check("RG-206 footprint validator: non-noded sideways overlapping ribbons fail", bfPar.Count > 0, string.Join("; ", bfPar));
+
+    // 3) Crafted positive test: bridge 5.5 m above on layer 1 passes
+    var okBr = new RoadGraph();
+    var on0 = okBr.AddNode(new V2(-60, 0), 0, NodeKind.End); var on1 = okBr.AddNode(new V2(60, 0), 0, NodeKind.End);
+    var on2 = okBr.AddNode(new V2(0, -60), 5.5, NodeKind.Portal, 1); var on3 = okBr.AddNode(new V2(0, 60), 5.5, NodeKind.Portal, 1);
+    okBr.AddEdge(on0.Id, on1.Id, RoadClass.Secondary, new[] { on0.P, on1.P }, new[] { 0.0, 0.0 }, new[] { 0.0, 0.0 });
+    okBr.AddEdge(on2.Id, on3.Id, RoadClass.Secondary, new[] { on2.P, on3.P }, new[] { 5.5, 5.5 }, new[] { 0.0, 0.0 }, 1, "bridge");
+    var okF = Validators.FootprintOverlaps(okBr, r);
+    Check("RG-206 footprint validator: bridge 5.5 m above on layer 1 passes", okF.Count == 0, string.Join("; ", okF));
+
+    // 4) Multi-seed check on default-10km & terrain-10km
+    string? FindFile(string rel) => new[] { rel, "../../../" + rel, "../../../../" + rel, "../../../../../" + rel }.FirstOrDefault(File.Exists);
+    var rulePairs = new List<(string name, WorldRules rules)> { ("synthetic", WorldRules.Synthetic()) };
+    var pUsti = FindFile("artifacts/worldgen/world-rules.json"); if (pUsti != null) rulePairs.Add(("ustinad", WorldRules.FromJson(File.ReadAllText(pUsti), "ustinad")));
+    var pGlob = FindFile("artifacts/worldgen/world-rules-global-tuned.json"); if (pGlob != null) rulePairs.Add(("global-tuned", WorldRules.FromJson(File.ReadAllText(pGlob), "global-tuned")));
+    int multiBad = 0; string multiDetail = ""; int worldsChecked = 0;
+    foreach (var spRel in new[] { "tools/worldgen/specs/default-10km.json", "tools/worldgen/specs/terrain-10km.json" })
+    {
+        var spFile = FindFile(spRel); if (spFile == null) continue;
+        string spJson = File.ReadAllText(spFile);
+        foreach (var (rname, rObj) in rulePairs)
+        {
+            for (int seed = 1; seed <= 5; seed++)
+            {
+                var ws = WorldSpec.FromJson(spJson); ws.Seed = seed;
+                var gr = Generator.Run(ws, rObj);
+                var ff = Validators.FootprintOverlaps(gr.Graph, rObj);
+                worldsChecked++;
+                if (ff.Count > 0) { multiBad += ff.Count; if (multiDetail.Length == 0) multiDetail = $"{rname}/{Path.GetFileNameWithoutExtension(spRel)} s{seed}: {ff[0]}"; }
+            }
+        }
+    }
+    Check("RG-206: 0 footprint overlaps across 10km specs (seeds 1..5, synthetic + world-rules + global-tuned)", worldsChecked > 0 && multiBad == 0, $"{worldsChecked} worlds checked, {multiBad} findings {multiDetail}");
+}
+
 Console.WriteLine(failures == 0 ? "ALL PASSED" : failures + " FAILED");
 return failures == 0 ? 0 : 1;

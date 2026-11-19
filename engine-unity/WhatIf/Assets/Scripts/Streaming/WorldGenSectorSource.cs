@@ -21,7 +21,7 @@ namespace NightRacer.StreamingRuntime
     public sealed partial class WorldGenMap
     {
         public static bool LegacyGeometry;   // RG-117: --worldgen-legacy-geo 1 = RG-115 geometry without fixes A / B (before / after shots, mesh hash comparison)
-        public const float CellSize = 256f, ShoulderM = 1.5f, Lift = 0.05f, DeckThickM = 0.3f, ShoulderY = 0.02f;
+        public const float CellSize = 256f, ShoulderM = 1.5f, Lift = 0.05f, DeckThickM = 0.3f, ShoulderY = 0.02f, SlabThickM = 0.18f;
 
         sealed class Geo
         {
@@ -374,6 +374,16 @@ namespace NightRacer.StreamingRuntime
                 float us = ShoulderM / (2f * h);
                 Quad(c, sL0, eL0, eL1, sL1, Vector3.up, new Vector2(-us, v0), new Vector2(0, v0), new Vector2(0, v1), new Vector2(-us, v1));
                 Quad(c, eR0, sR0, sR1, eR1, Vector3.up, new Vector2(1, v0), new Vector2(1 + us, v0), new Vector2(1 + us, v1), new Vector2(1, v1));
+                if (!LegacyGeometry && !g.Tunnel)
+                {
+                    // RG-206: closed underside slab and side skirts on ground road ribbons so upward/horizontal rays and car colliders never pass through single-sided MeshColliders
+                    Vector3 d = Vector3.down * SlabThickM;
+                    Vector3 bL0 = sL0 + d, bR0 = sR0 + d, bL1 = sL1 + d, bR1 = sR1 + d;
+                    float usb = us + 0.05f;
+                    Quad(c, sL0, bL0, bL1, sL1, left, new Vector2(-us, v0), new Vector2(-usb, v0), new Vector2(-usb, v1), new Vector2(-us, v1));
+                    Quad(c, sR0, bR0, bR1, sR1, -left, new Vector2(1 + us, v0), new Vector2(1 + usb, v0), new Vector2(1 + usb, v1), new Vector2(1 + us, v1));
+                    Quad(c, bL0, bR0, bR1, bL1, Vector3.down, new Vector2(-usb, v0), new Vector2(1 + usb, v0), new Vector2(1 + usb, v1), new Vector2(-usb, v1));
+                }
             }
         }
 
@@ -608,12 +618,25 @@ namespace NightRacer.StreamingRuntime
                 }
             if (boundary.Count < 3) return;
             var centre = new Vector3((float)px, (float)gn.Y + Lift, (float)pz);
+            Vector3 dSlab = Vector3.down * SlabThickM;
             for (int i = 0; i < boundary.Count; i++)
             {
                 Vector3 a = boundary[i], b = boundary[(i + 1) % boundary.Count];
                 float area = (a.x - centre.x) * (b.z - centre.z) - (a.z - centre.z) * (b.x - centre.x);
                 if (Math.Abs(area) < 1e-5f) continue;
                 Tri(c, centre, a, b, Vector3.up, Vector2.zero, Vector2.zero, Vector2.zero);
+                if (!LegacyGeometry)
+                {
+                    Tri(c, centre + dSlab, a + dSlab, b + dSlab, Vector3.down, Vector2.zero, Vector2.zero, Vector2.zero);
+                    bool onCut = false;
+                    foreach (Strip s in strips) if (OnCut(s, a) && OnCut(s, b)) { onCut = true; break; }
+                    if (!onCut)
+                    {
+                        Vector3 outDir = new Vector3((a.x + b.x) * 0.5f - centre.x, 0f, (a.z + b.z) * 0.5f - centre.z);
+                        if (outDir.sqrMagnitude > 1e-6f)
+                            Quad(c, a, b, b + dSlab, a + dSlab, outDir, Vector2.zero, Vector2.zero, Vector2.zero, Vector2.zero);
+                    }
+                }
             }
             // the fan interpolates between the node and boundary points at shoulder height, so beside a leg it drops under the road corner (up to 9 cm). Each strip's road
             // rectangle (node corners at the leg's own joint height, cut corners = the ribbon's) is laid over the fan: the road surface keeps road height, the fan stays below.
