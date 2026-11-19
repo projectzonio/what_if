@@ -28,9 +28,11 @@ Material:
     m_Floats:
     - _Cutoff: 0.42
     - _Evergreen: 0
+    - _BlossomStrength: 0
     - _Flip: 1
     m_Colors:
     - _Tint: {r: 1, g: 1, b: 1, a: 1}
+    - _BlossomColor: {r: 0.85, g: 0.72, b: 0.92, a: 1}
     - _Fade: {r: -1, g: -0.5, b: 1000000, a: 1000001}
     - _VegParams: {r: 1, g: 3, b: 0, a: 1}
   m_BuildTextureStacks: []

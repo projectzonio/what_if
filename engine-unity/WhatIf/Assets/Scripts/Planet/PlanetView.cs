@@ -74,8 +74,8 @@ namespace NightRacer.PlanetViewer
         {
             Seed = seed; root = new GameObject("PlanetView").transform; root.SetParent(parent, false); mat = terrain;
             PlanetSeasonalVegState.InitFromArgs();
+            PlanetVegetationLoader.BeginLoad();   // RG-193 / RG-202: always read 7 Poly Haven species on worker thread immediately
             if (PlanetSeasonalVegState.Enabled) PlanetVegetationSeasonalLoader.BeginLoad();
-            else PlanetVegetationLoader.BeginLoad();   // RG-193: start reading vegetation files on worker thread immediately
             groundMat = PlanetGround.GroundMaterial();   // RG-187
             EnableGrass(); UnityEngine.Debug.Log("RG-187 " + PlanetGround.Note + "; grass " + (Grass != null));
             anchors = new AnchorWorld(seed); anchors.KeepRoadGraphs = true;   // RG-187: the settlements keep their road graph for the WorldGen road meshes

@@ -64,7 +64,7 @@ namespace NightRacer.PlanetViewer
                 cardsChecked = true;
                 var sraw = seasonalTask.Result;
                 Material sSrc = Resources.Load<Material>("Planet/PlanetGrassSeasonalMat");
-                if (sraw.Ok && sSrc != null && sraw.Species != null && sraw.Species.Length > PlanetVegetationSeasonalLoader.MeadowGrass)
+                if (sraw.Ok && sSrc != null && sraw.Species != null && sraw.Species.Length > PlanetVegetationSeasonalLoader.MeadowGrass && sraw.Species[PlanetVegetationSeasonalLoader.MeadowGrass] != null)
                 {
                     try
                     {
@@ -172,7 +172,7 @@ namespace NightRacer.PlanetViewer
                 }
                 if (!manualOver) sig = -1;
             }
-            if (signature != sig || (cam - builtAt).sqrMagnitude > 100f) { builtAt = cam; Rebuild(cam, sectors); BuildMesh(); sig = signature; }
+            if (signature != sig || (cam - builtAt).sqrMagnitude > 100f) { builtAt = cam; int prevCount = count; Rebuild(cam, sectors); if (count > 0 || prevCount > 0) BuildMesh(); sig = signature; }
             camPos = cam; if (target == null) { Camera c = Camera.main; if (c == null && Camera.allCamerasCount > 0) c = Camera.allCameras[0]; if (c != null) SetCamera(c); }
         }
 
@@ -194,14 +194,17 @@ namespace NightRacer.PlanetViewer
                 PObj p = kv.Value; SectorMeshData d = p.Data; if (d == null || !d.Emitted) continue;
                 var ex = PlanetGround.Of(d); if (ex == null) continue;
                 Matrix4x4 m = p.Go.transform.localToWorldMatrix; Vector3 c = p.Go.transform.TransformPoint(p.Mesh.bounds.center);
-                if ((c - cam).magnitude > p.Mesh.bounds.extents.magnitude + Radius) continue;
+                float maxSqr = p.Mesh.bounds.extents.magnitude + Radius;
+                if ((c - cam).sqrMagnitude > maxSqr * maxSqr) continue;
                 var vt = d.Verts; var g = ex.G;
+                float cellMax = Radius + 48f;
+                float cellMaxSq = cellMax * cellMax;
                 for (int j = 0; j < V - 1; j++)
                     for (int i = 0; i < V - 1; i++)
                     {
                         int a = j * V + i, b = a + 1, cc = a + V, dd = cc + 1;
-                        Vector3 pc = m.MultiplyPoint3x4((vt[a].pos + vt[dd].pos) * 0.5f); float dx = pc.x - cam.x, dz = pc.z - cam.z;
-                        if (dx * dx + dz * dz > r2 + 30f * Radius) continue;
+                        Vector3 pc = m.MultiplyPoint3x4((vt[a].pos + vt[dd].pos) * 0.5f); float dx = pc.x - cam.x, dy = pc.y - cam.y, dz = pc.z - cam.z;
+                        if (dx * dx + dy * dy + dz * dz > cellMaxSq) continue;
                         float minEff = 1e9f, maxForest = 0, minH = 1e9f, minNy = 1; var eff = ex.Eff;
                         for (int q = 0; q < 4; q++)
                         {
@@ -212,23 +215,29 @@ namespace NightRacer.PlanetViewer
                         if (minEff < 2.2f || minH < 2.5f || minNy < 0.8f) continue;
                         float dens = 1f - 0.45f * maxForest;
                         uint seed = Hash((uint)(d.Id.Col * 73856093) ^ (uint)(d.Id.Row * 19349663) ^ (uint)(d.Id.Face * 83492791) ^ (uint)(a * 2654435761u));
+                        PhenologySample cellPh = default;
+                        if (useSeasonal)
+                        {
+                            var surf = new SurfaceSample { HeightM = minH, Forest = maxForest, Biome = Biome.Temperate };
+                            cellPh = PlanetPhenology.Sample(new Vec3(0, 0.5, 0.866), in surf, PlanetSeasonalVegState.YearPhase, PlanetSeasonalVegState.AxialTiltDeg, seed);
+                        }
                         for (int k = 0; k < PerCell; k++)
                         {
                             seed = Hash(seed + 0x9e3779b9u); float fx = (seed & 0xffff) / 65535f; seed = Hash(seed + 0x9e3779b9u); float fy = (seed & 0xffff) / 65535f; seed = Hash(seed + 0x9e3779b9u); float fr = (seed & 0xffff) / 65535f;
                             if (fr > dens) continue;
                             Vector3 pl = Vector3.Lerp(Vector3.Lerp(vt[a].pos, vt[b].pos, fx), Vector3.Lerp(vt[cc].pos, vt[dd].pos, fx), fy);
-                            Vector3 wp = m.MultiplyPoint3x4(pl); float ddx = wp.x - cam.x, ddz = wp.z - cam.z;
-                            if (ddx * ddx + ddz * ddz > r2) continue;
+                            Vector3 wp = m.MultiplyPoint3x4(pl); float ddx = wp.x - cam.x, ddy = wp.y - cam.y, ddz = wp.z - cam.z;
+                            float distSq = ddx * ddx + ddy * ddy + ddz * ddz;
+                            if (distSq > r2) continue;
                             if (count >= MaxInstances) { BuildMs = sw.Elapsed.TotalMilliseconds; return; }
                             float yaw = ((seed >> 16) & 0xffff) / 65535f * 360f; Quaternion rot = p.Go.transform.rotation * Quaternion.Euler(0, yaw, 0);
                             if (useSeasonal)
                             {
-                                var surf = new SurfaceSample { HeightM = minH, Forest = maxForest, Biome = Biome.Temperate };
-                                var ph = PlanetPhenology.Sample(new Vec3(0, 0.5, 0.866), in surf, PlanetSeasonalVegState.YearPhase, PlanetSeasonalVegState.AxialTiltDeg, seed);
-                                float gEff = PlanetSeasonalVegState.GrowthAuto ? ph.Growth : PlanetSeasonalVegState.GrowthOverride;
-                                float sEff = PlanetSeasonalVegState.SeasonAuto ? ph.Season : PlanetSeasonalVegState.SeasonOverride;
+                                float gEff = PlanetSeasonalVegState.GrowthAuto ? Mathf.Clamp(cellPh.Growth * (0.85f + 0.30f * ((seed & 0xff) / 255f)), 0.15f, 1.0f) : PlanetSeasonalVegState.GrowthOverride;
+                                float sEff = PlanetSeasonalVegState.SeasonAuto ? cellPh.Season : PlanetSeasonalVegState.SeasonOverride;
                                 float cPhase = ((seed >> 24) & 0xff) / 255f;
-                                tuftPheno[count] = new Vector4(gEff, sEff, ph.WinterSnowFactor, cPhase);
+                                tuftPheno[count] = new Vector4(gEff, sEff, cellPh.WinterSnowFactor, cPhase);
+                                // Mid/far tufts use full growth variant so meadow flowers stay visible across the entire 42 m radius
                                 variants[count] = (byte)Mathf.Clamp(Mathf.RoundToInt(gEff * (tmplCount - 1)), 0, tmplCount - 1);
                             }
                             else

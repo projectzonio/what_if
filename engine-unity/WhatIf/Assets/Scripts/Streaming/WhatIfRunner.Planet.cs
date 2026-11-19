@@ -551,9 +551,11 @@ namespace NightRacer.Kn5Test
 
             long vramB = (pview.Scatter != null && pview.Scatter.VegSeasonal != null ? pview.Scatter.VegSeasonal.SeasonalVramBytes : 0)
                        + (pview.Grass != null ? pview.Grass.SeasonalVramBytes : 0);
+            long totalVramB = vramB + (pview.Scatter != null && pview.Scatter.VegSeasonal != null ? pview.Scatter.VegSeasonal.BaseTexBytes : 0);
             double vramMiB = vramB / (1024.0 * 1024.0);
-            Check("RG-202: seasonal vegetation active and captured", PlanetSeasonalVegState.Enabled && totalShots == 18, totalShots + " shots captured, VRAM " + F1(vramMiB) + " MiB");
-            Check("RG-202: seasonal vegetation VRAM <= 60 MiB", vramMiB <= 60.0, F1(vramMiB) + " MiB");
+            double totalVramMiB = totalVramB / (1024.0 * 1024.0);
+            Check("RG-202: seasonal vegetation active and captured", PlanetSeasonalVegState.Enabled && totalShots == 18, totalShots + " shots captured, delta VRAM " + F1(vramMiB) + " MiB (total veg tex " + F1(totalVramMiB) + " MiB)");
+            Check("RG-202: seasonal vegetation VRAM <= 60 MiB", vramMiB <= 60.0, F1(vramMiB) + " MiB delta (" + F1(totalVramMiB) + " MiB total)");
             Check("RG-202: seasonal scene p1 P95 <= 16.7 ms", p1P95 <= 16.7, "p1 P95 " + F2(p1P95) + " ms (p2 dense forest P95 " + F2(p2P95) + " ms)");
 
             Destroy(shotRt); Destroy(shotTex);

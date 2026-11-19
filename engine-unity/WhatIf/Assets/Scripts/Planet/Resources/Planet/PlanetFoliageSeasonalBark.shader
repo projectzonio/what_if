@@ -1,5 +1,5 @@
-// RG-202: seasonal bark shader with GPU instancing, sub-stage growth scaling, complementary Bayer 4x4 dither cross-fade,
-// PBR PlanetShade (PlanetLight.hlsl), snow dusting and ShadowCaster.
+// RG-202: Poly Haven opaque tree bark/branch shader with GPU instancing, PBR PlanetShade (PlanetLight.hlsl),
+// winter snow dusting (_VegParams.z), dithered LOD cross-fade and ShadowCaster. Never clips branches away in winter.
 Shader "NightRacer/PlanetFoliageSeasonalBark"
 {
     Properties
@@ -9,7 +9,6 @@ Shader "NightRacer/PlanetFoliageSeasonalBark"
         _Roughness ("Roughness", Range(0.2, 1.0)) = 0.88
         _WindAmp ("Wind Sway (m)", Float) = 0.08
         _WindFreq ("Wind Freq", Float) = 1.6
-        _StageGrowth ("Baked Stage Growth (0..1)", Float) = 1.0
         _Fade ("Fade in start/end, out start/end (m)", Vector) = (-1, -0.5, 1000000, 1000001)
         _Flip ("Invert dither noise", Float) = 0
         _VegParams ("Default VegParams (growth, season, snow, dither)", Vector) = (1, 3, 0, 1)
@@ -33,7 +32,6 @@ Shader "NightRacer/PlanetFoliageSeasonalBark"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
             #include "PlanetLight.hlsl"
-            #include "PlanetSeasonalVeg.hlsl"
 
             TEXTURE2D(_MainTex); SAMPLER(sampler_MainTex);
             CBUFFER_START(UnityPerMaterial)
@@ -41,7 +39,6 @@ Shader "NightRacer/PlanetFoliageSeasonalBark"
                 float _Roughness;
                 float _WindAmp;
                 float _WindFreq;
-                float _StageGrowth;
                 float4 _Fade;
                 float _Flip;
             CBUFFER_END
@@ -78,44 +75,42 @@ Shader "NightRacer/PlanetFoliageSeasonalBark"
                 UNITY_SETUP_INSTANCE_ID(i);
                 Varyings o;
                 UNITY_TRANSFER_INSTANCE_ID(i, o);
-                float4 vp = UNITY_ACCESS_INSTANCED_PROP(Props, _VegParams);
-                float3 posG = ApplySeasonalGrowth(i.positionOS.xyz, i.color.r, vp.x, _StageGrowth);
                 float4x4 m = GetObjectToWorldMatrix();
                 float3 origin = float3(m[0][3], m[1][3], m[2][3]);
-                float3 pWS = mul(m, float4(posG, 1)).xyz;
+                float3 pWS = mul(m, float4(i.positionOS.xyz, 1)).xyz;
                 float wgt = i.color.a;
                 float ph = _Time.y * _WindFreq + origin.x * 0.31 + origin.z * 0.27;
-                pWS += float3(sin(ph + pWS.y * 0.6), 0.0, cos(ph * 0.83 + pWS.x * 0.5)) * (_WindAmp * wgt);
+                float3 sway = float3(sin(ph + pWS.y * 0.6), 0.0, cos(ph * 0.83 + pWS.x * 0.5)) * (_WindAmp * wgt);
+                pWS += sway;
                 o.positionWS = pWS;
                 o.dist = distance(origin, _WorldSpaceCameraPos);
                 o.positionCS = TransformWorldToHClip(pWS);
                 o.normalWS = (half3)normalize(mul((float3x3)m, i.normalOS));
                 o.uv = i.uv;
                 float v = Hash21(origin.xz) * 2.0 - 1.0;
-                o.tint = _Tint.rgb * (1.0 + v * 0.10);
-                o.ao = lerp(0.55h, 0.95h, saturate((half)i.color.b));
+                o.tint = _Tint.rgb * (half3)i.color.rgb * (1.0 + v * 0.12);
+                o.ao = lerp(0.55h, 0.95h, saturate((half)(wgt * 2.8)));
                 return o;
             }
 
             half4 frag(Varyings i) : SV_Target
             {
                 UNITY_SETUP_INSTANCE_ID(i);
-                float4 vp = UNITY_ACCESS_INSTANCED_PROP(Props, _VegParams);
-                ClipSeasonalDither(i.positionCS.xy, vp.w, _Flip);
-                half lodFade = saturate((i.dist - _Fade.x) / max(_Fade.y - _Fade.x, 0.001)) * (1.0 - saturate((i.dist - _Fade.z) / max(_Fade.w - _Fade.z, 0.001)));
-                if (lodFade < 0.999)
+                half a = saturate((i.dist - _Fade.x) / max(_Fade.y - _Fade.x, 0.001)) * (1.0 - saturate((i.dist - _Fade.z) / max(_Fade.w - _Fade.z, 0.001)));
+                if (a < 0.999)
                 {
                     float nz = frac(52.9829189 * frac(dot(i.positionCS.xy, float2(0.06711056, 0.00583715))));
                     nz = _Flip > 0.5 ? 1.0 - nz : nz;
-                    clip(lodFade - nz - 0.0001);
+                    clip(a - nz - 0.0001);
                 }
 
+                float4 vp = UNITY_ACCESS_INSTANCED_PROP(Props, _VegParams);
                 half3 alb = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, i.uv).rgb * i.tint;
                 half3 n = normalize(i.normalWS);
                 if (vp.z > 0.001)
                 {
                     half up = saturate(n.y * 0.85h + 0.15h);
-                    alb = lerp(alb, half3(0.88h, 0.92h, 0.97h), (half)(vp.z * up * 0.45));
+                    alb = lerp(alb, half3(0.75h, 0.82h, 0.92h), (half)(vp.z * up * 0.45));
                 }
                 half3 v = normalize((half3)(_WorldSpaceCameraPos - i.positionWS));
                 #if defined(_PLANET_RECV)
@@ -140,8 +135,6 @@ Shader "NightRacer/PlanetFoliageSeasonalBark"
             #pragma multi_compile_instancing
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Shadows.hlsl"
-            #include "PlanetLight.hlsl"
-            #include "PlanetSeasonalVeg.hlsl"
 
             float3 _LightDirection;
             CBUFFER_START(UnityPerMaterial)
@@ -149,7 +142,6 @@ Shader "NightRacer/PlanetFoliageSeasonalBark"
                 float _Roughness;
                 float _WindAmp;
                 float _WindFreq;
-                float _StageGrowth;
                 float4 _Fade;
                 float _Flip;
             CBUFFER_END
@@ -158,37 +150,31 @@ Shader "NightRacer/PlanetFoliageSeasonalBark"
                 UNITY_DEFINE_INSTANCED_PROP(float4, _VegParams)
             UNITY_INSTANCING_BUFFER_END(Props)
 
-            struct AttrS { float4 positionOS : POSITION; float3 normalOS : NORMAL; float4 color : COLOR; UNITY_VERTEX_INPUT_INSTANCE_ID };
-            struct VarS { float4 positionCS : SV_POSITION; UNITY_VERTEX_INPUT_INSTANCE_ID };
+            struct AttrS { float4 positionOS : POSITION; float3 normalOS : NORMAL; UNITY_VERTEX_INPUT_INSTANCE_ID };
+            struct VarS { float4 positionCS : SV_POSITION; float dist : TEXCOORD0; };
 
             VarS vertS(AttrS i)
             {
                 UNITY_SETUP_INSTANCE_ID(i);
                 VarS o;
-                UNITY_TRANSFER_INSTANCE_ID(i, o);
-                float4 vp = UNITY_ACCESS_INSTANCED_PROP(Props, _VegParams);
-                float3 posG = ApplySeasonalGrowth(i.positionOS.xyz, i.color.r, vp.x, _StageGrowth);
                 float4x4 m = GetObjectToWorldMatrix();
                 float3 origin = float3(m[0][3], m[1][3], m[2][3]);
-                float3 pWS = mul(m, float4(posG, 1)).xyz;
-                float wgt = i.color.a;
-                float ph = _Time.y * _WindFreq + origin.x * 0.31 + origin.z * 0.27;
-                pWS += float3(sin(ph + pWS.y * 0.6), 0.0, cos(ph * 0.83 + pWS.x * 0.5)) * (_WindAmp * wgt);
+                float3 pWS = mul(m, float4(i.positionOS.xyz, 1)).xyz;
                 float3 nWS = normalize(mul((float3x3)m, i.normalOS));
-                o.positionCS = TransformWorldToHClip(ApplyShadowBias(pWS, nWS, _LightDirection));
+                o.dist = distance(origin, _WorldSpaceCameraPos);
+                float4 cs = TransformWorldToHClip(ApplyShadowBias(pWS, nWS, _LightDirection));
                 #if UNITY_REVERSED_Z
-                o.positionCS.z = min(o.positionCS.z, o.positionCS.w * UNITY_NEAR_CLIP_VALUE);
+                cs.z = min(cs.z, UNITY_NEAR_CLIP_VALUE * cs.w);
                 #else
-                o.positionCS.z = max(o.positionCS.z, o.positionCS.w * UNITY_NEAR_CLIP_VALUE);
+                cs.z = max(cs.z, UNITY_NEAR_CLIP_VALUE * cs.w);
                 #endif
+                o.positionCS = cs;
                 return o;
             }
 
             half4 fragS(VarS i) : SV_Target
             {
-                UNITY_SETUP_INSTANCE_ID(i);
-                float4 vp = UNITY_ACCESS_INSTANCED_PROP(Props, _VegParams);
-                ClipSeasonalDither(i.positionCS.xy, vp.w, _Flip);
+                clip(1.0 - step(_Fade.w, i.dist) - 0.5);
                 return 0;
             }
             ENDHLSL

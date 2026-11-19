@@ -29,7 +29,6 @@ Material:
     - _Roughness: 0.88
     - _WindAmp: 0.08
     - _WindFreq: 1.6
-    - _StageGrowth: 1
     - _Flip: 0
     m_Colors:
     - _Tint: {r: 1, g: 1, b: 1, a: 1}

@@ -151,4 +151,106 @@ half3 ApplySeasonalTint(
     return col;
 }
 
+// Fast aperiodic 2D value noise in [0, 1] (no periodic sine checkerboard artifacts on cards/impostors).
+float VegHash21(float2 p)
+{
+    p = frac(p * float2(127.1, 311.7));
+    p += dot(p, p + 34.53);
+    return frac(p.x * p.y);
+}
+
+float VegValueNoise(float2 p)
+{
+    float2 i = floor(p);
+    float2 f = frac(p);
+    f = f * f * (3.0 - 2.0 * f);
+    float a = VegHash21(i);
+    float b = VegHash21(i + float2(1.0, 0.0));
+    float c = VegHash21(i + float2(0.0, 1.0));
+    float d = VegHash21(i + float2(1.0, 1.0));
+    return lerp(lerp(a, b, f.x), lerp(c, d, f.x), f.y);
+}
+
+// Evaluates 5-stage Season (0..5) directly on Poly Haven foliage cards and impostors.
+// Season 3 (Summer) returns organWeight=1 and zero tint deltas so RG-193 Poly Haven visuals are preserved 100%.
+void EvalPolyHavenSeason(
+    float season,
+    float phase,
+    float evergreen,
+    out float autumnT,
+    out float springT,
+    out float blossomWave,
+    out float organWeight)
+{
+    float s = fmod(max(season, 0.0), 5.0);
+    if (evergreen > 0.5)
+    {
+        autumnT = 0.0;
+        springT = 0.0;
+        blossomWave = 0.0;
+        organWeight = 1.0;
+        return;
+    }
+
+    // Deciduous: 0..0.92 bare twigs; 0.92..2.24 progressive leaf emergence; 2.85..3.98 summer; 3.98..4.95 autumn drop
+    float flush = smoothstep(0.92 + phase * 0.65, 1.52 + phase * 0.72, s);
+    float sLocal = (s - 3.98) * 1.45 - phase * 0.42;
+    float abscission = 1.0 - smoothstep(0.22, 0.92, sLocal);
+    organWeight = flush * abscission;
+    autumnT = s >= 3.95 ? saturate(sLocal / 0.92) : 0.0;
+    springT = (s >= 0.90 && s <= 2.95) ? (1.0 - smoothstep(2.15, 2.95, s)) : 0.0;
+    blossomWave = smoothstep(1.85, 2.22, s) * (1.0 - smoothstep(2.45, 2.85, s));
+}
+
+// Linear-space seasonal tinting for Poly Haven foliage (Summer=3 returns albedo unmodified).
+half3 ApplyPolyHavenSeasonalTint(
+    half3 albedo,
+    float phase,
+    float fleck,
+    float wgt,
+    float autumnT,
+    float springT,
+    float blossomWave,
+    half3 blossomColor,
+    float blossomStrength,
+    float snowFactor,
+    half3 normalWS)
+{
+    half3 col = albedo;
+
+    if (springT > 0.001)
+    {
+        col = lerp(col, col * half3(1.22h, 1.38h, 0.62h), (half)(springT * 0.60));
+    }
+
+    if (blossomWave > 0.001 && blossomStrength > 0.001)
+    {
+        half outer = smoothstep(0.45h, 0.70h, (half)wgt);
+        half fMask = smoothstep(0.38h, 0.72h, (half)fleck);
+        half lum = dot(col, half3(0.299h, 0.587h, 0.114h));
+        half3 bCol = blossomColor * lerp(0.55h, 1.25h, saturate(lum * 5.0h));
+        col = lerp(col, bCol, (half)(blossomWave * blossomStrength) * outer * fMask);
+    }
+
+    if (autumnT > 0.001)
+    {
+        // Linear-space autumn palette preserving Poly Haven leaf luminance detail
+        half3 gold  = half3(0.79h, 0.48h, 0.02h);
+        half3 red   = half3(0.64h, 0.06h, 0.007h);
+        half3 brown = half3(0.20h, 0.055h, 0.010h);
+        half3 warm = lerp(gold, red, (half)smoothstep(0.25, 0.75, phase));
+        half3 aut = lerp(warm, brown, (half)smoothstep(0.55, 1.0, autumnT));
+        half lum = dot(col, half3(0.299h, 0.587h, 0.114h));
+        half3 autShaded = aut * max(lum * 3.8h, 0.08h);
+        col = lerp(col, autShaded, (half)smoothstep(0.0, 0.55, autumnT));
+    }
+
+    if (snowFactor > 0.001)
+    {
+        half up = saturate(normalWS.y * 0.8h + 0.2h);
+        col = lerp(col, half3(0.75h, 0.82h, 0.92h), (half)(snowFactor * up * 0.50));
+    }
+    return col;
+}
+
 #endif
