@@ -101,6 +101,9 @@ namespace NightRacer.Kn5Test
             if (Arg("--planet-magenta", "0") == "1") MagentaOn(true);
             if (Arg("--planet-fog", "-") != "-") RenderSettings.fog = Arg("--planet-fog") == "1";
             origFog = RenderSettings.fog;
+            origFogDensity = RenderSettings.fogDensity;
+            origFogStart = RenderSettings.fogStartDistance;
+            origFogEnd = RenderSettings.fogEndDistance;
 
             // the planet layer
             ulong pSeed = ulong.Parse(Arg("--planet-seed", "1"), CultureInfo.InvariantCulture);
@@ -131,14 +134,34 @@ namespace NightRacer.Kn5Test
             PlanetFinish();
         }
 
-        double procBaseMiB; bool origFog;
+        double procBaseMiB; bool origFog; float origFogDensity, origFogStart, origFogEnd;
 
         /// <summary>RG-183: near / far clip planes and fog follow the altitude (depth precision at the coast from 1000 km; fog would swallow the globe from orbit).</summary>
         void AdaptCamera(double altM)
         {
             cam.nearClipPlane = altM < 20 ? 0.3f : (altM < 300 ? 1f : (altM < 2000 ? 3f : (float)(altM * 0.01)));
             cam.farClipPlane = (float)Math.Max(SF("--planet-far-clip", 400000f), altM < 2000 ? 0 : (altM + 2 * CubeSphere.Radius) * 1.1);
-            RenderSettings.fog = origFog && altM < 3000 && !planetMagenta;
+            if (pRun == "fly-plane" || pRun == "reentry")
+            {
+                float fogScale = 1f;
+                if (altM > 200.0)
+                {
+                    float altFade = Mathf.Clamp((float)(200.0 / altM), 0.02f, 1.0f);
+                    float topFade = 1f - Smooth(1800.0, 3000.0, altM);
+                    fogScale = altFade * topFade;
+                }
+                RenderSettings.fog = origFog && fogScale > 0.002f && !planetMagenta;
+                RenderSettings.fogDensity = origFogDensity * fogScale;
+                if (fogScale > 0.002f)
+                {
+                    RenderSettings.fogStartDistance = origFogStart / fogScale;
+                    RenderSettings.fogEndDistance = origFogEnd / fogScale;
+                }
+            }
+            else
+            {
+                RenderSettings.fog = origFog && altM < 3000 && !planetMagenta;
+            }
             PlanetSkyAdapt(altM);
         }
 
@@ -391,6 +414,11 @@ namespace NightRacer.Kn5Test
         // ---------------------------------------------------------------------------------------------------------------- finish
         void PlanetFinish()
         {
+            Time.timeScale = 1f;
+            RenderSettings.fog = origFog;
+            RenderSettings.fogDensity = origFogDensity;
+            RenderSettings.fogStartDistance = origFogStart;
+            RenderSettings.fogEndDistance = origFogEnd;
             AgentPortFinish();
             if (pview != null)
             {

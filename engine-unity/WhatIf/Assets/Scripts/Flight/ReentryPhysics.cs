@@ -103,6 +103,35 @@ namespace NightRacer.Flight
             }
         }
 
+        /// <summary>Signed along-track distance to TargetDir (m, positive when target is ahead of velocity).</summary>
+        public double SignedDownrangeToTargetM
+        {
+            get
+            {
+                DVec3 pN = PosM.Normalized();
+                DVec3 tN = TargetDir.Normalized();
+                double dot = Math.Max(-1.0, Math.Min(1.0, DVec3.Dot(pN, tN)));
+                double ang = Math.Acos(dot);
+                DVec3 toT = tN - pN * dot;
+                double sign = DVec3.Dot(toT, VelMs.Normalized()) >= 0.0 ? 1.0 : -1.0;
+                return sign * ang * PlanetRadiusM;
+            }
+        }
+
+        /// <summary>Cross-track distance from current position/velocity plane to TargetDir (m, + = target right of track).</summary>
+        public double CrossTrackErrorM
+        {
+            get
+            {
+                DVec3 orbN = DVec3.Cross(PosM.Normalized(), VelMs.Normalized()).Normalized();
+                double sinXtk = Clamp(DVec3.Dot(TargetDir.Normalized(), orbN), -1.0, 1.0);
+                return Math.Asin(sinXtk) * PlanetRadiusM;
+            }
+        }
+
+        public double TargetHandoffDownrangeM = 115000.0;
+        double bankReversalSign = 1.0;
+
         public ReentrySimulation(AeroModel aero)
         {
             Aero = aero;
@@ -112,7 +141,7 @@ namespace NightRacer.Flight
         /// Places the spaceplane in a 400 km circular orbit behind targetDir along the great circle
         /// defined by targetForwardDir, ready for deorbit burn.
         /// </summary>
-        public void InitCircularOrbit(DVec3 targetDir, DVec3 targetForwardDir, double orbitAltM = 400000.0, double leadAngleDeg = 205.0)
+        public void InitCircularOrbit(DVec3 targetDir, DVec3 targetForwardDir, double orbitAltM = 400000.0, double leadAngleDeg = 220.4)
         {
             TargetDir = targetDir.Normalized();
             DVec3 fwd = (targetForwardDir - TargetDir * DVec3.Dot(targetForwardDir, TargetDir)).Normalized();
@@ -132,6 +161,7 @@ namespace NightRacer.Flight
             TimeSinceBurnS = 0.0;
             TotalTimeS = 0.0;
             burnElapsedS = 0.0;
+            bankReversalSign = 1.0;
             ShieldTempK = AmbientSpaceTempK;
             HeatFluxWm2 = 0.0;
             GLoad = 0.0;
@@ -160,14 +190,18 @@ namespace NightRacer.Flight
         {
             if (dtS <= 0.0 || Phase == ReentryPhase.Handoff) return;
 
-            double maxSub = Phase == ReentryPhase.Coast ? 0.5 : 0.1;
-            int steps = Math.Max(1, (int)Math.Ceiling(dtS / maxSub));
-            double h = dtS / steps;
-
-            for (int i = 0; i < steps; i++)
+            double remaining = dtS;
+            while (remaining > 1e-9 && Phase != ReentryPhase.Handoff)
             {
+                double maxSub = Phase == ReentryPhase.Coast ? 0.5 : 0.1;
+                double h = Math.Min(remaining, maxSub);
+                if (Phase == ReentryPhase.DeorbitBurn)
+                {
+                    double burnLeft = DeorbitBurnDurationS - burnElapsedS;
+                    if (burnLeft > 1e-9 && h > burnLeft) h = burnLeft;
+                }
                 StepSingle(h, autopilotGuidance, manualAlphaDeg, manualBankDeg);
-                if (Phase == ReentryPhase.Handoff) break;
+                remaining -= h;
             }
         }
 
@@ -176,15 +210,7 @@ namespace NightRacer.Flight
             TotalTimeS += h;
             if (Phase >= ReentryPhase.DeorbitBurn) TimeSinceBurnS += h;
 
-            if (Phase == ReentryPhase.DeorbitBurn)
-            {
-                burnElapsedS += h;
-                if (burnElapsedS >= DeorbitBurnDurationS)
-                {
-                    Phase = ReentryPhase.Coast;
-                }
-            }
-            else if (Phase == ReentryPhase.Coast && AltitudeMslM <= 120000.0)
+            if (Phase == ReentryPhase.Coast && AltitudeMslM <= 120000.0)
             {
                 Phase = ReentryPhase.Entry;
             }
@@ -242,10 +268,38 @@ namespace NightRacer.Flight
             }
             if (ShieldTempK > PeakShieldTempK) PeakShieldTempK = ShieldTempK;
 
+            if (Phase == ReentryPhase.DeorbitBurn)
+            {
+                burnElapsedS += h;
+                if (burnElapsedS >= DeorbitBurnDurationS - 1e-9)
+                {
+                    Phase = ReentryPhase.Coast;
+                }
+            }
+
             if (Phase == ReentryPhase.Entry && AltitudeMslM <= HandoffAltM)
             {
                 Phase = ReentryPhase.Handoff;
             }
+        }
+
+        static readonly double[] RefSpeedsMs = { 505.0, 600.0, 750.0, 900.0, 1200.0, 1600.0, 2200.0, 3000.0, 4000.0, 5000.0, 6000.0, 6800.0 };
+        static readonly double[] RefRangeKm  = {   0.0,  46.0, 124.0, 180.0,  290.0,  378.0,  535.0,  785.0, 1220.0, 1950.0, 3150.0, 4750.0 };
+
+        static double ReferenceRangeToHandoffM(double speedMs)
+        {
+            if (speedMs <= RefSpeedsMs[0]) return 0.0;
+            int last = RefSpeedsMs.Length - 1;
+            if (speedMs >= RefSpeedsMs[last]) return RefRangeKm[last] * 1000.0;
+            for (int i = 0; i < last; i++)
+            {
+                if (speedMs <= RefSpeedsMs[i + 1])
+                {
+                    double t = (speedMs - RefSpeedsMs[i]) / (RefSpeedsMs[i + 1] - RefSpeedsMs[i]);
+                    return (RefRangeKm[i] + t * (RefRangeKm[i + 1] - RefRangeKm[i])) * 1000.0;
+                }
+            }
+            return 0.0;
         }
 
         void UpdateGuidance(double dt)
@@ -262,32 +316,61 @@ namespace NightRacer.Flight
             double machT = Clamp((Mach - 2.0) / 6.0, 0.0, 1.0);
             AlphaDeg = 16.0 + (38.0 - 16.0) * machT;
 
-            // Cross-range bank guidance toward TargetDir
+            // True local azimuth error to TargetDir in the horizontal tangent plane (+ = target right of vHat)
             DVec3 rHat = PosM.Normalized();
             DVec3 vHat = VelMs.Normalized();
-            DVec3 orbNormal = DVec3.Cross(rHat, vHat).Normalized();
-            double crossErrRad = Math.Asin(Clamp(DVec3.Dot(TargetDir, orbNormal), -1.0, 1.0));
-            double crossErrDeg = crossErrRad * 180.0 / Math.PI;
+            DVec3 right = DVec3.Cross(rHat, vHat);
+            if (right.SqrLength < 1e-12) right = new DVec3(1.0, 0.0, 0.0);
+            else right = right.Normalized();
 
-            // Desired bank magnitude: modulate vertical lift to stay in equilibrium glide & cap G-load
-            double targetBankMag = 45.0;
-            if (GLoad > 2.2)
+            DVec3 tDir = TargetDir.Normalized();
+            DVec3 toTarget = tDir - rHat * DVec3.Dot(tDir, rHat);
+            double bearingErrDeg = 0.0;
+            if (toTarget.SqrLength > 1e-12)
             {
-                // Reduce bank toward 0 to increase vertical lift and prevent excessive G
-                targetBankMag = Clamp(45.0 - (GLoad - 2.2) * 35.0, 5.0, 45.0);
-            }
-            else if (AltitudeMslM < 45000.0 && DownrangeToTargetM < 120000.0)
-            {
-                // Steepening if close to target
-                targetBankMag = 55.0;
+                bearingErrDeg = Math.Atan2(DVec3.Dot(toTarget, right), DVec3.Dot(toTarget, vHat)) * 180.0 / Math.PI;
             }
 
-            double sign = crossErrDeg >= 0.0 ? -1.0 : 1.0; // positive dot with orbNormal means target is left of track -> bank left (-)
-            double desiredBank = Math.Abs(crossErrDeg) < 0.25 ? 0.0 : sign * targetBankMag;
+            // Downrange energy modulation once below 5000 m/s (after upper-atmosphere capture)
+            double desiredBankMag = 25.0;
+            double v = VelMs.Length;
+            if (v <= 5000.0 && Math.Abs(bearingErrDeg) < 45.0)
+            {
+                double expectedToTargetM = ReferenceRangeToHandoffM(v) + TargetHandoffDownrangeM;
+                double actualToTargetM = SignedDownrangeToTargetM;
+                double rangeErrKm = (actualToTargetM - expectedToTargetM) * 0.001; // + = falling short -> reduce bank
+                desiredBankMag = Clamp(25.0 - rangeErrKm * 0.16, 0.0, 50.0);
+            }
+
+            if (GLoad > 2.4)
+            {
+                // Reduce bank toward 0 to increase vertical lift and cap G-load
+                desiredBankMag = Math.Min(desiredBankMag, Clamp(54.0 - (GLoad - 2.4) * 35.0, 5.0, 54.0));
+            }
+
+            // S-turn bank reversal keeps heading aligned with TargetDir (+bearingErr -> bank right +)
+            if (bearingErrDeg > 0.55) bankReversalSign = 1.0;
+            else if (bearingErrDeg < -0.55) bankReversalSign = -1.0;
+
+            double desiredBank;
+            if (Math.Abs(bearingErrDeg) > 1.5)
+            {
+                desiredBankMag = Math.Max(desiredBankMag, Clamp(Math.Abs(bearingErrDeg) * 8.0, 20.0, 58.0));
+                desiredBank = (bearingErrDeg >= 0.0 ? 1.0 : -1.0) * desiredBankMag;
+            }
+            else if (desiredBankMag < 8.0)
+            {
+                desiredBank = Clamp(bearingErrDeg * 14.0, -50.0, 50.0);
+            }
+            else
+            {
+                desiredBank = bankReversalSign * desiredBankMag;
+            }
+
             double maxRate = 12.0; // deg/s roll rate limit
             double delta = Clamp(desiredBank - BankDeg, -maxRate * dt, maxRate * dt);
             BankDeg += delta;
-            Airbrake = Mach < 4.5 && AltitudeMslM < 42000.0 ? 0.4 : 0.0;
+            Airbrake = Mach < 4.5 && AltitudeMslM < 42000.0 ? 0.45 : 0.0;
         }
 
         DVec3 ComputeAccel(DVec3 pos, DVec3 vel)

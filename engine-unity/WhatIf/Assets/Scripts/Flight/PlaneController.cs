@@ -94,7 +94,15 @@ namespace NightRacer.Flight
             manualFlaps = Mathf.Clamp01(flaps);
             worldMask = ~(1 << PlaneLayer);
 
-            if (useSpaceplane) Aero.ApplySpaceplaneConfig();
+            if (useSpaceplane)
+            {
+                Aero.ApplySpaceplaneConfig();
+                for (int i = 0; i < Gear.Specs.Length; i++)
+                {
+                    Gear.Specs[i].SpringK *= 2.0f;
+                    Gear.Specs[i].DamperC *= 2.0f;
+                }
+            }
 
             Body = gameObject.AddComponent<Rigidbody>();
             Body.mass = Aero.MassKg;

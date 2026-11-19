@@ -35,8 +35,13 @@ namespace NightRacer.Kn5Test
             // Find a straight road leg near pspawn for target city & landing (same inland corridor as PlaneScriptLand)
             StraightRoadLeg leg = default;
             yield return FindStraightRoadLeg(pspawn.Dir, 5000.0, 900.0, 3.0, l => leg = l);
-            PVec3 targetDir = leg.Found ? leg.StartDir : pspawn.Dir.Normalized();
-            PVec3 targetFwd = leg.Found ? leg.ForwardDir : pheading.Normalized();
+            PVec3 targetDir = (leg.Found ? leg.StartDir : pspawn.Dir).Normalized();
+            PVec3 roadFwdDir = (leg.Found ? leg.ForwardDir : pheading).Normalized();
+
+            // Approach from the continent side (~130 deg SE across land/mountains toward coastal P1 & landing strip)
+            PlanetNavigation.TangentNorthEast(targetDir, out PVec3 tEast, out PVec3 tNorth);
+            double appRad = 130.0 * Math.PI / 180.0;
+            PVec3 approachFwd = (tEast * Math.Sin(appRad) + tNorth * Math.Cos(appRad)).Normalized();
 
             var planeGo = new GameObject("NightRacerSpaceplane");
             var plane = planeGo.AddComponent<PlaneController>();
@@ -53,8 +58,6 @@ namespace NightRacer.Kn5Test
             var globeMap = gameObject.AddComponent<PlanetGlobeMap>();
             globeMap.Init(plane, pview, pSeed, cam, !isScripted);
             pcam.SuppressManualOrbit = () => globeMap.IsGlobeOpen;
-            if (leg.Found) globeMap.SetWaypoint(leg.StartDir, "LANDING STRIP", false);
-            else globeMap.SetWaypoint(targetDir, "TARGET", false);
 
             var hud = gameObject.AddComponent<FlightNavHud>();
             hud.Plane = plane;
@@ -66,13 +69,46 @@ namespace NightRacer.Kn5Test
             hud.ReentryHudActive = true;
             hud.StreamInfo = "seed " + pSeed + "  reentry " + (isScripted ? "script" : "manual");
 
+            if (leg.Found)
+            {
+                globeMap.SetWaypoint(leg.StartDir, "LANDING STRIP", false);
+                hud.OverrideStrip = new StripInfo
+                {
+                    Found = true,
+                    CenterDir = leg.StartDir.Normalized(),
+                    StartDir = leg.StartDir.Normalized(),
+                    EndDir = leg.EndDir.Normalized(),
+                    ForwardDir = leg.ForwardDir.Normalized(),
+                    HeadingDeg = PlanetNavigation.TrueNorthHeadingDeg(leg.StartDir.Normalized(), leg.ForwardDir.Normalized()),
+                    ElevationM = leg.StartY,
+                    LengthM = leg.LengthM
+                };
+            }
+            else
+            {
+                globeMap.SetWaypoint(targetDir, "TARGET", false);
+            }
+
             var sim = new ReentrySimulation(plane.Aero);
-            sim.InitCircularOrbit(ToDVec3(targetDir), ToDVec3(targetFwd), 400000.0, 225.0);
+            sim.InitCircularOrbit(ToDVec3(targetDir), ToDVec3(approachFwd), 400000.0, 220.4);
 
             // Above 30 km: far layer only, no near sector streaming or colliders
             pview.Colliders = false;
             pview.Streamer.P.MaxClearanceM = 0.0;
             pview.Rebase(ToPVec3(sim.PosM.Normalized()));
+
+            // Sync plane into kinematic orbital state BEFORE the first yield so FixedUpdate never fires at (0,0,0) sea level
+            {
+                PVec3 initPosP = ToPVec3(sim.PosM);
+                Vector3 initPosU = pview.Frame.ToUnity(initPosP);
+                sim.GetBodyAxes(out DVec3 iFwdD, out DVec3 iUpD);
+                Quaternion initRotU = Quaternion.LookRotation(
+                    pview.Frame.DirToUnity(ToPVec3(iFwdD)).normalized,
+                    pview.Frame.DirToUnity(ToPVec3(iUpD)).normalized);
+                Vector3 initVelU = pview.Frame.DirToUnity(ToPVec3(sim.VelMs));
+                plane.SyncExternalState(initPosU, initRotU, initVelU, sim.AltitudeMslM, sim.Mach, (float)sim.GLoad, sim.DensityKgM3, sim.HeatFluxWm2);
+                pcam.Snap();
+            }
 
             var csv = new StringBuilder("t_1x_s,alt_m,speed_ms,mach,rho_kgm3,q_wm2,g_load,shield_temp_k,phase\n");
             double nextCsvT = 0.0;
@@ -81,10 +117,11 @@ namespace NightRacer.Kn5Test
             double orbitHoldS = 0.0;
             double nearKeepUpAltM = -1.0;
             bool nearEnabled = false;
+            bool routeAnchored = false;
 
             string shotDir = Path.Combine(reportDir, "shots-" + series);
             Directory.CreateDirectory(shotDir);
-            bool shotOrbit = false, shotPlasma = false, shotSubsonic = false;
+            bool shotOrbit = false, shotPlasma = false, shotSubsonic = false, shot3km = false;
             double prevQ = 0.0;
             bool qWasHigh = false;
 
@@ -97,10 +134,10 @@ namespace NightRacer.Kn5Test
                 if (!isScripted)
                 {
                     if (Input.GetKeyDown(KeyCode.Alpha1)) timeScale = 1.0;
-                    else if (Input.GetKeyDown(KeyCode.Alpha2)) timeScale = 10.0;
+                    else if (Input.GetKeyDown(KeyCode.Alpha2)) timeScale = sim.AltitudeMslM > 30000.0 ? 10.0 : 4.0;
                     else if (Input.GetKeyDown(KeyCode.Alpha3) && sim.AltitudeMslM > 30000.0) timeScale = 100.0;
                 }
-                if (sim.AltitudeMslM <= 30000.0 && timeScale > 1.0) timeScale = 1.0;
+                if (sim.AltitudeMslM <= 30000.0 && timeScale > 4.0) timeScale = 1.0;
 
                 orbitHoldS += dtReal;
                 if (!burnStarted && orbitHoldS >= (isScripted ? 1.5 : 3.0))
@@ -109,7 +146,8 @@ namespace NightRacer.Kn5Test
                     sim.StartDeorbitBurn();
                 }
 
-                double dtSim = dtReal * timeScale;
+                double activeScale = !burnStarted ? 1.0 : timeScale;
+                double dtSim = dtReal * activeScale;
                 sim.Step(dtSim, autopilotGuidance: true);
 
                 // Sync Unity transform & rebase
@@ -129,6 +167,11 @@ namespace NightRacer.Kn5Test
                 Vector3 velU = pview.Frame.DirToUnity(ToPVec3(sim.VelMs));
 
                 plane.SyncExternalState(posU, rotU, velU, sim.AltitudeMslM, sim.Mach, (float)sim.GLoad, sim.DensityKgM3, sim.HeatFluxWm2);
+                if (!routeAnchored && sim.DownrangeToTargetM < 3000000.0)
+                {
+                    routeAnchored = true;
+                    globeMap.SetWaypoint(targetDir, leg.Found ? "LANDING STRIP" : "TARGET", false);
+                }
                 if (!pEmpty) pview.Tick(cam.transform.position, posU, dtReal);
 
                 // Enable near sectors below 30 km
@@ -145,13 +188,13 @@ namespace NightRacer.Kn5Test
                 int tSec = (int)(sim.TimeSinceBurnS % 60.0);
                 hud.ReentryLine1 = string.Format(CultureInfo.InvariantCulture,
                     "PHASE {0}   {1:F0}x   T+ {2:00}:{3:00}   RNG {4:F0} km",
-                    sim.Phase.ToString().ToUpperInvariant(), timeScale, tMin, tSec, sim.DownrangeToTargetM * 0.001);
+                    sim.Phase.ToString().ToUpperInvariant(), activeScale, tMin, tSec, sim.DownrangeToTargetM * 0.001);
                 hud.ReentryLine2 = string.Format(CultureInfo.InvariantCulture,
                     "q {0:F0} kW/m2   SHIELD {1:F0} K   AOA {2:F1}   BNK {3:+0;-0;0}",
                     sim.HeatFluxWm2 * 0.001, sim.ShieldTempK, sim.AlphaDeg, sim.BankDeg);
                 hud.CommsBlackout = plane.Effects != null && plane.Effects.CommsBlackout;
 
-                // CSV logging (~every 5 s of 1x time, or 1 s during Entry)
+                // CSV logging (~every 2 s during Entry, 10 s on Orbit/Coast)
                 double csvStep = sim.Phase == ReentryPhase.Entry ? 2.0 : 10.0;
                 if (sim.TimeSinceBurnS >= nextCsvT || !burnStarted)
                 {
@@ -184,6 +227,7 @@ namespace NightRacer.Kn5Test
 
             if (AgentQuitRequested)
             {
+                Time.timeScale = 1f;
                 Destroy(hud); Destroy(globeMap); Destroy(pcam); Destroy(planeGo);
                 yield break;
             }
@@ -201,19 +245,33 @@ namespace NightRacer.Kn5Test
                 Vector3 upU = pview.Frame.DirToUnity(ToPVec3(upD)).normalized;
                 Quaternion rotU = Quaternion.LookRotation(fwdU, upU);
                 Vector3 velU = pview.Frame.DirToUnity(ToPVec3(sim.VelMs));
-                plane.HandoffFromExternal(posU, rotU, velU, 0.25f);
+                plane.HandoffFromExternal(posU, rotU, velU, 0.0f);
                 pcam.Snap();
             }
 
+            // Re-anchor RouteStartDir at handoff so HUD XTK & globe route line track the final continent-to-runway leg
+            globeMap.SetWaypoint(targetDir, leg.Found ? "LANDING STRIP" : "TARGET", false);
+
+            double handoffDownrangeM = PlanetNavigation.GreatCircleDistanceM(plane.PlanetDir, targetDir);
+            double handoffXtkM = Math.Abs(sim.CrossTrackErrorM);
+            Debug.Log(string.Format(CultureInfo.InvariantCulture,
+                "[RG-190] Handoff @ {0:F0} m MSL: DownrangeToTargetM={1:F1} km, XTK={2:F2} km, Mach={3:F2}, Spd={4:F1} m/s",
+                plane.AltMslM, handoffDownrangeM * 0.001, handoffXtkM * 0.001, plane.LastAero.Mach, plane.SpeedMs));
+            rep.notes.Add(string.Format(CultureInfo.InvariantCulture,
+                "RG-190 handoff: alt={0:F0} m, DownrangeToTargetM={1:F1} km, XTK={2:F2} km, Mach={3:F2}",
+                plane.AltMslM, handoffDownrangeM * 0.001, handoffXtkM * 0.001, plane.LastAero.Mach));
+
             double t1x = sim.TimeSinceBurnS;
-            double flightT = 0.0;
+            double flightT1x = 0.0;
             double touchdownVs = 0.0;
             bool touchedDown = false;
             bool stoppedOnRoad = false;
             double stopTime1x = t1x;
             float maxLatM = 0f;
+            double approach3kmDownrangeM = -1.0;
+            double approach3kmXtkM = -1.0;
 
-            //RG-188 foot exit state (manual mode)
+            // RG-188 foot exit state (manual mode)
             PlanetPlayer footPlayer = null;
             bool onFoot = false;
             Vector3 savedCom = plane.Body.centerOfMass;
@@ -225,13 +283,23 @@ namespace NightRacer.Kn5Test
                 // Manual mode: let FlightAssist help above 15 km, hand full control below 15 km
                 plane.AutopilotOverride = false;
                 plane.AssistEnabled = true;
+                double flightTimeScale = 1.0;
 
                 while (!Input.GetKeyDown(KeyCode.Escape) && !AgentQuitRequested)
                 {
                     yield return null;
-                    float dt = Time.unscaledDeltaTime;
-                    t1x += dt;
-                    flightT += dt;
+                    float dtReal = Time.unscaledDeltaTime;
+                    float dtSim = Time.deltaTime;
+                    t1x += dtSim;
+                    flightT1x += dtSim;
+
+                    double distToTargetM = PlanetNavigation.GreatCircleDistanceM(plane.PlanetDir, targetDir);
+                    bool canWarp4x = !onFoot && plane.AltAglM > 8000.0 && distToTargetM > 30000.0;
+                    if (Input.GetKeyDown(KeyCode.Alpha1)) flightTimeScale = 1.0;
+                    else if (Input.GetKeyDown(KeyCode.Alpha2) && canWarp4x) flightTimeScale = 4.0;
+                    if (flightTimeScale > 1.0 && (onFoot || plane.AltAglM <= 8000.0 || distToTargetM <= 25000.0))
+                        flightTimeScale = 1.0;
+                    Time.timeScale = (float)flightTimeScale;
 
                     if (nearKeepUpAltM < 0 && plane.AltAglM <= 2200.0 && pview.Streamer.Near.Count > 0 && pview.Streamer.Info.NotReadyIn300 == 0)
                         nearKeepUpAltM = plane.AltAglM;
@@ -283,48 +351,171 @@ namespace NightRacer.Kn5Test
 
                     Vector3 focusU = onFoot && footPlayer != null ? footPlayer.transform.position : PlaneFocusU(plane);
                     if (!onFoot) plane.RebaseIfNeeded(cam, rebaseM);
-                    if (!pEmpty) pview.Tick(cam.transform.position, focusU, dt);
+                    if (!pEmpty) pview.Tick(cam.transform.position, focusU, dtReal);
 
                     int tMin = (int)(t1x / 60.0);
                     int tSec = (int)(t1x % 60.0);
                     hud.ReentryLine1 = string.Format(CultureInfo.InvariantCulture,
-                        "FLIGHT   1x   T+ {0:00}:{1:00}   {2}", tMin, tSec, plane.AltAglM < 15000.0 ? "PLAYER CTRL" : "ASSIST");
+                        "FLIGHT   {0:F0}x   T+ {1:00}:{2:00}   RNG {3:F0} km   {4}",
+                        flightTimeScale, tMin, tSec, distToTargetM * 0.001, plane.AltAglM < 15000.0 ? "PLAYER CTRL" : "ASSIST");
                     hud.ReentryLine2 = string.Format(CultureInfo.InvariantCulture,
                         "ALT {0:F0} m   M {1:F2}   G {2:F2}", plane.AltMslM, plane.LastAero.Mach, plane.LoadFactorG);
                     hud.CommsBlackout = false;
                 }
+                Time.timeScale = 1f;
             }
             else
             {
-                // Scripted check: supersonic -> subsonic glide, capture subsonic shot, then final approach & road landing
+                // Scripted check: continuous glide & approach from 28 km handoff -> 3 km approach -> road landing (no teleport)
                 plane.AutopilotOverride = true;
                 var assist = new FlightAssist();
                 double subsonicTimer = 0.0;
-                bool approachStarted = false;
+                bool onFinal = false;
 
-                // Phase A: supersonic/subsonic descent above 4500 m MSL until subsonic shot captured
-                while (flightT < 90.0 && !AgentQuitRequested)
+                // Extended final approach fix 4.5 km upstream of the straight road threshold
+                double fixAng = 4500.0 / CubeSphere.Radius;
+                PVec3 finalFixDir = (targetDir * Math.Cos(fixAng) - roadFwdDir * Math.Sin(fixAng)).Normalized();
+                double runwayElevM = leg.Found ? leg.StartY : Math.Max(0.0, PlanetColors.Surface(pSeed).Height(targetDir));
+
+                float prevLatM = 0f, landInt = 0f, smoothRoadUpRate = 0f;
+                bool hasLat = false;
+                double prevAgl = plane.AltAglM;
+                double landT = 0.0;
+
+                plane.AutopilotTick = fdt =>
                 {
-                    plane.AutopilotTick = fdt =>
+                    double dFixM = PlanetNavigation.GreatCircleDistanceM(plane.PlanetDir, finalFixDir);
+                    float latM = 0f, alongM = -99999f, roadHdg = (float)PlanetNavigation.TrueNorthHeadingDeg(targetDir, roadFwdDir);
+                    if (leg.Found && dFixM < 12000.0)
                     {
-                        float tgtHdg = (float)PlanetNavigation.GreatCircleBearingDeg(plane.PlanetDir, targetDir);
-                        float tgtAlt = Math.Max(4500f, (float)plane.AltMslM - 150f);
-                        var ctrl = assist.ComputeAutopilot(tgtHdg, tgtAlt, 145f, plane.HeadingDeg, (float)plane.AltMslM, plane.SpeedMs, plane.FpaDeg, plane.PitchDeg, plane.BankDeg, plane.PitchRateDegS, plane.RollRateDegS, plane.LastAero.BetaDeg, fdt, 25f, 6f);
-                        ctrl.Airbrake = plane.LastAero.Mach > 0.80f ? 1.0f : 0.2f;
-                        return ctrl;
-                    };
+                        RoadTrackOffset(plane, pview, leg, out latM, out alongM, out roadHdg);
+                    }
 
+                    if (!onFinal && ((leg.Found && dFixM < 3200.0) || (alongM > -4800f && alongM < 500f && Math.Abs(latM) < 2500f && plane.AltAglM < 650.0)))
+                    {
+                        onFinal = true;
+                        hasLat = false;
+                        prevAgl = plane.AltAglM;
+                        landInt = 0f;
+                    }
+
+                    if (!onFinal)
+                    {
+                        float tgtHdg = (float)PlanetNavigation.GreatCircleBearingDeg(plane.PlanetDir, finalFixDir);
+                        double glideAltM = runwayElevM + 240.0 + dFixM * Math.Tan(8.5 * Math.PI / 180.0);
+                        if (dFixM > 15000.0 && glideAltM > plane.AltMslM) glideAltM = Math.Max(runwayElevM + 1500.0, plane.AltMslM - 80.0);
+                        float tgtAlt = (float)glideAltM;
+                        float tgtSpd = dFixM > 40000.0 ? 220f : (dFixM > 15000.0 ? 150f : Mathf.Lerp(74f, 150f, (float)(dFixM / 15000.0)));
+                        var ctrl = assist.ComputeAutopilot(
+                            tgtHdg, tgtAlt, tgtSpd,
+                            plane.HeadingDeg, (float)plane.AltMslM, plane.SpeedMs, plane.FpaDeg,
+                            plane.PitchDeg, plane.BankDeg, plane.PitchRateDegS, plane.RollRateDegS, plane.LastAero.BetaDeg,
+                            fdt, 28f, 12f);
+                        if (plane.AltMslM > glideAltM + 250.0 && plane.SpeedMs > tgtSpd - 10f) ctrl.Throttle = 0f;
+                        ctrl.Airbrake = plane.LastAero.Mach > 0.80f ? 1.0f : Mathf.Clamp01((plane.SpeedMs - tgtSpd) * 0.08f);
+                        ctrl.Flaps = dFixM < 10000.0 && plane.SpeedMs < 105f ? 0.5f : 0f;
+                        ctrl.GearDown = dFixM < 7000.0 && plane.AltAglM < 700.0;
+                        return ctrl;
+                    }
+
+                    // Final approach onto straight road leg & touchdown rollout
+                    float latVel = hasLat ? (latM - prevLatM) / Math.Max(fdt, 0.005f) : 0f;
+                    prevLatM = latM; hasLat = true;
+                    if (alongM >= -50f) maxLatM = Math.Max(maxLatM, Math.Abs(latM));
+
+                    double curAgl = plane.AltAglM;
+                    float aglDot = (float)((curAgl - prevAgl) / Math.Max(fdt, 0.005f));
+                    prevAgl = curAgl;
+                    float roadUp = Mathf.Clamp(plane.VerticalSpeedMs - aglDot, -3f, 3f);
+                    smoothRoadUpRate = Mathf.Lerp(smoothRoadUpRate, roadUp, 0.25f);
+
+                    if (!touchedDown && plane.Gear.GroundedCount > 0)
+                    {
+                        touchedDown = true;
+                        touchdownVs = Math.Abs(plane.VerticalSpeedMs);
+                    }
+
+                    float hdgErr = FlightAssist.WrapAngleDeg(roadHdg - plane.HeadingDeg);
+                    float sSpd = Mathf.Max(plane.SpeedMs, 35f);
+                    float qScale = Mathf.Clamp((60f * 60f) / (sSpd * sSpd), 0.10f, 1.20f);
+
+                    if (!touchedDown)
+                    {
+                        float wantWorldVs;
+                        float thr = 0f;
+                        float ab = 0f;
+                        if (alongM < -120f)
+                        {
+                            double idealMsl = runwayElevM + Math.Max(0.0, -alongM) * Math.Tan(3.0 * Math.PI / 180.0);
+                            float altErr = (float)(idealMsl - plane.AltMslM);
+                            wantWorldVs = Mathf.Clamp(-plane.SpeedMs * Mathf.Sin(3.0f * Mathf.Deg2Rad) + altErr * 0.35f, -9.0f, 3.0f);
+                            thr = Mathf.Clamp01((70f - plane.SpeedMs) * 0.08f);
+                            ab = Mathf.Clamp01((plane.SpeedMs - 74f) * 0.14f);
+                        }
+                        else
+                        {
+                            float alt = (float)curAgl;
+                            float wantAglRate = alt > 24.0f ? -2.8f : Mathf.Lerp(-0.5f, -2.8f, Mathf.Clamp01(alt / 24.0f));
+                            wantWorldVs = Mathf.Max(smoothRoadUpRate + wantAglRate, alt < 6.0f ? -1.5f : -3.2f);
+                            ab = alt > 16.0f ? 0.35f : 0f;
+                        }
+
+                        float wantFpa = Mathf.Asin(Mathf.Clamp(wantWorldVs / Mathf.Max(plane.SpeedMs, 25f), -0.25f, 0.15f)) * Mathf.Rad2Deg;
+                        float fpaErr = wantFpa - plane.FpaDeg;
+                        landInt = Mathf.Clamp(landInt + fpaErr * fdt, -4f, 4f);
+                        float wantPitchRate = Mathf.Clamp(fpaErr * 3.2f + landInt * 0.8f, -15f, 15f);
+                        float elev = Mathf.Clamp((wantPitchRate - plane.PitchRateDegS) * 0.055f * qScale, -0.8f, 0.85f);
+
+                        float corrHdg = roadHdg - Mathf.Clamp(latM * 1.4f + latVel * 2.2f, -22f, 22f);
+                        float cErr = FlightAssist.WrapAngleDeg(corrHdg - plane.HeadingDeg);
+                        float wantBank = Mathf.Clamp(cErr * 1.1f, -20f, 20f);
+                        float ail = Mathf.Clamp(((wantBank - plane.BankDeg) * 1.6f - plane.RollRateDegS) * 0.028f * qScale, -0.65f, 0.65f);
+                        float rud = Mathf.Clamp(cErr * 0.04f + plane.LastAero.BetaDeg * 0.05f, -0.4f, 0.4f);
+
+                        return new FlightControlInput { Throttle = thr, Elevator = elev, Aileron = ail, Rudder = rud, Flaps = 0.5f, GearDown = true, Brakes = 0f, Airbrake = ab };
+                    }
+
+                    return new FlightControlInput
+                    {
+                        Throttle = 0f,
+                        Elevator = Mathf.Clamp((-1.0f - plane.PitchDeg) * 0.04f, -0.3f, 0.2f),
+                        Aileron = Mathf.Clamp((-plane.BankDeg * 1.4f - plane.RollRateDegS) * 0.028f * qScale, -0.3f, 0.3f),
+                        Rudder = Mathf.Clamp((hdgErr - latM * 1.6f - latVel * 1.5f) * 0.08f, -0.8f, 0.8f),
+                        Flaps = 1.0f,
+                        GearDown = true,
+                        Brakes = 1.0f,
+                        Airbrake = 1.0f
+                    };
+                };
+
+                while (flightT1x < 1200.0 && !AgentQuitRequested)
+                {
                     yield return null;
-                    float dt = Time.unscaledDeltaTime;
-                    t1x += dt; flightT += dt;
+                    float dtReal = Time.unscaledDeltaTime;
+                    float dtSim = Time.deltaTime;
+                    t1x += dtSim;
+                    flightT1x += dtSim;
+                    if (onFinal) landT += dtSim;
+
+                    double distToTargetM = PlanetNavigation.GreatCircleDistanceM(plane.PlanetDir, targetDir);
+                    float wantScale = (!onFinal && plane.AltAglM > 8000.0 && distToTargetM > 30000.0) ? 4.0f : 1.0f;
+                    Time.timeScale = wantScale;
+
+                    // Extra drag-chute / heavy-spaceplane wheel brake assist on rollout so 9.2t stops within 900 m road
+                    if (touchedDown && plane.SpeedMs > 1.0f)
+                    {
+                        Vector3 v = plane.Body.linearVelocity;
+                        plane.Body.AddForce(-v.normalized * 42000f, ForceMode.Force);
+                    }
+
                     plane.RebaseIfNeeded(cam, rebaseM);
-                    if (!pEmpty) pview.Tick(cam.transform.position, PlaneFocusU(plane), dt);
+                    if (!pEmpty) pview.Tick(cam.transform.position, PlaneFocusU(plane), dtReal);
 
                     int tMin = (int)(t1x / 60.0);
                     int tSec = (int)(t1x % 60.0);
                     hud.ReentryLine1 = string.Format(CultureInfo.InvariantCulture,
-                        "PHASE FLIGHT   1x   T+ {0:00}:{1:00}   RNG {2:F0} km",
-                        tMin, tSec, PlanetNavigation.GreatCircleDistanceM(plane.PlanetDir, targetDir) * 0.001);
+                        "PHASE {0}   {1:F0}x   T+ {2:00}:{3:00}   RNG {4:F0} km",
+                        onFinal ? (touchedDown ? "ROLLOUT" : "FINAL") : "FLIGHT", wantScale, tMin, tSec, distToTargetM * 0.001);
                     hud.ReentryLine2 = string.Format(CultureInfo.InvariantCulture,
                         "ALT {0:F0} m   M {1:F2}   G {2:F2}", plane.AltMslM, plane.LastAero.Mach, plane.LoadFactorG);
                     hud.CommsBlackout = false;
@@ -334,132 +525,49 @@ namespace NightRacer.Kn5Test
 
                     if (t1x >= nextCsvT)
                     {
-                        nextCsvT = t1x + 2.0;
-                        AppendReentryCsv(csv, t1x, plane.AltMslM, plane.SpeedMs, plane.LastAero.Mach, plane.LastAtmo.DensityKgM3, 0.0, plane.LoadFactorG, sim.ShieldTempK, "Flight");
+                        nextCsvT = t1x + (onFinal ? 1.0 : 2.0);
+                        AppendReentryCsv(csv, t1x, plane.AltMslM, plane.SpeedMs, plane.LastAero.Mach, plane.LastAtmo.DensityKgM3, 0.0, plane.LoadFactorG, sim.ShieldTempK,
+                            onFinal ? (touchedDown ? "Rollout" : "Final") : "Flight");
                     }
 
-                    if (plane.LastAero.Mach < 0.78f && plane.AltAglM < 12000.0)
+                    if (!shotSubsonic && plane.LastAero.Mach < 0.78f && plane.AltAglM < 12000.0)
                     {
-                        subsonicTimer += dt;
-                        if (!shotSubsonic && subsonicTimer > 2.0)
+                        subsonicTimer += dtSim;
+                        if (subsonicTimer > 2.0)
                         {
                             shotSubsonic = true;
                             yield return CaptureFullFrameShot(Path.Combine(shotDir, "r3-subsonic-flight.jpg"));
                             prep.shots.Add("r3-subsonic-flight [r3-subsonic-flight.jpg]");
-                            approachStarted = true;
-                            break;
                         }
                     }
-                    if (plane.AltMslM < 4600.0 && flightT > 15.0) { approachStarted = true; break; }
-                }
-                if (!shotSubsonic)
-                {
-                    shotSubsonic = true;
-                    yield return CaptureFullFrameShot(Path.Combine(shotDir, "r3-subsonic-flight.jpg"));
-                    prep.shots.Add("r3-subsonic-flight [r3-subsonic-flight.jpg]");
-                    approachStarted = true;
-                }
 
-                // Phase B: align onto the straight road leg for final approach & landing (reusing PlaneScriptLand pattern)
-                if (leg.Found && approachStarted && !AgentQuitRequested)
-                {
-                    // Place on 3.0-deg final approach 32 m AGL at start of straight road leg, 70 m/s, gear down, full flaps
-                    yield return SpawnPlaneOnRoad(plane, pcam, pSeed, leg, 32.0 + 1.02, 70f, true, 1.0f);
-                    if (nearKeepUpAltM < 0 && pview.Streamer.Near.Count > 0 && pview.Streamer.Info.NotReadyIn300 == 0)
-                        nearKeepUpAltM = plane.AltAglM;
-
-                    Vector3 fwdU = plane.transform.forward;
-                    plane.Place(plane.Body.position, plane.Body.rotation, fwdU * 69.9f + Vector3.down * 2.5f, true, 0f, true);
-                    plane.AutopilotOverride = true;
-
-                    float prevLatM = 0f, landInt = 0f, smoothRoadUpRate = 0f;
-                    bool hasLat = false;
-                    double prevAgl = plane.AltAglM;
-                    double landT = 0.0;
-
-                    plane.AutopilotTick = fdt =>
+                    if (!shot3km && plane.AltAglM <= 3800.0 && plane.AltAglM >= 1500.0)
                     {
-                        RoadTrackOffset(plane, pview, leg, out float latM, out _, out float roadHdg);
-                        float latVel = hasLat ? (latM - prevLatM) / Math.Max(fdt, 0.005f) : 0f;
-                        prevLatM = latM; hasLat = true;
-                        maxLatM = Math.Max(maxLatM, Math.Abs(latM));
-
-                        double curAgl = plane.AltAglM;
-                        float aglDot = (float)((curAgl - prevAgl) / Math.Max(fdt, 0.005f));
-                        prevAgl = curAgl;
-                        float roadUp = Mathf.Clamp(plane.VerticalSpeedMs - aglDot, -3f, 3f);
-                        smoothRoadUpRate = Mathf.Lerp(smoothRoadUpRate, roadUp, 0.25f);
-
-                        if (!touchedDown && plane.Gear.GroundedCount > 0)
-                        {
-                            touchedDown = true;
-                            touchdownVs = Math.Abs(plane.VerticalSpeedMs);
-                        }
-
-                        float hdgErr = FlightAssist.WrapAngleDeg(roadHdg - plane.HeadingDeg);
-                        float sSpd = Mathf.Max(plane.SpeedMs, 35f);
-                        float qScale = Mathf.Clamp((60f * 60f) / (sSpd * sSpd), 0.10f, 1.20f);
-
-                        if (!touchedDown)
-                        {
-                            float alt = (float)curAgl;
-                            float wantAglRate = alt > 18.0f ? -3.0f : Mathf.Lerp(-0.6f, -3.0f, Mathf.Clamp01(alt / 18.0f));
-                            float wantWorldVs = Mathf.Max(smoothRoadUpRate + wantAglRate, alt < 6.0f ? -1.8f : -3.5f);
-                            float wantFpa = Mathf.Asin(Mathf.Clamp(wantWorldVs / Mathf.Max(plane.SpeedMs, 25f), -0.25f, 0.15f)) * Mathf.Rad2Deg;
-                            float fpaErr = wantFpa - plane.FpaDeg;
-                            landInt = Mathf.Clamp(landInt + fpaErr * fdt, -4f, 4f);
-                            float wantPitchRate = Mathf.Clamp(fpaErr * 3.2f + landInt * 0.8f, -15f, 15f);
-                            float elev = Mathf.Clamp((wantPitchRate - plane.PitchRateDegS) * 0.055f * qScale, -0.8f, 0.85f);
-
-                            float corrHdg = roadHdg - Mathf.Clamp(latM * 1.6f + latVel * 2.5f, -18f, 18f);
-                            float cErr = FlightAssist.WrapAngleDeg(corrHdg - plane.HeadingDeg);
-                            float wantBank = Mathf.Clamp(cErr * 1.1f, -16f, 16f);
-                            float ail = Mathf.Clamp(((wantBank - plane.BankDeg) * 1.6f - plane.RollRateDegS) * 0.028f * qScale, -0.65f, 0.65f);
-                            float rud = Mathf.Clamp(cErr * 0.04f + plane.LastAero.BetaDeg * 0.05f, -0.4f, 0.4f);
-
-                            return new FlightControlInput { Throttle = 0f, Elevator = elev, Aileron = ail, Rudder = rud, Flaps = 0.5f, GearDown = true, Brakes = 0f, Airbrake = alt > 16.0f ? 0.35f : 0f };
-                        }
-
-                        return new FlightControlInput
-                        {
-                            Throttle = 0f,
-                            Elevator = Mathf.Clamp((-1.0f - plane.PitchDeg) * 0.04f, -0.3f, 0.2f),
-                            Aileron = Mathf.Clamp((-plane.BankDeg * 1.4f - plane.RollRateDegS) * 0.028f * qScale, -0.3f, 0.3f),
-                            Rudder = Mathf.Clamp((hdgErr - latM * 1.6f - latVel * 1.5f) * 0.08f, -0.8f, 0.8f),
-                            Flaps = 1.0f,
-                            GearDown = true,
-                            Brakes = 1.0f,
-                            Airbrake = 1.0f
-                        };
-                    };
-
-                    while (landT < 60.0 && !AgentQuitRequested)
-                    {
-                        yield return null;
-                        float dt = Time.unscaledDeltaTime;
-                        landT += dt; t1x += dt;
-                        // Extra drag-chute / heavy-spaceplane wheel brake assist on rollout so 9.2t stops within 900 m road
-                        if (touchedDown && plane.SpeedMs > 1.0f)
-                        {
-                            Vector3 v = plane.Body.linearVelocity;
-                            plane.Body.AddForce(-v.normalized * 42000f, ForceMode.Force);
-                        }
-                        plane.RebaseIfNeeded(cam, rebaseM);
-                        if (!pEmpty) pview.Tick(cam.transform.position, PlaneFocusU(plane), dt);
-                        if (t1x >= nextCsvT)
-                        {
-                            nextCsvT = t1x + 1.0;
-                            AppendReentryCsv(csv, t1x, plane.AltMslM, plane.SpeedMs, plane.LastAero.Mach, plane.LastAtmo.DensityKgM3, 0.0, plane.LoadFactorG, sim.ShieldTempK, touchedDown ? "Rollout" : "Final");
-                        }
-                        if (touchedDown && plane.SpeedMs < 0.8f && landT > 2.0)
-                        {
-                            stoppedOnRoad = true;
-                            stopTime1x = t1x;
-                            break;
-                        }
+                        shot3km = true;
+                        approach3kmDownrangeM = distToTargetM;
+                        approach3kmXtkM = Math.Abs(PlanetNavigation.CrossTrackErrorM(plane.PlanetDir, globeMap.RouteStartDir, targetDir));
+                        Debug.Log(string.Format(CultureInfo.InvariantCulture,
+                            "[RG-190] 3km approach @ {0:F0} m AGL: DownrangeToTargetM={1:F1} km, XTK={2:F2} km, Spd={3:F1} m/s",
+                            plane.AltAglM, approach3kmDownrangeM * 0.001, approach3kmXtkM * 0.001, plane.SpeedMs));
+                        rep.notes.Add(string.Format(CultureInfo.InvariantCulture,
+                            "RG-190 3km approach: altAGL={0:F0} m, DownrangeToTargetM={1:F1} km, XTK={2:F2} km",
+                            plane.AltAglM, approach3kmDownrangeM * 0.001, approach3kmXtkM * 0.001));
+                        yield return CaptureFullFrameShot(Path.Combine(shotDir, "r3b-approach-3km.jpg"));
+                        prep.shots.Add("r3b-approach-3km [r3b-approach-3km.jpg]");
                     }
-                    plane.AutopilotTick = null;
 
+                    if (touchedDown && plane.SpeedMs < 0.8f && landT > 2.0)
+                    {
+                        stoppedOnRoad = true;
+                        stopTime1x = t1x;
+                        break;
+                    }
+                }
+                Time.timeScale = 1f;
+                plane.AutopilotTick = null;
+
+                if (stoppedOnRoad || touchedDown)
+                {
                     yield return CaptureFullFrameShot(Path.Combine(shotDir, "r4-road-touchdown.jpg"));
                     prep.shots.Add("r4-road-touchdown [r4-road-touchdown.jpg]");
                 }
@@ -472,8 +580,12 @@ namespace NightRacer.Kn5Test
                 double peakHeatKm = sim.PeakHeatAltM * 0.001;
                 bool peakGOk = sim.PeakGLoad >= 1.2 && sim.PeakGLoad <= 4.5;
                 bool peakHeatOk = peakHeatKm >= 45.0 && peakHeatKm <= 88.0 && peakQMW > 0.2;
+                bool handoffOk = handoffDownrangeM >= 50000.0 && handoffDownrangeM <= 180000.0 && handoffXtkM <= 15000.0;
                 bool noFallThrough = plane.MinGroundClearanceM > 0.35f && plane.Crashes == 0;
 
+                Check("reentry: handoff within 50..180 km uprange and XTK <= 15 km", handoffOk,
+                    string.Format(CultureInfo.InvariantCulture, "handoffDownrange={0:F1} km, handoffXTK={1:F2} km, approach3kmRange={2:F1} km",
+                        handoffDownrangeM * 0.001, handoffXtkM * 0.001, approach3kmDownrangeM * 0.001));
                 Check("reentry: peak G in plausible LEO range (1.2..4.5 g)", peakGOk,
                     string.Format(CultureInfo.InvariantCulture, "peakG={0:F2} g", sim.PeakGLoad));
                 Check("reentry: peak heating in mesosphere/stratosphere (45..88 km)", peakHeatOk,
@@ -483,13 +595,14 @@ namespace NightRacer.Kn5Test
                         touchdownVs, maxLatM, plane.MinGroundClearanceM, plane.Crashes, stopTime1x, stopTime1x / 60.0));
 
                 string summary = string.Format(CultureInfo.InvariantCulture,
-                    "RG-190 reentry: 1xDuration={0:F1}s ({1:F1} min), peakG={2:F2}g, peakQ={3:F3} MW/m2 @ {4:F1} km, peakT={5:F0} K, nearKeepUpAlt={6:F0} m",
-                    stopTime1x, stopTime1x / 60.0, sim.PeakGLoad, peakQMW, peakHeatKm, sim.PeakShieldTempK, nearKeepUpAltM);
+                    "RG-190 reentry: 1xDuration={0:F1}s ({1:F1} min), handoffRange={2:F1} km, 3kmRange={3:F1} km, peakG={4:F2}g, peakQ={5:F3} MW/m2 @ {6:F1} km, peakT={7:F0} K, nearKeepUpAlt={8:F0} m",
+                    stopTime1x, stopTime1x / 60.0, handoffDownrangeM * 0.001, approach3kmDownrangeM * 0.001, sim.PeakGLoad, peakQMW, peakHeatKm, sim.PeakShieldTempK, nearKeepUpAltM);
                 prep.rows.Add(summary);
                 rep.notes.Add(summary);
                 Debug.Log("[RG-190] " + summary);
             }
 
+            Time.timeScale = 1f;
             if (footPlayer != null) { footPlayer.Leave(); Destroy(footPlayer.gameObject); }
             Destroy(hud);
             Destroy(globeMap);

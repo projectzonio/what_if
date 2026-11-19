@@ -31,6 +31,7 @@ namespace NightRacer.Flight
         public string ReentryLine2 = "";
         public bool CommsBlackout;
         public string FootHint = "";
+        public StripInfo OverrideStrip;
 
         public bool CfitWarning { get; private set; }
         public double CfitClearanceM { get; private set; } = double.MaxValue;
@@ -333,8 +334,9 @@ namespace NightRacer.Flight
 
             CfitClearanceM = minClr;
             CfitTimeToImpactS = minTti;
+            bool hasStrip = OverrideStrip.Found || (GlobeMap != null && GlobeMap.HasActiveStrip);
             bool suppressLanding = Plane.Gear.GroundedCount > 0
-                || (Plane.AppliedInput.GearDown && Plane.AltAglM < 120.0 && GlobeMap != null && GlobeMap.HasActiveStrip && GlobeMap.DistanceToWaypointM < 3000.0);
+                || (Plane.AppliedInput.GearDown && Plane.AltAglM < 120.0 && GlobeMap != null && hasStrip && GlobeMap.DistanceToWaypointM < 3000.0);
             CfitWarning = alert && !suppressLanding && Plane.AltAglM > 8.0;
         }
 
@@ -656,9 +658,10 @@ namespace NightRacer.Flight
             }
 
             // 3D Runway Strip box + 3 deg glideslope cue when within 25 km
-            if (GlobeMap.HasActiveStrip && GlobeMap.DistanceToWaypointM < 25000.0)
+            StripInfo activeStrip = OverrideStrip.Found ? OverrideStrip : GlobeMap.ActiveStrip;
+            if (activeStrip.Found && GlobeMap.DistanceToWaypointM < 25000.0)
             {
-                StripInfo st = GlobeMap.ActiveStrip;
+                StripInfo st = activeStrip;
                 PlanetNavigation.TangentNorthEast(st.CenterDir, out PVec3 east, out PVec3 north);
                 PVec3 side = PVec3.Cross(st.CenterDir, st.ForwardDir).Normalized();
                 double rElev = CubeSphere.Radius + st.ElevationM + 2.0;
