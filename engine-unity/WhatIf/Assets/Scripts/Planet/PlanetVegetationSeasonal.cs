@@ -569,6 +569,14 @@ namespace NightRacer.PlanetViewer
             return r;
         }
 
+        static float ManualWinterSnow(float season)
+        {
+            float w = season - 5f * Mathf.Floor(season * 0.2f);
+            if (w < 1.05f) return 1f - Mathf.SmoothStep(0f, 1f, Mathf.Clamp01((w - 0.70f) / 0.35f));
+            if (w > 4.50f) return Mathf.SmoothStep(0f, 1f, Mathf.Clamp01((w - 4.50f) / 0.15f));
+            return 0f;
+        }
+
         static PhenologySample SampleEffective(in PVec3 dir, in SurfaceSample surf, double yearPhase, double tilt, ulong seed)
         {
             double absY = Math.Abs(dir.Y);
@@ -635,7 +643,8 @@ namespace NightRacer.PlanetViewer
 
                     float effGrowth = gAuto ? Mathf.Lerp(0.65f, 1.0f, ph.Growth) : Mathf.Clamp(gOver, 0.05f, 1.0f);
                     float effSeason = sAuto ? ph.Season : sOver;
-                    float effSnow = sAuto ? ph.WinterSnowFactor : 0f;
+                    float manualSnow = ManualWinterSnow(effSeason);
+                    float effSnow = sAuto ? Mathf.Max(ph.WinterSnowFactor, manualSnow) : manualSnow;
                     float matScale = Mathf.Lerp(0.28f, 1.0f, effGrowth);
                     Matrix4x4 instMat = ScaleInstance(in d.M[i], matScale);
                     Vector4 vp = new Vector4(effGrowth, effSeason, effSnow, 1f);

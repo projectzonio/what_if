@@ -32,6 +32,7 @@ Shader "NightRacer/PlanetFoliageSeasonalBark"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
             #include "PlanetLight.hlsl"
+            #include "PlanetSeasonalVeg.hlsl"
 
             TEXTURE2D(_MainTex); SAMPLER(sampler_MainTex);
             CBUFFER_START(UnityPerMaterial)
@@ -109,8 +110,8 @@ Shader "NightRacer/PlanetFoliageSeasonalBark"
                 half3 n = normalize(i.normalWS);
                 if (vp.z > 0.001)
                 {
-                    half up = saturate(n.y * 0.85h + 0.15h);
-                    alb = lerp(alb, half3(0.75h, 0.82h, 0.92h), (half)(vp.z * up * 0.45));
+                    float snowClump = VegValueNoise(i.positionWS.xz * 0.85 + i.positionWS.y * 0.45);
+                    alb = ApplyPatchyUpwardSnow(alb, n, vp.z, snowClump);
                 }
                 half3 v = normalize((half3)(_WorldSpaceCameraPos - i.positionWS));
                 #if defined(_PLANET_RECV)

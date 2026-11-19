@@ -420,12 +420,12 @@ namespace NightRacer.Kn5Test
                     GUI.Label(new Rect(14, 10, 1500, 28), Text(), st);
                 }
                 if (!ShowVegSliders) return;
-                // RG-202: compact top-right seasonal vegetation controls
+                // RG-202: compact top-right seasonal vegetation controls (stand-age heights remain generator-driven)
                 float w = 296f, x = Screen.width - w - 14f, y = 10f;
-                GUI.Box(new Rect(x, y, w, 146f), "Vegetation (RG-202)");
-                bool autoMode = PlanetSeasonalVegState.GrowthAuto && PlanetSeasonalVegState.SeasonAuto;
+                GUI.Box(new Rect(x, y, w, 104f), "Vegetation (RG-202)");
+                bool autoMode = PlanetSeasonalVegState.SeasonAuto;
                 bool nextAuto = GUI.Toggle(new Rect(x + 10f, y + 24f, 160f, 20f), autoMode, " Planetary Auto");
-                if (nextAuto != autoMode) PlanetSeasonalVegState.SetAuto(nextAuto, nextAuto);
+                if (nextAuto != autoMode) PlanetSeasonalVegState.SetAuto(true, nextAuto);
                 if (nextAuto)
                 {
                     float day = PlanetSeasonalVegState.YearPhase * 365f;
@@ -435,14 +435,9 @@ namespace NightRacer.Kn5Test
                 }
                 else
                 {
-                    float g = PlanetSeasonalVegState.GrowthOverride;
-                    GUI.Label(new Rect(x + 10f, y + 48f, w - 20f, 20f), "Growth: " + g.ToString("F2", CultureInfo.InvariantCulture));
-                    float ng = GUI.HorizontalSlider(new Rect(x + 10f, y + 68f, w - 20f, 18f), g, 0.05f, 1.0f);
-                    if (Mathf.Abs(ng - g) > 0.005f) PlanetSeasonalVegState.SetGrowthManual(ng);
-
                     float s = PlanetSeasonalVegState.SeasonOverride;
-                    GUI.Label(new Rect(x + 10f, y + 90f, w - 20f, 20f), "Season: " + s.ToString("F2", CultureInfo.InvariantCulture) + " (" + PlanetSeasonalVegState.SeasonStageName(s) + ")");
-                    float ns = GUI.HorizontalSlider(new Rect(x + 10f, y + 112f, w - 20f, 18f), s, 0.0f, 4.99f);
+                    GUI.Label(new Rect(x + 10f, y + 48f, w - 20f, 20f), "Season: " + s.ToString("F2", CultureInfo.InvariantCulture) + " (" + PlanetSeasonalVegState.SeasonStageName(s) + ")");
+                    float ns = GUI.HorizontalSlider(new Rect(x + 10f, y + 70f, w - 20f, 18f), s, 0.0f, 4.99f);
                     if (Mathf.Abs(ns - s) > 0.005f) PlanetSeasonalVegState.SetSeasonManual(ns);
                 }
             }

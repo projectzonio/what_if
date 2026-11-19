@@ -172,7 +172,7 @@ float VegValueNoise(float2 p)
 }
 
 // Evaluates 5-stage Season (0..5) directly on Poly Haven foliage cards and impostors.
-// Season 3 (Summer) returns organWeight=1 and zero tint deltas so RG-193 Poly Haven visuals are preserved 100%.
+// Season 3 (Summer, 2.90..3.95) returns organWeight=1 and zero tint deltas so RG-193 Poly Haven visuals are preserved 100%.
 void EvalPolyHavenSeason(
     float season,
     float phase,
@@ -185,10 +185,14 @@ void EvalPolyHavenSeason(
     float s = fmod(max(season, 0.0), 5.0);
     if (evergreen > 0.5)
     {
-        autumnT = 0.0;
-        springT = 0.0;
         blossomWave = 0.0;
-        organWeight = 1.0;
+        springT = (s >= 0.95 && s <= 2.88) ? smoothstep(0.95, 1.55, s) * (1.0 - smoothstep(2.25, 2.88, s)) : 0.0;
+        autumnT = (s >= 3.95 && s <= 4.92) ? smoothstep(3.95, 4.35, s) * (1.0 - smoothstep(4.60, 4.92, s)) : 0.0;
+        float winterT = (s < 1.05) ? (1.0 - smoothstep(0.70, 1.05, s)) : (s > 4.55 ? smoothstep(4.55, 4.82, s) : 0.0);
+        // Subtle (~12%) inner needle thinning in autumn/winter while keeping outer boughs dense
+        float innerMask = 1.0 - smoothstep(0.18, 0.58, phase);
+        float thinT = max(autumnT, winterT);
+        organWeight = lerp(1.0, 0.80, thinT * innerMask);
         return;
     }
 
@@ -200,6 +204,61 @@ void EvalPolyHavenSeason(
     autumnT = s >= 3.95 ? saturate(sLocal / 0.92) : 0.0;
     springT = (s >= 0.90 && s <= 2.95) ? (1.0 - smoothstep(2.15, 2.95, s)) : 0.0;
     blossomWave = smoothstep(1.85, 2.22, s) * (1.0 - smoothstep(2.45, 2.85, s));
+}
+
+// Linear-space seasonal tinting for Poly Haven conifers (fir_tree_01, fir_sapling).
+// Summer (2.90..3.95) has springT=0, autumnT=0, winterT=0 so RG-193 visuals are preserved 100%.
+half3 ApplyPolyHavenConiferTint(
+    half3 albedo,
+    float season,
+    float phase,
+    float patchNoise,
+    float wgt,
+    float autumnT,
+    float springT)
+{
+    half3 col = albedo;
+    float s = fmod(max(season, 0.0), 5.0);
+    float winterT = (s < 1.05) ? (1.0 - smoothstep(0.70, 1.05, s)) : (s > 4.55 ? smoothstep(4.55, 4.82, s) : 0.0);
+
+    // Spring: fresh bright yellow-green new needle shoots on outer tips
+    if (springT > 0.001)
+    {
+        float tipMask = saturate(smoothstep(0.22, 0.72, wgt) * (0.45 + 0.55 * smoothstep(0.20, 0.75, patchNoise)));
+        col = lerp(col, col * half3(1.28h, 1.52h, 0.58h), (half)(springT * tipMask * 0.72));
+    }
+
+    // Autumn: ~45% warm golden-amber / bronze-russet clusters + deep olive-bronze winter-hardening on the rest
+    if (autumnT > 0.001)
+    {
+        float clusterMix = 0.55 * phase + 0.45 * patchNoise;
+        half lum = dot(col, half3(0.299h, 0.587h, 0.114h));
+        half3 amber = half3(0.78h, 0.46h, 0.04h);
+        half3 russet = half3(0.54h, 0.18h, 0.025h);
+        half3 warmConifer = lerp(amber, russet, (half)smoothstep(0.52, 0.85, clusterMix));
+        half3 oliveBronze = half3(0.24h, 0.25h, 0.08h);
+        half3 autTarget = lerp(oliveBronze, warmConifer, (half)smoothstep(0.46, 0.60, clusterMix));
+        half3 autShaded = autTarget * max(lum * 3.6h, 0.10h);
+        col = lerp(col, autShaded, (half)(autumnT * 0.88));
+    }
+
+    // Winter: cold blue-slate needle tone
+    if (winterT > 0.001)
+    {
+        half3 winterTone = col * half3(0.72h, 0.82h, 0.96h);
+        col = lerp(col, winterTone, (half)(winterT * 0.45));
+    }
+
+    return col;
+}
+
+// Crisp, patchy bright white snow accumulation on upward boughs/branches.
+half3 ApplyPatchyUpwardSnow(half3 col, half3 normalWS, float snowAmt, float clumpNoise)
+{
+    if (snowAmt <= 0.001) return col;
+    half up = saturate(normalWS.y * 0.85h + 0.15h);
+    half upPatch = smoothstep(0.22h, 0.68h, up * (0.55h + 0.65h * (half)clumpNoise));
+    return lerp(col, half3(0.86h, 0.91h, 0.96h), (half)snowAmt * upPatch * 0.85h);
 }
 
 // Linear-space seasonal tinting for Poly Haven foliage (Summer=3 returns albedo unmodified).

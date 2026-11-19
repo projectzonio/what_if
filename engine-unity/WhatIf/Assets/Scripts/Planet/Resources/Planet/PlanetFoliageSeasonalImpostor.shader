@@ -137,33 +137,33 @@ Shader "NightRacer/PlanetFoliageSeasonalImpostor"
                 half3 seasonalAlb = tex.rgb;
                 half3 n = normalize(i.normalWS);
 
-                if (_Evergreen < 0.5)
+                float sMod = fmod(max(vp.y, 0.0), 5.0);
+                if (sMod < 2.90 || sMod > 3.95)
                 {
-                    float sMod = fmod(max(vp.y, 0.0), 5.0);
-                    if (sMod < 2.95 || sMod > 3.95)
+                    // Linear-space green-dominance classifier: trunk/branches (R > G > B) stay intact while foliage/needles respond to seasons.
+                    half maxRB = max(tex.r, tex.b);
+                    half grNorm = (tex.g - maxRB * 0.92h) / max(tex.g + maxRB, 0.005h);
+                    half gbNorm = (tex.g - tex.b * 1.25h) / max(tex.g, 0.005h);
+                    half isLeaf = saturate((grNorm + 0.01h) * 10.0h) * saturate(gbNorm * 3.0h);
+                    half leafMask = smoothstep(0.05h, 0.35h, isLeaf);
+
+                    float phase = 0.65 * VegValueNoise(i.cellUv * 6.5 + i.originXZ * 0.23)
+                                + 0.35 * VegValueNoise(i.cellUv * 15.0 + i.originXZ * 0.51);
+                    float autumnT, springT, blossomW, organW;
+                    EvalPolyHavenSeason(sMod, phase, _Evergreen, autumnT, springT, blossomW, organW);
+
+                    half effAlpha = tex.a * lerp(1.0h, (half)organW, leafMask);
+                    clip(effAlpha - (half)_Cutoff);
+
+                    float impOuter = saturate((i.cellUv.y - 0.25) * 1.4 + abs(i.cellUv.x - 0.5) * 0.85);
+                    if (_Evergreen < 0.5)
                     {
-                        // Linear-space green-dominance classifier: trunk/branches (R > G > B) stay intact in Bare winter while leaves shed.
-                        half maxRB = max(tex.r, tex.b);
-                        half grNorm = (tex.g - maxRB * 0.92h) / max(tex.g + maxRB, 0.005h);
-                        half gbNorm = (tex.g - tex.b * 1.25h) / max(tex.g, 0.005h);
-                        half isLeaf = saturate((grNorm + 0.01h) * 10.0h) * saturate(gbNorm * 3.0h);
-                        half leafMask = smoothstep(0.05h, 0.35h, isLeaf);
-
-                        float phase = 0.65 * VegValueNoise(i.cellUv * 6.5 + i.originXZ * 0.23)
-                                    + 0.35 * VegValueNoise(i.cellUv * 15.0 + i.originXZ * 0.51);
-                        float autumnT, springT, blossomW, organW;
-                        EvalPolyHavenSeason(sMod, phase, 0.0, autumnT, springT, blossomW, organW);
-
-                        half effAlpha = tex.a * lerp(1.0h, (half)organW, leafMask);
-                        clip(effAlpha - (half)_Cutoff);
-
                         float fleck = 0.0;
                         if (blossomW > 0.001 && _BlossomStrength > 0.001)
                         {
                             fleck = 0.55 * VegValueNoise(i.cellUv * 12.0 + i.originXZ * 0.43)
                                   + 0.45 * VegValueNoise(i.cellUv * 27.0 + i.originXZ * 0.71);
                         }
-                        float impOuter = saturate((i.cellUv.y - 0.25) * 1.4 + abs(i.cellUv.x - 0.5) * 0.85);
                         half3 leafCol = ApplyPolyHavenSeasonalTint(
                             tex.rgb, phase, fleck, impOuter,
                             autumnT, springT, blossomW,
@@ -172,7 +172,10 @@ Shader "NightRacer/PlanetFoliageSeasonalImpostor"
                     }
                     else
                     {
-                        clip(tex.a - (half)_Cutoff);
+                        float patchNoise = VegValueNoise(i.cellUv * 11.0 + i.originXZ * 0.37);
+                        half3 needleCol = ApplyPolyHavenConiferTint(
+                            tex.rgb, sMod, phase, patchNoise, impOuter, autumnT, springT);
+                        seasonalAlb = lerp(tex.rgb, needleCol, leafMask);
                     }
                 }
                 else
@@ -182,8 +185,17 @@ Shader "NightRacer/PlanetFoliageSeasonalImpostor"
 
                 if (vp.z > 0.001)
                 {
-                    half up = saturate(n.y * 0.8h + 0.2h);
-                    seasonalAlb = lerp(seasonalAlb, half3(0.75h, 0.82h, 0.92h), (half)(vp.z * up * 0.45));
+                    if (_Evergreen > 0.5)
+                    {
+                        float snowClump = VegValueNoise(i.cellUv * 12.0 + i.originXZ * 0.41);
+                        half3 snowNorm = normalize(half3(0.0h, saturate((half)i.cellUv.y * 1.35h) * 0.85h + 0.15h, 0.2h));
+                        seasonalAlb = ApplyPatchyUpwardSnow(seasonalAlb, snowNorm, vp.z, snowClump);
+                    }
+                    else
+                    {
+                        half up = saturate(n.y * 0.8h + 0.2h);
+                        seasonalAlb = lerp(seasonalAlb, half3(0.75h, 0.82h, 0.92h), (half)(vp.z * up * 0.45));
+                    }
                 }
 
                 #if defined(_PLANET_RECV)

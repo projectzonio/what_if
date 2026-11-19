@@ -125,16 +125,16 @@ Shader "NightRacer/PlanetFoliageSeasonal"
 
                 half4 tex = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, i.uv);
                 half3 seasonalAlb = tex.rgb;
-                if (_Evergreen < 0.5)
+                float sMod = fmod(max(vp.y, 0.0), 5.0);
+                if (sMod < 2.90 || sMod > 3.95)
                 {
-                    float sMod = fmod(max(vp.y, 0.0), 5.0);
-                    if (sMod < 2.95 || sMod > 3.95)
+                    float phase = lerp(i.originXZ_vph.z, VegValueNoise(i.uv * 10.0 + i.originXZ_vph.xy * 0.31), 0.35);
+                    float autumnT, springT, blossomW, organW;
+                    EvalPolyHavenSeason(sMod, phase, _Evergreen, autumnT, springT, blossomW, organW);
+                    if (organW < 0.02) clip(-1);
+                    clip(tex.a * (half)organW - (half)_Cutoff);
+                    if (_Evergreen < 0.5)
                     {
-                        float phase = lerp(i.originXZ_vph.z, VegValueNoise(i.uv * 10.0 + i.originXZ_vph.xy * 0.31), 0.35);
-                        float autumnT, springT, blossomW, organW;
-                        EvalPolyHavenSeason(sMod, phase, 0.0, autumnT, springT, blossomW, organW);
-                        if (organW < 0.02) clip(-1);
-                        clip(tex.a * (half)organW - (half)_Cutoff);
                         float fleck = 0.0;
                         if (blossomW > 0.001 && _BlossomStrength > 0.001)
                         {
@@ -148,7 +148,9 @@ Shader "NightRacer/PlanetFoliageSeasonal"
                     }
                     else
                     {
-                        clip(tex.a - (half)_Cutoff);
+                        float patchNoise = VegValueNoise(i.posOS_wgt.xz * 2.1 + i.posOS_wgt.y * 1.4 + i.originXZ_vph.xy * 0.27);
+                        seasonalAlb = ApplyPolyHavenConiferTint(
+                            tex.rgb, sMod, phase, patchNoise, i.posOS_wgt.w, autumnT, springT);
                     }
                 }
                 else
@@ -159,8 +161,16 @@ Shader "NightRacer/PlanetFoliageSeasonal"
                 half3 n = normalize(i.normalWS);
                 if (vp.z > 0.001)
                 {
-                    half up = saturate(n.y * 0.8h + 0.2h);
-                    seasonalAlb = lerp(seasonalAlb, half3(0.75h, 0.82h, 0.92h), (half)(vp.z * up * 0.50));
+                    if (_Evergreen > 0.5)
+                    {
+                        float snowClump = VegValueNoise(i.posOS_wgt.xz * 2.7 + i.posOS_wgt.y * 1.9 + i.originXZ_vph.xy * 0.41);
+                        seasonalAlb = ApplyPatchyUpwardSnow(seasonalAlb, n, vp.z, snowClump);
+                    }
+                    else
+                    {
+                        half up = saturate(n.y * 0.8h + 0.2h);
+                        seasonalAlb = lerp(seasonalAlb, half3(0.75h, 0.82h, 0.92h), (half)(vp.z * up * 0.50));
+                    }
                 }
 
                 #if defined(_PLANET_RECV)
