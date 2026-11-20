@@ -452,9 +452,12 @@ class TestWindowsAndProvenance(unittest.TestCase):
     def test_windows_schema_and_defaults(self):
         expected_new = {"jp_mountains", "cn_mountains", "cn_megacity", "us_megacity", "eu_metropolis",
                         "eu_rural", "arab_city_desert", "africa_mixed", "island_roads"}
+        expected_v2 = {"alps_passes", "himalayas_valleys", "andes_cordillera", "danube_gorge",
+                       "rhine_gorge", "grand_canyon", "sahara_erg_atlas", "mojave_desert"}
         self.assertTrue(expected_new <= set(osm_extract.WINDOWS))
+        self.assertTrue(expected_v2 <= set(osm_extract.WINDOWS))
         self.assertEqual(osm_extract.window_spec("ustinad")[3], 6)
-        for name in expected_new:
+        for name in expected_new | expected_v2:
             lat, lon, size_km, tiles_n = osm_extract.window_spec(name)
             self.assertTrue(-90.0 < lat < 90.0 and -180.0 < lon < 180.0)
             self.assertGreater(size_km, 0.0)
