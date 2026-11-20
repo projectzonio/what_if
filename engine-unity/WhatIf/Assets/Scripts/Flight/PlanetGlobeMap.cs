@@ -39,6 +39,61 @@ namespace NightRacer.Flight
             public byte Layer;
         }
 
+        readonly struct LocalRoad
+        {
+            public readonly Vector2 A, B;
+            public readonly float WidthM;
+            public readonly byte Layer;
+
+            public LocalRoad(Vector2 a, Vector2 b, float widthM, byte layer)
+            {
+                A = a; B = b; WidthM = widthM; Layer = layer;
+            }
+        }
+
+        sealed class LocalMap
+        {
+            public readonly PVec3 Center, East, North;
+            public readonly float SpanM;
+            public readonly List<LocalRoad> Roads = new List<LocalRoad>();
+            public Color32[] Pixels;
+
+            public LocalMap(PVec3 center, float spanM)
+            {
+                Center = center; SpanM = spanM;
+                PlanetNavigation.TangentNorthEast(center, out East, out North);
+            }
+
+            public PVec3 Direction(Vector2 p) => (Center * CubeSphere.Radius + East * p.x + North * p.y).Normalized();
+
+            public Vector2 Project(PVec3 dir)
+            {
+                double scale = CubeSphere.Radius / PVec3.Dot(Center, dir);
+                return new Vector2((float)(scale * PVec3.Dot(dir, East)), (float)(scale * PVec3.Dot(dir, North)));
+            }
+
+            public bool NearestRoad(PVec3 dir, float radiusM, out PVec3 point, out PVec3 heading)
+            {
+                point = dir;
+                heading = default;
+                Vector2 p = Project(dir);
+                float best = radiusM * radiusM;
+                foreach (LocalRoad road in Roads)
+                {
+                    Vector2 delta = road.B - road.A;
+                    if (delta.sqrMagnitude < 0.0001f) continue;
+                    float t = Mathf.Clamp01(Vector2.Dot(p - road.A, delta) / delta.sqrMagnitude);
+                    Vector2 closest = road.A + delta * t;
+                    float distance = (p - closest).sqrMagnitude;
+                    if (distance >= best) continue;
+                    best = distance;
+                    point = Direction(closest);
+                    heading = (East * delta.x + North * delta.y).Normalized();
+                }
+                return best < radiusM * radiusM;
+            }
+        }
+
         public struct ApproachJumpRequest
         {
             public PVec3 JumpDir;
@@ -101,6 +156,9 @@ namespace NightRacer.Flight
         ApproachJumpRequest pendingJump;
         bool hasPendingCarJump;
         PVec3 pendingCarJumpDir;
+        public bool CarJumpBusy { get; private set; }
+        public string CarJumpStatus { get; private set; }
+        float carJumpStatusUntil;
         CursorLockMode carPrevLock = CursorLockMode.None;
         bool carPrevVisible = true;
         bool savedCarCursor;
@@ -143,6 +201,17 @@ namespace NightRacer.Flight
         bool draggingGlobe;
         Vector2 lastMouse;
         Vector2 downMouse;
+
+        const float GlobeMinDist = 1.55f;
+        const float DetailMaxSpanM = 12000f;
+        const float DetailMinSpanM = 450f;
+        const float CarRoadSnapM = 40f;
+        const int DetailTextureSize = 768;
+        LocalMap detailView, detailRequested, detailBaked;
+        Task<LocalMap> detailTask;
+        Texture2D detailTexture;
+        Vector2 detailPan;
+        bool detailPanStarted;
 
         Texture2D arrowTex;
         Texture2D whiteTex;
@@ -238,6 +307,8 @@ namespace NightRacer.Flight
                 }
             }
             Mode = mode;
+            detailView = null;
+            draggingGlobe = false;
             UpdateGlobeActive();
             ApplyCursorState();
         }
@@ -305,8 +376,11 @@ namespace NightRacer.Flight
             if (!HasWaypoint || !HasVehicle) return;
             if (IsCarMode)
             {
+                if (CarJumpBusy || hasPendingCarJump) return;
                 pendingCarJumpDir = WaypointDir;
                 hasPendingCarJump = true;
+                CarJumpBusy = true;
+                CarJumpStatus = "Drive Jump · loading ground";
                 if (Mode == MapMode.Globe) SetMode(preGlobeMode);
                 return;
             }
@@ -393,6 +467,21 @@ namespace NightRacer.Flight
             hasPendingCarJump = false;
             targetDir = pendingCarJumpDir;
             return true;
+        }
+
+        public void FinishCarJump(string status)
+        {
+            CarJumpBusy = false;
+            CarJumpStatus = status;
+            carJumpStatusUntil = Time.unscaledTime + 5f;
+        }
+
+        public bool TryFindCarRoad(PVec3 target, out PVec3 point, out PVec3 heading)
+        {
+            var local = new LocalMap(target, CarRoadSnapM * 2f);
+            AnchorWorld anchors = PView.Anchors;
+            AddRoadGeometry(local, anchors.RoutedLinks, anchors.Worlds);
+            return local.NearestRoad(target, CarRoadSnapM, out point, out heading);
         }
 
         public Vector3 WaypointWorldPos(PlanetFrame frame)
@@ -668,7 +757,7 @@ namespace NightRacer.Flight
 
         void UpdateGlobeActive()
         {
-            bool open = Mode == MapMode.Globe;
+            bool open = Mode == MapMode.Globe && detailView == null;
             if (globeRoot != null) globeRoot.SetActive(open);
             if (globeCam != null) globeCam.enabled = open;
         }
@@ -695,6 +784,8 @@ namespace NightRacer.Flight
 
         void Update()
         {
+            if (!CarJumpBusy && CarJumpStatus != null && Time.unscaledTime >= carJumpStatusUntil)
+                CarJumpStatus = null;
             // Upload finished cubemap faces one per frame without blocking main thread
             if (!BakeDone && uploadedFaces < 6)
             {
@@ -754,7 +845,7 @@ namespace NightRacer.Flight
                 }
             }
 
-            if (ManualInputEnabled)
+            if (ManualInputEnabled && !CarJumpBusy)
             {
                 if (!IsCarMode && Mode != MapMode.Globe && Input.GetKeyDown(KeyCode.Tab))
                 {
@@ -796,7 +887,8 @@ namespace NightRacer.Flight
 
             if (Mode == MapMode.Globe)
             {
-                HandleGlobeInput();
+                if (ManualInputEnabled) HandleGlobeInput();
+                UpdateDetailTexture();
             }
         }
 
@@ -1016,21 +1108,184 @@ namespace NightRacer.Flight
             return new Rect((Screen.width - size) * 0.5f - 60f, (Screen.height - size) * 0.5f, size, size);
         }
 
+        static bool ClipAxis(float start, float delta, float half, ref float first, ref float last)
+        {
+            if (Mathf.Abs(delta) < 0.001f) return Mathf.Abs(start) <= half;
+            float a = (-half - start) / delta;
+            float b = (half - start) / delta;
+            first = Mathf.Max(first, Mathf.Min(a, b));
+            last = Mathf.Min(last, Mathf.Max(a, b));
+            return first <= last;
+        }
+
+        static void AddRoadGeometry(LocalMap map, IEnumerable<RoutedLink> routes, IEnumerable<SettlementWorld> settlements)
+        {
+            float half = map.SpanM * 0.5f;
+
+            void Add(Vector2 a, Vector2 b, float width, byte layer)
+            {
+                Vector2 delta = b - a;
+                float first = 0f, last = 1f;
+                if (ClipAxis(a.x, delta.x, half, ref first, ref last) &&
+                    ClipAxis(a.y, delta.y, half, ref first, ref last))
+                    map.Roads.Add(new LocalRoad(a + delta * first, a + delta * last, width, layer));
+            }
+
+            foreach (var route in routes)
+            {
+                var c = route.C;
+                if (PVec3.Dot(c.Chart.C, map.Center) < 0.99) continue;
+                c.Chart.ToLocal(map.Center, out double x, out double z);
+                double reach = map.SpanM;
+                if (x + reach < route.MinX || x - reach > route.MaxX ||
+                    z + reach < route.MinZ || z - reach > route.MaxZ) continue;
+
+                int start = Math.Max(0, c.TrimStart);
+                int end = Math.Min(c.X.Length - 1, c.X.Length - 1 - c.TrimEnd);
+                for (int i = start; i < end; i++)
+                {
+                    if ((c.X[i] < x - reach && c.X[i + 1] < x - reach) ||
+                        (c.X[i] > x + reach && c.X[i + 1] > x + reach) ||
+                        (c.Z[i] < z - reach && c.Z[i + 1] < z - reach) ||
+                        (c.Z[i] > z + reach && c.Z[i + 1] > z + reach)) continue;
+                    Add(map.Project(c.Chart.ToDir(c.X[i], c.Z[i])),
+                        map.Project(c.Chart.ToDir(c.X[i + 1], c.Z[i + 1])),
+                        (float)route.HalfWidthM * 2f, (byte)c.Link.Layer);
+                }
+            }
+
+            foreach (var world in settlements)
+            {
+                if (world.Streets == null || SettlementField.Gc(map.Center, world.S.Dir) > world.ReachM + map.SpanM) continue;
+                float[] streets = world.Streets.D;
+                for (int i = 0; i + StreetSet.Stride <= streets.Length; i += StreetSet.Stride)
+                    Add(map.Project(world.Chart.ToDir(streets[i], streets[i + 1])),
+                        map.Project(world.Chart.ToDir(streets[i + 2], streets[i + 3])),
+                        streets[i + 6] * 2f, 3);
+            }
+        }
+
+        static LocalMap BakeDetail(LocalMap map, AnchorWorld anchors)
+        {
+            // Load the actual routes and street graphs for the browsed area, including remote destinations.
+            var regions = new HashSet<RegionId>();
+            int steps = Mathf.CeilToInt(map.SpanM / 1000f);
+            for (int row = 0; row <= steps; row++)
+                for (int col = 0; col <= steps; col++)
+                    regions.Add(CubeSphere.RegionOf(map.Direction(new Vector2(
+                        (col / (float)steps - 0.5f) * map.SpanM,
+                        (row / (float)steps - 0.5f) * map.SpanM)), SectorId.RegionLevel));
+
+            var routes = new List<RoutedLink>();
+            var settlements = new List<SettlementWorld>();
+            var seenLinks = new HashSet<ulong>();
+            var seenSettlements = new HashSet<ulong>();
+            foreach (RegionId region in regions)
+            {
+                foreach (var link in anchors.LinksNear(region))
+                {
+                    if (!seenLinks.Add(link.Key)) continue;
+                    var route = anchors.Route(link);
+                    if (route != null) routes.Add(route);
+                }
+                foreach (var settlement in anchors.SettlementsNear(region))
+                    if (seenSettlements.Add(settlement.Id))
+                        settlements.Add(anchors.World(settlement));
+            }
+            AddRoadGeometry(map, routes, settlements);
+
+            int size = DetailTextureSize;
+            float pxPerM = (size - 1f) / map.SpanM;
+            float gridPx = NiceLength(map.SpanM * 0.12f) * pxPerM;
+            var pixels = new Color32[size * size];
+            var ground = new Color32(23, 36, 42, 255);
+            var grid = new Color32(35, 51, 57, 255);
+            for (int y = 0; y < size; y++)
+                for (int x = 0; x < size; x++)
+                {
+                    bool line = x % gridPx < 1f || y % gridPx < 1f;
+                    pixels[y * size + x] = line ? grid : ground;
+                }
+
+            Color32[] colors =
+            {
+                new Color32(171, 188, 191, 255),
+                new Color32(225, 229, 220, 255),
+                new Color32(250, 208, 119, 255),
+                new Color32(131, 153, 163, 255)
+            };
+            // Streets first, then paint over them in order of increasing road class.
+            byte[] layers = { 3, 0, 1, 2 };
+            foreach (byte layer in layers)
+                foreach (LocalRoad road in map.Roads)
+                    if (road.Layer == layer)
+                        RasterDetailRoad(pixels, road, colors[layer], pxPerM);
+            map.Pixels = pixels;
+            return map;
+        }
+
+        static void RasterDetailRoad(Color32[] pixels, LocalRoad road, Color32 color, float pxPerM)
+        {
+            const int size = DetailTextureSize;
+            Vector2 center = Vector2.one * ((size - 1f) * 0.5f);
+            Vector2 a = center + road.A * pxPerM;
+            Vector2 delta = (road.B - road.A) * pxPerM;
+            int length = Mathf.Max(1, Mathf.CeilToInt(Mathf.Max(Mathf.Abs(delta.x), Mathf.Abs(delta.y))));
+            int radius = Mathf.Min(30, Mathf.FloorToInt(road.WidthM * pxPerM * 0.5f));
+            bool wide = Mathf.Abs(delta.x) < Mathf.Abs(delta.y);
+            for (int i = 0; i <= length; i++)
+            {
+                Vector2 p = a + delta * (i / (float)length);
+                for (int offset = -radius; offset <= radius; offset++)
+                {
+                    int x = Mathf.RoundToInt(p.x) + (wide ? offset : 0);
+                    int y = Mathf.RoundToInt(p.y) + (wide ? 0 : offset);
+                    if ((uint)x < size && (uint)y < size) pixels[y * size + x] = color;
+                }
+            }
+        }
+
+        void UpdateDetailTexture()
+        {
+            if (detailTask != null && detailTask.IsCompleted)
+            {
+                if (detailTask.Status == TaskStatus.RanToCompletion)
+                {
+                    detailBaked = detailTask.Result;
+                    if (detailTexture == null)
+                        detailTexture = new Texture2D(DetailTextureSize, DetailTextureSize, TextureFormat.RGBA32, false)
+                        { name = "PlanetDetailRoads", wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear };
+                    detailTexture.SetPixels32(detailBaked.Pixels);
+                    detailTexture.Apply(false, false);
+                    detailBaked.Pixels = null;
+                }
+                else
+                {
+                    UnityEngine.Debug.LogWarning("[NightRacer] Detail map preparation failed: " + detailTask.Exception?.GetBaseException().Message);
+                }
+                detailTask = null;
+            }
+            if (detailView == null || draggingGlobe || detailTask != null || detailRequested == detailView || PView == null) return;
+            var requested = detailView;
+            var anchors = PView.Anchors;
+            detailRequested = requested;
+            detailTask = Task.Run(() => BakeDetail(requested, anchors));
+        }
+
         void HandleGlobeInput()
         {
             Rect globeRect = GetGlobePanelRect();
             Vector2 mpGui = new Vector2(Input.mousePosition.x, Screen.height - Input.mousePosition.y);
 
             float scroll = Input.mouseScrollDelta.y;
-            if (Mathf.Abs(scroll) > 1e-4f)
-            {
-                globeDist = Mathf.Clamp(globeDist * Mathf.Pow(0.88f, scroll), 1.55f, 4.4f);
-                UpdateGlobeCameraPose();
-            }
+            if (Input.GetKeyDown(KeyCode.Equals) || Input.GetKeyDown(KeyCode.KeypadPlus) || Input.GetKeyDown(KeyCode.Plus)) scroll += 1f;
+            if (Input.GetKeyDown(KeyCode.Minus) || Input.GetKeyDown(KeyCode.KeypadMinus)) scroll -= 1f;
+            if (Mathf.Abs(scroll) > 1e-4f && !draggingGlobe) ZoomGlobe(scroll, mpGui, globeRect);
 
             if (Input.GetKeyDown(KeyCode.Home) && HasVehicle)
             {
                 CenterGlobeOn(VehicleDir);
+                if (detailView != null) detailView = new LocalMap(VehicleDir, detailView.SpanM);
             }
 
             if (Input.GetMouseButtonDown(0))
@@ -1040,6 +1295,8 @@ namespace NightRacer.Flight
                     draggingGlobe = true;
                     lastMouse = mpGui;
                     downMouse = mpGui;
+                    detailPan = Vector2.zero;
+                    detailPanStarted = false;
                 }
             }
             if (draggingGlobe && Input.GetMouseButton(0))
@@ -1048,25 +1305,131 @@ namespace NightRacer.Flight
                 lastMouse = mpGui;
                 if (delta.sqrMagnitude > 0f)
                 {
-                    globeYawDeg -= delta.x * 0.35f;
-                    globePitchDeg = Mathf.Clamp(globePitchDeg + delta.y * 0.35f, -84f, 84f);
-                    UpdateGlobeCameraPose();
+                    if (detailView != null)
+                    {
+                        detailPanStarted |= (mpGui - downMouse).sqrMagnitude >= 36f;
+                        if (detailPanStarted) detailPan = mpGui - downMouse;
+                    }
+                    else
+                    {
+                        globeYawDeg -= delta.x * 0.35f;
+                        globePitchDeg = Mathf.Clamp(globePitchDeg + delta.y * 0.35f, -84f, 84f);
+                        UpdateGlobeCameraPose();
+                    }
                 }
             }
             if (Input.GetMouseButtonUp(0) && draggingGlobe)
             {
                 draggingGlobe = false;
-                if ((mpGui - downMouse).magnitude < 6f)
+                if (detailView != null)
+                {
+                    if (detailPanStarted || (mpGui - downMouse).sqrMagnitude >= 36f)
+                    {
+                        float mPerPx = detailView.SpanM / globeRect.width;
+                        Vector2 delta = mpGui - downMouse;
+                        detailView = new LocalMap(detailView.Direction(new Vector2(-delta.x, delta.y) * mPerPx), detailView.SpanM);
+                    }
+                    else if (globeRect.Contains(mpGui))
+                    {
+                        TrySetDetailWaypoint(mpGui, globeRect);
+                    }
+                    detailPan = Vector2.zero;
+                }
+                else if ((mpGui - downMouse).magnitude < 6f && globeRect.Contains(mpGui))
                 {
                     TryClickGlobe(mpGui, globeRect);
                 }
             }
-            if (!Input.GetMouseButton(0)) draggingGlobe = false;
+            if (!Input.GetMouseButton(0)) { draggingGlobe = false; detailPan = Vector2.zero; }
 
             if (Input.GetMouseButtonDown(1) && globeRect.Contains(mpGui))
             {
                 ClearWaypoint();
             }
+        }
+
+        bool TrySetDetailWaypoint(Vector2 mouse, Rect rect)
+        {
+            if (detailView == null || detailView != detailBaked) return false;
+            PVec3 dir = DetailDirectionAt(mouse, rect);
+            bool nearRoad = detailView.NearestRoad(dir, Mathf.Min(100f, 14f * detailView.SpanM / rect.width), out dir, out _);
+            SetWaypoint(dir, nearRoad ? "Road waypoint" : "Surface waypoint", false);
+            return true;
+        }
+
+        // The packaged car navigation check uses the same zoom, click and jump paths as the controls.
+        public void OpenRoadMapForCheck(PVec3 target)
+        {
+            SetMode(MapMode.Globe);
+            CenterGlobeOn(target);
+            Rect rect = GetGlobePanelRect();
+            ZoomGlobe(20f, rect.center, rect);
+            if (detailView == null) ZoomGlobe(1f, rect.center, rect);
+        }
+
+        public bool TryPickDetailRoadForCheck(out int roadSegments, out int streetSegments)
+        {
+            roadSegments = streetSegments = 0;
+            if (detailView == null || detailView != detailBaked) return false;
+            Vector2 near = default;
+            float best = float.PositiveInfinity;
+            foreach (var road in detailView.Roads)
+            {
+                if (road.Layer == 3) streetSegments++;
+                else roadSegments++;
+                Vector2 mid = (road.A + road.B) * 0.5f;
+                if (road.Layer != 3 || mid.sqrMagnitude >= best) continue;
+                best = mid.sqrMagnitude;
+                near = mid;
+            }
+            if (streetSegments == 0 || roadSegments == 0) return false;
+            Rect rect = GetGlobePanelRect();
+            return TrySetDetailWaypoint(rect.center + new Vector2(near.x, -near.y) * (rect.width / detailView.SpanM), rect)
+                && WaypointName == "Road waypoint";
+        }
+
+        PVec3 DetailDirectionAt(Vector2 mouse, Rect rect)
+        {
+            Vector2 delta = mouse - rect.center;
+            return detailView.Direction(new Vector2(delta.x, -delta.y) * (detailView.SpanM / rect.width));
+        }
+
+        void ZoomGlobe(float steps, Vector2 mouse, Rect rect)
+        {
+            if (detailView != null)
+            {
+                if (steps < 0f && detailView.SpanM >= DetailMaxSpanM)
+                {
+                    CenterGlobeOn(detailView.Center);
+                    detailView = null;
+                    UpdateGlobeActive();
+                    return;
+                }
+                float span = Mathf.Clamp(detailView.SpanM * Mathf.Pow(0.67f, steps), DetailMinSpanM, DetailMaxSpanM);
+                if (span != detailView.SpanM)
+                {
+                    Vector2 delta = rect.Contains(mouse) ? mouse - rect.center : Vector2.zero;
+                    Vector2 shift = new Vector2(delta.x, -delta.y) * ((detailView.SpanM - span) / rect.width);
+                    detailView = new LocalMap(detailView.Direction(shift), span);
+                }
+                return;
+            }
+
+            float distance = globeDist * Mathf.Pow(0.88f, steps);
+            if (IsCarMode && distance < GlobeMinDist && globeDist <= GlobeMinDist)
+            {
+                PVec3 center;
+                if (!rect.Contains(mouse) || !TryGlobeSurface(mouse, rect, out center))
+                    TryGlobeSurface(rect.center, rect, out center);
+                if (center.Length > 0.5)
+                {
+                    detailView = new LocalMap(center, DetailMaxSpanM);
+                    UpdateGlobeActive();
+                }
+                return;
+            }
+            globeDist = Mathf.Clamp(distance, GlobeMinDist, 4.4f);
+            UpdateGlobeCameraPose();
         }
 
         void TryClickGlobe(Vector2 mpGui, Rect globeRect)
@@ -1095,8 +1458,14 @@ namespace NightRacer.Flight
                 }
             }
 
-            // 2. Ray-sphere intersection on unit globe
-            if (globeCam == null || globeRoot == null) return;
+            if (TryGlobeSurface(mpGui, globeRect, out PVec3 hitDir))
+                SetWaypoint(hitDir, "Surface WP", true);
+        }
+
+        bool TryGlobeSurface(Vector2 mpGui, Rect globeRect, out PVec3 hitDir)
+        {
+            hitDir = default;
+            if (globeCam == null || globeRoot == null) return false;
             float u = (mpGui.x - globeRect.x) / globeRect.width;
             float v = 1f - (mpGui.y - globeRect.y) / globeRect.height;
             Ray ray = globeCam.ViewportPointToRay(new Vector3(u, v, 0f));
@@ -1110,10 +1479,11 @@ namespace NightRacer.Flight
                 if (t > 0f)
                 {
                     Vector3 hitLocal = (ray.origin + ray.direction * t) - globeRoot.transform.position;
-                    PVec3 hitDir = new PVec3(hitLocal.x, hitLocal.y, hitLocal.z).Normalized();
-                    SetWaypoint(hitDir, "Surface WP", true);
+                    hitDir = new PVec3(hitLocal.x, hitLocal.y, hitLocal.z).Normalized();
+                    return true;
                 }
             }
+            return false;
         }
 
         bool TryProjectGlobePoint(PVec3 dir, Rect globeRect, out Vector2 guiPos)
@@ -1326,6 +1696,11 @@ namespace NightRacer.Flight
             Rect gr = GetGlobePanelRect();
             GUI.color = new Color(0.18f, 0.45f, 0.65f, 0.9f);
             GUI.DrawTexture(new Rect(gr.x - 2f, gr.y - 2f, gr.width + 4f, gr.height + 4f), whiteTex);
+            if (detailView != null)
+            {
+                DrawDetailMap(gr);
+                return;
+            }
             GUI.color = Color.white;
             if (globeRt != null) GUI.DrawTexture(gr, globeRt, ScaleMode.StretchToFill, false);
 
@@ -1500,6 +1875,11 @@ namespace NightRacer.Flight
                 y += 46f;
             }
 
+            if (IsCarMode)
+            {
+                GUI.Label(new Rect(x, y, w, 36f), "Wheel or + / − zoom\nZoom in for the road map", smallStyle);
+                y += 38f;
+            }
             GUI.Label(new Rect(x, y, w, 18f), "Quick Peak Select:", labelStyle); y += 20f;
             int maxBtns = Mathf.Min(peaks.Count, 5);
             for (int i = 0; i < maxBtns; i++)
@@ -1516,6 +1896,106 @@ namespace NightRacer.Flight
             {
                 SetMode(preGlobeMode);
             }
+        }
+
+        void DrawDetailMap(Rect panel)
+        {
+            var view = detailView;
+            float size = panel.width;
+            float pxPerM = size / view.SpanM;
+            Vector2 center = Vector2.one * (size * 0.5f) + detailPan;
+            Vector2 Position(PVec3 dir)
+            {
+                Vector2 p = view.Project(dir);
+                return center + new Vector2(p.x, -p.y) * pxPerM;
+            }
+
+            if (Event.current.type == EventType.Repaint)
+            {
+                var clip = new Rect(0f, 0f, size, size);
+                GUI.BeginGroup(panel);
+                GUI.color = new Color32(23, 36, 42, 255);
+                GUI.DrawTexture(clip, whiteTex);
+                GUI.color = Color.white;
+                if (detailTexture != null && PVec3.Dot(view.Center, detailBaked.Center) > 0.99)
+                {
+                    Vector2 bakedCenter = Position(detailBaked.Center);
+                    float bakedSize = detailBaked.SpanM * pxPerM;
+                    GUI.DrawTexture(new Rect(bakedCenter.x - bakedSize / 2f, bakedCenter.y - bakedSize / 2f,
+                        bakedSize, bakedSize), detailTexture);
+                }
+
+                PVec3 vehicle = VehicleDir;
+                bool vehicleVisible = PVec3.Dot(view.Center, vehicle) > 0.99;
+                Vector2 vehiclePos = vehicleVisible ? Position(vehicle) : default;
+                if (HasWaypoint && PVec3.Dot(view.Center, WaypointDir) > 0.99)
+                {
+                    Vector2 waypoint = Position(WaypointDir);
+                    if (vehicleVisible)
+                    {
+                        Vector2 a = vehiclePos - clip.center, d = waypoint - vehiclePos;
+                        float first = 0f, last = 1f;
+                        if (ClipAxis(a.x, d.x, size / 2f, ref first, ref last) &&
+                            ClipAxis(a.y, d.y, size / 2f, ref first, ref last))
+                            DrawLine2D(vehiclePos + d * first, vehiclePos + d * last, 2f, RouteCol);
+                    }
+                    if (clip.Contains(waypoint))
+                    {
+                        GUI.color = RouteCol;
+                        GUI.DrawTexture(new Rect(waypoint.x - 7f, waypoint.y - 7f, 14f, 14f), pinTex);
+                    }
+                }
+                if (vehicleVisible && clip.Contains(vehiclePos))
+                {
+                    Matrix4x4 matrix = GUI.matrix;
+                    Vector2 front = Position((vehicle + VehicleFwd * 0.00001).Normalized());
+                    Vector2 heading = front - vehiclePos;
+                    GUIUtility.RotateAroundPivot(Mathf.Atan2(heading.x, -heading.y) * Mathf.Rad2Deg, vehiclePos);
+                    GUI.color = Color.white;
+                    GUI.DrawTexture(new Rect(vehiclePos.x - 11f, vehiclePos.y - 11f, 22f, 22f), arrowTex);
+                    GUI.matrix = matrix;
+                }
+
+                GUI.color = Color.white;
+                GUI.Label(new Rect(12f, 10f, 60f, 24f), "↑ N", labelStyle);
+                float scale = NiceLength(view.SpanM * 0.2f);
+                GUI.DrawTexture(new Rect(12f, size - 17f, scale * pxPerM, 3f), whiteTex);
+                string scaleLabel = scale >= 1000f ? (scale / 1000f).ToString("0.#", CultureInfo.InvariantCulture) + " km" :
+                    scale.ToString("0", CultureInfo.InvariantCulture) + " m";
+                GUI.Label(new Rect(12f, size - 37f, 110f, 20f), scaleLabel, smallStyle);
+                GUI.EndGroup();
+            }
+
+            var side = new Rect(panel.xMax + 14f, panel.y, 240f, panel.height);
+            GUI.color = new Color(0.05f, 0.08f, 0.14f, 0.97f);
+            GUI.DrawTexture(side, whiteTex);
+            GUI.color = Color.white;
+            float x = side.x + 12f, y = side.y + 12f, w = side.width - 24f;
+            GUI.Label(new Rect(x, y, w, 24f), "ROAD MAP", titleStyle);
+            GUI.Label(new Rect(x, y + 30f, w, 54f),
+                "Wheel or + / − zoom\nDrag to pan · Home to center\nLeft click sets a waypoint", smallStyle);
+            if (detailBaked != view)
+            {
+                string status = detailRequested == view && detailTask == null ? "Road map unavailable" : "Loading roads and streets…";
+                GUI.Label(new Rect(x, y + 92f, w, 22f), status, labelStyle);
+            }
+            if (HasWaypoint)
+            {
+                string nav = string.Format(CultureInfo.InvariantCulture, "{0:F2} km direct · {1:000}°",
+                    DistanceToWaypointM * 0.001, PlanetNavigation.GreatCircleBearingDeg(VehicleDir, WaypointDir));
+                GUI.Label(new Rect(x, y + 125f, w, 23f), WaypointName, labelStyle);
+                GUI.Label(new Rect(x, y + 150f, w, 22f), nav, smallStyle);
+                if (GUI.Button(new Rect(x, y + 177f, w, 32f), "Drive Jump (J)", btnStyle)) RequestApproachJump();
+                if (GUI.Button(new Rect(x, y + 215f, w, 28f), "Clear Waypoint (RMB)", btnStyle)) ClearWaypoint();
+            }
+            if (GUI.Button(new Rect(x, side.yMax - 76f, w, 28f), "Back to Globe", btnStyle))
+            {
+                CenterGlobeOn(view.Center);
+                detailView = null;
+                UpdateGlobeActive();
+            }
+            if (GUI.Button(new Rect(x, side.yMax - 40f, w, 28f), "Close Map (M / N)", btnStyle))
+                SetMode(preGlobeMode);
         }
 
         static void DrawLine2D(Vector2 a, Vector2 b, float width, Color col)
@@ -1556,6 +2036,7 @@ namespace NightRacer.Flight
                 if (ownedMeshes[i] != null) Destroy(ownedMeshes[i]);
             }
             if (radarTex != null) Destroy(radarTex);
+            if (detailTexture != null) Destroy(detailTexture);
             if (globeRt != null) { globeRt.Release(); Destroy(globeRt); }
             if (globeRoot != null) Destroy(globeRoot);
             if (arrowTex != null) Destroy(arrowTex);
