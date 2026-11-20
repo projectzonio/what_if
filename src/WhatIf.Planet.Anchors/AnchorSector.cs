@@ -83,7 +83,7 @@ namespace WhatIf.Planet.Anchors
         {
             int face = sec.Id.Face, i0 = sec.Id.Col * QuadSector.Sub, j0 = sec.Id.Row * QuadSector.Sub;
             double r = CubeSphere.Radius; const int V = AdaptedSector.Verts; const int Cnt = V * V;
-            var surf = AnchorWorld.ThreadSurface(w.Seed);
+            var surf = AnchorWorld.ThreadSurface(w.Seed, w.Profile);
             var u = new double[V]; var v = new double[V];
             for (int k = 0; k < V; k++) { u[k] = Lattice.Coord(i0 + k); v[k] = Lattice.Coord(j0 + k); }
             var sc = scratch ?? (scratch = new double[6][]);
