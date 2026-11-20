@@ -7,6 +7,7 @@ using WhatIf.Planet.Surface;
 
 // Dependency-free tests for WhatIf.Planet.Anchors (RG-177 spike): exit 0 = ALL PASSED, 1 = a check failed. No files.
 if (args.Length > 0 && (args[0] == "scan" || args[0] == "--scan")) return Rg206Scan.Run();
+if (args.Length > 0 && (args[0] == "diag" || args[0] == "--diag")) return TerrainStepDiag.RunCli();
 var failures = 0;
 void Check(string name, bool ok, string detail = "")
 {
@@ -315,6 +316,9 @@ Console.WriteLine($"info: {wet} routed stations on water in the sample (reported
         if (oa.World[i].X != ob.World[i].X || oa.World[i].Y != ob.World[i].Y || oa.World[i].Z != ob.World[i].Z || oa.Surface[i] != ob.Surface[i]) sameOv = false;
     Check("RG-206: overpass sector F2.r19381.c21892 deterministic across fresh AnchorWorld instances", sameOv);
 }
+
+// RG-210: terrain step/wall & near-vs-far diagnostic across V2 and V1 spawns
+TerrainStepDiag.RunRegression((name, ok, detail) => Check(name, ok, detail));
 
 Console.WriteLine(failures == 0 ? "ALL PASSED" : $"{failures} FAILED");
 return failures == 0 ? 0 : 1;
