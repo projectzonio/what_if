@@ -271,14 +271,25 @@ namespace NightRacer.Flight
         {
             roadBakeActive = true;
             var ids = new HashSet<DetailTileId>();
+            var centers = new List<PVec3>();
             foreach (string name in new[] { "p1", "p2road" })
             {
                 if (!PlanetSpawn.Find(name, out PlanetSpawn spawn)) throw new InvalidOperationException("Missing bake spawn " + name);
-                var area = new DetailArea(CubeSphere.RegionOf(spawn.Dir.Normalized(), 9));
-                var view = new LocalMap { Area = area, Position = area.Project(spawn.Dir.Normalized()), SpanM = DetailMaxSpanM };
+                centers.Add(spawn.Dir.Normalized());
+            }
+            // Launch the bake at p2road to include the adjusted manual corridor spawn as well.
+            centers.Add(VehicleDir);
+            foreach (PVec3 dir in centers)
+            {
+                var area = new DetailArea(CubeSphere.RegionOf(dir, 9));
+                var view = new LocalMap { Area = area, Position = area.Project(dir), SpanM = DetailMaxSpanM };
                 foreach (var id in Cover(view, 0, view.Bounds(DetailTileSpanM * 0.3f))) ids.Add(id);
                 view.SpanM = DetailMaxSpanM / 2f;
                 foreach (var id in Cover(view, 1, view.Bounds(view.SpanM * 0.3f))) { ids.Add(id.Parent); ids.Add(id); }
+                view.SpanM = StreetSpanM;
+                foreach (var id in Cover(view, StreetLevel, view.Bounds(StreetMarginM))) { ids.Add(id.Parent); ids.Add(id); }
+                var overview = NewOverview(view);
+                foreach (var id in Cover(overview, 0, overview.Bounds())) ids.Add(id);
             }
             var ordered = new List<DetailTileId>(ids);
             ordered.Sort((a, b) => a.Level.CompareTo(b.Level));
@@ -427,6 +438,9 @@ namespace NightRacer.Flight
         const float GlobeMinDist = 1.55f;
         const float DetailMaxSpanM = 12000f;
         const float DetailMinSpanM = 450f;
+        const float StreetSpanM = 1000f, StreetMarginM = 250f;
+        const int StreetLevel = 3;
+        const float OverviewSpanM = 22000f;
         const float CarRoadSnapM = 40f;
         const float DetailTileSpanM = 6000f;
         const int DetailTextureSize = 256;
@@ -436,8 +450,13 @@ namespace NightRacer.Flight
         readonly Dictionary<DetailTileId, DetailTile> detailTiles = new Dictionary<DetailTileId, DetailTile>();
         readonly CancellationTokenSource detailCancel = new CancellationTokenSource();
         readonly List<DetailTileId> detailWanted = new List<DetailTileId>();
-        LocalMap detailView, detailPending, detailFocus, detailWarm;
+        readonly HashSet<DetailTileId> detailProtected = new HashSet<DetailTileId>();
+        LocalMap detailView, detailPending, detailFocus, detailWarm, streetView, sectorOverview;
+        PVec3? centeredCarGlobe;
+        Vector2? globeAimStart;
+        bool globeAimMoved;
         Task<DetailTile> detailTask;
+        long tileDispatchedAt;
         float detailRetryAfter, detailRequestedAt, transitionUntil, transitionMaxFrame;
         float detailMissUntil;
         double detailMaxBuild, detailMaxUpload;
@@ -534,14 +553,14 @@ namespace NightRacer.Flight
                 if (HasVehicle)
                 {
                     PVec3 vd = VehicleDir;
-                    PVec3 focus = HasWaypoint
+                    PVec3 focus = HasWaypoint && !IsCarMode
                         ? PlanetNavigation.GreatCirclePoint(vd, WaypointDir, 0.5)
                         : vd;
                     CenterGlobeOn(focus);
                 }
             }
             Mode = mode;
-            detailView = detailPending = detailFocus = null;
+            detailView = detailPending = detailFocus = sectorOverview = null;
             draggingGlobe = false;
             UpdateGlobeActive();
             ApplyCursorState();
@@ -1006,9 +1025,25 @@ namespace NightRacer.Flight
         void CenterGlobeOn(PVec3 dir)
         {
             PVec3 d = dir.Normalized();
+            if (IsCarMode)
+            {
+                centeredCarGlobe = d;
+                globeAimStart = null;
+                globeAimMoved = false;
+            }
             globeYawDeg = Mathf.Atan2((float)d.X, (float)d.Z) * Mathf.Rad2Deg;
             globePitchDeg = Mathf.Clamp(Mathf.Asin(Mathf.Clamp((float)d.Y, -1f, 1f)) * Mathf.Rad2Deg, -82f, 82f);
             UpdateGlobeCameraPose();
+        }
+
+        void RecenterOnVehicle()
+        {
+            PVec3 dir = VehicleDir;
+            CenterGlobeOn(dir);
+            detailPending = detailFocus = null;
+            if (detailView != null)
+                detailView = NewDetailView(dir, detailView.SpanM);
+            UpdateSectorOverview();
         }
 
         void UpdateGlobeCameraPose()
@@ -1365,6 +1400,23 @@ namespace NightRacer.Flight
             return new LocalMap { Area = area, Position = area.Project(center), SpanM = span };
         }
 
+        static LocalMap NewOverview(LocalMap view)
+        {
+            // Hold the overview still while the visible rectangle moves within it.
+            Vector2 cell = view.Position / DetailTileSpanM;
+            var center = new Vector2(Mathf.Round(cell.x), Mathf.Round(cell.y)) * DetailTileSpanM;
+            return new LocalMap { Area = view.Area, Position = center, SpanM = OverviewSpanM };
+        }
+
+        void UpdateSectorOverview()
+        {
+            if (detailView == null) { sectorOverview = null; return; }
+            Rect detail = detailView.Bounds();
+            if (sectorOverview == null || sectorOverview.Area != detailView.Area ||
+                !sectorOverview.Bounds().Contains(detail.min) || !sectorOverview.Bounds().Contains(detail.max))
+                sectorOverview = NewOverview(detailView);
+        }
+
         static DetailTileId TileAt(RegionId area, int level, Vector2 p)
         {
             float size = DetailTileSpanM / (1 << level);
@@ -1601,11 +1653,17 @@ namespace NightRacer.Flight
             return true;
         }
 
-        void WantDetail(LocalMap view, int level, float margin)
+        void WantDetail(LocalMap view, int level, float margin, bool protect = false)
         {
             foreach (var id in Cover(view, level, view.Bounds(margin)))
-                if (detailTiles.TryGetValue(id, out var tile)) tile.Used = Time.frameCount;
-                else if (!detailWanted.Contains(id)) detailWanted.Add(id);
+            {
+                if (protect) detailProtected.Add(id);
+                if (!detailTiles.TryGetValue(id, out var tile))
+                {
+                    if (!detailWanted.Contains(id)) detailWanted.Add(id);
+                }
+                else if (protect) tile.Used = Time.frameCount;
+            }
         }
 
         void UpdateDetailTiles()
@@ -1622,6 +1680,51 @@ namespace NightRacer.Flight
                 }
             }
 
+            if (PrepareCarMap && HasVehicle &&
+                (detailWarm == null || (VehicleDir - detailWarm.Center).Length * CubeSphere.Radius > DetailTileSpanM * 0.5f))
+                detailWarm = NewDetailView(VehicleDir, DetailMaxSpanM);
+            if (Mode == MapMode.Radar && HasVehicle)
+            {
+                PVec3 vehicle = VehicleDir;
+                // Share the spawn chart with the warm detail view, including at chart boundaries.
+                var streetArea = detailWarm?.Area ?? streetView?.Area;
+                if (streetArea == null || (streetArea.Center - vehicle).Length * CubeSphere.Radius >= 24000f)
+                    streetArea = new DetailArea(CubeSphere.RegionOf(vehicle, 9));
+                if (streetView == null || streetView.Area != streetArea)
+                    streetView = new LocalMap { Area = streetArea, SpanM = StreetSpanM };
+                streetView.Position = streetArea.Project(vehicle);
+            }
+            UpdateSectorOverview();
+
+            LocalMap view = detailView ?? detailPending ?? detailFocus;
+            if (view == null && Mode == MapMode.Globe && globeDist <= 1.78f)
+            {
+                Rect panel = GetGlobePanelRect();
+                view = NewDetailView(DetailFocus(panel.center, panel), DetailMaxSpanM);
+            }
+
+            detailWanted.Clear();
+            detailProtected.Clear();
+            if (hasRoadProbe) WantDetail(roadProbe, 0, 0, true);
+                if (view != null)
+            {
+                WantDetail(view, 0, 0, true);
+                int level = DetailLevel(view.SpanM);
+                if (level > 0) WantDetail(view, level, 0, true);
+                if (sectorOverview != null) WantDetail(sectorOverview, 0, 0, true);
+                // Prefetch beyond the viewport after its picking and overview tiles.
+                WantDetail(view, 0, DetailTileSpanM * 0.3f);
+            }
+            else if (Mode != MapMode.Off)
+            {
+                if (Mode == MapMode.Radar && streetView != null)
+                {
+                    WantDetail(streetView, 0, StreetMarginM, true);
+                    WantDetail(streetView, StreetLevel, StreetMarginM, true);
+                }
+                if (detailWarm != null) WantDetail(detailWarm, 0, DetailTileSpanM * 0.25f, true);
+            }
+
             if (detailTask != null && detailTask.IsCompleted)
             {
                 if (detailTask.Status == TaskStatus.RanToCompletion)
@@ -1632,7 +1735,8 @@ namespace NightRacer.Flight
                     {
                         DetailTile oldest = null;
                         foreach (var cached in detailTiles.Values)
-                            if (oldest == null || cached.Used < oldest.Used) oldest = cached;
+                            if ((oldest == null || cached.Used < oldest.Used) && !detailProtected.Contains(cached.Id))
+                                oldest = cached;
                         detailTiles.Remove(oldest.Id);
                         Destroy(oldest.Texture);
                     }
@@ -1649,7 +1753,11 @@ namespace NightRacer.Flight
                     detailTiles.Add(tile.Id, tile);
                     detailPeakTiles = Math.Max(detailPeakTiles, detailTiles.Count);
                     detailMaxBuild = Math.Max(detailMaxBuild, tile.BuildMs);
-                    detailMaxUpload = Math.Max(detailMaxUpload, watch.Elapsed.TotalMilliseconds);
+                    double uploadMs = watch.Elapsed.TotalMilliseconds;
+                    detailMaxUpload = Math.Max(detailMaxUpload, uploadMs);
+                    double elapsedMs = (Stopwatch.GetTimestamp() - tileDispatchedAt) * 1000.0 / Stopwatch.Frequency;
+                    UnityEngine.Debug.Log(FormattableString.Invariant(
+                        $"[NightRacer] Road tile upload L{tile.Id.Level} ({tile.Id.X},{tile.Id.Y}) wait={Math.Max(0, elapsedMs - tile.BuildMs - uploadMs):F2} ms upload={uploadMs:F2} ms resident={detailTiles.Count}/{DetailCacheLimit}"));
                 }
                 else if (detailTask.IsFaulted)
                 {
@@ -1663,6 +1771,7 @@ namespace NightRacer.Flight
             {
                 detailView = detailPending;
                 detailPending = null;
+                UpdateSectorOverview();
                 UpdateGlobeActive();
                 transitionUntil = Time.unscaledTime + 0.5f;
                 transitionMaxFrame = 0;
@@ -1670,36 +1779,18 @@ namespace NightRacer.Flight
                     $"[NightRacer] Road map: first detail coverage ready in {(Time.unscaledTime - detailRequestedAt) * 1000f:F1} ms at {detailView.Area.Id} ({detailView.Position.x:F1}, {detailView.Position.y:F1})"));
             }
 
-            if (PrepareCarMap && HasVehicle &&
-                (detailWarm == null || (VehicleDir - detailWarm.Center).Length * CubeSphere.Radius > DetailTileSpanM * 0.5f))
-                detailWarm = NewDetailView(VehicleDir, DetailMaxSpanM);
-
-            LocalMap view = detailView ?? detailPending ?? detailFocus;
-            if (view == null && Mode == MapMode.Globe && globeDist <= 1.78f)
-            {
-                Rect panel = GetGlobePanelRect();
-                view = NewDetailView(DetailFocus(panel.center, panel), DetailMaxSpanM);
-            }
-
-            detailWanted.Clear();
-            if (hasRoadProbe) WantDetail(roadProbe, 0, 0);
-            if (view != null)
-            {
-                WantDetail(view, 0, 0);
-                int level = DetailLevel(view.SpanM);
-                if (level > 0) WantDetail(view, level, view.SpanM * 0.3f);
-                WantDetail(view, 0, DetailTileSpanM * 0.3f);
-            }
-            if (detailWarm != null) WantDetail(detailWarm, 0, DetailTileSpanM * 0.25f);
             if (detailTask != null || detailWanted.Count == 0 || Time.unscaledTime < detailRetryAfter) return;
 
-            DetailTileId id = detailWanted[0];
+            int next = detailWanted.FindIndex(id => !detailTiles.ContainsKey(id));
+            if (next < 0) return;
+            DetailTileId id = detailWanted[next];
             if (!id.Equals(id.Parent) && !detailTiles.ContainsKey(id.Parent)) id = id.Parent;
             List<RoadTriangle> parentRoads = id.Level == 0 ? null : detailTiles[id.Parent].Roads;
             var area = new DetailArea(id.Area);
             var anchors = PView.Anchors;
             var cancel = detailCancel.Token;
             var seed = Seed; var profile = Profile; var bundle = roadBundlePath; var cache = roadCachePath;
+            tileDispatchedAt = Stopwatch.GetTimestamp();
             detailTask = Task.Run(() => LoadOrBuildTile(id, area, anchors, parentRoads, cancel, seed, profile, bundle, cache), cancel);
         }
 
@@ -1709,18 +1800,19 @@ namespace NightRacer.Flight
                 ApplyCursorState();
             Rect panel = GetGlobePanelRect();
             Vector2 mouse = new Vector2(Input.mousePosition.x, Screen.height - Input.mousePosition.y);
+            if (detailView == null && centeredCarGlobe.HasValue)
+            {
+                // Unlocking the driving cursor can leave it at screen centre, offset from the globe panel.
+                if (!globeAimStart.HasValue) globeAimStart = mouse;
+                if ((mouse - globeAimStart.Value).sqrMagnitude > 16f * 16f) globeAimMoved = true;
+            }
 
             float scroll = !IsCarMode || panel.Contains(mouse) ? Input.mouseScrollDelta.y : 0f;
             if (Input.GetKeyDown(KeyCode.Equals) || Input.GetKeyDown(KeyCode.KeypadPlus) || Input.GetKeyDown(KeyCode.Plus)) scroll += 1f;
             if (Input.GetKeyDown(KeyCode.Minus) || Input.GetKeyDown(KeyCode.KeypadMinus)) scroll -= 1f;
             if (Mathf.Abs(scroll) > 1e-4f && !draggingGlobe) ZoomGlobe(scroll, mouse, panel);
 
-            if (Input.GetKeyDown(KeyCode.Home) && HasVehicle)
-            {
-                CenterGlobeOn(VehicleDir);
-                detailPending = detailFocus = null;
-                if (detailView != null) detailView = NewDetailView(VehicleDir, detailView.SpanM);
-            }
+            if (Input.GetKeyDown(KeyCode.Home) && HasVehicle) RecenterOnVehicle();
 
             if (Input.GetMouseButtonDown(0) && panel.Contains(mouse))
             {
@@ -1737,7 +1829,7 @@ namespace NightRacer.Flight
                     Vector2 delta = mouse - (firstMove ? downMouse : lastMouse);
                     if (detailView != null)
                     {
-                        detailView.Position -= new Vector2(delta.x, -delta.y) * (detailView.SpanM / panel.width);
+                        PanDetail(delta, panel);
                         // Keep a single chart through a drag (including tile boundaries).
                         if (!Input.GetMouseButton(0) && detailView.Position.sqrMagnitude > 48000f * 48000f)
                             detailView = NewDetailView(detailView.Center, detailView.SpanM);
@@ -1745,6 +1837,7 @@ namespace NightRacer.Flight
                     else
                     {
                         detailPending = detailFocus = null;
+                        centeredCarGlobe = null;
                         globeYawDeg -= delta.x * 0.35f;
                         globePitchDeg = Mathf.Clamp(globePitchDeg + delta.y * 0.35f, -84f, 84f);
                         UpdateGlobeCameraPose();
@@ -1782,6 +1875,124 @@ namespace NightRacer.Flight
             roadProbe = new LocalMap { Area = detailView.Area, Position = detailView.Area.Project(dir), SpanM = CarRoadSnapM * 2f };
             return true;
         }
+
+        void PanDetail(Vector2 delta, Rect panel)
+        {
+            detailView.Position -= new Vector2(delta.x, -delta.y) * (detailView.SpanM / panel.width);
+        }
+
+        public bool StreetCoverageReady
+        {
+            get
+            {
+                if (streetView == null) return false;
+                foreach (var id in Cover(streetView, StreetLevel, streetView.Bounds()))
+                    if (!detailTiles.ContainsKey(id)) return false;
+                return true;
+            }
+        }
+
+        public bool CheckStreetBoundary(out Vector2 crossing, out string area)
+        {
+            crossing = default;
+            area = streetView?.Area.Id.ToString() ?? "";
+            if (!StreetCoverageReady) return false;
+            Rect window = streetView.Bounds();
+            foreach (var id in Cover(streetView, 0, window))
+            {
+                if (!detailTiles.TryGetValue(id, out var tile)) continue;
+                foreach (var road in tile.Roads)
+                {
+                    if (!window.Overlaps(road.Bounds)) continue;
+                    // Cross a fine tile edge inside one road footprint, in the visible window.
+                    for (int edge = 0; edge < 3; edge++)
+                    {
+                        Vector2 a = edge == 0 ? road.A : edge == 1 ? road.B : road.C;
+                        Vector2 b = edge == 0 ? road.B : edge == 1 ? road.C : road.A;
+                        Vector2 mid = (a + b + (road.A + road.B + road.C) / 3f) / 3f;
+                        if (!window.Contains(mid) || !window.Contains(a)) continue;
+                        var first = TileAt(streetView.Area.Id, StreetLevel, a);
+                        var second = TileAt(streetView.Area.Id, StreetLevel, mid);
+                        if (first.Equals(second) || !detailTiles.ContainsKey(first) || !detailTiles.ContainsKey(second)) continue;
+                        Vector2 inside = Vector2.Lerp(a, mid, 0.001f);
+                        if (!TileAt(streetView.Area.Id, StreetLevel, inside).Equals(first) ||
+                            !PickRoad(streetView.Area, inside, 0f, out _, out _, out _) ||
+                            !PickRoad(streetView.Area, mid, 0f, out _, out _, out _)) continue;
+                        crossing = MapPixel(streetView, mid, StreetSpanM);
+                        return (streetView.Area.Direction(streetView.Position) - VehicleDir).Length * CubeSphere.Radius < 0.1;
+                    }
+                }
+            }
+            return false;
+        }
+
+        public bool TryFindOverpassForCheck(PVec3 near, out PVec3 crossing)
+        {
+            crossing = default;
+            if (roadProbe == null || !detailTiles.TryGetValue(TileAt(roadProbe.Area.Id, 0, roadProbe.Position), out var tile))
+                return false;
+            Vector2 center = roadProbe.Area.Project(near);
+            var window = new Rect(center - Vector2.one * 32f, Vector2.one * 64f);
+            var nearby = tile.Roads.FindAll(road => window.Overlaps(road.Bounds));
+            float best = float.PositiveInfinity;
+            for (int y = -32; y <= 32; y += 2)
+                for (int x = -32; x <= 32; x += 2)
+                {
+                    float distance = x * x + y * y;
+                    if (distance >= best) continue;
+                    var p = center + new Vector2(x, y);
+                    float low = float.PositiveInfinity, high = float.NegativeInfinity;
+                    foreach (var road in nearby)
+                        if (road.Bounds.Contains(p) && road.Contains(p, 0f, out float height))
+                        {
+                            low = Mathf.Min(low, height);
+                            high = Mathf.Max(high, height);
+                        }
+                    if (high - low <= 1f) continue;
+                    best = distance;
+                    crossing = roadProbe.Area.Direction(p);
+                }
+            return !float.IsPositiveInfinity(best);
+        }
+
+        public void OpenCenteredMapForCheck()
+        {
+            SetMode(MapMode.Globe);
+            Rect panel = GetGlobePanelRect();
+            Vector2 lockedCursor = new Vector2(Screen.width, Screen.height) * 0.5f;
+            ZoomGlobe(10f, lockedCursor, panel);
+            ZoomGlobe(1f, lockedCursor, panel);
+        }
+
+        public bool PanOverviewForCheck()
+        {
+            if (detailView == null || sectorOverview == null) return false;
+            Rect panel = GetGlobePanelRect();
+            ZoomGlobe(2f, panel.center, panel);
+            const float size = 200f;
+            Vector2 before = MapPixel(sectorOverview, detailView.Position, size);
+            var drag = new Vector2(126f, -85f) * (panel.width / 624f);
+            PanDetail(drag, panel);
+            UpdateSectorOverview();
+            Vector2 expected = -drag * (detailView.SpanM / panel.width) * (size / sectorOverview.SpanM);
+            return (MapPixel(sectorOverview, detailView.Position, size) - before - expected).sqrMagnitude < 0.01f;
+        }
+
+        public bool RecenterMapForCheck()
+        {
+            if (detailView == null) return false;
+            float span = detailView.SpanM;
+            PVec3 waypoint = WaypointDir;
+            bool hadWaypoint = HasWaypoint;
+            RecenterOnVehicle();
+            return detailView.SpanM == span && HasWaypoint == hadWaypoint && WaypointDir.Equals(waypoint) &&
+                DetailCenteredOnVehicle;
+        }
+
+        public bool DetailCenteredOnVehicle => detailView != null &&
+            (detailView.Center - VehicleDir).Length * CubeSphere.Radius < 0.1;
+
+        public bool SectorCoverageReady => sectorOverview != null && DetailReady(sectorOverview);
 
         // Packaged smoke uses the same transition, pick and jump paths as the controls.
         public void OpenRoadMapForCheck(PVec3 target)
@@ -1873,6 +2084,9 @@ namespace NightRacer.Flight
 
         PVec3 DetailFocus(Vector2 mouse, Rect panel)
         {
+            if (centeredCarGlobe.HasValue && (!globeAimMoved || !panel.Contains(mouse) ||
+                (mouse - panel.center).sqrMagnitude <= 24f * 24f))
+                return centeredCarGlobe.Value;
             // Intersect the unit globe in its local frame. A world-space ray at the separate render rig's
             // 25 km offset loses precision large enough to select a neighbouring tile.
             double yaw = globeYawDeg * Math.PI / 180.0, pitch = globePitchDeg * Math.PI / 180.0;
@@ -2043,7 +2257,16 @@ namespace NightRacer.Flight
 
             if (Mode == MapMode.Radar)
             {
-                if (Event.current.type == EventType.Repaint) DrawRadar();
+                if (Event.current.type == EventType.Repaint)
+                {
+                    DrawRadar();
+                    if (IsCarMode && streetView != null)
+                    {
+                        float size = Mathf.Clamp(Screen.height * 0.22f, 135f, 224f);
+                        DrawProjectedMap(new Rect(14f, Screen.height - size - 40f, size, size),
+                            streetView, StreetLevel, "Local streets", 15f, false);
+                    }
+                }
             }
             else if (Mode == MapMode.Globe)
             {
@@ -2342,9 +2565,16 @@ namespace NightRacer.Flight
             {
                 GUI.Label(new Rect(x, y, w, 36f), "Wheel or + / − zoom\nZoom in for the road map", smallStyle);
                 y += 38f;
+                if (GUI.Button(new Rect(x, side.yMax - 74f, w, 28f), "Show me", btnStyle))
+                    RecenterOnVehicle();
             }
-            GUI.Label(new Rect(x, y, w, 18f), "Quick Peak Select:", labelStyle); y += 20f;
             int maxBtns = Mathf.Min(peaks.Count, 5);
+            if (IsCarMode) maxBtns = Mathf.Clamp(Mathf.FloorToInt((side.yMax - 80f - y - 20f) / 27f), 0, maxBtns);
+            if (maxBtns > 0)
+            {
+                GUI.Label(new Rect(x, y, w, 18f), "Quick Peak Select:", labelStyle);
+                y += 20f;
+            }
             for (int i = 0; i < maxBtns; i++)
             {
                 if (GUI.Button(new Rect(x, y, w, 24f), peaks[i].Name, btnStyle))
@@ -2361,17 +2591,18 @@ namespace NightRacer.Flight
             }
         }
 
-        void DrawDetailMap(Rect panel)
+        static Vector2 MapPixel(LocalMap view, Vector2 point, float size)
         {
-            var view = detailView;
+            Vector2 delta = point - view.Position;
+            return Vector2.one * (size * 0.5f) + new Vector2(delta.x, -delta.y) * (size / view.SpanM);
+        }
+
+        void DrawProjectedMap(Rect panel, LocalMap view, int level, string caption, float arrowSize, bool route, LocalMap extent = null)
+        {
             float size = panel.width;
             float pxPerM = size / view.SpanM;
             Vector2 center = Vector2.one * (size * 0.5f);
-            Vector2 Position(PVec3 dir)
-            {
-                Vector2 p = view.Area.Project(dir) - view.Position;
-                return center + new Vector2(p.x, -p.y) * pxPerM;
-            }
+            Vector2 Position(PVec3 dir) => MapPixel(view, view.Area.Project(dir), size);
 
             if (Event.current.type == EventType.Repaint)
             {
@@ -2381,14 +2612,23 @@ namespace NightRacer.Flight
                 GUI.DrawTexture(clip, whiteTex);
                 GUI.color = Color.white;
                 Rect bounds = view.Bounds();
-                int level = DetailLevel(view.SpanM);
-                foreach (var tile in detailTiles.Values)
-                    if (tile.Id.Level == 0 && tile.Id.Area.Equals(view.Area.Id) && bounds.Overlaps(tile.Id.Bounds))
-                        DrawDetailTile(view, tile, center, pxPerM);
-                for (int fine = 1; fine <= level; fine++)
+                for (int fine = 0; fine <= level; fine++)
                     foreach (var tile in detailTiles.Values)
                         if (tile.Id.Level == fine && tile.Id.Area.Equals(view.Area.Id) && bounds.Overlaps(tile.Id.Bounds))
                             DrawDetailTile(view, tile, center, pxPerM);
+
+                if (extent != null)
+                {
+                    Rect visible = extent.Bounds();
+                    Vector2 topLeft = MapPixel(view, new Vector2(visible.xMin, visible.yMax), size);
+                    Vector2 bottomRight = MapPixel(view, new Vector2(visible.xMax, visible.yMin), size);
+                    Vector2 span = bottomRight - topLeft;
+                    GUI.color = new Color32(255, 213, 102, 255);
+                    GUI.DrawTexture(new Rect(topLeft.x, topLeft.y, span.x, 2f), whiteTex);
+                    GUI.DrawTexture(new Rect(topLeft.x, bottomRight.y - 2f, span.x, 2f), whiteTex);
+                    GUI.DrawTexture(new Rect(topLeft.x, topLeft.y, 2f, span.y), whiteTex);
+                    GUI.DrawTexture(new Rect(bottomRight.x - 2f, topLeft.y, 2f, span.y), whiteTex);
+                }
 
                 PVec3 vehicle = VehicleDir;
                 bool vehicleVisible = PVec3.Dot(view.Center, vehicle) > 0.99;
@@ -2396,7 +2636,7 @@ namespace NightRacer.Flight
                 if (HasWaypoint && PVec3.Dot(view.Center, WaypointDir) > 0.99)
                 {
                     Vector2 waypoint = Position(WaypointDir);
-                    if (vehicleVisible)
+                    if (route && vehicleVisible)
                     {
                         Vector2 a = vehiclePos - clip.center, d = waypoint - vehiclePos;
                         float first = 0f, last = 1f;
@@ -2416,13 +2656,14 @@ namespace NightRacer.Flight
                     Vector2 front = Position((vehicle + VehicleFwd * 0.00001).Normalized());
                     Vector2 heading = front - vehiclePos;
                     GUIUtility.RotateAroundPivot(Mathf.Atan2(heading.x, -heading.y) * Mathf.Rad2Deg, vehiclePos);
-                    GUI.color = Color.white;
-                    GUI.DrawTexture(new Rect(vehiclePos.x - 11f, vehiclePos.y - 11f, 22f, 22f), arrowTex);
+                    GUI.color = new Color32(116, 255, 173, 255);
+                    GUI.DrawTexture(new Rect(vehiclePos.x - arrowSize / 2f, vehiclePos.y - arrowSize / 2f,
+                        arrowSize, arrowSize), arrowTex);
                     GUI.matrix = matrix;
                 }
 
                 GUI.color = Color.white;
-                GUI.Label(new Rect(12f, 10f, 60f, 24f), "↑ N", labelStyle);
+                GUI.Label(new Rect(8f, 4f, size - 8f, 24f), caption, smallStyle);
                 float scale = NiceLength(view.SpanM * 0.2f);
                 GUI.DrawTexture(new Rect(12f, size - 17f, scale * pxPerM, 3f), whiteTex);
                 string scaleLabel = scale >= 1000f ? (scale / 1000f).ToString("0.#", CultureInfo.InvariantCulture) + " km" :
@@ -2430,25 +2671,38 @@ namespace NightRacer.Flight
                 GUI.Label(new Rect(12f, size - 37f, 110f, 20f), scaleLabel, smallStyle);
                 GUI.EndGroup();
             }
+        }
 
+        void DrawDetailMap(Rect panel)
+        {
+            var view = detailView;
+            DrawProjectedMap(panel, view, DetailLevel(view.SpanM), "↑ N", 22f, true);
             var side = new Rect(panel.xMax + 14f, panel.y, 240f, panel.height);
             GUI.color = new Color(0.05f, 0.08f, 0.14f, 0.97f);
             GUI.DrawTexture(side, whiteTex);
             GUI.color = Color.white;
             float x = side.x + 12f, y = side.y + 12f, w = side.width - 24f;
             GUI.Label(new Rect(x, y, w, 24f), "ROAD MAP", titleStyle);
-            GUI.Label(new Rect(x, y + 30f, w, 54f),
-                "Wheel or + / − zoom\nDrag to pan · Home to center\nLeft click sets a waypoint", smallStyle);
+            GUI.Label(new Rect(x, y + 26f, w, 34f),
+                "Wheel to zoom · Drag to pan\nClick to set a waypoint", smallStyle);
+            if (GUI.Button(new Rect(x, y + 62f, w, 28f), "Show me", btnStyle))
+                RecenterOnVehicle();
             if (Time.unscaledTime < detailMissUntil || !DetailReady(view))
                 GUI.Label(new Rect(x, y + 92f, w, 22f), "Preparing roads…", labelStyle);
             if (HasWaypoint)
             {
                 string nav = string.Format(CultureInfo.InvariantCulture, "{0:F2} km direct · {1:000}°",
                     DistanceToWaypointM * 0.001, PlanetNavigation.GreatCircleBearingDeg(VehicleDir, WaypointDir));
-                GUI.Label(new Rect(x, y + 125f, w, 23f), WaypointName, labelStyle);
-                GUI.Label(new Rect(x, y + 150f, w, 22f), nav, smallStyle);
-                if (GUI.Button(new Rect(x, y + 177f, w, 32f), "Drive Jump (J)", btnStyle)) RequestApproachJump();
-                if (GUI.Button(new Rect(x, y + 215f, w, 28f), "Clear Waypoint (RMB)", btnStyle)) ClearWaypoint();
+                GUI.Label(new Rect(x, y + 111f, w, 22f), WaypointName, labelStyle);
+                GUI.Label(new Rect(x, y + 133f, w, 18f), nav, smallStyle);
+                if (GUI.Button(new Rect(x, y + 154f, 120f, 27f), "Drive Jump (J)", btnStyle)) RequestApproachJump();
+                if (GUI.Button(new Rect(x + 126f, y + 154f, w - 126f, 27f), "Clear", btnStyle)) ClearWaypoint();
+            }
+            if (sectorOverview != null)
+            {
+                float size = Mathf.Min(w, side.height - 280f);
+                DrawProjectedMap(new Rect(side.center.x - size / 2f, side.yMax - 84f - size, size, size),
+                    sectorOverview, 0, "Sector overview", 13f, false, detailView);
             }
             if (GUI.Button(new Rect(x, side.yMax - 76f, w, 28f), "Back to Globe", btnStyle))
             {
