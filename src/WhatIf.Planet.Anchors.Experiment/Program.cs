@@ -29,6 +29,7 @@ namespace WhatIf.Planet.Anchors.Experiment
         /// <summary>usage: hash &lt;dir&gt; forward|reverse|threads4  |  measure &lt;dir&gt; [--repeats 3] [--md path --csv path --sha s --hw s --unity s]</summary>
         public static int Main(string[] args)
         {
+            if (args.Length > 0 && args[0] == "road-atlas") return RoadAtlas.Run(args[1..]);
             if (args.Length < 2) { Console.Error.WriteLine("usage: hash <dir> forward|reverse|threads4 | measure <dir> [--repeats n] [--md f --csv f --sha s --hw s --unity s]"); return 2; }
             string dir = args[1]; Directory.CreateDirectory(dir);
             string Opt(string k, string def) { int i = Array.IndexOf(args, k); return i >= 0 && i + 1 < args.Length ? args[i + 1] : def; }
