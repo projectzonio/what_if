@@ -32,6 +32,13 @@ namespace NightRacer.Flight
             public SettlementClass Class;
         }
 
+        struct RoadSeg
+        {
+            public PVec3 A;
+            public PVec3 B;
+            public byte Layer;
+        }
+
         public struct ApproachJumpRequest
         {
             public PVec3 JumpDir;
@@ -82,6 +89,9 @@ namespace NightRacer.Flight
         public float RadarViewM = 40000f;
         public bool ShowPeakPins = true;
         public bool ShowCityPins = true;
+        public bool ShowRoads = true;
+        public bool CursorUnlocked { get; private set; }
+        public bool IsCursorUnlocked => Mode == MapMode.Globe || CursorUnlocked;
 
         public double DistanceToWaypointM => (HasWaypoint && HasVehicle)
             ? PlanetNavigation.GreatCircleDistanceM(VehicleDir, WaypointDir)
@@ -91,6 +101,9 @@ namespace NightRacer.Flight
         ApproachJumpRequest pendingJump;
         bool hasPendingCarJump;
         PVec3 pendingCarJumpDir;
+        CursorLockMode carPrevLock = CursorLockMode.None;
+        bool carPrevVisible = true;
+        bool savedCarCursor;
 
         MapMode preGlobeMode = MapMode.Radar;
         GameObject globeRoot;
@@ -105,10 +118,12 @@ namespace NightRacer.Flight
 
         readonly List<PeakInfo> peaks = new List<PeakInfo>();
         readonly List<CityPin> cities = new List<CityPin>();
+        readonly List<RoadSeg> globeRoads = new List<RoadSeg>();
         Task bakeCoordinatorTask;
         volatile bool workerDataReady;
         List<PeakInfo> workerPeaks;
         List<CityPin> workerCities;
+        List<RoadSeg> workerGlobeRoads;
 
         // Corner radar state
         Texture2D radarTex;
@@ -150,6 +165,7 @@ namespace NightRacer.Flight
 
             BuildGlobeRig();
             if (HasVehicle) CenterGlobeOn(VehicleDir);
+            ApplyCursorState();
             BeginBake();
         }
 
@@ -171,6 +187,41 @@ namespace NightRacer.Flight
             BeginBake();
         }
 
+        void ApplyCursorState()
+        {
+            if (!ManualInputEnabled) return;
+            try
+            {
+                if (!IsCarMode)
+                {
+                    bool unlock = Mode == MapMode.Globe || CursorUnlocked;
+                    Cursor.lockState = unlock ? CursorLockMode.None : CursorLockMode.Locked;
+                    Cursor.visible = unlock;
+                }
+                else
+                {
+                    if (Mode == MapMode.Globe)
+                    {
+                        if (!savedCarCursor)
+                        {
+                            carPrevLock = Cursor.lockState;
+                            carPrevVisible = Cursor.visible;
+                            savedCarCursor = true;
+                        }
+                        Cursor.lockState = CursorLockMode.None;
+                        Cursor.visible = true;
+                    }
+                    else if (savedCarCursor)
+                    {
+                        Cursor.lockState = carPrevLock;
+                        Cursor.visible = carPrevVisible;
+                        savedCarCursor = false;
+                    }
+                }
+            }
+            catch { }
+        }
+
         public void SetMode(MapMode mode)
         {
             if (mode == Mode) return;
@@ -188,15 +239,7 @@ namespace NightRacer.Flight
             }
             Mode = mode;
             UpdateGlobeActive();
-            if (ManualInputEnabled && !IsCarMode)
-            {
-                try
-                {
-                    if (Mode == MapMode.Globe) { Cursor.lockState = CursorLockMode.None; Cursor.visible = true; }
-                    else { Cursor.lockState = CursorLockMode.Locked; Cursor.visible = false; }
-                }
-                catch { }
-            }
+            ApplyCursorState();
         }
 
         public void CycleMode()
@@ -404,12 +447,14 @@ namespace NightRacer.Flight
                     });
                 }
 
-                // Scan peaks & major settlements concurrently with face workers
+                // Scan peaks, major settlements & road network concurrently with face workers
+                PVec3 startDir = HasVehicle ? VehicleDir : new PVec3(0, 1, 0);
                 var metaTask = Task.Run(() =>
                 {
                     var metaSurf = new PlanetSurface(s, prof);
                     workerPeaks = PlanetNavigation.ScanPeaks(metaSurf, 8, 1500.0, 500000.0);
                     workerCities = ScanMajorCities(s, prof, metaSurf);
+                    workerGlobeRoads = ScanGlobeRoads(s, prof, metaSurf, workerCities, startDir);
                 });
 
                 Task.WaitAll(faceTasks);
@@ -478,6 +523,38 @@ namespace NightRacer.Flight
                 }
             }
             return list;
+        }
+
+        static List<RoadSeg> ScanGlobeRoads(ulong seed, PlanetTerrainProfile prof, PlanetSurface surf, List<CityPin> cities, PVec3 startDir)
+        {
+            var sf = new SettlementField(seed, surf);
+            var seenLinks = new HashSet<ulong>();
+            var roads = new List<RoadSeg>(256);
+
+            void CollectFrom(Settlement st)
+            {
+                if (st == null) return;
+                foreach (var l in sf.LinksOf(st))
+                {
+                    if (seenLinks.Add(l.Key))
+                    {
+                        roads.Add(new RoadSeg { A = l.A.Dir, B = l.B.Dir, Layer = (byte)l.Layer });
+                    }
+                }
+            }
+
+            if (cities != null)
+            {
+                for (int i = 0; i < cities.Count; i++)
+                {
+                    foreach (var st in sf.Within(cities[i].Dir, 1500.0, 1, 2))
+                        CollectFrom(st);
+                }
+            }
+            foreach (var st in sf.Within(startDir, 70000.0, 1, 2))
+                CollectFrom(st);
+
+            return roads;
         }
 
         void BuildGlobeRig()
@@ -637,6 +714,7 @@ namespace NightRacer.Flight
                 {
                     peaks.AddRange(workerPeaks);
                     if (workerCities != null) cities.AddRange(workerCities);
+                    if (workerGlobeRoads != null) globeRoads.AddRange(workerGlobeRoads);
                 }
                 if (uploadedFaces == 6 && workerDataReady)
                 {
@@ -678,6 +756,11 @@ namespace NightRacer.Flight
 
             if (ManualInputEnabled)
             {
+                if (!IsCarMode && Mode != MapMode.Globe && Input.GetKeyDown(KeyCode.Tab))
+                {
+                    CursorUnlocked = !CursorUnlocked;
+                    ApplyCursorState();
+                }
                 if (Input.GetKeyDown(KeyCode.M)) CycleMode();
                 if (Input.GetKeyDown(KeyCode.N)) ToggleGlobe();
                 if (Input.GetKeyDown(KeyCode.J) && HasWaypoint) RequestApproachJump();
@@ -778,6 +861,7 @@ namespace NightRacer.Flight
             PlanetTerrainProfile prof = Profile;
             PVec3 d0 = radarPendingDir;
             float rM = rangeM;
+            AnchorWorld anchors = PView != null ? PView.Anchors : null;
             radarTask = Task.Run(() =>
             {
                 var surf = new PlanetSurface(s, prof);
@@ -797,9 +881,132 @@ namespace NightRacer.Flight
                         buf[row + x] = PlanetColors.Of(h, h > 40 && h < 1600 ? 0.35f : 0f, (float)Math.Abs(p.Y));
                     }
                 }
+                DrawRoadsOnRadar(buf, surf, s, d0, east, north, rM, anchors);
                 radarBuf = buf;
                 radarReady = true;
             });
+        }
+
+        static void DrawRoadsOnRadar(Color32[] buf, PlanetSurface surf, ulong seed, PVec3 d0, PVec3 east, PVec3 north, float rangeM, AnchorWorld anchors)
+        {
+            var sf = new SettlementField(seed, surf);
+            var localSettlements = sf.Within(d0, rangeM * 0.85, 0);
+            var routedKeys = new HashSet<ulong>();
+            var roadCol2 = new Color32(242, 200, 95, 255);  // motorway
+            var roadCol1 = new Color32(228, 224, 210, 255); // primary
+            var roadCol0 = new Color32(195, 195, 188, 255); // secondary
+            var streetCol = new Color32(215, 212, 200, 255);
+
+            void ToPx(PVec3 dir, out int px, out int py)
+            {
+                PVec3 rel = (dir - d0) * CubeSphere.Radius;
+                double ex = PVec3.Dot(rel, east);
+                double nz = PVec3.Dot(rel, north);
+                px = (int)Math.Round((ex / rangeM + 0.5) * RadarTexSize - 0.5);
+                py = (int)Math.Round((nz / rangeM + 0.5) * RadarTexSize - 0.5);
+            }
+
+            if (anchors != null)
+            {
+                try
+                {
+                    foreach (var rl in anchors.RoutedLinks)
+                    {
+                        if (rl == null || rl.C == null || !rl.C.Routed) continue;
+                        var c = rl.C;
+                        if (PlanetNavigation.GreatCircleDistanceM(d0, c.Chart.C) > rangeM * 1.1) continue;
+                        routedKeys.Add(c.Link.Key);
+                        Color32 col = c.Link.Layer == 2 ? roadCol2 : (c.Link.Layer == 1 ? roadCol1 : roadCol0);
+                        int i0 = Math.Max(0, c.TrimStart);
+                        int i1 = Math.Min(c.X.Length - 1, c.X.Length - 1 - c.TrimEnd);
+                        if (i1 <= i0) { i0 = 0; i1 = c.X.Length - 1; }
+                        int prevX = 0, prevY = 0;
+                        bool hasPrev = false;
+                        for (int i = i0; i <= i1; i += 5)
+                        {
+                            ToPx(c.Chart.ToDir(c.X[i], c.Z[i]), out int px, out int py);
+                            if (hasPrev) PlotRadarLine(buf, prevX, prevY, px, py, col, c.Link.Layer == 2);
+                            prevX = px; prevY = py; hasPrev = true;
+                        }
+                        if (hasPrev)
+                        {
+                            ToPx(c.Chart.ToDir(c.X[i1], c.Z[i1]), out int px, out int py);
+                            PlotRadarLine(buf, prevX, prevY, px, py, col, c.Link.Layer == 2);
+                        }
+                    }
+
+                    foreach (var w in anchors.Worlds)
+                    {
+                        if (w == null || w.Streets == null) continue;
+                        if (PlanetNavigation.GreatCircleDistanceM(d0, w.S.Dir) > rangeM * 0.85) continue;
+                        var d = w.Streets.D;
+                        for (int o = 0; o + StreetSet.Stride <= d.Length; o += StreetSet.Stride)
+                        {
+                            ToPx(w.Chart.ToDir(d[o], d[o + 1]), out int ax, out int ay);
+                            ToPx(w.Chart.ToDir(d[o + 2], d[o + 3]), out int bx, out int by);
+                            PlotRadarLine(buf, ax, ay, bx, by, streetCol, false);
+                        }
+                    }
+                }
+                catch { }
+            }
+
+            var seenLinks = new HashSet<ulong>();
+            for (int i = 0; i < localSettlements.Count; i++)
+            {
+                var st = localSettlements[i];
+                foreach (var l in sf.LinksOf(st))
+                {
+                    if (!seenLinks.Add(l.Key) || routedKeys.Contains(l.Key)) continue;
+                    ToPx(l.A.Dir, out int ax, out int ay);
+                    ToPx(l.B.Dir, out int bx, out int by);
+                    Color32 col = l.Layer == 2 ? roadCol2 : (l.Layer == 1 ? roadCol1 : roadCol0);
+                    PlotRadarLine(buf, ax, ay, bx, by, col, l.Layer == 2);
+                }
+
+                // Draw settlement street ring
+                ToPx(st.Dir, out int cx, out int cy);
+                int rPx = Math.Max(2, (int)Math.Round(st.RadiusM * 0.65 / rangeM * RadarTexSize));
+                const int segs = 12;
+                int px0 = 0, py0 = 0, pxFirst = 0, pyFirst = 0;
+                for (int k = 0; k < segs; k++)
+                {
+                    double ang = k * (2.0 * Math.PI / segs);
+                    int px = cx + (int)Math.Round(Math.Cos(ang) * rPx);
+                    int py = cy + (int)Math.Round(Math.Sin(ang) * rPx);
+                    if (k == 0) { pxFirst = px; pyFirst = py; }
+                    else PlotRadarLine(buf, px0, py0, px, py, streetCol, false);
+                    px0 = px; py0 = py;
+                }
+                PlotRadarLine(buf, px0, py0, pxFirst, pyFirst, streetCol, false);
+            }
+        }
+
+        static void PlotRadarLine(Color32[] buf, int x0, int y0, int x1, int y1, Color32 col, bool thick)
+        {
+            if ((x0 < -4 && x1 < -4) || (x0 >= RadarTexSize + 4 && x1 >= RadarTexSize + 4)) return;
+            if ((y0 < -4 && y1 < -4) || (y0 >= RadarTexSize + 4 && y1 >= RadarTexSize + 4)) return;
+            int dx = Math.Abs(x1 - x0), sx = x0 < x1 ? 1 : -1;
+            int dy = -Math.Abs(y1 - y0), sy = y0 < y1 ? 1 : -1;
+            int err = dx + dy;
+            int steps = 0;
+            while (true)
+            {
+                if (x0 >= 0 && x0 < RadarTexSize && y0 >= 0 && y0 < RadarTexSize)
+                {
+                    buf[y0 * RadarTexSize + x0] = col;
+                    if (thick)
+                    {
+                        if (x0 + 1 < RadarTexSize) buf[y0 * RadarTexSize + (x0 + 1)] = col;
+                        if (y0 + 1 < RadarTexSize) buf[(y0 + 1) * RadarTexSize + x0] = col;
+                    }
+                }
+                if (x0 == x1 && y0 == y1) break;
+                if (++steps > RadarTexSize * 2) break;
+                int e2 = 2 * err;
+                if (e2 >= dy) { err += dy; x0 += sx; }
+                if (e2 <= dx) { err += dx; y0 += sy; }
+            }
         }
 
         Rect GetGlobePanelRect()
@@ -821,9 +1028,9 @@ namespace NightRacer.Flight
                 UpdateGlobeCameraPose();
             }
 
-            if (Input.GetKeyDown(KeyCode.Home) && Plane != null)
+            if (Input.GetKeyDown(KeyCode.Home) && HasVehicle)
             {
-                CenterGlobeOn(Plane.PlanetDir);
+                CenterGlobeOn(VehicleDir);
             }
 
             if (Input.GetMouseButtonDown(0))
@@ -1000,7 +1207,7 @@ namespace NightRacer.Flight
 
         void OnGUI()
         {
-            if (Mode == MapMode.Off || Plane == null) return;
+            if (Mode == MapMode.Off || !HasVehicle) return;
             EnsureGuiAssets();
 
             if (Mode == MapMode.Radar)
@@ -1154,6 +1361,47 @@ namespace NightRacer.Flight
                     }
                 }
 
+                // Draw planet road network
+                if (ShowRoads)
+                {
+                    Color col2 = new Color(0.95f, 0.78f, 0.35f, 0.85f);
+                    Color col1 = new Color(0.88f, 0.88f, 0.82f, 0.75f);
+                    Color col0 = new Color(0.76f, 0.78f, 0.80f, 0.60f);
+                    for (int i = 0; i < globeRoads.Count; i++)
+                    {
+                        var rs = globeRoads[i];
+                        if (TryProjectGlobePoint(rs.A, gr, out Vector2 pa) && TryProjectGlobePoint(rs.B, gr, out Vector2 pb))
+                        {
+                            Color rc = rs.Layer == 2 ? col2 : (rs.Layer == 1 ? col1 : col0);
+                            float rw = rs.Layer == 2 ? 2.0f : (rs.Layer == 1 ? 1.5f : 1.1f);
+                            DrawLine2D(pa, pb, rw, rc);
+                        }
+                    }
+                    if (PView != null && PView.Anchors != null)
+                    {
+                        foreach (var rl in PView.Anchors.RoutedLinks)
+                        {
+                            if (rl == null || rl.C == null || !rl.C.Routed) continue;
+                            var c = rl.C;
+                            Color rc = c.Link.Layer == 2 ? col2 : (c.Link.Layer == 1 ? col1 : col0);
+                            int i0 = Math.Max(0, c.TrimStart);
+                            int i1 = Math.Min(c.X.Length - 1, c.X.Length - 1 - c.TrimEnd);
+                            if (i1 <= i0) { i0 = 0; i1 = c.X.Length - 1; }
+                            bool hasPrev = false;
+                            Vector2 prev = default;
+                            for (int i = i0; i <= i1; i += 10)
+                            {
+                                if (TryProjectGlobePoint(c.Chart.ToDir(c.X[i], c.Z[i]), gr, out Vector2 cur))
+                                {
+                                    if (hasPrev) DrawLine2D(prev, cur, 1.8f, rc);
+                                    prev = cur; hasPrev = true;
+                                }
+                                else hasPrev = false;
+                            }
+                        }
+                    }
+                }
+
                 // Draw city pins
                 if (ShowCityPins)
                 {
@@ -1219,15 +1467,20 @@ namespace NightRacer.Flight
             GUI.Label(new Rect(x, y, w, 24f), "3D ORBITAL GLOBE", titleStyle); y += 26f;
             GUI.Label(new Rect(x, y, w, 34f), BakeDone ? string.Format(ic, "Baked 6x512 in {0:F2} s", BakeTimeS) : "Baking globe...", smallStyle); y += 34f;
 
-            ShowPeakPins = GUI.Toggle(new Rect(x, y, w, 22f), ShowPeakPins, "Mountain Peaks (" + peaks.Count + ")"); y += 24f;
-            ShowCityPins = GUI.Toggle(new Rect(x, y, w, 22f), ShowCityPins, "Major Cities (" + cities.Count + ")"); y += 30f;
+            ShowPeakPins = GUI.Toggle(new Rect(x, y, w, 22f), ShowPeakPins, "Mountain Peaks (" + peaks.Count + ")"); y += 22f;
+            ShowCityPins = GUI.Toggle(new Rect(x, y, w, 22f), ShowCityPins, "Major Cities (" + cities.Count + ")"); y += 22f;
+            ShowRoads = GUI.Toggle(new Rect(x, y, w, 22f), ShowRoads, "Road Network"); y += 26f;
 
             if (HasWaypoint)
             {
                 double distKm = DistanceToWaypointM * 0.001;
                 GUI.Label(new Rect(x, y, w, 20f), "WP: " + WaypointName, labelStyle); y += 20f;
                 GUI.Label(new Rect(x, y, w, 20f), string.Format(ic, "Dist: {0:F1} km  Elev: {1:F0} m", distKm, WaypointElevM), smallStyle); y += 20f;
-                if (ActiveStrip.Found)
+                if (IsCarMode)
+                {
+                    GUI.Label(new Rect(x, y, w, 20f), "Drive Jump ready (J)", smallStyle);
+                }
+                else if (ActiveStrip.Found)
                 {
                     GUI.Label(new Rect(x, y, w, 20f), string.Format(ic, "Strip: {0:000} deg  slope {1:F1}%", ActiveStrip.HeadingDeg, ActiveStrip.Slope * 100.0), smallStyle);
                 }
@@ -1289,6 +1542,10 @@ namespace NightRacer.Flight
 
         void OnDestroy()
         {
+            if (ManualInputEnabled && (!IsCarMode || savedCarCursor))
+            {
+                try { Cursor.lockState = CursorLockMode.None; Cursor.visible = true; } catch { }
+            }
             for (int i = 0; i < 6; i++)
             {
                 if (cubeTex[i] != null) Destroy(cubeTex[i]);

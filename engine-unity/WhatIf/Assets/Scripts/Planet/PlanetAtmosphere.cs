@@ -182,7 +182,10 @@ namespace NightRacer.Kn5Test
                 float y = (GlobeMap != null && GlobeMap.Mode == NightRacer.Flight.PlanetGlobeMap.MapMode.Radar) ? 282f : 14f;
 
                 // Compact Time & Night bar
-                GUI.Box(new Rect(x, y, w, 64f), "Time & Lighting");
+                string hdr = IsFlightMode && GlobeMap != null
+                    ? (GlobeMap.CursorUnlocked ? "Time & Lighting [Tab: Lock]" : "Time & Lighting [Tab: Cursor]")
+                    : "Time & Lighting";
+                GUI.Box(new Rect(x, y, w, 64f), hdr);
                 bool isNight = Runner.planetSunElevDeg < 0f;
                 if (GUI.Button(new Rect(x + 8f, y + 22f, 76f, 20f), isNight ? "Night" : "Day"))
                     Runner.TogglePlanetDayNight();

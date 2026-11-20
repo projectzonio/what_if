@@ -95,7 +95,7 @@ namespace NightRacer.Kn5Test
 
             var globeMap = gameObject.AddComponent<PlanetGlobeMap>();
             globeMap.Init(plane, pview, pSeed, cam, !isScripted);
-            pcam.SuppressManualOrbit = () => globeMap.IsGlobeOpen;
+            pcam.SuppressManualOrbit = () => globeMap.IsGlobeOpen || globeMap.CursorUnlocked;
 
             var hud = gameObject.AddComponent<FlightNavHud>();
             hud.Plane = plane;
