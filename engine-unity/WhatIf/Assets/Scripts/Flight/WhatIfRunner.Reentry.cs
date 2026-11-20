@@ -58,7 +58,7 @@ namespace NightRacer.Kn5Test
 
             var globeMap = gameObject.AddComponent<PlanetGlobeMap>();
             globeMap.Init(plane, pview, pSeed, cam, !isScripted);
-            pcam.SuppressManualOrbit = () => globeMap.IsGlobeOpen;
+            pcam.SuppressManualOrbit = () => globeMap.IsGlobeOpen || globeMap.CursorUnlocked;
 
             var hud = gameObject.AddComponent<FlightNavHud>();
             hud.Plane = plane;
@@ -662,6 +662,10 @@ namespace NightRacer.Kn5Test
             }
 
             Time.timeScale = 1f;
+            if (!isScripted)
+            {
+                try { Cursor.lockState = CursorLockMode.None; Cursor.visible = true; } catch { }
+            }
             if (envHud != null) Destroy(envHud);
             if (footPlayer != null) { footPlayer.Leave(); Destroy(footPlayer.gameObject); }
             Destroy(hud);
