@@ -28,6 +28,8 @@ Shader "NightRacer/PlanetGrass"
             #pragma multi_compile _ _PLANET_RECV
             #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE
             #pragma multi_compile_fragment _ _SHADOWS_SOFT
+            #pragma multi_compile _ _ADDITIONAL_LIGHTS
+            #pragma multi_compile _ _CLUSTER_LIGHT_LOOP
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
             #include "PlanetLight.hlsl"
@@ -100,7 +102,7 @@ Shader "NightRacer/PlanetGrass"
                 #endif
                 half ndl = saturate(dot(half3(0, 1, 0), l.direction) * 0.65h + 0.35h);
                 half3 lit = l.color * (ndl * l.shadowAttenuation * 0.85h) + PlanetAmbient(half3(0, 1, 0));
-                half3 c = PlanetFog(alb * lit, i.posWS);
+                half3 c = PlanetFog(alb * lit + PlanetAdditionalLights(i.posWS, half3(0, 1, 0), alb), i.posWS);
                 return half4(c, 1);
             }
             ENDHLSL

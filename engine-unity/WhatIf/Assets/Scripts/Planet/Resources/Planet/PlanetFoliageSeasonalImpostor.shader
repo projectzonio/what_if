@@ -31,6 +31,8 @@ Shader "NightRacer/PlanetFoliageSeasonalImpostor"
             #pragma multi_compile _ _PLANET_RECV
             #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE
             #pragma multi_compile_fragment _ _SHADOWS_SOFT
+            #pragma multi_compile _ _ADDITIONAL_LIGHTS
+            #pragma multi_compile _ _CLUSTER_LIGHT_LOOP
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
             #include "PlanetLight.hlsl"
@@ -205,7 +207,8 @@ Shader "NightRacer/PlanetFoliageSeasonalImpostor"
                 #endif
                 half ndl = saturate((dot(n, l.direction) + 0.35h) / 1.35h);
                 half3 lit = l.color * (ndl * l.shadowAttenuation * 0.90h) + PlanetAmbient(n);
-                half3 col = seasonalAlb * i.tint * lit;
+                half3 alb = seasonalAlb * i.tint;
+                half3 col = alb * lit + PlanetAdditionalLights(i.positionWS, n, alb);
                 col = PlanetFog(col, i.positionWS);
                 return half4(col, 1);
             }

@@ -44,6 +44,8 @@ namespace NightRacer.Kn5Test
         PlanetView pview; PlanetReport prep; Transform planetRoot; Material planetMat; PlanetSpawn pspawn; PVec3 pheading;
         double pAlt, pSpeed; string pRun; bool pEmpty;
         bool pMountainSpawn;
+        ulong pSeed = 1UL;
+        WhatIf.Planet.Surface.PlanetTerrainProfile pProfile = WhatIf.Planet.Surface.PlanetTerrainProfile.V1;
 
         string F1(double v) { return v.ToString("F1", CultureInfo.InvariantCulture); }
         string F3(double v) { return v.ToString("F3", CultureInfo.InvariantCulture); }
@@ -54,14 +56,31 @@ namespace NightRacer.Kn5Test
             srep.map = "planet";
             pRun = Arg("--stream-run", "fly");
             prep = new PlanetReport { run = pRun };
+            string pVerArg = Arg("--planet-version", "1");
+            if (pVerArg == "1") pProfile = WhatIf.Planet.Surface.PlanetTerrainProfile.V1;
+            else if (pVerArg == "2") pProfile = WhatIf.Planet.Surface.PlanetTerrainProfile.V2;
+            else { Refuse("--planet-version must be 1 or 2"); yield break; }
+            PlanetColors.ActiveProfile = pProfile;
+            string defaultSeedStr = pProfile == WhatIf.Planet.Surface.PlanetTerrainProfile.V2
+                ? WhatIf.Planet.Surface.Planet2Spawns.DefaultSeedV2.ToString(CultureInfo.InvariantCulture)
+                : "1";
+            pSeed = ulong.Parse(Arg("--planet-seed", defaultSeedStr), CultureInfo.InvariantCulture);
+            PlanetColors.ActiveSeed = pSeed;
+
             pMountainSpawn = false;
-            string spawnArg = Arg("--planet-spawn", "p1");
+            string spawnArg = Arg("--planet-spawn", pProfile == WhatIf.Planet.Surface.PlanetTerrainProfile.V2 ? "p20_city" : "p1");
             if (pRun == "fly-plane" && string.Equals(spawnArg, "mountain", StringComparison.OrdinalIgnoreCase))
             {
                 pMountainSpawn = true;
                 spawnArg = "p1";
             }
-            if (!PlanetSpawn.Find(spawnArg, out pspawn)) { Refuse("--planet-spawn unknown (p1|p1c|p2|p2e|p3|p3k|fc|orbit|mountain)"); yield break; }
+            if (!PlanetSpawn.Find(spawnArg, out pspawn)) { Refuse("--planet-spawn unknown (p1|p1c|p2|p2e|p3|p3k|fc|orbit|mountain|p20_city|p20_mountains|p20_canyon|p20_river|p20_desert|p20_orbit)"); yield break; }
+            if (pProfile == WhatIf.Planet.Surface.PlanetTerrainProfile.V2 && spawnArg.StartsWith("p20_", StringComparison.OrdinalIgnoreCase) && pSeed != WhatIf.Planet.Surface.Planet2Spawns.DefaultSeedV2)
+            {
+                var v2sp = WhatIf.Planet.Surface.Planet2Spawns.FindSpawns(PlanetColors.Surface(pSeed, pProfile));
+                for (int i = 0; i < v2sp.Length; i++)
+                    if (string.Equals(v2sp[i].Id, spawnArg, StringComparison.OrdinalIgnoreCase)) { pspawn.Dir = v2sp[i].Dir; pspawn.AltitudeM = v2sp[i].AltitudeMslM - v2sp[i].GroundM; break; }
+            }
             if (pRun != "orbit" && pRun != "fly" && pRun != "drive" && pRun != "manual" && pRun != "agent" && pRun != "shots" && pRun != "fly-plane" && pRun != "reentry" && pRun != "veg-season-check") { Refuse("--stream-run " + pRun + " is not available for --stream-map planet (fly|drive|manual|agent|shots|orbit|fly-plane|reentry|veg-season-check)"); yield break; }
             if (pspawn.Name == "p1" && Arg("--planet-heading") == null && (pRun == "fly" || pRun == "drive")) pspawn.HeadingDeg = 45;   // 45 deg: no sea within 30 km (the user ride heads for the sea at 158 deg)
             if (Arg("--planet-heading") != null) pspawn.HeadingDeg = double.Parse(Arg("--planet-heading"), CultureInfo.InvariantCulture);
@@ -76,7 +95,7 @@ namespace NightRacer.Kn5Test
             if (sh == null) { Refuse("Resources/Planet/PlanetTerrain shader missing from the player"); yield break; }
             planetMat = new Material(sh) { name = "planet terrain" };
             planetRoot = new GameObject("PlanetRoot").transform;
-            rep.kn5File = "planet anchors seed 1, spawn " + pspawn.Name + " (" + pspawn.Why + ")";
+            rep.kn5File = "planet anchors v" + pVerArg + " seed " + pSeed + ", spawn " + pspawn.Name + " (" + pspawn.Why + ")";
             Phase("planet: setup");
             yield return null;
 
@@ -106,10 +125,9 @@ namespace NightRacer.Kn5Test
             origFogEnd = RenderSettings.fogEndDistance;
 
             // the planet layer
-            ulong pSeed = ulong.Parse(Arg("--planet-seed", "1"), CultureInfo.InvariantCulture);
             bool isAgentPort = pRun == "agent" && Has("--agent-port");
             bool cols = Arg("--planet-colliders", (pRun == "drive" || pRun == "manual" || isAgentPort || pRun == "fly-plane") ? "1" : "0") == "1";
-            pview = new PlanetView(pSeed, planetRoot, planetMat)
+            pview = new PlanetView(pSeed, planetRoot, planetMat, pProfile)
             {
                 Mode = prep.emit == "shared" ? EmitMode.Shared : EmitMode.Own, Colliders = cols, BakeThread = prep.bake == "thread", UploadBudgetMs = SF("--planet-upload-ms", 1.5f),
                 ColliderRadiusM = SF("--planet-collider-m", 200f), FarOn = Arg("--planet-far", "1") != "0"
@@ -234,7 +252,7 @@ namespace NightRacer.Kn5Test
         {
             var path = new PlanetPath { D0 = pspawn.Dir.Normalized(), H0 = pheading, Speed = pSpeed };
             PVec3 dir, head; path.At(0, out dir, out head);
-            double ground = PlanetColors.Surface(1UL).Height(dir);
+            double ground = PlanetColors.Surface(pSeed, pProfile).Height(dir);
             PVec3 pos = dir * (CubeSphere.Radius + ground + pAlt);
             PlaceCamera(pos, head);
             double settle = -1;
@@ -248,7 +266,7 @@ namespace NightRacer.Kn5Test
                 yield return null;
                 float dt = Time.unscaledDeltaTime; t += dt; s += pSpeed * dt; if (t > warm) SpikeCheck(t - warm, dt);
                 path.At(s, out dir, out head);
-                double h = PlanetColors.Surface(1UL).Height(dir); smoothGround += (h - smoothGround) * (1.0 - Math.Exp(-dt / 1.0));
+                double h = PlanetColors.Surface(pSeed, pProfile).Height(dir); smoothGround += (h - smoothGround) * (1.0 - Math.Exp(-dt / 1.0));
                 pos = dir * (CubeSphere.Radius + smoothGround + pAlt);
                 Vector3 cu = pview.Frame.ToUnity(pos);
                 if (new Vector2(cu.x, cu.z).magnitude > rebaseM) pview.Rebase(dir);
@@ -271,7 +289,7 @@ namespace NightRacer.Kn5Test
         IEnumerator PlanetOrbit()
         {
             PVec3 d = pspawn.Dir.Normalized(), hd = pspawn.Heading(); double a0 = pspawn.AltitudeM > 1e6 ? pspawn.AltitudeM : 2e7, a1 = Arg("--planet-altitude") != null ? pAlt : 50.0;
-            double descent = SF("--planet-descent-s", 120f), hold = SF("--planet-hold-s", 20f), warm = SF("--warmup", 2f), ground = PlanetColors.Surface(1UL).Height(d); prep.descentS = descent;
+            double descent = SF("--planet-descent-s", 120f), hold = SF("--planet-hold-s", 20f), warm = SF("--warmup", 2f), ground = PlanetColors.Surface(pSeed, pProfile).Height(d); prep.descentS = descent;
             Func<double, double> alt = tt => tt >= descent ? a1 : Math.Exp(Math.Log(a0) + (Math.Log(a1) - Math.Log(a0)) * (tt / descent));
             Action<double> place = a =>
             {
@@ -314,7 +332,7 @@ namespace NightRacer.Kn5Test
         IEnumerator PlanetCar(bool manual)
         {
             PVec3 d0 = pspawn.Dir.Normalized();
-            PlaceCamera(d0 * (CubeSphere.Radius + PlanetColors.Surface(1UL).Height(d0) + 3.0), pheading);
+            PlaceCamera(d0 * (CubeSphere.Radius + PlanetColors.Surface(pSeed, pProfile).Height(d0) + 3.0), pheading);
             double settle = -1;
             yield return PlanetSettle(() => Vector3.zero, 160, 240, 20, v => settle = v);
             prep.settleS = settle; Check("planet: spawn area integrated + colliders ready", settle >= 0, settle >= 0 ? F1(settle) + " s" : "timeout 240 s");
@@ -337,10 +355,52 @@ namespace NightRacer.Kn5Test
                 FrameCap.ApplyForDrive(gameObject, "kn5-planet-manual");
             }
             var hud = gameObject.AddComponent<PlanetHud>();
-            // RG-202: interactive Growth & Season preview sliders in manual mode
-            hud.ShowVegSliders = manual && PlanetSeasonalVegState.Enabled;
+            NightRacer.Kn5Test.CspLights.CspHeadlights carHeadlights = null;
+            NightRacer.Flight.PlanetGlobeMap carGlobeMap = null;
+            NightRacer.Flight.FlightNavHud carNavHud = null;
+            PlanetEnvHud carEnvHud = null;
             if (isAgent) PlanetAgentInit(rig);
-            else if (manual) { PlayerInit(ctl, rig); string sc = Arg("--planet-script", ""); if (sc == "walk") StartCoroutine(PlanetWalkScript()); else if (sc == "chase") StartCoroutine(PlanetChaseScript()); else if (sc == "jshot") StartCoroutine(PlanetJunctionShotScript()); }   // RG-188; RG-192 rework 1/2: chase + junction shots
+            else if (manual)
+            {
+                PlayerInit(ctl, rig);
+                string sc = Arg("--planet-script", "");
+                if (sc == "walk") StartCoroutine(PlanetWalkScript());
+                else if (sc == "chase") StartCoroutine(PlanetChaseScript());
+                else if (sc == "jshot") StartCoroutine(PlanetJunctionShotScript());
+
+                carHeadlights = new GameObject("PlanetCarHeadlights").AddComponent<NightRacer.Kn5Test.CspLights.CspHeadlights>();
+                carHeadlights.Init(car.transform);
+                carHeadlights.gameObject.SetActive(planetLightsOn);
+
+                carGlobeMap = gameObject.AddComponent<NightRacer.Flight.PlanetGlobeMap>();
+                carGlobeMap.InitCar(pview, pSeed, cam, true,
+                    () => pview.Frame.FromUnity(onFoot && pplayer != null ? pplayer.transform.position : rb.position).Normalized(),
+                    () => pview.Frame.DirFromUnity(onFoot && pplayer != null ? pplayer.transform.forward : car.transform.forward),
+                    () => {
+                        PVec3 d = pview.Frame.FromUnity(car.transform.position).Normalized();
+                        Vector3 f = car.transform.forward; f.y = 0f;
+                        if (f.sqrMagnitude < 1e-4f) f = Vector3.forward;
+                        return (float)WhatIf.Planet.Surface.PlanetNavigation.TrueNorthHeadingDeg(d, pview.Frame.DirFromUnity(f.normalized));
+                    });
+
+                carNavHud = gameObject.AddComponent<NightRacer.Flight.FlightNavHud>();
+                carNavHud.CarNavMode = true;
+                carNavHud.PView = pview;
+                carNavHud.GlobeMap = carGlobeMap;
+                carNavHud.Cam = cam;
+                carNavHud.Seed = pSeed;
+                carNavHud.ExternalDir = carGlobeMap.ExternalDir;
+                carNavHud.ExternalHeadingDeg = carGlobeMap.ExternalHeadingDeg;
+                carNavHud.ExternalSpeedMs = () => rb != null ? rb.linearVelocity.magnitude : 0f;
+
+                carEnvHud = gameObject.AddComponent<PlanetEnvHud>();
+                carEnvHud.Runner = this;
+                carEnvHud.GlobeMap = carGlobeMap;
+                carEnvHud.IsFlightMode = false;
+                carEnvHud.VegOpen = PlanetSeasonalVegState.Enabled;
+                carEnvHud.GetLightsOn = () => planetLightsOn;
+                carEnvHud.SetLightsOn = on => { planetLightsOn = on; if (carHeadlights != null) carHeadlights.gameObject.SetActive(on); };
+            }   // RG-188; RG-192 rework 1/2: chase + junction shots
             PVec3 rollPos = pview.Frame.FromUnity(spawn), rollFwd = pheading; double rollT = 0;
             var path = new PlanetPath { D0 = d0, H0 = pheading, Speed = pSpeed };
             PVec3 pn = PVec3.Cross(d0, pheading).Normalized();
@@ -353,6 +413,27 @@ namespace NightRacer.Kn5Test
             {
                 yield return null;
                 float dt = Time.unscaledDeltaTime; t += dt; if (!manual && t > warm) SpikeCheck(t - warm, dt);
+                PlanetDayNightTick(dt);
+                if (manual && !isAgent && UnityEngine.Input.GetKeyDown(KeyCode.L))
+                {
+                    planetLightsOn = !planetLightsOn;
+                    if (carHeadlights != null) carHeadlights.gameObject.SetActive(planetLightsOn);
+                }
+                if (manual && carGlobeMap != null && carGlobeMap.TryConsumeCarJump(out PVec3 jumpDir))
+                {
+                    if (onFoot) ToggleFoot();
+                    pview.Rebase(jumpDir.Normalized());
+                    double jumpSt = -1;
+                    yield return PlanetSettle(() => Vector3.zero, 140, 60, 8, v => jumpSt = v);
+                    RaycastHit jh;
+                    Vector3 jPos = UPhysics.Raycast(new Vector3(0f, 5000f, 0f), Vector3.down, out jh, 10000f, ~0, QueryTriggerInteraction.Ignore)
+                        ? jh.point + Vector3.up * 0.5f
+                        : new Vector3(0f, (float)Math.Max(0.0, PlanetColors.Surface(pSeed, pProfile).Height(jumpDir)) + 1.5f, 0f);
+                    Quaternion jRot = Quaternion.LookRotation(Vector3.forward, Vector3.up);
+                    adapter.RequestTeleport(jPos, jRot, Vector3.zero, Vector3.zero);
+                    rollPos = pview.Frame.FromUnity(jPos);
+                    lastPos = jPos;
+                }
                 if (restoreInterp) { rb.interpolation = interp; restoreInterp = false; }
                 // rebase when the car is rebaseM away from the origin (horizontal)
                 PlayerFrame(pview.Frame.ToUnity(rollPos) + Vector3.up * 0.6f);   // RG-188: F / R
@@ -403,6 +484,10 @@ namespace NightRacer.Kn5Test
                 }
             }
             if (isAgent) PlanetAgentEnd();
+            if (carEnvHud != null) Destroy(carEnvHud);
+            if (carNavHud != null) Destroy(carNavHud);
+            if (carGlobeMap != null) Destroy(carGlobeMap);
+            if (carHeadlights != null) Destroy(carHeadlights.gameObject);
             Destroy(hud); PlayerDestroy();
             prep.distanceM = travelled; prep.maxRebaseJumpM = maxJump;
             if (!manual) FillFrameStats(frameMs, drawsMax, drawsSum, trisMax, peakPriv, recorded);

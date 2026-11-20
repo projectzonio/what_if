@@ -29,6 +29,8 @@ Shader "NightRacer/PlanetFoliageSeasonalBark"
             #pragma multi_compile _ _PLANET_RECV
             #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE
             #pragma multi_compile_fragment _ _SHADOWS_SOFT
+            #pragma multi_compile _ _ADDITIONAL_LIGHTS
+            #pragma multi_compile _ _CLUSTER_LIGHT_LOOP
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
             #include "PlanetLight.hlsl"
@@ -119,7 +121,7 @@ Shader "NightRacer/PlanetFoliageSeasonalBark"
                 #else
                 Light l = GetMainLight();
                 #endif
-                half3 col = PlanetShade(alb, n, v, l, i.ao, (half)_Roughness);
+                half3 col = PlanetShade(alb, n, v, l, i.ao, (half)_Roughness) + PlanetAdditionalLights(i.positionWS, n, alb);
                 col = PlanetFog(col, i.positionWS);
                 return half4(col, 1);
             }

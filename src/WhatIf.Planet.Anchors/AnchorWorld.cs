@@ -94,7 +94,7 @@ namespace WhatIf.Planet.Anchors
             spec.City = new NightRacer.WorldGen.V2(0, 0); spec.CityRadiusM = s.RadiusM;
             try
             {
-                Gen = Generator.Run(spec, WorldRules.Synthetic(), (x, z) => AnchorWorld.ThreadSurface(seed).Height(Chart.ToDir(x, z)), (x, z) => { var k = AnchorWorld.ThreadSurface(seed).Kind(Chart.ToDir(x, z)); return k == SurfaceKind.Ocean || k == SurfaceKind.Sea || k == SurfaceKind.Lake; });
+                Gen = Generator.Run(spec, w.Rules, (x, z) => AnchorWorld.ThreadSurface(seed, w.Profile).Height(Chart.ToDir(x, z)), (x, z) => { var k = AnchorWorld.ThreadSurface(seed, w.Profile).Kind(Chart.ToDir(x, z)); return k == SurfaceKind.Ocean || k == SurfaceKind.Sea || k == SurfaceKind.Lake; });
             }
             catch (InvalidOperationException e) { Failed = e.Message; }
             if (Gen != null)
@@ -116,12 +116,69 @@ namespace WhatIf.Planet.Anchors
     public sealed class AnchorWorld
     {
         public readonly ulong Seed;
-        public AnchorWorld(ulong seed) { Seed = seed; }
+        public readonly PlanetTerrainProfile Profile;
+        public readonly WorldRules Rules;
+        public AnchorWorld(ulong seed) : this(seed, PlanetTerrainProfile.V1) { }
+        public AnchorWorld(ulong seed, PlanetTerrainProfile profile)
+        {
+            Seed = seed;
+            Profile = profile;
+            Rules = profile == PlanetTerrainProfile.V2 ? LoadV2Rules() : WorldRules.Synthetic();
+        }
 
-        [ThreadStatic] static PlanetSurface tsSurf; [ThreadStatic] static SettlementField tsField; [ThreadStatic] static CorridorBuilder tsBuilder;
-        public static PlanetSurface ThreadSurface(ulong seed) { var s = tsSurf; if (s == null || s.Seed != seed) { tsSurf = s = new PlanetSurface(seed); tsField = null; tsBuilder = null; } return s; }
-        public SettlementField Field { get { var s = ThreadSurface(Seed); return tsField ?? (tsField = new SettlementField(Seed, s)); } }
-        public CorridorBuilder Builder { get { var s = ThreadSurface(Seed); return tsBuilder ?? (tsBuilder = new CorridorBuilder(s)); } }
+        static readonly object v2RulesGate = new object();
+        static WorldRules cachedV2Rules;
+        static WorldRules LoadV2Rules()
+        {
+            lock (v2RulesGate)
+            {
+                if (cachedV2Rules != null) return cachedV2Rules;
+                try
+                {
+                    string[] starts = { Environment.CurrentDirectory, AppContext.BaseDirectory };
+                    for (int s = 0; s < starts.Length; s++)
+                    {
+                        string dir = starts[s];
+                        for (int k = 0; k < 8 && !string.IsNullOrEmpty(dir); k++)
+                        {
+                            string cand = System.IO.Path.Combine(dir, "artifacts", "worldgen", "world-rules-global-v2.json");
+                            if (System.IO.File.Exists(cand))
+                            {
+                                byte[] bytes = System.IO.File.ReadAllBytes(cand);
+                                string sha;
+                                using (var hasher = System.Security.Cryptography.SHA256.Create())
+                                {
+                                    byte[] h = hasher.ComputeHash(bytes);
+                                    sha = BitConverter.ToString(h).Replace("-", "").ToLowerInvariant();
+                                }
+                                cachedV2Rules = WorldRules.FromJson(System.Text.Encoding.UTF8.GetString(bytes), sha);
+                                return cachedV2Rules;
+                            }
+                            dir = System.IO.Path.GetDirectoryName(dir);
+                        }
+                    }
+                }
+                catch { }
+                cachedV2Rules = WorldRules.Synthetic();
+                return cachedV2Rules;
+            }
+        }
+
+        [ThreadStatic] static PlanetSurface tsSurf; [ThreadStatic] static PlanetTerrainProfile tsProfile; [ThreadStatic] static SettlementField tsField; [ThreadStatic] static CorridorBuilder tsBuilder;
+        public static PlanetSurface ThreadSurface(ulong seed, PlanetTerrainProfile profile = PlanetTerrainProfile.V1)
+        {
+            var s = tsSurf;
+            if (s == null || s.Seed != seed || tsProfile != profile)
+            {
+                tsSurf = s = new PlanetSurface(seed, profile);
+                tsProfile = profile;
+                tsField = null;
+                tsBuilder = null;
+            }
+            return s;
+        }
+        public SettlementField Field { get { var s = ThreadSurface(Seed, Profile); return tsField ?? (tsField = new SettlementField(Seed, s)); } }
+        public CorridorBuilder Builder { get { var s = ThreadSurface(Seed, Profile); return tsBuilder ?? (tsBuilder = new CorridorBuilder(s)); } }
 
         readonly ConcurrentDictionary<RegionId, Link[]> regionLinks = new ConcurrentDictionary<RegionId, Link[]>();
         readonly ConcurrentDictionary<ulong, RoutedLink> routed = new ConcurrentDictionary<ulong, RoutedLink>();   // null value = unroutable

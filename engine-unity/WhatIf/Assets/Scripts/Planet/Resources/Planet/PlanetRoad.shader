@@ -30,6 +30,8 @@ Shader "NightRacer/PlanetRoad"
             #pragma fragment Frag
             #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE
             #pragma multi_compile_fragment _ _SHADOWS_SOFT
+            #pragma multi_compile _ _ADDITIONAL_LIGHTS
+            #pragma multi_compile _ _CLUSTER_LIGHT_LOOP
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
             #include "PlanetLight.hlsl"
@@ -110,7 +112,7 @@ Shader "NightRacer/PlanetRoad"
                 half3 n = normalize(T * nxy.x + B * nxy.y + N * sqrt(saturate(1.0h - dot(nxy, nxy))));
                 half3 vdir = normalize((half3)(_WorldSpaceCameraPos - i.posWS));
                 Light l = PlanetMainLight(i.posWS);
-                half3 c = PlanetShade(alb, n, vdir, l, ao, rough);
+                half3 c = PlanetShade(alb, n, vdir, l, ao, rough) + PlanetAdditionalLights(i.posWS, n, alb);
                 c = PlanetFog(c, i.posWS);
                 return half4(c, 1);
             }

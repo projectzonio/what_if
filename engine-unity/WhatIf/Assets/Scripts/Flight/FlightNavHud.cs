@@ -26,6 +26,10 @@ namespace NightRacer.Flight
         public ulong Seed = 1;
         public string StreamInfo = "";
         public bool ShowControlsHint = true;
+        public bool CarNavMode;
+        public Func<PVec3> ExternalDir;
+        public Func<float> ExternalHeadingDeg;
+        public Func<float> ExternalSpeedMs;
         public bool ReentryHudActive;
         public string ReentryLine1 = "";
         public string ReentryLine2 = "";
@@ -307,7 +311,7 @@ namespace NightRacer.Flight
 
         void Update()
         {
-            if (Plane == null) return;
+            if (Plane == null || CarNavMode) return;
             EvaluateCfit();
         }
 
@@ -343,43 +347,51 @@ namespace NightRacer.Flight
         void UpdateCachedStrings()
         {
             var ic = CultureInfo.InvariantCulture;
-            float kmh = Plane.SpeedMs * 3.6f;
-            int ikmh = Mathf.RoundToInt(kmh);
-            if (ikmh != kSpd) { kSpd = ikmh; sSpd = ikmh.ToString(ic); }
+            float spdMs = Plane != null ? Plane.SpeedMs : (ExternalSpeedMs != null ? ExternalSpeedMs() : 0f);
+            float hdgDeg = Plane != null ? Plane.HeadingDeg : (ExternalHeadingDeg != null ? ExternalHeadingDeg() : 0f);
+            PVec3 curDir = Plane != null ? Plane.PlanetDir : (ExternalDir != null ? ExternalDir() : new PVec3(0, 1, 0));
 
-            int ims = Mathf.RoundToInt(Plane.SpeedMs);
-            if (ims != kMs) { kMs = ims; sMs = ims.ToString(ic) + " m/s"; }
-
-            int imach = Mathf.RoundToInt(Plane.LastAero.Mach * 100f);
-            if (imach != kMach) { kMach = imach; sMach = "M " + (imach * 0.01f).ToString("0.00", ic); }
-
-            int msl = Mathf.RoundToInt((float)Plane.AltMslM);
-            int ikm = msl >= 0 ? msl / 1000 : -((-msl) / 1000);
-            if (ikm != kAltKm) { kAltKm = ikm; sAltKm = ikm.ToString(ic) + " km"; }
-            if (msl != kAltMsl) { kAltMsl = msl; sAltMsl = "MSL " + msl.ToString(ic) + " m"; }
-
-            int agl = Mathf.RoundToInt((float)Plane.AltAglM);
-            if (agl != kAltAgl) { kAltAgl = agl; sAltAgl = "AGL " + agl.ToString(ic) + " m"; }
-
-            int ivs = Mathf.RoundToInt(Plane.VerticalSpeedMs * 10f);
-            if (ivs != kVs) { kVs = ivs; sVs = "VS " + (ivs * 0.1f).ToString("+0.0;-0.0;0.0", ic); }
-
-            int ihdg = Mathf.RoundToInt(Plane.HeadingDeg) % 360;
+            int ihdg = Mathf.RoundToInt(hdgDeg) % 360;
+            if (ihdg < 0) ihdg += 360;
             if (ihdg != kHdg) { kHdg = ihdg; sHdg = "HDG " + ihdg.ToString("000", ic); }
 
-            int ithr = Mathf.RoundToInt(Plane.AppliedInput.Throttle * 100f);
-            if (ithr != kThr) { kThr = ithr; sThr = "THR " + ithr.ToString(ic) + "%"; }
+            if (Plane != null)
+            {
+                float kmh = spdMs * 3.6f;
+                int ikmh = Mathf.RoundToInt(kmh);
+                if (ikmh != kSpd) { kSpd = ikmh; sSpd = ikmh.ToString(ic); }
 
-            int ig = Mathf.RoundToInt(Plane.LoadFactorG * 100f);
-            if (ig != kG) { kG = ig; sG = "G " + (ig * 0.01f).ToString("0.00", ic); }
+                int ims = Mathf.RoundToInt(spdMs);
+                if (ims != kMs) { kMs = ims; sMs = ims.ToString(ic) + " m/s"; }
+
+                int imach = Mathf.RoundToInt(Plane.LastAero.Mach * 100f);
+                if (imach != kMach) { kMach = imach; sMach = "M " + (imach * 0.01f).ToString("0.00", ic); }
+
+                int msl = Mathf.RoundToInt((float)Plane.AltMslM);
+                int ikm = msl >= 0 ? msl / 1000 : -((-msl) / 1000);
+                if (ikm != kAltKm) { kAltKm = ikm; sAltKm = ikm.ToString(ic) + " km"; }
+                if (msl != kAltMsl) { kAltMsl = msl; sAltMsl = "MSL " + msl.ToString(ic) + " m"; }
+
+                int agl = Mathf.RoundToInt((float)Plane.AltAglM);
+                if (agl != kAltAgl) { kAltAgl = agl; sAltAgl = "AGL " + agl.ToString(ic) + " m"; }
+
+                int ivs = Mathf.RoundToInt(Plane.VerticalSpeedMs * 10f);
+                if (ivs != kVs) { kVs = ivs; sVs = "VS " + (ivs * 0.1f).ToString("+0.0;-0.0;0.0", ic); }
+
+                int ithr = Mathf.RoundToInt(Plane.AppliedInput.Throttle * 100f);
+                if (ithr != kThr) { kThr = ithr; sThr = "THR " + ithr.ToString(ic) + "%"; }
+
+                int ig = Mathf.RoundToInt(Plane.LoadFactorG * 100f);
+                if (ig != kG) { kG = ig; sG = "G " + (ig * 0.01f).ToString("0.00", ic); }
+            }
 
             if (GlobeMap != null && GlobeMap.HasWaypoint && PView != null)
             {
                 double distM = GlobeMap.DistanceToWaypointM;
                 int idist = (int)Math.Round(distM * 0.01); // 100 m steps
-                double etaS = distM / Math.Max(Plane.SpeedMs, 10f);
+                double etaS = distM / Math.Max(spdMs, 10f);
                 int ieta = (int)Math.Round(etaS);
-                double xtkM = PlanetNavigation.CrossTrackErrorM(Plane.PlanetDir, GlobeMap.RouteStartDir, GlobeMap.WaypointDir);
+                double xtkM = PlanetNavigation.CrossTrackErrorM(curDir, GlobeMap.RouteStartDir, GlobeMap.WaypointDir);
                 int ixtk = (int)Math.Round(xtkM * 0.01);
                 if (idist != kWpDist || ieta != kWpEta || ixtk != kWpXtk)
                 {
@@ -395,12 +407,20 @@ namespace NightRacer.Flight
 
         void OnGUI()
         {
-            if (Plane == null) return;
+            if (Plane == null && !CarNavMode) return;
             EnsureAssets();
             if (Event.current.type != EventType.Repaint) return;
             if (GlobeMap != null && GlobeMap.IsGlobeOpen) return; // Globe UI owns screen when open
 
             UpdateCachedStrings();
+
+            if (CarNavMode)
+            {
+                DrawCompassTape();
+                DrawWaypointAndStrip3D();
+                GUI.color = Color.white;
+                return;
+            }
 
             DrawTopStatus();
             DrawCompassTape();
@@ -491,7 +511,8 @@ namespace NightRacer.Flight
             GUI.BeginGroup(rc);
             float cx = w * 0.5f;
             const float pxPerDeg = 3.6f; // +-52 deg visible
-            float hdg = Plane.HeadingDeg;
+            float hdg = Plane != null ? Plane.HeadingDeg : (ExternalHeadingDeg != null ? ExternalHeadingDeg() : 0f);
+            PVec3 curDir = Plane != null ? Plane.PlanetDir : (ExternalDir != null ? ExternalDir() : new PVec3(0, 1, 0));
 
             for (int i = 0; i < 72; i++)
             {
@@ -512,7 +533,7 @@ namespace NightRacer.Flight
             // Waypoint bearing bug
             if (GlobeMap != null && GlobeMap.HasWaypoint)
             {
-                float wpBearing = (float)PlanetNavigation.GreatCircleBearingDeg(Plane.PlanetDir, GlobeMap.WaypointDir);
+                float wpBearing = (float)PlanetNavigation.GreatCircleBearingDeg(curDir, GlobeMap.WaypointDir);
                 float diff = FlightAssist.WrapAngleDeg(wpBearing - hdg);
                 float clamped = Mathf.Clamp(diff, -48f, 48f);
                 float bx = cx + clamped * pxPerDeg;

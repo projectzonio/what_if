@@ -49,7 +49,18 @@ namespace NightRacer.Flight
         public PlaneController Plane;
         public PlanetView PView;
         public ulong Seed = 1;
+        public PlanetTerrainProfile Profile = PlanetTerrainProfile.V1;
         public bool ManualInputEnabled = true;
+
+        public bool IsCarMode;
+        public Func<PVec3> ExternalDir;
+        public Func<PVec3> ExternalFwd;
+        public Func<float> ExternalHeadingDeg;
+
+        public PVec3 VehicleDir => Plane != null ? Plane.PlanetDir : (ExternalDir != null ? ExternalDir() : new PVec3(0, 1, 0));
+        public PVec3 VehicleFwd => Plane != null ? (PView != null ? PView.Frame.DirFromUnity(Plane.transform.forward) : new PVec3(0, 0, 1)) : (ExternalFwd != null ? ExternalFwd() : new PVec3(0, 0, 1));
+        public float VehicleHeadingDeg => Plane != null ? Plane.HeadingDeg : (ExternalHeadingDeg != null ? ExternalHeadingDeg() : 0f);
+        bool HasVehicle => Plane != null || (IsCarMode && ExternalDir != null);
 
         public MapMode Mode { get; private set; } = MapMode.Radar;
         public bool IsGlobeOpen => Mode == MapMode.Globe;
@@ -72,12 +83,14 @@ namespace NightRacer.Flight
         public bool ShowPeakPins = true;
         public bool ShowCityPins = true;
 
-        public double DistanceToWaypointM => (HasWaypoint && Plane != null)
-            ? PlanetNavigation.GreatCircleDistanceM(Plane.PlanetDir, WaypointDir)
+        public double DistanceToWaypointM => (HasWaypoint && HasVehicle)
+            ? PlanetNavigation.GreatCircleDistanceM(VehicleDir, WaypointDir)
             : 0.0;
 
         bool hasPendingJump;
         ApproachJumpRequest pendingJump;
+        bool hasPendingCarJump;
+        PVec3 pendingCarJumpDir;
 
         MapMode preGlobeMode = MapMode.Radar;
         GameObject globeRoot;
@@ -128,13 +141,33 @@ namespace NightRacer.Flight
         public void Init(PlaneController plane, PlanetView pv, ulong seed, Camera mainCam, bool manualInput)
         {
             Plane = plane;
+            IsCarMode = false;
             PView = pv;
             Seed = seed;
+            Profile = pv != null ? pv.Profile : PlanetColors.ActiveProfile;
             ManualInputEnabled = manualInput;
             if (mainCam != null) mainCam.cullingMask &= ~(1 << GlobeLayer);
 
             BuildGlobeRig();
-            if (Plane != null) CenterGlobeOn(Plane.PlanetDir);
+            if (HasVehicle) CenterGlobeOn(VehicleDir);
+            BeginBake();
+        }
+
+        public void InitCar(PlanetView pv, ulong seed, Camera mainCam, bool manualInput, Func<PVec3> getDir, Func<PVec3> getFwd, Func<float> getHdg)
+        {
+            Plane = null;
+            IsCarMode = true;
+            ExternalDir = getDir;
+            ExternalFwd = getFwd;
+            ExternalHeadingDeg = getHdg;
+            PView = pv;
+            Seed = seed;
+            Profile = pv != null ? pv.Profile : PlanetColors.ActiveProfile;
+            ManualInputEnabled = manualInput;
+            if (mainCam != null) mainCam.cullingMask &= ~(1 << GlobeLayer);
+
+            BuildGlobeRig();
+            if (HasVehicle) CenterGlobeOn(VehicleDir);
             BeginBake();
         }
 
@@ -144,17 +177,18 @@ namespace NightRacer.Flight
             if (mode == MapMode.Globe)
             {
                 preGlobeMode = Mode == MapMode.Globe ? MapMode.Radar : Mode;
-                if (Plane != null)
+                if (HasVehicle)
                 {
+                    PVec3 vd = VehicleDir;
                     PVec3 focus = HasWaypoint
-                        ? PlanetNavigation.GreatCirclePoint(Plane.PlanetDir, WaypointDir, 0.5)
-                        : Plane.PlanetDir;
+                        ? PlanetNavigation.GreatCirclePoint(vd, WaypointDir, 0.5)
+                        : vd;
                     CenterGlobeOn(focus);
                 }
             }
             Mode = mode;
             UpdateGlobeActive();
-            if (ManualInputEnabled)
+            if (ManualInputEnabled && !IsCarMode)
             {
                 try
                 {
@@ -181,13 +215,13 @@ namespace NightRacer.Flight
         public void SetWaypoint(PVec3 dir, string name, bool resolveStrip = true)
         {
             PVec3 d = dir.Normalized();
-            var surf = PlanetColors.Surface(Seed);
+            var surf = PlanetColors.Surface(Seed, Profile);
             WaypointDir = d;
             WaypointElevM = Math.Max(0.0, surf.Height(d));
             WaypointName = string.IsNullOrEmpty(name) ? "Waypoint" : name;
             HasWaypoint = true;
-            RouteStartDir = Plane != null ? Plane.PlanetDir : d;
-            if (resolveStrip)
+            RouteStartDir = HasVehicle ? VehicleDir : d;
+            if (resolveStrip && !IsCarMode)
             {
                 ActiveStrip = PlanetNavigation.FindMountainStrip(surf, d, 15000.0);
                 if (ActiveStrip.Found)
@@ -225,7 +259,15 @@ namespace NightRacer.Flight
 
         public void RequestApproachJump()
         {
-            if (!HasWaypoint || Plane == null) return;
+            if (!HasWaypoint || !HasVehicle) return;
+            if (IsCarMode)
+            {
+                pendingCarJumpDir = WaypointDir;
+                hasPendingCarJump = true;
+                if (Mode == MapMode.Globe) SetMode(preGlobeMode);
+                return;
+            }
+            if (Plane == null) return;
             PVec3 target = ActiveStrip.Found ? ActiveStrip.CenterDir : WaypointDir;
             double targetElev = ActiveStrip.Found ? ActiveStrip.ElevationM : WaypointElevM;
             double curDist = PlanetNavigation.GreatCircleDistanceM(Plane.PlanetDir, target);
@@ -302,6 +344,14 @@ namespace NightRacer.Flight
             return true;
         }
 
+        public bool TryConsumeCarJump(out PVec3 targetDir)
+        {
+            if (!hasPendingCarJump) { targetDir = default; return false; }
+            hasPendingCarJump = false;
+            targetDir = pendingCarJumpDir;
+            return true;
+        }
+
         public Vector3 WaypointWorldPos(PlanetFrame frame)
         {
             PVec3 d = ActiveStrip.Found ? ActiveStrip.CenterDir : WaypointDir;
@@ -313,6 +363,7 @@ namespace NightRacer.Flight
         {
             bakeSw = Stopwatch.StartNew();
             ulong s = Seed;
+            PlanetTerrainProfile prof = Profile;
             bakeCoordinatorTask = Task.Run(() =>
             {
                 var faceTasks = new Task[4];
@@ -324,7 +375,7 @@ namespace NightRacer.Flight
                 {
                     faceTasks[w] = Task.Run(() =>
                     {
-                        var surf = new PlanetSurface(s);
+                        var surf = new PlanetSurface(s, prof);
                         while (true)
                         {
                             int fi;
@@ -356,9 +407,9 @@ namespace NightRacer.Flight
                 // Scan peaks & major settlements concurrently with face workers
                 var metaTask = Task.Run(() =>
                 {
-                    var metaSurf = new PlanetSurface(s);
+                    var metaSurf = new PlanetSurface(s, prof);
                     workerPeaks = PlanetNavigation.ScanPeaks(metaSurf, 8, 1500.0, 500000.0);
-                    workerCities = ScanMajorCities(s, metaSurf);
+                    workerCities = ScanMajorCities(s, prof, metaSurf);
                 });
 
                 Task.WaitAll(faceTasks);
@@ -367,11 +418,26 @@ namespace NightRacer.Flight
             });
         }
 
-        static List<CityPin> ScanMajorCities(ulong seed, PlanetSurface surf)
+        static List<CityPin> ScanMajorCities(ulong seed, PlanetTerrainProfile prof, PlanetSurface surf)
         {
             var sf = new SettlementField(seed, surf);
             var seen = new HashSet<ulong>();
             var list = new List<CityPin>(48);
+            if (prof == PlanetTerrainProfile.V2)
+            {
+                var v2Spawns = Planet2Spawns.FindSpawns(surf);
+                for (int i = 0; i < v2Spawns.Length; i++)
+                {
+                    if (v2Spawns[i].Id == "p20_orbit") continue;
+                    list.Add(new CityPin
+                    {
+                        Dir = v2Spawns[i].Dir,
+                        HeightM = v2Spawns[i].GroundM,
+                        Class = SettlementClass.City,
+                        Name = v2Spawns[i].Id
+                    });
+                }
+            }
             const int n = 512;
             double golden = Math.PI * (3.0 - Math.Sqrt(5.0));
             for (int i = 0; i < n; i++)
@@ -600,12 +666,13 @@ namespace NightRacer.Flight
             }
 
             // Kick off background radar bake if needed
-            if (Mode == MapMode.Radar && Plane != null && (radarTask == null || radarTask.IsCompleted))
+            if (Mode == MapMode.Radar && HasVehicle && (radarTask == null || radarTask.IsCompleted))
             {
-                double moveDist = hasRadarCenter ? PlanetNavigation.GreatCircleDistanceM(Plane.PlanetDir, radarCenterDir) : double.MaxValue;
+                PVec3 vd = VehicleDir;
+                double moveDist = hasRadarCenter ? PlanetNavigation.GreatCircleDistanceM(vd, radarCenterDir) : double.MaxValue;
                 if (!hasRadarCenter || moveDist > RadarViewM * 0.12 || Math.Abs(RadarViewM - radarBakedRangeM) > 100f)
                 {
-                    StartRadarBake(Plane.PlanetDir, RadarViewM);
+                    StartRadarBake(vd, RadarViewM);
                 }
             }
 
@@ -708,11 +775,12 @@ namespace NightRacer.Flight
             radarPendingDir = centerDir.Normalized();
             radarPendingRangeM = rangeM;
             ulong s = Seed;
+            PlanetTerrainProfile prof = Profile;
             PVec3 d0 = radarPendingDir;
             float rM = rangeM;
             radarTask = Task.Run(() =>
             {
-                var surf = new PlanetSurface(s);
+                var surf = new PlanetSurface(s, prof);
                 PlanetNavigation.TangentNorthEast(d0, out PVec3 east, out PVec3 north);
                 var buf = new Color32[RadarTexSize * RadarTexSize];
                 double half = rM * 0.5;
@@ -948,6 +1016,8 @@ namespace NightRacer.Flight
 
         void DrawRadar()
         {
+            if (!HasVehicle) return;
+            PVec3 vd = VehicleDir;
             const float size = 260f;
             var panel = new Rect(Screen.width - size - 14f, 14f, size, size);
             GUI.color = new Color(0f, 0f, 0f, 0.7f);
@@ -957,7 +1027,7 @@ namespace NightRacer.Flight
             if (radarTex != null && hasRadarCenter)
             {
                 PlanetNavigation.TangentNorthEast(radarCenterDir, out PVec3 cEast, out PVec3 cNorth);
-                PVec3 delta = Plane.PlanetDir * CubeSphere.Radius - radarCenterDir * CubeSphere.Radius;
+                PVec3 delta = vd * CubeSphere.Radius - radarCenterDir * CubeSphere.Radius;
                 float offX = (float)PVec3.Dot(delta, cEast);
                 float offZ = (float)PVec3.Dot(delta, cNorth);
                 float halfSpan = radarBakedRangeM * 0.5f;
@@ -974,11 +1044,11 @@ namespace NightRacer.Flight
             }
 
             float k = size / RadarViewM;
-            PlanetNavigation.TangentNorthEast(Plane.PlanetDir, out PVec3 pEast, out PVec3 pNorth);
+            PlanetNavigation.TangentNorthEast(vd, out PVec3 pEast, out PVec3 pNorth);
 
             Vector2 DirToRadar(PVec3 d)
             {
-                PVec3 rel = (d.Normalized() - Plane.PlanetDir) * CubeSphere.Radius;
+                PVec3 rel = (d.Normalized() - vd) * CubeSphere.Radius;
                 float ex = (float)PVec3.Dot(rel, pEast);
                 float nz = (float)PVec3.Dot(rel, pNorth);
                 return new Vector2(size * 0.5f + ex * k, size * 0.5f - nz * k);
@@ -988,7 +1058,7 @@ namespace NightRacer.Flight
             if (HasWaypoint)
             {
                 PVec3 wp = ActiveStrip.Found ? ActiveStrip.CenterDir : WaypointDir;
-                Vector2 a = DirToRadar(Plane.PlanetDir);
+                Vector2 a = DirToRadar(vd);
                 Vector2 b = DirToRadar(wp);
                 DrawLine2D(a, b, 2.5f, RouteCol);
                 Vector2 cl = new Vector2(Mathf.Clamp(b.x, 8f, size - 8f), Mathf.Clamp(b.y, 8f, size - 8f));
@@ -1001,7 +1071,7 @@ namespace NightRacer.Flight
             {
                 for (int i = 0; i < peaks.Count; i++)
                 {
-                    if (PlanetNavigation.GreatCircleDistanceM(Plane.PlanetDir, peaks[i].Dir) > RadarViewM * 0.72) continue;
+                    if (PlanetNavigation.GreatCircleDistanceM(vd, peaks[i].Dir) > RadarViewM * 0.72) continue;
                     Vector2 p = DirToRadar(peaks[i].Dir);
                     GUI.color = new Color(1f, 0.72f, 0.2f, 1f);
                     GUI.DrawTexture(new Rect(p.x - 5f, p.y - 5f, 10f, 10f), pinTex);
@@ -1011,17 +1081,17 @@ namespace NightRacer.Flight
             {
                 for (int i = 0; i < cities.Count; i++)
                 {
-                    if (PlanetNavigation.GreatCircleDistanceM(Plane.PlanetDir, cities[i].Dir) > RadarViewM * 0.72) continue;
+                    if (PlanetNavigation.GreatCircleDistanceM(vd, cities[i].Dir) > RadarViewM * 0.72) continue;
                     Vector2 p = DirToRadar(cities[i].Dir);
                     GUI.color = new Color(0.85f, 0.95f, 1f, 0.95f);
                     GUI.DrawTexture(new Rect(p.x - 3.5f, p.y - 3.5f, 7f, 7f), whiteTex);
                 }
             }
 
-            // Plane arrow (rotated by True North HeadingDeg)
+            // Vehicle arrow (rotated by True North HeadingDeg)
             var ctr = new Vector2(size * 0.5f, size * 0.5f);
             Matrix4x4 keepM = GUI.matrix;
-            GUIUtility.RotateAroundPivot(Plane.HeadingDeg, ctr);
+            GUIUtility.RotateAroundPivot(VehicleHeadingDeg, ctr);
             GUI.color = Color.white;
             GUI.DrawTexture(new Rect(ctr.x - 12f, ctr.y - 12f, 24f, 24f), arrowTex);
             GUI.matrix = keepM;
@@ -1058,7 +1128,7 @@ namespace NightRacer.Flight
                 if (HasWaypoint)
                 {
                     PVec3 target = ActiveStrip.Found ? ActiveStrip.CenterDir : WaypointDir;
-                    PVec3 start = Plane != null ? Plane.PlanetDir : RouteStartDir;
+                    PVec3 start = HasVehicle ? VehicleDir : RouteStartDir;
                     const int segs = 28;
                     bool hasPrev = false;
                     Vector2 prev = default;
@@ -1112,11 +1182,25 @@ namespace NightRacer.Flight
                     }
                 }
 
-                // Draw plane marker
-                if (Plane != null && TryProjectGlobePoint(Plane.PlanetDir, gr, out Vector2 plPt))
+                // Draw vehicle marker (RG-208: project forward tangent onto globe screen space instead of raw HeadingDeg)
+                if (HasVehicle && TryProjectGlobePoint(VehicleDir, gr, out Vector2 plPt))
                 {
+                    float angDeg = VehicleHeadingDeg;
+                    PVec3 vd = VehicleDir;
+                    PVec3 vf = VehicleFwd;
+                    PVec3 tangFwd = (vf - vd * PVec3.Dot(vf, vd));
+                    if (tangFwd.Length > 1e-6)
+                    {
+                        PVec3 pAhead = (vd + tangFwd.Normalized() * 0.025).Normalized();
+                        if (TryProjectGlobePoint(pAhead, gr, out Vector2 aheadPt))
+                        {
+                            Vector2 dScr = aheadPt - plPt;
+                            if (dScr.sqrMagnitude > 1e-4f)
+                                angDeg = Mathf.Atan2(dScr.x, -dScr.y) * Mathf.Rad2Deg;
+                        }
+                    }
                     Matrix4x4 keep = GUI.matrix;
-                    GUIUtility.RotateAroundPivot(Plane.HeadingDeg, plPt);
+                    GUIUtility.RotateAroundPivot(angDeg, plPt);
                     GUI.color = Color.green;
                     GUI.DrawTexture(new Rect(plPt.x - 10f, plPt.y - 10f, 20f, 20f), arrowTex);
                     GUI.matrix = keep;
@@ -1152,7 +1236,7 @@ namespace NightRacer.Flight
                     GUI.Label(new Rect(x, y, w, 20f), "No flat strip in 15 km", smallStyle);
                 }
                 y += 28f;
-                if (GUI.Button(new Rect(x, y, w, 32f), "Fly Approach 25 km (J)", btnStyle)) RequestApproachJump();
+                if (GUI.Button(new Rect(x, y, w, 32f), IsCarMode ? "Drive Jump Here (J)" : "Fly Approach 25 km (J)", btnStyle)) RequestApproachJump();
                 y += 38f;
                 if (GUI.Button(new Rect(x, y, w, 26f), "Clear Waypoint (RMB)", btnStyle)) ClearWaypoint();
                 y += 34f;

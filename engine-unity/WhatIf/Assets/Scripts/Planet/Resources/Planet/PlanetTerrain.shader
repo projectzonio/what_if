@@ -17,6 +17,8 @@ Shader "NightRacer/PlanetTerrain"
             #pragma fragment Frag
             #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE
             #pragma multi_compile_fragment _ _SHADOWS_SOFT
+            #pragma multi_compile _ _ADDITIONAL_LIGHTS
+            #pragma multi_compile _ _CLUSTER_LIGHT_LOOP
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
             #include "PlanetLight.hlsl"
@@ -44,7 +46,8 @@ Shader "NightRacer/PlanetTerrain"
                 Light l = PlanetMainLight(i.posWS);
                 half3 n = normalize(i.nrm);
                 half3 lit = PlanetLit(l, n) + PlanetAmbient(n);   // RG-192: lambert x main-light shadow + trilight ambient (flat when the preset has none)
-                half3 c = PlanetGradeGlobal(i.col) * lit;   // RG-192 rework 1: palette remapped to the mean photo colour (no pastel far planet), same grade as the near ground at distance
+                half3 alb = PlanetGradeGlobal(i.col);
+                half3 c = alb * lit + PlanetAdditionalLights(i.posWS, n, alb);   // RG-192 rework 1: palette remapped to the mean photo colour (no pastel far planet), same grade as the near ground at distance
                 half w = PlanetWaterAmount(i.col.a);
                 if (w > 0.001h) c = lerp(c, PlanetWaterShade(i.col.rgb, i.posWS, n, l), w);
                 c = PlanetFog(c, i.posWS);

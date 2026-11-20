@@ -51,7 +51,7 @@ namespace NightRacer.Kn5Test
 
         void PlaceAt(PVec3 dir, PVec3 heading, double altM, double pitchDeg)
         {
-            double g = PlanetColors.Surface(1UL).Height(dir.Normalized()); PVec3 d = dir.Normalized();
+            double g = PlanetColors.Surface(pSeed, pProfile).Height(dir.Normalized()); PVec3 d = dir.Normalized();
             PVec3 pos = d * (CubeSphere.Radius + Math.Max(g, 0.0) + altM);
             double p = pitchDeg * Math.PI / 180.0; PVec3 fwd = heading * Math.Cos(p) - d * Math.Sin(p);
             AdaptCamera(altM);

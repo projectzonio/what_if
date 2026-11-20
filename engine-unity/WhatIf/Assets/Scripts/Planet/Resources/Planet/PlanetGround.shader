@@ -32,6 +32,8 @@ Shader "NightRacer/PlanetGround"
             #pragma fragment Frag
             #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE
             #pragma multi_compile_fragment _ _SHADOWS_SOFT
+            #pragma multi_compile _ _ADDITIONAL_LIGHTS
+            #pragma multi_compile _ _CLUSTER_LIGHT_LOOP
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
             #include "PlanetLight.hlsl"
@@ -82,6 +84,7 @@ Shader "NightRacer/PlanetGround"
                 half natural = step(0.998h, vc.a);
                 half beachLike = step(0.7h, vc.r) * step(0.65h, vc.g) * step(vc.b, 0.6h) * step(0.4h, vc.b);
                 half snow = (half)smoothstep(0.70, 0.90, vc.b) * natural;
+                half desert = natural * step(0.08h, vc.r - vc.g) * step(0.08h, vc.g - vc.b);
                 half under = step(-0.5h, hgt);
                 half built = (1.0h - natural) * (1.0h - beachLike);   // Built / shoulder / sea-floor colours: no material, brightness detail only
                 half mask = f * (1.0h - snow) * under;
@@ -94,7 +97,9 @@ Shader "NightRacer/PlanetGround"
                     half wb = (1.0h - (half)smoothstep(1.6, 3.2, hgt)) * step(-1.0h, hgt);
                     half rest = (1.0h - wr) * (1.0h - wb);
                     half wf = 0.5h * (half)smoothstep(0.35, 0.85, forest);   // forest floor keeps half meadow grass (conifer litter alone reads as bare soil)
-                    half4 w = half4(rest * (1.0h - wf), rest * wf, wr, (1.0h - wr) * wb);   // grass, forest, rock, beach
+                    half4 wDay = half4(rest * (1.0h - wf), rest * wf, wr, (1.0h - wr) * wb);   // grass, forest, rock, beach
+                    half4 wDes = half4(0.0h, 0.0h, wr, 1.0h - wr);   // desert: sand/gravel + canyon rock
+                    half4 w = lerp(wDay, wDes, desert);
                     // low-frequency noise: anti-tiling blend factor and the brightness variation
                     float2 nq = uv1 * 0.083; float2 ni = floor(nq), nf = frac(nq); nf = nf * nf * (3.0 - 2.0 * nf);
                     float h00 = frac(sin(dot(ni, float2(12.9898, 78.233))) * 43758.5453), h10 = frac(sin(dot(ni + float2(1, 0), float2(12.9898, 78.233))) * 43758.5453);
@@ -118,6 +123,8 @@ Shader "NightRacer/PlanetGround"
                     half3 tint = clamp(graded / max(avgMix, 0.02h), 0.85h, 1.15h);   // vertex colour = weak macro tint only (<= +-15 %)
                     half bright = 0.9h + 0.2h * macro;
                     half3 albPhoto = photo * tint * bright;
+                    half3 albDesert = graded * clamp(dot(photo, 0.3333h) / max(dot(avgMix, 0.3333h), 0.05h), 0.72h, 1.35h) * bright;
+                    albPhoto = lerp(albPhoto, albDesert, desert);
                     half3 albBuilt = graded * clamp(dot(photo, 0.3333h) / max(dot(avgMix, 0.3333h), 0.02h), 0.6h, 1.5h);
                     half3 albT = lerp(albPhoto, albBuilt, built);
                     alb = lerp(graded, albT, mask);
@@ -131,7 +138,7 @@ Shader "NightRacer/PlanetGround"
                 half3 n = normalize(TransformObjectToWorldNormal(nOS2));
                 half3 v = normalize((half3)(_WorldSpaceCameraPos - i.posWS));
                 Light l = PlanetMainLight(i.posWS);
-                half3 c = PlanetShade(alb, n, v, l, ao, rough);
+                half3 c = PlanetShade(alb, n, v, l, ao, rough) + PlanetAdditionalLights(i.posWS, n, alb);
                 c = PlanetFog(c, i.posWS);
                 return half4(c, 1);
             }

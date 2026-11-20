@@ -26,10 +26,11 @@ namespace NightRacer.Kn5Test
         IEnumerator PlanetReentryRun()
         {
             string script = Arg("--reentry-script", Arg("--plane-script", "")).ToLowerInvariant();
+            string startMode = Arg("--reentry-start", "orbit").ToLowerInvariant();
+            if (startMode != "orbit" && startMode != "ground") { Refuse("--reentry-start must be orbit or ground"); yield break; }
             bool isScripted = script == "check" || script == "reentry";
 
             prep.resolution = Screen.width + "x" + Screen.height + " " + Screen.fullScreenMode;
-            ulong pSeed = ulong.Parse(Arg("--planet-seed", "1"), CultureInfo.InvariantCulture);
             double rebaseM = SF("--planet-rebase-m", 1000f);
 
             // Find a straight road leg near pspawn for target city & landing (same inland corridor as PlaneScriptLand)
@@ -45,7 +46,7 @@ namespace NightRacer.Kn5Test
 
             var planeGo = new GameObject("NightRacerSpaceplane");
             var plane = planeGo.AddComponent<PlaneController>();
-            plane.Init(pview, pSeed, !isScripted, 0f, false, 0f, useSpaceplane: true);
+            plane.Init(pview, pSeed, !isScripted, startMode == "ground" ? 0.0f : 0f, startMode == "ground", 0f, useSpaceplane: true);
             plane.GodMode = Arg("--plane-god", isScripted ? "0" : "1") == "1";
 
             var pcam = cam.gameObject.AddComponent<PlaneCamera>();
@@ -66,8 +67,8 @@ namespace NightRacer.Kn5Test
             hud.Cam = cam;
             hud.Seed = pSeed;
             hud.ShowControlsHint = !isScripted;
-            hud.ReentryHudActive = true;
-            hud.StreamInfo = "seed " + pSeed + "  reentry " + (isScripted ? "script" : "manual");
+            hud.ReentryHudActive = startMode == "orbit";
+            hud.StreamInfo = "seed " + pSeed + "  reentry " + startMode + " " + (isScripted ? "script" : "manual");
 
             if (leg.Found)
             {
@@ -92,22 +93,56 @@ namespace NightRacer.Kn5Test
             var sim = new ReentrySimulation(plane.Aero);
             sim.InitCircularOrbit(ToDVec3(targetDir), ToDVec3(approachFwd), 400000.0, 220.4);
 
-            // Above 30 km: far layer only, no near sector streaming or colliders
-            pview.Colliders = false;
-            pview.Streamer.P.MaxClearanceM = 0.0;
-            pview.Rebase(ToPVec3(sim.PosM.Normalized()));
-
-            // Sync plane into kinematic orbital state BEFORE the first yield so FixedUpdate never fires at (0,0,0) sea level
+            PlanetEnvHud envHud = null;
+            if (!isScripted)
             {
-                PVec3 initPosP = ToPVec3(sim.PosM);
-                Vector3 initPosU = pview.Frame.ToUnity(initPosP);
-                sim.GetBodyAxes(out DVec3 iFwdD, out DVec3 iUpD);
-                Quaternion initRotU = Quaternion.LookRotation(
-                    pview.Frame.DirToUnity(ToPVec3(iFwdD)).normalized,
-                    pview.Frame.DirToUnity(ToPVec3(iUpD)).normalized);
-                Vector3 initVelU = pview.Frame.DirToUnity(ToPVec3(sim.VelMs));
-                plane.SyncExternalState(initPosU, initRotU, initVelU, sim.AltitudeMslM, sim.Mach, (float)sim.GLoad, sim.DensityKgM3, sim.HeatFluxWm2);
-                pcam.Snap();
+                envHud = gameObject.AddComponent<PlanetEnvHud>();
+                envHud.Runner = this;
+                envHud.GlobeMap = globeMap;
+                envHud.IsFlightMode = true;
+                envHud.VegOpen = false;
+                envHud.GetLightsOn = () => plane.LightsOn;
+                envHud.SetLightsOn = on => plane.SetLights(on);
+            }
+
+            if (startMode == "ground")
+            {
+                pview.Colliders = true;
+                pview.ColliderRadiusM = SF("--planet-collider-m", 400f);
+                pview.Streamer.P.MaxClearanceM = 2200.0;
+                if (leg.Found)
+                {
+                    yield return SpawnPlaneOnRoad(plane, pcam, pSeed, leg, 1.05, 0f, true, 0f);
+                    plane.OnManualReset = () =>
+                    {
+                        if (plane.AltAglM < 50.0) StartCoroutine(SpawnPlaneOnRoad(plane, pcam, pSeed, leg, 1.05, 0f, true, 0f));
+                        else plane.ResetToSafePose();
+                    };
+                }
+                else
+                {
+                    yield return SpawnPlaneAir(plane, pcam, pSeed, pspawn.Dir, pheading, 800.0, 95f, true);
+                }
+            }
+            else
+            {
+                // Above 30 km: far layer only, no near sector streaming or colliders
+                pview.Colliders = false;
+                pview.Streamer.P.MaxClearanceM = 0.0;
+                pview.Rebase(ToPVec3(sim.PosM.Normalized()));
+
+                // Sync plane into kinematic orbital state BEFORE the first yield so FixedUpdate never fires at (0,0,0) sea level
+                {
+                    PVec3 initPosP = ToPVec3(sim.PosM);
+                    Vector3 initPosU = pview.Frame.ToUnity(initPosP);
+                    sim.GetBodyAxes(out DVec3 iFwdD, out DVec3 iUpD);
+                    Quaternion initRotU = Quaternion.LookRotation(
+                        pview.Frame.DirToUnity(ToPVec3(iFwdD)).normalized,
+                        pview.Frame.DirToUnity(ToPVec3(iUpD)).normalized);
+                    Vector3 initVelU = pview.Frame.DirToUnity(ToPVec3(sim.VelMs));
+                    plane.SyncExternalState(initPosU, initRotU, initVelU, sim.AltitudeMslM, sim.Mach, (float)sim.GLoad, sim.DensityKgM3, sim.HeatFluxWm2);
+                    pcam.Snap();
+                }
             }
 
             var csv = new StringBuilder("t_1x_s,alt_m,speed_ms,mach,rho_kgm3,q_wm2,g_load,shield_temp_k,phase\n");
@@ -126,10 +161,11 @@ namespace NightRacer.Kn5Test
             bool qWasHigh = false;
 
             // 1. Orbital & hypersonic reentry phase (> 28 km)
-            while (sim.Phase != ReentryPhase.Handoff && !AgentQuitRequested && !Input.GetKeyDown(KeyCode.Escape))
+            while (startMode == "orbit" && sim.Phase != ReentryPhase.Handoff && !AgentQuitRequested && !Input.GetKeyDown(KeyCode.Escape))
             {
                 yield return null;
                 float dtReal = Mathf.Min(Time.unscaledDeltaTime, 0.05f);
+                PlanetDayNightTick(dtReal);
 
                 if (!isScripted)
                 {
@@ -284,14 +320,26 @@ namespace NightRacer.Kn5Test
                 plane.AutopilotOverride = false;
                 plane.AssistEnabled = true;
                 double flightTimeScale = 1.0;
+                double manualLimitS = SF("--kn5-seconds", 3600f);
 
-                while (!Input.GetKeyDown(KeyCode.Escape) && !AgentQuitRequested)
+                while (!Input.GetKeyDown(KeyCode.Escape) && !AgentQuitRequested && flightT1x < manualLimitS)
                 {
                     yield return null;
                     float dtReal = Time.unscaledDeltaTime;
                     float dtSim = Time.deltaTime;
                     t1x += dtSim;
                     flightT1x += dtSim;
+                    PlanetDayNightTick(dtReal);
+
+                    if (globeMap.TryConsumeApproachJump(out PlanetGlobeMap.ApproachJumpRequest jumpReq))
+                    {
+                        yield return ExecuteApproachJump(plane, pcam, pSeed, jumpReq);
+                        continue;
+                    }
+                    if (globeMap.WarpFactor > 1)
+                    {
+                        globeMap.StepCruiseWarp(dtReal, cam, rebaseM);
+                    }
 
                     double distToTargetM = PlanetNavigation.GreatCircleDistanceM(plane.PlanetDir, targetDir);
                     bool canWarp4x = !onFoot && plane.AltAglM > 8000.0 && distToTargetM > 30000.0;
@@ -495,6 +543,17 @@ namespace NightRacer.Kn5Test
                     float dtSim = Time.deltaTime;
                     t1x += dtSim;
                     flightT1x += dtSim;
+                    PlanetDayNightTick(dtReal);
+
+                    if (globeMap.TryConsumeApproachJump(out PlanetGlobeMap.ApproachJumpRequest jumpReq))
+                    {
+                        yield return ExecuteApproachJump(plane, pcam, pSeed, jumpReq);
+                        continue;
+                    }
+                    if (globeMap.WarpFactor > 1)
+                    {
+                        globeMap.StepCruiseWarp(dtReal, cam, rebaseM);
+                    }
                     if (onFinal) landT += dtSim;
 
                     double distToTargetM = PlanetNavigation.GreatCircleDistanceM(plane.PlanetDir, targetDir);
@@ -603,6 +662,7 @@ namespace NightRacer.Kn5Test
             }
 
             Time.timeScale = 1f;
+            if (envHud != null) Destroy(envHud);
             if (footPlayer != null) { footPlayer.Leave(); Destroy(footPlayer.gameObject); }
             Destroy(hud);
             Destroy(globeMap);

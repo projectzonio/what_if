@@ -42,12 +42,25 @@ namespace NightRacer.PlanetViewer
     /// <summary>Colour classification of a vertex: the planet surface kinds, forest density and "built / carved ground" (the anchor content changed the height).</summary>
     public static class PlanetColors
     {
-        [ThreadStatic] static PlanetSurface surf; [ThreadStatic] static ulong surfSeed;
-        public static PlanetSurface Surface(ulong seed) { if (surf == null || surfSeed != seed) { surf = new PlanetSurface(seed); surfSeed = seed; } return surf; }
+        public static PlanetTerrainProfile ActiveProfile = PlanetTerrainProfile.V1;
+        public static ulong ActiveSeed = 1UL;
+        [ThreadStatic] static PlanetSurface surf; [ThreadStatic] static ulong surfSeed; [ThreadStatic] static PlanetTerrainProfile surfProfile;
+        public static PlanetSurface Surface(ulong seed) => Surface(seed, ActiveProfile);
+        public static PlanetSurface Surface(ulong seed, PlanetTerrainProfile profile)
+        {
+            if (surf == null || surfSeed != seed || surfProfile != profile)
+            {
+                surf = new PlanetSurface(seed, profile);
+                surfSeed = seed;
+                surfProfile = profile;
+            }
+            return surf;
+        }
 
         public static readonly Color32 Ocean = new Color32(14, 46, 100, 255), Sea = new Color32(26, 84, 140, 255), Beach = new Color32(204, 190, 132, 255),
             Grass = new Color32(94, 132, 60, 255), Forest = new Color32(28, 78, 34, 255), Rock = new Color32(122, 112, 98, 255), Snow = new Color32(232, 236, 240, 255),
-            Built = new Color32(88, 88, 92, 255), Lake = new Color32(40, 100, 150, 255), Water = new Color32(30, 92, 150, 255);
+            Built = new Color32(88, 88, 92, 255), Lake = new Color32(40, 100, 150, 255), Water = new Color32(30, 92, 150, 255),
+            DesertSand = new Color32(214, 174, 114, 255), DesertOchre = new Color32(194, 134, 86, 255), DesertCanyonRock = new Color32(168, 96, 68, 255);
 
         static Color32 Lerp(Color32 a, Color32 b, float t) { t = t < 0 ? 0 : (t > 1 ? 1 : t); return new Color32((byte)(a.r + (b.r - a.r) * t), (byte)(a.g + (b.g - a.g) * t), (byte)(a.b + (b.b - a.b) * t), 255); }
 
@@ -60,12 +73,23 @@ namespace NightRacer.PlanetViewer
         static float Smooth(float a, float b, float x) { float t = (x - a) / (b - a); t = t < 0 ? 0 : (t > 1 ? 1 : t); return t * t * (3 - 2 * t); }
 
         /// <summary>RG-183: colour from height (m above sea), forest density 0..1 and |latitude| 0..1 (planet Y axis): snow line falls from 2600 m at the equator to 200 m at the poles.</summary>
-        public static Color32 Of(double h, float forest, float lat)
+        public static Color32 Of(double h, float forest, float lat) => Of(h, forest, lat, Biome.Grassland);
+
+        /// <summary>RG-208: biome-aware colour (Biome.Desert renders warm sand/ochre/red canyon rock; Planet 1.0 stays identical).</summary>
+        public static Color32 Of(double h, float forest, float lat, byte biome)
         {
             Color32 c;
             if (h < -SurfaceParams.ShelfDepthM) c = Ocean;
             else if (h < 0) c = Lerp(Sea, Ocean, (float)(-h / SurfaceParams.ShelfDepthM));
             else if (h < 2.0) c = Beach;
+            else if (biome == Biome.Desert)
+            {
+                float snowH = 3400f - 2400f * lat * lat;
+                c = Lerp(DesertSand, DesertOchre, Smooth(120f, 900f, (float)h));
+                c = Lerp(c, DesertCanyonRock, Smooth(900f, 2200f, (float)h));
+                c = Lerp(c, Snow, Smooth(snowH, snowH + 350f, (float)h));
+                c.a = 255; return c;
+            }
             else
             {
                 float snowH = 2600f - 2400f * lat * lat;
@@ -82,7 +106,8 @@ namespace NightRacer.PlanetViewer
         {
             if (c.a != 255) return c;
             float t = Smooth(0.9f, 0.65f, ny); if (t <= 0) return c;
-            Color32 r = Lerp(c, Rock, t * 0.85f); r.a = 255; return r;
+            bool isDesert = c.r > c.g + 20 && c.g > c.b + 20;
+            Color32 r = Lerp(c, isDesert ? DesertCanyonRock : Rock, t * 0.85f); r.a = 255; return r;
         }
     }
 
@@ -117,6 +142,13 @@ namespace NightRacer.PlanetViewer
             new PlanetSpawn { Name = "p3k", Dir = new PVec3(0.5773502691896258, 0.5773502691896258, 0.5773502691896258), HeadingDeg = 45, AltitudeM = 5000, Why = "5 km over P2" },
             // site of the v4 face centre: face 2 centre (the block A face), nothing on it but the planet base
             new PlanetSpawn { Name = "fc", Dir = new PVec3(0.0, 1.0, 0.0), HeadingDeg = 0, AltitudeM = 2, Why = "face centre (+Y face)" },
+            // RG-208: Planet 2.0 (V2, seed 202620) curated spawns
+            new PlanetSpawn { Name = "p20_city", Dir = new PVec3(-0.29333, -0.64838, -0.70254).Normalized(), HeadingDeg = 45, AltitudeM = 2, Why = "Planet 2.0 coastal lowland city" },
+            new PlanetSpawn { Name = "p20_mountains", Dir = new PVec3(0.91453, -0.08786, -0.39487).Normalized(), HeadingDeg = 0, AltitudeM = 500, Why = "Planet 2.0 alpine range (4352 m)" },
+            new PlanetSpawn { Name = "p20_canyon", Dir = new PVec3(0.90296, -0.22565, -0.36572).Normalized(), HeadingDeg = 20, AltitudeM = 311, Why = "Planet 2.0 Grand Canyon gorge (1356 m relief)" },
+            new PlanetSpawn { Name = "p20_river", Dir = new PVec3(-0.07687, 0.28607, -0.95512).Normalized(), HeadingDeg = 90, AltitudeM = 150, Why = "Planet 2.0 riverbed valley" },
+            new PlanetSpawn { Name = "p20_desert", Dir = new PVec3(0.99809, 0.00092, 0.06176).Normalized(), HeadingDeg = 45, AltitudeM = 2, Why = "Planet 2.0 desert erg/basin" },
+            new PlanetSpawn { Name = "p20_orbit", Dir = new PVec3(-0.29333, -0.64838, -0.70254).Normalized(), HeadingDeg = 45, AltitudeM = 2e7, Why = "Planet 2.0 20 000 km orbit over p20_city" },
         };
         public static bool Find(string name, out PlanetSpawn s) { foreach (var x in All) if (string.Equals(x.Name, name, StringComparison.OrdinalIgnoreCase)) { s = x; return true; } s = default(PlanetSpawn); return false; }
 

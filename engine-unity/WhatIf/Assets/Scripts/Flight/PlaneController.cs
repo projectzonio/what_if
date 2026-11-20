@@ -61,6 +61,9 @@ namespace NightRacer.Flight
         public int Crashes { get; private set; }
         public double MaxRebaseJumpM { get; private set; }
         public float MinGroundClearanceM { get; private set; } = float.MaxValue;
+        public bool LightsOn { get; private set; }
+
+        Light[] spotLights;
 
         PlanetView pview;
         ulong planetSeed;
@@ -130,7 +133,46 @@ namespace NightRacer.Flight
             Gear.Deploy = gearDown ? 1f : 0f;
             PlaneMesh.SetGearPose(Visual, Gear.Deploy);
 
+            InitSpotlights(Array.IndexOf(Environment.GetCommandLineArgs(), "--kn5-night") >= 0);
+
             if (manualInput) xinput = new NativeXInputBackend();
+        }
+
+        public void InitSpotlights(bool startOn)
+        {
+            if (spotLights != null) { SetLights(startOn); return; }
+            spotLights = new Light[2];
+            float fwdZ = IsSpaceplane ? 6.5f : 4.2f;
+            float halfX = IsSpaceplane ? 0.55f : 0.85f;
+            for (int i = 0; i < 2; i++)
+            {
+                int side = i == 0 ? -1 : 1;
+                var go = new GameObject(side < 0 ? "LandingSpot_L" : "LandingSpot_R");
+                go.transform.SetParent(transform, false);
+                go.transform.localPosition = new Vector3(side * halfX, -0.15f, fwdZ);
+                go.transform.localRotation = Quaternion.Euler(3.5f, 0f, 0f);
+                var l = go.AddComponent<Light>();
+                l.type = LightType.Spot;
+                l.spotAngle = 55f;
+                l.innerSpotAngle = 28f;
+                l.range = 240f;
+                l.intensity = 750f;
+                l.color = new Color(1f, 0.94f, 0.84f);
+                l.shadows = LightShadows.None;
+                l.renderMode = LightRenderMode.ForcePixel;
+                spotLights[i] = l;
+            }
+            SetLights(startOn);
+        }
+
+        public void SetLights(bool on)
+        {
+            LightsOn = on;
+            if (spotLights == null) return;
+            for (int i = 0; i < spotLights.Length; i++)
+            {
+                if (spotLights[i] != null) spotLights[i].enabled = on;
+            }
         }
 
         /// <summary>RG-190: drives the spaceplane kinematically from double-precision ReentrySimulation above ~28 km.</summary>
@@ -251,6 +293,7 @@ namespace NightRacer.Flight
             if (Input.GetKeyDown(KeyCode.V)) manualFlaps = manualFlaps > 0.5f ? 0f : 1f;
             if (Input.GetKeyDown(KeyCode.T)) Assist.Enabled = !Assist.Enabled;
             if (Input.GetKeyDown(KeyCode.I)) GodMode = !GodMode;
+            if (Input.GetKeyDown(KeyCode.L)) SetLights(!LightsOn);
             if (Input.GetKeyDown(KeyCode.R))
             {
                 if (OnManualReset != null) OnManualReset();

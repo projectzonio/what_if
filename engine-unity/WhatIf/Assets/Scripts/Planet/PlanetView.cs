@@ -42,7 +42,7 @@ namespace NightRacer.PlanetViewer
     /// </summary>
     public sealed class PlanetView : IDisposable
     {
-        public readonly ulong Seed; public PlanetFrame Frame; public readonly PlanetStreamer Streamer;
+        public readonly ulong Seed; public readonly PlanetTerrainProfile Profile; public PlanetFrame Frame; public readonly PlanetStreamer Streamer;
         public EmitMode Mode = EmitMode.Own; public bool Colliders = true, BakeThread; public double ColliderRadiusM = 200; public double UploadBudgetMs = 1.5; public bool FarOn = true;
         readonly Transform root; readonly Material mat; Material groundMat;   // RG-187: groundMat = near sectors (null: vertex-colour look)
         readonly Dictionary<SectorId, PObj> sectors = new Dictionary<SectorId, PObj>(); readonly Dictionary<long, PObj> far = new Dictionary<long, PObj>();
@@ -70,16 +70,18 @@ namespace NightRacer.PlanetViewer
         public double LastAltitudeM, LastGroundM; public PVec3 CamPlanet; public SectorId CamSector;
         long frames; readonly Stopwatch sw = new Stopwatch();
 
-        public PlanetView(ulong seed, Transform parent, Material terrain)
+        public PlanetView(ulong seed, Transform parent, Material terrain) : this(seed, parent, terrain, PlanetColors.ActiveProfile) { }
+        public PlanetView(ulong seed, Transform parent, Material terrain, PlanetTerrainProfile profile)
         {
-            Seed = seed; root = new GameObject("PlanetView").transform; root.SetParent(parent, false); mat = terrain;
+            Seed = seed; Profile = profile; PlanetColors.ActiveSeed = seed; PlanetColors.ActiveProfile = profile;
+            root = new GameObject("PlanetView").transform; root.SetParent(parent, false); mat = terrain;
             PlanetSeasonalVegState.InitFromArgs();
             PlanetVegetationLoader.BeginLoad();   // RG-193 / RG-202: always read 7 Poly Haven species on worker thread immediately
             if (PlanetSeasonalVegState.Enabled) PlanetVegetationSeasonalLoader.BeginLoad();
             groundMat = PlanetGround.GroundMaterial();   // RG-187
             EnableGrass(); UnityEngine.Debug.Log("RG-187 " + PlanetGround.Note + "; grass " + (Grass != null));
-            anchors = new AnchorWorld(seed); anchors.KeepRoadGraphs = true;   // RG-187: the settlements keep their road graph for the WorldGen road meshes
-            Func<PVec3, double> heightFunc = d => PlanetColors.Surface(seed).Height(d);
+            anchors = new AnchorWorld(seed, profile); anchors.KeepRoadGraphs = true;   // RG-187: the settlements keep their road graph for the WorldGen road meshes
+            Func<PVec3, double> heightFunc = d => PlanetColors.Surface(seed, profile).Height(d);
             Streamer = new PlanetStreamer(id => { anchors.Prepare(id); return new AnchorContent(anchors); }, heightFunc);
             Streamer.OnSectorBuilt = OnBuilt;
             Frame = new PlanetFrame(new PVec3(0, 1, 0));
@@ -386,20 +388,21 @@ namespace NightRacer.PlanetViewer
             try { rs = PlanetRoad.Bake(anchors, d.Sec, o, eff, out lakeLevel); }
             catch (Exception e) { UnityEngine.Debug.LogWarning("RG-187 road bake failed for " + id + ": " + e); Array.Clear(eff, 0, eff.Length); for (int n = 0; n < eff.Length; n++) eff[n] = 1e9f; }
             Array.Copy(o.World, d.World, SectorMeshData.Count); Array.Copy(o.Lx, d.Lx, SectorMeshData.Count); Array.Copy(o.Ly, d.Ly, SectorMeshData.Count); Array.Copy(o.Lz, d.Lz, SectorMeshData.Count);
-            var surf = PlanetColors.Surface(Seed); const int G = 8, V = SectorMeshData.V; var fg = new float[(G + 1) * (G + 1)];
+            var surf = PlanetColors.Surface(Seed, Profile); const int G = 8, V = SectorMeshData.V; var fg = new float[(G + 1) * (G + 1)]; var bg = new byte[(G + 1) * (G + 1)];
             var gx = groundMat != null ? PlanetGround.Begin(d) : null;   // RG-187
             if (gx != null) Array.Copy(eff, gx.Eff, SectorMeshData.Count);
             if (gx != null && lakeLevel != null) for (int n = 0; n < lakeLevel.Length; n++) if (!double.IsNaN(lakeLevel[n])) gx.Eff[n] = -10f;   // no grass on a cell with a lake vertex (the tufts stood in the water)
             var sc = Scatter; float[] forestV = sc != null ? (tlsForestV ?? (tlsForestV = new float[SectorMeshData.Count])) : null;   // RG-186
-            for (int gj = 0; gj <= G; gj++) for (int gi = 0; gi <= G; gi++) { PVec3 w = o.World[gj * 8 * V + gi * 8]; fg[gj * (G + 1) + gi] = surf.Sample(w.Normalized()).Forest; }
+            for (int gj = 0; gj <= G; gj++) for (int gi = 0; gi <= G; gi++) { PVec3 w = o.World[gj * 8 * V + gi * 8]; var smp = surf.Sample(w.Normalized()); fg[gj * (G + 1) + gi] = smp.Forest; bg[gj * (G + 1) + gi] = smp.Biome; }
             for (int j = 0; j < V; j++)
                 for (int i = 0; i < V; i++)
                 {
                     int n = j * V + i; float fx = i / 8f, fy = j / 8f; int ix = Math.Min(G - 1, (int)fx), iy = Math.Min(G - 1, (int)fy); float tx = fx - ix, ty = fy - iy;
                     float f0 = fg[iy * (G + 1) + ix] * (1 - tx) + fg[iy * (G + 1) + ix + 1] * tx, f1 = fg[(iy + 1) * (G + 1) + ix] * (1 - tx) + fg[(iy + 1) * (G + 1) + ix + 1] * tx, forest = f0 * (1 - ty) + f1 * ty;
+                    byte biome = bg[Math.Min(G, (int)Math.Round(fy)) * (G + 1) + Math.Min(G, (int)Math.Round(fx))];
                     double h = o.PlanetBase[n] + o.Contribution[n]; byte code = o.Surface[n];
                     if (forestV != null) forestV[n] = forest;
-                    PVec3 wv = o.World[n]; d.Col[n] = PlanetColors.Of(h, forest, (float)Math.Abs(wv.Y / wv.Length));
+                    PVec3 wv = o.World[n]; d.Col[n] = PlanetColors.Of(h, forest, (float)Math.Abs(wv.Y / wv.Length), biome);
                     if (gx != null) { gx.G[n].forest = forest; gx.G[n].h = (float)h; }   // RG-187: roads are separate WorldGen meshes (PlanetRoad)
                 }
             {   // RG-187: lake water surface at the lake's WaterLevelM (the terrain under it is the bed)

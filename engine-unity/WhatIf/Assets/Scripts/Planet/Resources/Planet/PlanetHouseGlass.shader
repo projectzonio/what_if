@@ -36,6 +36,7 @@ Shader "NightRacer/PlanetHouseGlass"
                 float4 _Fade;
                 float _Flip;
             CBUFFER_END
+            float _PlanetNightGlow;
 
             struct Attributes
             {
@@ -87,6 +88,10 @@ Shader "NightRacer/PlanetHouseGlass"
                 half skyGrad = 0.45h + 0.55h * saturate(r.y * 0.5h + 0.5h);
                 half3 skyRefl = max(_SkyCol.rgb * skyGrad, PlanetAmbient(r) * 0.8h);
                 col += skyRefl * fres;
+
+                float winHash = frac(sin(dot(floor(i.positionWS.xz * 0.45 + i.positionWS.y * 0.35), float2(12.9898, 78.233))) * 43758.5453);
+                half winOn = step(0.32, winHash) * saturate((half)_PlanetNightGlow);
+                col += half3(1.0h, 0.72h, 0.34h) * (winOn * 1.15h);
 
                 col = PlanetFog(col, i.positionWS);
                 return half4(col, 1);

@@ -33,6 +33,8 @@ Shader "NightRacer/PlanetHousePBR"
             #pragma multi_compile _ _PLANET_RECV
             #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE
             #pragma multi_compile_fragment _ _SHADOWS_SOFT
+            #pragma multi_compile _ _ADDITIONAL_LIGHTS
+            #pragma multi_compile _ _CLUSTER_LIGHT_LOOP
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
             #include "PlanetLight.hlsl"
@@ -142,7 +144,7 @@ Shader "NightRacer/PlanetHousePBR"
                 #else
                 Light l = GetMainLight();
                 #endif
-                half3 col = PlanetShade(alb, n, v, l, ao, rough);
+                half3 col = PlanetShade(alb, n, v, l, ao, rough) + PlanetAdditionalLights(i.positionWS, n, alb);
 
                 // Subtle grazing Fresnel sky sheen
                 half fres = pow(1.0h - saturate(dot(n, v)), 4.0h);

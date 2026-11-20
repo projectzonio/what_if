@@ -51,7 +51,6 @@ namespace NightRacer.Kn5Test
             // Update resolution string after GraphicsLab preset was applied
             prep.resolution = Screen.width + "x" + Screen.height + " " + Screen.fullScreenMode;
 
-            ulong pSeed = ulong.Parse(Arg("--planet-seed", "1"), CultureInfo.InvariantCulture);
             double rebaseM = SF("--planet-rebase-m", 1000f);
 
             // RG-197: collider lead & mountain clearance
@@ -422,6 +421,13 @@ namespace NightRacer.Kn5Test
             double limit = SF("--kn5-seconds", 1800f);
             double t = 0, travelled = 0;
             Vector3 lastPos = plane.Body.position;
+            var envHud = gameObject.AddComponent<PlanetEnvHud>();
+            envHud.Runner = this;
+            envHud.GlobeMap = globeMap;
+            envHud.IsFlightMode = true;
+            envHud.VegOpen = false;
+            envHud.GetLightsOn = () => plane.LightsOn;
+            envHud.SetLightsOn = on => plane.SetLights(on);
             Check("plane: manual flight started", true, "start=" + startMode + ", assist=" + plane.AssistEnabled + ", god=" + plane.GodMode + ", Esc exits");
 
             while (!UnityEngine.Input.GetKeyDown(KeyCode.Escape) && !AgentQuitRequested && t < limit)
@@ -429,6 +435,7 @@ namespace NightRacer.Kn5Test
                 yield return null;
                 float dt = Time.unscaledDeltaTime;
                 t += dt;
+                PlanetDayNightTick(dt);
 
                 if (globeMap.TryConsumeApproachJump(out PlanetGlobeMap.ApproachJumpRequest jumpReq))
                 {
@@ -451,6 +458,7 @@ namespace NightRacer.Kn5Test
             }
 
             try { Cursor.lockState = CursorLockMode.None; Cursor.visible = true; } catch { }
+            Destroy(envHud);
             prep.distanceM = travelled;
             prep.maxRebaseJumpM = plane.MaxRebaseJumpM;
             rep.notes.Add("RG-197 manual flight: dist " + F1(travelled) + " m, crashes " + plane.Crashes + ", rebases " + pview.Rebases);

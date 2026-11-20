@@ -55,6 +55,33 @@ half3 PlanetShade(half3 alb, half3 n, half3 v, Light l, half ao, half rough)
     return diff + spec;
 }
 
+/// RG-208: URP additional lights (headlights / landing spots) with Forward+ cluster loop support
+half3 PlanetAdditionalLights(float3 posWS, half3 n, half3 alb)
+{
+    half3 acc = 0;
+#if defined(_ADDITIONAL_LIGHTS)
+    InputData inputData = (InputData)0;
+    inputData.positionWS = posWS;
+    float4 sp = ComputeScreenPos(TransformWorldToHClip(posWS));
+    inputData.normalizedScreenSpaceUV = sp.xy / max(sp.w, 1e-5);
+    uint pixelLightCount = GetAdditionalLightsCount();
+#if USE_CLUSTER_LIGHT_LOOP
+    [loop] for (uint dli = 0; dli < min(URP_FP_DIRECTIONAL_LIGHTS_COUNT, MAX_VISIBLE_LIGHTS); dli++)
+    {
+        Light l = GetAdditionalLight(dli, posWS, half4(1, 1, 1, 1));
+        half ndl = saturate(dot(n, l.direction));
+        acc += alb * l.color * (ndl * l.distanceAttenuation * l.shadowAttenuation);
+    }
+#endif
+    LIGHT_LOOP_BEGIN(pixelLightCount)
+        Light l = GetAdditionalLight(lightIndex, posWS, half4(1, 1, 1, 1));
+        half ndl = saturate(dot(n, l.direction));
+        acc += alb * l.color * (ndl * l.distanceAttenuation * l.shadowAttenuation);
+    LIGHT_LOOP_END
+#endif
+    return acc;
+}
+
 /// colour of the (non-textured) vertex palette of PlanetColors, remapped to the mean colour of the photo materials (linear): grass / forest / rock / beach. Snow and fixed colours (alpha < 1) stay as they were.
 half3 PlanetGradeVC(half4 vc, half3 avgGrass, half3 avgForest, half3 avgRock, half3 avgBeach)
 {
@@ -65,7 +92,10 @@ half3 PlanetGradeVC(half4 vc, half3 avgGrass, half3 avgForest, half3 avgRock, ha
     half snow = smoothstep(0.70h, 0.90h, vc.b);
     half beachLike = step(0.7h, vc.r) * step(0.65h, vc.g) * step(vc.b, 0.6h) * step(0.4h, vc.b);   // PlanetColors.Beach is a fixed colour (alpha 254) but part of the photo palette
     half natural = max(step(0.998h, vc.a), beachLike);
-    return lerp(vc.rgb * vc.rgb, lerp(g, vc.rgb, snow), natural);   // fixed colours (Built / street / shoulder) are sRGB-looking bytes: squared = linear albedo (flat junction slabs were as bright as lawn)
+    half desert = step(0.998h, vc.a) * step(0.08h, vc.r - vc.g) * step(0.08h, vc.g - vc.b);
+    half3 gradedNat = lerp(g, vc.rgb, snow);
+    gradedNat = lerp(gradedNat, vc.rgb * vc.rgb, desert);
+    return lerp(vc.rgb * vc.rgb, gradedNat, natural);   // fixed colours (Built / street / shoulder) are sRGB-looking bytes: squared = linear albedo (flat junction slabs were as bright as lawn)
 }
 
 float _PlanetGradeOn; half4 _PlanetAvgGrass, _PlanetAvgForest, _PlanetAvgRock, _PlanetAvgBeach;   // globals written by PlanetGround (linear mean colours of the albedo textures)
