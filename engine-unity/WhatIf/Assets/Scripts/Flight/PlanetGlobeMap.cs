@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Globalization;
+using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
 using NightRacer.StreamingRuntime;
@@ -97,6 +98,13 @@ namespace NightRacer.Flight
                 Forward = (tangent.sqrMagnitude > 0.0001f ? tangent : ab).normalized;
             }
 
+            public RoadTriangle(Vector2 a, Vector2 b, Vector2 c, Vector3 height, Vector2 forward, bool street)
+            {
+                A = a; B = b; C = c; Height = height; Forward = forward; Street = street;
+                Bounds = Rect.MinMaxRect(Mathf.Min(a.x, b.x, c.x), Mathf.Min(a.y, b.y, c.y),
+                    Mathf.Max(a.x, b.x, c.x), Mathf.Max(a.y, b.y, c.y));
+            }
+
             static float Cross(Vector2 a, Vector2 b) => a.x * b.y - a.y * b.x;
 
             public bool Contains(Vector2 p, float tolerance, out float height)
@@ -150,6 +158,162 @@ namespace NightRacer.Flight
             public Texture2D Texture;
             public int Used;
             public double BuildMs;
+        }
+
+        const int RoadCacheFormat = 1, RoadGeneratorRevision = 1;
+        const long RoadCacheLimit = 1024L * 1024 * 1024;
+        string roadCachePath, roadBundlePath;
+        bool roadBakeActive;
+
+        public void ConfigureRoadCache(string cache, string bundle)
+        {
+            string root = AppDomain.CurrentDomain.BaseDirectory;
+            roadCachePath = Path.GetFullPath(string.IsNullOrEmpty(cache) ? Path.Combine(root, "RoadMapCache") : cache);
+            roadBundlePath = Path.GetFullPath(string.IsNullOrEmpty(bundle) ? Path.Combine(root, "RoadMapBundle") : bundle);
+        }
+
+        static string TileKey(DetailTileId id, ulong seed, PlanetTerrainProfile profile)
+        {
+            return $"v{RoadCacheFormat}-r{RoadGeneratorRevision}-s{seed}-p{(int)profile}-{id.Area}-l{id.Level}-x{id.X}-y{id.Y}";
+        }
+
+        static DetailTile ReadRoadTile(string directory, DetailTileId id, string key, out long bytes, bool repaired = false)
+        {
+            bytes = 0;
+            if (string.IsNullOrEmpty(directory)) return null;
+            try
+            {
+                using (var file = File.OpenRead(Path.Combine(directory, key + (repaired ? ".repair.tile" : ".tile"))))
+                using (var reader = new BinaryReader(file))
+                {
+                    if (reader.ReadInt32() != RoadCacheFormat || reader.ReadString() != key) return null;
+                    int pixels = reader.ReadInt32();
+                    if (pixels != DetailTextureSize * DetailTextureSize * 4) return null;
+                    byte[] raw = reader.ReadBytes(pixels);
+                    if (raw.Length != pixels) return null;
+                    int count = reader.ReadInt32();
+                    if (count < 0 || count > 2000000 || (id.Level != 0 && count != 0) || file.Length - file.Position != (long)count * 45) return null;
+                    var colors = new Color32[pixels / 4];
+                    for (int i = 0; i < colors.Length; i++) colors[i] = new Color32(raw[i * 4], raw[i * 4 + 1], raw[i * 4 + 2], raw[i * 4 + 3]);
+                    var roads = id.Level == 0 ? new List<RoadTriangle>(count) : null;
+                    for (int i = 0; i < count; i++)
+                    {
+                        var a = new Vector2(reader.ReadSingle(), reader.ReadSingle());
+                        var b = new Vector2(reader.ReadSingle(), reader.ReadSingle());
+                        var c = new Vector2(reader.ReadSingle(), reader.ReadSingle());
+                        var h = new Vector3(reader.ReadSingle(), reader.ReadSingle(), reader.ReadSingle());
+                        var forward = new Vector2(reader.ReadSingle(), reader.ReadSingle());
+                        roads.Add(new RoadTriangle(a, b, c, h, forward, reader.ReadBoolean()));
+                    }
+                    bytes = file.Length;
+                    return new DetailTile { Id = id, Roads = roads, Pixels = colors };
+                }
+            }
+            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException || e is ArgumentException) { return null; }
+        }
+
+        static long WriteRoadTile(string directory, string key, DetailTile tile)
+        {
+            if (string.IsNullOrEmpty(directory)) return 0;
+            string temp = null;
+            try
+            {
+                Directory.CreateDirectory(directory);
+                string path = Path.Combine(directory, key + ".tile");
+                if (File.Exists(path)) path = Path.Combine(directory, key + ".repair.tile");
+                if (File.Exists(path)) return 0;
+                long total = 0;
+                foreach (string name in Directory.EnumerateFiles(directory, "*.tile")) total += new FileInfo(name).Length;
+                long estimate = 300000L + (tile.Roads == null ? 0 : tile.Roads.Count * 45L);
+                if (total + estimate > RoadCacheLimit) return 0;
+                temp = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
+                using (var file = new FileStream(temp, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+                using (var writer = new BinaryWriter(file))
+                {
+                    writer.Write(RoadCacheFormat); writer.Write(key); writer.Write(tile.Pixels.Length * 4);
+                    foreach (var p in tile.Pixels) { writer.Write(p.r); writer.Write(p.g); writer.Write(p.b); writer.Write(p.a); }
+                    writer.Write(tile.Roads == null ? 0 : tile.Roads.Count);
+                    if (tile.Roads != null) foreach (var r in tile.Roads)
+                    {
+                        writer.Write(r.A.x); writer.Write(r.A.y); writer.Write(r.B.x); writer.Write(r.B.y); writer.Write(r.C.x); writer.Write(r.C.y);
+                        writer.Write(r.Height.x); writer.Write(r.Height.y); writer.Write(r.Height.z); writer.Write(r.Forward.x); writer.Write(r.Forward.y); writer.Write(r.Street);
+                    }
+                }
+                long bytes = new FileInfo(temp).Length;
+                File.Move(temp, path); temp = null;
+                return bytes;
+            }
+            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException || e is ArgumentException) { return 0; }
+            finally { if (temp != null) try { File.Delete(temp); } catch (IOException) { } catch (UnauthorizedAccessException) { } }
+        }
+
+        static DetailTile LoadOrBuildTile(DetailTileId id, DetailArea area, AnchorWorld anchors, List<RoadTriangle> parent,
+            CancellationToken cancel, ulong seed, PlanetTerrainProfile profile, string bundle, string cache)
+        {
+            var watch = Stopwatch.StartNew();
+            string key = TileKey(id, seed, profile), source = "bundle";
+            DetailTile tile = ReadRoadTile(bundle, id, key, out long bytes);
+            if (tile == null) { source = "local"; tile = ReadRoadTile(cache, id, key, out bytes); }
+            if (tile == null) { source = "local-repair"; tile = ReadRoadTile(cache, id, key, out bytes, true); }
+            if (tile == null)
+            {
+                source = "generation";
+                tile = BuildDetailTile(id, area, anchors, parent, cancel);
+                cancel.ThrowIfCancellationRequested();
+                bytes = WriteRoadTile(cache, key, tile);
+            }
+            tile.BuildMs = watch.Elapsed.TotalMilliseconds;
+            UnityEngine.Debug.Log(FormattableString.Invariant($"[NightRacer] Road tile {key} source={source} ms={tile.BuildMs:F1} bytes={bytes}"));
+            return tile;
+        }
+
+        public System.Collections.IEnumerator BakeRoadBundle(string directory)
+        {
+            roadBakeActive = true;
+            var ids = new HashSet<DetailTileId>();
+            foreach (string name in new[] { "p1", "p2road" })
+            {
+                if (!PlanetSpawn.Find(name, out PlanetSpawn spawn)) throw new InvalidOperationException("Missing bake spawn " + name);
+                var area = new DetailArea(CubeSphere.RegionOf(spawn.Dir.Normalized(), 9));
+                var view = new LocalMap { Area = area, Position = area.Project(spawn.Dir.Normalized()), SpanM = DetailMaxSpanM };
+                foreach (var id in Cover(view, 0, view.Bounds(DetailTileSpanM * 0.3f))) ids.Add(id);
+                view.SpanM = DetailMaxSpanM / 2f;
+                foreach (var id in Cover(view, 1, view.Bounds(view.SpanM * 0.3f))) { ids.Add(id.Parent); ids.Add(id); }
+            }
+            var ordered = new List<DetailTileId>(ids);
+            ordered.Sort((a, b) => a.Level.CompareTo(b.Level));
+            string target = Path.GetFullPath(directory);
+            ulong seed = Seed; var profile = Profile; var anchors = PView.Anchors; var cancel = detailCancel.Token;
+            var task = Task.Run(() =>
+            {
+                var watch = Stopwatch.StartNew(); long bytes = 0; int files = 0;
+                foreach (var id in ordered)
+                {
+                    cancel.ThrowIfCancellationRequested();
+                    string key = TileKey(id, seed, profile);
+                    var existing = ReadRoadTile(target, id, key, out long existingBytes);
+                    if (existing != null) { files++; bytes += existingBytes; continue; }
+                    List<RoadTriangle> roads = null;
+                    if (id.Level != 0)
+                    {
+                        var parent = ReadRoadTile(target, id.Parent, TileKey(id.Parent, seed, profile), out _);
+                        if (parent == null) throw new IOException("Bake parent missing: " + id.Parent.Area);
+                        roads = parent.Roads;
+                    }
+                    var tile = BuildDetailTile(id, new DetailArea(id.Area), anchors, roads, cancel);
+                    long written = WriteRoadTile(target, key, tile);
+                    if (written == 0) throw new IOException("Could not publish bake tile " + key);
+                    files++; bytes += written;
+                }
+                return FormattableString.Invariant($"[NightRacer] Road map bake complete files={files} bytes={bytes} ms={watch.Elapsed.TotalMilliseconds:F1} path={target}");
+            }, cancel);
+            while (!task.IsCompleted) yield return null;
+            if (task.IsFaulted || task.IsCanceled)
+            {
+                UnityEngine.Debug.LogError("[NightRacer] Road map bake failed: " + task.Exception);
+                Application.Quit(1);
+            }
+            else { UnityEngine.Debug.Log(task.Result); Application.Quit(0); }
         }
 
         public struct ApproachJumpRequest
@@ -1446,6 +1610,7 @@ namespace NightRacer.Flight
 
         void UpdateDetailTiles()
         {
+            if (roadBakeActive) return;
             if (transitionUntil > 0)
             {
                 transitionMaxFrame = Mathf.Max(transitionMaxFrame, Time.unscaledDeltaTime * 1000f);
@@ -1534,7 +1699,8 @@ namespace NightRacer.Flight
             var area = new DetailArea(id.Area);
             var anchors = PView.Anchors;
             var cancel = detailCancel.Token;
-            detailTask = Task.Run(() => BuildDetailTile(id, area, anchors, parentRoads, cancel), cancel);
+            var seed = Seed; var profile = Profile; var bundle = roadBundlePath; var cache = roadCachePath;
+            detailTask = Task.Run(() => LoadOrBuildTile(id, area, anchors, parentRoads, cancel, seed, profile, bundle, cache), cancel);
         }
 
         void HandleGlobeInput()

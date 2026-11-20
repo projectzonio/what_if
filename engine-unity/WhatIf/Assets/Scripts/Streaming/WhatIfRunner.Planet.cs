@@ -375,6 +375,7 @@ namespace NightRacer.Kn5Test
 
                 carGlobeMap = gameObject.AddComponent<NightRacer.Flight.PlanetGlobeMap>();
                 carGlobeMap.PrepareCarMap = SI("--planet-map-prewarm", 1) != 0;
+                carGlobeMap.ConfigureRoadCache(Arg("--planet-map-cache", ""), Arg("--planet-map-bundle", ""));
                 carGlobeMap.InitCar(pview, pSeed, cam, true,
                     () => pview.Frame.FromUnity(onFoot && pplayer != null ? pplayer.transform.position : rb.position).Normalized(),
                     () => pview.Frame.DirFromUnity(onFoot && pplayer != null ? pplayer.transform.forward : car.transform.forward),
@@ -409,6 +410,8 @@ namespace NightRacer.Kn5Test
                 carEnvHud.GetLightsOn = () => planetLightsOn;
                 carEnvHud.SetLightsOn = on => { planetLightsOn = on; if (carHeadlights != null) carHeadlights.gameObject.SetActive(on); };
                 if (sc == "car-nav") StartCoroutine(PlanetCarNavCheck(carGlobeMap, carHud));
+                string bakeRoadMap = Arg("--planet-map-bake", "");
+                if (!string.IsNullOrEmpty(bakeRoadMap)) StartCoroutine(carGlobeMap.BakeRoadBundle(bakeRoadMap));
             }   // RG-188; RG-192 rework 1/2: chase + junction shots
             PVec3 rollPos = pview.Frame.FromUnity(spawn), rollFwd = pheading; double rollT = 0;
             var path = new PlanetPath { D0 = d0, H0 = pheading, Speed = pSpeed };
