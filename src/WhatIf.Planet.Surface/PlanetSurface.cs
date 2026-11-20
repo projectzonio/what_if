@@ -5,6 +5,8 @@ namespace WhatIf.Planet.Surface
 {
     public enum SurfaceKind : byte { Ocean = 0, Sea = 1, Beach = 2, Land = 3, Lake = 4 }
 
+    public enum PlanetTerrainProfile : byte { V1 = 1, V2 = 2 }
+
     /// <summary>Biome ids (byte). Water kinds are Water, Beach is Shore; the land ids come from temperature (latitude, elevation) and moisture.</summary>
     public static class Biome
     {
@@ -50,14 +52,21 @@ namespace WhatIf.Planet.Surface
         public const double NoWater = -9999.0;
         public const double R = CubeSphere.Radius;
         public readonly ulong Seed;
+        public readonly PlanetTerrainProfile Profile;
         /// <summary>Continent field value that maps to sea level for this seed.</summary>
         public readonly double SeaThreshold;
         readonly Terrain core;
         readonly LakeField lakes;
 
-        public PlanetSurface(ulong seed)
+        public PlanetSurface(ulong seed) : this(seed, PlanetTerrainProfile.V1) { }
+
+        public PlanetSurface(ulong seed, PlanetTerrainProfile profile)
         {
-            Seed = seed; double thr = Calibrate(seed); core = new Terrain(seed, thr); lakes = new LakeField(seed, new Terrain(seed, thr));
+            Seed = seed;
+            Profile = profile;
+            double thr = Calibrate(seed, profile);
+            core = new Terrain(seed, thr, profile);
+            lakes = new LakeField(seed, new Terrain(seed, thr, profile));
             SeaThreshold = thr;
         }
 
@@ -82,9 +91,9 @@ namespace WhatIf.Planet.Surface
         /// <summary>Continent elevation coordinate (0 = coast, > 0 land) at dir; for tools.</summary>
         public double ContinentX(Vec3 dir) { double x; core.Height0(dir * R, out x); return x; }
 
-        static double Calibrate(ulong seed)
+        static double Calibrate(ulong seed, PlanetTerrainProfile profile)
         {
-            var t = new Terrain(seed, 0.0); int n = SurfaceParams.CalibrationDirs; var xs = new double[n];
+            var t = new Terrain(seed, 0.0, profile); int n = SurfaceParams.CalibrationDirs; var xs = new double[n];
             double golden = Math.PI * (3.0 - Math.Sqrt(5.0));
             for (int i = 0; i < n; i++)
             {
@@ -114,7 +123,8 @@ namespace WhatIf.Planet.Surface
                 o.Kind = SurfaceKind.Lake; o.WaterLevelM = lake.Level; o.Forest = 0; o.Biome = Biome.Water;
                 return;
             }
-            double h0 = core.Height0(p, out x);
+            double riverWater = NoWater;
+            double h0 = core.Height0(p, dir.Y, out x, out riverWater);
             h = h0;
             if (near)            // outside, inside the influence disc: bank ramp + fill so the lake has no spill and joins the natural terrain continuously
             {
@@ -123,6 +133,11 @@ namespace WhatIf.Planet.Surface
                 double a = h0 + wf * Math.Max(0.0, L - h0);
                 h = L + (a - L) * (u >= Lake.BankM ? 1.0 : Sm(0, 1, u / Lake.BankM));
                 water = L; lakeU = u;
+            }
+            else if (riverWater != NoWater && h < riverWater)
+            {
+                o.HeightM = h; o.Kind = SurfaceKind.Lake; o.WaterLevelM = riverWater; o.Forest = 0; o.Biome = Biome.Water;
+                return;
             }
             o.HeightM = h; o.WaterLevelM = h < 0 ? 0.0 : water;
             SurfaceKind kind = h < -SurfaceParams.ShelfDepthM ? SurfaceKind.Ocean : h < 0 ? SurfaceKind.Sea : h < 2.0 ? SurfaceKind.Beach : SurfaceKind.Land;
@@ -144,12 +159,18 @@ namespace WhatIf.Planet.Surface
             readonly FbmLayer cont, coast, coast2, ridge, moist, patch;
             readonly PlanetNoise.HeightSampler detail;
             readonly double thr;
+            readonly TerrainV2 v2;
 
             static ulong Salt(ulong seed, ulong k) => unchecked(seed ^ (SaltA * k));
 
-            public Terrain(ulong seed, double seaThreshold)
+            public Terrain(ulong seed, double seaThreshold, PlanetTerrainProfile profile = PlanetTerrainProfile.V1)
             {
                 thr = seaThreshold;
+                if (profile == PlanetTerrainProfile.V2)
+                {
+                    v2 = new TerrainV2(seed, seaThreshold);
+                    return;
+                }
                 warp = new FbmLayer3(Salt(seed, 1), Salt(seed, 2), Salt(seed, 3), 20, 1);
                 cont = new FbmLayer(Salt(seed, 4), 21, 4);
                 coast = new FbmLayer(Salt(seed, 5), 14, 3);
@@ -163,14 +184,23 @@ namespace WhatIf.Planet.Surface
             /// <summary>Continent field before the sea threshold and without the RG-169 coast detail (the sea level is calibrated on this).</summary>
             public double RawX(Vec3 p)
             {
+                if (v2 != null) return v2.RawX(p);
                 double a, b, c; warp.Sample(p.X, p.Y, p.Z, out a, out b, out c);
                 double qx = p.X + SurfaceParams.WarpM * a, qy = p.Y + SurfaceParams.WarpM * b, qz = p.Z + SurfaceParams.WarpM * c;
                 return cont.Sample(qx, qy, qz) + SurfaceParams.CoastRoughness * coast.Sample(p.X, p.Y, p.Z);
             }
 
+            public double Height0(Vec3 p, double sinLat, out double x, out double riverWaterM)
+            {
+                if (v2 != null) return v2.Height0(p, sinLat, out x, out riverWaterM);
+                riverWaterM = NoWater;
+                return Height0(p, out x);
+            }
+
             /// <summary>x = continent elevation coordinate (0 = coast). Height 0 above the sphere.</summary>
             public double Height0(Vec3 p, out double x)
             {
+                if (v2 != null) return v2.Height0(p, p.Y / R, out x, out _);
                 x = RawX(p) - thr;
                 double ax = x < 0 ? -x : x;
                 if (ax < SurfaceParams.CoastBandOuter)   // RG-169 coast structure: 4..1 km wobble, only near the sea threshold (the window is 1 inside the inner band, 0 outside the outer one)
@@ -197,6 +227,7 @@ namespace WhatIf.Planet.Surface
             /// <summary>Forest density and biome of a land point: temperature from latitude (pole = +Y) and elevation, moisture fBm, continuous fades.</summary>
             public void Climate(Vec3 p, double sinLat, double h, double x, double lakeU, out float forest, out byte biome)
             {
+                if (v2 != null) { v2.Climate(p, sinLat, h, x, lakeU, out forest, out biome); return; }
                 double t = 30.0 - 55.0 * sinLat * sinLat - 6.5 * (h > 0 ? h : 0) * 0.001;
                 double m = 0.56 + 1.1 * moist.Sample(p.X, p.Y, p.Z);
                 double dz = (Math.Abs(sinLat) - 0.4) * (1.0 / 0.15);

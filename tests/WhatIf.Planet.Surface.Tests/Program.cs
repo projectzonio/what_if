@@ -178,5 +178,128 @@ Check("ocean and land both occur", kinds[0] > 0 && kinds[3] > 0, string.Join("/"
 
 WhatIf.Planet.Surface.Tests.PlanetPhenologyTests.Run(Check);
 
+// RG-207: Planet 1.0 (V1) seed=1 bit-identity & Planet 2.0 (V2) surface tests
+{
+    var v1Default = new PlanetSurface(1UL);
+    var v1Explicit = new PlanetSurface(1UL, PlanetTerrainProfile.V1);
+    ulong stV1 = 101;
+    int diffV1 = 0;
+    ulong fnv = 14695981039346656037UL;
+    for (int i = 0; i < 200; i++)
+    {
+        Vec3 d = Rand(ref stV1);
+        var sA = v1Default.Sample(d);
+        var sB = v1Explicit.Sample(d);
+        if (Bits(sA.HeightM) != Bits(sB.HeightM) || sA.Kind != sB.Kind || Bits(sA.WaterLevelM) != Bits(sB.WaterLevelM) || BitConverter.SingleToInt32Bits(sA.Forest) != BitConverter.SingleToInt32Bits(sB.Forest) || sA.Biome != sB.Biome)
+            diffV1++;
+        fnv ^= (ulong)Bits(sA.HeightM);
+        fnv *= 1099511628211UL;
+        fnv ^= (ulong)sA.Kind;
+        fnv *= 1099511628211UL;
+    }
+    Check("RG-207: V1 seed=1 default == explicit V1 bit-identical", diffV1 == 0 && fnv != 0, $"diff={diffV1}, fnv={fnv:X16}");
+
+    const ulong SeedV2 = Planet2Spawns.DefaultSeedV2;
+    var v2a = new PlanetSurface(SeedV2, PlanetTerrainProfile.V2);
+    var v2b = new PlanetSurface(SeedV2, PlanetTerrainProfile.V2);
+    ulong stV2 = 202;
+    int badV2 = 0, badHV2 = 0;
+    for (int i = 0; i < 400; i++)
+    {
+        Vec3 d = Rand(ref stV2);
+        var s1 = v2a.Sample(d);
+        var s2 = v2b.Sample(d);
+        if (Bits(s1.HeightM) != Bits(s2.HeightM) || s1.Kind != s2.Kind || Bits(s1.WaterLevelM) != Bits(s2.WaterLevelM) || BitConverter.SingleToInt32Bits(s1.Forest) != BitConverter.SingleToInt32Bits(s2.Forest) || s1.Biome != s2.Biome)
+            badV2++;
+        if (Bits(v2b.Height(d)) != Bits(s1.HeightM))
+            badHV2++;
+    }
+    Check("RG-207: V2 two instances give identical samples", badV2 == 0, badV2 + " differ");
+    Check("RG-207: V2 Height(dir) == Sample(dir).HeightM bits", badHV2 == 0, badHV2 + " differ");
+
+    // V2 cube-edge vertices shared by two sectors: same height bits
+    var id = new SectorId(0, 100, SectorId.PerFaceSide - 1);
+    var nid = id.Neighbour(0);
+    var qa = new QuadSector(id);
+    var qb = new QuadSector(nid);
+    int cmp = 0, diffEdge = 0;
+    for (int j = 0; j < 65; j++)
+        for (int jj = 0; jj < 65; jj++)
+        {
+            Vec3 da = qa.Direction(64, j);
+            for (int e = 0; e < 4; e++)
+            {
+                Vec3 db = e == 0 ? qb.Direction(jj, 0) : e == 1 ? qb.Direction(jj, 64) : e == 2 ? qb.Direction(0, jj) : qb.Direction(64, jj);
+                if (da.X == db.X && da.Y == db.Y && da.Z == db.Z)
+                {
+                    cmp++;
+                    if (Bits(v2a.Height(da)) != Bits(v2b.Height(db))) diffEdge++;
+                }
+            }
+        }
+    Check("RG-207: V2 cube-edge vertices shared by two sectors: 0 differing bits", cmp >= 65 && diffEdge == 0, $"{cmp} compared, {diffEdge} differ");
+
+    // V2 sector batch == plain sample
+    {
+        var sid = SectorId.At(Rand(ref stV2));
+        var q = new QuadSector(sid);
+        var h = new float[65 * 65]; var k = new byte[65 * 65]; var f = new float[65 * 65];
+        SurfaceSector.Sample(v2a, sid, h, k, f);
+        int d2 = 0;
+        for (int j = 0; j < 65; j += 4)
+            for (int i = 0; i < 65; i += 4)
+            {
+                var s = v2b.Sample(q.Direction(i, j));
+                if ((float)s.HeightM != h[j * 65 + i] || (byte)s.Kind != k[j * 65 + i] || s.Forest != f[j * 65 + i]) d2++;
+            }
+        Check("RG-207: V2 SurfaceSector.Sample == PlanetSurface.Sample", d2 == 0, d2 + " differ");
+    }
+
+    // V2 desert share >= 8% of land
+    int landN = 0, desertN = 0;
+    ulong stD = 303;
+    for (int i = 0; i < 12000; i++)
+    {
+        var s = v2a.Sample(Rand(ref stD));
+        if (s.Kind >= SurfaceKind.Beach)
+        {
+            landN++;
+            if (s.Biome == Biome.Desert) desertN++;
+        }
+    }
+    double desertShare = (double)desertN / Math.Max(1, landN);
+    Check("RG-207: V2 desert share >= 8% of land", desertShare >= 0.08, $"desertShare={desertShare * 100:F1}% ({desertN}/{landN})");
+
+    // V2 curated spawns
+    var spawns = Planet2Spawns.FindSpawns(v2a);
+    bool cityOk = spawns[0].Id == "p20_city" && spawns[0].GroundM >= 5.0 && spawns[0].GroundM <= 80.0;
+    bool mtnOk = spawns[1].Id == "p20_mountains" && spawns[1].GroundM >= 3800.0;
+    bool canyonOk = spawns[2].Id == "p20_canyon" && spawns[2].MetricM >= 800.0;
+    bool riverOk = spawns[3].Id == "p20_river" && spawns[3].Note != "none";
+    bool desertOk = spawns[4].Id == "p20_desert" && spawns[4].MetricM >= 2.0;
+    bool orbitOk = spawns[5].Id == "p20_orbit" && Math.Abs(spawns[5].AltitudeMslM - 20_000_000.0) < 1.0;
+    Check("RG-207: V2 curated spawns (city, mountains>=3800m, canyon>=800m, river, desert, orbit)",
+        cityOk && mtnOk && canyonOk && riverOk && desertOk && orbitOk,
+        $"city={cityOk}, mtn={spawns[1].GroundM:F0}m, canyon={spawns[2].MetricM:F0}m, river={riverOk}, desert={desertOk}, orbit={orbitOk}");
+
+    // V2 sector sample median <= 1.5 ms
+    var hBuf = new float[65 * 65]; var kBuf = new byte[65 * 65]; var fBuf = new float[65 * 65];
+    var sIds = new System.Collections.Generic.List<SectorId>();
+    ulong stS = 404;
+    for (int i = 0; i < 100; i++) sIds.Add(SectorId.At(Rand(ref stS)));
+    for (int i = 0; i < 15; i++) SurfaceSector.Sample(v2a, sIds[i], hBuf, kBuf, fBuf);
+    var times = new System.Collections.Generic.List<double>(100);
+    var sw = new System.Diagnostics.Stopwatch();
+    foreach (var sid in sIds)
+    {
+        sw.Restart();
+        SurfaceSector.Sample(v2a, sid, hBuf, kBuf, fBuf);
+        times.Add(sw.Elapsed.TotalMilliseconds);
+    }
+    times.Sort();
+    double medMs = times[times.Count / 2];
+    Check("RG-207: V2 SurfaceSector.Sample median <= 1.5 ms", medMs <= 1.5, $"median={medMs:F3} ms");
+}
+
 Console.WriteLine(failures == 0 ? "ALL PASSED" : failures + " FAILED");
 return failures == 0 ? 0 : 1;

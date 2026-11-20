@@ -44,6 +44,14 @@ WINDOWS = {  # name -> (centre lat, centre lon, size km, default tiles_n)
     "arab_city_desert": (25.15, 55.25, 20.0, 2),   # Arab world: Dubai coastal superhighways + desert edge
     "africa_mixed": (-33.96, 18.46, 20.0, 2),      # Africa: Cape Town urban + Table Mountain escarpment
     "island_roads": (28.32, -16.55, 20.0, 2),      # Island: Tenerife volcanic mountain + coastal roads
+    "alps_passes": (46.53, 10.45, 20.0, 2),        # Alps: Stelvio / Ortler high mountain passes
+    "himalayas_valleys": (28.60, 83.65, 20.0, 2),  # Himalayas: Kali Gandaki deep valley & mountain road
+    "andes_cordillera": (-32.83, -70.08, 20.0, 2), # Andes: Paso Los Libertadores switchbacks
+    "danube_gorge": (44.62, 22.28, 20.0, 2),       # Danube: Iron Gates river gorge
+    "rhine_gorge": (50.15, 7.72, 20.0, 2),         # Rhine: Middle Rhine river gorge
+    "grand_canyon": (36.08, -112.12, 20.0, 2),     # Grand Canyon: South/North Rim & Colorado gorge
+    "sahara_erg_atlas": (31.15, -4.02, 20.0, 2),   # Sahara: Erg Chebbi desert dunes & oases
+    "mojave_desert": (36.25, -116.82, 20.0, 2),    # Mojave: Death Valley desert basin
 }
 PAUSE_S = 8.0
 
@@ -74,7 +82,7 @@ def _ipv4_only():
     return real
 
 
-def fetch_tile(bbox, path, log=print, attempts=5):
+def fetch_tile(bbox, path, log=print, attempts=7):
     """One Overpass request, cached: an existing file with its sidecar is returned without any network use."""
     side = path + ".meta.json"
     if os.path.exists(path) and os.path.exists(side):

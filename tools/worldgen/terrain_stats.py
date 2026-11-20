@@ -77,11 +77,107 @@ def fmt(v):
     return "  -  " if v is None else "%5.1f" % v
 
 
+def _quantile(sorted_vals, q):
+    if not sorted_vals:
+        return None
+    idx = min(len(sorted_vals) - 1, max(0, int(round(q * (len(sorted_vals) - 1)))))
+    return sorted_vals[idx]
+
+
+def dem_geomorphology(window, demset, grid_n=101):
+    """Compute DEM elevation & slope quantiles on a uniform grid_n x grid_n over window."""
+    half = window.size_km * 500.0
+    step = (window.size_km * 1000.0) / max(1, grid_n - 1)
+    grid = []
+    elevs = []
+    for j in range(grid_n):
+        z = -half + j * step
+        row = []
+        for i in range(grid_n):
+            x = -half + i * step
+            lat, lon = window.unproject(x, z)
+            h = demset.height(lat, lon)
+            row.append(h)
+            elevs.append(h)
+        grid.append(row)
+    slopes_pct = []
+    for j in range(1, grid_n - 1):
+        for i in range(1, grid_n - 1):
+            dz_dx = (grid[j][i + 1] - grid[j][i - 1]) / (2.0 * step)
+            dz_dz = (grid[j + 1][i] - grid[j - 1][i]) / (2.0 * step)
+            slopes_pct.append(math.hypot(dz_dx, dz_dz) * 100.0)
+    elevs.sort()
+    slopes_pct.sort()
+    slopes_deg = [math.degrees(math.atan(s / 100.0)) for s in slopes_pct]
+    e_min, e_p05, e_p50, e_p95, e_max = elevs[0], _quantile(elevs, 0.05), _quantile(elevs, 0.50), _quantile(elevs, 0.95), elevs[-1]
+    return {
+        "window": window.name,
+        "size_km": window.size_km,
+        "grid_n": grid_n,
+        "step_m": round(step, 2),
+        "samples": len(elevs),
+        "voids": demset.voids,
+        "elevation_m": {
+            "min": round(e_min, 2),
+            "p05": round(e_p05, 2),
+            "p50": round(e_p50, 2),
+            "p95": round(e_p95, 2),
+            "max": round(e_max, 2),
+            "relief_span_m": round(e_max - e_min, 2),
+            "relief_p95_p05_m": round(e_p95 - e_p05, 2),
+        },
+        "slope_pct": {
+            "p50": round(_quantile(slopes_pct, 0.50), 2),
+            "p95": round(_quantile(slopes_pct, 0.95), 2),
+            "p99": round(_quantile(slopes_pct, 0.99), 2),
+            "max": round(slopes_pct[-1], 2),
+        },
+        "slope_deg": {
+            "p50": round(_quantile(slopes_deg, 0.50), 2),
+            "p95": round(_quantile(slopes_deg, 0.95), 2),
+            "p99": round(_quantile(slopes_deg, 0.99), 2),
+        },
+    }
+
+
+def run_dem_geomorphology(window_names, out_path, grid_n=101):
+    import sys
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import dem
+    import graph
+    import osm_extract
+
+    dem_dir = os.path.join(osm_extract.opendata_dir(), "dem")
+    results = {}
+    for name in window_names:
+        lat0, lon0, size_km, _ = osm_extract.window_spec(name)
+        win = graph.Window(name, lat0, lon0, size_km)
+        files = [os.path.join(dem_dir, dem.tile_file(lat, lon)) for lat, lon in dem.tile_names(win.bbox)]
+        existing = [p for p in files if os.path.exists(p)]
+        demset = dem.DemSet(existing)
+        results[name] = dem_geomorphology(win, demset, grid_n=grid_n)
+    os.makedirs(os.path.dirname(os.path.abspath(out_path)), exist_ok=True)
+    with open(out_path, "w", encoding="utf-8", newline="\n") as f:
+        json.dump({"schema": "nightracer.worldgen.geomorphology.v1", "windows": results}, f, indent=2)
+    print("wrote geomorphology for %d window(s) to %s" % (len(results), out_path))
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("--rules", required=True)
-    ap.add_argument("dirs", nargs="+")
+    ap.add_argument("--rules", default=None)
+    ap.add_argument("--dem-geomorphology", action="store_true")
+    ap.add_argument("--windows", default=None, help="comma-separated window names for --dem-geomorphology")
+    ap.add_argument("--out", default=None, help="output JSON path for --dem-geomorphology")
+    ap.add_argument("--grid-n", type=int, default=101)
+    ap.add_argument("dirs", nargs="*")
     a = ap.parse_args()
+    if a.dem_geomorphology:
+        if not a.windows or not a.out:
+            ap.error("--dem-geomorphology requires --windows and --out")
+        run_dem_geomorphology([w.strip() for w in a.windows.split(",") if w.strip()], a.out, grid_n=a.grid_n)
+        return
+    if not a.rules or not a.dirs:
+        ap.error("--rules and <dirs> are required unless --dem-geomorphology is set")
     with open(a.rules, encoding="utf-8") as f:
         rules = json.load(f)["classes"]
     pooled = {}
