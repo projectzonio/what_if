@@ -60,13 +60,13 @@ Shader "NightRacer/PlanetFoliageSeasonalImpostor"
             {
                 float4 positionCS : SV_POSITION;
                 float3 positionWS : TEXCOORD0;
-                half3 normalWS : TEXCOORD1;
-                float2 uv : TEXCOORD2;
-                half3 tint : TEXCOORD3;
-                half lodFade : TEXCOORD4;
-                float2 cellUv : TEXCOORD5;
-                float2 originXZ : TEXCOORD6;
-                half3 litBase : TEXCOORD7;
+                float4 uvCell : TEXCOORD1;
+                half3 bbRight : TEXCOORD2;
+                half3 upN : TEXCOORD3;
+                half3 viewDir : TEXCOORD4;
+                half3 tint : TEXCOORD5;
+                half lodFade : TEXCOORD6;
+                float2 originXZ : TEXCOORD7;
                 UNITY_VERTEX_INPUT_INSTANCE_ID
             };
 
@@ -75,10 +75,19 @@ Shader "NightRacer/PlanetFoliageSeasonalImpostor"
             Varyings vert(Attributes i)
             {
                 UNITY_SETUP_INSTANCE_ID(i);
-                Varyings o;
+                Varyings o = (Varyings)0;
                 UNITY_TRANSFER_INSTANCE_ID(i, o);
                 float4x4 m = GetObjectToWorldMatrix();
                 float3 origin = float3(m[0][3], m[1][3], m[2][3]);
+                float3 toCam = _WorldSpaceCameraPos - origin;
+                float dist = length(toCam);
+                half lodFade = saturate((half)((dist - _Fade.x) / max(_Fade.y - _Fade.x, 0.001))) * (1.0h - saturate((half)((dist - _Fade.z) / max(_Fade.w - _Fade.z, 0.001))));
+                if (lodFade <= 0.001h)
+                {
+                    o.positionCS = float4(0, 0, 0, 1);
+                    return o;
+                }
+
                 float3 rightO = float3(m[0][0], m[1][0], m[2][0]);
                 float3 upO = float3(m[0][1], m[1][1], m[2][1]);
                 float3 fwdO = float3(m[0][2], m[1][2], m[2][2]);
@@ -87,7 +96,6 @@ Shader "NightRacer/PlanetFoliageSeasonalImpostor"
                 float3 rightN = normalize(rightO);
                 float3 fwdN = normalize(fwdO);
 
-                float3 toCam = _WorldSpaceCameraPos - origin;
                 float3 horiz = toCam - upN * dot(toCam, upN);
                 float h2 = dot(horiz, horiz);
                 float3 viewDir = h2 > 1e-6 ? horiz * rsqrt(h2) : fwdN;
@@ -106,20 +114,17 @@ Shader "NightRacer/PlanetFoliageSeasonalImpostor"
 
                 float3 pWS = origin + bbRight * (i.positionOS.x * scale) + upN * (i.positionOS.y * scale);
                 o.positionWS = pWS;
-                float dist = length(toCam);
-                o.lodFade = saturate((half)((dist - _Fade.x) / max(_Fade.y - _Fade.x, 0.001))) * (1.0h - saturate((half)((dist - _Fade.z) / max(_Fade.w - _Fade.z, 0.001))));
+                o.lodFade = lodFade;
                 o.positionCS = TransformWorldToHClip(pWS);
-                o.normalWS = (half3)normalize(viewDir * 0.55 + upN * 0.83);
-                o.uv = uvs;
-                o.cellUv = i.uv;
+                o.uvCell = float4(uvs, i.uv);
+                o.bbRight = (half3)bbRight;
+                o.upN = (half3)upN;
+                o.viewDir = (half3)viewDir;
                 o.originXZ = origin.xz;
                 float v = Hash21(origin.xz) * 2.0 - 1.0;
                 float v2 = Hash21(origin.zx + 17.3) * 2.0 - 1.0;
                 half3 instTint = half3(1.0 + v2 * 0.06, 1.0 + v * 0.04, 1.0 - v2 * 0.06) * (1.0 + v * 0.14);
                 o.tint = instTint * _Tint.rgb;
-                Light l = GetMainLight();
-                half ndl = saturate((dot(o.normalWS, l.direction) + 0.35h) / 1.35h);
-                o.litBase = l.color * (ndl * 0.90h) + PlanetAmbient(o.normalWS);
                 return o;
             }
 
@@ -136,9 +141,9 @@ Shader "NightRacer/PlanetFoliageSeasonalImpostor"
                     clip(lodFade - (half)nz - 0.0001h);
                 }
 
-                half4 tex = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, i.uv);
+                float2 cellUv = i.uvCell.zw;
+                half4 tex = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, i.uvCell.xy);
                 half3 seasonalAlb = tex.rgb;
-                half3 n = normalize(i.normalWS);
 
                 float sMod = fmod(max(vp.y, 0.0), 5.0);
                 float phase = 0.5;
@@ -151,20 +156,20 @@ Shader "NightRacer/PlanetFoliageSeasonalImpostor"
                     half isLeaf = saturate((grNorm + 0.01h) * 10.0h) * saturate(gbNorm * 3.0h);
                     half leafMask = smoothstep(0.05h, 0.35h, isLeaf);
 
-                    phase = VegValueNoise(i.cellUv * 7.5 + i.originXZ * 0.23);
+                    phase = VegValueNoise(cellUv * 7.5 + i.originXZ * 0.23);
                     float autumnT, springT, blossomW, organW;
                     EvalPolyHavenSeason(sMod, phase, _Evergreen, autumnT, springT, blossomW, organW);
 
                     half effAlpha = tex.a * lerp(1.0h, (half)organW, leafMask);
                     clip(effAlpha - (half)_Cutoff);
 
-                    float impOuter = saturate((i.cellUv.y - 0.25) * 1.4 + abs(i.cellUv.x - 0.5) * 0.85);
+                    float impOuter = saturate((cellUv.y - 0.25) * 1.4 + abs(cellUv.x - 0.5) * 0.85);
                     if (_Evergreen < 0.5)
                     {
                         float fleck = 0.0;
                         if (blossomW > 0.001 && _BlossomStrength > 0.001)
                         {
-                            fleck = VegValueNoise(i.cellUv * 16.0 + i.originXZ * 0.43);
+                            fleck = VegValueNoise(cellUv * 16.0 + i.originXZ * 0.43);
                         }
                         half3 leafCol = ApplyPolyHavenSeasonalTint(
                             tex.rgb, phase, fleck, impOuter,
@@ -175,7 +180,7 @@ Shader "NightRacer/PlanetFoliageSeasonalImpostor"
                     else
                     {
                         half3 needleCol = ApplyPolyHavenConiferTint(
-                            tex.rgb, sMod, phase, frac(phase * 2.37 + i.cellUv.x), impOuter, autumnT, springT);
+                            tex.rgb, sMod, phase, frac(phase * 2.37 + cellUv.x), impOuter, autumnT, springT);
                         seasonalAlb = lerp(tex.rgb, needleCol, leafMask);
                     }
                 }
@@ -184,23 +189,32 @@ Shader "NightRacer/PlanetFoliageSeasonalImpostor"
                     clip(tex.a - (half)_Cutoff);
                 }
 
+                float2 c = float2(cellUv.x * 2.0 - 1.0, cellUv.y * 1.5 - 0.45);
+                half3 crownN = normalize(i.bbRight * (half)c.x + i.upN * (half)max(c.y, 0.15) + i.viewDir * 0.45h);
+                half wgt = (half)saturate(length(float2(cellUv.x - 0.5, max(0.0, cellUv.y - 0.22))) * 1.7);
+                half ao = lerp(0.50h, 1.0h, wgt);
+
                 if (vp.z > 0.001)
                 {
                     if (_Evergreen > 0.5)
                     {
-                        float snowClump = (sMod < 2.90 || sMod > 3.95) ? phase : VegValueNoise(i.cellUv * 12.0 + i.originXZ * 0.41);
-                        half3 snowNorm = normalize(half3(0.0h, saturate((half)i.cellUv.y * 1.35h) * 0.85h + 0.15h, 0.2h));
+                        float snowClump = (sMod < 2.90 || sMod > 3.95) ? phase : VegValueNoise(cellUv * 12.0 + i.originXZ * 0.41);
+                        half3 snowNorm = normalize(half3(0.0h, saturate((half)cellUv.y * 1.35h) * 0.85h + 0.15h, 0.2h));
                         seasonalAlb = ApplyPatchyUpwardSnow(seasonalAlb, snowNorm, vp.z, snowClump);
                     }
                     else
                     {
-                        half up = saturate(n.y * 0.8h + 0.2h);
+                        half up = saturate(crownN.y * 0.8h + 0.2h);
                         seasonalAlb = lerp(seasonalAlb, half3(0.75h, 0.82h, 0.92h), (half)(vp.z * up * 0.45));
                     }
                 }
 
-                half3 alb = seasonalAlb * i.tint;
-                half3 col = alb * i.litBase;
+                Light l = GetMainLight();
+                half ndl = saturate((dot(crownN, l.direction) + 0.35h) / 1.35h);
+                half back = 0.22h * saturate(dot(-crownN, l.direction));
+                half3 lit = l.color * ((ndl + back) * 0.90h) + PlanetAmbient(crownN);
+                half3 alb = seasonalAlb * (i.tint * ao);
+                half3 col = alb * lit;
                 col = PlanetFog(col, i.positionWS);
                 return half4(col, 1);
             }

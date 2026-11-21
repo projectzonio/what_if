@@ -330,9 +330,9 @@ namespace NightRacer.PlanetViewer
         {
             if (sidecar == null) return null;
             float r;
-            if (speciesIndex == FirTree) r = Mathf.Max(2.2f, sidecar.radius_m * 0.85f);
-            else if (speciesIndex == Jacaranda) r = Mathf.Max(3.5f, sidecar.radius_m * 0.45f);
-            else if (speciesIndex == TreeSmall) r = Mathf.Max(1.6f, sidecar.radius_m * 0.72f);
+            if (speciesIndex == FirTree) r = Mathf.Max(2.6f, sidecar.radius_m * 1.15f);
+            else if (speciesIndex == Jacaranda) r = Mathf.Max(6.0f, sidecar.radius_m * 1.15f);
+            else if (speciesIndex == TreeSmall) r = Mathf.Max(2.0f, sidecar.radius_m * 1.15f);
             else return null;
 
             const float y = 0.08f;

@@ -57,7 +57,7 @@ Shader "NightRacer/PlanetFoliage"
                 half3 normalWS : TEXCOORD1;
                 float2 uv : TEXCOORD2;
                 half3 tint : TEXCOORD3;
-                float dist : TEXCOORD4;
+                half lodFade : TEXCOORD4;
                 half3 ambient : TEXCOORD5;
             };
 
@@ -66,16 +66,23 @@ Shader "NightRacer/PlanetFoliage"
             Varyings vert(Attributes i)
             {
                 UNITY_SETUP_INSTANCE_ID(i);
-                Varyings o;
+                Varyings o = (Varyings)0;
                 float4x4 m = GetObjectToWorldMatrix();
                 float3 origin = float3(m[0][3], m[1][3], m[2][3]);
+                float dist = distance(origin, _WorldSpaceCameraPos);
+                half lodFade = saturate((half)((dist - _Fade.x) / max(_Fade.y - _Fade.x, 0.001))) * (1.0h - saturate((half)((dist - _Fade.z) / max(_Fade.w - _Fade.z, 0.001))));
+                if (lodFade <= 0.001h)
+                {
+                    o.positionCS = float4(0, 0, 0, 1);
+                    return o;
+                }
                 float3 pWS = mul(m, float4(i.positionOS.xyz, 1)).xyz;
                 float wgt = i.color.a;
                 float ph = _Time.y * _WindFreq + origin.x * 0.31 + origin.z * 0.27;
                 float3 sway = float3(sin(ph + pWS.y * 0.6), 0.0, cos(ph * 0.83 + pWS.x * 0.5)) * (_WindAmp * wgt);
                 pWS += sway;
                 o.positionWS = pWS;
-                o.dist = distance(origin, _WorldSpaceCameraPos);
+                o.lodFade = lodFade;
                 o.positionCS = TransformWorldToHClip(pWS);
                 float3 nWS = normalize(mul((float3x3)m, i.normalOS));
                 o.normalWS = (half3)normalize(nWS + float3(0, 0.45, 0));
@@ -91,12 +98,16 @@ Shader "NightRacer/PlanetFoliage"
 
             half4 frag(Varyings i) : SV_Target
             {
+                half lodFade = i.lodFade;
+                if (lodFade < 0.999h)
+                {
+                    float nz = frac(52.9829189 * frac(dot(i.positionCS.xy, float2(0.06711056, 0.00583715))));
+                    nz = _Flip > 0.5 ? 1.0 - nz : nz;
+                    clip(lodFade - (half)nz - 0.0001h);
+                }
+
                 half4 tex = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, i.uv);
                 clip(tex.a - (half)_Cutoff);
-                half a = saturate((i.dist - _Fade.x) / max(_Fade.y - _Fade.x, 0.001)) * (1.0 - saturate((i.dist - _Fade.z) / max(_Fade.w - _Fade.z, 0.001)));
-                float nz = frac(52.9829189 * frac(dot(i.positionCS.xy, float2(0.06711056, 0.00583715))));
-                nz = _Flip > 0.5 ? 1.0 - nz : nz;
-                clip(a - nz - 0.0001);
 
                 Light l = GetMainLight();
                 half3 n = normalize(i.normalWS);

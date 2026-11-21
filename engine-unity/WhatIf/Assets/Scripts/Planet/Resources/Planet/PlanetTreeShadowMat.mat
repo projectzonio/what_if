@@ -25,6 +25,8 @@ Material:
     serializedVersion: 3
     m_TexEnvs: []
     m_Ints: []
-    m_Floats: []
-    m_Colors: []
+    m_Floats:
+    - _Strength: 0.52
+    m_Colors:
+    - _FadeDist: {r: 52, g: 85, b: 0, a: 0}
   m_BuildTextureStacks: []
