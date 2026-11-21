@@ -27,6 +27,7 @@ namespace NightRacer.Flight
         public string StreamInfo = "";
         public bool ShowControlsHint = true;
         public bool CarNavMode;
+        public Func<string> CarHint;
         public Func<PVec3> ExternalDir;
         public Func<float> ExternalHeadingDeg;
         public Func<float> ExternalSpeedMs;
@@ -419,6 +420,15 @@ namespace NightRacer.Flight
                 DrawCompassTape();
                 DrawWaypointAndStrip3D();
                 GUI.color = Color.white;
+                if (CarHint != null)
+                {
+                    string hint = CarHint();
+                    if (!string.IsNullOrEmpty(hint))
+                    {
+                        float width = Mathf.Min(Screen.width - 24f, 320f);
+                        GUI.Label(new Rect((Screen.width - width) * 0.5f, 104f, width, 22f), hint, hintStyle);
+                    }
+                }
                 return;
             }
 

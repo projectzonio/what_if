@@ -132,7 +132,13 @@ namespace NightRacer.Kn5Test
                 Mode = prep.emit == "shared" ? EmitMode.Shared : EmitMode.Own, Colliders = cols, BakeThread = prep.bake == "thread", UploadBudgetMs = SF("--planet-upload-ms", 1.5f),
                 ColliderRadiusM = SF("--planet-collider-m", 200f), FarOn = Arg("--planet-far", "1") != "0"
             };
+            double requestedHeading = pspawn.HeadingDeg;
             if (pRun == "drive" || pRun == "manual" || isAgentPort) PlanetAdjustSpawn(pSeed, isAgentPort);
+            if (pRun == "manual" && pspawn.Name == "p2road" && Has("--planet-heading"))
+            {
+                prep.headingDeg = pspawn.HeadingDeg = requestedHeading;
+                pheading = pspawn.Heading();
+            }
             pview.SetFrame(pspawn.Dir);
             // RG-186: planet scatter (trees, bushes, houses, street trees, rocks), --planet-scatter 0|1 (default 1), --planet-scatter-dist a,b,c,d (tree LOD1, tree far, bush, house)
             if (Arg("--planet-scatter", "1") == "1" && !pEmpty) { NightRacer.StreamingRuntime.WorldGenScatter.ConfigureDistances(prep.preset, Arg("--planet-scatter-dist")); pview.EnableScatter(cam); rep.notes.Add("RG-186 planet scatter on: " + NightRacer.StreamingRuntime.WorldGenScatter.DistNote); }
@@ -231,7 +237,7 @@ namespace NightRacer.Kn5Test
         }
 
         // Fill until the area around the camera is integrated (cold start); returns the seconds it took, -1 on timeout
-        IEnumerator PlanetSettle(Func<Vector3> focus, double radiusM, double timeoutS, int needFrames, Action<double> done)
+        IEnumerator PlanetSettle(Func<Vector3> focus, double radiusM, double timeoutS, int needFrames, Action<double> done, bool waitForFar = true)
         {
             var sw = Stopwatch.StartNew(); int stable = 0; double last = Time.unscaledDeltaTime; double first = -1;
             while (sw.Elapsed.TotalSeconds < timeoutS)
@@ -239,7 +245,7 @@ namespace NightRacer.Kn5Test
                 Vector3 fu = focus();
                 pview.Tick(cam.transform.position, fu, Math.Max(0.001, Time.unscaledDeltaTime), true);
                 if (first < 0 && pview.SectorObjects > 0) first = sw.Elapsed.TotalSeconds;
-                bool ok = pview.Settled(fu, radiusM) && pview.Streamer.Info.FarRequests == 0;
+                bool ok = pview.Settled(fu, radiusM) && (!waitForFar || pview.Streamer.Info.FarRequests == 0);
                 stable = ok ? stable + 1 : 0;
                 if (stable >= needFrames) { prep.firstSectorS = first; done(sw.Elapsed.TotalSeconds); yield break; }
                 yield return null;
@@ -358,6 +364,7 @@ namespace NightRacer.Kn5Test
             NightRacer.Kn5Test.CspLights.CspHeadlights carHeadlights = null;
             NightRacer.Flight.PlanetGlobeMap carGlobeMap = null;
             NightRacer.Flight.FlightNavHud carNavHud = null;
+            HudController carHud = null;
             PlanetEnvHud carEnvHud = null;
             if (isAgent) PlanetAgentInit(rig);
             else if (manual)
@@ -373,6 +380,8 @@ namespace NightRacer.Kn5Test
                 carHeadlights.gameObject.SetActive(planetLightsOn);
 
                 carGlobeMap = gameObject.AddComponent<NightRacer.Flight.PlanetGlobeMap>();
+                carGlobeMap.PrepareCarMap = SI("--planet-map-prewarm", 1) != 0;
+                carGlobeMap.ConfigureRoadCache(Arg("--planet-map-cache", ""), Arg("--planet-map-bundle", ""));
                 carGlobeMap.InitCar(pview, pSeed, cam, true,
                     () => pview.Frame.FromUnity(onFoot && pplayer != null ? pplayer.transform.position : rb.position).Normalized(),
                     () => pview.Frame.DirFromUnity(onFoot && pplayer != null ? pplayer.transform.forward : car.transform.forward),
@@ -392,6 +401,12 @@ namespace NightRacer.Kn5Test
                 carNavHud.ExternalDir = carGlobeMap.ExternalDir;
                 carNavHud.ExternalHeadingDeg = carGlobeMap.ExternalHeadingDeg;
                 carNavHud.ExternalSpeedMs = () => rb != null ? rb.linearVelocity.magnitude : 0f;
+                carNavHud.CarHint = () => carGlobeMap.CarJumpStatus ?? PlayerHint();
+
+                carHud = gameObject.AddComponent<HudController>();
+                carHud.Attach(adapter, adapter.Plugin as HudTelemetryTap, ctl, null, rig);
+                carHud.Notice = pluginNotice;
+                hud.CarHud = carHud;
 
                 carEnvHud = gameObject.AddComponent<PlanetEnvHud>();
                 carEnvHud.Runner = this;
@@ -400,6 +415,11 @@ namespace NightRacer.Kn5Test
                 carEnvHud.VegOpen = PlanetSeasonalVegState.Enabled;
                 carEnvHud.GetLightsOn = () => planetLightsOn;
                 carEnvHud.SetLightsOn = on => { planetLightsOn = on; if (carHeadlights != null) carHeadlights.gameObject.SetActive(on); };
+                if (sc == "car-nav") StartCoroutine(PlanetCarNavCheck(carGlobeMap, carHud));
+                if (sc == "car-map") StartCoroutine(PlanetCarMapCheck(carGlobeMap, carHud));
+                if (sc == "car-map-bridge") StartCoroutine(PlanetCarBridgeCheck(carGlobeMap));
+                string bakeRoadMap = Arg("--planet-map-bake", "");
+                if (!string.IsNullOrEmpty(bakeRoadMap)) StartCoroutine(carGlobeMap.BakeRoadBundle(bakeRoadMap));
             }   // RG-188; RG-192 rework 1/2: chase + junction shots
             PVec3 rollPos = pview.Frame.FromUnity(spawn), rollFwd = pheading; double rollT = 0;
             var path = new PlanetPath { D0 = d0, H0 = pheading, Speed = pSpeed };
@@ -407,7 +427,8 @@ namespace NightRacer.Kn5Test
             double warm = SF("--warmup", 10f), dur = manual ? SF("--kn5-seconds", 1800f) : SF("--duration", 300f), rebaseM = SF("--planet-rebase-m", 1000f);
             var frameMs = new List<double>(40000); double t = 0, stuckS = 0, peakPriv = 0, nextMem = 0, travelled = 0; int drawsMax = 0, drawsSum = 0, recorded = 0; long trisMax = 0;
             Vector3 lastPos = spawn; bool restoreInterp = false; RigidbodyInterpolation interp = rb.interpolation; int resets = ctl != null ? ctl.ResetsRequested : 0; double maxJump = 0;
-            hud.Text = () => "planet " + pspawn.Name + "  " + F1(rb.linearVelocity.magnitude * 3.6) + " km/h  alt " + F1(pview.LastAltitudeM) + " m  sectors " + pview.SectorObjects + " far " + pview.FarObjects + "  rebases " + pview.Rebases + "  " + pview.Streamer.Info.CameraRegion + (pview.Streamer.Info.CameraRegionReady ? "" : " (region pending)") + PlayerHint();
+            hud.Text = () => "planet " + pspawn.Name + (carHud == null ? "  " + F1(rb.linearVelocity.magnitude * 3.6) + " km/h" : "") + "  alt " + F1(pview.LastAltitudeM) + " m  sectors " + pview.SectorObjects + " far " + pview.FarObjects + "  rebases " + pview.Rebases + "  " + pview.Streamer.Info.CameraRegion + (pview.Streamer.Info.CameraRegionReady ? "" : " (region pending)");
+            hud.TextWidth = carHud != null ? Mathf.Max(0f, (Screen.width - 420f) * 0.5f - 20f) : 1500f;
             Check("planet: car spawned", true, "at " + F1(spawn.y) + " m above sea, " + (manual ? "manual (R = rolling checkpoint, Esc exits)" : "bot at " + F1(pSpeed) + " m/s"));
             while (!UnityEngine.Input.GetKeyDown(KeyCode.Escape) && !AgentQuitRequested && !walkDone && t < (manual ? dur : warm + dur))
             {
@@ -421,22 +442,19 @@ namespace NightRacer.Kn5Test
                 }
                 if (manual && carGlobeMap != null && carGlobeMap.TryConsumeCarJump(out PVec3 jumpDir))
                 {
-                    if (onFoot) ToggleFoot();
-                    pview.Rebase(jumpDir.Normalized());
-                    double jumpSt = -1;
-                    yield return PlanetSettle(() => Vector3.zero, 140, 60, 8, v => jumpSt = v);
-                    RaycastHit jh;
-                    Vector3 jPos = UPhysics.Raycast(new Vector3(0f, 5000f, 0f), Vector3.down, out jh, 10000f, ~0, QueryTriggerInteraction.Ignore)
-                        ? jh.point + Vector3.up * 0.5f
-                        : new Vector3(0f, (float)Math.Max(0.0, PlanetColors.Surface(pSeed, pProfile).Height(jumpDir)) + 1.5f, 0f);
-                    Quaternion jRot = Quaternion.LookRotation(Vector3.forward, Vector3.up);
-                    adapter.RequestTeleport(jPos, jRot, Vector3.zero, Vector3.zero);
-                    rollPos = pview.Frame.FromUnity(jPos);
-                    lastPos = jPos;
+                    yield return PlanetDriveJump(jumpDir, carGlobeMap, ctl, rig, landed =>
+                    {
+                        if (!landed) return;
+                        rollPos = pview.Frame.FromUnity(rb.position);
+                        rollFwd = pview.Frame.DirFromUnity(car.transform.forward);
+                        lastPos = rb.position;
+                        rollT = 0;
+                    });
                 }
                 if (restoreInterp) { rb.interpolation = interp; restoreInterp = false; }
                 // rebase when the car is rebaseM away from the origin (horizontal)
                 PlayerFrame(pview.Frame.ToUnity(rollPos) + Vector3.up * 0.6f);   // RG-188: F / R
+                if (carHud != null) carHud.enabled = !onFoot && !carGlobeMap.IsGlobeOpen;
                 Vector3 cp = onFoot ? pplayer.transform.position : rb.position;
                 if (new Vector2(cp.x, cp.z).magnitude > rebaseM)
                 {
@@ -485,6 +503,7 @@ namespace NightRacer.Kn5Test
             }
             if (isAgent) PlanetAgentEnd();
             if (carEnvHud != null) Destroy(carEnvHud);
+            if (carHud != null) Destroy(carHud);
             if (carNavHud != null) Destroy(carNavHud);
             if (carGlobeMap != null) Destroy(carGlobeMap);
             if (carHeadlights != null) Destroy(carHeadlights.gameObject);
@@ -494,15 +513,314 @@ namespace NightRacer.Kn5Test
             else rep.notes.Add("planet manual drive: " + prep.resets + " resets (R), " + pview.Rebases + " rebases; user verdict is recorded separately");
         }
 
+        IEnumerator PlanetDriveJump(PVec3 target, NightRacer.Flight.PlanetGlobeMap map, InputController ctl, CameraRig rig, Action<bool> done)
+        {
+            // The terrain streamer reports distance to sector centres, up to ~230 m from a corner.
+            // Include the containing sector even when the selected road is up to 40 m away.
+            const double landingRadiusM = 280;
+            // Resolve the same map footprint used by clicks, including when the target came from the globe.
+            float roadDeadline = Time.unscaledTime + 30f;
+            while (!map.CarRoadReady(target) && Time.unscaledTime < roadDeadline) yield return null;
+            if (!map.CarRoadReady(target))
+            {
+                map.FinishCarJump("Drive Jump unavailable · road map not ready");
+                done(false);
+                yield break;
+            }
+            bool roadTarget = map.TryFindCarRoad(target, out PVec3 roadDir, out PVec3 roadHeading, out float roadHeight);
+            // Freeze the vehicle and stream from the destination camera while the new colliders are built.
+            if (onFoot) EnterPlanetCar();
+            PlanetFrame previousFrame = pview.Frame;
+            Vector3 previousCamera = cam.transform.position;
+            Quaternion previousCameraRot = cam.transform.rotation;
+            Vector3 previousVelocity = rb.linearVelocity, previousSpin = rb.angularVelocity;
+            PVec3 heading = previousFrame.DirFromUnity(car.transform.forward);
+            RigidbodyInterpolation interpolation = rb.interpolation;
+            ctl.enabled = rig.enabled = adapter.enabled = false;
+            adapter.Input = default;
+            rb.interpolation = RigidbodyInterpolation.None;
+            rb.isKinematic = true;
+
+            pview.Rebase(target);
+            double elevation = PlanetColors.Surface(pSeed, pProfile).Height(target);
+            PlaceCamera(target * (CubeSphere.Radius + Math.Max(0, elevation) + 4), pview.Frame.N);
+            double settled = -1;
+            yield return PlanetSettle(() => Vector3.zero, landingRadiusM, 30, 3, seconds => settled = seconds, waitForFar: false);
+            UPhysics.SyncTransforms();
+
+            bool road = false, landed = false;
+            RaycastHit hit = default;
+            if (settled >= 0)
+            {
+                if (roadTarget)
+                {
+                    Vector3 point = pview.Frame.ToUnity(roadDir * CubeSphere.Radius);
+                    road = TryDriveJumpSurface(point, roadHeight, out hit);
+                    if (road) heading = PVec3.Dot(roadHeading, heading) < 0 ? -roadHeading : roadHeading;
+                }
+                landed = roadTarget ? road : TryDriveJumpSurface(Vector3.zero, null, out hit);
+            }
+
+            if (landed)
+            {
+                Vector3 forward = Vector3.ProjectOnPlane(pview.Frame.DirToUnity(heading), hit.normal);
+                if (forward.sqrMagnitude < 1e-4f) forward = Vector3.ProjectOnPlane(Vector3.forward, hit.normal);
+                Quaternion rotation = Quaternion.LookRotation(forward, hit.normal);
+                Vector3 position = hit.point + hit.normal * 0.3f;
+                rb.position = position;
+                rb.rotation = rotation;
+                car.transform.SetPositionAndRotation(position, rotation);
+                cam.transform.SetPositionAndRotation(position + hit.normal * 3f - forward.normalized * 6f, rotation);
+            }
+            else
+            {
+                // A timeout or missing ground cannot produce a safe pose. Keep the previous world-space pose.
+                pview.Rebase(previousFrame.U);
+                cam.transform.SetPositionAndRotation(previousCamera, previousCameraRot);
+                yield return PlanetSettle(() => rb.position, landingRadiusM, 30, 3, _ => { }, waitForFar: false);
+            }
+
+            rb.isKinematic = false;
+            rb.mass = carMass; rb.centerOfMass = carCom; rb.inertiaTensor = carInertia; rb.inertiaTensorRotation = carInertiaRot;
+            rb.interpolation = interpolation;
+            rb.linearVelocity = landed ? Vector3.zero : previousVelocity;
+            rb.angularVelocity = landed ? Vector3.zero : previousSpin;
+            UPhysics.SyncTransforms();
+            adapter.enabled = true;
+            if (landed) adapter.RequestTeleport(rb.position, rb.rotation, Vector3.zero, Vector3.zero);
+            if (landed) ctl.SetResetPose(rb.position + Vector3.up * 0.6f, rb.rotation);
+            ctl.enabled = rig.enabled = true;
+            rig.Attach(car.transform);
+            map.FinishCarJump(landed ? (road ? "Drive Jump · road" : "Drive Jump · terrain") : "Drive Jump unavailable · ground not ready");
+            Debug.Log("[NightRacer] " + map.CarJumpStatus);
+            done(landed);
+        }
+
+        IEnumerator PlanetCarNavCheck(NightRacer.Flight.PlanetGlobeMap map, HudController hud)
+        {
+            yield return null;
+            yield return null;
+            Check("car-nav: tachometer rendering and telemetry", hud.Shown.Dial && hud.Shown.HasGearbox && hud.Shown.Rpm > 0 &&
+                hud.RenderReady && hud.Repaints > 0, $"dial={hud.Shown.Dial}; gear={hud.Shown.Gear}; rpm={hud.Shown.Rpm}; draws={hud.Repaints}");
+            yield return CheckLocalStreetMap(map, "car-nav-hud.jpg");
+
+            float warmDeadline = Time.unscaledTime + 40f;
+            while (!map.IsWarmRoadViewReady() && Time.unscaledTime < warmDeadline) yield return null;
+            bool warm = map.IsWarmRoadViewReady();
+            Check("car-nav: P1 road tiles warmed before opening the globe", warm,
+                FormattableString.Invariant($"wait {40f - (warmDeadline - Time.unscaledTime):F2} s"));
+            map.OpenRoadMapForCheck(map.VehicleDir);
+            yield return null;
+            yield return null;
+            Check("car-nav: first P1 detail frame has resident coverage", map.RoadViewReady, "warm transition");
+            if (map.RoadViewReady) yield return CaptureFullFrameShot(Path.Combine(reportDir, "car-nav-p1-map.jpg"));
+            map.ToggleGlobe();
+
+            bool found = PlanetSpawn.Find("p2road", out PlanetSpawn remote);
+            Check("car-nav: remote road fixture", found, "p2road");
+            if (!found) { walkDone = true; yield break; }
+            map.OpenRoadMapForCheck(remote.Dir);
+            Check("car-nav: cold remote request keeps the globe visible", map.IsGlobeOpen && !map.RoadViewReady, "awaiting remote tiles");
+            int roads = 0, streets = 0;
+            float until = Time.unscaledTime + 40f;
+            bool picked = false;
+            while (!(picked = map.TryPickDetailRoadForCheck(out roads, out streets)) && Time.unscaledTime < until)
+                yield return null;
+            Check("car-nav: remote road map and clicked waypoint", picked, $"corridor triangles={roads}; settlement triangles={streets}");
+            if (!picked) { walkDone = true; yield break; }
+            PVec3 target = map.WaypointDir;
+            double jumpM = map.DistanceToWaypointM;
+            yield return CaptureFullFrameShot(Path.Combine(reportDir, "car-nav-map.jpg"));
+            map.RequestApproachJump();
+            while (map.CarJumpBusy) yield return null;
+            double error = WhatIf.Planet.Surface.PlanetNavigation.GreatCircleDistanceM(target, pview.Frame.FromUnity(rb.position));
+            float upward = 0;
+            for (int i = 0; i < 5; i++)
+            {
+                yield return new WaitForFixedUpdate();
+                upward = Mathf.Max(upward, rb.linearVelocity.y);
+            }
+            bool roadLanded = jumpM > 1000 && error < 3 && upward < 1.5f && map.CarJumpStatus == "Drive Jump · road";
+            Check("car-nav: Drive Jump reaches the remote road at rest", roadLanded,
+                $"distance={F1(jumpM)} m; error={F3(error)} m; max upward={F3(upward)} m/s; {map.CarJumpStatus}");
+            yield return CaptureFullFrameShot(Path.Combine(reportDir, "car-nav-landing.jpg"));
+            if (roadLanded) yield return CheckTerrainJump(map, target);
+            if (roadLanded && pSeed == 1 && pProfile == WhatIf.Planet.Surface.PlanetTerrainProfile.V1)
+                yield return CheckFormerRoadMapGap(map, remote.Dir);
+            walkDone = true;
+        }
+
+        IEnumerator CheckLocalStreetMap(NightRacer.Flight.PlanetGlobeMap map, string shot)
+        {
+            float deadline = Time.unscaledTime + 40f;
+            while (!map.StreetCoverageReady && Time.unscaledTime < deadline) yield return null;
+            bool visible = map.CheckStreetBoundary(out Vector2 roadPixel, out string area);
+            Check("car-map: centered local streets span a fine tile edge", visible,
+                FormattableString.Invariant($"{pspawn.Name}; chart {area}; road offset from car ({roadPixel.x - 500:F1}, {500 - roadPixel.y:F1}) m"));
+            yield return CaptureFullFrameShot(Path.Combine(reportDir, shot));
+        }
+
+        IEnumerator PlanetCarMapCheck(NightRacer.Flight.PlanetGlobeMap map, HudController hud)
+        {
+            yield return CheckLocalStreetMap(map, "car-map-hud.jpg");
+            Check("car-map: driving HUD includes tachometer", hud.Shown.Dial && hud.RenderReady && hud.Repaints > 0, "local map and wide radar");
+            map.OpenCenteredMapForCheck();
+            float until = Time.unscaledTime + 30f;
+            while (!map.RoadViewReady && Time.unscaledTime < until) yield return null;
+            bool ready = map.RoadViewReady;
+            Check("car-map: zoom from car-centered globe opens at car", map.DetailCenteredOnVehicle, pspawn.Name);
+            if (ready)
+            {
+                while (!map.SectorCoverageReady && Time.unscaledTime < until) yield return null;
+                Check("car-map: sector overview has resident roads", map.SectorCoverageReady, "shared coarse tiles");
+                bool picked = map.TryPickDetailRoadForCheck(out int roads, out int streets);
+                Check("car-map: nearby street selected", picked, FormattableString.Invariant(
+                    $"road triangles={roads}; street triangles={streets}; waypoint={map.WaypointName}; distance={map.DistanceToWaypointM:F1} m; bearing={WhatIf.Planet.Surface.PlanetNavigation.GreatCircleBearingDeg(map.VehicleDir, map.WaypointDir):F1}°"));
+                yield return CaptureFullFrameShot(Path.Combine(reportDir, "car-map-overview.jpg"));
+                Check("car-map: sector outline follows pan and zoom", map.PanOverviewForCheck(), "measured in the sector projection");
+                yield return CaptureFullFrameShot(Path.Combine(reportDir, "car-map-overview-pan.jpg"));
+                Check("car-map: Show me preserves zoom and destination", map.RecenterMapForCheck(), "center hit resolves to the vehicle");
+                yield return CaptureFullFrameShot(Path.Combine(reportDir, "car-map-recentered.jpg"));
+            }
+            walkDone = true;
+        }
+
+        IEnumerator PlanetCarBridgeCheck(NightRacer.Flight.PlanetGlobeMap map)
+        {
+            bool found = pview.OverpassSpot(new RegionId(2, 10, 605, 684), out PVec3 start, out PVec3 heading);
+            if (!found)
+            {
+                Check("car-map: bridge fixture", false, "missing RG-206 overpass");
+                walkDone = true;
+                yield break;
+            }
+            PVec3 target = (start * CubeSphere.Radius + heading * 45).Normalized();
+            float until = Time.unscaledTime + 40f;
+            while (!map.CarRoadReady(target) && Time.unscaledTime < until) yield return null;
+            if (!map.TryFindOverpassForCheck(target, out PVec3 crossing) ||
+                !map.TryFindCarRoad(crossing, out PVec3 picked, out _, out float height))
+            {
+                Check("car-map: bridge footprint", false, "no overlapping road footprints near the crossing");
+                walkDone = true;
+                yield break;
+            }
+            map.SetWaypoint(picked, "Road waypoint", false);
+            map.RequestApproachJump();
+            while (map.CarJumpBusy) yield return null;
+
+            Vector3 point = pview.Frame.ToUnity(picked * CubeSphere.Radius);
+            double upper = BridgeRoadHeight(point + Vector3.up * (height + 20f));
+            // RaycastAll can return just the first surface of a collider sharing both road decks.
+            double lower = double.IsNaN(upper) ? double.NaN : BridgeRoadHeight(point + Vector3.up * ((float)upper - 0.5f));
+            double error = WhatIf.Planet.Surface.PlanetNavigation.GreatCircleDistanceM(picked, map.VehicleDir);
+            Check("car-map: bridge pick lands on upper road above lower road",
+                map.CarJumpStatus == "Drive Jump · road" && error < 3 && upper - lower > 1 &&
+                Math.Abs(height - upper) < 0.2,
+                FormattableString.Invariant($"pick=({picked.X:R},{picked.Y:R},{picked.Z:R}); map={height:F3} m; upper={upper:F3} m; lower={lower:F3} m; error={error:F3} m; {map.CarJumpStatus}"));
+            yield return CaptureFullFrameShot(Path.Combine(reportDir, "car-map-bridge.jpg"));
+            walkDone = true;
+        }
+
+        double BridgeRoadHeight(Vector3 from)
+        {
+            float nearest = float.PositiveInfinity;
+            double height = double.NaN;
+            foreach (RaycastHit hit in UPhysics.RaycastAll(from, Vector3.down, 65f, ~0, QueryTriggerInteraction.Ignore))
+            {
+                if (hit.distance >= nearest || hit.normal.y < 0.25f || hit.collider.gameObject.name != "road") continue;
+                nearest = hit.distance;
+                height = pview.Frame.FromUnity(hit.point).Length - CubeSphere.Radius;
+            }
+            return height;
+        }
+
+        IEnumerator CheckFormerRoadMapGap(NightRacer.Flight.PlanetGlobeMap map, PVec3 focus)
+        {
+            // West of the P2road focus, the before picture loses this approach to a corridor junction.
+            var offset = new Vector2(-2060f, 350f);
+            map.OpenRoadMapForCheck(focus);
+            float until = Time.unscaledTime + 30f;
+            while (!map.RoadViewReady && Time.unscaledTime < until) yield return null;
+            if (!map.TryPickDetailOffsetForCheck(offset))
+            {
+                Check("car-nav: former corridor gap agrees with its road collider", false, "no road waypoint at the probe");
+                yield break;
+            }
+            PVec3 target = map.WaypointDir;
+            yield return CaptureFullFrameShot(Path.Combine(reportDir, "car-nav-former-gap-map.jpg"));
+            map.RequestApproachJump();
+            while (map.CarJumpBusy) yield return null;
+            double error = WhatIf.Planet.Surface.PlanetNavigation.GreatCircleDistanceM(target, pview.Frame.FromUnity(rb.position));
+            Check("car-nav: former corridor gap agrees with its road collider",
+                map.CarJumpStatus == "Drive Jump · road" && error < 3,
+                FormattableString.Invariant($"offset ({offset.x}, {offset.y}) m; direction ({target.X:R}, {target.Y:R}, {target.Z:R}); error {error:F3} m; {map.CarJumpStatus}"));
+            yield return CaptureFullFrameShot(Path.Combine(reportDir, "car-nav-former-gap-landing.jpg"));
+        }
+
+        IEnumerator CheckTerrainJump(NightRacer.Flight.PlanetGlobeMap map, PVec3 road)
+        {
+            var terrain = PlanetColors.Surface(pSeed, pProfile);
+            PlanetFrame local = new PlanetFrame(road);
+            for (int degrees = 0; degrees < 360; degrees += 30)
+            {
+                double radians = degrees * Math.PI / 180.0;
+                PVec3 target = (local.O + (local.E * Math.Cos(radians) + local.N * Math.Sin(radians)) * 200).Normalized();
+                if (terrain.Height(target) < 1) continue;
+                float deadline = Time.unscaledTime + 10f;
+                while (!map.CarRoadReady(target) && Time.unscaledTime < deadline) yield return null;
+                if (!map.CarRoadReady(target) || map.TryFindCarRoad(target, out _, out _, out _)) continue;
+
+                map.SetWaypoint(target, "Terrain check", false);
+                map.RequestApproachJump();
+                while (map.CarJumpBusy) yield return null;
+                double error = WhatIf.Planet.Surface.PlanetNavigation.GreatCircleDistanceM(target, pview.Frame.FromUnity(rb.position));
+                Check("car-nav: Drive Jump reaches terrain at rest", error < 3 && rb.linearVelocity.magnitude < 1.5f &&
+                    map.CarJumpStatus == "Drive Jump · terrain",
+                    $"error={F3(error)} m; speed={F3(rb.linearVelocity.magnitude)} m/s; {map.CarJumpStatus}");
+                yield break;
+            }
+            Check("car-nav: Drive Jump reaches terrain at rest", false, "no off-road land within 200 m of the street");
+        }
+
+        bool TryDriveJumpSurface(Vector3 point, float? roadHeight, out RaycastHit result)
+        {
+            result = default;
+            float nearest = float.PositiveInfinity;
+            // Start just above the selected deck or tunnel floor. Verify the matching loaded collider.
+            float top = roadHeight.HasValue ? roadHeight.Value + 1f : 6000f;
+            float length = roadHeight.HasValue ? 2f : 12000f;
+            foreach (RaycastHit hit in UPhysics.RaycastAll(point + Vector3.up * top,
+                Vector3.down, length, ~0, QueryTriggerInteraction.Ignore))
+            {
+                if (hit.distance >= nearest || hit.normal.y < 0.25f) continue;
+                string surface = hit.collider.gameObject.name;
+                if (roadHeight.HasValue)
+                {
+                    if (surface != "road") continue;
+                    double height = pview.Frame.FromUnity(hit.point).Length - CubeSphere.Radius;
+                    if (Math.Abs(height - roadHeight.Value) > 0.2) continue;
+                }
+                else if (surface != "sector") continue;
+                nearest = hit.distance;
+                result = hit;
+            }
+            return result.collider != null;
+        }
+
         sealed class PlanetHud : MonoBehaviour
         {
-            public Func<string> Text; public bool ShowVegSliders; GUIStyle st;
+            public Func<string> Text; public bool ShowVegSliders; public float TextWidth = 1500f; public HudController CarHud; GUIStyle st;
             void OnGUI()
             {
                 if (Text != null)
                 {
                     if (st == null) { st = new GUIStyle(GUI.skin.label) { fontSize = 16, fontStyle = FontStyle.Bold }; st.normal.textColor = Color.white; }
-                    GUI.Label(new Rect(14, 10, 1500, 28), Text(), st);
+                    float top = 10f;
+                    if (CarHud != null && CarHud.enabled && CarHud.Settings.enabled)
+                        top = 58f * Mathf.Max(0.25f, Screen.height / 720f * CarHud.Settings.scale);
+                    GUI.BeginGroup(new Rect(14, top, TextWidth, 28));
+                    GUI.Label(new Rect(0, 0, TextWidth, 28), Text(), st);
+                    GUI.EndGroup();
                 }
                 if (!ShowVegSliders) return;
                 // RG-202: compact top-right seasonal vegetation controls (stand-age heights remain generator-driven)

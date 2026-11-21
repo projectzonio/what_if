@@ -37,8 +37,9 @@ namespace NightRacer.Kn5Test
         string PlayerHint()
         {
             if (pplayer == null) return "";
-            if (!onFoot) return "  [F] exit car";
-            return CarDistance() < EnterRangeM ? "  [F] enter car" : "  on foot " + F1(CarDistance()) + " m from the car (R = back to road)";
+            if (!onFoot) return "[F] exit car";
+            float distance = CarDistance();
+            return distance < EnterRangeM ? "[F] enter car" : "On foot · " + F1(distance) + " m from the car · [R] back to road";
         }
 
         // back from the foot freeze: dynamic again, mass properties from the VehicleSpec re-applied, plugin wheel/contact state restarted from rest
@@ -83,11 +84,16 @@ namespace NightRacer.Kn5Test
                 return true;
             }
             if (CarDistance() >= EnterRangeM) return false;
+            EnterPlanetCar();
+            return true;
+        }
+
+        void EnterPlanetCar()
+        {
             pplayer.Leave(); onFoot = false; RestoreCarBody();
             adapter.Input = default(DriverInput);
             if (pctl != null) pctl.enabled = true;
             if (prig != null) { prig.enabled = true; prig.Attach(car.transform); }
-            return true;
         }
 
         /// <summary>Per frame (before the streamer tick): F toggle, R respawn on foot. <paramref name="rollFeet"/> = last road checkpoint (Unity position of the car there).</summary>
