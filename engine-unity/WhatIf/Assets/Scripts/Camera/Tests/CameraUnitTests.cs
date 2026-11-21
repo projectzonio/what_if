@@ -191,7 +191,7 @@ namespace NightRacer.Game
         public static void Fov(CameraReport r)
         {
             CameraSettings s = CameraSettings.BuiltIn();
-            foreach (CameraProfileKind kind in new[] { CameraProfileKind.Chase, CameraProfileKind.Bumper, CameraProfileKind.FreeLook })
+            foreach (CameraProfileKind kind in new[] { CameraProfileKind.Chase, CameraProfileKind.Bumper, CameraProfileKind.FreeLook, CameraProfileKind.Cockpit })
             {
                 CameraProfileDto p = s.Profile(kind);
                 bool mono = true, inRange = true;
@@ -265,7 +265,7 @@ namespace NightRacer.Game
             {
                 { "malformed JSON", "{ this is not json" },
                 { "empty file", "" },
-                { "unknown start profile", "{ \"startProfile\": \"cockpit\" }" },
+                { "unknown start profile", "{ \"startProfile\": \"orbit\" }" },
                 { "wrong version", "{ \"version\": 2 }" },
                 { "fov above 120", "{ \"chase\": { \"fovMax\": 150 } }" },
                 { "fovMax below fovRest", "{ \"chase\": { \"fovRest\": 80, \"fovMax\": 70 } }" },
@@ -429,10 +429,12 @@ namespace NightRacer.Game
             // order of the cycle
             var solver = new CameraSolver(s);
             var order = new List<CameraProfileKind> { solver.Kind };
-            for (int i = 0; i < 3; i++) { solver.SetProfile(solver.Next()); order.Add(solver.Kind); }
-            r.Check("camera-next cycles chase -> bumper -> freeLook -> chase", order[0] == CameraProfileKind.Chase && order[1] == CameraProfileKind.Bumper && order[2] == CameraProfileKind.FreeLook && order[3] == CameraProfileKind.Chase && solver.Switches == 3, string.Join(" -> ", order));
+            for (int i = 0; i < 4; i++) { solver.SetProfile(solver.Next()); order.Add(solver.Kind); }
+            r.Check("camera-next cycles chase -> bumper -> freeLook -> cockpit -> chase",
+                    order[0] == CameraProfileKind.Chase && order[1] == CameraProfileKind.Bumper && order[2] == CameraProfileKind.FreeLook && order[3] == CameraProfileKind.Cockpit && order[4] == CameraProfileKind.Chase && solver.Switches == 4,
+                    string.Join(" -> ", order));
             solver.SetProfile(solver.Kind);
-            r.Check("setting the active profile again is not a switch", solver.Switches == 3);
+            r.Check("setting the active profile again is not a switch", solver.Switches == 4);
 
             // bumper is fixed to the car: constant pose in the car frame while the car moves
             var bump = new CameraSolver(s);
@@ -503,6 +505,86 @@ namespace NightRacer.Game
             }
             r.Check("all " + cycle.Length + " profile transitions: the near-plane sphere stays at least " + s.carClearanceM + " m outside the car box in every frame of every blend", minMargin >= s.carClearanceM - 1e-3f, "minimum " + CameraReport.F(minMargin) + " m");
             r.Check("the blends go around the car: the last-resort guard never had to lift the camera (" + arc.SafetyPushes + " times)", arc.SafetyPushes == 0, arc.SafetyPushes + "");
+
+            // cockpit: cuts without blending through the car body, and matches either CockpitEye or cockpit.offset
+            var ck = new CameraSolver(s);
+            CameraTarget ckDefault = CircleCar.At(0.0);
+            CameraPose ckPose = default;
+            ck.Update(1f / 60f, in ckDefault, 0f, 0f, free, ref ckPose);
+            bool cockpitCutOk = true;
+            foreach (CameraProfileKind targetKind in new[] { CameraProfileKind.Cockpit, CameraProfileKind.FreeLook, CameraProfileKind.Cockpit, CameraProfileKind.Bumper, CameraProfileKind.Cockpit, CameraProfileKind.Chase })
+            {
+                ck.SetProfile(targetKind);
+                if (ck.BlendActive) cockpitCutOk = false;
+                ck.Update(1f / 60f, in ckDefault, 0f, 0f, free, ref ckPose);
+                if (ck.Info.Blending) cockpitCutOk = false;
+            }
+            r.Check("transitions crossing cockpit cut without blending through the car body", cockpitCutOk && ck.SafetyPushes == 0, "blending cut ok " + cockpitCutOk + ", pushes " + ck.SafetyPushes);
+
+            ck.SetProfile(CameraProfileKind.Cockpit);
+            ck.Update(1f / 60f, in ckDefault, 0f, 0f, free, ref ckPose);
+            Vector3 expectDefaultEye = ckDefault.Position + ckDefault.Rotation * s.cockpit.offset;
+            Quaternion expectDefaultRot = ckDefault.Rotation * Quaternion.Euler(s.cockpit.pitchDeg, 0f, 0f);
+            CameraTarget ckCustom = CircleCar.At(1.0);
+            ckCustom.CockpitEye = new Vector3(0.32f, 1.08f, -0.10f);
+            ckCustom.CockpitRotation = Quaternion.Euler(2.5f, 0f, 0f);
+            ckCustom.HasCockpitPose = true;
+            ck.Update(1f / 60f, in ckCustom, 0f, 0f, free, ref ckPose);
+            Vector3 expectCustomEye = ckCustom.Position + ckCustom.Rotation * ckCustom.CockpitEye;
+            Quaternion expectCustomRot = ckCustom.Rotation * ckCustom.CockpitRotation;
+            ck.SetProfile(CameraProfileKind.Cockpit);
+            ck.Update(1f / 60f, in ckDefault, 0f, 0f, free, ref ckPose);
+            float defaultPosErr = (ckPose.Position - expectDefaultEye).magnitude;
+            float defaultRotErr = Quaternion.Angle(ckPose.Rotation, expectDefaultRot);
+            ck.Update(1f / 60f, in ckCustom, 0f, 0f, free, ref ckPose);
+            float customPosErr = (ckPose.Position - expectCustomEye).magnitude;
+            float customRotErr = Quaternion.Angle(ckPose.Rotation, expectCustomRot);
+            r.Check("cockpit pose matches cockpit.offset (placeholder) and CockpitEye (custom)",
+                    defaultPosErr < 1e-4f && defaultRotErr < 0.01f && customPosErr < 1e-4f && customRotErr < 0.01f,
+                    "default err " + CameraReport.F(defaultPosErr) + " m / " + CameraReport.F(defaultRotErr) + " deg, custom err " + CameraReport.F(customPosErr) + " m / " + CameraReport.F(customRotErr) + " deg");
+
+            // downhill grade compensation & Reset()
+            var dh = new CameraSolver(s);
+            CameraTarget flatTarget = CircleCar.At(0.0);
+            CameraTarget downTarget = flatTarget;
+            downTarget.Rotation = Quaternion.Euler(14f, 0f, 0f);
+            CameraPose flatPose = default, downPose = default, resetFlatPose = default;
+            var dhFlat = new CameraSolver(s);
+            dhFlat.Update(1f / 60f, in flatTarget, 0f, 0f, free, ref flatPose);
+            for (int i = 0; i < 60; i++) dh.Update(1f / 60f, in downTarget, 0f, 0f, free, ref downPose);
+            float downLift = downPose.Position.y - flatPose.Position.y;
+            float downPitch = Mathf.DeltaAngle(0f, downPose.Rotation.eulerAngles.x);
+            float flatPitch = Mathf.DeltaAngle(0f, flatPose.Rotation.eulerAngles.x);
+            dh.Reset();
+            dh.Update(1f / 60f, in flatTarget, 0f, 0f, free, ref resetFlatPose);
+            float resetErr = (resetFlatPose.Position - flatPose.Position).magnitude;
+            r.Check("downhill chase lifts camera above uphill road and pitches down, and Reset() clears downhill grade",
+                    downLift > 0.8f && downPitch > flatPitch + 4f && resetErr < 1e-4f,
+                    "lift " + CameraReport.F(downLift) + " m, pitch " + CameraReport.F(flatPitch) + " -> " + CameraReport.F(downPitch) + " deg, reset err " + CameraReport.F(resetErr) + " m");
+
+            // uphill grade compensation, deadband & Reset()
+            var uh = new CameraSolver(s);
+            CameraTarget upTarget = flatTarget;
+            upTarget.Rotation = Quaternion.Euler(-14f, 0f, 0f);
+            CameraPose upPose = default, upResetFlatPose = default, deadbandPose = default;
+            for (int i = 0; i < 60; i++) uh.Update(1f / 60f, in upTarget, 0f, 0f, free, ref upPose);
+            float upDrop = flatPose.Position.y - upPose.Position.y;
+            float upPitch = Mathf.DeltaAngle(0f, upPose.Rotation.eulerAngles.x);
+            float upHeight = upPose.Position.y - upTarget.Position.y;
+            uh.Reset();
+            uh.Update(1f / 60f, in flatTarget, 0f, 0f, free, ref upResetFlatPose);
+            float upResetPosErr = (upResetFlatPose.Position - flatPose.Position).magnitude;
+            float upResetRotErr = Quaternion.Angle(upResetFlatPose.Rotation, flatPose.Rotation);
+            CameraTarget mildUpTarget = flatTarget;
+            mildUpTarget.Rotation = Quaternion.Euler(-1.5f, 0f, 0f);
+            var uhDeadband = new CameraSolver(s);
+            uhDeadband.Update(1f / 60f, in mildUpTarget, 0f, 0f, free, ref deadbandPose);
+            float deadbandPosErr = (deadbandPose.Position - flatPose.Position).magnitude;
+            float deadbandRotErr = Quaternion.Angle(deadbandPose.Rotation, flatPose.Rotation);
+            r.Check("uphill chase lowers camera above roof and pitches up along climb, deadband & Reset() preserve flat baseline",
+                    upDrop > 0.4f && upHeight >= 1.80f - 1e-3f && upPitch < flatPitch - 6f && uh.SafetyPushes == 0
+                    && upResetPosErr < 1e-4f && upResetRotErr < 0.01f && deadbandPosErr < 1e-4f && deadbandRotErr < 0.01f,
+                    "height " + CameraReport.F(upHeight) + " m, drop " + CameraReport.F(upDrop) + " m, pitch " + CameraReport.F(flatPitch) + " -> " + CameraReport.F(upPitch) + " deg, pushes " + uh.SafetyPushes + ", reset " + CameraReport.F(upResetPosErr) + " m / " + CameraReport.F(upResetRotErr) + " deg, deadband " + CameraReport.F(deadbandPosErr) + " m");
 
             // free-look orbit: rate, limits, recentring
             var fl = new CameraSolver(s);

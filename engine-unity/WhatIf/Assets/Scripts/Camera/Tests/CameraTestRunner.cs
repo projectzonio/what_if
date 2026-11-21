@@ -361,7 +361,10 @@ namespace NightRacer.Game
             KeyboardMap map = KeyboardMap.From(inSettings.keyboard);
 
             CameraSettings cs = cameraSettings.Settings.Clone();
-            cs.startProfile = sp.profile == CameraProfileKind.Chase ? "chase" : sp.profile == CameraProfileKind.Bumper ? "bumper" : "freeLook";
+            cs.startProfile = sp.profile == CameraProfileKind.Chase ? "chase"
+                : sp.profile == CameraProfileKind.Bumper ? "bumper"
+                : sp.profile == CameraProfileKind.FreeLook ? "freeLook"
+                : "cockpit";
             rig.Configure(cs);
             rig.Timing = sp.timing; rig.Source = sp.source; rig.UseLookOverride = false; rig.MeasureAllocations = false;
             rig.Attach(car.go.transform);
@@ -503,20 +506,26 @@ namespace NightRacer.Game
         void CheckClipping(CameraReport rep, CameraProbe p, CameraRig r, DriveResult res)
         {
             float minCar = float.MaxValue, minWorld = float.MaxValue;
-            int behind = 0, inside = 0, nearBelow = 0;
+            int behind = 0, inside = 0, nearBelow = 0, exteriorFrames = 0;
             float clearance = r.Solver.Settings.carClearanceM;
             foreach (ProbeSample s in p.Samples)
             {
-                minCar = Mathf.Min(minCar, s.CarMargin); minWorld = Mathf.Min(minWorld, s.WorldMargin);
+                minWorld = Mathf.Min(minWorld, s.WorldMargin);
                 if (s.BehindWall) behind++;
                 if (s.InsideWorld) inside++;
-                if (s.CarMargin < clearance - 1e-3f) nearBelow++;
+                if (s.Profile != CameraProfileKind.Cockpit)
+                {
+                    exteriorFrames++;
+                    minCar = Mathf.Min(minCar, s.CarMargin);
+                    if (s.CarMargin < clearance - 1e-3f) nearBelow++;
+                }
             }
+            if (exteriorFrames == 0) minCar = 0f;
             rep.Metric("frames_recorded", p.Samples.Count);
             rep.Metric("min_near_sphere_to_car_bounds", minCar, "m"); rep.Metric("min_near_sphere_to_world", minWorld, "m");
             rep.Metric("frames_camera_behind_a_wall", behind); rep.Metric("frames_near_sphere_inside_world", inside);
             rep.Metric("collision_pull_frames", res.CollisionPullFrames); rep.Metric("car_guard_frames", res.GuardFrames);
-            rep.Check("no clipping into the car: the near-plane sphere stays >= " + clearance + " m outside the car's renderer bounds in every frame (minimum " + CameraReport.F(minCar) + " m over " + p.Samples.Count + " frames)", p.Samples.Count > 0 && nearBelow == 0, nearBelow + " frames below");
+            rep.Check("no clipping into the car: the near-plane sphere stays >= " + clearance + " m outside the car's renderer bounds in every exterior frame (minimum " + CameraReport.F(minCar) + " m over " + exteriorFrames + " exterior frames)", exteriorFrames > 0 && nearBelow == 0, nearBelow + " frames below");
             rep.Check("the camera is never behind a wall (line from the pivot to the camera crosses no world collider) and the near-plane sphere is never inside the world (minimum distance " + CameraReport.F(minWorld) + " m)", behind == 0 && inside == 0 && minWorld >= 0f, behind + " frames behind a wall, " + inside + " frames inside the world");
         }
 
@@ -658,7 +667,7 @@ namespace NightRacer.Game
             var c = new DriveResult();
             yield return Drive(reference, c);
 
-            var expected = new[] { CameraProfileKind.Chase, CameraProfileKind.Bumper, CameraProfileKind.FreeLook, CameraProfileKind.Chase, CameraProfileKind.Bumper, CameraProfileKind.FreeLook, CameraProfileKind.Chase };
+            var expected = new[] { CameraProfileKind.Chase, CameraProfileKind.Bumper, CameraProfileKind.FreeLook, CameraProfileKind.Cockpit, CameraProfileKind.Chase, CameraProfileKind.Bumper, CameraProfileKind.FreeLook };
             bool orderOk = trail.Count == expected.Length;
             for (int i = 0; orderOk && i < expected.Length; i++) orderOk = trail[i] == expected[i];
             rep.Check("six camera-next presses through the input pipeline (key C) went through every profile in order: " + string.Join(" > ", trail), orderOk && a.InputSwitches == 6, "rig counted " + a.InputSwitches + " switches from input");
@@ -703,8 +712,8 @@ namespace NightRacer.Game
             Describe(rep, sp, res);
             long measuredTicks = res.RigTicks - 120;
             rep.Metric("rig_ticks_measured_after_warmup", measuredTicks); rep.Metric("bytes_allocated_in_rig_ticks", res.AllocBytes, "B"); rep.Metric("max_bytes_in_one_tick", res.MaxAllocInTick, "B");
-            rep.Check("zero managed bytes allocated by CameraRig.Tick (solver, sphere casts, profile blends, free-look, input read) over " + measuredTicks + " ticks after 120 warm-up ticks, 60 fps, all three profiles", measuredTicks > 1000 && res.AllocBytes == 0, res.AllocBytes + " B, max one tick " + res.MaxAllocInTick + " B");
-            rep.Check("the run covered every profile, a collision pull and the car stayed healthy", res.ProfileTrail.Contains(CameraProfileKind.Bumper) && res.ProfileTrail.Contains(CameraProfileKind.FreeLook) && res.ProfileTrail.Contains(CameraProfileKind.Chase) && res.CollisionPullFrames > 0 && res.RejectedSteps == 0, string.Join(" > ", res.ProfileTrail) + ", pulls " + res.CollisionPullFrames);
+            rep.Check("zero managed bytes allocated by CameraRig.Tick (solver, sphere casts, profile blends, free-look, input read) over " + measuredTicks + " ticks after 120 warm-up ticks, 60 fps, all four profiles", measuredTicks > 1000 && res.AllocBytes == 0, res.AllocBytes + " B, max one tick " + res.MaxAllocInTick + " B");
+            rep.Check("the run covered every profile, a collision pull and the car stayed healthy", res.ProfileTrail.Contains(CameraProfileKind.Bumper) && res.ProfileTrail.Contains(CameraProfileKind.FreeLook) && res.ProfileTrail.Contains(CameraProfileKind.Cockpit) && res.ProfileTrail.Contains(CameraProfileKind.Chase) && res.CollisionPullFrames > 0 && res.RejectedSteps == 0, string.Join(" > ", res.ProfileTrail) + ", pulls " + res.CollisionPullFrames);
             rep.notes.Add("resolution of the counter is one heap block (8 KiB seen in RG-023): a sustained allocation per frame shows in the sum, a single tiny one would not");
         }
 
@@ -713,7 +722,7 @@ namespace NightRacer.Game
         string hud = "";
         Car manual;
         GUIStyle hudStyle;
-        readonly float[] profileSeconds = new float[3];
+        readonly float[] profileSeconds = new float[4];
         int manualSwitches;
 
         IEnumerator Manual()
@@ -755,7 +764,7 @@ namespace NightRacer.Game
                     if (s.BehindWall) behind++;
                     if (s.InsideWorld) inside++;
                 }
-                rep.Metric("seconds_chase", profileSeconds[0], "s"); rep.Metric("seconds_bumper", profileSeconds[1], "s"); rep.Metric("seconds_freeLook", profileSeconds[2], "s");
+                rep.Metric("seconds_chase", profileSeconds[0], "s"); rep.Metric("seconds_bumper", profileSeconds[1], "s"); rep.Metric("seconds_freeLook", profileSeconds[2], "s"); rep.Metric("seconds_cockpit", profileSeconds[3], "s");
                 rep.Metric("profile_switches", manualSwitches); rep.Metric("frames_recorded_last", probe.Samples.Count);
                 rep.Metric("min_near_sphere_to_car_bounds", minCar, "m"); rep.Metric("min_near_sphere_to_world", minWorld, "m");
                 rep.Metric("frames_camera_behind_a_wall", behind); rep.Metric("frames_near_sphere_inside_world", inside);

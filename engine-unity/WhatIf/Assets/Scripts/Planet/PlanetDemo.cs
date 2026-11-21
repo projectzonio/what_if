@@ -159,6 +159,20 @@ namespace NightRacer.Kn5Test
             Check("demo: car drives on loaded ground", distance > 2 && LastStep != null && LastStep.WheelsInContact >= 2,
                 F1(distance) + " m; " + (LastStep?.WheelsInContact ?? 0) + " wheels in contact");
             yield return CaptureFullFrameShot(Path.Combine(reportDir, "02-city-drive.jpg"));
+            CameraRig demoRig = cam.GetComponent<CameraRig>();
+            if (demoRig != null && demoRig.Solver != null)
+            {
+                CameraProfileKind startKind = demoRig.Solver.Kind;
+                var cycle = new CameraProfileKind[4];
+                for (int k = 0; k < 4; k++) { demoRig.NextProfile(); cycle[k] = demoRig.Solver.Kind; }
+                Check("demo: camera cycles chase -> bumper -> freeLook -> cockpit -> chase",
+                    startKind == CameraProfileKind.Chase
+                    && cycle[0] == CameraProfileKind.Bumper
+                    && cycle[1] == CameraProfileKind.FreeLook
+                    && cycle[2] == CameraProfileKind.Cockpit
+                    && cycle[3] == CameraProfileKind.Chase,
+                    string.Join(" -> ", cycle));
+            }
             adapter.Input = new DriverInput { Brake = 1, Handbrake = 1 };
             yield return PlayerWait(1.5f);
             pctl.enabled = true;

@@ -93,7 +93,7 @@ namespace NightRacer.Kn5Test
             pplayer.Leave(); onFoot = false; RestoreCarBody();
             adapter.Input = default(DriverInput);
             if (pctl != null) pctl.enabled = true;
-            if (prig != null) { prig.enabled = true; prig.Attach(car.transform); }
+            if (prig != null) { prig.Snap(); prig.enabled = true; }
         }
 
         /// <summary>Per frame (before the streamer tick): F toggle, R respawn on foot. <paramref name="rollFeet"/> = last road checkpoint (Unity position of the car there).</summary>

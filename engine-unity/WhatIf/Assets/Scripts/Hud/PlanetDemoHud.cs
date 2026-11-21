@@ -27,7 +27,7 @@ namespace NightRacer.Kn5Test
                 body = new GUIStyle(GUI.skin.label) { fontSize = 15, wordWrap = true };
             }
             float width = Mathf.Min(540, Screen.width - 32);
-            GUI.Box(new Rect(16, 92, width, 150), GUIContent.none);
+            GUI.Box(new Rect(16, 92, width, Descending ? 150 : 172), GUIContent.none);
             double altitude = Altitude?.Invoke() ?? 0;
             string height = altitude >= 1000
                 ? (altitude / 1000).ToString("N1", CultureInfo.InvariantCulture) + " km"
@@ -37,8 +37,8 @@ namespace NightRacer.Kn5Test
             GUI.Label(new Rect(28, 153, width - 24, 43),
                 "36 hand-made tiles. Terrain, roads and settlements across the rest of the planet are generated.", body);
             string controls = Descending ? "H Captions   Esc Exit"
-                : "1 City   2 Coast   3 Forest   4 Border road\nO Orbit   F Walk / enter car   H Captions   Esc Exit";
-            GUI.Label(new Rect(28, 199, width - 24, 40), string.IsNullOrEmpty(Message) ? controls : Message, body);
+                : "1 City   2 Coast   3 Forest   4 Border road\nO Orbit   F Walk / enter car   H Captions   Esc Exit\nC / Y Camera   Mouse / Z/X/I/K / right stick Look";
+            GUI.Label(new Rect(28, 199, width - 24, 62), string.IsNullOrEmpty(Message) ? controls : Message, body);
         }
     }
 }
