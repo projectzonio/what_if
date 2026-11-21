@@ -6,7 +6,7 @@ using WhatIf.Planet.Anchors;
 using WhatIf.Planet.Surface;
 
 // Dependency-free tests for WhatIf.Planet.Anchors (RG-177 spike): exit 0 = ALL PASSED, 1 = a check failed. No files.
-if (args.Length > 0 && (args[0] == "scan" || args[0] == "--scan")) return Rg206Scan.Run();
+if (args.Length > 0 && (args[0] == "scan" || args[0] == "--scan" || args[0] == "--audit-junctions")) return Rg206Scan.Run(args.Skip(1).ToArray());
 if (args.Length > 0 && (args[0] == "diag" || args[0] == "--diag")) return TerrainStepDiag.RunCli();
 var failures = 0;
 void Check(string name, bool ok, string detail = "")
