@@ -70,7 +70,7 @@ namespace WhatIf.Planet.Anchors.Experiment
             return shift >= 0 && (row >> shift) == shard.Row && (col >> shift) == shard.Col;
         }
 
-        public void Record(AtlasRecord record)
+        public void Record(AtlasRecord record, bool index = true)
         {
             if (record is AtlasSettlement settlement)
             {
@@ -131,7 +131,7 @@ namespace WhatIf.Planet.Anchors.Experiment
                     || axis.Points.Any(p => !double.IsFinite(p.X) || !double.IsFinite(p.Z) || !double.IsFinite(p.Y)))
                     throw new InvalidDataException($"Invalid axis in settlement {owner}.");
                 Totals.Samples += axis.Points.Length;
-                AddTiles(axis.Chart, axis.Points, Tiles);
+                if (index) AddTiles(axis.Chart, axis.Points, Tiles);
             }
         }
 
@@ -149,8 +149,16 @@ namespace WhatIf.Planet.Anchors.Experiment
 
         public static void Write(BinaryWriter writer, AtlasIdentity identity, RegionId shard, RoadAtlasAudit audit)
         {
-            var world = new AnchorWorld(identity.Seed, Enum.Parse<PlanetTerrainProfile>(identity.Profile)) { KeepRoadGraphs = true };
-            if (world.Rules.Sha256 != identity.Rules) throw new InvalidDataException("Loaded WorldRules changed.");
+            Generate(identity, shard, record =>
+            {
+                audit.Record(record);
+                RoadAtlasRecords.Write(writer, record);
+            });
+            writer.Write((byte)0);
+        }
+
+        public static List<Settlement> Settlements(AnchorWorld world, RegionId shard)
+        {
             var field = world.Field;
             var settlements = new List<Settlement>();
             int cells = 0;
@@ -165,15 +173,15 @@ namespace WhatIf.Planet.Anchors.Experiment
                         cells++;
                     }
             }
-            if (cells != audit.Totals.Cells) throw new InvalidDataException("Unexpected number of evaluated cells.");
+            if (cells != RoadAtlasAudit.CandidateCells(shard.Level)) throw new InvalidDataException("Unexpected number of evaluated cells.");
+            return settlements;
+        }
 
-            void Emit(AtlasRecord record)
-            {
-                audit.Record(record);
-                RoadAtlasRecords.Write(writer, record);
-            }
-
-            foreach (var s in settlements.OrderBy(s => s.Id))
+        public static void Generate(AtlasIdentity identity, RegionId shard, Action<AtlasRecord> emit)
+        {
+            var world = new AnchorWorld(identity.Seed, Enum.Parse<PlanetTerrainProfile>(identity.Profile)) { KeepRoadGraphs = true };
+            if (world.Rules.Sha256 != identity.Rules) throw new InvalidDataException("Loaded WorldRules changed.");
+            foreach (var s in Settlements(world, shard).OrderBy(s => s.Id))
             {
                 try
                 {
@@ -181,20 +189,20 @@ namespace WhatIf.Planet.Anchors.Experiment
                     if (!town.Ok || town.Roads == null)
                         throw new InvalidDataException(town.Failed ?? "No road graph.");
                     AtlasFrame frame = Basis(town.Chart);
-                    Emit(new AtlasSettlement(s.Id, s.Class, frame));
+                    emit(new AtlasSettlement(s.Id, s.Class, frame));
                     foreach (var edge in town.Roads.Edges)
                     {
                         var points = new Sample[edge.Pts.Length];
                         for (int k = 0; k < points.Length; k++) points[k] = new Sample(edge.Pts[k].X, edge.Pts[k].Z, edge.H[k]);
-                        Emit(new AtlasStreet(s.Id, edge.Id, edge.A, edge.B, edge.Class, edge.Span,
+                        emit(new AtlasStreet(s.Id, edge.Id, edge.A, edge.B, edge.Class, edge.Span,
                             edge.Layer, edge.WidthM, edge.Oneway, frame, edge.LengthM, points));
                     }
                     world.Forget(s.Id);
-                    foreach (var link in field.LinksOf(s).Where(l => l.A.Id == s.Id))
+                    foreach (var link in world.Field.LinksOf(s).Where(l => l.A.Id == s.Id))
                     {
                         var route = world.Route(link);
-                        if (route == null) Emit(new AtlasUnrouted(s.Id, link.B.Id, link.Layer));
-                        else foreach (var axis in Axes(route)) Emit(axis);
+                        if (route == null) emit(new AtlasUnrouted(s.Id, link.B.Id, link.Layer));
+                        else foreach (var axis in Axes(route)) emit(axis);
                     }
                 }
                 catch (Exception e) when (e is InvalidDataException or ArgumentException or InvalidOperationException or ArithmeticException)
@@ -202,7 +210,6 @@ namespace WhatIf.Planet.Anchors.Experiment
                     throw new InvalidDataException($"Settlement {s.Id} ({s.Cell}): {e.Message}", e);
                 }
             }
-            writer.Write((byte)0);
         }
 
         static IEnumerable<AtlasCorridor> Axes(RoutedLink route)

@@ -25,6 +25,7 @@ namespace WhatIf.Planet.Anchors.Experiment
             road-atlas query <atlas> <face:row:col at L8> [--json]
             road-atlas block <atlas> <face:row:col at batch level> [--json]
             road-atlas verify <atlas>
+            road-atlas pilot ...
             """;
 
         public static int Run(string[] args)
@@ -34,6 +35,8 @@ namespace WhatIf.Planet.Anchors.Experiment
                 if (args.Length == 0 || args[0] == "--help") { Console.WriteLine(Usage); return 0; }
                 switch (args[0])
                 {
+                    case "pilot":
+                        return RoadAtlasPilot.Run(args[1..]);
                     case "query":
                     case "block":
                         if (args.Length is < 3 or > 4 || (args.Length == 4 && args[3] != "--json"))
@@ -58,11 +61,11 @@ namespace WhatIf.Planet.Anchors.Experiment
             }
         }
 
-        static int Int(string value, int min, int max) =>
+        internal static int Int(string value, int min, int max) =>
             int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out int n) && n >= min && n <= max
                 ? n : throw new ArgumentException($"Expected an integer in {min}..{max}, got '{value}'.");
 
-        static RegionId ParseAddress(string value, int level)
+        internal static RegionId ParseAddress(string value, int level)
         {
             var parts = value.Split(':');
             if (parts.Length != 3) throw new ArgumentException($"Expected face:row:col, got '{value}'.");
@@ -277,7 +280,7 @@ namespace WhatIf.Planet.Anchors.Experiment
             }
         }
 
-        static AtlasCoverage Coverage(int level, IEnumerable<AtlasBlock> blocks, int[] errors)
+        internal static AtlasCoverage Coverage(int level, IEnumerable<AtlasBlock> blocks, int[] errors)
         {
             int expected = PartCount(level) / 6;
             var faces = Enumerable.Range(0, 6).Select(f => new AtlasFace(f, expected, 0, 0, 0, expected, 0, new AtlasTotals())).ToArray();
@@ -311,6 +314,7 @@ namespace WhatIf.Planet.Anchors.Experiment
         {
             using var file = ReadFile(path);
             var index = ReadIndex(file);
+            Require(index.Identity.Format == 1, "Use 'road-atlas pilot read' for RAA2.");
             long dataStart = file.Position;
             var shard = ParseAddress(address, query ? index.SpatialLevel : index.Level);
             int n = Number(shard);
@@ -365,6 +369,7 @@ namespace WhatIf.Planet.Anchors.Experiment
         {
             using var file = ReadFile(path);
             var index = ReadIndex(file);
+            Require(index.Identity.Format == 1, "Use 'road-atlas pilot compare' for RAA2.");
             long dataStart = file.Position;
             var expectedTiles = new Dictionary<int, List<int>>();
             for (int i = 0; i < index.Blocks.Length; i++)
@@ -399,6 +404,6 @@ namespace WhatIf.Planet.Anchors.Experiment
             return coverage.State == "complete" ? 0 : 3;
         }
 
-        static void Print(object value) => Console.WriteLine(JsonSerializer.Serialize(value));
+        internal static void Print(object value) => Console.WriteLine(JsonSerializer.Serialize(value));
     }
 }

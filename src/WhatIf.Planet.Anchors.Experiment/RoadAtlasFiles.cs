@@ -7,6 +7,7 @@ using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using NightRacer.WorldGen;
 using WhatIf.Planet;
 using WhatIf.Planet.Anchors;
@@ -40,12 +41,15 @@ namespace WhatIf.Planet.Anchors.Experiment
     sealed record AtlasFace(int Face, int Expected, int Closed, int Empty, int Errors, int Missing, long Bytes, AtlasTotals Totals);
     sealed record AtlasCoverage(string State, AtlasFace[] Faces, AtlasTotals Totals, int[] ErrorParts);
     sealed record AtlasIndex(AtlasIdentity Identity, int Level, int SpatialLevel, AtlasCoverage Coverage,
-        AtlasBlock[] Blocks, SortedDictionary<int, int[]> Tiles);
+        AtlasBlock[] Blocks, SortedDictionary<int, int[]> Tiles,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        SortedDictionary<int, SortedDictionary<int, int[]>> SourceTiles = null);
 
     static class RoadAtlasFiles
     {
         const int PartMagic = 0x31504152; // RAP1
         const int FileMagic = 0x31414152; // RAA1
+        const int CentimetreMagic = 0x32414152; // RAA2 (variant B)
         const int ShaBytes = 32;
         const int MaxPartMetadata = 4 * 1024 * 1024;
         public const int MinLevel = 7;
@@ -59,7 +63,7 @@ namespace WhatIf.Planet.Anchors.Experiment
         static FileStream WriteFile(string path) => new FileStream(path, FileMode.Create, FileAccess.ReadWrite, FileShare.None);
 
         static string Hex(byte[] hash) => Convert.ToHexString(hash);
-        static void Require(bool condition, string message)
+        public static void Require(bool condition, string message)
         {
             if (!condition) throw new InvalidDataException(message);
         }
@@ -164,14 +168,14 @@ namespace WhatIf.Planet.Anchors.Experiment
             File.Move(temporary, output, overwrite: true);
         }
 
-        static void WriteIndex(Stream file, AtlasIndex index)
+        public static void WriteIndex(Stream file, AtlasIndex index)
         {
             using var buffer = new MemoryStream();
             using (var gzip = new GZipStream(buffer, CompressionLevel.Fastest, leaveOpen: true))
                 JsonSerializer.Serialize(gzip, index);
             var bytes = buffer.GetBuffer().AsSpan(0, checked((int)buffer.Length));
             using var writer = new BinaryWriter(file, Encoding.UTF8, leaveOpen: true);
-            writer.Write(FileMagic);
+            writer.Write(index.Identity.Format == 2 ? CentimetreMagic : FileMagic);
             writer.Write(bytes.Length);
             writer.Write(SHA256.HashData(bytes));
             writer.Write(bytes);
@@ -180,7 +184,8 @@ namespace WhatIf.Planet.Anchors.Experiment
         public static AtlasIndex ReadIndex(Stream file)
         {
             using var reader = new BinaryReader(file, Encoding.UTF8, leaveOpen: true);
-            Require(reader.ReadInt32() == FileMagic, "Unknown atlas format.");
+            int magic = reader.ReadInt32();
+            Require(magic is FileMagic or CentimetreMagic, "Unknown atlas format.");
             int count = reader.ReadInt32();
             byte[] checksum = reader.ReadBytes(ShaBytes);
             Require(count > 0 && count <= 256 * 1024 * 1024 && count <= file.Length - file.Position, "Invalid index size.");
@@ -188,7 +193,8 @@ namespace WhatIf.Planet.Anchors.Experiment
             Require(SHA256.HashData(bytes).AsSpan().SequenceEqual(checksum), "Bad atlas index checksum.");
             using var gzip = new GZipStream(new MemoryStream(bytes), CompressionMode.Decompress);
             var index = JsonSerializer.Deserialize<AtlasIndex>(gzip);
-            Require(index?.Identity?.Format == AtlasIdentity.Version && ValidLevel(index.Level) && index.SpatialLevel == Level,
+            Require(index?.Identity?.Format == (magic == FileMagic ? AtlasIdentity.Version : 2)
+                && ValidLevel(index.Level) && index.SpatialLevel == Level,
                 "Incompatible atlas identity or spatial level.");
             ValidateIndex(index, file.Length - file.Position);
             return index;
@@ -211,15 +217,35 @@ namespace WhatIf.Planet.Anchors.Experiment
             Require(index.Coverage.State == (complete ? "complete" : "incomplete"), "Invalid atlas coverage state.");
         }
 
-        public static IEnumerable<AtlasRecord> ReadBlock(Stream file, long dataStart, AtlasBlock block)
+        public static byte[] DecodeBlock(Stream file, long dataStart, AtlasBlock block)
         {
             file.Position = dataStart + block.Offset;
             var bytes = new byte[block.Bytes];
             file.ReadExactly(bytes);
             Require(Hex(SHA256.HashData(bytes)) == block.Sha256, "Bad block payload checksum.");
             using var gzip = new GZipStream(new MemoryStream(bytes), CompressionMode.Decompress);
-            using var r = new BinaryReader(gzip);
-            foreach (var record in RoadAtlasRecords.Read(r)) yield return record;
+            using var decoded = new MemoryStream();
+            gzip.CopyTo(decoded);
+            return decoded.ToArray();
+        }
+
+        public static IEnumerable<AtlasRecord> ReadBlock(Stream file, long dataStart, AtlasBlock block,
+            bool centimetres = false, Action<int> decodedBytes = null)
+        {
+            file.Position = dataStart + block.Offset;
+            var bytes = new byte[block.Bytes];
+            file.ReadExactly(bytes);
+            Require(Hex(SHA256.HashData(bytes)) == block.Sha256, "Bad block payload checksum.");
+            using var gzip = new GZipStream(new MemoryStream(bytes), CompressionMode.Decompress);
+            using var measured = decodedBytes == null ? null : new MemoryStream();
+            if (measured != null)
+            {
+                gzip.CopyTo(measured);
+                decodedBytes(checked((int)measured.Length));
+                measured.Position = 0;
+            }
+            using var r = new BinaryReader((Stream)measured ?? gzip);
+            foreach (var record in RoadAtlasRecords.Read(r, centimetres)) yield return record;
         }
     }
 }
