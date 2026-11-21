@@ -5,7 +5,7 @@ using UPhysics = UnityEngine.Physics;   // the bare name `Physics` is the SDK na
 namespace NightRacer.Game
 {
     /// <summary>
-    /// The camera of the game (RG-032): chase / bumper / free-look around one car.
+    /// The camera of the game: chase, bumper, free-look and cockpit.
     ///
     /// Wiring (one component, one call): put this component on the Camera object, then call <see cref="Attach"/> with the car transform.
     /// If the car has an <see cref="InputController"/> in its hierarchy the rig also reads the camera-next edge and the free-look axes from its pipeline.
@@ -57,6 +57,16 @@ namespace NightRacer.Game
         long _lastInputFrame = -1;
         Vector3 _prevPos;
         bool _hasPrev;
+        VehiclePhysicsAdapter _adapter;
+        int _teleports;
+        Vector3 _cockpitEye;
+        Quaternion _cockpitRotation;
+        bool _hasCockpitPose;
+        Renderer _placeholderBody;
+        PlaceholderCockpit _cockpitTrim;
+        bool _interiorCamera;
+        float _exteriorNearClip;
+        public bool AcceptViewInput { get; set; } = true;
 
         void Awake()
         {
@@ -78,14 +88,91 @@ namespace NightRacer.Game
         {
             if (Cam == null) Cam = GetComponent<Camera>();
             if (Solver == null) Configure(CameraSettingsLoader.LoadDefaultLocations().Settings);
+            if (Target != target)
+            {
+                ApplyCockpitPresentation(false);
+                _cockpitTrim?.Dispose();
+                _cockpitTrim = null;
+            }
             Target = target;
             TargetBody = target != null ? target.GetComponentInParent<Rigidbody>() : null;
             TargetInput = target != null ? target.GetComponentInParent<InputController>() : null;
-            _lastInputFrame = -1;
-            _hasPrev = false;
+            _adapter = target != null ? target.GetComponentInParent<VehiclePhysicsAdapter>() : null;
+            _boundsCenter = _boundsExtents = Vector3.zero;
             if (target != null) ComputeBounds(target, out _boundsCenter, out _boundsExtents);
+            FindCockpitPose();
+            if (_cockpitTrim == null && _placeholderBody != null)
+            {
+                _cockpitTrim = PlaceholderCockpit.Create(Target, _placeholderBody);
+                _cockpitTrim?.SetVisible(false);
+            }
+            Snap();
+            ApplyCockpitPresentation(Solver.Kind == CameraProfileKind.Cockpit);
+        }
+
+        /// <summary>Reacquire a car after a camera handoff without replaying old input or removing its selected view.</summary>
+        public void Snap()
+        {
+            _lastInputFrame = TargetInput?.Pipeline?.Last.Frame ?? -1;
+            _teleports = _adapter != null ? _adapter.Stats.Teleports : 0;
+            _hasPrev = false;
             Solver.Reset();
         }
+
+        static bool HasMaterial(Renderer renderer, string materialName)
+        {
+            if (renderer == null || !renderer.enabled) return false;
+            foreach (Material material in renderer.sharedMaterials)
+            {
+                if (material != null && material.name == materialName) return true;
+            }
+            return false;
+        }
+
+        void FindCockpitPose()
+        {
+            _placeholderBody = null;
+            _hasCockpitPose = false;
+            if (Target == null) return;
+            foreach (Transform child in Target.GetComponentsInChildren<Transform>())
+            {
+                if (child.name != "CockpitEye") continue;
+                _cockpitEye = Target.InverseTransformPoint(child.position);
+                _cockpitRotation = Quaternion.Inverse(Target.rotation) * child.rotation;
+                _hasCockpitPose = true;
+                return;
+            }
+            Renderer body = Target.Find("body_LOD0")?.GetComponent<Renderer>();
+            if (HasMaterial(body, "trim_dark"))
+            {
+                _placeholderBody = body;
+                return;
+            }
+            if (_boundsExtents.sqrMagnitude <= 0f) return;
+            // Models without an eye marker may have solid windows or bodywork through the cabin.
+            _cockpitEye = new Vector3(_boundsCenter.x, _boundsCenter.y + _boundsExtents.y + 0.12f, _boundsCenter.z);
+            _cockpitRotation = Quaternion.Euler(4f, 0f, 0f);
+            _hasCockpitPose = true;
+        }
+
+        void ApplyCockpitPresentation(bool active)
+        {
+            if (active == _interiorCamera) return;
+            _interiorCamera = active;
+            if (Cam != null)
+            {
+                if (active)
+                {
+                    _exteriorNearClip = Cam.nearClipPlane;
+                    Cam.nearClipPlane = Mathf.Min(_exteriorNearClip, 0.08f);
+                }
+                else Cam.nearClipPlane = _exteriorNearClip;
+            }
+            _cockpitTrim?.SetVisible(active);
+        }
+
+        void OnDisable() { ApplyCockpitPresentation(false); }
+        void OnDestroy() { _cockpitTrim?.Dispose(); }
 
         public void SetProfile(CameraProfileKind kind) { Solver?.SetProfile(kind); }
 
@@ -130,6 +217,12 @@ namespace NightRacer.Game
         {
             if (Target == null || Solver == null) return;
             long a0 = MeasureAllocations ? GC.GetTotalMemory(false) : 0L;
+            if (_adapter != null && _adapter.Stats.Teleports != _teleports)
+            {
+                _teleports = _adapter.Stats.Teleports;
+                _hasPrev = false;
+                Solver.Reset();
+            }
 
             Vector3 pos; Quaternion rot;
             if (Source == PoseSource.RigidbodyPose && TargetBody != null) { pos = TargetBody.position; rot = TargetBody.rotation; }
@@ -141,20 +234,26 @@ namespace NightRacer.Game
             _prevPos = pos; _hasPrev = true;
 
             float lx = 0f, ly = 0f;
-            if (TargetInput != null && TargetInput.Pipeline != null)
+            if (TargetInput != null && TargetInput.isActiveAndEnabled && TargetInput.Pipeline != null)
             {
                 InputFrame f = TargetInput.Pipeline.Last;
                 if (f.Frame != _lastInputFrame)
                 {
                     _lastInputFrame = f.Frame;
-                    if (f.CameraNextPressed) { NextProfile(); ProfileSwitchesFromInput++; }
+                    if (AcceptViewInput && f.CameraNextPressed) { NextProfile(); ProfileSwitchesFromInput++; }
                 }
-                lx = f.LookX; ly = f.LookY;
+                if (AcceptViewInput) { lx = f.LookX; ly = f.LookY; }
             }
             if (UseLookOverride) { lx = LookOverrideX; ly = LookOverrideY; }
 
-            var target = new CameraTarget { Position = pos, Rotation = rot, Speed = speed, BoundsCenter = _boundsCenter, BoundsExtents = _boundsExtents, HasBounds = _boundsExtents.sqrMagnitude > 0f };
+            var target = new CameraTarget
+            {
+                Position = pos, Rotation = rot, Speed = speed,
+                BoundsCenter = _boundsCenter, BoundsExtents = _boundsExtents, HasBounds = _boundsExtents.sqrMagnitude > 0f,
+                CockpitEye = _cockpitEye, CockpitRotation = _cockpitRotation, HasCockpitPose = _hasCockpitPose,
+            };
             Solver.Update(dt, in target, lx, ly, this, ref _pose);
+            ApplyCockpitPresentation(Solver.Kind == CameraProfileKind.Cockpit);
             if (Solver.Info.CollisionPull) CollisionPullFrames++;
             if (Solver.Info.PushedOutOfCar) GuardFrames++;
 

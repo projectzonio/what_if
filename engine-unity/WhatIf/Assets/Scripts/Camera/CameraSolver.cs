@@ -73,6 +73,9 @@ namespace NightRacer.Game
         /// <summary>Car renderer bounds in the car's local space (centre and half extents), for the "never inside the car" guard.</summary>
         public Vector3 BoundsCenter, BoundsExtents;
         public bool HasBounds;
+        public Vector3 CockpitEye;
+        public Quaternion CockpitRotation;
+        public bool HasCockpitPose;
     }
 
     public struct CameraPose
@@ -106,7 +109,7 @@ namespace NightRacer.Game
     ///    view, the camera only swings around it when the heading changes;
     ///  - a sphere is cast from the pivot (car + lookAtHeight) toward that position; the camera never goes beyond what is free: it is pulled in immediately
     ///    and eases back out with collisionEaseOutStiffness.
-    /// Bumper: fixed to the car transform (no smoothing), with the same sphere cast from inside the car toward the bumper position, so it cannot end up in a wall.
+    /// Bumper follows the full car transform with a collision cast. Cockpit follows the driver's eye and cuts to/from exterior cameras.
     /// FOV: smoothstep of the speed, followed with fovStiffness. A profile switch blends from the last output pose (kept in car space) over switchBlendS on an
     /// arc around the car. Last guard on every output: the camera sphere is moved up if it would be inside the car's bounds (inflated by carClearanceM).
     /// No allocation per call.
@@ -132,6 +135,7 @@ namespace NightRacer.Game
         bool _init;
         float _head, _headT;                        // smoothed camera heading and the (unwrapped) heading it follows, deg
         float _orbitYaw, _orbitPitch, _fov, _usedRatio;
+        float _downhillGrade;
         Vector3 _offset, _offsetT;                  // smoothed offset from the car origin and the desired offset it follows
         Vector3 _lastCarPos; Quaternion _lastCarRot = Quaternion.identity;
         bool _hasLast;
@@ -146,21 +150,23 @@ namespace NightRacer.Game
             CameraSettings.TryKind(settings.startProfile, out CameraProfileKind k);
             Kind = k;
             _blendT = settings.switchBlendS;
-            _init = false; _hasLast = false;
+            _init = false; _hasLast = false; _downhillGrade = 0f;
         }
 
         public CameraProfileDto Profile => Settings.Profile(Kind);
 
         /// <summary>Forget all state: the next Update places the camera exactly at its desired pose.</summary>
-        public void Reset() { _init = false; _hasLast = false; _blendT = Settings.switchBlendS; }
+        public void Reset() { _init = false; _hasLast = false; _downhillGrade = 0f; _blendT = Settings.switchBlendS; }
 
         /// <summary>Switches the profile. Changes only the camera: the outgoing pose is blended into the new one over switchBlendS.</summary>
         public void SetProfile(CameraProfileKind kind)
         {
             if (kind == Kind) return;
+            bool crossesCabin = Kind == CameraProfileKind.Cockpit || kind == CameraProfileKind.Cockpit;
             Kind = kind;
             Switches++;
-            if (_hasLast)
+            if (crossesCabin) _blendT = Settings.switchBlendS;
+            else if (_hasLast)
             {
                 Quaternion inv = Quaternion.Inverse(_lastCarRot);
                 _blendFromLocal = inv * (_last.Position - _lastCarPos);
@@ -172,7 +178,7 @@ namespace NightRacer.Game
             _orbitYaw = 0f; _orbitPitch = 0f;
         }
 
-        public CameraProfileKind Next() { return (CameraProfileKind)(((int)Kind + 1) % 3); }
+        public CameraProfileKind Next() { return (CameraProfileKind)(((int)Kind + 1) % 4); }
 
         /// <summary>Test hook: puts the free-look orbit at an absolute angle (deg). Only meaningful for the free-look profile.</summary>
         public void SetOrbit(float yawDeg, float pitchDeg) { _orbitYaw = yawDeg; _orbitPitch = pitchDeg; }
@@ -187,10 +193,18 @@ namespace NightRacer.Game
 
             if (_hasLast && (t.Position - _lastCarPos).sqrMagnitude > TeleportDistanceM * TeleportDistanceM) { _init = false; _blendT = Settings.switchBlendS; }
 
-            Vector3 pivot;
+            Vector3 aim = default;
             CameraPose raw;
-            if (Kind == CameraProfileKind.Bumper) raw = SolveBumper(dt, in t, p, obstacles, out pivot);
-            else raw = SolveChase(dt, in t, p, lookX, lookY, obstacles, out pivot);
+            bool inside = Kind == CameraProfileKind.Cockpit;
+            if (inside)
+            {
+                Info.Snapped = !_init;
+                Vector3 eye = t.HasCockpitPose ? t.CockpitEye : p.offset;
+                Quaternion eyeRotation = t.HasCockpitPose ? t.CockpitRotation : Quaternion.Euler(p.pitchDeg, 0f, 0f);
+                raw = new CameraPose { Position = t.Position + t.Rotation * eye, Rotation = t.Rotation * eyeRotation };
+            }
+            else if (Kind == CameraProfileKind.Bumper) raw = SolveBumper(dt, in t, p, obstacles);
+            else raw = SolveChase(dt, in t, p, lookX, lookY, obstacles, out aim);
 
             // FOV (shared): follows the speed; the first frame after a snap takes the target
             float fovTarget = CameraMath.FovForSpeed(t.Speed, p.fovRest, p.fovMax, p.fovSpeedMps);
@@ -220,11 +234,11 @@ namespace NightRacer.Game
                 }
             }
 
-            if (t.HasBounds && PushOutOfCar(ref raw.Position, in t))
+            if (!inside && t.HasBounds && PushOutOfCar(ref raw.Position, in t))
             {
                 Info.PushedOutOfCar = true;
                 SafetyPushes++;
-                if (lookAtPivot) raw.Rotation = LookAt(pivot, raw.Position, raw.Rotation);
+                if (lookAtPivot) raw.Rotation = LookAt(aim, raw.Position, raw.Rotation);
             }
 
             _lastCarPos = t.Position; _lastCarRot = t.Rotation; _hasLast = true;
@@ -268,17 +282,17 @@ namespace NightRacer.Game
             return pivot + dir * (dist * _usedRatio);
         }
 
-        CameraPose SolveBumper(float dt, in CameraTarget t, CameraProfileDto p, ICameraObstacles obstacles, out Vector3 pivot)
+        CameraPose SolveBumper(float dt, in CameraTarget t, CameraProfileDto p, ICameraObstacles obstacles)
         {
             Info.Snapped = !_init;
             _orbitYaw = 0f; _orbitPitch = 0f;
-            pivot = t.Position + t.Rotation * new Vector3(0f, p.offset.y, 0f);       // inside the car, at camera height
+            Vector3 pivot = t.Position + t.Rotation * new Vector3(0f, p.offset.y, 0f);
             Vector3 desired = t.Position + t.Rotation * p.offset;
             Vector3 pos = Collide(pivot, desired, p.collisionRadius, !_init, dt, obstacles);
             return new CameraPose { Position = pos, Rotation = t.Rotation * Quaternion.Euler(p.pitchDeg, 0f, 0f) };
         }
 
-        CameraPose SolveChase(float dt, in CameraTarget t, CameraProfileDto p, float lookX, float lookY, ICameraObstacles obstacles, out Vector3 pivot)
+        CameraPose SolveChase(float dt, in CameraTarget t, CameraProfileDto p, float lookX, float lookY, ICameraObstacles obstacles, out Vector3 aim)
         {
             bool free = Kind == CameraProfileKind.FreeLook;
             bool snap = !_init;
@@ -316,15 +330,28 @@ namespace NightRacer.Game
             Vector3 pivotRel = new Vector3(0f, p.lookAtHeight, 0f);
             Vector3 rel = local - pivotRel;                                       // pivot -> camera, in the yaw frame
             if (free && Mathf.Abs(_orbitPitch) > 0.001f) rel = Quaternion.AngleAxis(_orbitPitch, Vector3.right) * rel;   // positive pitch lifts the camera
-            Vector3 offsetTNew = Quaternion.Euler(0f, orbitHeading, 0f) * rel + pivotRel;
+            Quaternion orbitFrame = Quaternion.Euler(0f, orbitHeading, 0f);
+            Vector3 offsetTNew = orbitFrame * rel + pivotRel;
+
+            // Uphill ground behind a descending car rises into the camera's flat offset.
+            // Use a filtered estimate from the chassis pitch and a dead band for suspension motion.
+            Vector3 carForward = t.Rotation * Vector3.forward;
+            Vector3 flatForward = Quaternion.Euler(0f, carHeading, 0f) * Vector3.forward;
+            float pitchSlope = -carForward.y / Mathf.Max(0.65f, Vector3.Dot(carForward, flatForward));
+            float grade = Mathf.Clamp(pitchSlope - 0.03f, 0f, 0.55f);
+            _downhillGrade = snap ? grade : CameraMath.Smooth(_downhillGrade, grade, 6f, dt);
+            float distanceUphill = Mathf.Max(0f, -Vector3.Dot(offsetTNew, flatForward));
+            offsetTNew.y += _downhillGrade * distanceUphill;
 
             _offset = snap ? offsetTNew : CameraMath.Follow(_offset, _offsetT, offsetTNew, p.positionStiffness, dt);
             _offsetT = offsetTNew;
 
-            pivot = t.Position + pivotRel;
+            Vector3 pivot = t.Position + pivotRel;
             Info.PivotY = pivot.y;
             Vector3 camPos = Collide(pivot, t.Position + _offset, p.collisionRadius, snap, dt, obstacles);
-            return new CameraPose { Position = camPos, Rotation = LookAt(pivot, camPos, Quaternion.Euler(0f, orbitHeading, 0f)) };
+            // Keep the road beyond the car in the chase frame. An orbit continues to aim at the car.
+            aim = free ? pivot : pivot + _downhillGrade * (10f * flatForward - 4f * Vector3.up);
+            return new CameraPose { Position = camPos, Rotation = LookAt(aim, camPos, orbitFrame) };
         }
 
         // The near-plane sphere (nearPlaneRadiusM + carClearanceM) must not intersect the car's local bounds box. If it does, lift it straight up (car up) above the roof.

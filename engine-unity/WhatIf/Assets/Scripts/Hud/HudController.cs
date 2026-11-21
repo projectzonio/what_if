@@ -81,7 +81,7 @@ namespace NightRacer.Game
         float _scale = 1f;
         public int DrawnGlyphs;
 
-        static readonly string[] ProfileNames = { "chase", "bumper", "free-look" };
+        static readonly string[] ProfileNames = { "chase", "bumper", "free-look", "cockpit" };
         static readonly string[] GearNames = { "R", "N", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12" };
         static readonly string[] WheelNames = { "W0", "W1", "W2", "W3", "W4", "W5", "W6", "W7" };
         static string[] _kindNames;
@@ -102,9 +102,20 @@ namespace NightRacer.Game
             KeyCode k;
             _overlayKey = HudSettings.TryKey(settings.overlayKey, out k) ? k : KeyCode.F3;
             _overlayOn = settings.overlayStartsOn && settings.overlayAllowed && OverlayCompiledIn;
-            _hint = "R reset  |  C camera  |  J/L/I/K look  |  Tab device  |  " + _overlayKey + " overlay  |  Esc quit";
+            UpdateHint();
             Shown.Dial = settings.Dial;
             Shown.Unit = settings.Mph ? "mph" : "km/h";
+        }
+
+        void UpdateHint()
+        {
+            InputSettings input = _ctl?.Pipeline?.Settings;
+            KeyboardBindingsDto keys = input?.keyboard;
+            string First(string[] binding) => binding != null && binding.Length > 0 ? binding[0] : "";
+            string next = keys == null ? "C/Y" : First(keys.cameraNext) + "/" + input.gamepad.cameraNext;
+            string look = keys == null ? "J/L/I/K" :
+                First(keys.lookLeft) + "/" + First(keys.lookRight) + "/" + First(keys.lookUp) + "/" + First(keys.lookDown);
+            _hint = "R reset  |  " + next + " camera  |  " + look + " look  |  Tab device  |  " + _overlayKey + " overlay  |  Esc quit";
         }
 
         /// <summary>The whole wiring. Any argument except the adapter may be null (the matching lines stay out).</summary>
@@ -114,6 +125,7 @@ namespace NightRacer.Game
             HudFont.Build();
             if (_kindNames == null) _kindNames = Enum.GetNames(typeof(SurfaceKind));
             _ad = adapter; _tap = tap; _ctl = controller; _session = session; _rig = rig;
+            UpdateHint();
             if (Settings == null)
             {
                 SettingsResult = HudSettingsLoader.LoadDefaultLocations();

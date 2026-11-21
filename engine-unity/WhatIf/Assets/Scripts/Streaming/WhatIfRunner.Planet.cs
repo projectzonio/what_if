@@ -353,16 +353,22 @@ namespace NightRacer.Kn5Test
             if (!SpawnCar(spawn, rot)) { rep.status = "fail"; rep.exitCode = 1; yield break; }
             PlanetFixCarCollider();
             QualitySettings.vSyncCount = manual ? 1 : 0;
-            CameraRig rig = cam.GetComponent<CameraRig>() ?? cam.gameObject.AddComponent<CameraRig>(); rig.Attach(car.transform);
+            CameraRig rig = cam.GetComponent<CameraRig>() ?? cam.gameObject.AddComponent<CameraRig>();
             adapter.Input = default(DriverInput);
             InputController ctl = null;
             bool isAgent = pRun == "agent" && Has("--agent-port");
             if (manual && !isAgent)
             {
                 InputSettingsResult settings = InputSettingsLoader.LoadDefaultLocations();
+                // J and L already control Drive Jump and headlights in the planet player.
+                settings.Settings.keyboard.lookLeft = PlanetLookBindings(settings.Settings.keyboard.lookLeft);
+                settings.Settings.keyboard.lookRight = PlanetLookBindings(settings.Settings.keyboard.lookRight);
+                settings.Settings.keyboard.lookUp = PlanetLookBindings(settings.Settings.keyboard.lookUp);
+                settings.Settings.keyboard.lookDown = PlanetLookBindings(settings.Settings.keyboard.lookDown);
                 ctl = car.AddComponent<InputController>(); ctl.Init(adapter, InputPipeline.Create(settings.Settings)); ctl.SetResetPose(spawn, rot);
                 FrameCap.ApplyForDrive(gameObject, "kn5-planet-manual");
             }
+            rig.Attach(car.transform);
             var hud = gameObject.AddComponent<PlanetHud>();
             NightRacer.Kn5Test.CspLights.CspHeadlights carHeadlights = null;
             NightRacer.Flight.PlanetGlobeMap carGlobeMap = null;
@@ -438,7 +444,12 @@ namespace NightRacer.Kn5Test
                 hud.Text = null;
                 demoHud.Stage = "City";
                 demoHud.Altitude = PlanetDemoElevation;
-                if (demoScript) StartCoroutine(PlanetDemoCheck(carGlobeMap));
+                if (demoScript)
+                {
+                    Check("demo: camera input attached at first drive", rig.TargetInput == ctl && ctl != null,
+                        "CameraNext is available before leaving or teleporting the car");
+                    StartCoroutine(PlanetDemoCheck(carGlobeMap));
+                }
             }
             while (!UnityEngine.Input.GetKeyDown(KeyCode.Escape) && !AgentQuitRequested && !walkDone && !demoQuit && t < (manual ? dur : warm + dur))
             {
@@ -483,6 +494,7 @@ namespace NightRacer.Kn5Test
                 // rebase when the car is rebaseM away from the origin (horizontal)
                 PlayerFrame(pview.Frame.ToUnity(rollPos) + Vector3.up * 0.6f);   // RG-188: F / R
                 if (carHud != null) carHud.enabled = !onFoot && !carGlobeMap.IsGlobeOpen;
+                rig.AcceptViewInput = carGlobeMap == null || !carGlobeMap.IsGlobeOpen;
                 Vector3 cp = onFoot ? pplayer.transform.position : rb.position;
                 if (new Vector2(cp.x, cp.z).magnitude > rebaseM)
                 {
@@ -492,6 +504,7 @@ namespace NightRacer.Kn5Test
                     rb.interpolation = RigidbodyInterpolation.None; restoreInterp = true;
                     Vector3 np = nf.ToUnity(pc); rb.position = np; rb.rotation = q * rr; rb.linearVelocity = q * lv; rb.angularVelocity = q * av;
                     car.transform.SetPositionAndRotation(np, q * rr); cam.transform.SetPositionAndRotation(nf.ToUnity(pcam), q * camR); UPhysics.SyncTransforms();
+                    rig.Snap();
                     maxJump = Math.Max(maxJump, (nf.FromUnity(np) - pc).Length);   // exactness of the carried position (planet frame, m)
                     if (onFoot) pplayer.Rebased(nf.ToUnity(pfoc)); else rollPos = pc;
                     lastPos = nf.ToUnity(pfoc);
@@ -539,6 +552,17 @@ namespace NightRacer.Kn5Test
             prep.distanceM = travelled; prep.maxRebaseJumpM = maxJump;
             if (!manual) FillFrameStats(frameMs, drawsMax, drawsSum, trisMax, peakPriv, recorded);
             else rep.notes.Add("planet manual drive: " + prep.resets + " resets (R), " + pview.Rebases + " rebases; user verdict is recorded separately");
+        }
+
+        static string[] PlanetLookBindings(string[] keys)
+        {
+            if (keys == null) return null;
+            return Array.ConvertAll(keys, key =>
+            {
+                if (string.Equals(key, "J", StringComparison.OrdinalIgnoreCase)) return "Z";
+                if (string.Equals(key, "L", StringComparison.OrdinalIgnoreCase)) return "X";
+                return key;
+            });
         }
 
         IEnumerator PlanetDriveJump(PVec3 target, NightRacer.Flight.PlanetGlobeMap map, InputController ctl, CameraRig rig, Action<bool> done,
@@ -635,7 +659,7 @@ namespace NightRacer.Kn5Test
             if (landed) adapter.RequestTeleport(rb.position, rb.rotation, Vector3.zero, Vector3.zero);
             if (landed) ctl.SetResetPose(rb.position + Vector3.up * 0.6f, rb.rotation);
             ctl.enabled = rig.enabled = true;
-            rig.Attach(car.transform);
+            rig.Snap();
             if (!demoTarget.HasValue)
             {
                 map.FinishCarJump(landed ? (road ? "Drive Jump · road" : "Drive Jump · terrain") : "Drive Jump unavailable · ground not ready");
