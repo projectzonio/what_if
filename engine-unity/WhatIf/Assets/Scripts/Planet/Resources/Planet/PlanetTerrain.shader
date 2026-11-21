@@ -21,6 +21,7 @@ Shader "NightRacer/PlanetTerrain"
             #pragma multi_compile _ _CLUSTER_LIGHT_LOOP
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
+            #define NR_PLANET_AERIAL_MACRO
             #include "PlanetLight.hlsl"
             #include "PlanetWater.hlsl"
 
@@ -43,13 +44,24 @@ Shader "NightRacer/PlanetTerrain"
 
             half4 Frag(Varyings i) : SV_Target
             {
+                half3 worldNormal = normalize(i.nrm);
+                half4 vc = i.col;
+                half3 graded = PlanetGradeGlobal(vc);
+                half3 alb = graded;
+                half3 n = worldNormal;
+                half ao = 1.0h, rough = 0.9h;
+                half w = PlanetWaterAmount(vc.a);
+
+                // RG-215 rework 1: shared aerial macro relief (identical to PlanetGround beyond 210 m -> zero near/far seam)
+                if (w < 0.999h)
+                {
+                    PlanetEvalAerialMacro(i.posWS, worldNormal, vc, graded, alb, n, ao, rough);
+                }
+
+                half3 v = normalize((half3)(_WorldSpaceCameraPos - i.posWS));
                 Light l = PlanetMainLight(i.posWS);
-                half3 n = normalize(i.nrm);
-                half3 lit = PlanetLit(l, n) + PlanetAmbient(n);   // RG-192: lambert x main-light shadow + trilight ambient (flat when the preset has none)
-                half3 alb = PlanetGradeGlobal(i.col);
-                half3 c = alb * lit + PlanetAdditionalLights(i.posWS, n, alb);   // RG-192 rework 1: palette remapped to the mean photo colour (no pastel far planet), same grade as the near ground at distance
-                half w = PlanetWaterAmount(i.col.a);
-                if (w > 0.001h) c = lerp(c, PlanetWaterShade(i.col.rgb, i.posWS, n, l), w);
+                half3 c = PlanetShade(alb, n, v, l, ao, rough) + PlanetAdditionalLights(i.posWS, n, alb);
+                if (w > 0.001h) c = lerp(c, PlanetWaterShade(vc.rgb, i.posWS, n, l), w);
                 c = PlanetFog(c, i.posWS);
                 return half4(c, 1);
             }

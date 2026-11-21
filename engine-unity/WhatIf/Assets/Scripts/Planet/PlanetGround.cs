@@ -136,13 +136,19 @@ namespace NightRacer.PlanetViewer
                 for (int k = 0; k < Ids.Length; k++)
                 {
                     TexSet t = LoadSet(dir, Ids[k], 1024); Avg[k] = t.Avg;
-                    m.SetTexture("_" + Props[k] + "A", t.A); m.SetTexture("_" + Props[k] + "B", t.B); m.SetColor("_Avg" + Props[k], t.Avg); Shader.SetGlobalColor("_PlanetAvg" + Props[k], k == 1 ? (Avg[0] + t.Avg) * 0.5f : t.Avg);   // forest: half meadow grass (shader weight), half needle litter
+                    m.SetTexture("_" + Props[k] + "A", t.A); m.SetTexture("_" + Props[k] + "B", t.B); m.SetColor("_Avg" + Props[k], t.Avg);
+                    Shader.SetGlobalTexture("_Planet" + Props[k] + "A", t.A); Shader.SetGlobalTexture("_Planet" + Props[k] + "B", t.B);
+                    Shader.SetGlobalColor("_PlanetRawAvg" + Props[k], t.Avg);
+                    Color forestAvg = Color.Lerp(Avg[0], t.Avg, 0.82f) * 0.68f;
+                    forestAvg.a = 1f;
+                    Shader.SetGlobalColor("_PlanetAvg" + Props[k], k == 1 ? forestAvg : t.Avg);   // forest: darker canopy floor matching 3D trees beyond 300 m cutoff
                     rm += " " + Props[k] + "=" + t.RoughMean.ToString("0.00");
                 }
                 Shader.SetGlobalFloat("_PlanetGradeOn", 1f);
+                Shader.SetGlobalFloat("_PlanetTexOn", 1f);
                 Note = "ground look on: 4 CC0 PBR sets from " + dir + " (1024, DXT5 albedo+height / ao+normal+rough), mean roughness" + rm + ", " + (TexBytes / 1048576.0).ToString("0.0") + " MB, load " + sw.ElapsedMilliseconds + " ms, grass " + (GrassEnabled ? "on" : "off");
             }
-            catch (Exception e) { Note = "ground look off: " + e.Message; Enabled = false; Shader.SetGlobalFloat("_PlanetGradeOn", 0f); UnityEngine.Object.Destroy(m); return null; }
+            catch (Exception e) { Note = "ground look off: " + e.Message; Enabled = false; Shader.SetGlobalFloat("_PlanetGradeOn", 0f); Shader.SetGlobalFloat("_PlanetTexOn", 0f); UnityEngine.Object.Destroy(m); return null; }
             ground = m; return m;
         }
     }
