@@ -10,16 +10,16 @@ using WhatIf.Planet.Surface;
 namespace NightRacer.PlanetViewer
 {
     /// <summary>
-    /// RG-187 / RG-193 / RG-215: GPU-instanced grass tufts within ~72 m of the camera, on natural ground only
+    /// RG-187 / RG-193 / RG-215: GPU-instanced grass tufts within ~82 m of the camera, on natural ground only
     /// (no road / street / verge, no beach, no steep slope, thinner in forest).
     /// RG-215 caches per-sector placement candidates once per sector and submits via Graphics.RenderMeshInstanced
     /// in chunks of 1000, eliminating main-thread CPU BuildMesh vertex-transform spikes while expanding coverage and density.
     /// </summary>
     public sealed class PlanetGrassLayer : IDisposable
     {
-        public const float Radius = 68f;
-        public const int MaxInstances = 10000;
-        const int PerCell = 16;
+        public const float Radius = 82f;
+        public const int MaxInstances = 16000;
+        const int PerCell = 28;
         const int Chunk = 1000;
 
         struct GrassCand
@@ -36,13 +36,28 @@ namespace NightRacer.PlanetViewer
             public Vector4 Pheno;
         }
 
+        struct CandBlock
+        {
+            public Vector3 Center;
+            public float Radius;
+            public int Start;
+            public int Count;
+        }
+
+        struct SectorCandPack
+        {
+            public GrassCand[] Cands;
+            public CandBlock[] Blocks;
+        }
+
         sealed class SectorCache
         {
             public int FrameId;
             public int StateVer;
             public bool BuiltSeasonal;
-            public Task<GrassCand[]> BuildTask;
+            public Task<SectorCandPack> BuildTask;
             public GrassCand[] Cands;
+            public CandBlock[] Blocks;
         }
 
         sealed class Bucket
@@ -263,7 +278,7 @@ namespace NightRacer.PlanetViewer
                 }
                 if (!manualOver) sig = -1;
             }
-            if (signature != sig || (cam - builtAt).sqrMagnitude > 36f)
+            if (signature != sig || (cam - builtAt).sqrMagnitude > 9f)
             {
                 builtAt = cam;
                 sig = signature;
@@ -313,6 +328,8 @@ namespace NightRacer.PlanetViewer
             }
         }
 
+        readonly List<(float distSq, PObj p, SectorCache cache)> nearSectors = new List<(float, PObj, SectorCache)>(16);
+
         SectorCache GetOrBuildSectorCache(SectorMeshData d, PlanetGround.Extra ex, out bool pending)
         {
             pending = false;
@@ -327,7 +344,9 @@ namespace NightRacer.PlanetViewer
             if (cache.BuildTask != null)
             {
                 if (!cache.BuildTask.IsCompleted) { pending = true; return null; }
-                cache.Cands = cache.BuildTask.Result;
+                var pack = cache.BuildTask.Result;
+                cache.Cands = pack.Cands;
+                cache.Blocks = pack.Blocks;
                 cache.BuildTask = null;
                 if (useSeasonal && cache.StateVer != PlanetSeasonalVegState.Version)
                     UpdateCachePhenology(cache);
@@ -358,15 +377,16 @@ namespace NightRacer.PlanetViewer
             return null;
         }
 
-        static GrassCand[] BuildSectorCands(
+        static SectorCandPack BuildSectorCands(
             SectorId id, PVert[] vt, PGround[] g, float[] eff,
             bool seasonal, int tmpls, float yearPhase, float axialTilt,
             bool growthAuto, bool seasonAuto, float growthOver, float seasonOver)
         {
             const int V = SectorMeshData.V;
-            var list = new List<GrassCand>(2048);
+            var list = new List<GrassCand>(4096);
+            var blocks = new List<CandBlock>(64);
 
-            // Sample phenology per 8x8 cell block (64x fewer PlanetPhenology.Sample calls)
+            // Sample phenology per 8x8 cell block (64x fewer PlanetPhenology.Sample calls) + record block sphere for fast Rebuild culling
             for (int bj = 0; bj < V - 1; bj += 8)
                 for (int bi = 0; bi < V - 1; bi += 8)
                 {
@@ -378,6 +398,10 @@ namespace NightRacer.PlanetViewer
                         var surf = new SurfaceSample { HeightM = g[bIdx].h, Forest = g[bIdx].forest, Biome = Biome.Temperate };
                         blockPh = PlanetPhenology.Sample(new Vec3(0, 0.5, 0.866), in surf, yearPhase, axialTilt, bSeed);
                     }
+
+                    int blkStart = list.Count;
+                    Vector3 bMin = new Vector3(1e9f, 1e9f, 1e9f);
+                    Vector3 bMax = new Vector3(-1e9f, -1e9f, -1e9f);
 
                     int jEnd = Math.Min(V - 1, bj + 8);
                     int iEnd = Math.Min(V - 1, bi + 8);
@@ -407,10 +431,12 @@ namespace NightRacer.PlanetViewer
                                 if (fr > dens) continue;
 
                                 Vector3 pl = Vector3.Lerp(Vector3.Lerp(vt[a].pos, vt[b].pos, fx), Vector3.Lerp(vt[cc].pos, vt[dd].pos, fx), fy);
+                                bMin = Vector3.Min(bMin, pl);
+                                bMax = Vector3.Max(bMax, pl);
                                 float yaw = ((seed >> 16) & 0xffff) / 65535f * 360f;
                                 float keepRand = ((seed >> 8) & 0xff) / 255f;
-                                float scaleXZ = 1.35f + 0.50f * (((seed >> 4) & 0x0f) / 15f);
-                                float scaleY = 1.05f + 0.50f * ((seed & 0x0f) / 15f);
+                                float scaleXZ = 1.70f + 0.65f * (((seed >> 4) & 0x0f) / 15f);
+                                float scaleY = 0.95f + 0.45f * ((seed & 0x0f) / 15f);
 
                                 byte variant;
                                 Vector4 ph;
@@ -443,8 +469,16 @@ namespace NightRacer.PlanetViewer
                                 });
                             }
                         }
+
+                    int blkCount = list.Count - blkStart;
+                    if (blkCount > 0)
+                    {
+                        Vector3 center = (bMin + bMax) * 0.5f;
+                        float rad = (bMax - bMin).magnitude * 0.5f + 1.0f;
+                        blocks.Add(new CandBlock { Center = center, Radius = rad, Start = blkStart, Count = blkCount });
+                    }
                 }
-            return list.ToArray();
+            return new SectorCandPack { Cands = list.ToArray(), Blocks = blocks.ToArray() };
         }
 
         void UpdateCachePhenology(SectorCache cache)
@@ -478,7 +512,7 @@ namespace NightRacer.PlanetViewer
             for (int t = 0; t < tmplCount; t++) buckets[t].Clear();
 
             bool anyPending = false;
-            float r2 = Radius * Radius;
+            nearSectors.Clear();
             foreach (var kv in sectors)
             {
                 PObj p = kv.Value;
@@ -487,34 +521,54 @@ namespace NightRacer.PlanetViewer
                 var ex = PlanetGround.Of(d);
                 if (ex == null) continue;
 
-                Matrix4x4 secMat = p.Go.transform.localToWorldMatrix;
                 Vector3 c = p.Go.transform.TransformPoint(p.Mesh.bounds.center);
                 float maxSqr = p.Mesh.bounds.extents.magnitude + Radius;
-                if ((c - cam).sqrMagnitude > maxSqr * maxSqr) continue;
+                float secDistSq = (c - cam).sqrMagnitude;
+                if (secDistSq > maxSqr * maxSqr) continue;
 
                 SectorCache cache = GetOrBuildSectorCache(d, ex, out bool pending);
                 if (pending || cache == null || cache.Cands == null) { anyPending = true; continue; }
+                nearSectors.Add((secDistSq, p, cache));
+            }
+            if (nearSectors.Count > 1) nearSectors.Sort((a, b) => a.distSq.CompareTo(b.distSq));
+
+            float r2 = Radius * Radius;
+            for (int s = 0; s < nearSectors.Count; s++)
+            {
+                PObj p = nearSectors[s].p;
+                SectorCache cache = nearSectors[s].cache;
                 GrassCand[] cands = cache.Cands;
+                CandBlock[] blocks = cache.Blocks;
+                Matrix4x4 secMat = p.Go.transform.localToWorldMatrix;
                 Quaternion secRot = p.Go.transform.rotation;
 
-                for (int i = 0; i < cands.Length; i++)
+                for (int b = 0; b < blocks.Length; b++)
                 {
-                    ref readonly var cand = ref cands[i];
-                    Vector3 wp = secMat.MultiplyPoint3x4(cand.LocalPos);
-                    float ddx = wp.x - cam.x, ddy = wp.y - cam.y, ddz = wp.z - cam.z;
-                    float distSq = ddx * ddx + ddy * ddy + ddz * ddz;
-                    if (distSq > r2) continue;
+                    ref readonly var blk = ref blocks[b];
+                    Vector3 wpBlk = secMat.MultiplyPoint3x4(blk.Center);
+                    float maxBlk = Radius + blk.Radius;
+                    if ((wpBlk - cam).sqrMagnitude > maxBlk * maxBlk) continue;
 
-                    float tDist = Mathf.Sqrt(distSq) / Radius;
-                    float keep = tDist < 0.35f ? 1f : Mathf.Lerp(1f, 0.22f, (tDist - 0.35f) / 0.65f);
-                    if (cand.KeepRand > keep) continue;
+                    int end = blk.Start + blk.Count;
+                    for (int i = blk.Start; i < end; i++)
+                    {
+                        ref readonly var cand = ref cands[i];
+                        Vector3 wp = secMat.MultiplyPoint3x4(cand.LocalPos);
+                        float ddx = wp.x - cam.x, ddy = wp.y - cam.y, ddz = wp.z - cam.z;
+                        float distSq = ddx * ddx + ddy * ddy + ddz * ddz;
+                        if (distSq > r2) continue;
 
-                    float widen = Mathf.Lerp(1.0f, 1.40f, tDist);
-                    Vector3 sc = new Vector3(cand.ScaleXZ * widen, cand.ScaleY, cand.ScaleXZ * widen);
-                    Matrix4x4 m = Matrix4x4.TRS(wp, secRot * cand.LocalRot, sc);
-                    buckets[cand.Variant].Add(in m, in cand.Pheno);
-                    count++;
-                    if (count >= MaxInstances) goto done;
+                        float tDist = Mathf.Sqrt(distSq) / Radius;
+                        float keep = tDist < 0.55f ? 1f : Mathf.Lerp(1f, 0.32f, (tDist - 0.55f) / 0.45f);
+                        if (cand.KeepRand > keep) continue;
+
+                        float widen = Mathf.Lerp(1.0f, 1.75f, tDist);
+                        Vector3 sc = new Vector3(cand.ScaleXZ * widen, cand.ScaleY, cand.ScaleXZ * widen);
+                        Matrix4x4 m = Matrix4x4.TRS(wp, secRot * cand.LocalRot, sc);
+                        buckets[cand.Variant].Add(in m, in cand.Pheno);
+                        count++;
+                        if (count >= MaxInstances) goto done;
+                    }
                 }
             }
 

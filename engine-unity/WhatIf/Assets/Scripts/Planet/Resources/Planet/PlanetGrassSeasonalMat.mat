@@ -27,10 +27,10 @@ Material:
     m_Ints: []
     m_Floats:
     - _Cutoff: 0.4
-    - _Fade0: 46
-    - _Fade1: 70
+    - _Fade0: 50
+    - _Fade1: 80
     m_Colors:
-    - _Tint: {r: 0.85, g: 0.88, b: 0.8, a: 1}
+    - _Tint: {r: 0.74, g: 0.78, b: 0.68, a: 1}
     - _VegOverride: {r: 1, g: 3, b: 0, a: 0}
     - _GrassPheno: {r: 1, g: 3, b: 0, a: 0.5}
   m_BuildTextureStacks: []

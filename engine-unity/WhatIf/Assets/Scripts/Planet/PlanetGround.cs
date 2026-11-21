@@ -139,7 +139,9 @@ namespace NightRacer.PlanetViewer
                     m.SetTexture("_" + Props[k] + "A", t.A); m.SetTexture("_" + Props[k] + "B", t.B); m.SetColor("_Avg" + Props[k], t.Avg);
                     Shader.SetGlobalTexture("_Planet" + Props[k] + "A", t.A); Shader.SetGlobalTexture("_Planet" + Props[k] + "B", t.B);
                     Shader.SetGlobalColor("_PlanetRawAvg" + Props[k], t.Avg);
-                    Shader.SetGlobalColor("_PlanetAvg" + Props[k], k == 1 ? (Avg[0] + t.Avg) * 0.5f : t.Avg);   // forest: half meadow grass (shader weight), half needle litter
+                    Color forestAvg = Color.Lerp(Avg[0], t.Avg, 0.82f) * 0.68f;
+                    forestAvg.a = 1f;
+                    Shader.SetGlobalColor("_PlanetAvg" + Props[k], k == 1 ? forestAvg : t.Avg);   // forest: darker canopy floor matching 3D trees beyond 300 m cutoff
                     rm += " " + Props[k] + "=" + t.RoughMean.ToString("0.00");
                 }
                 Shader.SetGlobalFloat("_PlanetGradeOn", 1f);

@@ -117,4 +117,102 @@ half PlanetMacroNoise(float2 nq)
     float h11 = frac(sin(dot(ni + float2(1, 1), float2(12.9898, 78.233))) * 43758.5453);
     return (half)lerp(lerp(h00, h10, nf.x), lerp(h01, h11, nf.x), nf.y);
 }
+
+#ifdef NR_PLANET_AERIAL_MACRO
+TEXTURE2D(_PlanetGrassA); SAMPLER(sampler_PlanetGrassA);
+TEXTURE2D(_PlanetForestA);
+TEXTURE2D(_PlanetRockA); TEXTURE2D(_PlanetRockB);
+TEXTURE2D(_PlanetBeachA);
+
+/// RG-215 rework 1: single unified aerial macro evaluation shared identically by PlanetGround (for dist >= 210 m) and PlanetTerrain (far layer).
+void PlanetEvalAerialMacro(
+    float3 posWS,
+    half3 worldNormal,
+    half4 vc,
+    half3 graded,
+    out half3 macroAlb,
+    out half3 macroNormal,
+    out half macroAo,
+    out half macroRough)
+{
+    macroAlb = graded;
+    macroNormal = worldNormal;
+    macroAo = 1.0h;
+    macroRough = 0.9h;
+    if (_PlanetTexOn <= 0.5) return;
+
+    float dist = distance(_WorldSpaceCameraPos, posWS);
+    half texFade = 1.0h - (half)smoothstep(18000.0, 45000.0, dist);
+    half beachLike = step(0.7h, vc.r) * step(0.65h, vc.g) * step(vc.b, 0.6h) * step(0.4h, vc.b);
+    half natural = max(step(0.998h, vc.a), beachLike);
+    half snow = (half)smoothstep(0.70, 0.90, vc.b) * step(0.998h, vc.a);
+    half mask = texFade * natural * (1.0h - snow * 0.75h);
+    if (mask <= 0.001h) return;
+
+    half desert = step(0.998h, vc.a) * step(0.08h, vc.r - vc.g) * step(0.08h, vc.g - vc.b);
+    half green = saturate((vc.g - max(vc.r, vc.b)) * 8.0h);
+    half forestT = 1.0h - saturate((vc.g - 0.306h) / 0.212h);
+    half wf = 0.85h * (half)smoothstep(0.18, 0.85, forestT * green);
+    half wb = (half)smoothstep(0.55, 0.72, vc.r) * (1.0h - snow) * (1.0h - desert);
+    half slopeRock = (half)smoothstep(0.90, 0.62, abs(worldNormal.y));
+    half highRock = (half)smoothstep(-0.01, 0.035, vc.r - vc.g) * (1.0h - wb) * (1.0h - snow) * (1.0h - desert);
+    half wr = max(slopeRock, highRock);
+    half rest = (1.0h - wr) * (1.0h - wb);
+    half4 wDay = half4(rest * (1.0h - wf), rest * wf, wr, (1.0h - wr) * wb);
+    half4 wDes = half4(0.0h, 0.0h, wr, 1.0h - wr);
+    half4 mw = lerp(wDay, wDes, desert);
+
+    // Large world-space macro scales (55 m & 280 m) + cliff strata + 1400 m regional patchwork
+    float2 uvMacro1 = posWS.xz * (1.0 / 55.0);
+    float2 uvMacro2 = float2(posWS.z, -posWS.x) * (1.0 / 280.0) + 0.37;
+    float2 uvStrata = float2(posWS.x + posWS.z, posWS.y * 1.6) * (1.0 / 48.0);
+    float2 uvRock1 = lerp(uvMacro1, uvStrata, slopeRock);
+    float2 uvRock2 = lerp(uvMacro2, uvStrata * 0.28 + 0.37, slopeRock * 0.65h);
+
+    half n55 = PlanetMacroNoise(posWS.xz * (1.0 / 85.0));
+    half n280 = PlanetMacroNoise(posWS.xz * (1.0 / 320.0) + 17.3);
+    half n1400 = PlanetMacroNoise(posWS.xz * (1.0 / 1400.0) + 41.7);
+    half tScale = (half)smoothstep(0.25, 0.75, n280);
+
+    half4 aG = 0, aF = 0, aR = 0, aB = 0;
+    if (mw.x > 0.01h) aG = lerp(SAMPLE_TEXTURE2D(_PlanetGrassA, sampler_PlanetGrassA, uvMacro1), SAMPLE_TEXTURE2D(_PlanetGrassA, sampler_PlanetGrassA, uvMacro2), tScale);
+    if (mw.y > 0.01h) aF = lerp(SAMPLE_TEXTURE2D(_PlanetForestA, sampler_PlanetGrassA, uvMacro1), SAMPLE_TEXTURE2D(_PlanetForestA, sampler_PlanetGrassA, uvMacro2), tScale);
+    if (mw.z > 0.01h) aR = lerp(SAMPLE_TEXTURE2D(_PlanetRockA, sampler_PlanetGrassA, uvRock1), SAMPLE_TEXTURE2D(_PlanetRockA, sampler_PlanetGrassA, uvRock2), tScale * (1.0h - slopeRock * 0.55h));
+    if (mw.w > 0.01h) aB = lerp(SAMPLE_TEXTURE2D(_PlanetBeachA, sampler_PlanetGrassA, uvMacro1), SAMPLE_TEXTURE2D(_PlanetBeachA, sampler_PlanetGrassA, uvMacro2), tScale);
+
+    half4 hh = half4(aG.a, aF.a, aR.a, aB.a);
+    half4 s = (mw + hh) * step(0.01h, mw);
+    half4 bw = max(s - (max(max(s.x, s.y), max(s.z, s.w)) - 0.22h), 0.0h) * step(0.01h, mw);
+    bw /= max(bw.x + bw.y + bw.z + bw.w, 0.0001h);
+
+    half3 photo = aG.rgb * bw.x + aF.rgb * bw.y + aR.rgb * bw.z + aB.rgb * bw.w;
+    half3 avgMix = _PlanetRawAvgGrass.rgb * bw.x + _PlanetRawAvgForest.rgb * bw.y + _PlanetRawAvgRock.rgb * bw.z + _PlanetRawAvgBeach.rgb * bw.w;
+    half3 tint = clamp(graded / max(avgMix, 0.02h), 0.55h, 1.45h);
+    half patch = (n55 - 0.5h) * 0.24h + (n280 - 0.5h) * 0.30h + (n1400 - 0.5h) * 0.22h;
+    half bright = clamp(1.0h + patch, 0.72h, 1.30h);
+    half3 meadowShift = lerp(half3(0.92h, 0.99h, 0.86h), half3(1.10h, 1.01h, 0.84h), n280);
+    half3 albPhoto = photo * tint * bright * lerp(half3(1, 1, 1), meadowShift, bw.x * (1.0h - desert));
+    albPhoto *= (1.0h - 0.16h * bw.y * (1.0h - desert));
+    half3 albDesert = graded * clamp(dot(photo, 0.3333h) / max(dot(avgMix, 0.3333h), 0.05h), 0.72h, 1.35h) * bright;
+    albPhoto = lerp(albPhoto, albDesert, desert);
+    macroAlb = lerp(graded, albPhoto, mask);
+
+    // Forest canopy-floor AO
+    macroAo = lerp(1.0h, 0.72h, bw.y * mask * (1.0h - desert));
+
+    // Rock normal, AO and roughness relief on slopes/cliffs
+    if (bw.z > 0.02h)
+    {
+        half4 bR = SAMPLE_TEXTURE2D(_PlanetRockB, sampler_PlanetGrassA, uvRock1);
+        half rockW = bw.z * mask;
+        macroAo = lerp(macroAo, clamp(bR.r, 0.40h, 1.0h), rockW);
+        macroRough = lerp(macroRough, clamp(bR.b, 0.35h, 1.0h), rockW);
+        half2 rxy = (half2(bR.a, bR.g) * 2.0h - 1.0h) * (rockW * 0.55h);
+        half3 refAxis = abs(worldNormal.y) < 0.99h ? half3(0, 1, 0) : half3(0, 0, 1);
+        half3 tX = normalize(cross(refAxis, worldNormal));
+        half3 tZ = cross(worldNormal, tX);
+        macroNormal = normalize(worldNormal + tX * rxy.x + tZ * rxy.y);
+    }
+}
+#endif
 #endif
