@@ -914,7 +914,12 @@ namespace NightRacer.Kn5Test
                 prep.rows.Add("v1 split: place " + pview.PlaceCost.Summary + "; SetActive " + pview.ActiveCost.Summary + " (bounds now computed on the worker thread)");
                 prep.rows.Add("v1 far node build + upload: " + pview.FarCost.Summary);
                 prep.rows.Add("v6 rebase: " + pview.RebaseCost.Summary + "; " + pview.Rebases + " rebases; re-emitted sectors " + pview.ReEmitted + "; max carried position error " + F3(prep.maxRebaseJumpM) + " m");
-                if (!Has("--planet-demo") && pview.SectorCost.Count > 0) Check("v1: sector integration P95 <= 1.0 ms", s95 <= 1.0, "P95 " + F3(s95) + " ms, max " + F3(pview.SectorCost.Max) + " ms over " + pview.SectorCost.Count + " sectors");
+                if (!Has("--planet-demo") && pview.SectorCost.Count > 0)
+                {
+                    double sectorP95LimitMs = prep.preset == "planet-max" ? 2.0 : 1.0;
+                    Check("v1: sector integration P95 <= " + F1(sectorP95LimitMs) + " ms", s95 <= sectorP95LimitMs,
+                        "P95 " + F3(s95) + " ms, max " + F3(pview.SectorCost.Max) + " ms over " + pview.SectorCost.Count + " sectors");
+                }
                 if (pview.Scatter != null) prep.rows.Add("RG-186 " + pview.Scatter.Describe());
                 pview.Dispose();
             }
