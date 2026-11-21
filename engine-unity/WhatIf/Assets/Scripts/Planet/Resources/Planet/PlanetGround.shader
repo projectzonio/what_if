@@ -61,13 +61,21 @@ Shader "NightRacer/PlanetGround"
                 return o;
             }
 
-            // one material at two scales: albedo+height (a) and ao/rough/normal (b, fine scale only), t = blend factor of the large scale
-            void SampleSet(TEXTURE2D_PARAM(tA, sA), TEXTURE2D_PARAM(tB, sB), float2 uv1, float2 uv2, float2 g1x, float2 g1y, float2 g2x, float2 g2y, half t, out half4 a, out half4 b)
+            // one material at two scales: albedo+height (a) and ao/rough/normal (b, fine scale only when fFine > 0), t = blend factor of the large scale
+            void SampleSet(TEXTURE2D_PARAM(tA, sA), TEXTURE2D_PARAM(tB, sB), float2 uv1, float2 uv2, float2 g1x, float2 g1y, float2 g2x, float2 g2y, half t, half fFine, out half4 a, out half4 b)
             {
-                half4 a1 = SAMPLE_TEXTURE2D_GRAD(tA, sA, uv1, g1x, g1y);
                 half4 a2 = SAMPLE_TEXTURE2D_GRAD(tA, sA, uv2, g2x, g2y);
-                a = lerp(a1, a2, t);
-                b = SAMPLE_TEXTURE2D_GRAD(tB, sA, uv1, g1x, g1y);
+                if (fFine > 0.001h)
+                {
+                    half4 a1 = SAMPLE_TEXTURE2D_GRAD(tA, sA, uv1, g1x, g1y);
+                    a = lerp(a2, lerp(a1, a2, t), fFine);
+                    b = SAMPLE_TEXTURE2D_GRAD(tB, sA, uv1, g1x, g1y);
+                }
+                else
+                {
+                    a = a2;
+                    b = half4(1.0h, 0.5h, 0.9h, 0.5h);
+                }
             }
 
             half4 Frag(Varyings i) : SV_Target
@@ -76,7 +84,8 @@ Shader "NightRacer/PlanetGround"
                 float2 uv1 = i.uvr; float2 uv2 = float2(uv1.y, uv1.x) * 0.125 + 0.37;
                 float2 g1x = ddx(uv1), g1y = ddy(uv1), g2x = ddx(uv2), g2y = ddy(uv2);
                 float dist = distance(_WorldSpaceCameraPos, i.posWS);
-                half f = 1.0h - (half)smoothstep(_FadeNear, _FadeFar, dist);
+                half fFine = 1.0h - (half)smoothstep(_FadeNear, _FadeFar, dist);
+                half fMacro = 1.0h - (half)smoothstep(18000.0, 45000.0, dist);
                 half4 vc = i.col;
                 half3 graded = PlanetGradeGlobal(vc);   // vertex palette remapped to the mean photo colour (linear)
 
@@ -87,7 +96,8 @@ Shader "NightRacer/PlanetGround"
                 half desert = natural * step(0.08h, vc.r - vc.g) * step(0.08h, vc.g - vc.b);
                 half under = step(-0.5h, hgt);
                 half built = (1.0h - natural) * (1.0h - beachLike);   // Built / shoulder / sea-floor colours: no material, brightness detail only
-                half mask = f * (1.0h - snow) * under;
+                half mask = fMacro * (1.0h - snow * 0.75h) * under;
+                half fineMask = fFine * (1.0h - snow) * under;
 
                 half3 alb = graded; half ao = 1.0h, rough = 0.9h; half2 nxy = 0;
                 if (mask > 0.001h)
@@ -101,17 +111,14 @@ Shader "NightRacer/PlanetGround"
                     half4 wDes = half4(0.0h, 0.0h, wr, 1.0h - wr);   // desert: sand/gravel + canyon rock
                     half4 w = lerp(wDay, wDes, desert);
                     // low-frequency noise: anti-tiling blend factor and the brightness variation
-                    float2 nq = uv1 * 0.083; float2 ni = floor(nq), nf = frac(nq); nf = nf * nf * (3.0 - 2.0 * nf);
-                    float h00 = frac(sin(dot(ni, float2(12.9898, 78.233))) * 43758.5453), h10 = frac(sin(dot(ni + float2(1, 0), float2(12.9898, 78.233))) * 43758.5453);
-                    float h01 = frac(sin(dot(ni + float2(0, 1), float2(12.9898, 78.233))) * 43758.5453), h11 = frac(sin(dot(ni + float2(1, 1), float2(12.9898, 78.233))) * 43758.5453);
-                    half macro = (half)lerp(lerp(h00, h10, nf.x), lerp(h01, h11, nf.x), nf.y);
+                    half macro = PlanetMacroNoise(uv1 * 0.083);
                     half t = (half)smoothstep(0.25, 0.75, macro);
 
                     half4 aG = 0, bG = 0, aF = 0, bF = 0, aR = 0, bR = 0, aB = 0, bB = 0;
-                    if (w.x > 0.01h) SampleSet(TEXTURE2D_ARGS(_GrassA, sampler_GrassA), TEXTURE2D_ARGS(_GrassB, sampler_GrassA), uv1, uv2, g1x, g1y, g2x, g2y, t, aG, bG);
-                    if (w.y > 0.01h) SampleSet(TEXTURE2D_ARGS(_ForestA, sampler_ForestA), TEXTURE2D_ARGS(_ForestB, sampler_ForestA), uv1, uv2, g1x, g1y, g2x, g2y, t, aF, bF);
-                    if (w.z > 0.01h) SampleSet(TEXTURE2D_ARGS(_RockA, sampler_RockA), TEXTURE2D_ARGS(_RockB, sampler_RockA), uv1, uv2, g1x, g1y, g2x, g2y, t, aR, bR);
-                    if (w.w > 0.01h) SampleSet(TEXTURE2D_ARGS(_BeachA, sampler_BeachA), TEXTURE2D_ARGS(_BeachB, sampler_BeachA), uv1, uv2, g1x, g1y, g2x, g2y, t, aB, bB);
+                    if (w.x > 0.01h) SampleSet(TEXTURE2D_ARGS(_GrassA, sampler_GrassA), TEXTURE2D_ARGS(_GrassB, sampler_GrassA), uv1, uv2, g1x, g1y, g2x, g2y, t, fFine, aG, bG);
+                    if (w.y > 0.01h) SampleSet(TEXTURE2D_ARGS(_ForestA, sampler_ForestA), TEXTURE2D_ARGS(_ForestB, sampler_ForestA), uv1, uv2, g1x, g1y, g2x, g2y, t, fFine, aF, bF);
+                    if (w.z > 0.01h) SampleSet(TEXTURE2D_ARGS(_RockA, sampler_RockA), TEXTURE2D_ARGS(_RockB, sampler_RockA), uv1, uv2, g1x, g1y, g2x, g2y, t, fFine, aR, bR);
+                    if (w.w > 0.01h) SampleSet(TEXTURE2D_ARGS(_BeachA, sampler_BeachA), TEXTURE2D_ARGS(_BeachB, sampler_BeachA), uv1, uv2, g1x, g1y, g2x, g2y, t, fFine, aB, bB);
                     // ---- height blend: the higher the texel (pebble, root) the longer it keeps its weight over the neighbour
                     half4 hh = half4(aG.a, aF.a, aR.a, aB.a);
                     half4 s = (w + hh) * step(0.01h, w);
@@ -128,9 +135,9 @@ Shader "NightRacer/PlanetGround"
                     half3 albBuilt = graded * clamp(dot(photo, 0.3333h) / max(dot(avgMix, 0.3333h), 0.02h), 0.6h, 1.5h);
                     half3 albT = lerp(albPhoto, albBuilt, built);
                     alb = lerp(graded, albT, mask);
-                    ao = lerp(1.0h, clamp(bb.r, 0.35h, 1.0h), mask);
-                    rough = lerp(0.9h, clamp(bb.b, 0.2h, 1.0h), mask);
-                    nxy = (half2(bb.a, bb.g) * 2.0h - 1.0h) * (mask * _NormalStrength);
+                    ao = lerp(1.0h, clamp(bb.r, 0.35h, 1.0h), fineMask);
+                    rough = lerp(0.9h, clamp(bb.b, 0.2h, 1.0h), fineMask);
+                    nxy = (half2(bb.a, bb.g) * 2.0h - 1.0h) * (fineMask * _NormalStrength);
                 }
 
                 // normal: object x = east, z = north; the map perturbs the local up-ish normal

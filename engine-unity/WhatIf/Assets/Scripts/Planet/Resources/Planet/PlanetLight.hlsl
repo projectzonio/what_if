@@ -98,9 +98,23 @@ half3 PlanetGradeVC(half4 vc, half3 avgGrass, half3 avgForest, half3 avgRock, ha
     return lerp(vc.rgb * vc.rgb, gradedNat, natural);   // fixed colours (Built / street / shoulder) are sRGB-looking bytes: squared = linear albedo (flat junction slabs were as bright as lawn)
 }
 
-float _PlanetGradeOn; half4 _PlanetAvgGrass, _PlanetAvgForest, _PlanetAvgRock, _PlanetAvgBeach;   // globals written by PlanetGround (linear mean colours of the albedo textures)
+float _PlanetGradeOn, _PlanetTexOn;
+half4 _PlanetAvgGrass, _PlanetAvgForest, _PlanetAvgRock, _PlanetAvgBeach;   // globals written by PlanetGround (linear mean colours of the albedo textures)
+half4 _PlanetRawAvgGrass, _PlanetRawAvgForest, _PlanetRawAvgRock, _PlanetRawAvgBeach;
 half3 PlanetGradeGlobal(half4 vc)
 {
     return lerp(vc.rgb, PlanetGradeVC(vc, _PlanetAvgGrass.rgb, _PlanetAvgForest.rgb, _PlanetAvgRock.rgb, _PlanetAvgBeach.rgb), (half)_PlanetGradeOn);
+}
+
+/// RG-215: shared low-frequency value noise for near/far macro anti-tiling and aerial relief
+half PlanetMacroNoise(float2 nq)
+{
+    float2 ni = floor(nq), nf = frac(nq);
+    nf = nf * nf * (3.0 - 2.0 * nf);
+    float h00 = frac(sin(dot(ni, float2(12.9898, 78.233))) * 43758.5453);
+    float h10 = frac(sin(dot(ni + float2(1, 0), float2(12.9898, 78.233))) * 43758.5453);
+    float h01 = frac(sin(dot(ni + float2(0, 1), float2(12.9898, 78.233))) * 43758.5453);
+    float h11 = frac(sin(dot(ni + float2(1, 1), float2(12.9898, 78.233))) * 43758.5453);
+    return (half)lerp(lerp(h00, h10, nf.x), lerp(h01, h11, nf.x), nf.y);
 }
 #endif

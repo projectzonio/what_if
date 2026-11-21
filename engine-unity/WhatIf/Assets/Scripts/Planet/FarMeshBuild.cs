@@ -37,10 +37,15 @@ namespace NightRacer.PlanetViewer
                     radial[k] = new Vector3((float)PVec3.Dot(p, f.E), (float)PVec3.Dot(p, f.U), (float)PVec3.Dot(p, f.N)) / (float)pl2;
                     Vector3 u = new Vector3((float)PVec3.Dot(r, f.E), (float)PVec3.Dot(r, f.U), (float)PVec3.Dot(r, f.N));
                     vbuf[k].pos = u;
-                    var biome = PlanetColors.ActiveProfile == WhatIf.Planet.Surface.PlanetTerrainProfile.V2 && h >= 2.0
-                        ? PlanetColors.Surface(PlanetColors.ActiveSeed, PlanetColors.ActiveProfile).Sample(p.Normalized()).Biome
-                        : WhatIf.Planet.Surface.Biome.Grassland;
-                    Color32 cc = PlanetColors.Of(h, 0.35f, (float)Math.Abs(p.Y / pl2), biome); if (seaV[k]) cc = h < 0 ? PlanetColors.Of(Math.Max(h, -300), 0, 0) : cc; if (h < 0) cc.a = WaterAlpha; vbuf[k].col = cc;   // RG-187: alpha 128 = water (PlanetWater.hlsl)
+                    float forest = 0f;
+                    byte biome = WhatIf.Planet.Surface.Biome.Grassland;
+                    if (!seaV[k] && h >= 2.0)
+                    {
+                        var s = PlanetColors.Surface(PlanetColors.ActiveSeed, PlanetColors.ActiveProfile).Sample(p.Normalized());
+                        forest = s.Forest;
+                        biome = s.Biome;
+                    }
+                    Color32 cc = PlanetColors.Of(h, forest, (float)Math.Abs(p.Y / pl2), biome); if (seaV[k]) cc = h < 0 ? PlanetColors.Of(Math.Max(h, -300), 0, 0) : cc; if (h < 0) cc.a = WaterAlpha; vbuf[k].col = cc;   // RG-187: alpha 128 = water (PlanetWater.hlsl)
                     lo = Vector3.Min(lo, u); hi = Vector3.Max(hi, u);
                 }
             for (int j = 0; j < N; j++)
