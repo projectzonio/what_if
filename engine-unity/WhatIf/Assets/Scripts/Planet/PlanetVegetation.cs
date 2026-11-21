@@ -26,13 +26,13 @@ namespace NightRacer.PlanetViewer
         struct DistSpec { public float Lod0M, Lod1M, FarM; public bool SkipLod1, CastShadows, HasImpostor; }
         static readonly DistSpec[] MaxDists =
         {
-            new DistSpec { Lod0M = 40f, Lod1M = 95f,  FarM = 600f, SkipLod1 = false, CastShadows = true,  HasImpostor = true  }, // fir_tree_01
-            new DistSpec { Lod0M = 16f, Lod1M = 40f,  FarM = 110f, SkipLod1 = false, CastShadows = false, HasImpostor = true  }, // fir_sapling
-            new DistSpec { Lod0M = 28f, Lod1M = 0f,   FarM = 450f, SkipLod1 = true,  CastShadows = true,  HasImpostor = true  }, // tree_small_02
-            new DistSpec { Lod0M = 42f, Lod1M = 0f,   FarM = 600f, SkipLod1 = true,  CastShadows = true,  HasImpostor = true  }, // jacaranda_tree
-            new DistSpec { Lod0M = 28f, Lod1M = 0f,   FarM = 38f,  SkipLod1 = true,  CastShadows = false, HasImpostor = false }, // shrub_03
-            new DistSpec { Lod0M = 8f,  Lod1M = 15f,  FarM = 18f,  SkipLod1 = false, CastShadows = false, HasImpostor = false }, // shrub_sorrel_01
-            new DistSpec { Lod0M = 14f, Lod1M = 30f,  FarM = 42f,  SkipLod1 = false, CastShadows = false, HasImpostor = false }, // fern_02
+            new DistSpec { Lod0M = 28f, Lod1M = 68f,  FarM = 300f, SkipLod1 = false, CastShadows = true,  HasImpostor = true  }, // fir_tree_01
+            new DistSpec { Lod0M = 12f, Lod1M = 28f,  FarM = 80f,  SkipLod1 = false, CastShadows = false, HasImpostor = true  }, // fir_sapling
+            new DistSpec { Lod0M = 22f, Lod1M = 0f,   FarM = 260f, SkipLod1 = true,  CastShadows = true,  HasImpostor = true  }, // tree_small_02
+            new DistSpec { Lod0M = 28f, Lod1M = 0f,   FarM = 300f, SkipLod1 = true,  CastShadows = true,  HasImpostor = true  }, // jacaranda_tree
+            new DistSpec { Lod0M = 20f, Lod1M = 0f,   FarM = 28f,  SkipLod1 = true,  CastShadows = false, HasImpostor = false }, // shrub_03
+            new DistSpec { Lod0M = 6f,  Lod1M = 12f,  FarM = 15f,  SkipLod1 = false, CastShadows = false, HasImpostor = false }, // shrub_sorrel_01
+            new DistSpec { Lod0M = 12f, Lod1M = 24f,  FarM = 34f,  SkipLod1 = false, CastShadows = false, HasImpostor = false }, // fern_02
         };
         static readonly DistSpec[] LowDists =
         {
@@ -79,7 +79,7 @@ namespace NightRacer.PlanetViewer
         Task<PlanetVegetationLoader.PackRaw> loadTask;
         PlanetVegetationLoader.SpeciesGpu[] speciesGpu;
         Mesh fbTree1, fbTree2, fbBush;
-        Material fbMat;
+        Material fbMat, shadowMat;
         bool ready, fallback, fallbackLogged;
         double gpuBuildMs;
 
@@ -153,6 +153,7 @@ namespace NightRacer.PlanetViewer
             Material folSrc = Resources.Load<Material>("Planet/PlanetFoliageMat");
             Material barkSrc = Resources.Load<Material>("Planet/PlanetFoliageBarkMat");
             Material impSrc = Resources.Load<Material>("Planet/PlanetFoliageImpostorMat");
+            shadowMat = Resources.Load<Material>("Planet/PlanetTreeShadowMat");
             if (folSrc == null || barkSrc == null || impSrc == null)
             {
                 EnableFallback("RG-193 vegetation materials missing from Resources/Planet/; falling back to procedural meshes.");
@@ -202,6 +203,8 @@ namespace NightRacer.PlanetViewer
                         Color it = SpeciesTints[s];
                         g.ImpostorMat.SetColor("_Tint", new Color(it.r * 0.84f, it.g * 0.84f, it.b * 0.84f, 1f));
                     }
+                    if (activeDists[s].CastShadows)
+                        g.ShadowProxy = PlanetVegetationLoader.BuildCanopyShadowProxy(s, r.Sidecar);
                     speciesGpu[s] = g;
                 }
                 gpuBuildMs = sw.Elapsed.TotalMilliseconds;
@@ -327,11 +330,12 @@ namespace NightRacer.PlanetViewer
                         bool castLod = cast && lod == Lod0;
                         for (int sm = 0; sm < mesh.subMeshCount; sm++)
                         {
-                            Material smat = (slots != null && slots[sm] == 0 && g.BarkMat != null) ? g.BarkMat : g.FoliageMat;
+                            bool isBark = slots != null && slots[sm] == 0 && g.BarkMat != null;
+                            Material smat = isBark ? g.BarkMat : g.FoliageMat;
                             var rp = new RenderParams(smat)
                             {
                                 worldBounds = worldBounds,
-                                shadowCastingMode = castLod ? ShadowCastingMode.On : ShadowCastingMode.Off,
+                                shadowCastingMode = (castLod && isBark) ? ShadowCastingMode.On : ShadowCastingMode.Off,
                                 receiveShadows = false,
                                 matProps = mpb[b]
                             };
@@ -342,6 +346,16 @@ namespace NightRacer.PlanetViewer
                                 calls++;
                             }
                             tris += n * (int)(mesh.GetIndexCount(sm) / 3);
+                        }
+                        if (castLod && g.ShadowProxy != null && shadowMat != null)
+                        {
+                            var srp = new RenderParams(shadowMat) { worldBounds = worldBounds, shadowCastingMode = ShadowCastingMode.Off, receiveShadows = false };
+                            for (int o = 0; o < n; o += Chunk)
+                            {
+                                int k = Math.Min(Chunk, n - o);
+                                Graphics.RenderMeshInstanced(srp, g.ShadowProxy, 0, buckets[b], k, o);
+                                calls++;
+                            }
                         }
                         insts += n;
                     }

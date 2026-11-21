@@ -101,7 +101,7 @@ namespace NightRacer.PlanetViewer
         {
             public string Id;
             public SpeciesSidecar Sidecar;
-            public Mesh Lod0, Lod1, Impostor;
+            public Mesh Lod0, Lod1, Impostor, ShadowProxy;
             public int[] Lod0Slots, Lod1Slots;
             public Texture2D BarkTex, FoliageTex, ImpostorTex;
             public Material BarkMat, FoliageMat, ImpostorMat;
@@ -113,6 +113,7 @@ namespace NightRacer.PlanetViewer
                 if (Lod0 != null) UnityEngine.Object.Destroy(Lod0);
                 if (Lod1 != null) UnityEngine.Object.Destroy(Lod1);
                 if (Impostor != null) UnityEngine.Object.Destroy(Impostor);
+                if (ShadowProxy != null) UnityEngine.Object.Destroy(ShadowProxy);
                 if (BarkTex != null) UnityEngine.Object.Destroy(BarkTex);
                 if (FoliageTex != null) UnityEngine.Object.Destroy(FoliageTex);
                 if (ImpostorTex != null) UnityEngine.Object.Destroy(ImpostorTex);
@@ -319,6 +320,41 @@ namespace NightRacer.PlanetViewer
             t.Compress(false);
             t.Apply(false, true);
             return t;
+        }
+
+        /// <summary>
+        /// RG-214: pre-baked soft radial ground canopy shadow quad (2 tris, multiplicative blend, zero shadow-map cost)
+        /// replacing expensive cutout ShadowCaster on tree foliage cards.
+        /// </summary>
+        public static Mesh BuildCanopyShadowProxy(int speciesIndex, SpeciesSidecar sidecar)
+        {
+            if (sidecar == null) return null;
+            float r;
+            if (speciesIndex == FirTree) r = Mathf.Max(2.2f, sidecar.radius_m * 0.85f);
+            else if (speciesIndex == Jacaranda) r = Mathf.Max(3.5f, sidecar.radius_m * 0.45f);
+            else if (speciesIndex == TreeSmall) r = Mathf.Max(1.6f, sidecar.radius_m * 0.72f);
+            else return null;
+
+            const float y = 0.08f;
+            var mesh = new Mesh { name = sidecar.species + "_shadow_blob" };
+            mesh.SetVertices(new[]
+            {
+                new Vector3(-r, y, -r),
+                new Vector3(-r, y,  r),
+                new Vector3( r, y,  r),
+                new Vector3( r, y, -r),
+            });
+            mesh.SetNormals(new[] { Vector3.up, Vector3.up, Vector3.up, Vector3.up });
+            mesh.SetUVs(0, new[]
+            {
+                new Vector2(0f, 0f),
+                new Vector2(0f, 1f),
+                new Vector2(1f, 1f),
+                new Vector2(1f, 0f),
+            });
+            mesh.SetTriangles(new[] { 0, 1, 2, 0, 2, 3 }, 0, true);
+            mesh.UploadMeshData(true);
+            return mesh;
         }
     }
 }

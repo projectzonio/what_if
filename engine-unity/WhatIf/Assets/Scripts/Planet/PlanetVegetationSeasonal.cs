@@ -115,13 +115,13 @@ namespace NightRacer.PlanetViewer
         struct DistSpec { public float Lod0M, Lod1M, FarM; public bool SkipLod1, CastShadows, HasImpostor; }
         static readonly DistSpec[] MaxDists =
         {
-            new DistSpec { Lod0M = 40f, Lod1M = 95f,  FarM = 600f, SkipLod1 = false, CastShadows = true,  HasImpostor = true  }, // fir_tree_01
-            new DistSpec { Lod0M = 16f, Lod1M = 40f,  FarM = 110f, SkipLod1 = false, CastShadows = false, HasImpostor = true  }, // fir_sapling
-            new DistSpec { Lod0M = 28f, Lod1M = 0f,   FarM = 450f, SkipLod1 = true,  CastShadows = true,  HasImpostor = true  }, // tree_small_02
-            new DistSpec { Lod0M = 42f, Lod1M = 0f,   FarM = 600f, SkipLod1 = true,  CastShadows = true,  HasImpostor = true  }, // jacaranda_tree
-            new DistSpec { Lod0M = 28f, Lod1M = 0f,   FarM = 38f,  SkipLod1 = true,  CastShadows = false, HasImpostor = false }, // shrub_03
-            new DistSpec { Lod0M = 8f,  Lod1M = 15f,  FarM = 18f,  SkipLod1 = false, CastShadows = false, HasImpostor = false }, // shrub_sorrel_01
-            new DistSpec { Lod0M = 14f, Lod1M = 30f,  FarM = 42f,  SkipLod1 = false, CastShadows = false, HasImpostor = false }, // fern_02
+            new DistSpec { Lod0M = 28f, Lod1M = 68f,  FarM = 300f, SkipLod1 = false, CastShadows = true,  HasImpostor = true  }, // fir_tree_01
+            new DistSpec { Lod0M = 12f, Lod1M = 28f,  FarM = 80f,  SkipLod1 = false, CastShadows = false, HasImpostor = true  }, // fir_sapling
+            new DistSpec { Lod0M = 22f, Lod1M = 0f,   FarM = 260f, SkipLod1 = true,  CastShadows = true,  HasImpostor = true  }, // tree_small_02
+            new DistSpec { Lod0M = 28f, Lod1M = 0f,   FarM = 300f, SkipLod1 = true,  CastShadows = true,  HasImpostor = true  }, // jacaranda_tree
+            new DistSpec { Lod0M = 20f, Lod1M = 0f,   FarM = 28f,  SkipLod1 = true,  CastShadows = false, HasImpostor = false }, // shrub_03
+            new DistSpec { Lod0M = 6f,  Lod1M = 12f,  FarM = 15f,  SkipLod1 = false, CastShadows = false, HasImpostor = false }, // shrub_sorrel_01
+            new DistSpec { Lod0M = 12f, Lod1M = 24f,  FarM = 34f,  SkipLod1 = false, CastShadows = false, HasImpostor = false }, // fern_02
         };
         static readonly DistSpec[] LowDists =
         {
@@ -186,12 +186,17 @@ namespace NightRacer.PlanetViewer
             public PVec3[] Dirs;
             public SurfaceSample[] Surfs;
             public ulong[] Seeds;
+            public Matrix4x4[] CachedM;
+            public Vector4[] CachedVp;
+            public int[] CachedVer;
             public Bounds B;
             public int N;
         }
 
         readonly Dictionary<SectorId, SectorData> data = new Dictionary<SectorId, SectorData>();
         readonly Bucket[] buckets = new Bucket[SCount * Lods];
+        readonly Matrix4x4[][] shadowBuckets = new Matrix4x4[SCount][];
+        readonly int[] shadowCounts = new int[SCount];
         readonly Vector4[] chunkParams = new Vector4[Chunk];
         readonly Plane[] planes = new Plane[6];
         readonly int vegParamsId = Shader.PropertyToID("_VegParams");
@@ -199,7 +204,7 @@ namespace NightRacer.PlanetViewer
         Task<PlanetVegetationLoader.PackRaw> loadTask;
         PlanetVegetationLoader.SpeciesGpu[] speciesGpu;
         Mesh fbTree1, fbTree2, fbBush;
-        Material fbMat;
+        Material fbMat, shadowMat;
         bool ready, fallback, fallbackLogged;
         double gpuBuildMs;
         public long SeasonalVramBytes { get; private set; } // delta VRAM over RG-193 trees = 0 bytes (reuses RG-193 Poly Haven textures)
@@ -277,6 +282,7 @@ namespace NightRacer.PlanetViewer
             Material folSrc = Resources.Load<Material>("Planet/PlanetFoliageSeasonalMat");
             Material barkSrc = Resources.Load<Material>("Planet/PlanetFoliageSeasonalBarkMat");
             Material impSrc = Resources.Load<Material>("Planet/PlanetFoliageSeasonalImpostorMat");
+            shadowMat = Resources.Load<Material>("Planet/PlanetTreeShadowMat");
             if (folSrc == null || barkSrc == null || impSrc == null)
             {
                 EnableFallback("RG-202 seasonal vegetation materials missing from Resources/Planet/; falling back to procedural meshes.");
@@ -341,6 +347,8 @@ namespace NightRacer.PlanetViewer
                         g.ImpostorMat.SetColor("_BlossomColor", bCol);
                         g.ImpostorMat.SetFloat("_BlossomStrength", bStr);
                     }
+                    if (activeDists[s].CastShadows)
+                        g.ShadowProxy = PlanetVegetationLoader.BuildCanopyShadowProxy(s, r.Sidecar);
                     speciesGpu[s] = g;
                 }
                 BaseTexBytes = baseVram;
@@ -395,7 +403,11 @@ namespace NightRacer.PlanetViewer
         {
             Remove(id);
             if (n == 0) return;
-            var d = new SectorData { M = m, Species = species, P = p, Dirs = dirs, Surfs = surfs, Seeds = seeds, N = n };
+            var d = new SectorData
+            {
+                M = m, Species = species, P = p, Dirs = dirs, Surfs = surfs, Seeds = seeds, N = n,
+                CachedM = new Matrix4x4[n], CachedVp = new Vector4[n], CachedVer = new int[n]
+            };
             Vector3 lo = new Vector3(float.MaxValue, float.MaxValue, float.MaxValue), hi = -lo;
             for (int i = 0; i < n; i++)
             {
@@ -495,11 +507,12 @@ namespace NightRacer.PlanetViewer
                         }
                         for (int sm = 0; sm < mesh.subMeshCount; sm++)
                         {
-                            Material smat = (slots != null && slots[sm] == 0 && g.BarkMat != null) ? g.BarkMat : g.FoliageMat;
+                            bool isBark = slots != null && slots[sm] == 0 && g.BarkMat != null;
+                            Material smat = isBark ? g.BarkMat : g.FoliageMat;
                             var rp = new RenderParams(smat)
                             {
                                 worldBounds = worldBounds,
-                                shadowCastingMode = castLod ? ShadowCastingMode.On : ShadowCastingMode.Off,
+                                shadowCastingMode = (castLod && isBark) ? ShadowCastingMode.On : ShadowCastingMode.Off,
                                 receiveShadows = false,
                                 matProps = b.Mpb
                             };
@@ -515,6 +528,17 @@ namespace NightRacer.PlanetViewer
                                 calls++;
                             }
                             tris += n * (int)(mesh.GetIndexCount(sm) / 3);
+                        }
+                        int sc = shadowCounts[s];
+                        if (castLod && sc > 0 && g.ShadowProxy != null && shadowMat != null)
+                        {
+                            var srp = new RenderParams(shadowMat) { worldBounds = worldBounds, shadowCastingMode = ShadowCastingMode.Off, receiveShadows = false };
+                            for (int o = 0; o < sc; o += Chunk)
+                            {
+                                int k = Math.Min(Chunk, sc - o);
+                                Graphics.RenderMeshInstanced(srp, g.ShadowProxy, 0, shadowBuckets[s], k, o);
+                                calls++;
+                            }
                         }
                         insts += n;
                     }
@@ -597,10 +621,18 @@ namespace NightRacer.PlanetViewer
             return PlanetPhenology.Sample(effDir, in effSurf, yearPhase, tilt, seed);
         }
 
+        void PushShadowProxy(int sp, in Matrix4x4 m)
+        {
+            if (shadowBuckets[sp] == null) shadowBuckets[sp] = new Matrix4x4[Chunk];
+            else if (shadowCounts[sp] == shadowBuckets[sp].Length) Array.Resize(ref shadowBuckets[sp], shadowBuckets[sp].Length * 2);
+            shadowBuckets[sp][shadowCounts[sp]++] = m;
+        }
+
         void Rebuild(Camera cam, Vector3 p)
         {
             long t0 = Stopwatch.GetTimestamp();
             for (int i = 0; i < buckets.Length; i++) buckets[i].Count = 0;
+            for (int s = 0; s < SCount; s++) shadowCounts[s] = 0;
 
             float vfov = Mathf.Min(cam.fieldOfView + 2f * WidenDeg, 150f);
             Matrix4x4 proj = Matrix4x4.Perspective(vfov, cam.aspect, 0.3f, maxDist + RebuildMoveM + 30f);
@@ -613,6 +645,7 @@ namespace NightRacer.PlanetViewer
             float sOver = PlanetSeasonalVegState.SeasonOverride;
             double yearPhase = PlanetSeasonalVegState.YearPhase;
             double tilt = PlanetSeasonalVegState.AxialTiltDeg;
+            int stateVer = PlanetSeasonalVegState.Version;
 
             foreach (var kv in data)
             {
@@ -637,17 +670,30 @@ namespace NightRacer.PlanetViewer
                     float cullH = sp <= PlanetVegetationLoader.Jacaranda ? 6f : 1f;
                     if (!InFrustum(q + new Vector3(0f, cullH, 0f))) continue;
 
-                    PhenologySample ph = default;
-                    if (gAuto || sAuto)
-                        ph = SampleEffective(in d.Dirs[i], in d.Surfs[i], yearPhase, tilt, d.Seeds[i]);
+                    Matrix4x4 instMat;
+                    Vector4 vp;
+                    if (d.CachedVer[i] == stateVer)
+                    {
+                        instMat = d.CachedM[i];
+                        vp = d.CachedVp[i];
+                    }
+                    else
+                    {
+                        PhenologySample ph = default;
+                        if (gAuto || sAuto)
+                            ph = SampleEffective(in d.Dirs[i], in d.Surfs[i], yearPhase, tilt, d.Seeds[i]);
 
-                    float effGrowth = gAuto ? Mathf.Lerp(0.65f, 1.0f, ph.Growth) : Mathf.Clamp(gOver, 0.05f, 1.0f);
-                    float effSeason = sAuto ? ph.Season : sOver;
-                    float manualSnow = ManualWinterSnow(effSeason);
-                    float effSnow = sAuto ? Mathf.Max(ph.WinterSnowFactor, manualSnow) : manualSnow;
-                    float matScale = Mathf.Lerp(0.28f, 1.0f, effGrowth);
-                    Matrix4x4 instMat = ScaleInstance(in d.M[i], matScale);
-                    Vector4 vp = new Vector4(effGrowth, effSeason, effSnow, 1f);
+                        float effGrowth = gAuto ? Mathf.Lerp(0.65f, 1.0f, ph.Growth) : Mathf.Clamp(gOver, 0.05f, 1.0f);
+                        float effSeason = sAuto ? ph.Season : sOver;
+                        float manualSnow = ManualWinterSnow(effSeason);
+                        float effSnow = sAuto ? Mathf.Max(ph.WinterSnowFactor, manualSnow) : manualSnow;
+                        float matScale = Mathf.Lerp(0.28f, 1.0f, effGrowth);
+                        instMat = ScaleInstance(in d.M[i], matScale);
+                        vp = new Vector4(effGrowth, effSeason, effSnow, 1f);
+                        d.CachedM[i] = instMat;
+                        d.CachedVp[i] = vp;
+                        d.CachedVer[i] = stateVer;
+                    }
 
                     int b0 = sp * Lods;
                     if (ds.SkipLod1)
@@ -657,7 +703,12 @@ namespace NightRacer.PlanetViewer
                             float hw = SwapBandFrac * ds.Lod0M * 0.5f;
                             float l0Max = ds.Lod0M + hw + RebuildMoveM;
                             float impMin = Mathf.Max(0f, ds.Lod0M - hw - RebuildMoveM);
-                            if (distSq <= l0Max * l0Max) buckets[b0 + Lod0].Push(in instMat, in vp);
+                            if (distSq <= l0Max * l0Max)
+                            {
+                                buckets[b0 + Lod0].Push(in instMat, in vp);
+                                if (ds.CastShadows && (sp == PlanetVegetationLoader.FirTree || (vp.y >= 0.92f && vp.y <= 4.75f)))
+                                    PushShadowProxy(sp, in instMat);
+                            }
                             if (distSq >= impMin * impMin) buckets[b0 + Impostor].Push(in instMat, in vp);
                         }
                         else
@@ -670,7 +721,12 @@ namespace NightRacer.PlanetViewer
                         float hw0 = SwapBandFrac * ds.Lod0M * 0.5f;
                         float l0Max = ds.Lod0M + hw0 + RebuildMoveM;
                         float l1Min = Mathf.Max(0f, ds.Lod0M - hw0 - RebuildMoveM);
-                        if (distSq <= l0Max * l0Max) buckets[b0 + Lod0].Push(in instMat, in vp);
+                        if (distSq <= l0Max * l0Max)
+                        {
+                            buckets[b0 + Lod0].Push(in instMat, in vp);
+                            if (ds.CastShadows && (sp == PlanetVegetationLoader.FirTree || (vp.y >= 0.92f && vp.y <= 4.75f)))
+                                PushShadowProxy(sp, in instMat);
+                        }
                         if (ds.HasImpostor)
                         {
                             float hw1 = SwapBandFrac * ds.Lod1M * 0.5f;

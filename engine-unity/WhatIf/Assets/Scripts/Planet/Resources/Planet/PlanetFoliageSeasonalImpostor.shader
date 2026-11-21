@@ -29,10 +29,6 @@ Shader "NightRacer/PlanetFoliageSeasonalImpostor"
             #pragma fragment frag
             #pragma multi_compile_instancing
             #pragma multi_compile _ _PLANET_RECV
-            #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE
-            #pragma multi_compile_fragment _ _SHADOWS_SOFT
-            #pragma multi_compile _ _ADDITIONAL_LIGHTS
-            #pragma multi_compile _ _CLUSTER_LIGHT_LOOP
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
             #include "PlanetLight.hlsl"
@@ -67,9 +63,10 @@ Shader "NightRacer/PlanetFoliageSeasonalImpostor"
                 half3 normalWS : TEXCOORD1;
                 float2 uv : TEXCOORD2;
                 half3 tint : TEXCOORD3;
-                float dist : TEXCOORD4;
+                half lodFade : TEXCOORD4;
                 float2 cellUv : TEXCOORD5;
                 float2 originXZ : TEXCOORD6;
+                half3 litBase : TEXCOORD7;
                 UNITY_VERTEX_INPUT_INSTANCE_ID
             };
 
@@ -109,7 +106,8 @@ Shader "NightRacer/PlanetFoliageSeasonalImpostor"
 
                 float3 pWS = origin + bbRight * (i.positionOS.x * scale) + upN * (i.positionOS.y * scale);
                 o.positionWS = pWS;
-                o.dist = length(toCam);
+                float dist = length(toCam);
+                o.lodFade = saturate((half)((dist - _Fade.x) / max(_Fade.y - _Fade.x, 0.001))) * (1.0h - saturate((half)((dist - _Fade.z) / max(_Fade.w - _Fade.z, 0.001))));
                 o.positionCS = TransformWorldToHClip(pWS);
                 o.normalWS = (half3)normalize(viewDir * 0.55 + upN * 0.83);
                 o.uv = uvs;
@@ -119,6 +117,9 @@ Shader "NightRacer/PlanetFoliageSeasonalImpostor"
                 float v2 = Hash21(origin.zx + 17.3) * 2.0 - 1.0;
                 half3 instTint = half3(1.0 + v2 * 0.06, 1.0 + v * 0.04, 1.0 - v2 * 0.06) * (1.0 + v * 0.14);
                 o.tint = instTint * _Tint.rgb;
+                Light l = GetMainLight();
+                half ndl = saturate((dot(o.normalWS, l.direction) + 0.35h) / 1.35h);
+                o.litBase = l.color * (ndl * 0.90h) + PlanetAmbient(o.normalWS);
                 return o;
             }
 
@@ -127,12 +128,12 @@ Shader "NightRacer/PlanetFoliageSeasonalImpostor"
                 UNITY_SETUP_INSTANCE_ID(i);
                 float4 vp = UNITY_ACCESS_INSTANCED_PROP(Props, _VegParams);
 
-                half lodFade = saturate((i.dist - _Fade.x) / max(_Fade.y - _Fade.x, 0.001)) * (1.0 - saturate((i.dist - _Fade.z) / max(_Fade.w - _Fade.z, 0.001)));
-                if (lodFade < 0.999)
+                half lodFade = i.lodFade;
+                if (lodFade < 0.999h)
                 {
                     float nz = frac(52.9829189 * frac(dot(i.positionCS.xy, float2(0.06711056, 0.00583715))));
                     nz = _Flip > 0.5 ? 1.0 - nz : nz;
-                    clip(lodFade - nz - 0.0001);
+                    clip(lodFade - (half)nz - 0.0001h);
                 }
 
                 half4 tex = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, i.uv);
@@ -140,6 +141,7 @@ Shader "NightRacer/PlanetFoliageSeasonalImpostor"
                 half3 n = normalize(i.normalWS);
 
                 float sMod = fmod(max(vp.y, 0.0), 5.0);
+                float phase = 0.5;
                 if (sMod < 2.90 || sMod > 3.95)
                 {
                     // Linear-space green-dominance classifier: trunk/branches (R > G > B) stay intact while foliage/needles respond to seasons.
@@ -149,8 +151,7 @@ Shader "NightRacer/PlanetFoliageSeasonalImpostor"
                     half isLeaf = saturate((grNorm + 0.01h) * 10.0h) * saturate(gbNorm * 3.0h);
                     half leafMask = smoothstep(0.05h, 0.35h, isLeaf);
 
-                    float phase = 0.65 * VegValueNoise(i.cellUv * 6.5 + i.originXZ * 0.23)
-                                + 0.35 * VegValueNoise(i.cellUv * 15.0 + i.originXZ * 0.51);
+                    phase = VegValueNoise(i.cellUv * 7.5 + i.originXZ * 0.23);
                     float autumnT, springT, blossomW, organW;
                     EvalPolyHavenSeason(sMod, phase, _Evergreen, autumnT, springT, blossomW, organW);
 
@@ -163,8 +164,7 @@ Shader "NightRacer/PlanetFoliageSeasonalImpostor"
                         float fleck = 0.0;
                         if (blossomW > 0.001 && _BlossomStrength > 0.001)
                         {
-                            fleck = 0.55 * VegValueNoise(i.cellUv * 12.0 + i.originXZ * 0.43)
-                                  + 0.45 * VegValueNoise(i.cellUv * 27.0 + i.originXZ * 0.71);
+                            fleck = VegValueNoise(i.cellUv * 16.0 + i.originXZ * 0.43);
                         }
                         half3 leafCol = ApplyPolyHavenSeasonalTint(
                             tex.rgb, phase, fleck, impOuter,
@@ -174,9 +174,8 @@ Shader "NightRacer/PlanetFoliageSeasonalImpostor"
                     }
                     else
                     {
-                        float patchNoise = VegValueNoise(i.cellUv * 11.0 + i.originXZ * 0.37);
                         half3 needleCol = ApplyPolyHavenConiferTint(
-                            tex.rgb, sMod, phase, patchNoise, impOuter, autumnT, springT);
+                            tex.rgb, sMod, phase, frac(phase * 2.37 + i.cellUv.x), impOuter, autumnT, springT);
                         seasonalAlb = lerp(tex.rgb, needleCol, leafMask);
                     }
                 }
@@ -189,7 +188,7 @@ Shader "NightRacer/PlanetFoliageSeasonalImpostor"
                 {
                     if (_Evergreen > 0.5)
                     {
-                        float snowClump = VegValueNoise(i.cellUv * 12.0 + i.originXZ * 0.41);
+                        float snowClump = (sMod < 2.90 || sMod > 3.95) ? phase : VegValueNoise(i.cellUv * 12.0 + i.originXZ * 0.41);
                         half3 snowNorm = normalize(half3(0.0h, saturate((half)i.cellUv.y * 1.35h) * 0.85h + 0.15h, 0.2h));
                         seasonalAlb = ApplyPatchyUpwardSnow(seasonalAlb, snowNorm, vp.z, snowClump);
                     }
@@ -200,15 +199,8 @@ Shader "NightRacer/PlanetFoliageSeasonalImpostor"
                     }
                 }
 
-                #if defined(_PLANET_RECV)
-                Light l = PlanetMainLight(i.positionWS);
-                #else
-                Light l = GetMainLight();
-                #endif
-                half ndl = saturate((dot(n, l.direction) + 0.35h) / 1.35h);
-                half3 lit = l.color * (ndl * l.shadowAttenuation * 0.90h) + PlanetAmbient(n);
                 half3 alb = seasonalAlb * i.tint;
-                half3 col = alb * lit + PlanetAdditionalLights(i.positionWS, n, alb);
+                half3 col = alb * i.litBase;
                 col = PlanetFog(col, i.positionWS);
                 return half4(col, 1);
             }

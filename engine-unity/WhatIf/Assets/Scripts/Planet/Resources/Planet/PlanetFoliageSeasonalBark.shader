@@ -68,6 +68,7 @@ Shader "NightRacer/PlanetFoliageSeasonalBark"
                 half3 tint : TEXCOORD3;
                 half ao : TEXCOORD4;
                 float dist : TEXCOORD5;
+                half snowClump : TEXCOORD6;
                 UNITY_VERTEX_INPUT_INSTANCE_ID
             };
 
@@ -93,6 +94,8 @@ Shader "NightRacer/PlanetFoliageSeasonalBark"
                 float v = Hash21(origin.xz) * 2.0 - 1.0;
                 o.tint = _Tint.rgb * (half3)i.color.rgb * (1.0 + v * 0.12);
                 o.ao = lerp(0.55h, 0.95h, saturate((half)(wgt * 2.8)));
+                float4 vp = UNITY_ACCESS_INSTANCED_PROP(Props, _VegParams);
+                o.snowClump = vp.z > 0.001 ? (half)VegValueNoise(i.positionOS.xz * 0.85 + i.positionOS.y * 0.45 + origin.xz * 0.17) : 0.5h;
                 return o;
             }
 
@@ -100,11 +103,11 @@ Shader "NightRacer/PlanetFoliageSeasonalBark"
             {
                 UNITY_SETUP_INSTANCE_ID(i);
                 half a = saturate((i.dist - _Fade.x) / max(_Fade.y - _Fade.x, 0.001)) * (1.0 - saturate((i.dist - _Fade.z) / max(_Fade.w - _Fade.z, 0.001)));
-                if (a < 0.999)
+                if (a < 0.999h)
                 {
                     float nz = frac(52.9829189 * frac(dot(i.positionCS.xy, float2(0.06711056, 0.00583715))));
                     nz = _Flip > 0.5 ? 1.0 - nz : nz;
-                    clip(a - nz - 0.0001);
+                    clip(a - (half)nz - 0.0001h);
                 }
 
                 float4 vp = UNITY_ACCESS_INSTANCED_PROP(Props, _VegParams);
@@ -112,8 +115,7 @@ Shader "NightRacer/PlanetFoliageSeasonalBark"
                 half3 n = normalize(i.normalWS);
                 if (vp.z > 0.001)
                 {
-                    float snowClump = VegValueNoise(i.positionWS.xz * 0.85 + i.positionWS.y * 0.45);
-                    alb = ApplyPatchyUpwardSnow(alb, n, vp.z, snowClump);
+                    alb = ApplyPatchyUpwardSnow(alb, n, vp.z, i.snowClump);
                 }
                 half3 v = normalize((half3)(_WorldSpaceCameraPos - i.positionWS));
                 #if defined(_PLANET_RECV)
