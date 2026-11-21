@@ -16,6 +16,7 @@ The library is a content supply layer. It does not define simulation authority, 
 - `registry/assets.json`: accepted asset records; empty until individually verified.
 - `registry/sources.json`: source/publisher records and their evidence scope.
 - `schemas/asset.schema.json`: JSON Schema for an accepted asset.
+- `schemas/registry.schema.json`: JSON Schema for the registry and its accepted asset records.
 - `policy/LICENSING.md`: non-negotiable licensing rules.
 - `pipeline/ACQUISITION.md`: discovery, verification, intake, validation and release.
 - `unity/IMPORT_PROFILE.md`: Unity-facing format, texture and material profile.
@@ -41,4 +42,4 @@ These are discovery sources, not an approved-asset list.
 
 ## Quick validation
 
-Use a JSON Schema validator against `schemas/asset.schema.json`, then run the checks defined in `pipeline/ACQUISITION.md`. A structurally valid record is not automatically legally approved: the license evidence gate is a separate mandatory review.
+Run `assetlib validate-registry` from the repository root. It validates the registry envelope and each item against the local schemas. Review the licence evidence separately under `pipeline/ACQUISITION.md`.

@@ -1,6 +1,8 @@
 import hashlib, json, tempfile, unittest, zipfile
+from contextlib import redirect_stdout
+from io import StringIO
 from pathlib import Path
-from assetlib.core import archive_report, duplicates, package_report, safe_member
+from assetlib.core import archive_report, duplicates, main, package_report, safe_member
 
 class AssetLibTests(unittest.TestCase):
     def test_duplicate_sha(self):
@@ -22,5 +24,27 @@ class AssetLibTests(unittest.TestCase):
             (p/"package-manifest.json").write_text(json.dumps({"files":[{"path":"a","sha256":"0"*64},{"path":"missing","sha256":"0"*64}]}))
             codes={x["code"] for x in package_report(p)["errors"]}
             self.assertTrue({"CHECKSUM_MISMATCH","PACKAGE_FILE_MISSING","UNEXPECTED_FILE"}<=codes)
+
+    def test_validate_registry_uses_envelope_and_asset_schema_by_default(self):
+        scratch = Path("artifacts/tmp")
+        scratch.mkdir(parents=True, exist_ok=True)
+        with tempfile.TemporaryDirectory(dir=scratch) as directory:
+            registry = Path(directory) / "registry.json"
+            envelope = {"schema_version": "1.0.0", "updated_at": "2026-11-21T00:00:00Z"}
+            for assets, expected_exit, expected_path in [
+                ([], 0, None),
+                ([{"asset_id": "test-asset", "status": "approved"}], 1, "assets/0"),
+                ([None], 1, "assets/0"),
+                ({}, 1, "assets"),
+            ]:
+                with self.subTest(assets=assets):
+                    registry.write_text(json.dumps({**envelope, "assets": assets}), encoding="utf-8")
+                    output = StringIO()
+                    with redirect_stdout(output):
+                        result = main(["validate-registry", "--registry", str(registry)])
+                    self.assertEqual(result, expected_exit)
+                    report = json.loads(output.getvalue())
+                    paths = {error["path"] for error in report["errors"] if error["code"] == "SCHEMA_VALIDATION"}
+                    self.assertEqual(paths, {expected_path} if expected_path else set())
 
 if __name__=="__main__": unittest.main()

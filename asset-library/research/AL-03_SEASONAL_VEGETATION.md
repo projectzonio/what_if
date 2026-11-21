@@ -25,33 +25,11 @@ RG-202 uses the shared phenology in NightRacer and samples the synchronized runt
 
 ## Registry validation
 
-AL-07's default `validate-registry` applies the schema for a single asset to the registry document. The default command reports the same schema errors for the pre-export registry at `cd374a2` and for this export. Use its `--schema` option with a registry schema that applies the unchanged `asset.schema.json` to each item. Run from the What If root.
+AL-07 validates the registry envelope and applies `asset.schema.json` to each record. Run from the What If root.
 
 ```powershell
 $env:PYTHONPATH = 'asset-library/tooling'
-$schema = 'artifacts/tmp/al-03-registry.schema.json'
-New-Item -ItemType Directory -Force (Split-Path $schema) | Out-Null
-@'
-import json
-import sys
-from pathlib import Path
-
-asset_schema = json.loads(Path("asset-library/schemas/asset.schema.json").read_text(encoding="utf-8"))
-registry_schema = {
-    "$schema": asset_schema["$schema"],
-    "type": "object",
-    "required": ["schema_version", "updated_at", "assets"],
-    "properties": {
-        "$schema": {"type": "string"},
-        "schema_version": {"const": "1.0.0"},
-        "updated_at": {"type": "string", "format": "date-time"},
-        "assets": {"type": "array", "items": asset_schema},
-    },
-    "additionalProperties": False,
-}
-Path(sys.argv[1]).write_text(json.dumps(registry_schema), encoding="utf-8")
-'@ | python -X utf8 - $schema
-python -X utf8 -m assetlib validate-registry --schema $schema
+python -X utf8 -m assetlib validate-registry
 ```
 
-The validation result for AL-03 is `asset_count: 4`, with zero errors and zero incomplete records. The validator's default schema selection remains open for AL-07.
+The AL-03 export returns `asset_count: 4` with zero errors and zero incomplete records. The pre-export registry at `cd374a2` also passes with `asset_count: 0`.

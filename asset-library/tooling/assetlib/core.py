@@ -3,6 +3,7 @@ import argparse, collections, gzip, hashlib, json, mimetypes, re, stat, tarfile,
 from pathlib import Path, PurePosixPath
 
 OK, INVALID, ERROR, INCOMPLETE = 0, 1, 2, 3
+DEFAULT_REGISTRY_SCHEMA = Path("asset-library/schemas/registry.schema.json")
 IMAGES={".png",".jpg",".jpeg",".tif",".tiff",".webp",".exr",".hdr"}
 MODELS={".obj",".gltf",".glb",".fbx",".blend",".dae",".stl",".ply"}
 ARCHIVES={".zip",".tar",".tgz",".gz",".7z"}
@@ -133,28 +134,57 @@ def inspect(path):
         except OSError as e: errors.append({"code":"FILE_READ_ERROR","path":str(p),"message":str(e)})
     return {"root":str(path),"files":rows,"errors":errors,"exit_code":INVALID if errors else OK}
 
-def validate_registry(registry,schema):
-    errors=[]; incomplete=[]
-    try: doc=json.loads(Path(registry).read_text(encoding="utf-8")); sch=json.loads(Path(schema).read_text(encoding="utf-8"))
-    except Exception as e: return {"status":"error","errors":[{"code":"REGISTRY_READ_ERROR","message":str(e)}],"exit_code":ERROR}
-    try: import jsonschema
-    except ImportError: return {"status":"incomplete","incomplete":[{"code":"JSONSCHEMA_MISSING","message":"Install jsonschema dependency."}],"exit_code":INCOMPLETE}
-    validator=jsonschema.Draft202012Validator(sch,format_checker=jsonschema.FormatChecker())
-    for e in sorted(validator.iter_errors(doc),key=lambda x:list(map(str,x.path))):
-        errors.append({"code":"SCHEMA_VALIDATION","path":"/".join(map(str,e.path)),"message":e.message})
-    ids=set()
-    for n,a in enumerate(doc.get("assets",[])):
-        aid=a.get("asset_id")
-        if aid in ids: errors.append({"code":"DUPLICATE_ASSET_ID","asset_id":aid})
-        ids.add(aid)
-        if a.get("status")!="approved": errors.append({"code":"NON_APPROVED_IN_ACCEPTED_REGISTRY","index":n})
-        lic=a.get("license",{})
-        if lic.get("spdx_id")!="CC0-1.0" or lic.get("verified") is not True: errors.append({"code":"LICENSE_NOT_APPROVED","index":n})
-        for j,f in enumerate(a.get("files",[])):
-            if not f.get("download_url"): incomplete.append({"code":"FILE_DOWNLOAD_EVIDENCE_MISSING","index":n,"file_index":j})
-    code=INVALID if errors else INCOMPLETE if incomplete else OK
-    return {"status":"invalid" if errors else "incomplete" if incomplete else "valid",
-            "asset_count":len(doc.get("assets",[])),"errors":errors,"incomplete":incomplete,"exit_code":code}
+def validate_registry(registry, schema):
+    schema_path = Path(schema)
+    try:
+        doc = json.loads(Path(registry).read_text(encoding="utf-8"))
+        schema_doc = json.loads(schema_path.read_text(encoding="utf-8"))
+        asset_schema = None
+        if schema_path.name == DEFAULT_REGISTRY_SCHEMA.name:
+            asset_path = schema_path.with_name("asset.schema.json")
+            if schema_path.resolve() == DEFAULT_REGISTRY_SCHEMA.resolve() or asset_path.is_file():
+                asset_schema = json.loads(asset_path.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:
+        return {"status": "error", "errors": [{"code": "REGISTRY_READ_ERROR", "message": str(exc)}], "exit_code": ERROR}
+    try:
+        import jsonschema
+        from referencing import Registry, Resource
+    except ImportError:
+        return {"status": "incomplete", "incomplete": [{"code": "JSONSCHEMA_MISSING", "message": "Install jsonschema dependency."}], "exit_code": INCOMPLETE}
+    options = {}
+    if asset_schema is not None:
+        options["registry"] = Registry().with_resource(asset_schema["$id"], Resource.from_contents(asset_schema))
+    validator = jsonschema.Draft202012Validator(schema_doc, format_checker=jsonschema.FormatChecker(), **options)
+    errors = [
+        {"code": "SCHEMA_VALIDATION", "path": "/".join(map(str, error.path)), "message": error.message}
+        for error in sorted(validator.iter_errors(doc), key=lambda entry: list(map(str, entry.path)))
+    ]
+    assets = doc.get("assets") if isinstance(doc, dict) else None
+    if not isinstance(assets, list):
+        assets = []
+    ids = set()
+    incomplete = []
+    for index, asset in enumerate(assets):
+        if not isinstance(asset, dict):
+            continue
+        asset_id = asset.get("asset_id")
+        if isinstance(asset_id, str):
+            if asset_id in ids:
+                errors.append({"code": "DUPLICATE_ASSET_ID", "asset_id": asset_id})
+            ids.add(asset_id)
+        if asset.get("status") != "approved":
+            errors.append({"code": "NON_APPROVED_IN_ACCEPTED_REGISTRY", "index": index})
+        license_record = asset.get("license")
+        if not isinstance(license_record, dict) or license_record.get("spdx_id") != "CC0-1.0" or license_record.get("verified") is not True:
+            errors.append({"code": "LICENSE_NOT_APPROVED", "index": index})
+        files = asset.get("files")
+        if isinstance(files, list):
+            for file_index, file_record in enumerate(files):
+                if isinstance(file_record, dict) and not file_record.get("download_url"):
+                    incomplete.append({"code": "FILE_DOWNLOAD_EVIDENCE_MISSING", "index": index, "file_index": file_index})
+    code = INVALID if errors else INCOMPLETE if incomplete else OK
+    return {"status": "invalid" if errors else "incomplete" if incomplete else "valid",
+            "asset_count": len(assets), "errors": errors, "incomplete": incomplete, "exit_code": code}
 
 def duplicates(root):
     hashes=collections.defaultdict(list); names=collections.defaultdict(list)
@@ -191,7 +221,7 @@ def emit(data,output=None):
 
 def main(argv=None):
     p=argparse.ArgumentParser(prog="assetlib"); s=p.add_subparsers(dest="cmd",required=True)
-    q=s.add_parser("validate-registry"); q.add_argument("--registry",default="asset-library/registry/assets.json"); q.add_argument("--schema",default="asset-library/schemas/asset.schema.json"); q.add_argument("--output")
+    q=s.add_parser("validate-registry"); q.add_argument("--registry",default="asset-library/registry/assets.json"); q.add_argument("--schema",default=DEFAULT_REGISTRY_SCHEMA); q.add_argument("--output")
     for name in ("inspect","hash","scan-duplicates","inspect-archive","report","validate-package"):
         q=s.add_parser(name); q.add_argument("path"); q.add_argument("--output")
     a=p.parse_args(argv)
