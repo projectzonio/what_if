@@ -56,6 +56,7 @@ namespace NightRacer.Kn5Test
             srep.map = "planet";
             pRun = Arg("--stream-run", "fly");
             prep = new PlanetReport { run = pRun };
+            if (Has("--planet-demo") && !PlanetDemoOptions()) yield break;
             string pVerArg = Arg("--planet-version", "1");
             if (pVerArg == "1") pProfile = WhatIf.Planet.Surface.PlanetTerrainProfile.V1;
             else if (pVerArg == "2") pProfile = WhatIf.Planet.Surface.PlanetTerrainProfile.V2;
@@ -147,6 +148,15 @@ namespace NightRacer.Kn5Test
             rep.notes.Add("RG-179 planet viewer: run " + pRun + ", spawn " + pspawn.Name + ", emit " + prep.emit + ", bake " + prep.bake + ", colliders " + cols + ", upload budget " + F1(pview.UploadBudgetMs) + " ms, empty " + pEmpty);
 
             if (!AttachAgentPortPlanet()) yield break;
+            if (demoHud != null)
+            {
+                yield return PlanetDemoDescent();
+                if (!demoQuit) yield return PlanetCar(true);
+                if (demoScript) Check("demo: scripted tour completed", demoComplete && !demoQuit, "orbit, drive, walk, four destinations, return to orbit");
+                Destroy(demoHud);
+                PlanetFinish();
+                yield break;
+            }
             // RG-195: aeroplane over the planet
             if (pRun == "fly-plane") { yield return PlanetPlaneRun(); PlanetFinish(); yield break; }
             // RG-190: spaceplane orbital reentry -> flight -> landing
@@ -296,15 +306,7 @@ namespace NightRacer.Kn5Test
         {
             PVec3 d = pspawn.Dir.Normalized(), hd = pspawn.Heading(); double a0 = pspawn.AltitudeM > 1e6 ? pspawn.AltitudeM : 2e7, a1 = Arg("--planet-altitude") != null ? pAlt : 50.0;
             double descent = SF("--planet-descent-s", 120f), hold = SF("--planet-hold-s", 20f), warm = SF("--warmup", 2f), ground = PlanetColors.Surface(pSeed, pProfile).Height(d); prep.descentS = descent;
-            Func<double, double> alt = tt => tt >= descent ? a1 : Math.Exp(Math.Log(a0) + (Math.Log(a1) - Math.Log(a0)) * (tt / descent));
-            Action<double> place = a =>
-            {
-                double u = Math.Max(0.0, Math.Min(1.0, (Math.Log(a) - Math.Log(a1)) / (Math.Log(a0) - Math.Log(a1)))), sm = Math.Max(0.0, Math.Min(1.0, (u - 0.2) / 0.7)); sm = sm * sm * (3 - 2 * sm);
-                double down = (8.0 + (90.0 - 8.0) * sm) * Math.PI / 180.0;   // pitch below the horizon: 8 deg at the ground end, 90 deg (nadir) in orbit
-                PVec3 fwd = hd * Math.Cos(down) - d * Math.Sin(down);
-                AdaptCamera(a); PlaceCamera(d * (CubeSphere.Radius + Math.Max(ground, 0.0) + a), fwd);
-            };
-            place(a0);
+            PlanetOrbitPose(d, hd, ground, a0, a1, 0);
             double w0 = 0; while (w0 < warm) { yield return null; w0 += Time.unscaledDeltaTime; if (!pEmpty) pview.Tick(cam.transform.position, cam.transform.position, Time.unscaledDeltaTime, true); }
             var frameMs = new List<double>(20000); var csv = new System.Text.StringBuilder("t_s,alt_m,frame_ms,update_ms,sync_ms,draws,tris,sectors,far,nodes,private_mib\n");
             double t = 0, peakPriv = 0, nextMem = 0; int drawsMax = 0, drawsSum = 0, recorded = 0; long trisMax = 0;
@@ -313,7 +315,7 @@ namespace NightRacer.Kn5Test
             {
                 yield return null;
                 float dt = Time.unscaledDeltaTime; t += dt; SpikeCheck(t, dt);
-                double a = alt(t); place(a);
+                double a = PlanetOrbitPose(d, hd, ground, a0, a1, Math.Min(1, t / descent));
                 if (!pEmpty) pview.Tick(cam.transform.position, cam.transform.position, dt);
                 recorded++; frameMs.Add(dt * 1000.0); int dr = pview.Draws; long tr = pview.Triangles; drawsMax = Math.Max(drawsMax, dr); drawsSum += dr; trisMax = Math.Max(trisMax, tr);
                 if (pview.UpdateCost.Count > 0 && recorded % 3 == 0)
@@ -340,11 +342,12 @@ namespace NightRacer.Kn5Test
             PVec3 d0 = pspawn.Dir.Normalized();
             PlaceCamera(d0 * (CubeSphere.Radius + PlanetColors.Surface(pSeed, pProfile).Height(d0) + 3.0), pheading);
             double settle = -1;
-            yield return PlanetSettle(() => Vector3.zero, 160, 240, 20, v => settle = v);
+            yield return PlanetSettle(() => Vector3.zero, demoHud != null ? 280 : 160, 240, 20, v => settle = v, waitForFar: demoHud == null);
             prep.settleS = settle; Check("planet: spawn area integrated + colliders ready", settle >= 0, settle >= 0 ? F1(settle) + " s" : "timeout 240 s");
             if (settle < 0) { rep.status = "fail"; rep.exitCode = 1; yield break; }
             RaycastHit hit;
-            if (!UPhysics.Raycast(new Vector3(0, 4000f, 0), Vector3.down, out hit, 8000f)) { Check("planet: ground under the spawn", false, "no collider hit"); rep.status = "fail"; rep.exitCode = 1; yield break; }
+            bool hasGround = demoHud != null ? PlanetDemoSurface(d0, out hit) : UPhysics.Raycast(new Vector3(0, 4000f, 0), Vector3.down, out hit, 8000f);
+            if (!hasGround) { Check("planet: ground under the spawn", false, "no safe collider hit"); rep.status = "fail"; rep.exitCode = 1; yield break; }
             Vector3 headU = pview.Frame.DirToUnity(pheading); headU.y = 0; headU.Normalize();
             Vector3 spawn = hit.point + Vector3.up * 0.4f; Quaternion rot = Quaternion.LookRotation(headU, Vector3.up);
             if (!SpawnCar(spawn, rot)) { rep.status = "fail"; rep.exitCode = 1; yield break; }
@@ -430,11 +433,36 @@ namespace NightRacer.Kn5Test
             hud.Text = () => "planet " + pspawn.Name + (carHud == null ? "  " + F1(rb.linearVelocity.magnitude * 3.6) + " km/h" : "") + "  alt " + F1(pview.LastAltitudeM) + " m  sectors " + pview.SectorObjects + " far " + pview.FarObjects + "  rebases " + pview.Rebases + "  " + pview.Streamer.Info.CameraRegion + (pview.Streamer.Info.CameraRegionReady ? "" : " (region pending)");
             hud.TextWidth = carHud != null ? Mathf.Max(0f, (Screen.width - 420f) * 0.5f - 20f) : 1500f;
             Check("planet: car spawned", true, "at " + F1(spawn.y) + " m above sea, " + (manual ? "manual (R = rolling checkpoint, Esc exits)" : "bot at " + F1(pSpeed) + " m/s"));
-            while (!UnityEngine.Input.GetKeyDown(KeyCode.Escape) && !AgentQuitRequested && !walkDone && t < (manual ? dur : warm + dur))
+            if (demoHud != null)
+            {
+                hud.Text = null;
+                demoHud.Stage = "City";
+                demoHud.Altitude = PlanetDemoElevation;
+                if (demoScript) StartCoroutine(PlanetDemoCheck(carGlobeMap));
+            }
+            while (!UnityEngine.Input.GetKeyDown(KeyCode.Escape) && !AgentQuitRequested && !walkDone && !demoQuit && t < (manual ? dur : warm + dur))
             {
                 yield return null;
                 float dt = Time.unscaledDeltaTime; t += dt; if (!manual && t > warm) SpikeCheck(t - warm, dt);
                 PlanetDayNightTick(dt);
+                if (demoHud != null && PlanetDemoDestination(carGlobeMap.IsGlobeOpen, out PlanetSpawn destination, out bool orbit))
+                {
+                    string previousStage = demoHud.Stage;
+                    demoHud.Stage = orbit ? "Orbit" : "Preparing " + demoPlaces[demoSelected];
+                    yield return PlanetDriveJump(destination.Dir, carGlobeMap, ctl, rig, landed =>
+                    {
+                        demoHud.Stage = landed ? demoPlaces[demoSelected] : previousStage;
+                        demoHud.Altitude = PlanetDemoElevation;
+                        demoHud.Message = landed ? "" : "Destination unavailable. Try another stop.";
+                        demoMoveCount++;
+                        Check("demo: safe landing " + demoPlaces[demoSelected], landed, destination.Name);
+                        if (!landed) return;
+                        rollPos = pview.Frame.FromUnity(rb.position);
+                        rollFwd = pview.Frame.DirFromUnity(car.transform.forward);
+                        lastPos = rb.position;
+                        rollT = 0;
+                    }, destination, orbit);
+                }
                 if (manual && !isAgent && UnityEngine.Input.GetKeyDown(KeyCode.L))
                 {
                     planetLightsOn = !planetLightsOn;
@@ -513,21 +541,28 @@ namespace NightRacer.Kn5Test
             else rep.notes.Add("planet manual drive: " + prep.resets + " resets (R), " + pview.Rebases + " rebases; user verdict is recorded separately");
         }
 
-        IEnumerator PlanetDriveJump(PVec3 target, NightRacer.Flight.PlanetGlobeMap map, InputController ctl, CameraRig rig, Action<bool> done)
+        IEnumerator PlanetDriveJump(PVec3 target, NightRacer.Flight.PlanetGlobeMap map, InputController ctl, CameraRig rig, Action<bool> done,
+            PlanetSpawn? demoTarget = null, bool demoOrbit = false)
         {
             // The terrain streamer reports distance to sector centres, up to ~230 m from a corner.
             // Include the containing sector even when the selected road is up to 40 m away.
             const double landingRadiusM = 280;
             // Resolve the same map footprint used by clicks, including when the target came from the globe.
-            float roadDeadline = Time.unscaledTime + 30f;
-            while (!map.CarRoadReady(target) && Time.unscaledTime < roadDeadline) yield return null;
-            if (!map.CarRoadReady(target))
+            PVec3 roadDir = default, roadHeading = default;
+            float roadHeight = 0;
+            bool roadTarget = false;
+            if (!demoTarget.HasValue)
             {
-                map.FinishCarJump("Drive Jump unavailable · road map not ready");
-                done(false);
-                yield break;
+                float roadDeadline = Time.unscaledTime + 30f;
+                while (!map.CarRoadReady(target) && Time.unscaledTime < roadDeadline) yield return null;
+                if (!map.CarRoadReady(target))
+                {
+                    map.FinishCarJump("Drive Jump unavailable · road map not ready");
+                    done(false);
+                    yield break;
+                }
+                roadTarget = map.TryFindCarRoad(target, out roadDir, out roadHeading, out roadHeight);
             }
-            bool roadTarget = map.TryFindCarRoad(target, out PVec3 roadDir, out PVec3 roadHeading, out float roadHeight);
             // Freeze the vehicle and stream from the destination camera while the new colliders are built.
             if (onFoot) EnterPlanetCar();
             PlanetFrame previousFrame = pview.Frame;
@@ -542,6 +577,11 @@ namespace NightRacer.Kn5Test
             rb.isKinematic = true;
 
             pview.Rebase(target);
+            if (demoOrbit)
+            {
+                yield return PlanetDemoDescent();
+                if (demoQuit) yield break;
+            }
             double elevation = PlanetColors.Surface(pSeed, pProfile).Height(target);
             PlaceCamera(target * (CubeSphere.Radius + Math.Max(0, elevation) + 4), pview.Frame.N);
             double settled = -1;
@@ -558,7 +598,12 @@ namespace NightRacer.Kn5Test
                     road = TryDriveJumpSurface(point, roadHeight, out hit);
                     if (road) heading = PVec3.Dot(roadHeading, heading) < 0 ? -roadHeading : roadHeading;
                 }
-                landed = roadTarget ? road : TryDriveJumpSurface(Vector3.zero, null, out hit);
+                if (demoTarget.HasValue)
+                {
+                    landed = PlanetDemoSurface(target, out hit);
+                    heading = demoTarget.Value.Heading();
+                }
+                else landed = roadTarget ? road : TryDriveJumpSurface(Vector3.zero, null, out hit);
             }
 
             if (landed)
@@ -591,8 +636,11 @@ namespace NightRacer.Kn5Test
             if (landed) ctl.SetResetPose(rb.position + Vector3.up * 0.6f, rb.rotation);
             ctl.enabled = rig.enabled = true;
             rig.Attach(car.transform);
-            map.FinishCarJump(landed ? (road ? "Drive Jump · road" : "Drive Jump · terrain") : "Drive Jump unavailable · ground not ready");
-            Debug.Log("[NightRacer] " + map.CarJumpStatus);
+            if (!demoTarget.HasValue)
+            {
+                map.FinishCarJump(landed ? (road ? "Drive Jump · road" : "Drive Jump · terrain") : "Drive Jump unavailable · ground not ready");
+                Debug.Log("[NightRacer] " + map.CarJumpStatus);
+            }
             done(landed);
         }
 
@@ -866,7 +914,7 @@ namespace NightRacer.Kn5Test
                 prep.rows.Add("v1 split: place " + pview.PlaceCost.Summary + "; SetActive " + pview.ActiveCost.Summary + " (bounds now computed on the worker thread)");
                 prep.rows.Add("v1 far node build + upload: " + pview.FarCost.Summary);
                 prep.rows.Add("v6 rebase: " + pview.RebaseCost.Summary + "; " + pview.Rebases + " rebases; re-emitted sectors " + pview.ReEmitted + "; max carried position error " + F3(prep.maxRebaseJumpM) + " m");
-                if (pview.SectorCost.Count > 0) Check("v1: sector integration P95 <= 1.0 ms", s95 <= 1.0, "P95 " + F3(s95) + " ms, max " + F3(pview.SectorCost.Max) + " ms over " + pview.SectorCost.Count + " sectors");
+                if (!Has("--planet-demo") && pview.SectorCost.Count > 0) Check("v1: sector integration P95 <= 1.0 ms", s95 <= 1.0, "P95 " + F3(s95) + " ms, max " + F3(pview.SectorCost.Max) + " ms over " + pview.SectorCost.Count + " sectors");
                 if (pview.Scatter != null) prep.rows.Add("RG-186 " + pview.Scatter.Describe());
                 pview.Dispose();
             }
