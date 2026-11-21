@@ -562,6 +562,30 @@ namespace NightRacer.Game
                     downLift > 0.8f && downPitch > flatPitch + 4f && resetErr < 1e-4f,
                     "lift " + CameraReport.F(downLift) + " m, pitch " + CameraReport.F(flatPitch) + " -> " + CameraReport.F(downPitch) + " deg, reset err " + CameraReport.F(resetErr) + " m");
 
+            // uphill grade compensation, deadband & Reset()
+            var uh = new CameraSolver(s);
+            CameraTarget upTarget = flatTarget;
+            upTarget.Rotation = Quaternion.Euler(-14f, 0f, 0f);
+            CameraPose upPose = default, upResetFlatPose = default, deadbandPose = default;
+            for (int i = 0; i < 60; i++) uh.Update(1f / 60f, in upTarget, 0f, 0f, free, ref upPose);
+            float upDrop = flatPose.Position.y - upPose.Position.y;
+            float upPitch = Mathf.DeltaAngle(0f, upPose.Rotation.eulerAngles.x);
+            float upHeight = upPose.Position.y - upTarget.Position.y;
+            uh.Reset();
+            uh.Update(1f / 60f, in flatTarget, 0f, 0f, free, ref upResetFlatPose);
+            float upResetPosErr = (upResetFlatPose.Position - flatPose.Position).magnitude;
+            float upResetRotErr = Quaternion.Angle(upResetFlatPose.Rotation, flatPose.Rotation);
+            CameraTarget mildUpTarget = flatTarget;
+            mildUpTarget.Rotation = Quaternion.Euler(-1.5f, 0f, 0f);
+            var uhDeadband = new CameraSolver(s);
+            uhDeadband.Update(1f / 60f, in mildUpTarget, 0f, 0f, free, ref deadbandPose);
+            float deadbandPosErr = (deadbandPose.Position - flatPose.Position).magnitude;
+            float deadbandRotErr = Quaternion.Angle(deadbandPose.Rotation, flatPose.Rotation);
+            r.Check("uphill chase lowers camera above roof and pitches up along climb, deadband & Reset() preserve flat baseline",
+                    upDrop > 0.4f && upHeight >= 1.80f - 1e-3f && upPitch < flatPitch - 6f && uh.SafetyPushes == 0
+                    && upResetPosErr < 1e-4f && upResetRotErr < 0.01f && deadbandPosErr < 1e-4f && deadbandRotErr < 0.01f,
+                    "height " + CameraReport.F(upHeight) + " m, drop " + CameraReport.F(upDrop) + " m, pitch " + CameraReport.F(flatPitch) + " -> " + CameraReport.F(upPitch) + " deg, pushes " + uh.SafetyPushes + ", reset " + CameraReport.F(upResetPosErr) + " m / " + CameraReport.F(upResetRotErr) + " deg, deadband " + CameraReport.F(deadbandPosErr) + " m");
+
             // free-look orbit: rate, limits, recentring
             var fl = new CameraSolver(s);
             fl.SetProfile(CameraProfileKind.FreeLook);

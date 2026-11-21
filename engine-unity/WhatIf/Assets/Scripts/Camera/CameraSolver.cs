@@ -135,7 +135,7 @@ namespace NightRacer.Game
         bool _init;
         float _head, _headT;                        // smoothed camera heading and the (unwrapped) heading it follows, deg
         float _orbitYaw, _orbitPitch, _fov, _usedRatio;
-        float _downhillGrade;
+        float _downhillGrade, _uphillGrade;
         Vector3 _offset, _offsetT;                  // smoothed offset from the car origin and the desired offset it follows
         Vector3 _lastCarPos; Quaternion _lastCarRot = Quaternion.identity;
         bool _hasLast;
@@ -150,13 +150,13 @@ namespace NightRacer.Game
             CameraSettings.TryKind(settings.startProfile, out CameraProfileKind k);
             Kind = k;
             _blendT = settings.switchBlendS;
-            _init = false; _hasLast = false; _downhillGrade = 0f;
+            _init = false; _hasLast = false; _downhillGrade = 0f; _uphillGrade = 0f;
         }
 
         public CameraProfileDto Profile => Settings.Profile(Kind);
 
         /// <summary>Forget all state: the next Update places the camera exactly at its desired pose.</summary>
-        public void Reset() { _init = false; _hasLast = false; _downhillGrade = 0f; _blendT = Settings.switchBlendS; }
+        public void Reset() { _init = false; _hasLast = false; _downhillGrade = 0f; _uphillGrade = 0f; _blendT = Settings.switchBlendS; }
 
         /// <summary>Switches the profile. Changes only the camera: the outgoing pose is blended into the new one over switchBlendS.</summary>
         public void SetProfile(CameraProfileKind kind)
@@ -333,15 +333,22 @@ namespace NightRacer.Game
             Quaternion orbitFrame = Quaternion.Euler(0f, orbitHeading, 0f);
             Vector3 offsetTNew = orbitFrame * rel + pivotRel;
 
-            // Uphill ground behind a descending car rises into the camera's flat offset.
+            // Uphill ground behind a descending car rises into the camera's flat offset; on a climb, lower the offset smoothly and aim up the hill.
             // Use a filtered estimate from the chassis pitch and a dead band for suspension motion.
             Vector3 carForward = t.Rotation * Vector3.forward;
             Vector3 flatForward = Quaternion.Euler(0f, carHeading, 0f) * Vector3.forward;
             float pitchSlope = -carForward.y / Mathf.Max(0.65f, Vector3.Dot(carForward, flatForward));
             float grade = Mathf.Clamp(pitchSlope - 0.03f, 0f, 0.55f);
+            float uphill = Mathf.Clamp(-pitchSlope - 0.03f, 0f, 0.55f);
             _downhillGrade = snap ? grade : CameraMath.Smooth(_downhillGrade, grade, 6f, dt);
+            _uphillGrade = snap ? uphill : CameraMath.Smooth(_uphillGrade, uphill, 6f, dt);
             float distanceUphill = Mathf.Max(0f, -Vector3.Dot(offsetTNew, flatForward));
             offsetTNew.y += 1.25f * _downhillGrade * distanceUphill;
+            if (_uphillGrade > 0f)
+            {
+                float minUphillY = Mathf.Min(offsetTNew.y, 1.80f);
+                offsetTNew.y = Mathf.Max(minUphillY, offsetTNew.y - 0.75f * _uphillGrade * distanceUphill);
+            }
 
             _offset = snap ? offsetTNew : CameraMath.Follow(_offset, _offsetT, offsetTNew, p.positionStiffness, dt);
             _offsetT = offsetTNew;
@@ -350,7 +357,7 @@ namespace NightRacer.Game
             Info.PivotY = pivot.y;
             Vector3 camPos = Collide(pivot, t.Position + _offset, p.collisionRadius, snap, dt, obstacles);
             // Keep the road beyond the car in the chase frame. An orbit continues to aim at the car.
-            aim = free ? pivot : pivot + _downhillGrade * (10f * flatForward - 4f * Vector3.up);
+            aim = free ? pivot : pivot + _downhillGrade * (10f * flatForward - 4f * Vector3.up) + _uphillGrade * (10f * flatForward + 4.5f * Vector3.up);
             return new CameraPose { Position = camPos, Rotation = LookAt(aim, camPos, orbitFrame) };
         }
 
