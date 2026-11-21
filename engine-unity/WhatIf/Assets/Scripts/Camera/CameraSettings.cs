@@ -6,10 +6,10 @@ using UnityEngine;
 
 namespace NightRacer.Game
 {
-    public enum CameraProfileKind { Chase = 0, Bumper = 1, FreeLook = 2 }
+    public enum CameraProfileKind { Chase = 0, Bumper = 1, FreeLook = 2, Cockpit = 3 }
 
     /// <summary>
-    /// One camera profile (RG-032). All three profiles use the same DTO; members a profile does not use are ignored (documented per member).
+    /// One camera profile. Chase and free-look follow the heading, while bumper and cockpit follow the full car transform.
     /// Frames: the car frame is yaw-only for chase / free-look (x right, y up, z forward, origin = the car origin on the ground under its centre)
     /// and the full car transform for the bumper camera.
     /// </summary>
@@ -46,7 +46,7 @@ namespace NightRacer.Game
     {
         public const int CurrentVersion = 1;
         public int version = CurrentVersion;
-        /// <summary>"chase", "bumper" or "freeLook".</summary>
+        /// <summary>"chase", "bumper", "freeLook" or "cockpit".</summary>
         public string startProfile = "chase";
         /// <summary>Seconds of the blend between two profiles after a switch (0 = cut).</summary>
         public float switchBlendS = 0.4f;
@@ -59,6 +59,7 @@ namespace NightRacer.Game
         public CameraProfileDto chase = new CameraProfileDto();
         public CameraProfileDto bumper = new CameraProfileDto();
         public CameraProfileDto freeLook = new CameraProfileDto();
+        public CameraProfileDto cockpit = new CameraProfileDto();
 
         public CameraSettings Clone() { return JsonUtility.FromJson<CameraSettings>(JsonUtility.ToJson(this)); }
 
@@ -68,6 +69,7 @@ namespace NightRacer.Game
             {
                 case CameraProfileKind.Bumper: return bumper;
                 case CameraProfileKind.FreeLook: return freeLook;
+                case CameraProfileKind.Cockpit: return cockpit;
                 default: return chase;
             }
         }
@@ -79,6 +81,7 @@ namespace NightRacer.Game
                 case "chase": kind = CameraProfileKind.Chase; return true;
                 case "bumper": kind = CameraProfileKind.Bumper; return true;
                 case "freeLook": kind = CameraProfileKind.FreeLook; return true;
+                case "cockpit": kind = CameraProfileKind.Cockpit; return true;
                 default: kind = CameraProfileKind.Chase; return false;
             }
         }
@@ -118,6 +121,12 @@ namespace NightRacer.Game
                     speedPullbackM = 0.6f, collisionRadius = 0.35f,
                     orbitYawRateDegS = 140f, orbitPitchRateDegS = 70f, orbitPitchMinDeg = -5f, orbitPitchMaxDeg = 55f, recenterStiffness = 1.5f,
                 },
+                cockpit = new CameraProfileDto
+                {
+                    offset = new Vector3(-0.34f, 1.13f, -0.15f), pitchDeg = 4f,
+                    fovRest = 62f, fovMax = 72f, fovSpeedMps = 55f, fovStiffness = 3f,
+                    collisionRadius = 0.08f,
+                },
             };
         }
 
@@ -137,7 +146,7 @@ namespace NightRacer.Game
             Range(name + ".offset.x", p.offset.x, -30f, 30f, errors); Range(name + ".offset.y", p.offset.y, -5f, 30f, errors); Range(name + ".offset.z", p.offset.z, -60f, 60f, errors);
             Range(name + ".lookAtHeight", p.lookAtHeight, -2f, 6f, errors);
             Range(name + ".pitchDeg", p.pitchDeg, -45f, 45f, errors);
-            bool follows = kind != CameraProfileKind.Bumper;
+            bool follows = kind == CameraProfileKind.Chase || kind == CameraProfileKind.FreeLook;
             Range(name + ".positionStiffness", p.positionStiffness, follows ? 0.1f : 0f, 200f, errors);
             Range(name + ".rotationStiffness", p.rotationStiffness, follows ? 0.1f : 0f, 200f, errors);
             Range(name + ".fovRest", p.fovRest, 20f, 120f, errors);
@@ -163,7 +172,7 @@ namespace NightRacer.Game
         {
             var errors = new List<string>();
             if (version != CurrentVersion) errors.Add("version must be " + CurrentVersion + " (is " + version + ")");
-            if (!TryKind(startProfile, out _)) errors.Add("startProfile must be chase, bumper or freeLook (is '" + startProfile + "')");
+            if (!TryKind(startProfile, out _)) errors.Add("startProfile must be chase, bumper, freeLook or cockpit (is '" + startProfile + "')");
             Range("switchBlendS", switchBlendS, 0f, 3f, errors);
             Range("collisionEaseOutStiffness", collisionEaseOutStiffness, 0.1f, 100f, errors);
             Range("carClearanceM", carClearanceM, 0f, 1f, errors);
@@ -171,6 +180,7 @@ namespace NightRacer.Game
             CheckProfile("chase", chase, CameraProfileKind.Chase, errors);
             CheckProfile("bumper", bumper, CameraProfileKind.Bumper, errors);
             CheckProfile("freeLook", freeLook, CameraProfileKind.FreeLook, errors);
+            CheckProfile("cockpit", cockpit, CameraProfileKind.Cockpit, errors);
             return errors;
         }
     }

@@ -58,5 +58,14 @@
     "orbitPitchMinDeg": -5.0,
     "orbitPitchMaxDeg": 55.0,
     "recenterStiffness": 1.5
+  },
+  "cockpit": {
+    "offset": { "x": -0.34, "y": 1.13, "z": -0.15 },
+    "pitchDeg": 4.0,
+    "fovRest": 62.0,
+    "fovMax": 72.0,
+    "fovSpeedMps": 55.0,
+    "fovStiffness": 3.0,
+    "collisionRadius": 0.08
   }
 }

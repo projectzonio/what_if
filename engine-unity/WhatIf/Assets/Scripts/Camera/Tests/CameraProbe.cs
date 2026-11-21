@@ -12,6 +12,7 @@ namespace NightRacer.Game
         public Vector3 Cam, Car, CarCentre;
         public Quaternion CamRot, CarRot;
         public float YawRateRadS, SpeedMps, Fov;
+        public CameraProfileKind Profile;
         /// <summary>Distance between the camera's near-plane sphere and the car's renderer-bounds box (negative = overlapping); the requirement is >= carClearance.</summary>
         public float CarMargin;
         /// <summary>Distance between the near-plane sphere and the nearest world collider (m). Large when nothing is within the search radius.</summary>
@@ -72,6 +73,7 @@ namespace NightRacer.Game
             var s = new ProbeSample
             {
                 T = Time.time, Cam = camPos, CamRot = camRot, Car = carPos, CarRot = carRot, Fov = Cam.fieldOfView, Marker = Marker,
+                Profile = Rig.Solver != null ? Rig.Solver.Kind : CameraProfileKind.Chase,
                 CarCentre = carPos + carRot * Rig.CarBoundsCenter,
                 SpeedMps = Body != null ? Body.linearVelocity.magnitude : 0f,
                 YawRateRadS = Body != null ? Body.angularVelocity.y : 0f,
@@ -81,8 +83,12 @@ namespace NightRacer.Game
             s.CarMargin = BoxDistance(q, Rig.CarBoundsExtents) - nearR;
 
             int mask = Rig.ObstacleMask;
-            Vector3 origin = CastOrigin(carPos, carRot);
-            s.BehindWall = UPhysics.Linecast(origin, camPos, mask, QueryTriggerInteraction.Ignore);
+            if (s.Profile == CameraProfileKind.Cockpit) s.BehindWall = false;
+            else
+            {
+                Vector3 origin = CastOrigin(carPos, carRot);
+                s.BehindWall = UPhysics.Linecast(origin, camPos, mask, QueryTriggerInteraction.Ignore);
+            }
             s.InsideWorld = UPhysics.CheckSphere(camPos, nearR, mask, QueryTriggerInteraction.Ignore);
             float best = 100f;
             int n = UPhysics.OverlapSphereNonAlloc(camPos, SearchRadiusM, _buf, mask, QueryTriggerInteraction.Ignore);
