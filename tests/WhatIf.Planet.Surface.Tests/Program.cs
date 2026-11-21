@@ -98,5 +98,7 @@ Check("ocean and land both occur", kinds[0] > 0 && kinds[3] > 0, string.Join("/"
     }
     Check("coast detail: heights along 1.6 km walks across the coast are continuous (max step per 4 m < 40 m)", crossings >= 10 && worst < 40, crossings + " walks, max step " + worst.ToString("F2"));
 }
+// RG-201: pure planetary phenology (season / growth / snow).
+WhatIf.Planet.Surface.Tests.PlanetPhenologyTests.Run(Check);
 Console.WriteLine(failures == 0 ? "ALL PASSED" : failures + " FAILED");
 return failures == 0 ? 0 : 1;

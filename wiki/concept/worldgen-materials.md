@@ -3,7 +3,8 @@ type: concept
 sources:
   - .planning/what-if/docs/worldgen-materials-techniques.md
   - .planning/what-if/docs/race_game-lane-history/reviews/RG-145.md
-updated: 2026-11-12
+  - asset-library/research/AL-03_SEASONAL_VEGETATION.md
+updated: 2026-11-21
 last_verified: 2026-11-12
 status: provisional
 aliases:
@@ -49,3 +50,7 @@ The ms figures in the doc are an ordering, not a budget: they are anchored on Gu
 T1 is first: ms per texture read on the WorldGen ground (1/2/4/6 reads, BC7 1024 px, perf matrix `quick` Low). **T1 measured (RG-148, 2026-11-12, M):** 1 and 2 reads of a 2k RGBA32 asphalt on the ground at Medium/High are **below the detection floor** (0.53 / 0.52 ms; P50 hint +0.03 ms for 1 read, +0.10 / +0.19 ms for 2). Low and BC-compressed maps not measured. Probe flag `--worldgen-ground-tex` in `WorldGenGround.cs`; details `test-tile` (race_game). Consequence: judge texture variants by look first; cost becomes visible only with several layers. The others: splat variants, triplanar vs slope UV, anti-tiling, road set with aniso and markings, wet night, decal prepass (URP asset change = ADR), mip bias and memory. Detail: the doc §5.
 
 Related: [[worldgen]], `features` (race_game), `perf-matrix` (race_game), `cryengine-optimization-study` (race_game).
+
+## Seasonal vegetation and material sources (AL-03, RG-203)
+
+The [AL-03 handoff](../../asset-library/research/AL-03_SEASONAL_VEGETATION.md) connects four approved CC0-1.0 reference map records to their exact RG-198 variants and lists the candidate decisions for flagged textures and incomplete models. The [rig recipes](../../asset-library/research/AL-03_RIG_RECIPES.md) and [PBR inventory](../../asset-library/research/AL-03_PBR_CHECKSUMS.md) record the five species, five seasonal samples and 150 file digests. The [surface phenology model](../../src/WhatIf.Planet.Surface/PlanetPhenology.cs) provides the same season, growth and snow factors used in NightRacer. [NightRacer seasonal vegetation wiki](https://github.com/projectzonio/race_game/blob/3bc85aecc90b4ba6209242cf31b2301935dce815/wiki/concept/procedural-seasonal-vegetation.md)

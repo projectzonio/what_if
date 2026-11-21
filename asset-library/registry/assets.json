@@ -1,6 +1,306 @@
 {
   "$schema": "../schemas/asset.schema.json",
   "schema_version": "1.0.0",
-  "updated_at": "2026-11-16T00:00:00Z",
-  "assets": []
+  "updated_at": "2026-11-21T09:29:36Z",
+  "assets": [
+    {
+      "asset_id": "polyhaven-flower_gazania-source-maps",
+      "name": "Flower Gazania — 1K source maps",
+      "description": "Verified Poly Haven 1K botanical reference texture maps retained by RG-198.",
+      "category": "vegetation",
+      "subcategory": "botanical_reference_maps",
+      "status": "approved",
+      "source": {
+        "publisher": "Poly Haven",
+        "creator": "James Ray Cock (modeling), Jenelle van Heerden (Photography)",
+        "asset_page_url": "https://polyhaven.com/a/flower_gazania",
+        "download_page_url": "https://polyhaven.com/a/flower_gazania"
+      },
+      "license": {
+        "spdx_id": "CC0-1.0",
+        "evidence_url": "https://polyhaven.com/license",
+        "secondary_evidence_urls": [
+          "https://polyhaven.com/a/flower_gazania",
+          "https://github.com/projectzonio/race_game/blob/ee7feab85faab9d56af3059d3f8f5b052173eb5b/assets/thirdparty/polyhaven-flower_gazania/evidence/polyhaven-license.html"
+        ],
+        "scope_note": "CC0-1.0 verified via Poly Haven (Our assets are all licensed as CC0)",
+        "verified": true,
+        "verified_at": "2026-11-18T00:00:00Z",
+        "verified_by": "claude-sonnet-rg198",
+        "third_party_content_reviewed": true,
+        "restrictions_reviewed": true
+      },
+      "files": [
+        {
+          "role": "texture",
+          "filename": "textures/flower_gazania_diff_1k.jpg",
+          "format": "jpg",
+          "sha256": "9d3022ebe7bfe0493a3e46aad87ea4746ea51df8c8b3e19294f1bb718a3147bb",
+          "size_bytes": 435784,
+          "resolution": "1024x1024",
+          "download_url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/flower_gazania/flower_gazania_diff_1k.jpg"
+        },
+        {
+          "role": "texture",
+          "filename": "textures/flower_gazania_alpha_1k.png",
+          "format": "png",
+          "sha256": "b6e4db1c4925217bfbb7da0c030f88acb15cc28fbfbf977a585f6b35fb2cf711",
+          "size_bytes": 110222,
+          "resolution": "1024x1024",
+          "download_url": "https://dl.polyhaven.org/file/ph-assets/Models/png/1k/flower_gazania/flower_gazania_alpha_1k.png"
+        }
+      ],
+      "unity": {
+        "compatible": true,
+        "tested": false,
+        "minimum_unity_version": "6000.3.26f1",
+        "render_pipeline": [
+          "URP"
+        ],
+        "import_notes": "Use diffuse as sRGB and opacity as linear data. These standalone reference maps use the source model's UV layout."
+      },
+      "provenance": {
+        "record_created_at": "2026-11-18T00:00:00Z",
+        "recorded_by": "nightracer-whatif_export",
+        "revision": 1,
+        "notes": "NightRacer qa=pass; visual_review=claude-sonnet-rg198; atlas_kind=reference; source manifest, exact variant and RG-198 reviewer notes: https://github.com/projectzonio/race_game/blob/ee7feab85faab9d56af3059d3f8f5b052173eb5b/assets/thirdparty/polyhaven-flower_gazania/manifest.json; saved license SHA-256: 19ac9db5d7c49287026209d3f17f277a6d5c2246b17a9d0eb6def413f6d70989"
+      },
+      "tags": [
+        "blossom",
+        "flower",
+        "spring",
+        "orange",
+        "reference",
+        "polyhaven"
+      ],
+      "materials": {
+        "workflow": "metallic_roughness",
+        "maps": [
+          "base_color",
+          "opacity"
+        ],
+        "uv": true,
+        "tileable": false
+      }
+    },
+    {
+      "asset_id": "polyhaven-food_apple_01-source-maps",
+      "name": "Food Apple 01 — 1K source maps",
+      "description": "Verified Poly Haven 1K botanical reference texture maps retained by RG-198.",
+      "category": "vegetation",
+      "subcategory": "botanical_reference_maps",
+      "status": "approved",
+      "source": {
+        "publisher": "Poly Haven",
+        "creator": "Oliver Harries (All)",
+        "asset_page_url": "https://polyhaven.com/a/food_apple_01",
+        "download_page_url": "https://polyhaven.com/a/food_apple_01"
+      },
+      "license": {
+        "spdx_id": "CC0-1.0",
+        "evidence_url": "https://polyhaven.com/license",
+        "secondary_evidence_urls": [
+          "https://polyhaven.com/a/food_apple_01",
+          "https://github.com/projectzonio/race_game/blob/ee7feab85faab9d56af3059d3f8f5b052173eb5b/assets/thirdparty/polyhaven-food_apple_01/evidence/polyhaven-license.html"
+        ],
+        "scope_note": "CC0-1.0 verified via Poly Haven (Our assets are all licensed as CC0)",
+        "verified": true,
+        "verified_at": "2026-11-18T00:00:00Z",
+        "verified_by": "claude-sonnet-rg198",
+        "third_party_content_reviewed": true,
+        "restrictions_reviewed": true
+      },
+      "files": [
+        {
+          "role": "texture",
+          "filename": "textures/food_apple_01_diff_1k.jpg",
+          "format": "jpg",
+          "sha256": "b7fc17cfb5013958167bbc089ea4d1c193fb1c61ea4f3c974a9894ed9ba82e8a",
+          "size_bytes": 183791,
+          "resolution": "1024x1024",
+          "download_url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/food_apple_01/food_apple_01_diff_1k.jpg"
+        }
+      ],
+      "unity": {
+        "compatible": true,
+        "tested": false,
+        "minimum_unity_version": "6000.3.26f1",
+        "render_pipeline": [
+          "URP"
+        ],
+        "import_notes": "Use diffuse as sRGB and opacity as linear data. These standalone reference maps use the source model's UV layout."
+      },
+      "provenance": {
+        "record_created_at": "2026-11-18T00:00:00Z",
+        "recorded_by": "nightracer-whatif_export",
+        "revision": 1,
+        "notes": "NightRacer qa=pass; visual_review=claude-sonnet-rg198; atlas_kind=reference; source manifest, exact variant and RG-198 reviewer notes: https://github.com/projectzonio/race_game/blob/ee7feab85faab9d56af3059d3f8f5b052173eb5b/assets/thirdparty/polyhaven-food_apple_01/manifest.json; saved license SHA-256: 19ac9db5d7c49287026209d3f17f277a6d5c2246b17a9d0eb6def413f6d70989"
+      },
+      "tags": [
+        "fruit",
+        "apple",
+        "ripe",
+        "red",
+        "reference",
+        "polyhaven"
+      ],
+      "materials": {
+        "workflow": "metallic_roughness",
+        "maps": [
+          "base_color"
+        ],
+        "uv": true,
+        "tileable": false
+      }
+    },
+    {
+      "asset_id": "polyhaven-food_pears_asian_01-source-maps",
+      "name": "Pears Asian 01 — 1K source maps",
+      "description": "Verified Poly Haven 1K botanical reference texture maps retained by RG-198.",
+      "category": "vegetation",
+      "subcategory": "botanical_reference_maps",
+      "status": "approved",
+      "source": {
+        "publisher": "Poly Haven",
+        "creator": "Amal Kumar (All)",
+        "asset_page_url": "https://polyhaven.com/a/food_pears_asian_01",
+        "download_page_url": "https://polyhaven.com/a/food_pears_asian_01"
+      },
+      "license": {
+        "spdx_id": "CC0-1.0",
+        "evidence_url": "https://polyhaven.com/license",
+        "secondary_evidence_urls": [
+          "https://polyhaven.com/a/food_pears_asian_01",
+          "https://github.com/projectzonio/race_game/blob/ee7feab85faab9d56af3059d3f8f5b052173eb5b/assets/thirdparty/polyhaven-food_pears_asian_01/evidence/polyhaven-license.html"
+        ],
+        "scope_note": "CC0-1.0 verified via Poly Haven (Our assets are all licensed as CC0)",
+        "verified": true,
+        "verified_at": "2026-11-18T00:00:00Z",
+        "verified_by": "claude-sonnet-rg198",
+        "third_party_content_reviewed": true,
+        "restrictions_reviewed": true
+      },
+      "files": [
+        {
+          "role": "texture",
+          "filename": "textures/food_pears_asian_01_diff_1k.jpg",
+          "format": "jpg",
+          "sha256": "c07a55c97b966d49a0a3e6a628fcd38ce9d2abdddc57e24a742110245f4085c5",
+          "size_bytes": 539427,
+          "resolution": "1024x1024",
+          "download_url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/food_pears_asian_01/food_pears_asian_01_diff_1k.jpg"
+        }
+      ],
+      "unity": {
+        "compatible": true,
+        "tested": false,
+        "minimum_unity_version": "6000.3.26f1",
+        "render_pipeline": [
+          "URP"
+        ],
+        "import_notes": "Use diffuse as sRGB and opacity as linear data. These standalone reference maps use the source model's UV layout."
+      },
+      "provenance": {
+        "record_created_at": "2026-11-18T00:00:00Z",
+        "recorded_by": "nightracer-whatif_export",
+        "revision": 1,
+        "notes": "NightRacer qa=pass; visual_review=claude-sonnet-rg198; atlas_kind=reference; source manifest, exact variant and RG-198 reviewer notes: https://github.com/projectzonio/race_game/blob/ee7feab85faab9d56af3059d3f8f5b052173eb5b/assets/thirdparty/polyhaven-food_pears_asian_01/manifest.json; saved license SHA-256: 19ac9db5d7c49287026209d3f17f277a6d5c2246b17a9d0eb6def413f6d70989"
+      },
+      "tags": [
+        "fruit",
+        "pear",
+        "ripe",
+        "reference",
+        "polyhaven"
+      ],
+      "materials": {
+        "workflow": "metallic_roughness",
+        "maps": [
+          "base_color"
+        ],
+        "uv": true,
+        "tileable": false
+      }
+    },
+    {
+      "asset_id": "polyhaven-periwinkle_plant-source-maps",
+      "name": "Periwinkle Plant — 1K source maps",
+      "description": "Verified Poly Haven 1K botanical reference texture maps retained by RG-198.",
+      "category": "vegetation",
+      "subcategory": "botanical_reference_maps",
+      "status": "approved",
+      "source": {
+        "publisher": "Poly Haven",
+        "creator": "Amal Kumar (All)",
+        "asset_page_url": "https://polyhaven.com/a/periwinkle_plant",
+        "download_page_url": "https://polyhaven.com/a/periwinkle_plant"
+      },
+      "license": {
+        "spdx_id": "CC0-1.0",
+        "evidence_url": "https://polyhaven.com/license",
+        "secondary_evidence_urls": [
+          "https://polyhaven.com/a/periwinkle_plant",
+          "https://github.com/projectzonio/race_game/blob/ee7feab85faab9d56af3059d3f8f5b052173eb5b/assets/thirdparty/polyhaven-periwinkle_plant/evidence/polyhaven-license.html"
+        ],
+        "scope_note": "CC0-1.0 verified via Poly Haven (Our assets are all licensed as CC0)",
+        "verified": true,
+        "verified_at": "2026-11-18T00:00:00Z",
+        "verified_by": "claude-sonnet-rg198",
+        "third_party_content_reviewed": true,
+        "restrictions_reviewed": true
+      },
+      "files": [
+        {
+          "role": "texture",
+          "filename": "textures/periwinkle_plant_diff_1k.jpg",
+          "format": "jpg",
+          "sha256": "32d61084e6c07fa3ca8e03b35b347a12717f971efc90e8fe1185931ee2298c56",
+          "size_bytes": 349879,
+          "resolution": "1024x1024",
+          "download_url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/periwinkle_plant/periwinkle_plant_diff_1k.jpg"
+        },
+        {
+          "role": "texture",
+          "filename": "textures/periwinkle_plant_opacity_1k.png",
+          "format": "png",
+          "sha256": "e1dc2746b641606ae2772667c719e2b593b548759a51d86ce093322c22e903de",
+          "size_bytes": 86094,
+          "resolution": "1024x1024",
+          "download_url": "https://dl.polyhaven.org/file/ph-assets/Models/png/1k/periwinkle_plant/periwinkle_plant_opacity_1k.png"
+        }
+      ],
+      "unity": {
+        "compatible": true,
+        "tested": false,
+        "minimum_unity_version": "6000.3.26f1",
+        "render_pipeline": [
+          "URP"
+        ],
+        "import_notes": "Use diffuse as sRGB and opacity as linear data. These standalone reference maps use the source model's UV layout."
+      },
+      "provenance": {
+        "record_created_at": "2026-11-18T00:00:00Z",
+        "recorded_by": "nightracer-whatif_export",
+        "revision": 1,
+        "notes": "NightRacer qa=pass; visual_review=claude-sonnet-rg198; atlas_kind=reference; source manifest, exact variant and RG-198 reviewer notes: https://github.com/projectzonio/race_game/blob/ee7feab85faab9d56af3059d3f8f5b052173eb5b/assets/thirdparty/polyhaven-periwinkle_plant/manifest.json; saved license SHA-256: 19ac9db5d7c49287026209d3f17f277a6d5c2246b17a9d0eb6def413f6d70989"
+      },
+      "tags": [
+        "blossom",
+        "flower",
+        "spring",
+        "shrub",
+        "reference",
+        "polyhaven"
+      ],
+      "materials": {
+        "workflow": "metallic_roughness",
+        "maps": [
+          "base_color",
+          "opacity"
+        ],
+        "uv": true,
+        "tileable": false
+      }
+    }
+  ]
 }
