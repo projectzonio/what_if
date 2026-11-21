@@ -17,9 +17,9 @@ namespace NightRacer.PlanetViewer
     /// </summary>
     public sealed class PlanetGrassLayer : IDisposable
     {
-        public const float Radius = 82f;
-        public const int MaxInstances = 16000;
-        const int PerCell = 28;
+        public const float Radius = 78f;
+        public const int MaxInstances = 8000;
+        const int PerCell = 24;
         const int Chunk = 1000;
 
         struct GrassCand
@@ -99,6 +99,9 @@ namespace NightRacer.PlanetViewer
         bool cardsChecked, useCards, useSeasonal;
         int count, logs, lastStateVer = -1;
         Vector3 builtAt = new Vector3(1e9f, 0, 0);
+        Vector3 lastFwd;
+        bool hasLastFwd;
+        readonly Plane[] frustumPlanes = new Plane[6];
         int sig = -1;
 
         public long SeasonalVramBytes { get; private set; }
@@ -278,19 +281,22 @@ namespace NightRacer.PlanetViewer
                 }
                 if (!manualOver) sig = -1;
             }
-            if (signature != sig || (cam - builtAt).sqrMagnitude > 9f)
-            {
-                builtAt = cam;
-                sig = signature;
-                Rebuild(cam, sectors);
-            }
-            camPos = cam;
             if (target == null)
             {
                 Camera c = Camera.main;
                 if (c == null && Camera.allCamerasCount > 0) c = Camera.allCameras[0];
                 if (c != null) SetCamera(c);
             }
+            Vector3 camFwd = target != null ? target.transform.forward : Vector3.forward;
+            bool turned = target != null && (!hasLastFwd || Vector3.Dot(lastFwd, camFwd) < 0.9848f);
+            if (signature != sig || (cam - builtAt).sqrMagnitude > 25f || turned)
+            {
+                builtAt = cam;
+                if (target != null) { lastFwd = camFwd; hasLastFwd = true; }
+                sig = signature;
+                Rebuild(cam, sectors);
+            }
+            camPos = cam;
         }
 
         Vector3 camPos; Camera target; bool hooked;
@@ -420,7 +426,7 @@ namespace NightRacer.PlanetViewer
                             }
                             if (minEff < 2.2f || minH < 2.5f || minNy < 0.8f) continue;
 
-                            float dens = 1f - 0.45f * maxForest;
+                            float dens = Mathf.Lerp(1f, 0.20f, maxForest);
                             uint seed = Hash((uint)(id.Col * 73856093) ^ (uint)(id.Row * 19349663) ^ (uint)(id.Face * 83492791) ^ (uint)(a * 2654435761u));
 
                             for (int k = 0; k < PerCell; k++)
@@ -532,7 +538,11 @@ namespace NightRacer.PlanetViewer
             }
             if (nearSectors.Count > 1) nearSectors.Sort((a, b) => a.distSq.CompareTo(b.distSq));
 
+            bool hasFrustum = target != null;
+            if (hasFrustum) GeometryUtility.CalculateFrustumPlanes(target, frustumPlanes);
+
             float r2 = Radius * Radius;
+            const float nearUnculledSq = 144f; // 12 m unculled radius around camera
             for (int s = 0; s < nearSectors.Count; s++)
             {
                 PObj p = nearSectors[s].p;
@@ -547,7 +557,18 @@ namespace NightRacer.PlanetViewer
                     ref readonly var blk = ref blocks[b];
                     Vector3 wpBlk = secMat.MultiplyPoint3x4(blk.Center);
                     float maxBlk = Radius + blk.Radius;
-                    if ((wpBlk - cam).sqrMagnitude > maxBlk * maxBlk) continue;
+                    float blkDistSq = (wpBlk - cam).sqrMagnitude;
+                    if (blkDistSq > maxBlk * maxBlk) continue;
+                    if (hasFrustum && blkDistSq > (12f + blk.Radius) * (12f + blk.Radius))
+                    {
+                        float padRad = blk.Radius + 2f;
+                        bool outside = false;
+                        for (int pi = 0; pi < 6; pi++)
+                        {
+                            if (frustumPlanes[pi].GetDistanceToPoint(wpBlk) < -padRad) { outside = true; break; }
+                        }
+                        if (outside) continue;
+                    }
 
                     int end = blk.Start + blk.Count;
                     for (int i = blk.Start; i < end; i++)
@@ -557,6 +578,15 @@ namespace NightRacer.PlanetViewer
                         float ddx = wp.x - cam.x, ddy = wp.y - cam.y, ddz = wp.z - cam.z;
                         float distSq = ddx * ddx + ddy * ddy + ddz * ddz;
                         if (distSq > r2) continue;
+                        if (hasFrustum && distSq > nearUnculledSq)
+                        {
+                            bool outside = false;
+                            for (int pi = 0; pi < 6; pi++)
+                            {
+                                if (frustumPlanes[pi].GetDistanceToPoint(wp) < -2.0f) { outside = true; break; }
+                            }
+                            if (outside) continue;
+                        }
 
                         float tDist = Mathf.Sqrt(distSq) / Radius;
                         float keep = tDist < 0.55f ? 1f : Mathf.Lerp(1f, 0.32f, (tDist - 0.55f) / 0.45f);
