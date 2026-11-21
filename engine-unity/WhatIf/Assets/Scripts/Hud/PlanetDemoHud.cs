@@ -37,7 +37,7 @@ namespace NightRacer.Kn5Test
             GUI.Label(new Rect(28, 153, width - 24, 43),
                 "36 hand-made tiles. Terrain, roads and settlements across the rest of the planet are generated.", body);
             string controls = Descending ? "H Captions   Esc Exit"
-                : "1 City   2 Coast   3 Forest   4 Border road\nO Orbit   F Walk / enter car   H Captions   Esc Exit\nC / Y Camera   Z/X/I/K / right stick Look";
+                : "1 City   2 Coast   3 Forest   4 Border road\nO Orbit   F Walk / enter car   H Captions   Esc Exit\nC / Y Camera   Mouse / Z/X/I/K / right stick Look";
             GUI.Label(new Rect(28, 199, width - 24, 62), string.IsNullOrEmpty(Message) ? controls : Message, body);
         }
     }

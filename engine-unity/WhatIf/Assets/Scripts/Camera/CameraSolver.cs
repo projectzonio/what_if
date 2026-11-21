@@ -341,7 +341,7 @@ namespace NightRacer.Game
             float grade = Mathf.Clamp(pitchSlope - 0.03f, 0f, 0.55f);
             _downhillGrade = snap ? grade : CameraMath.Smooth(_downhillGrade, grade, 6f, dt);
             float distanceUphill = Mathf.Max(0f, -Vector3.Dot(offsetTNew, flatForward));
-            offsetTNew.y += _downhillGrade * distanceUphill;
+            offsetTNew.y += 1.25f * _downhillGrade * distanceUphill;
 
             _offset = snap ? offsetTNew : CameraMath.Follow(_offset, _offsetT, offsetTNew, p.positionStiffness, dt);
             _offsetT = offsetTNew;

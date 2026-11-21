@@ -6,7 +6,7 @@ Copy the entire demo folder to a writable directory on a Windows x64 PC and doub
 | --- | --- |
 | W / S / A / D | Accelerate, brake or reverse, steer |
 | C / gamepad Y | Cycle camera (chase, bumper, free-look, cockpit) |
-| Z / X / I / K or right stick | Free-look orbit (in free-look camera mode) |
+| Mouse / Z / X / I / K / right stick | Free-look orbit (in free-look camera mode) |
 | F | Leave the car. Press F nearby to get back in. |
 | W / A / S / D and mouse | Walk and look around |
 | 1 / 2 / 3 / 4 | Move to the city, coast, forest or forest road by a tile border |

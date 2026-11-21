@@ -242,7 +242,22 @@ namespace NightRacer.Game
                     _lastInputFrame = f.Frame;
                     if (AcceptViewInput && f.CameraNextPressed) { NextProfile(); ProfileSwitchesFromInput++; }
                 }
-                if (AcceptViewInput) { lx = f.LookX; ly = f.LookY; }
+                if (AcceptViewInput)
+                {
+                    lx = f.LookX;
+                    ly = f.LookY;
+                    if (!UseLookOverride && Solver.Kind == CameraProfileKind.FreeLook
+                        && TargetInput.Pipeline.Keyboard is KeyboardSource && GUIUtility.hotControl == 0 && dt > 0f)
+                    {
+                        try
+                        {
+                            float invDt = 1f / Mathf.Max(dt, 1e-4f);
+                            lx += UnityEngine.Input.GetAxis("Mouse X") * 0.02f * invDt;
+                            ly -= UnityEngine.Input.GetAxis("Mouse Y") * 0.03f * invDt;
+                        }
+                        catch (ArgumentException) { }
+                    }
+                }
             }
             if (UseLookOverride) { lx = LookOverrideX; ly = LookOverrideY; }
 

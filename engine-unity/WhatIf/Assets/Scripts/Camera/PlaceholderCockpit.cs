@@ -58,11 +58,23 @@ namespace NightRacer.Game
                     Quaternion.LookRotation(direction, Vector3.up));
             }
 
-            Box(new Vector3(0f, 0.88f, 0.72f), new Vector3(1.28f, 0.14f, 0.48f), Quaternion.identity);
+            // Full-width dashboard & front cowl (closes gap at CAB_Z1 = 1.00) and instrument binnacle
+            Box(new Vector3(0f, 0.875f, 0.76f), new Vector3(1.56f, 0.15f, 0.56f), Quaternion.identity);
             Box(new Vector3(-0.34f, 0.96f, 0.61f), new Vector3(0.33f, 0.10f, 0.19f), Quaternion.identity);
+
+            // Solid roof / headliner and deeper windshield sunvisor / header strip (zero sky above header up to 72 deg FOV)
+            Box(new Vector3(0f, 1.28f, -0.245f), new Vector3(1.28f, 0.06f, 1.41f), Quaternion.identity);
+            Box(new Vector3(0f, 1.245f, 0.435f), new Vector3(1.24f, 0.09f, 0.17f), Quaternion.identity);
+
+            // A-pillars, side cantrails (roof rails), B-pillars, interior door panels, and rear cabin bulkhead
             for (int side = -1; side <= 1; side += 2)
+            {
                 Beam(new Vector3(side * 0.63f, 0.94f, 0.95f), new Vector3(side * 0.56f, 1.26f, 0.39f), 0.055f, 0.06f);
-            Beam(new Vector3(-0.57f, 1.26f, 0.39f), new Vector3(0.57f, 1.26f, 0.39f), 0.048f, 0.07f);
+                Box(new Vector3(side * 0.61f, 1.255f, -0.205f), new Vector3(0.08f, 0.07f, 1.29f), Quaternion.identity);
+                Box(new Vector3(side * 0.64f, 1.08f, -0.75f), new Vector3(0.07f, 0.36f, 0.09f), Quaternion.identity);
+                Box(new Vector3(side * 0.74f, 0.86f, 0.065f), new Vector3(0.20f, 0.16f, 1.83f), Quaternion.identity);
+            }
+            Box(new Vector3(0f, 1.09f, -0.90f), new Vector3(1.36f, 0.38f, 0.08f), Quaternion.identity);
 
             var hub = new Vector3(-0.34f, 0.93f, 0.39f);
             Box(hub, new Vector3(0.14f, 0.08f, 0.055f), Quaternion.identity);

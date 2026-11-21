@@ -113,8 +113,8 @@ namespace NightRacer.Game
             KeyboardBindingsDto keys = input?.keyboard;
             string First(string[] binding) => binding != null && binding.Length > 0 ? binding[0] : "";
             string next = keys == null ? "C/Y" : First(keys.cameraNext) + "/" + input.gamepad.cameraNext;
-            string look = keys == null ? "J/L/I/K" :
-                First(keys.lookLeft) + "/" + First(keys.lookRight) + "/" + First(keys.lookUp) + "/" + First(keys.lookDown);
+            string look = keys == null ? "Mouse/J/L/I/K" :
+                "Mouse/" + First(keys.lookLeft) + "/" + First(keys.lookRight) + "/" + First(keys.lookUp) + "/" + First(keys.lookDown);
             _hint = "R reset  |  " + next + " camera  |  " + look + " look  |  Tab device  |  " + _overlayKey + " overlay  |  Esc quit";
         }
 
