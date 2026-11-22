@@ -98,7 +98,7 @@ half3 PlanetGradeVC(half4 vc, half3 avgGrass, half3 avgForest, half3 avgRock, ha
     return lerp(vc.rgb * vc.rgb, gradedNat, natural);   // fixed colours (Built / street / shoulder) are sRGB-looking bytes: squared = linear albedo (flat junction slabs were as bright as lawn)
 }
 
-float _PlanetGradeOn, _PlanetTexOn;
+float _PlanetGradeOn, _PlanetTexOn, _PlanetMacroOn;
 half4 _PlanetAvgGrass, _PlanetAvgForest, _PlanetAvgRock, _PlanetAvgBeach;   // globals written by PlanetGround (linear mean colours of the albedo textures)
 half4 _PlanetRawAvgGrass, _PlanetRawAvgForest, _PlanetRawAvgRock, _PlanetRawAvgBeach;
 half3 PlanetGradeGlobal(half4 vc)
@@ -139,7 +139,7 @@ void PlanetEvalAerialMacro(
     macroNormal = worldNormal;
     macroAo = 1.0h;
     macroRough = 0.9h;
-    if (_PlanetTexOn <= 0.5) return;
+    if (_PlanetTexOn <= 0.5 || _PlanetMacroOn <= 0.5) return;
 
     float dist = distance(_WorldSpaceCameraPos, posWS);
     half texFade = 1.0h - (half)smoothstep(18000.0, 45000.0, dist);

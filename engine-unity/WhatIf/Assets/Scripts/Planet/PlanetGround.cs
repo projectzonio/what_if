@@ -124,11 +124,11 @@ namespace NightRacer.PlanetViewer
         /// <summary>The near-sector material (null when disabled or a texture / the shader is missing: the viewer then keeps the vertex-colour look). Textures are CC0 PBR PNGs from assets/thirdparty (manifest per id), read at start, halved to 1024 and DXT5-packed.</summary>
         public static Material GroundMaterial()
         {
-            if (!Enabled) return null;
+            if (!Enabled) { Shader.SetGlobalFloat("_PlanetMacroOn", 0f); return null; }
             if (ground != null) return ground;
             Shader sh = Resources.Load<Shader>("Planet/PlanetGround");
             string dir = FindDir();
-            if (sh == null || dir == null) { Note = "ground look off: " + (sh == null ? "shader PlanetGround missing" : "assets/thirdparty not found"); Enabled = false; return null; }
+            if (sh == null || dir == null) { Note = "ground look off: " + (sh == null ? "shader PlanetGround missing" : "assets/thirdparty not found"); Enabled = false; Shader.SetGlobalFloat("_PlanetMacroOn", 0f); return null; }
             var m = new Material(sh) { name = "planet ground" };
             try
             {
@@ -146,9 +146,10 @@ namespace NightRacer.PlanetViewer
                 }
                 Shader.SetGlobalFloat("_PlanetGradeOn", 1f);
                 Shader.SetGlobalFloat("_PlanetTexOn", 1f);
+                Shader.SetGlobalFloat("_PlanetMacroOn", PresetIsLow() ? 0f : 1f);
                 Note = "ground look on: 4 CC0 PBR sets from " + dir + " (1024, DXT5 albedo+height / ao+normal+rough), mean roughness" + rm + ", " + (TexBytes / 1048576.0).ToString("0.0") + " MB, load " + sw.ElapsedMilliseconds + " ms, grass " + (GrassEnabled ? "on" : "off");
             }
-            catch (Exception e) { Note = "ground look off: " + e.Message; Enabled = false; Shader.SetGlobalFloat("_PlanetGradeOn", 0f); Shader.SetGlobalFloat("_PlanetTexOn", 0f); UnityEngine.Object.Destroy(m); return null; }
+            catch (Exception e) { Note = "ground look off: " + e.Message; Enabled = false; Shader.SetGlobalFloat("_PlanetGradeOn", 0f); Shader.SetGlobalFloat("_PlanetTexOn", 0f); Shader.SetGlobalFloat("_PlanetMacroOn", 0f); UnityEngine.Object.Destroy(m); return null; }
             ground = m; return m;
         }
     }
