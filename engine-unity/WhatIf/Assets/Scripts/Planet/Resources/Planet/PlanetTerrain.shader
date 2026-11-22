@@ -58,11 +58,8 @@ Shader "NightRacer/PlanetTerrain"
                     PlanetEvalAerialMacro(i.posWS, worldNormal, vc, graded, alb, n, ao, rough);
                 }
 
-                half3 v = normalize((half3)(_WorldSpaceCameraPos - i.posWS));
                 Light l = PlanetMainLight(i.posWS);
-                half3 c = (_PlanetMacroOn > 0.5)
-                    ? (PlanetShade(alb, n, v, l, ao, rough) + PlanetAdditionalLights(i.posWS, n, alb))
-                    : (alb * (PlanetLit(l, n) + PlanetAmbient(n)) + PlanetAdditionalLights(i.posWS, n, alb));
+                half3 c = alb * (PlanetLit(l, n) + PlanetAmbient(n) * ao) + PlanetAdditionalLights(i.posWS, n, alb);
                 if (w > 0.001h) c = lerp(c, PlanetWaterShade(vc.rgb, i.posWS, n, l), w);
                 c = PlanetFog(c, i.posWS);
                 return half4(c, 1);

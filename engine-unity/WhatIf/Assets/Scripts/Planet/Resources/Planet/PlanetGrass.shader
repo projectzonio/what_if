@@ -9,8 +9,8 @@ Shader "NightRacer/PlanetGrass"
         _UseTex ("Use Atlas Texture", Float) = 0
         _Cutoff ("Alpha Cutoff", Range(0, 1)) = 0.42
         _Tint ("Atlas Tint", Color) = (0.58, 0.66, 0.50, 1)
-        _Fade0 ("Fade start (m)", Float) = 50
-        _Fade1 ("Fade end (m)", Float) = 80
+        _Fade0 ("Fade start (m)", Float) = 42
+        _Fade1 ("Fade end (m)", Float) = 64
         _Base ("Base colour (fallback)", Color) = (0.17, 0.27, 0.07, 1)
         _Tip ("Tip colour (fallback)", Color) = (0.50, 0.62, 0.22, 1)
     }
@@ -29,9 +29,6 @@ Shader "NightRacer/PlanetGrass"
             #pragma multi_compile_instancing
             #pragma multi_compile _ _PLANET_RECV
             #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE
-            #pragma multi_compile_fragment _ _SHADOWS_SOFT
-            #pragma multi_compile _ _ADDITIONAL_LIGHTS
-            #pragma multi_compile _ _CLUSTER_LIGHT_LOOP
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
             #include "PlanetLight.hlsl"
@@ -57,6 +54,7 @@ Shader "NightRacer/PlanetGrass"
                 float3 posWS : TEXCOORD1;
                 float2 uv : TEXCOORD2;
                 half2 grassInfo : TEXCOORD3; // (rootHeight 0..1, distFade 0..1)
+                half3 amb : TEXCOORD4;
                 UNITY_VERTEX_INPUT_INSTANCE_ID
             };
 
@@ -78,6 +76,7 @@ Shader "NightRacer/PlanetGrass"
                     o.posWS = org;
                     o.uv = i.uv0;
                     o.grassInfo = half2(0.0h, 1.0h);
+                    o.amb = 0;
                     return o;
                 }
 
@@ -102,6 +101,7 @@ Shader "NightRacer/PlanetGrass"
                 o.posWS = wp;
                 o.uv = i.uv0;
                 o.grassInfo = half2(saturate((half)wgt), (half)smoothstep(_Fade0 * 0.65, _Fade1, dist));
+                o.amb = PlanetAmbient(half3(0, 1, 0));
                 return o;
             }
 
@@ -128,8 +128,8 @@ Shader "NightRacer/PlanetGrass"
                 }
                 half baseNdl = saturate(dot(half3(0, 1, 0), l.direction));
                 half ndl = lerp(saturate(baseNdl * 0.62h + 0.30h) * 0.85h, baseNdl * 0.95h, i.grassInfo.y);
-                half3 lit = l.color * (ndl * l.shadowAttenuation) + PlanetAmbient(half3(0, 1, 0));
-                half3 c = PlanetFog(alb * lit + PlanetAdditionalLights(i.posWS, half3(0, 1, 0), alb), i.posWS);
+                half3 lit = l.color * (ndl * l.shadowAttenuation) + i.amb;
+                half3 c = PlanetFog(alb * lit, i.posWS);
                 return half4(c, 1);
             }
             ENDHLSL

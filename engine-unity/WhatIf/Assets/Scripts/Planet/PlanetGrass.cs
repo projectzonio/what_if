@@ -17,8 +17,8 @@ namespace NightRacer.PlanetViewer
     /// </summary>
     public sealed class PlanetGrassLayer : IDisposable
     {
-        public const float Radius = 78f;
-        public const int MaxInstances = 8000;
+        public const float Radius = 64f;
+        public const int MaxInstances = 6000;
         const int PerCell = 24;
         const int Chunk = 1000;
 

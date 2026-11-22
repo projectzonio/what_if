@@ -9,8 +9,8 @@ Shader "NightRacer/PlanetGrassSeasonal"
         _PhenoMap ("Grass Pheno Atlas (RGBA linear)", 2D) = "white" {}
         _Cutoff ("Alpha Cutoff", Range(0, 1)) = 0.40
         _Tint ("Atlas Tint", Color) = (0.74, 0.78, 0.68, 1)
-        _Fade0 ("Fade start (m)", Float) = 50
-        _Fade1 ("Fade end (m)", Float) = 80
+        _Fade0 ("Fade start (m)", Float) = 42
+        _Fade1 ("Fade end (m)", Float) = 64
         _VegOverride ("Override (growth, season, snow, on)", Vector) = (1, 3, 0, 0)
         _GrassPheno ("Default Pheno (growth, season, snow, clusterPhase)", Vector) = (1, 3, 0, 0.5)
     }
@@ -29,9 +29,6 @@ Shader "NightRacer/PlanetGrassSeasonal"
             #pragma multi_compile_instancing
             #pragma multi_compile _ _PLANET_RECV
             #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE
-            #pragma multi_compile_fragment _ _SHADOWS_SOFT
-            #pragma multi_compile _ _ADDITIONAL_LIGHTS
-            #pragma multi_compile _ _CLUSTER_LIGHT_LOOP
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
             #include "PlanetLight.hlsl"
@@ -65,6 +62,7 @@ Shader "NightRacer/PlanetGrassSeasonal"
                 float2 uv : TEXCOORD2;
                 half4 phenoInfo : TEXCOORD3; // (growth, season, snow, clusterPhase)
                 half2 grassInfo : TEXCOORD4; // (rootHeight 0..1, distFade 0..1)
+                half3 amb : TEXCOORD5;
                 UNITY_VERTEX_INPUT_INSTANCE_ID
             };
 
@@ -90,6 +88,7 @@ Shader "NightRacer/PlanetGrassSeasonal"
                     o.uv = i.uv0;
                     o.phenoInfo = (half4)pInfo;
                     o.grassInfo = half2(0.0h, 1.0h);
+                    o.amb = 0;
                     return o;
                 }
 
@@ -109,6 +108,7 @@ Shader "NightRacer/PlanetGrassSeasonal"
                 o.uv = i.uv0;
                 o.phenoInfo = (half4)pInfo;
                 o.grassInfo = half2(saturate((half)wgt), (half)smoothstep(_Fade0 * 0.65, _Fade1, dist));
+                o.amb = PlanetAmbient(half3(0, 1, 0));
                 return o;
             }
 
@@ -131,7 +131,7 @@ Shader "NightRacer/PlanetGrassSeasonal"
                 #endif
                 half baseNdl = saturate(dot(half3(0, 1, 0), l.direction));
                 half ndl = lerp(saturate(baseNdl * 0.62h + 0.30h) * 0.85h, baseNdl * 0.95h, i.grassInfo.y);
-                half3 lit = l.color * (ndl * l.shadowAttenuation) + PlanetAmbient(half3(0, 1, 0));
+                half3 lit = l.color * (ndl * l.shadowAttenuation) + i.amb;
                 half3 gAlb = alb * lerp(0.75h, 0.96h, (half)pheno.b);
                 if (_PlanetTexOn > 0.5)
                 {
@@ -142,7 +142,7 @@ Shader "NightRacer/PlanetGrassSeasonal"
                     gAlb = lerp(groundRef * 0.65h, gAlb, smoothstep(0.0h, 0.55h, i.grassInfo.x));
                     gAlb = lerp(gAlb, groundRef, i.grassInfo.y);
                 }
-                half3 c = PlanetFog(gAlb * lit + PlanetAdditionalLights(i.posWS, half3(0, 1, 0), gAlb), i.posWS);
+                half3 c = PlanetFog(gAlb * lit, i.posWS);
                 return half4(c, 1);
             }
             ENDHLSL
