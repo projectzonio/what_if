@@ -106,15 +106,22 @@ half3 PlanetGradeGlobal(half4 vc)
     return lerp(vc.rgb, PlanetGradeVC(vc, _PlanetAvgGrass.rgb, _PlanetAvgForest.rgb, _PlanetAvgRock.rgb, _PlanetAvgBeach.rgb), (half)_PlanetGradeOn);
 }
 
+float PlanetHash21(float2 c)
+{
+    float2 p = frac(c * float2(0.1031, 0.1030));
+    p += dot(p, p.yx + 33.33);
+    return frac((p.x + p.y) * p.x);
+}
+
 /// RG-215: shared low-frequency value noise for near/far macro anti-tiling and aerial relief
 half PlanetMacroNoise(float2 nq)
 {
     float2 ni = floor(nq), nf = frac(nq);
     nf = nf * nf * (3.0 - 2.0 * nf);
-    float h00 = frac(sin(dot(ni, float2(12.9898, 78.233))) * 43758.5453);
-    float h10 = frac(sin(dot(ni + float2(1, 0), float2(12.9898, 78.233))) * 43758.5453);
-    float h01 = frac(sin(dot(ni + float2(0, 1), float2(12.9898, 78.233))) * 43758.5453);
-    float h11 = frac(sin(dot(ni + float2(1, 1), float2(12.9898, 78.233))) * 43758.5453);
+    float h00 = PlanetHash21(ni);
+    float h10 = PlanetHash21(ni + float2(1, 0));
+    float h01 = PlanetHash21(ni + float2(0, 1));
+    float h11 = PlanetHash21(ni + float2(1, 1));
     return (half)lerp(lerp(h00, h10, nf.x), lerp(h01, h11, nf.x), nf.y);
 }
 
@@ -175,10 +182,18 @@ void PlanetEvalAerialMacro(
     half tScale = (half)smoothstep(0.25, 0.75, n280);
 
     half4 aG = 0, aF = 0, aR = 0, aB = 0;
-    if (mw.x > 0.01h) aG = lerp(SAMPLE_TEXTURE2D(_PlanetGrassA, sampler_PlanetGrassA, uvMacro1), SAMPLE_TEXTURE2D(_PlanetGrassA, sampler_PlanetGrassA, uvMacro2), tScale);
-    if (mw.y > 0.01h) aF = lerp(SAMPLE_TEXTURE2D(_PlanetForestA, sampler_PlanetGrassA, uvMacro1), SAMPLE_TEXTURE2D(_PlanetForestA, sampler_PlanetGrassA, uvMacro2), tScale);
-    if (mw.z > 0.01h) aR = lerp(SAMPLE_TEXTURE2D(_PlanetRockA, sampler_PlanetGrassA, uvRock1), SAMPLE_TEXTURE2D(_PlanetRockA, sampler_PlanetGrassA, uvRock2), tScale * (1.0h - slopeRock * 0.55h));
-    if (mw.w > 0.01h) aB = lerp(SAMPLE_TEXTURE2D(_PlanetBeachA, sampler_PlanetGrassA, uvMacro1), SAMPLE_TEXTURE2D(_PlanetBeachA, sampler_PlanetGrassA, uvMacro2), tScale);
+    bool blendScale = dist < 3500.0 && tScale > 0.02h && tScale < 0.98h;
+    float2 uvFast = tScale <= 0.5h ? uvMacro1 : uvMacro2;
+    if (mw.x > 0.01h) aG = blendScale ? lerp(SAMPLE_TEXTURE2D(_PlanetGrassA, sampler_PlanetGrassA, uvMacro1), SAMPLE_TEXTURE2D(_PlanetGrassA, sampler_PlanetGrassA, uvMacro2), tScale) : SAMPLE_TEXTURE2D(_PlanetGrassA, sampler_PlanetGrassA, uvFast);
+    if (mw.y > 0.01h) aF = blendScale ? lerp(SAMPLE_TEXTURE2D(_PlanetForestA, sampler_PlanetGrassA, uvMacro1), SAMPLE_TEXTURE2D(_PlanetForestA, sampler_PlanetGrassA, uvMacro2), tScale) : SAMPLE_TEXTURE2D(_PlanetForestA, sampler_PlanetGrassA, uvFast);
+    if (mw.z > 0.01h)
+    {
+        half tRock = tScale * (1.0h - slopeRock * 0.55h);
+        aR = (dist < 3500.0 && tRock > 0.02h && tRock < 0.98h)
+            ? lerp(SAMPLE_TEXTURE2D(_PlanetRockA, sampler_PlanetGrassA, uvRock1), SAMPLE_TEXTURE2D(_PlanetRockA, sampler_PlanetGrassA, uvRock2), tRock)
+            : SAMPLE_TEXTURE2D(_PlanetRockA, sampler_PlanetGrassA, tRock <= 0.5h ? uvRock1 : uvRock2);
+    }
+    if (mw.w > 0.01h) aB = blendScale ? lerp(SAMPLE_TEXTURE2D(_PlanetBeachA, sampler_PlanetGrassA, uvMacro1), SAMPLE_TEXTURE2D(_PlanetBeachA, sampler_PlanetGrassA, uvMacro2), tScale) : SAMPLE_TEXTURE2D(_PlanetBeachA, sampler_PlanetGrassA, uvFast);
 
     half4 hh = half4(aG.a, aF.a, aR.a, aB.a);
     half4 s = (mw + hh) * step(0.01h, mw);
