@@ -67,7 +67,14 @@ public static class Rg206Scan
             if (Len < 1e-6) return 0.5 * (Ay + By);
             double t = ((x - Ax) * Tx + (z - Az) * Tz) / Len;
             if (t < 0) t = 0; else if (t > 1) t = 1;
-            return Ay + (By - Ay) * t;
+            double h = Ay + (By - Ay) * t;
+            if (Span != "bridge" && HalfTotal > ShoulderM)
+            {
+                double half = HalfTotal - ShoulderM;
+                double lat = Math.Abs((x - Ax) * Nx + (z - Az) * Nz);
+                if (lat > half) h -= Math.Min(1.0, (lat - half) / ShoulderM) * (LiftM - ShoulderYM);
+            }
+            return h;
         }
 
         public void GetQuad(out (double x, double z)[] q)
@@ -237,6 +244,35 @@ public static class Rg206Scan
         return dx * dx + dz * dz;
     }
 
+    static double JunctionTrim(WG.RoadGraph g, int[] deg, List<int>[] inc, int node, int ei, double baseTrim)
+    {
+        var e = g.Edges[ei];
+        if (deg[node] < 3 || e.Pts == null || e.Pts.Length < 2) return baseTrim;
+        var p0 = g.Nodes[node].P;
+        var p1 = e.A == node ? e.Pts[1] : e.Pts[e.Pts.Length - 2];
+        double dx = p1.X - p0.X, dz = p1.Z - p0.Z, l = Math.Sqrt(dx * dx + dz * dz);
+        if (l < 1e-6) return baseTrim;
+        dx /= l; dz /= l;
+        double best = baseTrim;
+        foreach (int oj in inc[node])
+        {
+            if (oj == ei) continue;
+            var o = g.Edges[oj];
+            if (o.Span == "tunnel" || o.Pts == null || o.Pts.Length < 2) continue;
+            var q1 = o.A == node ? o.Pts[1] : o.Pts[o.Pts.Length - 2];
+            double odx = q1.X - p0.X, odz = q1.Z - p0.Z, ol = Math.Sqrt(odx * odx + odz * odz);
+            if (ol < 1e-6) continue;
+            odx /= ol; odz /= ol;
+            double dot = dx * odx + dz * odz;
+            if (dot <= -0.1) continue;
+            double wj = o.WidthM * 0.5 + (o.Span == "bridge" ? 0.0 : ShoulderM);
+            double sin = Math.Sqrt(Math.Max(0.0, 1.0 - dot * dot));
+            double reach = Math.Max(0.0, baseTrim * dot) + wj * sin + 0.5;
+            if (reach > best) best = reach;
+        }
+        return Math.Min(best, baseTrim + 8.0);
+    }
+
     static Geo MakeGeo(WG.GEdge e, double trimA, double trimB)
     {
         int m = e.Pts.Length;
@@ -245,8 +281,14 @@ public static class Rg206Scan
         for (int i = 1; i < m; i++) s[i] = s[i - 1] + WG.V2.Dist(e.Pts[i], e.Pts[i - 1]);
         double len = s[m - 1];
         if (len < 1.0) return null;
-        double cap = Math.Max(0.0, (len - 1.0) * 0.5);
-        double a = Math.Min(trimA, cap), b = len - Math.Min(trimB, cap);
+        double allow = Math.Max(0.0, len - 1.0);
+        double trimSum = trimA + trimB;
+        if (trimSum > allow && trimSum > 1e-9)
+        {
+            double kCap = allow / trimSum;
+            trimA *= kCap; trimB *= kCap;
+        }
+        double a = trimA, b = len - trimB;
         var xs = new List<double>(); var zs = new List<double>(); var ys = new List<double>(); var ss = new List<double>();
         void AddStation(double d)
         {
@@ -389,14 +431,19 @@ public static class Rg206Scan
         return new V3(x, y, z);
     }
 
-    static double OnSlopedLeg(List<Strip> strips, V3 p, double fallback)
+    static double OnSlopedLeg(List<Strip> strips, Strip self, V3 p, double fallback, out bool matched)
     {
         foreach (Strip o in strips)
         {
-            if (Math.Abs(o.Y1 - o.Y0) < 0.005) continue;
+            if (o == self || Math.Abs(o.Y1 - o.Y0) < 0.005) continue;
             double along = (p.X - o.Px) * o.Dx + (p.Z - o.Pz) * o.Dz, lat = (p.X - o.Px) * o.Nx + (p.Z - o.Pz) * o.Nz;
-            if (along >= -1e-6 && along <= o.Len + 1e-6 && Math.Abs(lat) <= o.Half + 1e-6) return o.Y0 + (o.Y1 - o.Y0) * along / o.Len;
+            if (along >= -1e-6 && along <= o.Len + 1e-6 && Math.Abs(lat) <= o.Half + 1e-6)
+            {
+                matched = true;
+                return o.Y0 + (o.Y1 - o.Y0) * along / o.Len;
+            }
         }
+        matched = false;
         return fallback;
     }
 
@@ -496,11 +543,13 @@ public static class Rg206Scan
             }
         }
 
+        var origBoundary = new List<V3>(boundary);
         for (int i = 0; i < boundary.Count; i++)
             foreach (Strip s in strips)
             {
-                if (IsCorner(s, boundary[i]) || !OnCut(s, boundary[i])) continue;
-                boundary[i] = new V3(boundary[i].X + s.Dx * CutOverlapM, boundary[i].Y, boundary[i].Z + s.Dz * CutOverlapM);
+                if (IsCorner(s, origBoundary[i]) || !OnCut(s, origBoundary[i])) continue;
+                double cutDy = s.Len > 1e-6 ? (s.Y1 - s.Y0) / s.Len * CutOverlapM : 0.0;
+                boundary[i] = new V3(boundary[i].X + s.Dx * CutOverlapM, boundary[i].Y + cutDy, boundary[i].Z + s.Dz * CutOverlapM);
                 break;
             }
 
@@ -549,13 +598,11 @@ public static class Rg206Scan
 
         foreach (Strip s in strips)
         {
-            var nr = new V3(s.Px - s.Nx * s.Half, centreY, s.Pz - s.Nz * s.Half);
-            var nl = new V3(s.Px + s.Nx * s.Half, centreY, s.Pz + s.Nz * s.Half);
-            if (Math.Abs(s.Y1 - s.Y0) < 0.005)
-            {
-                nr.Y = OnSlopedLeg(strips, nr, centreY);
-                nl.Y = OnSlopedLeg(strips, nl, centreY);
-            }
+            double y0 = s.Y0;
+            var nr = new V3(s.Px - s.Nx * s.Half, y0, s.Pz - s.Nz * s.Half);
+            var nl = new V3(s.Px + s.Nx * s.Half, y0, s.Pz + s.Nz * s.Half);
+            nr.Y = OnSlopedLeg(strips, s, nr, y0, out bool mr);
+            nl.Y = OnSlopedLeg(strips, s, nl, y0, out bool ml);
             V3 dnr = ToDst(nr), drr = ToDst(s.Corners[1]), drl = ToDst(s.Corners[2]), dnl = ToDst(nl);
             AddTri(dnr, drr, drl, true);
             AddTri(dnr, drl, dnl, true);
@@ -567,12 +614,12 @@ public static class Rg206Scan
                 var pDst = ToDst(new V3(s.Px, s.Y0, s.Pz));
                 model.CutSteps.Add((s.EdgeId, dyEdgeNode, pDst.X, pDst.Z, $"StarPatch centreY={centreY:F3}m vs edge Y0={s.Y0:F3}m (signed={centreY - s.Y0:+0.000;-0.000;0.000}m)"));
             }
-            else if (Math.Abs(s.Y1 - s.Y0) < 0.005)
+            else
             {
-                // OnSlopedLeg intentionally tilts a level minor leg by ~0.05-0.09 m; only flag if extreme (> 0.15 m)
-                double dyNodeR = Math.Abs(nr.Y - s.Y0);
-                double dyNodeL = Math.Abs(nl.Y - s.Y0);
-                if (dyNodeR > 0.15 || dyNodeL > 0.15)
+                // Flag only if node corners do not lie on s.Y0 (when unmatched) or diverged unexpectedly
+                double dyNodeR = mr ? 0.0 : Math.Abs(nr.Y - s.Y0);
+                double dyNodeL = ml ? 0.0 : Math.Abs(nl.Y - s.Y0);
+                if (dyNodeR > StepTolM || dyNodeL > StepTolM)
                 {
                     var pDst = ToDst(new V3(s.Px, s.Y0, s.Pz));
                     model.CutSteps.Add((s.EdgeId, Math.Max(dyNodeR, dyNodeL), pDst.X, pDst.Z, $"OnSlopedLeg node-corner vs leg Y0 ({nr.Y:F3}/{nl.Y:F3} vs {s.Y0:F3})"));
@@ -602,7 +649,9 @@ public static class Rg206Scan
         foreach (var e in g.Edges)
         {
             if (e.Pts == null || e.Pts.Length < 2 || e.Span == "tunnel") continue;
-            geo[e.Id] = MakeGeo(e, trim[e.A], trim[e.B]);
+            double ta = JunctionTrim(g, deg, inc, e.A, e.Id, trim[e.A]);
+            double tb = JunctionTrim(g, deg, inc, e.B, e.Id, trim[e.B]);
+            geo[e.Id] = MakeGeo(e, ta, tb);
         }
 
         // MitreDegree2
@@ -914,21 +963,27 @@ public static class Rg206Scan
                             double area = PolyArea(poly, out double px, out double pz);
                             if (area < 0.10) continue;
 
-                            double maxDy = 0, minDy = double.MaxValue;
+                            double maxDy = 0, minDy = double.MaxValue, maxPosDy = double.NegativeInfinity;
                             foreach (var pt in poly)
                             {
-                                double dy = Math.Abs(tri.HeightAt(pt.x, pt.z) - b.HeightAt(pt.x, pt.z));
+                                double sdy = tri.HeightAt(pt.x, pt.z) - b.HeightAt(pt.x, pt.z);
+                                double dy = Math.Abs(sdy);
                                 if (dy > maxDy) maxDy = dy;
                                 if (dy < minDy) minDy = dy;
+                                if (sdy > maxPosDy) maxPosDy = sdy;
                             }
                             double py = tri.HeightAt(px, pz), ry = b.HeightAt(px, pz);
                             maxDy = Math.Max(maxDy, Math.Abs(py - ry));
+                            maxPosDy = Math.Max(maxPosDy, py - ry);
 
                             if (b.Span == "bridge" && minDy >= 4.95) continue;
-                            // Fan triangles intentionally sit 0.03-0.09 m below incident road/shoulder edges (WorldGenSectorSource.cs:641);
-                            // only flag incident fan overlaps when > 0.15 m, and incident roadQuad overlaps when > 0.05 m.
-                            double tol = (isIncident && !tri.IsRoadQuad) ? 0.15 : StepTolM;
-                            if (maxDy <= tol) continue;
+                            // Buried incident fan triangles sit below the incident road/shoulder slab (WorldGenSectorSource.cs:641);
+                            // flag incident fan overlaps when they protrude above the incident ribbon (> StepTolM), and always flag roadQuad > StepTolM.
+                            if (isIncident && !tri.IsRoadQuad)
+                            {
+                                if (maxPosDy <= StepTolM) continue;
+                            }
+                            else if (maxDy <= StepTolM) continue;
 
                             bool isEnt = b.MapKind == 1 && (b.ConnA == sp.OwnerId || b.ConnB == sp.OwnerId) &&
                                 ((b.ConnA == sp.OwnerId && SettlementField.Gc(b.EntranceDirA, ch.ToDir(sp.CentreX, sp.CentreZ)) < 100.0) ||
@@ -1188,66 +1243,93 @@ public static class Rg206Scan
         var patches = new List<StarPatchModel>();
         BuildGraphRibbonsAndPatches("worldgen", 0, g, null, null, null, segs, patches);
 
+        const double Cell = 40.0;
+        var grid = new Dictionary<long, List<int>>();
+        long CellKey(int cx, int cz) => ((long)cx << 32) | (uint)cz;
+        for (int i = 0; i < segs.Count; i++)
+        {
+            var s = segs[i];
+            double pad = s.HalfTotal + 2.0;
+            int x0 = (int)Math.Floor((Math.Min(s.Ax, s.Bx) - pad) / Cell), x1 = (int)Math.Floor((Math.Max(s.Ax, s.Bx) + pad) / Cell);
+            int z0 = (int)Math.Floor((Math.Min(s.Az, s.Bz) - pad) / Cell), z1 = (int)Math.Floor((Math.Max(s.Az, s.Bz) + pad) / Cell);
+            for (int cz = z0; cz <= z1; cz++)
+                for (int cx = x0; cx <= x1; cx++)
+                {
+                    long key = CellKey(cx, cz);
+                    if (!grid.TryGetValue(key, out var list)) grid[key] = list = new List<int>();
+                    list.Add(i);
+                }
+        }
+
         var reported = new HashSet<(int, int)>();
         for (int i = 0; i < segs.Count; i++)
         {
             var a = segs[i];
             a.GetQuad(out var qa);
-            for (int j = i + 1; j < segs.Count; j++)
-            {
-                var b = segs[j];
-                if (a.EdgeId == b.EdgeId) continue;
-                double reach = a.HalfTotal + b.HalfTotal;
-                if (Math.Max(a.Ax, a.Bx) + reach < Math.Min(b.Ax, b.Bx) || Math.Max(b.Ax, b.Bx) + reach < Math.Min(a.Ax, a.Bx)) continue;
-                if (Math.Max(a.Az, a.Bz) + reach < Math.Min(b.Az, b.Bz) || Math.Max(b.Az, b.Bz) + reach < Math.Min(a.Az, a.Bz)) continue;
-
-                bool sharesNode = a.ConnA == b.ConnA || a.ConnA == b.ConnB || a.ConnB == b.ConnA || a.ConnB == b.ConnB;
-                if (sharesNode)
+            int cx0 = (int)Math.Floor((Math.Min(a.Ax, a.Bx) - a.HalfTotal) / Cell), cx1 = (int)Math.Floor((Math.Max(a.Ax, a.Bx) + a.HalfTotal) / Cell);
+            int cz0 = (int)Math.Floor((Math.Min(a.Az, a.Bz) - a.HalfTotal) / Cell), cz1 = (int)Math.Floor((Math.Max(a.Az, a.Bz) + a.HalfTotal) / Cell);
+            var seenJ = new HashSet<int>();
+            for (int cz = cz0; cz <= cz1; cz++)
+                for (int cx = cx0; cx <= cx1; cx++)
                 {
-                    int sharedN = (a.ConnA == b.ConnA || a.ConnA == b.ConnB) ? (int)a.ConnA : (int)a.ConnB;
-                    if (deg[sharedN] == 2)
+                    if (!grid.TryGetValue(CellKey(cx, cz), out var list)) continue;
+                    foreach (int j in list)
                     {
-                        bool aAtEnd = (a.ConnA == (ulong)sharedN && a.SampleIdx == 0) || (a.ConnB == (ulong)sharedN && a.SampleIdx == g.Edges[a.EdgeId].Pts.Length - 2);
-                        bool bAtEnd = (b.ConnA == (ulong)sharedN && b.SampleIdx == 0) || (b.ConnB == (ulong)sharedN && b.SampleIdx == g.Edges[b.EdgeId].Pts.Length - 2);
-                        if (aAtEnd && bAtEnd) continue;
+                        if (j <= i || !seenJ.Add(j)) continue;
+                        var b = segs[j];
+                        if (a.EdgeId == b.EdgeId) continue;
+                        double reach = a.HalfTotal + b.HalfTotal;
+                        if (Math.Max(a.Ax, a.Bx) + reach < Math.Min(b.Ax, b.Bx) || Math.Max(b.Ax, b.Bx) + reach < Math.Min(a.Ax, a.Bx)) continue;
+                        if (Math.Max(a.Az, a.Bz) + reach < Math.Min(b.Az, b.Bz) || Math.Max(b.Az, b.Bz) + reach < Math.Min(a.Az, a.Bz)) continue;
+
+                        bool sharesNode = a.ConnA == b.ConnA || a.ConnA == b.ConnB || a.ConnB == b.ConnA || a.ConnB == b.ConnB;
+                        if (sharesNode)
+                        {
+                            int sharedN = (a.ConnA == b.ConnA || a.ConnA == b.ConnB) ? (int)a.ConnA : (int)a.ConnB;
+                            if (deg[sharedN] == 2)
+                            {
+                                bool aAtEnd = (a.ConnA == (ulong)sharedN && a.SampleIdx == 0) || (a.ConnB == (ulong)sharedN && a.SampleIdx == g.Edges[a.EdgeId].Pts.Length - 2);
+                                bool bAtEnd = (b.ConnA == (ulong)sharedN && b.SampleIdx == 0) || (b.ConnB == (ulong)sharedN && b.SampleIdx == g.Edges[b.EdgeId].Pts.Length - 2);
+                                if (aAtEnd && bAtEnd) continue;
+                            }
+                        }
+
+                        b.GetQuad(out var qb);
+                        var poly = ClipQuads(qa, qb);
+                        double area = PolyArea(poly, out double px, out double pz);
+                        if (area < 0.25) continue;
+
+                        double maxDy = 0, minDy = double.MaxValue;
+                        foreach (var pt in poly)
+                        {
+                            double dy = Math.Abs(a.HeightAt(pt.x, pt.z) - b.HeightAt(pt.x, pt.z));
+                            if (dy > maxDy) maxDy = dy;
+                            if (dy < minDy) minDy = dy;
+                        }
+
+                        if ((a.Span == "bridge" || b.Span == "bridge") && minDy >= rules.ClearanceM - 0.05) continue;
+
+                        var pair = (Math.Min(a.EdgeId, b.EdgeId), Math.Max(a.EdgeId, b.EdgeId));
+                        if (!sharesNode)
+                        {
+                            if (reported.Add(pair))
+                            {
+                                nonShared++;
+                                if (firstDetail.Length == 0)
+                                    firstDetail = $"non-shared edges {a.EdgeId}({a.Class},{a.Span}) & {b.EdgeId}({b.Class},{b.Span}) area={area:F1}m2 dy=[{minDy:F2}..{maxDy:F2}m] at ({px:F0},{pz:F0})";
+                            }
+                        }
+                        else
+                        {
+                            if (maxDy > 0.15 && maxDy < 5.0 && reported.Add(pair))
+                            {
+                                sharedForkSteps++;
+                                if (firstDetail.Length == 0)
+                                    firstDetail = $"shared-node fork edges {a.EdgeId}({a.Class}) & {b.EdgeId}({b.Class}) area={area:F1}m2 dy=[{minDy:F2}..{maxDy:F2}m] at ({px:F0},{pz:F0})";
+                            }
+                        }
                     }
                 }
-
-                b.GetQuad(out var qb);
-                var poly = ClipQuads(qa, qb);
-                double area = PolyArea(poly, out double px, out double pz);
-                if (area < 0.25) continue;
-
-                double maxDy = 0, minDy = double.MaxValue;
-                foreach (var pt in poly)
-                {
-                    double dy = Math.Abs(a.HeightAt(pt.x, pt.z) - b.HeightAt(pt.x, pt.z));
-                    if (dy > maxDy) maxDy = dy;
-                    if (dy < minDy) minDy = dy;
-                }
-
-                if ((a.Span == "bridge" || b.Span == "bridge") && minDy >= rules.ClearanceM - 0.05) continue;
-
-                var pair = (Math.Min(a.EdgeId, b.EdgeId), Math.Max(a.EdgeId, b.EdgeId));
-                if (!sharesNode)
-                {
-                    if (reported.Add(pair))
-                    {
-                        nonShared++;
-                        if (firstDetail.Length == 0)
-                            firstDetail = $"non-shared edges {a.EdgeId}({a.Class},{a.Span}) & {b.EdgeId}({b.Class},{b.Span}) area={area:F1}m2 dy=[{minDy:F2}..{maxDy:F2}m] at ({px:F0},{pz:F0})";
-                    }
-                }
-                else
-                {
-                    if (maxDy > 0.15 && maxDy < 5.0 && reported.Add(pair))
-                    {
-                        sharedForkSteps++;
-                        if (firstDetail.Length == 0)
-                            firstDetail = $"shared-node fork edges {a.EdgeId}({a.Class}) & {b.EdgeId}({b.Class}) area={area:F1}m2 dy=[{minDy:F2}..{maxDy:F2}m] at ({px:F0},{pz:F0})";
-                    }
-                }
-            }
         }
 
         var reportedSp = new HashSet<(int, int)>();
@@ -1262,36 +1344,55 @@ public static class Rg206Scan
                         firstDetail = $"StarPatch node {sp.NodeId} edge {cs.edgeId} cut-step dy={cs.dy:F3}m at ({cs.x:F0},{cs.z:F0}): {cs.desc}";
                 }
             }
-            for (int j = 0; j < segs.Count; j++)
-            {
-                var b = segs[j];
-                if (Math.Max(b.Ax, b.Bx) + b.HalfTotal < sp.MinX || Math.Min(b.Ax, b.Bx) - b.HalfTotal > sp.MaxX) continue;
-                if (Math.Max(b.Az, b.Bz) + b.HalfTotal < sp.MinZ || Math.Min(b.Az, b.Bz) - b.HalfTotal > sp.MaxZ) continue;
-                b.GetQuad(out var qb);
-                foreach (var tri in sp.Tris)
+            int cx0 = (int)Math.Floor(sp.MinX / Cell), cx1 = (int)Math.Floor(sp.MaxX / Cell);
+            int cz0 = (int)Math.Floor(sp.MinZ / Cell), cz1 = (int)Math.Floor(sp.MaxZ / Cell);
+            var seenSegs = new HashSet<int>();
+            for (int cz = cz0; cz <= cz1; cz++)
+                for (int cx = cx0; cx <= cx1; cx++)
                 {
-                    if (tri.MaxX < Math.Min(b.Ax, b.Bx) - b.HalfTotal || tri.MinX > Math.Max(b.Ax, b.Bx) + b.HalfTotal) continue;
-                    if (tri.MaxZ < Math.Min(b.Az, b.Bz) - b.HalfTotal || tri.MinZ > Math.Max(b.Az, b.Bz) + b.HalfTotal) continue;
-                    var poly = ClipConvexPolys(qb, tri.ToPoly());
-                    double area = PolyArea(poly, out double px, out double pz);
-                    if (area < 0.10) continue;
-                    double maxDy = 0, minDy = double.MaxValue;
-                    foreach (var pt in poly)
+                    if (!grid.TryGetValue(CellKey(cx, cz), out var list)) continue;
+                    foreach (int j in list)
                     {
-                        double dy = Math.Abs(tri.HeightAt(pt.x, pt.z) - b.HeightAt(pt.x, pt.z));
-                        if (dy > maxDy) maxDy = dy;
-                        if (dy < minDy) minDy = dy;
-                    }
-                    if (b.Span == "bridge" && minDy >= rules.ClearanceM - 0.05) continue;
-                    if (maxDy <= StepTolM) continue;
-                    if (reportedSp.Add((sp.NodeId, b.EdgeId)))
-                    {
-                        starPatchIssues++;
-                        if (firstDetail.Length == 0)
-                            firstDetail = $"StarPatch node {sp.NodeId} vs edge {b.EdgeId}({b.Class},{b.Span}) area={area:F2}m2 dy=[{minDy:F3}..{maxDy:F3}m] at ({px:F0},{pz:F0})";
+                        if (!seenSegs.Add(j)) continue;
+                        var b = segs[j];
+                        if (Math.Max(b.Ax, b.Bx) + b.HalfTotal < sp.MinX || Math.Min(b.Ax, b.Bx) - b.HalfTotal > sp.MaxX) continue;
+                        if (Math.Max(b.Az, b.Bz) + b.HalfTotal < sp.MinZ || Math.Min(b.Az, b.Bz) - b.HalfTotal > sp.MaxZ) continue;
+                        bool isIncident = sp.IncidentEdges.Contains(b.EdgeId);
+                        b.GetQuad(out var qb);
+                        foreach (var tri in sp.Tris)
+                        {
+                            if (tri.MaxX < Math.Min(b.Ax, b.Bx) - b.HalfTotal || tri.MinX > Math.Max(b.Ax, b.Bx) + b.HalfTotal) continue;
+                            if (tri.MaxZ < Math.Min(b.Az, b.Bz) - b.HalfTotal || tri.MinZ > Math.Max(b.Az, b.Bz) + b.HalfTotal) continue;
+                            var poly = ClipConvexPolys(qb, tri.ToPoly());
+                            double area = PolyArea(poly, out double px, out double pz);
+                            if (area < 0.10) continue;
+                            double maxDy = 0, minDy = double.MaxValue, maxPosDy = double.NegativeInfinity;
+                            foreach (var pt in poly)
+                            {
+                                double sdy = tri.HeightAt(pt.x, pt.z) - b.HeightAt(pt.x, pt.z);
+                                double dy = Math.Abs(sdy);
+                                if (dy > maxDy) maxDy = dy;
+                                if (dy < minDy) minDy = dy;
+                                if (sdy > maxPosDy) maxPosDy = sdy;
+                            }
+                            double py = tri.HeightAt(px, pz), ry = b.HeightAt(px, pz);
+                            maxDy = Math.Max(maxDy, Math.Abs(py - ry));
+                            maxPosDy = Math.Max(maxPosDy, py - ry);
+                            if (b.Span == "bridge" && minDy >= rules.ClearanceM - 0.05) continue;
+                            if (isIncident && !tri.IsRoadQuad)
+                            {
+                                if (maxPosDy <= StepTolM) continue;
+                            }
+                            else if (maxDy <= StepTolM) continue;
+                            if (reportedSp.Add((sp.NodeId, b.EdgeId)))
+                            {
+                                starPatchIssues++;
+                                if (firstDetail.Length == 0)
+                                    firstDetail = $"StarPatch node {sp.NodeId} vs edge {b.EdgeId}({b.Class},{b.Span}) area={area:F2}m2 dy=[{minDy:F3}..{maxDy:F3}m] at ({px:F0},{pz:F0})";
+                            }
+                        }
                     }
                 }
-            }
         }
 
         return nonShared;

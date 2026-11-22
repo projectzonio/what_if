@@ -270,6 +270,89 @@ namespace NightRacer.WorldGen
             return Violations(s, y, 1.0 / (WorldRules.VRadiusMin(roadClass, true) * scale), 1.0 / (WorldRules.VRadiusMin(roadClass, false) * scale), VcCountTol);
         }
 
+        /// <summary>RG-217: when pinned junction nodes (nodeY) contradict basin bounds or JunctionGrade/plateau caps on a later road,
+        /// progressively relax soft bounds around contradicting samples so pinned junction heights hold identically across all incident edges.</summary>
+        int RelaxToFeasible(RoadSamples rs, Dictionary<int, int> deg, double[] target, double[] lo, double[] hi, double[] g, bool[] pinned, double gBase, double gMax, double[] y)
+        {
+            int m = rs.M;
+            var lo2 = new double[m]; var hi2 = new double[m];
+            int bad = SolveProfile(rs.S, target, lo, hi, g, y, lo2, hi2);
+            if (bad == 0) return 0;
+
+            bool[] MarkConflicts()
+            {
+                var c = new bool[m];
+                for (int k = 0; k < m; k++)
+                {
+                    if (lo2[k] <= hi2[k] + 1e-9) continue;
+                    // Mark the enclosing cut-to-cut span(s) and a 150 m neighbourhood
+                    int c0 = 0, c1 = m - 1;
+                    for (int ci = 0; ci < rs.CutIdx.Count; ci++)
+                    {
+                        int idx = rs.CutIdx[ci];
+                        if (idx <= k) c0 = idx;
+                        if (idx >= k && c1 == m - 1) c1 = idx;
+                    }
+                    for (int j = c0; j <= c1; j++) c[j] = true;
+                    for (int j = 0; j < m; j++) if (Math.Abs(rs.S[j] - rs.S[k]) <= 150.0) c[j] = true;
+                }
+                return c;
+            }
+
+            // 1. Widen basin bounds on non-pinned samples in the conflict zone up to BasinCutRelaxed / BasinFillRelaxed
+            var conf = MarkConflicts();
+            for (int j = 0; j < m; j++)
+            {
+                if (!conf[j] || pinned[j] || !_terrain.InBasin(rs.P[j].X, rs.P[j].Z)) continue;
+                lo[j] = Math.Min(lo[j], rs.Nat[j] - BasinCutRelaxed);
+                hi[j] = Math.Max(hi[j], rs.Nat[j] + BasinFillRelaxed);
+            }
+            bad = SolveProfile(rs.S, target, lo, hi, g, y, lo2, hi2);
+            if (bad == 0) return 0;
+
+            // 2a. Relax JunctionGrade (0.03) up to gBase on non-plateau intervals NOT directly adjacent to a degree>=3 node
+            var nodeAdj = new bool[g.Length];
+            for (int ci = 0; ci < rs.CutIdx.Count; ci++)
+            {
+                int idx = rs.CutIdx[ci], node = rs.CutNode[ci];
+                if (!deg.TryGetValue(node, out int d) || d < 3) continue;
+                if (idx - 1 >= 0) nodeAdj[idx - 1] = true;
+                if (idx < g.Length) nodeAdj[idx] = true;
+            }
+            conf = MarkConflicts();
+            for (int i = 0; i < g.Length; i++)
+                if ((conf[i] || conf[i + 1]) && !nodeAdj[i] && g[i] > 0 && g[i] < gBase) g[i] = gBase;
+            bad = SolveProfile(rs.S, target, lo, hi, g, y, lo2, hi2);
+            if (bad == 0) return 0;
+
+            // 2b. Only if still infeasible, relax JunctionGrade on node-adjacent intervals too
+            conf = MarkConflicts();
+            for (int i = 0; i < g.Length; i++)
+                if ((conf[i] || conf[i + 1]) && g[i] > 0 && g[i] < gBase) g[i] = gBase;
+            bad = SolveProfile(rs.S, target, lo, hi, g, y, lo2, hi2);
+            if (bad == 0) return 0;
+
+            // 3. Relax minor-leg plateau grade (0.0) up to gBase in the conflict zone if two pinned nodes still contradict
+            conf = MarkConflicts();
+            for (int i = 0; i < g.Length; i++)
+                if ((conf[i] || conf[i + 1]) && g[i] < gBase) g[i] = gBase;
+            bad = SolveProfile(rs.S, target, lo, hi, g, y, lo2, hi2);
+            if (bad == 0) return 0;
+
+            // 4. If a pinned entrance node lies beyond BasinFillRelaxed / BasinCutRelaxed, widen non-pinned basin bounds by EntranceSlackM and allow gMax
+            conf = MarkConflicts();
+            for (int j = 0; j < m; j++)
+            {
+                if (!conf[j] || pinned[j] || !_terrain.InBasin(rs.P[j].X, rs.P[j].Z)) continue;
+                lo[j] = Math.Min(lo[j], rs.Nat[j] - BasinCut - EntranceSlackM);
+                hi[j] = Math.Max(hi[j], rs.Nat[j] + BasinFill + EntranceSlackM);
+            }
+            for (int i = 0; i < g.Length; i++)
+                if ((conf[i] || conf[i + 1]) && g[i] < gMax) g[i] = gMax;
+            bad = SolveProfile(rs.S, target, lo, hi, g, y, lo2, hi2);
+            return bad;
+        }
+
         /// <summary>Fallback when a sag or crest cannot be rounded inside a settlement basin (the basin fill/cut limit contradicts the curve): within 600 m of each such station the basin
         /// bounds widen from fill 3 m / cut 4 m to fill 5.9 m / cut 11.5 m (inside the 6 m / 12 m validator limits). Logged by count; pins never move. Returns true when a bound changed.</summary>
         bool RelaxBasinBounds(RoadSamples rs, bool[] pinned, double[] lo, double[] hi, double[] y)
@@ -537,18 +620,19 @@ namespace NightRacer.WorldGen
                     if (i0 >= 0 && i1 > i0) rs.CrossRanges.Add(new[] { i0, i1 });
                 }
 
+            double gMax = _rules.Of(r.Class).MaxGradePct / 100.0;
             int bad = 0;
             List<SpanRun> runs = new List<SpanRun>();
             var y = rs.Y;
             var d2 = new double[m];
             for (int pass = 0; pass <= RefitPasses; pass++)
             {
-                using (new Prof.Scope("PR.Solve")) bad = SolveProfile(rs.S, target, lo, hi, g, y);
+                using (new Prof.Scope("PR.Solve")) bad = RelaxToFeasible(rs, deg, target, lo, hi, g, pinned, gBase, gMax, y);
                 using (new Prof.Scope("PR.VCurves")) vcBad = VerticalCurves(rs, target, lo, hi, g, pinned, y);
                 bool relaxed; using (new Prof.Scope("PR.Relax")) relaxed = vcBad > 0 && RelaxBasinBounds(rs, pinned, lo, hi, y);
                 if (relaxed)
                 {
-                    using (new Prof.Scope("PR.Solve")) bad = SolveProfile(rs.S, target, lo, hi, g, y);
+                    using (new Prof.Scope("PR.Solve")) bad = RelaxToFeasible(rs, deg, target, lo, hi, g, pinned, gBase, gMax, y);
                     using (new Prof.Scope("PR.VCurves")) vcBad = VerticalCurves(rs, target, lo, hi, g, pinned, y);
                 }
                 runs.Clear();
@@ -633,7 +717,7 @@ namespace NightRacer.WorldGen
                 }
                 if (adjusted)
                 {
-                    using (new Prof.Scope("PR.Solve")) bad = SolveProfile(rs.S, target, lo, hi, g, y);
+                    using (new Prof.Scope("PR.Solve")) bad = RelaxToFeasible(rs, deg, target, lo, hi, g, pinned, gBase, gMax, y);
                     using (new Prof.Scope("PR.VCurves")) vcBad = VerticalCurves(rs, target, lo, hi, g, pinned, y);
                 }
             }

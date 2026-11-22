@@ -15,16 +15,25 @@ namespace NightRacer.StreamingRuntime
 
         public struct RibbonQuad
         {
-            public int MapIdx, Edge, Sample, NodeA, NodeB;
+            public int MapIdx, MapKind, Edge, Sample, NodeA, NodeB;
+            public ulong OwnerId, ConnA, ConnB;
             public string MapName, CorridorPrefix;
             public bool Bridge, IsStartEnd, IsEndEnd;
+            public WhatIf.Planet.Vec3 EntranceDirA, EntranceDirB;
             public double Ax, Az, Ay, Bx, Bz, By, Tx, Tz, Nx, Nz, Len, HalfTotal;
             public double HeightAt(double x, double z)
             {
                 if (Len < 1e-6) return 0.5 * (Ay + By);
                 double t = ((x - Ax) * Tx + (z - Az) * Tz) / Len;
                 if (t < 0) t = 0; else if (t > 1) t = 1;
-                return Ay + (By - Ay) * t;
+                double h = Ay + (By - Ay) * t;
+                if (!Bridge && HalfTotal > ShoulderM)
+                {
+                    double half = HalfTotal - ShoulderM;
+                    double lat = Math.Abs((x - Ax) * Nx + (z - Az) * Nz);
+                    if (lat > half) h -= Math.Min(1.0, (lat - half) / ShoulderM) * (Lift - ShoulderY);
+                }
+                return h;
             }
             public NightRacer.WorldGen.V2[] Quad()
             {
@@ -39,8 +48,74 @@ namespace NightRacer.StreamingRuntime
             }
         }
 
-        /// <summary>RG-206: projects all non-tunnel ribbon segments of this map that lie in loadedSectors into commonCh for the cross-map 3D overlap &amp; clearance gate.</summary>
+        public struct PatchTri
+        {
+            public double Ax, Ay, Az, Bx, By, Bz, Cx, Cy, Cz;
+            public bool IsRoadQuad;
+            public double MinX, MaxX, MinZ, MaxZ;
+            public PatchTri(double ax, double ay, double az, double bx, double by, double bz, double cx, double cy, double cz, bool rq)
+            {
+                Ax = ax; Ay = ay; Az = az; Bx = bx; By = by; Bz = bz; Cx = cx; Cy = cy; Cz = cz; IsRoadQuad = rq;
+                MinX = Math.Min(ax, Math.Min(bx, cx)); MaxX = Math.Max(ax, Math.Max(bx, cx));
+                MinZ = Math.Min(az, Math.Min(bz, cz)); MaxZ = Math.Max(az, Math.Max(bz, cz));
+            }
+            public double HeightAt(double x, double z)
+            {
+                double v0x = Bx - Ax, v0z = Bz - Az, v1x = Cx - Ax, v1z = Cz - Az, v2x = x - Ax, v2z = z - Az;
+                double d00 = v0x * v0x + v0z * v0z, d01 = v0x * v1x + v0z * v1z, d11 = v1x * v1x + v1z * v1z;
+                double d20 = v2x * v0x + v2z * v0z, d21 = v2x * v1x + v2z * v1z, den = d00 * d11 - d01 * d01;
+                if (Math.Abs(den) < 1e-12) return (Ay + By + Cz * 0 + Cy) / 3.0;
+                double v = (d11 * d20 - d01 * d21) / den, w = (d00 * d21 - d01 * d20) / den;
+                return (1.0 - v - w) * Ay + v * By + w * Cy;
+            }
+            public NightRacer.WorldGen.V2[] Poly() => new[] { new NightRacer.WorldGen.V2(Ax, Az), new NightRacer.WorldGen.V2(Bx, Bz), new NightRacer.WorldGen.V2(Cx, Cz) };
+        }
+
+        public sealed class StarPatchModel
+        {
+            public int MapIdx, MapKind, NodeId;
+            public ulong OwnerId;
+            public string MapName;
+            public double MinX, MaxX, MinZ, MaxZ;
+            public HashSet<int> IncidentEdges = new HashSet<int>();
+            public List<PatchTri> Tris = new List<PatchTri>();
+            public List<string> CutSteps = new List<string>();
+        }
+
+        public static List<NightRacer.WorldGen.V2> ClipConvexPolys(NightRacer.WorldGen.V2[] subj, NightRacer.WorldGen.V2[] clip)
+        {
+            double sa = 0;
+            for (int i = 0; i < clip.Length; i++) { var p0 = clip[i]; var p1 = clip[(i + 1) % clip.Length]; sa += p0.X * p1.Z - p1.X * p0.Z; }
+            bool ccw = sa >= 0;
+            var poly = new List<NightRacer.WorldGen.V2>(subj);
+            for (int i = 0; i < clip.Length && poly.Count > 0; i++)
+            {
+                var a = clip[i]; var b = clip[(i + 1) % clip.Length];
+                if (!ccw) { var tmp = a; a = b; b = tmp; }
+                double ex = b.X - a.X, ez = b.Z - a.Z;
+                var input = poly; poly = new List<NightRacer.WorldGen.V2>();
+                var s = input[input.Count - 1]; double sVal = ex * (s.Z - a.Z) - ez * (s.X - a.X);
+                for (int j = 0; j < input.Count; j++)
+                {
+                    var e = input[j]; double eVal = ex * (e.Z - a.Z) - ez * (e.X - a.X);
+                    if (eVal >= -1e-9)
+                    {
+                        if (sVal < -1e-9) { double t = sVal / (sVal - eVal); poly.Add(new NightRacer.WorldGen.V2(s.X + (e.X - s.X) * t, s.Z + (e.Z - s.Z) * t)); }
+                        poly.Add(e);
+                    }
+                    else if (sVal >= -1e-9) { double t = sVal / (sVal - eVal); poly.Add(new NightRacer.WorldGen.V2(s.X + (e.X - s.X) * t, s.Z + (e.Z - s.Z) * t)); }
+                    s = e; sVal = eVal;
+                }
+            }
+            return poly;
+        }
+
         public void CollectRibbonQuads(int mapIdx, string mapName, WhatIf.Planet.Anchors.Chart mapCh, WhatIf.Planet.Anchors.Chart commonCh, HashSet<WhatIf.Planet.SectorId> loadedSectors, List<RibbonQuad> dst)
+            => CollectRibbonQuads(mapIdx, mapName, 0, 0, 0, 0, default, default, mapCh, commonCh, loadedSectors, dst);
+
+        /// <summary>RG-206 / RG-217: projects all non-tunnel ribbon segments of this map that lie in loadedSectors into commonCh for the cross-map 3D overlap, entrance &amp; clearance gate.</summary>
+        public void CollectRibbonQuads(int mapIdx, string mapName, int mapKind, ulong ownerId, ulong connA, ulong connB, WhatIf.Planet.Vec3 entDirA, WhatIf.Planet.Vec3 entDirB,
+            WhatIf.Planet.Anchors.Chart mapCh, WhatIf.Planet.Anchors.Chart commonCh, HashSet<WhatIf.Planet.SectorId> loadedSectors, List<RibbonQuad> dst)
         {
             string corrPrefix = "";
             if (mapName != null && mapName.StartsWith("corridor ", StringComparison.Ordinal))
@@ -65,16 +140,142 @@ namespace NightRacer.StreamingRuntime
                     double tx = dx / len, tz = dz / len;
                     dst.Add(new RibbonQuad
                     {
-                        MapIdx = mapIdx, MapName = mapName, CorridorPrefix = corrPrefix,
+                        MapIdx = mapIdx, MapKind = mapKind, OwnerId = ownerId, ConnA = connA, ConnB = connB,
+                        MapName = mapName, CorridorPrefix = corrPrefix,
                         Edge = g.Edge, Sample = k, NodeA = e.A, NodeB = e.B,
                         Bridge = g.Bridge,
                         IsStartEnd = k < 2 && degree[e.A] == 1,
                         IsEndEnd = k >= g.N - 3 && degree[e.B] == 1,
+                        EntranceDirA = entDirA, EntranceDirB = entDirB,
                         Ax = ax, Az = az, Ay = g.Y[k] - Lift,
                         Bx = bx, Bz = bz, By = g.Y[k + 1] - Lift,
                         Tx = tx, Tz = tz, Nx = -tz, Nz = tx, Len = len, HalfTotal = hw
                     });
                 }
+            }
+        }
+
+        /// <summary>RG-217: collects loaded StarPatch junction models (fan + roadQuad + cut-step checks) in commonCh datum (minus Lift) to mirror Rg206Scan in PlanetView.RoadCheck.</summary>
+        public void CollectStarPatches(int mapIdx, string mapName, int mapKind, ulong ownerId, WhatIf.Planet.Anchors.Chart mapCh, WhatIf.Planet.Anchors.Chart commonCh,
+            HashSet<WhatIf.Planet.SectorId> loadedSectors, List<StarPatchModel> dst)
+        {
+            for (int node = 0; node < Graph.Nodes.Count; node++)
+            {
+                if (degree[node] < 3) continue;
+                var gn = Graph.Nodes[node];
+                if (loadedSectors != null && !loadedSectors.Contains(WhatIf.Planet.SectorId.At(mapCh.ToDir(gn.P.X, gn.P.Z)))) continue;
+                var strips = new List<Strip>();
+                var stripEdges = new List<int>();
+                foreach (int ei in incident[node])
+                {
+                    Strip s = MakeStrip(node, ei);
+                    if (s != null) { strips.Add(s); stripEdges.Add(ei); }
+                }
+                if (strips.Count == 0) continue;
+                double px = gn.P.X, pz = gn.P.Z;
+                var bx = new List<double>(); var bz = new List<double>();
+                foreach (Strip s in strips)
+                {
+                    for (int q = 0; q < 4; q++) { bx.Add(s.Vx[q]); bz.Add(s.Vz[q]); }
+                    bx.Add(s.Cx + s.Nx * s.Half); bz.Add(s.Cz + s.Nz * s.Half); bx.Add(s.Cx - s.Nx * s.Half); bz.Add(s.Cz - s.Nz * s.Half);
+                }
+                for (int i = 0; i < strips.Count; i++)
+                    for (int j = i + 1; j < strips.Count; j++)
+                        for (int qi = 0; qi < 3; qi++)
+                            for (int qj = 0; qj < 3; qj++)
+                            {
+                                Strip a = strips[i], b = strips[j];
+                                SegHit(a.Vx[qi], a.Vz[qi], a.Vx[qi + 1], a.Vz[qi + 1], b.Vx[qj], b.Vz[qj], b.Vx[qj + 1], b.Vz[qj + 1], bx, bz);
+                            }
+                var ang = new List<double>();
+                for (int i = 0; i < bx.Count; i++) { double dx = bx[i] - px, dz = bz[i] - pz; if (dx * dx + dz * dz >= 1e-10) ang.Add(Math.Atan2(dz, dx)); }
+                ang.Sort();
+                var boundary = new List<Vector3>(); var owner = new List<Strip>();
+                double last = double.NegativeInfinity; const double eps = 1e-7;
+                foreach (double th in ang)
+                {
+                    if (th - last < 1e-9) continue; last = th;
+                    double ux = Math.Cos(th), uz = Math.Sin(th);
+                    for (int side = -1; side <= 1; side += 2)
+                    {
+                        double vx = Math.Cos(th + side * eps), vz = Math.Sin(th + side * eps), r = 0; Strip own = null;
+                        foreach (Strip s in strips) { if (vx * s.Dx + vz * s.Dz >= 0) { double t = StripExit(s, ux, uz); if (t > r) { r = t; own = s; } } }
+                        Vector3 p = StarPoint(strips, own, px + ux * r, pz + uz * r, (float)gn.Y + Lift);
+                        if (boundary.Count > 0 && (boundary[boundary.Count - 1] - p).sqrMagnitude < 1e-10f) continue;
+                        boundary.Add(p); owner.Add(own);
+                    }
+                }
+                if (boundary.Count > 1 && (boundary[0] - boundary[boundary.Count - 1]).sqrMagnitude < 1e-10f) { boundary.RemoveAt(boundary.Count - 1); owner.RemoveAt(owner.Count - 1); }
+                for (int i = 0; i < boundary.Count && boundary.Count >= 3; i++)
+                {
+                    if (owner[i] != null) continue;
+                    int ip = (i + boundary.Count - 1) % boundary.Count, inx = (i + 1) % boundary.Count;
+                    Strip sa = owner[ip], sb = owner[inx];
+                    if (sa == null || sb == null || sa == sb) continue;
+                    Vector3 pa = boundary[ip], pb = boundary[inx];
+                    double ex = -sa.Dx, ez = -sa.Dz, fx = -sb.Dx, fz = -sb.Dz, den = ex * fz - ez * fx, cosGap = -(sa.Dx * sb.Dx + sa.Dz * sb.Dz);
+                    if (Math.Abs(den) > 1e-9 && cosGap >= 0.5)
+                    {
+                        double wx = pb.x - pa.x, wz = pb.z - pa.z, t = (wx * fz - wz * fx) / den;
+                        if (t >= 0 && t < 2 * Math.Max(sa.W, sb.W)) { boundary[i] = new Vector3((float)(pa.x + ex * t), (pa.y + pb.y) * 0.5f, (float)(pa.z + ez * t)); owner[i] = sa; continue; }
+                    }
+                    boundary.RemoveAt(i); owner.RemoveAt(i); i--;
+                }
+                for (int i = 0; i < boundary.Count && boundary.Count > 3; i++)
+                {
+                    int ip = (i + boundary.Count - 1) % boundary.Count, inx = (i + 1) % boundary.Count;
+                    foreach (Strip s in strips) { if (!IsCorner(s, boundary[i]) && OnCut(s, boundary[i]) && OnCut(s, boundary[ip]) && OnCut(s, boundary[inx])) { boundary.RemoveAt(i); owner.RemoveAt(i); i--; break; } }
+                }
+                var origBoundary = new List<Vector3>(boundary);
+                for (int i = 0; i < boundary.Count; i++)
+                    foreach (Strip s in strips)
+                    {
+                        if (IsCorner(s, origBoundary[i]) || !OnCut(s, origBoundary[i])) continue;
+                        float cutDy = s.Len > 1e-6 ? (float)((s.Y1 - s.Y0) / s.Len * CutOverlapM) : 0f;
+                        boundary[i] += new Vector3((float)(s.Dx * CutOverlapM), cutDy, (float)(s.Dz * CutOverlapM));
+                        break;
+                    }
+                if (boundary.Count < 3) continue;
+                var sp = new StarPatchModel { MapIdx = mapIdx, MapKind = mapKind, OwnerId = ownerId, NodeId = node, MapName = mapName, MinX = double.PositiveInfinity, MaxX = double.NegativeInfinity, MinZ = double.PositiveInfinity, MaxZ = double.NegativeInfinity };
+                foreach (int ei in stripEdges) sp.IncidentEdges.Add(ei);
+                void ToCommon(Vector3 v, out double cx, out double cy, out double cz)
+                {
+                    commonCh.ToLocal(mapCh.ToDir(v.x, v.z), out cx, out cz);
+                    cy = v.y - Lift;
+                }
+                void AddTri(double ax, double ay, double az, double bx2, double by2, double bz2, double cx2, double cy2, double cz2, bool rq)
+                {
+                    if (Math.Abs((bx2 - ax) * (cz2 - az) - (bz2 - az) * (cx2 - ax)) * 0.5 < 1e-6) return;
+                    var t = new PatchTri(ax, ay, az, bx2, by2, bz2, cx2, cy2, cz2, rq);
+                    sp.Tris.Add(t);
+                    sp.MinX = Math.Min(sp.MinX, t.MinX); sp.MaxX = Math.Max(sp.MaxX, t.MaxX);
+                    sp.MinZ = Math.Min(sp.MinZ, t.MinZ); sp.MaxZ = Math.Max(sp.MaxZ, t.MaxZ);
+                }
+                var centre = new Vector3((float)px, (float)gn.Y + Lift, (float)pz);
+                ToCommon(centre, out double ctx, out double cty, out double ctz);
+                for (int i = 0; i < boundary.Count; i++)
+                {
+                    ToCommon(boundary[i], out double ax, out double ay, out double az);
+                    ToCommon(boundary[(i + 1) % boundary.Count], out double bx2, out double by2, out double bz2);
+                    AddTri(ctx, cty, ctz, ax, ay, az, bx2, by2, bz2, false);
+                }
+                for (int si = 0; si < strips.Count; si++)
+                {
+                    Strip s = strips[si];
+                    float y0 = (float)s.Y0;
+                    var nr = new Vector3((float)(s.Px - s.Nx * s.Half), y0, (float)(s.Pz - s.Nz * s.Half));
+                    var nl = new Vector3((float)(s.Px + s.Nx * s.Half), y0, (float)(s.Pz + s.Nz * s.Half));
+                    nr.y = OnSlopedLeg(strips, s, nr, y0); nl.y = OnSlopedLeg(strips, s, nl, y0);
+                    ToCommon(nr, out double x0, out double cy0, out double z0);
+                    ToCommon(s.Corners[1], out double x1, out double cy1, out double z1);
+                    ToCommon(s.Corners[2], out double x2, out double cy2, out double z2);
+                    ToCommon(nl, out double x3, out double cy3, out double z3);
+                    AddTri(x0, cy0, z0, x1, cy1, z1, x2, cy2, z2, true);
+                    AddTri(x0, cy0, z0, x2, cy2, z2, x3, cy3, z3, true);
+                    double dy = Math.Abs((gn.Y + Lift) - s.Y0);
+                    if (dy > 0.05) sp.CutSteps.Add(mapName + " StarPatch node " + node + " edge " + stripEdges[si] + " dy=" + dy.ToString("F3") + "m");
+                }
+                if (sp.Tris.Count > 0) dst.Add(sp);
             }
         }
 
