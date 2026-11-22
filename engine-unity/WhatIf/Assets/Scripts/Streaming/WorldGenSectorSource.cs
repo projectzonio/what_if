@@ -72,7 +72,9 @@ namespace NightRacer.StreamingRuntime
             geo = new Geo[graph.Edges.Count];
             foreach (WG.GEdge e in graph.Edges)
             {
-                geo[e.Id] = MakeGeo(e, trim[e.A], trim[e.B]);
+                double ta = JunctionTrim(graph, degree, incident, e.A, e.Id, trim[e.A]);
+                double tb = JunctionTrim(graph, degree, incident, e.B, e.Id, trim[e.B]);
+                geo[e.Id] = MakeGeo(e, ta, tb);
                 if (geo[e.Id] == null) SkippedEdges++;
             }
             foreach (WG.GEdge e in graph.Edges) if (geo[e.Id] != null) TunnelFlags(e, geo[e.Id]);
@@ -107,6 +109,35 @@ namespace NightRacer.StreamingRuntime
         public const float SpanEndHoldM = 1.0f, SpanEndZoneM = 10f, SpanEndFullW = ShoulderM;
         public static double SpanEndWiden(double d) { return d <= SpanEndHoldM ? SpanEndFullW : d >= SpanEndZoneM ? 0.0 : SpanEndFullW * (SpanEndZoneM - d) / (SpanEndZoneM - SpanEndHoldM); }
 
+        static double JunctionTrim(WG.RoadGraph graph, int[] degree, List<int>[] incident, int node, int ei, double baseTrim)
+        {
+            WG.GEdge e = graph.Edges[ei];
+            if (degree[node] < 3 || e.Pts == null || e.Pts.Length < 2) return baseTrim;
+            WG.V2 p0 = graph.Nodes[node].P;
+            WG.V2 p1 = e.A == node ? e.Pts[1] : e.Pts[e.Pts.Length - 2];
+            double dx = p1.X - p0.X, dz = p1.Z - p0.Z, l = Math.Sqrt(dx * dx + dz * dz);
+            if (l < 1e-6) return baseTrim;
+            dx /= l; dz /= l;
+            double best = baseTrim;
+            foreach (int oj in incident[node])
+            {
+                if (oj == ei) continue;
+                WG.GEdge o = graph.Edges[oj];
+                if (o.Span == "tunnel" || o.Pts == null || o.Pts.Length < 2) continue;
+                WG.V2 q1 = o.A == node ? o.Pts[1] : o.Pts[o.Pts.Length - 2];
+                double odx = q1.X - p0.X, odz = q1.Z - p0.Z, ol = Math.Sqrt(odx * odx + odz * odz);
+                if (ol < 1e-6) continue;
+                odx /= ol; odz /= ol;
+                double dot = dx * odx + dz * odz;
+                if (dot <= -0.1) continue;
+                double wj = o.WidthM * 0.5 + (o.Span == "bridge" ? 0.0 : ShoulderM);
+                double sin = Math.Sqrt(Math.Max(0.0, 1.0 - dot * dot));
+                double reach = Math.Max(0.0, baseTrim * dot) + wj * sin + 0.5;
+                if (reach > best) best = reach;
+            }
+            return Math.Min(best, baseTrim + 8.0);
+        }
+
         Geo MakeGeo(WG.GEdge e, double trimA, double trimB)
         {
             int m = e.Pts.Length;
@@ -115,9 +146,15 @@ namespace NightRacer.StreamingRuntime
             for (int i = 1; i < m; i++) s[i] = s[i - 1] + WG.V2.Dist(e.Pts[i], e.Pts[i - 1]);
             double len = s[m - 1];
             if (len < 1.0) return null;
-            double cap = Math.Max(0.0, (len - 1.0) * 0.5);
-            if (trimA > cap || trimB > cap) ShortEdgesCapped++;
-            double a = Math.Min(trimA, cap), b = len - Math.Min(trimB, cap);
+            double allow = Math.Max(0.0, len - 1.0);
+            double trimSum = trimA + trimB;
+            if (trimSum > allow && trimSum > 1e-9)
+            {
+                ShortEdgesCapped++;
+                double kCap = allow / trimSum;
+                trimA *= kCap; trimB *= kCap;
+            }
+            double a = trimA, b = len - trimB;
             var xs = new List<double>(); var zs = new List<double>(); var ys = new List<double>(); var ss = new List<double>();
             Action<double> add = d =>
             {
@@ -609,11 +646,14 @@ namespace NightRacer.StreamingRuntime
             }
             // a point left on a cut line that is not a ribbon corner (where another strip's edge leaves the line) is computed in double and cast: it lies up to
             // ~0.5 mm off the ribbon's float edge. Pushed 2 cm past the cut, the patch overlaps the ribbon start there instead of leaving a hairline crack.
+            // Save the unpushed boundary so the cut-line skirt check below still recognizes edges along a strip's cut face.
+            var origBoundary = new List<Vector3>(boundary);
             for (int i = 0; i < boundary.Count; i++)
                 foreach (Strip s in strips)
                 {
-                    if (IsCorner(s, boundary[i]) || !OnCut(s, boundary[i])) continue;
-                    boundary[i] += new Vector3((float)(s.Dx * CutOverlapM), 0f, (float)(s.Dz * CutOverlapM));
+                    if (IsCorner(s, origBoundary[i]) || !OnCut(s, origBoundary[i])) continue;
+                    float cutDy = (!LegacyGeometry && s.Len > 1e-6) ? (float)((s.Y1 - s.Y0) / s.Len * CutOverlapM) : 0f;
+                    boundary[i] += new Vector3((float)(s.Dx * CutOverlapM), cutDy, (float)(s.Dz * CutOverlapM));
                     break;
                 }
             if (boundary.Count < 3) return;
@@ -621,7 +661,8 @@ namespace NightRacer.StreamingRuntime
             Vector3 dSlab = Vector3.down * SlabThickM;
             for (int i = 0; i < boundary.Count; i++)
             {
-                Vector3 a = boundary[i], b = boundary[(i + 1) % boundary.Count];
+                int inx = (i + 1) % boundary.Count;
+                Vector3 a = boundary[i], b = boundary[inx];
                 float area = (a.x - centre.x) * (b.z - centre.z) - (a.z - centre.z) * (b.x - centre.x);
                 if (Math.Abs(area) < 1e-5f) continue;
                 Tri(c, centre, a, b, Vector3.up, Vector2.zero, Vector2.zero, Vector2.zero);
@@ -629,7 +670,8 @@ namespace NightRacer.StreamingRuntime
                 {
                     Tri(c, centre + dSlab, a + dSlab, b + dSlab, Vector3.down, Vector2.zero, Vector2.zero, Vector2.zero);
                     bool onCut = false;
-                    foreach (Strip s in strips) if (OnCut(s, a) && OnCut(s, b)) { onCut = true; break; }
+                    Vector3 oa = origBoundary[i], ob = origBoundary[inx];
+                    foreach (Strip s in strips) if (OnCut(s, oa) && OnCut(s, ob)) { onCut = true; break; }
                     if (!onCut)
                     {
                         Vector3 outDir = new Vector3((a.x + b.x) * 0.5f - centre.x, 0f, (a.z + b.z) * 0.5f - centre.z);
@@ -640,24 +682,24 @@ namespace NightRacer.StreamingRuntime
             }
             // the fan interpolates between the node and boundary points at shoulder height, so beside a leg it drops under the road corner (up to 9 cm). Each strip's road
             // rectangle (node corners at the leg's own joint height, cut corners = the ribbon's) is laid over the fan: the road surface keeps road height, the fan stays below.
-            // RG-130: a level leg (the generator's minor-leg plateau) has its node edge on the major road; at node height that edge stood above a major road falling away
-            // from the node (5-7 cm lip where the rectangle ended). Its node corners take the height of the sloped leg whose road rectangle holds them.
+            // RG-130 / RG-217: place node corners at s.Y0 (the leg's own joint height), then conform onto any OTHER steeper sloped leg that holds the corner in plan.
             foreach (Strip s in strips)
             {
-                var nr = new Vector3((float)(s.Px - s.Nx * s.Half), centre.y, (float)(s.Pz - s.Nz * s.Half));
-                var nl = new Vector3((float)(s.Px + s.Nx * s.Half), centre.y, (float)(s.Pz + s.Nz * s.Half));
-                if (!LegacyGeometry && Math.Abs(s.Y1 - s.Y0) < 0.005) { nr.y = OnSlopedLeg(strips, nr, centre.y); nl.y = OnSlopedLeg(strips, nl, centre.y); }
+                float y0 = (float)s.Y0;
+                var nr = new Vector3((float)(s.Px - s.Nx * s.Half), y0, (float)(s.Pz - s.Nz * s.Half));
+                var nl = new Vector3((float)(s.Px + s.Nx * s.Half), y0, (float)(s.Pz + s.Nz * s.Half));
+                if (!LegacyGeometry) { nr.y = OnSlopedLeg(strips, s, nr, y0); nl.y = OnSlopedLeg(strips, s, nl, y0); }
                 Quad(c, nr, s.Corners[1], s.Corners[2], nl, Vector3.up, Vector2.zero, Vector2.zero, Vector2.zero, Vector2.zero);
             }
             PatchesBuilt++;
         }
 
-        // height of the first sloped leg's road rectangle (node edge Y0 -> cut edge Y1, linear along the leg) that holds p in plan; fallback when none does
-        static float OnSlopedLeg(List<Strip> strips, Vector3 p, float fallback)
+        // height of the first OTHER sloped leg's road rectangle (node edge Y0 -> cut edge Y1, linear along the leg) that holds p in plan; fallback when none does
+        static float OnSlopedLeg(List<Strip> strips, Strip self, Vector3 p, float fallback)
         {
             foreach (Strip o in strips)
             {
-                if (Math.Abs(o.Y1 - o.Y0) < 0.005) continue;
+                if (o == self || Math.Abs(o.Y1 - o.Y0) < 0.005) continue;
                 double along = (p.x - o.Px) * o.Dx + (p.z - o.Pz) * o.Dz, lat = (p.x - o.Px) * o.Nx + (p.z - o.Pz) * o.Nz;
                 if (along >= -1e-6 && along <= o.Len + 1e-6 && Math.Abs(lat) <= o.Half + 1e-6) return (float)(o.Y0 + (o.Y1 - o.Y0) * along / o.Len);
             }

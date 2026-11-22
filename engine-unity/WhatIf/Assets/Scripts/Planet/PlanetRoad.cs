@@ -61,7 +61,18 @@ namespace NightRacer.PlanetViewer
         public static void Set(SectorMeshData d, RoadSector r) { table.Remove(d); if (r != null) table.Add(d, r); }
 
         // ------------------------------------------------------------------ sources: WorldGen maps in their chart
-        public struct Source { public WorldGenMap Map; public Chart Ch; public string Name; }
+        public struct Source
+        {
+            public WorldGenMap Map; public Chart Ch; public string Name;
+            public int MapKind; public ulong OwnerId, ConnA, ConnB;
+            public PVec3 EntranceDirA, EntranceDirB;
+        }
+        static Source SettlementSource(WorldGenMap m, SettlementWorld sw) => new Source { Map = m, Ch = sw.Chart, Name = "settlement " + sw.S.Id, MapKind = 0, OwnerId = sw.S.Id };
+        static Source CorridorSource(WorldGenMap m, Corridor c, int k) => new Source
+        {
+            Map = m, Ch = c.Chart, Name = "corridor " + c.Link.Key + " #" + k, MapKind = 1, OwnerId = c.Link.Key, ConnA = c.Link.A.Id, ConnB = c.Link.B.Id,
+            EntranceDirA = c.Chart.ToDir(c.X[0], c.Z[0]), EntranceDirB = c.Chart.ToDir(c.X[c.X.Length - 1], c.Z[c.X.Length - 1])
+        };
         static readonly List<Source> built = new List<Source>();
         /// <summary>Every map built so far (settlements and corridor pieces), for the road check.</summary>
         public static Source[] AllMaps() { lock (mapLock) return built.ToArray(); }
@@ -77,7 +88,7 @@ namespace NightRacer.PlanetViewer
                 if (sw.ViewCache is WorldGenMap m2) return m2;
                 if (sw.ViewCache != null) return null;
                 var t0 = System.Diagnostics.Stopwatch.StartNew();
-                try { m = new WorldGenMap(sw.Spec, sw.Roads, null); sw.ViewCache = m; built.Add(new Source { Map = m, Ch = sw.Chart, Name = "settlement " + sw.S.Id }); Interlocked.Increment(ref MapsBuilt); }
+                try { m = new WorldGenMap(sw.Spec, sw.Roads, null); sw.ViewCache = m; built.Add(SettlementSource(m, sw)); Interlocked.Increment(ref MapsBuilt); }
                 catch (Exception e) { sw.ViewCache = "failed: " + e.Message; Interlocked.Increment(ref MapFails); UnityEngine.Debug.LogWarning("RG-187 road map of settlement failed: " + e); m = null; }
                 lock (statLock) MapBuildMsSum += t0.Elapsed.TotalMilliseconds;
                 return m;
@@ -147,7 +158,7 @@ namespace NightRacer.PlanetViewer
                             };
                         }
                     }
-                    arr[k] = m; built.Add(new Source { Map = m, Ch = c.Chart, Name = "corridor " + c.Link.Key + " #" + k }); Interlocked.Increment(ref MapsBuilt);
+                    arr[k] = m; built.Add(CorridorSource(m, c, k)); Interlocked.Increment(ref MapsBuilt);
                 }
                 catch (Exception e) { Interlocked.Increment(ref MapFails); UnityEngine.Debug.LogWarning("RG-187 road map of a corridor piece failed: " + e); m = null; }
                 lock (statLock) MapBuildMsSum += t0.Elapsed.TotalMilliseconds;
@@ -166,7 +177,7 @@ namespace NightRacer.PlanetViewer
             {
                 double reach = s.RadiusM + AnchorParams.BlendM; if (SettlementField.Gc(cen, s.Dir) > rad + reach) continue;
                 var sw = w.World(s); if (!sw.Ok || sw.Roads == null) continue;
-                var map = SettlementMap(sw); if (map != null) res.Add(new Source { Map = map, Ch = sw.Chart, Name = "settlement " + s.Id });
+                var map = SettlementMap(sw); if (map != null) res.Add(SettlementSource(map, sw));
             }
             foreach (var link in w.LinksNear(region))
             {
@@ -179,7 +190,7 @@ namespace NightRacer.PlanetViewer
                     bool hit = false;
                     for (int i = cor.Joints[k]; i <= cor.Joints[k + 1] && !hit; i++) { double dx = cor.X[i] - cx, dz = cor.Z[i] - cz; hit = dx * dx + dz * dz <= lim * lim; }
                     if (!hit) continue;
-                    var map = PieceMap(w.Seed, rl, k); if (map != null) res.Add(new Source { Map = map, Ch = cor.Chart, Name = "corridor " + cor.Link.Key + " #" + k });
+                    var map = PieceMap(w.Seed, rl, k); if (map != null) res.Add(CorridorSource(map, cor, k));
                 }
             }
         }

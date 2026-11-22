@@ -199,13 +199,15 @@ namespace NightRacer.PlanetViewer
             var loaded = new HashSet<SectorId>(sectors.Keys);
             var commonCh = new Chart(CamPlanet.Length > 1.0 ? CamPlanet.Normalized() : Frame.U);
             var quads = new List<WorldGenMap.RibbonQuad>();
+            var patches = new List<WorldGenMap.StarPatchModel>();
             var maps = PlanetRoad.AllMaps(); var trk = new List<WorldGenMap.RoadSample>(); var acr = new List<WorldGenMap.RoadSample>(); var last = new Dictionary<long, WorldGenMap.RoadSample>();
             int tracks = 0, steps = 0, stepBad = 0, across = 0, over = 0, noTerrain = 0; double maxStep = 0, maxOver = double.MinValue; string worstStep = "-", worstOver = "-"; var bySrc = new System.Text.StringBuilder();
             int colProbes = 0, colMissTop = 0, colMissBottom = 0; string worstCol = "-";
             for (int mi = 0; mi < maps.Length; mi++)
             {
                 var m = maps[mi]; int t0 = tracks, a0 = across;
-                m.Map.CollectRibbonQuads(mi, m.Name, m.Ch, commonCh, loaded, quads);
+                m.Map.CollectRibbonQuads(mi, m.Name, m.MapKind, m.OwnerId, m.ConnA, m.ConnB, m.EntranceDirA, m.EntranceDirB, m.Ch, commonCh, loaded, quads);
+                m.Map.CollectStarPatches(mi, m.Name, m.MapKind, m.OwnerId, m.Ch, commonCh, loaded, patches);
                 foreach (var cell in m.Map.ContentCells)
                 {
                     trk.Clear(); acr.Clear(); m.Map.RoadSamples(cell, trk, acr);
@@ -261,16 +263,19 @@ namespace NightRacer.PlanetViewer
                 }
                 if (tracks > t0 || across > a0) bySrc.Append("\n  " + m.Name + ": track samples " + (tracks - t0) + ", across samples " + (across - a0));
             }
-            int overlapBad = CheckRibbonOverlaps(quads, out int bridgeCrossings, out double minBridgeClearM, out string worstOverlap);
-            pass = stepBad == 0 && over == 0 && overlapBad == 0 && colMissTop == 0 && colMissBottom == 0;
-            samples = steps + across + quads.Count + colProbes;
+            int overlapBad = CheckRibbonOverlaps(commonCh, quads, out int bridgeCrossings, out double minBridgeClearM, out string worstOverlap);
+            int spBad = CheckStarPatches(quads, patches, out string worstSp);
+            int entBad = CheckEntranceEndpoints(loaded, anchors, out string worstEnt);
+            pass = stepBad == 0 && over == 0 && overlapBad == 0 && spBad == 0 && entBad == 0 && colMissTop == 0 && colMissBottom == 0;
+            samples = steps + across + quads.Count + patches.Count + colProbes;
             return "wheel-track samples " + tracks + " (" + steps + " 1 m steps over " + maps.Length + " maps): max step " + maxStep.ToString("F3") + " m at " + worstStep + ", steps >= 0.20 m: " + stepBad
                 + "; across-asphalt samples " + across + ": max(terrain - ribbon) " + (across > 0 ? maxOver.ToString("F3") : "n/a") + " m at " + worstOver + ", samples with terrain above the ribbon: " + over + " (no terrain mesh: " + noTerrain + ")"
                 + "; RG-206 3D overlaps: " + overlapBad + " across " + quads.Count + " quads (grade-separated bridge crossings: " + bridgeCrossings + ", min clearance " + (bridgeCrossings > 0 ? minBridgeClearM.ToString("F2") + " m" : "n/a") + ", worst overlap: " + worstOverlap + ")"
+                + "; RG-217 StarPatch/entrance: spBad=" + spBad + " across " + patches.Count + " patches (" + worstSp + "), entEndBad=" + entBad + " (" + worstEnt + ")"
                 + "; RG-206 collider probes: " + colProbes + " (top miss " + colMissTop + ", underside miss " + colMissBottom + ", worst: " + worstCol + ")" + bySrc;
         }
 
-        static int CheckRibbonOverlaps(List<WorldGenMap.RibbonQuad> quads, out int bridgeCrossings, out double minBridgeClearM, out string worstOverlap)
+        static int CheckRibbonOverlaps(Chart commonCh, List<WorldGenMap.RibbonQuad> quads, out int bridgeCrossings, out double minBridgeClearM, out string worstOverlap)
         {
             bridgeCrossings = 0; minBridgeClearM = double.PositiveInfinity; worstOverlap = "-";
             int bad = 0;
@@ -311,11 +316,15 @@ namespace NightRacer.PlanetViewer
                             else
                             {
                                 if (a.CorridorPrefix.Length > 0 && a.CorridorPrefix == b.CorridorPrefix) continue;
-                                if ((a.IsStartEnd || a.IsEndEnd) && (b.IsStartEnd || b.IsEndEnd))
-                                {
-                                    double dx = a.Ax - b.Ax, dz = a.Az - b.Az;
-                                    if (dx * dx + dz * dz < 35.0 * 35.0 && Math.Abs(a.Ay - b.Ay) < 0.25) continue;
-                                }
+                            }
+                            bool isEntranceZone = false;
+                            if (a.MapKind != b.MapKind)
+                            {
+                                var corr = a.MapKind == 1 ? a : b;
+                                var st = a.MapKind == 0 ? a : b;
+                                PVec3 stDir = commonCh.ToDir(st.Ax, st.Az);
+                                if (corr.ConnA == st.OwnerId && SettlementField.Gc(corr.EntranceDirA, stDir) < 35.0) isEntranceZone = true;
+                                if (corr.ConnB == st.OwnerId && SettlementField.Gc(corr.EntranceDirB, stDir) < 35.0) isEntranceZone = true;
                             }
                             var poly = NightRacer.WorldGen.Validators.ClipConvexQuads(qa, b.Quad());
                             if (NightRacer.WorldGen.Validators.PolygonArea(poly, out double px, out double pz) < NightRacer.WorldGen.Validators.FootprintMinAreaM2) continue;
@@ -332,13 +341,128 @@ namespace NightRacer.PlanetViewer
                                 if (minDy < minBridgeClearM) minBridgeClearM = minDy;
                                 continue;
                             }
+                            if (isEntranceZone && maxDy <= 0.05) continue;
                             bad++;
                             if (worstOverlap == "-")
-                                worstOverlap = a.MapName + " edge " + a.Edge + " vs " + b.MapName + " edge " + b.Edge + " dy=[" + minDy.ToString("F2") + ".." + maxDy.ToString("F2") + "m] at (" + px.ToString("F0") + "," + pz.ToString("F0") + ")";
+                                worstOverlap = (isEntranceZone ? "[ENTRANCE] " : "") + a.MapName + " edge " + a.Edge + " vs " + b.MapName + " edge " + b.Edge + " dy=[" + minDy.ToString("F2") + ".." + maxDy.ToString("F2") + "m] at (" + px.ToString("F0") + "," + pz.ToString("F0") + ")";
                         }
                     }
             }
             return bad;
+        }
+
+        static int CheckStarPatches(List<WorldGenMap.RibbonQuad> quads, List<WorldGenMap.StarPatchModel> patches, out string worstSp)
+        {
+            worstSp = "-";
+            int bad = 0;
+            const double StepTolM = 0.05;
+            for (int pi = 0; pi < patches.Count; pi++)
+            {
+                var sp = patches[pi];
+                foreach (string cs in sp.CutSteps)
+                {
+                    bad++;
+                    if (worstSp == "-") worstSp = cs;
+                }
+                for (int qi = 0; qi < quads.Count; qi++)
+                {
+                    var b = quads[qi];
+                    if (Math.Max(b.Ax, b.Bx) + b.HalfTotal < sp.MinX || Math.Min(b.Ax, b.Bx) - b.HalfTotal > sp.MaxX) continue;
+                    if (Math.Max(b.Az, b.Bz) + b.HalfTotal < sp.MinZ || Math.Min(b.Az, b.Bz) - b.HalfTotal > sp.MaxZ) continue;
+                    bool isInc = sp.MapIdx == b.MapIdx && sp.IncidentEdges.Contains(b.Edge);
+                    var qb = b.Quad();
+                    for (int ti = 0; ti < sp.Tris.Count; ti++)
+                    {
+                        var tri = sp.Tris[ti];
+                        if (tri.MaxX < Math.Min(b.Ax, b.Bx) - b.HalfTotal || tri.MinX > Math.Max(b.Ax, b.Bx) + b.HalfTotal) continue;
+                        if (tri.MaxZ < Math.Min(b.Az, b.Bz) - b.HalfTotal || tri.MinZ > Math.Max(b.Az, b.Bz) + b.HalfTotal) continue;
+                        var poly = WorldGenMap.ClipConvexPolys(qb, tri.Poly());
+                        if (NightRacer.WorldGen.Validators.PolygonArea(poly, out double px, out double pz) < 0.10) continue;
+                        double minDy = double.MaxValue, maxDy = 0, maxPosDy = double.NegativeInfinity;
+                        for (int k = 0; k < poly.Count; k++)
+                        {
+                            double sdy = tri.HeightAt(poly[k].X, poly[k].Z) - b.HeightAt(poly[k].X, poly[k].Z);
+                            double dy = Math.Abs(sdy);
+                            if (dy < minDy) minDy = dy;
+                            if (dy > maxDy) maxDy = dy;
+                            if (sdy > maxPosDy) maxPosDy = sdy;
+                        }
+                        if (b.Bridge && minDy >= 4.95) continue;
+                        if (isInc && !tri.IsRoadQuad) { if (maxPosDy <= StepTolM) continue; }
+                        else if (maxDy <= StepTolM) continue;
+                        bad++;
+                        if (worstSp == "-")
+                            worstSp = sp.MapName + " StarPatch node " + sp.NodeId + " vs " + b.MapName + " edge " + b.Edge + " dy=[" + minDy.ToString("F3") + ".." + maxDy.ToString("F3") + "m] at (" + px.ToString("F0") + "," + pz.ToString("F0") + ")";
+                    }
+                }
+                for (int pj = pi + 1; pj < patches.Count; pj++)
+                {
+                    var pb = patches[pj];
+                    if (sp.MaxX < pb.MinX || pb.MaxX < sp.MinX || sp.MaxZ < pb.MinZ || pb.MaxZ < sp.MinZ) continue;
+                    foreach (var ta in sp.Tris)
+                    {
+                        var paPoly = ta.Poly();
+                        foreach (var tb in pb.Tris)
+                        {
+                            if (ta.MaxX < tb.MinX || tb.MaxX < ta.MinX || ta.MaxZ < tb.MinZ || tb.MaxZ < ta.MinZ) continue;
+                            var poly = WorldGenMap.ClipConvexPolys(paPoly, tb.Poly());
+                            if (NightRacer.WorldGen.Validators.PolygonArea(poly, out double px, out double pz) < 0.10) continue;
+                            double maxDy = 0;
+                            for (int k = 0; k < poly.Count; k++)
+                            {
+                                double dy = Math.Abs(ta.HeightAt(poly[k].X, poly[k].Z) - tb.HeightAt(poly[k].X, poly[k].Z));
+                                if (dy > maxDy) maxDy = dy;
+                            }
+                            if (maxDy <= StepTolM) continue;
+                            bad++;
+                            if (worstSp == "-")
+                                worstSp = sp.MapName + " StarPatch " + sp.NodeId + " vs " + pb.MapName + " StarPatch " + pb.NodeId + " dy=" + maxDy.ToString("F3") + "m";
+                        }
+                    }
+                }
+            }
+            return bad;
+        }
+
+        static int CheckEntranceEndpoints(HashSet<SectorId> loaded, AnchorWorld w, out string worstEnt)
+        {
+            worstEnt = "-";
+            if (w == null) return 0;
+            int bad = 0;
+            var regions = new HashSet<RegionId>();
+            foreach (var sid in loaded) regions.Add(sid.Region);
+            var seenLinks = new HashSet<ulong>();
+            foreach (var reg in regions)
+                foreach (var link in w.LinksNear(reg))
+                {
+                    if (!seenLinks.Add(link.Key)) continue;
+                    var rl = w.Route(link); if (rl == null || rl.SegmentCount == 0) continue;
+                    var c = rl.C;
+                    var seg0 = rl.Seg(0);
+                    bad += CheckOneEntranceEnd(loaded, w, link, link.A, c.Chart.ToDir(c.X[0], c.Z[0]), seg0.Y[0], ref worstEnt);
+                    var segLast = rl.Seg(rl.SegmentCount - 1);
+                    bad += CheckOneEntranceEnd(loaded, w, link, link.B, c.Chart.ToDir(c.X[c.X.Length - 1], c.Z[c.Z.Length - 1]), segLast.Y[segLast.Y.Length - 1], ref worstEnt);
+                }
+            return bad;
+        }
+
+        static int CheckOneEntranceEnd(HashSet<SectorId> loaded, AnchorWorld w, Link link, Settlement s, PVec3 endDir, double endY, ref string worstEnt)
+        {
+            if (!loaded.Contains(SectorId.At(endDir))) return 0;
+            var sw = w.World(s); if (!sw.Ok || sw.Roads == null) return 0;
+            sw.Chart.ToLocal(endDir, out double sx, out double sz);
+            NightRacer.WorldGen.GNode bestNode = null; double bestD = double.MaxValue;
+            foreach (var n in sw.Roads.Nodes)
+            {
+                double d = Math.Sqrt((n.P.X - sx) * (n.P.X - sx) + (n.P.Z - sz) * (n.P.Z - sz));
+                if (d < bestD) { bestD = d; bestNode = n; }
+            }
+            if (bestNode == null || bestD >= 35.0) return 0;
+            double dy = Math.Abs(endY - bestNode.Y);
+            if (dy <= 0.05) return 0;
+            if (worstEnt == "-")
+                worstEnt = "corridor " + link.Key + " vs settlement " + s.Id + " node " + bestNode.Id + " dy=" + dy.ToString("F3") + "m (dist=" + bestD.ToString("F1") + "m)";
+            return 1;
         }
 
         public void SetFrame(PVec3 dir) { Frame = new PlanetFrame(dir); }
