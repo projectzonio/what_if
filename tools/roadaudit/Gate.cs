@@ -23,16 +23,17 @@ using PVec3 = WhatIf.Planet.Vec3;
 
 static partial class Program
 {
-    const double GateTol = 0.02;   // terrain may stand at most 2 cm above the ribbon
+    const double GateTol = 0.02;
+    static readonly double SeamTestShift = double.TryParse(Environment.GetEnvironmentVariable("ROADAUDIT_SEAM_TEST_SHIFT_M"), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var sh0) ? sh0 : 0.0;   // terrain may stand at most 2 cm above the ribbon
 
-    sealed class GDef { public double Diff; public string Kind, Region, Sector; public PVec3 Dir; public double Heading; public string Name = ""; public double Lx, Lz; }
+    sealed class GDef { public double Diff; public string Kind, Region, Sector; public PVec3 Dir; public double Heading; public string Name = ""; public double Lx, Lz, RefDist = double.NaN, RefH = double.NaN; }
     sealed class Hist { public long N, O2, O10, O30; public double Max; public void Add(double d) { N++; if (d > GateTol) O2++; if (d > 0.10) O10++; if (d > 0.30) O30++; if (d > Max) Max = d; } }
     static readonly Dictionary<string, GDef> gdefs = new Dictionary<string, GDef>();
-    static void Note(string kind, string cluster, double diff, PVec3 dir, double heading, string region, string sector, double lx, double lz)
+    static void Note(string kind, string cluster, double diff, PVec3 dir, double heading, string region, string sector, double lx, double lz, double refDist = double.NaN, double refH = double.NaN)
     {
         if (diff <= GateTol) return; string key = kind + "|" + cluster;
-        if (!gdefs.TryGetValue(key, out var g)) gdefs[key] = new GDef { Diff = diff, Kind = kind, Dir = dir, Heading = heading, Region = region, Sector = sector, Lx = lx, Lz = lz };
-        else if (diff > g.Diff) { g.Diff = diff; g.Dir = dir; g.Heading = heading; g.Lx = lx; g.Lz = lz; }
+        if (!gdefs.TryGetValue(key, out var g)) gdefs[key] = new GDef { Diff = diff, Kind = kind, Dir = dir, Heading = heading, Region = region, Sector = sector, Lx = lx, Lz = lz, RefDist = refDist, RefH = refH };
+        else if (diff > g.Diff) { g.Diff = diff; g.Dir = dir; g.Heading = heading; g.Lx = lx; g.Lz = lz; g.RefDist = refDist; g.RefH = refH; }
     }
     static double HeadingDeg(double east, double north) { double h = Math.Atan2(east, north) * 180 / Math.PI; h %= 180; if (h < 0) h += 180; return h; }
 
@@ -65,9 +66,9 @@ static partial class Program
         if (Process.GetProcessesByName("NightRacerKn5").Length > 0) Console.WriteLine("NOTE: NightRacerKn5.exe is running; it holds ~3.3 GB. If this run dies with out of memory, close the player or wait for the notebook.");
         var cov = new Cov(); var seenS = new HashSet<ulong>(); var seenL = new HashSet<ulong>(); var uniS = new List<Settlement>(); var uniL = new List<Link>(); var entList = new List<(string name, PVec3 dir)>();
         var measuredSecs = new HashSet<PSectorId>(); var hA = new Hist(); var hV = new Hist(); var hT = new Hist(); var hB = new Hist(); var vDist = new long[2]; var vDistBad = new long[2]; string[] dn = { "0-2 m", "2-" + reach.ToString("F1", CI) + " m" };
-        long sectorsMeasured = 0, sectorsNoRoad = 0, roadTris = 0, upTris = 0, tunnelTris = 0, bridgeTris = 0, noTerr = 0, samples = 0, vertsInReach = 0, rowsN = 0, rowsBridge = 0, rowsNoTerr = 0;
+        long extraSecs = 0, touchNoRef = 0, touchNoRefExtra = 0, touchExtra = 0, refForeign = 0, sectorsMeasured = 0, sectorsNoRoad = 0, roadTris = 0, upTris = 0, tunnelTris = 0, bridgeTris = 0, noTerr = 0, samples = 0, vertsInReach = 0, rowsN = 0, rowsBridge = 0, rowsNoTerr = 0;
         var riseBins = new Dictionary<string, long[]>(); var worstRows = new List<GDef>(); string[] riseNm = { "<=0.67", "0.67-0.8", "0.8-1.2", "1.2-2.0", ">2.0" };
-        int seamExpl = 0; int seamN = 0, seamBad = 0, seamNone = 0; var seamDef = new List<string>(); var batchLog = new List<string>();
+        int seamN = 0, seamBad = 0, seamNone = 0, seamUneval = 0; var seamDef = new List<string>(); var seamUnevalList = new List<string>(); var batchLog = new List<string>();
 
         foreach (var reg in regions)
         {
@@ -120,13 +121,14 @@ static partial class Program
                     WalkPts(c.Chart, pts, first, true);
                 }
 
-                // ---- A + V: bake and measure every road sector of the region
-                var held = new List<(PSectorId id, Baked bk, List<float> sx, List<float> sz, List<float> sh, List<float> sd)>(); var touched = new HashSet<(PSectorId, int)>();
+                // ---- A + V: bake and measure every road sector of the region. The ribbon samples of the whole region go into ONE planet-space grid, so a vertex is compared with the nearest ribbon sample of ANY sector (RG-222 rework 1)
+                var held = new List<(PSectorId id, Baked bk)>(); var touched = new HashSet<(PSectorId, int)>();
+                var rpx = new List<double>(); var rpy = new List<double>(); var rpz = new List<double>(); var rph = new List<float>(); var rpd = new List<float>(); var rps = new List<PSectorId>();
                 foreach (var id in secs)
                 {
                     var bk = Get(id); if (bk.Rs == null || !bk.Rs.Any) { sectorsNoRoad++; continue; }
                     sectorsMeasured++; measuredSecs.Add(id); tunnelTris += bk.Rs.Part[PlanetRoad.Tunnel].P.Count / 3; bridgeTris += bk.Rs.Part[PlanetRoad.Bridge].P.Count / 3;
-                    var rb = bk.Rs.Part[PlanetRoad.Road]; var sx = new List<float>(); var sz = new List<float>(); var sh = new List<float>(); var sd = new List<float>(); var q = bk.Q;
+                    var rb = bk.Rs.Part[PlanetRoad.Road]; var q = bk.Q;
                     for (int t = 0; t + 2 < rb.P.Count; t += 3)
                     {
                         roadTris++; Vector3 pa = rb.P[t], pb = rb.P[t + 1], pc = rb.P[t + 2]; var nrm = Vector3.Cross(pb - pa, pc - pa); if (nrm.magnitude < 1e-6f || nrm.y / nrm.magnitude < 0.5f) continue;
@@ -138,29 +140,36 @@ static partial class Program
                                 double u = i / (double)kk, v = j / (double)kk, tt = 1 - u - v;
                                 double lx = tt * pa.x + u * pb.x + v * pc.x, ly = tt * pa.y + u * pb.y + v * pc.y, lz = tt * pa.z + u * pb.z + v * pc.z;
                                 PVec3 wp = q.Centre + q.East * lx + q.Up * ly + q.North * lz; double hr = wp.Length - R; PVec3 d = wp.Normalized();
-                                sx.Add((float)lx); sz.Add((float)lz); sh.Add((float)hr); sd.Add((float)hd); samples++;
+                                rpx.Add(d.X * R); rpy.Add(d.Y * R); rpz.Add(d.Z * R); rph.Add((float)hr); rpd.Add((float)hd); rps.Add(id); samples++;
                                 if (!TerrH(d, out double ht, out _)) { noTerr++; continue; }
                                 double diff = ht - hr; hA.Add(diff); { var tid = PSectorId.At(d); foreach (int vi in lastTri) touched.Add((tid, vi)); }
                                 if (diff > GateTol) Note("A ribbon", id + "|" + (int)Math.Floor(lx / 25) + ":" + (int)Math.Floor(lz / 25), diff, d, hd, rn, id.ToString(), lx, lz);
                             }
                     }
-                    held.Add((id, bk, sx, sz, sh, sd));
+                    held.Add((id, bk));
                 }
-                // V: terrain vertices of the measured sectors that (1) belong to a terrain triangle holding a ribbon sample (I4: any triangle that touches the road) or (2) lie within --reach of a ribbon sample
-                foreach (var (id, bk, sx, sz, sh, sd) in held)
+                // V/T: every terrain vertex of a sector that is measured or touched (also a sector WITHOUT its own ribbon, hit by the ribbon of a neighbour) that (1) belongs to a terrain triangle holding a ribbon sample (I4) or (2) lies within --reach of a ribbon sample.
+                // Reference = nearest ribbon sample of the whole region (all sectors) on a 16 m planet-space grid; a touched vertex with no sample within 16 m is COUNTED (touchNoRef), not skipped.
+                const double Cell = 16.0; var grid = new Dictionary<(int, int, int), List<int>>();
+                for (int i = 0; i < rpx.Count; i++) { var key = ((int)Math.Floor(rpx[i] / Cell), (int)Math.Floor(rpy[i] / Cell), (int)Math.Floor(rpz[i] / Cell)); if (!grid.TryGetValue(key, out var gl0)) grid[key] = gl0 = new List<int>(); gl0.Add(i); }
+                var passIds = new List<PSectorId>(); var heldIds = new HashSet<PSectorId>(); foreach (var h in held) { passIds.Add(h.id); heldIds.Add(h.id); }
+                foreach (var tid in touched.Select(t2 => t2.Item1).Distinct().ToList()) if (!heldIds.Contains(tid)) { passIds.Add(tid); extraSecs++; }
+                foreach (var id in passIds)
                 {
-                    var q = bk.Q; var grid = new Dictionary<long, List<int>>();
-                    for (int i = 0; i < sx.Count; i++) { long key = ((long)(int)Math.Floor(sx[i] / 8.0) << 32) ^ (uint)(int)Math.Floor(sz[i] / 8.0); if (!grid.TryGetValue(key, out var gl)) grid[key] = gl = new List<int>(); gl.Add(i); }
+                    var bk = Get(id); var q = bk.Q; bool extra = !heldIds.Contains(id);
                     for (int n = 0; n < V * V; n++)
                     {
-                        double vx = bk.Lx[n], vz = bk.Lz[n]; int cx = (int)Math.Floor(vx / 8.0), cz = (int)Math.Floor(vz / 8.0); double best = double.MaxValue; int bi = -1;
-                        for (int dz2 = -2; dz2 <= 2; dz2++) for (int dx2 = -2; dx2 <= 2; dx2++)
-                            if (grid.TryGetValue(((long)(cx + dx2) << 32) ^ (uint)(cz + dz2), out var gl))
-                                foreach (int i in gl) { double dd = (sx[i] - vx) * (sx[i] - vx) + (sz[i] - vz) * (sz[i] - vz); if (dd < best) { best = dd; bi = i; } }
-                        if (bi < 0) continue; double dist = Math.Sqrt(best); bool touch = touched.Contains((id, n)); if (dist > reach && !touch) continue;
-                        double diff = bk.H[n] - sh[bi]; PVec3 vd = (q.Up * R + q.East * vx + q.North * vz).Normalized();
-                        if (touch) { hT.Add(diff); if (diff > GateTol) Note("V touch vertex", id + "|" + (int)Math.Floor(vx / 25) + ":" + (int)Math.Floor(vz / 25), diff, vd, sd[bi], rn, id.ToString(), vx, vz); }
-                        if (dist <= reach) { vertsInReach++; hV.Add(diff); int bin = dist < 2 ? 0 : 1; vDist[bin]++; if (diff > GateTol) { vDistBad[bin]++; Note("V reach vertex", id + "|" + (int)Math.Floor(vx / 25) + ":" + (int)Math.Floor(vz / 25), diff, vd, sd[bi], rn, id.ToString(), vx, vz); } }
+                        double vx = bk.Lx[n], vz = bk.Lz[n]; bool touch = touched.Contains((id, n)); PVec3 vd = (q.Up * R + q.East * vx + q.North * vz).Normalized(); double px = vd.X * R, py = vd.Y * R, pz = vd.Z * R;
+                        int cx = (int)Math.Floor(px / Cell), cy = (int)Math.Floor(py / Cell), cz = (int)Math.Floor(pz / Cell); double best = double.MaxValue; int bi = -1;
+                        for (int dx2 = -1; dx2 <= 1; dx2++) for (int dy2 = -1; dy2 <= 1; dy2++) for (int dz2 = -1; dz2 <= 1; dz2++)
+                            if (grid.TryGetValue((cx + dx2, cy + dy2, cz + dz2), out var gl))
+                                foreach (int i in gl) { double dd = (rpx[i] - px) * (rpx[i] - px) + (rpy[i] - py) * (rpy[i] - py) + (rpz[i] - pz) * (rpz[i] - pz); if (dd < best) { best = dd; bi = i; } }
+                        if (bi < 0 || best > Cell * Cell) { if (touch) { touchNoRef++; if (extra) touchNoRefExtra++; } continue; }
+                        double dist = Math.Sqrt(best); if (dist > reach && !touch) continue;
+                        double diff = bk.H[n] - rph[bi]; bool foreign = !rps[bi].Equals(id); if (foreign) refForeign++;
+                        string where = id.ToString() + (extra ? " (sector without own ribbon)" : "") + (foreign ? " (ref from " + rps[bi] + ")" : "");
+                        if (touch) { hT.Add(diff); if (extra) touchExtra++; if (diff > GateTol) Note("V touch vertex", id + "|" + (int)Math.Floor(vx / 25) + ":" + (int)Math.Floor(vz / 25), diff, vd, rpd[bi], rn, where, vx, vz, dist, rph[bi]); }
+                        if (dist <= reach) { vertsInReach++; hV.Add(diff); int bin = dist < 2 ? 0 : 1; vDist[bin]++; if (diff > GateTol) { vDistBad[bin]++; Note("V reach vertex", id + "|" + (int)Math.Floor(vx / 25) + ":" + (int)Math.Floor(vz / 25), diff, vd, rpd[bi], rn, where, vx, vz, dist, rph[bi]); } }
                     }
                 }
 
@@ -198,24 +207,28 @@ static partial class Program
                     foreach (var en in swd.Ents)
                     {
                         var ed = swd.Chart.ToDir(en.Point.X, en.Point.Z); string nm = s.Class + " " + s.Cell + " ent" + k++; if (!CubeSphere.RegionOf(ed, PSectorId.RegionLevel).Equals(reg)) continue;
-                        double cD = double.MaxValue, cY = 0, sD = double.MaxValue, sY = 0;
+                        // Both maps are compared AT THE SAME POINT: the entrance is projected onto each map's axis (the 1 m trk polyline, side 0 of every edge) and Y is interpolated there.
+                        double[] pD = { double.MaxValue, double.MaxValue }, pY = new double[2];
                         foreach (var m in maps)
                         {
                             bool corr = m.MapKind == 1 && (SettlementField.Gc(m.EntranceDirA, ed) < 10 || SettlementField.Gc(m.EntranceDirB, ed) < 10), sett = m.MapKind == 0 && m.OwnerId == s.Id; if (!corr && !sett) continue;
+                            int role = sett ? 0 : 1; m.Ch.ToLocal(ed, out double ex, out double ez);
                             foreach (var cell in m.Map.ContentCells)
                             {
                                 double cxm = (cell.X + 0.5) * WorldGenMap.CellSize, czm = (cell.Z + 0.5) * WorldGenMap.CellSize; if (SettlementField.Gc(m.Ch.ToDir(cxm, czm), ed) > 600) continue;
-                                trk.Clear(); acr.Clear(); m.Map.RoadSamples(cell, trk, acr); int i0 = 0;
-                                while (i0 < acr.Count)
+                                trk.Clear(); acr.Clear(); m.Map.RoadSamples(cell, trk, acr);
+                                var ax = trk.Where(z0 => z0.Off < 0).ToList();
+                                for (int i = 1; i < ax.Count; i++)
                                 {
-                                    int i1 = i0 + 1; while (i1 < acr.Count && acr[i1].Off > acr[i1 - 1].Off) i1++;
-                                    var rl2 = acr[i0]; var rr2 = acr[i1 - 1]; i0 = i1; if (rl2.Bridge) continue;
-                                    double g = SettlementField.Gc(m.Ch.ToDir(0.5 * (rl2.X + rr2.X), 0.5 * (rl2.Z + rr2.Z)), ed);
-                                    if (corr && g < cD) { cD = g; cY = rl2.Y; } if (sett && g < sD) { sD = g; sY = rl2.Y; }
+                                    var a = ax[i - 1]; var b = ax[i]; if (a.Run != b.Run) continue;
+                                    double sx = b.X - a.X, sz = b.Z - a.Z, sl2 = sx * sx + sz * sz; if (sl2 > 25) continue;
+                                    double t = sl2 < 1e-12 ? 0 : Math.Max(0, Math.Min(1, ((ex - a.X) * sx + (ez - a.Z) * sz) / sl2)); double qx = a.X + sx * t - ex, qz = a.Z + sz * t - ez, pd = Math.Sqrt(qx * qx + qz * qz);
+                                    if (pd < pD[role]) { pD[role] = pd; pY[role] = a.Y + (b.Y - a.Y) * t + (role == 1 ? SeamTestShift : 0.0); }
                                 }
                             }
                         }
-                        if (cD < 1e8 && sD < 1e8) { seamN++; double dy = sY - cY; if (Math.Abs(dy) > GateTol) { seamBad++; if (Math.Abs(dy) <= GateTol + 0.10 * Math.Abs(sD - cD)) seamExpl++; seamDef.Add(nm + " dY " + dy.ToString("F3", CI) + " m (rows " + sD.ToString("F1", CI) + " / " + cD.ToString("F1", CI) + " m; dir " + ed.X.ToString("F9", CI) + " " + ed.Y.ToString("F9", CI) + " " + ed.Z.ToString("F9", CI) + ")"); Note("C seam", nm, Math.Abs(dy), ed, double.NaN, rn, nm, 0, 0); } }
+                        if (pD[0] < 1e8 && pD[1] < 1e8 && pD[0] <= 1.0 && pD[1] <= 1.0) { seamN++; double dy = pY[0] - pY[1]; if (Math.Abs(dy) > GateTol) { seamBad++; seamDef.Add(nm + " dY " + dy.ToString("F3", CI) + " m (settlement " + pY[0].ToString("F3", CI) + ", corridor " + pY[1].ToString("F3", CI) + "; projection distance from the entrance " + pD[0].ToString("F2", CI) + " / " + pD[1].ToString("F2", CI) + " m; dir " + ed.X.ToString("F9", CI) + " " + ed.Y.ToString("F9", CI) + " " + ed.Z.ToString("F9", CI) + ")"); Note("C seam", nm, Math.Abs(dy), ed, double.NaN, rn, nm, 0, 0); } }
+                        else if (pD[0] < 1e8 && pD[1] < 1e8) { seamUneval++; seamUnevalList.Add(nm + " (projection distance settlement " + pD[0].ToString("F2", CI) + " m, corridor " + pD[1].ToString("F2", CI) + " m > 1 m)"); }
                         else seamNone++;
                     }
                 }
@@ -258,17 +271,19 @@ static partial class Program
         sb.AppendLine("  OUT OF SCOPE, named: street/corridor km outside the gate regions " + (cov.StreetKm - cov.StreetKmIn + cov.CorrKm - cov.CorrKmIn).ToString("F1", CI) + " km (settlements/links straddling the block border; the road of those sectors is measured only where the sector is inside)");
         sb.AppendLine("  EXCLUDED, named: bridges " + bridgeTris + " triangles and tunnels " + tunnelTris + " triangles are counted, not measured (bridge deck vs terrain and tunnel tube have no terrain-above-road meaning); bridge rows " + rowsBridge + " of " + rowsN + " rows");
         sb.AppendLine("  not evaluated: ribbon samples with no terrain mesh " + noTerr + " of " + samples + ", verge rows with no terrain " + rowsNoTerr);
-        sb.AppendLine("  vertex pass: " + vertsInReach + " terrain vertices within " + reach.ToString("F1", CI) + " m of a ribbon sample; by distance " + string.Join(", ", Enumerable.Range(0, 2).Select(i => dn[i] + ": " + vDist[i] + " (bad " + vDistBad[i] + ")")) + "  [vertices of a sector are compared with that sector's own ribbon only]");
+        sb.AppendLine("  vertex pass: " + vertsInReach + " terrain vertices within " + reach.ToString("F1", CI) + " m of a ribbon sample; by distance " + string.Join(", ", Enumerable.Range(0, 2).Select(i => dn[i] + ": " + vDist[i] + " (bad " + vDistBad[i] + ")")) + "  [reference = nearest ribbon sample of the whole region, any sector]");
+        sb.AppendLine("  touched vertices (T) " + hT.N + ", of those in " + extraSecs + " sectors without their own ribbon " + touchExtra + "; reference taken from another sector " + refForeign + " vertex checks; touched vertices WITHOUT a reference within 16 m: " + touchNoRef + " (in sectors without own ribbon " + touchNoRefExtra + ")  [expected 0]");
         sb.AppendLine("\n== MEASURES (defect = terrain above the road by more than 2 cm; reach = " + reach.ToString("F1", CI) + " m beyond the ribbon edge = the bench reach FlatMarginM today)");
         sb.AppendLine("  A ribbon samples " + hA.N + ": > 2 cm " + hA.O2 + ", > 10 cm " + hA.O10 + ", > 30 cm " + hA.O30 + ", max " + hA.Max.ToString("F2", CI) + " m");
         sb.AppendLine("  T touching-triangle vertices " + hT.N + " (every vertex of a terrain triangle that holds a ribbon sample): > 2 cm " + hT.O2 + ", > 10 cm " + hT.O10 + ", > 30 cm " + hT.O30 + ", max " + hT.Max.ToString("F2", CI) + " m");
         sb.AppendLine("  V vertices within reach " + hV.N + ": > 2 cm " + hV.O2 + ", > 10 cm " + hV.O10 + ", > 30 cm " + hV.O30 + ", max " + hV.Max.ToString("F2", CI) + " m");
         sb.AppendLine("  B verge rows (sides) " + hB.N + ": > 2 cm within the reach " + hB.O2 + ", > 10 cm " + hB.O10 + ", > 30 cm " + hB.O30 + ", max " + hB.Max.ToString("F2", CI) + " m");
         foreach (var kv in riseBins.OrderBy(k2 => k2.Key)) sb.AppendLine("    outward rise over 1 m in 1-6 m beyond the edge, " + kv.Key + " (m/m; carve 1:1.5 = 0.67): " + string.Join(", ", Enumerable.Range(0, 5).Select(i => riseNm[i] + ": " + kv.Value[i])));
-        sb.AppendLine("  C seams " + seamN + ": |dY| > 2 cm " + seamBad + " (verdict rule); of those " + seamExpl + " are within 2 cm + 0.10 m/m x the distance between the two compared rows (rows are ~4 m apart, so a 2-5 % grade alone gives that), " + (seamBad - seamExpl) + " are not");
+        sb.AppendLine("  C seams " + seamN + " (both maps interpolated at the entrance projected onto their axis): |dY| > 2 cm " + seamBad + " (verdict rule); seam NOT evaluated (projection > 1 m from the entrance on one map) " + seamUneval);
         foreach (var s in seamDef.Take(10)) sb.AppendLine("    " + s);
+        foreach (var s in seamUnevalList) sb.AppendLine("    not evaluated: " + s);
         sb.AppendLine("\n== TOP 10 places (spawn candidates: dir = unit vector of the planet, heading = approx. road axis in degrees from north, mod 180)");
-        int rank = 0; foreach (var g in top) sb.AppendLine("  " + (++rank) + ". " + g.Diff.ToString("F2", CI) + " m  " + g.Kind + "  region " + g.Region + "  sector/where " + g.Sector + "  " + g.Name + "  dir " + g.Dir.X.ToString("F9", CI) + " " + g.Dir.Y.ToString("F9", CI) + " " + g.Dir.Z.ToString("F9", CI) + "  heading " + (double.IsNaN(g.Heading) ? "n/a" : g.Heading.ToString("F0", CI)));
+        int rank = 0; foreach (var g in top) sb.AppendLine("  " + (++rank) + ". " + g.Diff.ToString("F2", CI) + " m  " + g.Kind + "  region " + g.Region + "  sector/where " + g.Sector + "  " + g.Name + "  dir " + g.Dir.X.ToString("F9", CI) + " " + g.Dir.Y.ToString("F9", CI) + " " + g.Dir.Z.ToString("F9", CI) + "  heading " + (double.IsNaN(g.Heading) ? "n/a" : g.Heading.ToString("F0", CI)) + (double.IsNaN(g.RefDist) ? "" : "  ref sample " + g.RefDist.ToString("F2", CI) + " m away, ref height " + g.RefH.ToString("F2", CI) + " m"));
         sb.AppendLine("\nVERDICT: " + (red ? "RED" : "GREEN") + " - defects > 2 cm: " + o2 + " (> 10 cm " + o10 + ", > 30 cm " + o30 + "), max " + mx.ToString("F2", CI) + " m; run " + clock.Elapsed.TotalMinutes.ToString("F1", CI) + " min, peak working set " + peak + " MB; " + PlanetRoad.Summary());
         Console.WriteLine(sb.ToString());
 
@@ -277,15 +292,15 @@ static partial class Program
         {
             ["verdict"] = red ? "RED" : "GREEN", ["exit"] = red ? 1 : 0, ["seed"] = seed, ["reachM"] = reach, ["toleranceM"] = GateTol, ["minutes"] = clock.Elapsed.TotalMinutes, ["peakWorkingSetMB"] = peak,
             ["regions"] = regions.Select(r => "F" + r.Face + ".r" + r.Row + ".c" + r.Col).ToArray(),
-            ["defects"] = new Dictionary<string, object> { ["over2cm"] = o2, ["over10cm"] = o10, ["over30cm"] = o30, ["maxM"] = mx, ["A"] = new { hA.N, hA.O2, hA.O10, hA.O30, hA.Max }, ["V"] = new { hV.N, hV.O2, hV.O10, hV.O30, hV.Max }, ["T"] = new { hT.N, hT.O2, hT.O10, hT.O30, hT.Max }, ["B"] = new { hB.N, hB.O2, hB.O10, hB.O30, hB.Max }, ["seamBad"] = seamBad, ["seamBadExplainedByRowSpacing"] = seamExpl },
+            ["defects"] = new Dictionary<string, object> { ["over2cm"] = o2, ["over10cm"] = o10, ["over30cm"] = o30, ["maxM"] = mx, ["A"] = new { hA.N, hA.O2, hA.O10, hA.O30, hA.Max }, ["V"] = new { hV.N, hV.O2, hV.O10, hV.O30, hV.Max }, ["T"] = new { hT.N, hT.O2, hT.O10, hT.O30, hT.Max }, ["B"] = new { hB.N, hB.O2, hB.O10, hB.O30, hB.Max }, ["seamBad"] = seamBad, ["seamNotEvaluated"] = seamUneval },
             ["coverage"] = new Dictionary<string, object>
             {
                 ["sectorsMeasured"] = sectorsMeasured, ["sectorsNoRoad"] = sectorsNoRoad, ["settlements"] = cov.Settlements, ["streetKmMeasuredInside"] = sKmM, ["streetKmInside"] = sKm, ["streetKmUniverse"] = cov.StreetKm, ["corridorKmMeasuredInside"] = cKmM, ["corridorKmInside"] = cKm, ["corridorKmUniverse"] = cov.CorrKm, ["nodesMeasuredInside"] = nodesM, 
-                ["nodesInside"] = cov.NodesIn, ["nodesUniverse"] = cov.Nodes, ["entrancesInRegions"] = cov.EntsIn, ["entrancesTotal"] = cov.Ents, ["seamCompared"] = seamN, ["seamNoPair"] = seamNone,
+                ["nodesInside"] = cov.NodesIn, ["nodesUniverse"] = cov.Nodes, ["entrancesInRegions"] = cov.EntsIn, ["entrancesTotal"] = cov.Ents, ["seamCompared"] = seamN, ["seamNoPair"] = seamNone, ["seamNotEvaluated"] = seamUneval, ["touchedVertsNoReference"] = touchNoRef, ["touchedVertsInSectorsWithoutRibbon"] = touchExtra, ["sectorsWithoutRibbonMeasuredForTouch"] = extraSecs, ["refFromOtherSector"] = refForeign,
                 ["bridgeTrisExcluded"] = bridgeTris, ["tunnelTrisExcluded"] = tunnelTris, ["rowsBridgeExcluded"] = rowsBridge, ["samplesNoTerrain"] = noTerr, ["verticesInReach"] = vertsInReach
             },
             ["riseHistogram"] = riseBins.ToDictionary(k2 => k2.Key, k2 => (object)Enumerable.Range(0, 5).ToDictionary(i => riseNm[i], i => k2.Value[i])),
-            ["top"] = top.Select(g => new { diffM = g.Diff, kind = g.Kind, region = g.Region, where = g.Sector, name = g.Name, dir = new[] { g.Dir.X, g.Dir.Y, g.Dir.Z }, headingDeg = double.IsNaN(g.Heading) ? (double?)null : g.Heading }).ToArray(),
+            ["top"] = top.Select(g => new { diffM = g.Diff, kind = g.Kind, region = g.Region, where = g.Sector, name = g.Name, refDistM = double.IsNaN(g.RefDist) ? (double?)null : g.RefDist, refHeightM = double.IsNaN(g.RefH) ? (double?)null : g.RefH, dir = new[] { g.Dir.X, g.Dir.Y, g.Dir.Z }, headingDeg = double.IsNaN(g.Heading) ? (double?)null : g.Heading }).ToArray(),
             ["batches"] = batchLog.ToArray()
         };
         File.WriteAllText(path, JsonSerializer.Serialize(json, new JsonSerializerOptions { WriteIndented = true }));
