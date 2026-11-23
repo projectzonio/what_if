@@ -557,7 +557,14 @@
       "preferred_agent": "claude",
       "preferred_model": "sonnet",
       "write_scope": "research/claude/wi016-megatower-sizing.md",
-      "risks": "Čísla velikosti jsou návrh, dokud je neměří navazující ticket; nepředbíhat rozhodnutí o velkoměstě (umístění a třídu navrhnout, ne zavést)."
+      "risks": "Čísla velikosti jsou návrh, dokud je neměří navazující ticket; nepředbíhat rozhodnutí o velkoměstě (umístění a třídu navrhnout, ne zavést).",
+      "dispatch": {
+        "job_id": "20261123T220833808288Z_WI-016",
+        "agent": "claude",
+        "model": "sonnet",
+        "status": "pending",
+        "created_at": "2026-11-23T22:08:33Z"
+      }
     }
   ],
   "pool_path": "agent_pool",
