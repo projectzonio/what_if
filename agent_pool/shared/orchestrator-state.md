@@ -8,7 +8,7 @@ Přepisuje se (ne připisuje) na konci každé relace orchestrátora. Nástroj: 
 - **WI-016 schválen** (`reviews/WI-016.md`, merge `3364684`). Doporučení: 160 × 120 m, 108 pater, ≈ 415 m, pásy technika / 2 patra datacentra / motokárová hala 12 m bez sloupů (trať 800 m) / střelnice 10–50 m. Střelnice 300 m patří ven. Plán m1..m9 = 55 min, návrh WI-017..021. Výška je volba uživatele, ne limit enginu. Wiki `wiki/entity/workshop.md` (provisional) napsaná, eval RAG 19/19.
 - ADR-042 bod 6 (race_game, 2026-11-23): race_game What If odebírá jako DLL/UPM závislost, žádný fork; zapsáno ve `wiki/entity/what-if-project.md`.
 - Předběžná odpověď uživateli (O, odvozeno, ověří WI-016):
-  - Výšku ani půdorys neomezuje přesnost (ulp 0,12 mm v 1 km) ani zakřivení (0,44 mm přes 150 m).
+  - Výšku ani půdorys neomezuje přesnost (ulp 0,061 mm v 1 km; brief měl chybně 0,12) ani zakřivení (0,44 mm přes 150 m).
   - Interiér stojí jen aktuální patro (teleport).
   - Skutečné meze: landmark za 600 m (dnes budova zmizí), rozpočet 3 ms stavby sektoru u velkoměsta (RG-167 e10 FAIL 3,14 ms), obsah pater.
   - Pracovní návrh: ~1 km, půdorys ~120–150 m, haly přes 2–3 patra.
