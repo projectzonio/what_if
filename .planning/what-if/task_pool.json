@@ -492,7 +492,8 @@
       "acceptance": [
         "Endpointy podle PROTOCOL-v0.md, vazba jen na 127.0.0.1; test spustí server na volném portu a projde health, site, building, modules, clock, elevator.",
         "Výměna implementace modulu jen změnou data/workshop/modules.json; restart serveru zachová stav.",
-        "scripts/check.ps1 a scripts/verify-hygiene.ps1 exit 0."
+        "scripts/check.ps1 a scripts/verify-hygiene.ps1 exit 0.",
+        "building.skyscraper.v0.json = potvrzená velikost z WI-016 §5 (108 pater, vrchol 414,8 m ± 0,01 m, test); site.v0.json s parcelami building 160 × 120 m, substation, generator-yard a venkovní střelnicí 300 m bez překryvu (test)."
       ],
       "verification": [
         "Orchestrátor: check.ps1, ruční běh run-server.ps1 + curl na endpointy, branch-scope."
@@ -574,6 +575,36 @@
       ],
       "reviewer": "claude-opus-orchestrator",
       "reviewed_at": "2026-11-23T22:22:34Z"
+    },
+    {
+      "id": "WI-017",
+      "title": "Dílna: motokárová hala v Unity (trať 800 m v hale bez sloupů, auto, měření m5)",
+      "phase": "W1",
+      "priority": "P1",
+      "status": "todo",
+      "dependencies": [
+        "WI-013",
+        "WI-014",
+        "WI-015"
+      ],
+      "role": "Implementation",
+      "effort": "M",
+      "goal": "Uživatel 2026-11-23: „Mrakodrap chci obrovský, aby se vešela dráha na motokáru, střelnice, datacentrum.“ Velikost potvrzena (WI-016). Pás karting (patro 5, 12 m, bez vnitřních sloupů): trať 800 m × 6 m kolem jádra jako data, mesh a kolize v Unity, existující arcade auto, vstup výtahem-teleportem.",
+      "scope": [
+        "Detail v briefu agent_pool/shared/briefs/WI-017.md; Unity v race_game na whitelistu RG-237 (jako WI-015)."
+      ],
+      "acceptance": [
+        "Trať je deterministická z rozměrů haly a jádra, uzavřená, šířka 6 m, nekříží jádro ani bariéry (test).",
+        "m5: P95 uvnitř haly s autem ≤ 16,7 ms na i3-1215U/UHD; manuální jízda z boxů zařazena.",
+        "check, hygiene a branch-scope exit 0 v obou repech, kterých se ticket dotkne."
+      ],
+      "verification": [
+        "Orchestrátor: snímek haly, P95 z běhu, jízda uživatele v boxech."
+      ],
+      "preferred_agent": "claude",
+      "preferred_model": "sonnet",
+      "write_scope": "doplní orchestrátor při uvolnění (Assets/Scripts/Workshop/** v race_game + model/server dle API)",
+      "risks": "Trať 800 m v ploše 18 480 m² kolem jádra je jen plošný odhad (WI-016 O); geometrii ověří test."
     }
   ],
   "pool_path": "agent_pool",
