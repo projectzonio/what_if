@@ -4,7 +4,7 @@ Generováno z task_pool.json. Queue není spuštěný OS proces.
 
 ## Stav
 
-{"done": 1, "todo": 15}
+{"done": 2, "todo": 13, "in_progress": 1}
 
 ## Ready (volné)
 
@@ -17,5 +17,4 @@ Generováno z task_pool.json. Queue není spuštěný OS proces.
 
 ## Rezervace / práce / review / blokery
 
-- WI-013: todo / pending / claude —
-- WI-016: todo / pending / claude —
+- WI-013: in_progress / running / claude —

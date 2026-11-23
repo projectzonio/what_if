@@ -156,6 +156,15 @@
         "wiki/concept/orchestration-workflow.md"
       ],
       "expectedSkill": "wi-orchestrator"
+    },
+    {
+      "id": "wi-workshop-megatower",
+      "query": "jak velký mrakodrap dílna motokára střelnice datacentrum",
+      "top": 3,
+      "expectedAny": [
+        "wiki/entity/workshop.md",
+        "research/claude/wi016-megatower-sizing.md"
+      ]
     }
   ]
 }

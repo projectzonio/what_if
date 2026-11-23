@@ -22,6 +22,7 @@ aliases:
   - než napíšeš skript
   - workflow tools
   - capability catalog
+  - kontrola rozsahu větve
 ---
 
 # Úkon → nástroj (What If)
@@ -37,7 +38,7 @@ Hledání: [[rag-knowledge-tools]]. Postupy: [[orchestration-workflow]].
 | stav ticketů, co dál, handoff | `python -X utf8 agent_pool/scripts/pool.py status|next|handoff WI-0xx` | `next` hlásí WAIT, když brief nemá `### Exact write ownership` |
 | nový worktree | `scripts/new-worktree.ps1 -Agent claude -Ticket WI-0xx` (nebo `pool.py handoff`) | worktree vzniká v `D:\workspace\what_if-worktrees` |
 | startovací prompt | `python -X utf8 -I tools/review/make-prompt.py start WI-0xx --print` | brief musí mít commitnutou „Prepared handoff“ |
-| rozsah větve proti briefu | `python -X utf8 -I tools/review/branch-scope.py --worktree <wt> --brief <brief>` | soubor nad 1 MB padá |
+| rozsah větve proti briefu: zkontrolovat, že větev mění jen vlastněné cesty (Exact write ownership) | `python -X utf8 -I tools/review/branch-scope.py --worktree <wt> --brief <brief>` | soubor nad 1 MB padá |
 | zkrácení handoveru | `python -X utf8 -I tools/review/trim-handover.py` | exit 1 nad 12 kB |
 | dlouhý běh na pozadí | `tools/review/run-bg.ps1` + `tools/review/wait-run.ps1` | `&`, nohup, Start-Process notifikaci neposílají |
 

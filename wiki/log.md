@@ -4,3 +4,8 @@
 
 - Wiki převzata z race_game (stránky o What If planetě, worldgenu, pracovním postupu, RAG a pastech harnessu); odkazy na Unity, KN5 a závodní část vypuštěny.
 - Přidány [[what-if-project]], [[planetary-engine-research]], [[source-precedence]]; přepsány [[agent-skills]] a [[workflow-tools]].
+
+## 2026-11-23 — Dílna a obří mrakodrap
+
+- Nová stránka [[workshop]] (provisional): architektura W1 (WI-013..015), velikost a limity z WI-016, velkoměsto v Planetě 2.0.
+- [[what-if-project]]: vztah k race_game (ADR-042 bod 6, odběr DLL/UPM, žádný fork).

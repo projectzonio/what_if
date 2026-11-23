@@ -442,7 +442,7 @@
       "title": "Dílna: knihovna WhatIf.Workshop (holá patra, moduly, výtah-teleport, hodiny PC)",
       "phase": "W1",
       "priority": "P0",
-      "status": "todo",
+      "status": "in_progress",
       "dependencies": [],
       "role": "Implementation",
       "effort": "M",
@@ -468,8 +468,9 @@
         "job_id": "20261123T214755731435Z_WI-013",
         "agent": "claude",
         "model": "sonnet",
-        "status": "pending",
-        "created_at": "2026-11-23T21:47:55Z"
+        "status": "running",
+        "created_at": "2026-11-23T21:47:55Z",
+        "started_at": "2026-11-23T22:14:07Z"
       }
     },
     {
@@ -536,7 +537,7 @@
       "title": "Dílna: obří mrakodrap ve velkoměstě Planety 2.0 — dimenze, hratelnost a limity enginu (research)",
       "phase": "W1",
       "priority": "P1",
-      "status": "todo",
+      "status": "done",
       "dependencies": [],
       "role": "Research",
       "effort": "S",
@@ -562,9 +563,17 @@
         "job_id": "20261123T220833808288Z_WI-016",
         "agent": "claude",
         "model": "sonnet",
-        "status": "pending",
-        "created_at": "2026-11-23T22:08:33Z"
-      }
+        "status": "complete",
+        "created_at": "2026-11-23T22:08:33Z",
+        "started_at": "2026-11-23T22:12:42Z",
+        "completed_at": "2026-11-23T22:16:43Z"
+      },
+      "evidence": [
+        "agent_pool/agents/claude/outbox/20261123T220833808288Z_WI-016.md",
+        "agent_pool/shared/reviews/WI-016.md"
+      ],
+      "reviewer": "claude-opus-orchestrator",
+      "reviewed_at": "2026-11-23T22:22:34Z"
     }
   ],
   "pool_path": "agent_pool",
