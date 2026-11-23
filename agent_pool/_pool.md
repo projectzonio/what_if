@@ -4,7 +4,7 @@ Generováno z task_pool.json. Queue není spuštěný OS proces.
 
 ## Stav
 
-{"done": 1, "todo": 14}
+{"done": 1, "todo": 15}
 
 ## Ready (volné)
 
@@ -14,6 +14,7 @@ Generováno z task_pool.json. Queue není spuštěný OS proces.
 - WI-005 — Blokátor 4: přechody mezi doménami a úrovněmi věrnosti, transakce, větvení (PE-014, PE-018, PE-019, INT-05, INT-06)
 - WI-007 — Balík rozhodnutí pro uživatele: USER-001..010 a OQ-01..33 s doporučeními
 - WI-009 — Analýza mezer: C# What If kód (src/WhatIf.*) proti kontraktům z baseline
+- WI-016 — Dílna: obří mrakodrap ve velkoměstě Planety 2.0 — dimenze, hratelnost a limity enginu (research)
 
 ## Rezervace / práce / review / blokery
 

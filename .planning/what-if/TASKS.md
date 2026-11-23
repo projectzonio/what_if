@@ -1,6 +1,6 @@
 # What If — task index
 
-15 ticketů. Stavy a dependencies: `task_pool.json`; tento index i tickety generuje `python agent_pool/scripts/pool.py render`.
+16 ticketů. Stavy a dependencies: `task_pool.json`; tento index i tickety generuje `python agent_pool/scripts/pool.py render`.
 
 | Ticket | Stav | P | Fáze | Agent/model | Dependencies | Název |
 |---|---|---|---|---|---|---|
@@ -19,3 +19,4 @@
 | [WI-013](tasks/WI-013.md) | todo | P0 | W1 | claude/sonnet | — | Dílna: knihovna WhatIf.Workshop (holá patra, moduly, výtah-teleport, hodiny PC) |
 | [WI-014](tasks/WI-014.md) | todo | P0 | W1 | claude/sonnet | WI-013 | Dílna: localhost server WhatIf.Workshop.Server (HTTP + WebSocket, protokol v0) |
 | [WI-015](tasks/WI-015.md) | todo | P1 | W1 | claude/sonnet | WI-013, WI-014 | Dílna: Unity scéna v race_game (holá patra z modelu, výtah-teleport přes server) |
+| [WI-016](tasks/WI-016.md) | todo | P1 | W1 | claude/sonnet | — | Dílna: obří mrakodrap ve velkoměstě Planety 2.0 — dimenze, hratelnost a limity enginu (research) |

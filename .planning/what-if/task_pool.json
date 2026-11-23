@@ -452,7 +452,7 @@
         "Návrh a detail: agent_pool/shared/briefs/WI-013.md."
       ],
       "acceptance": [
-        "Generátor holých pater je deterministický a jeho výstup odpovídá specifikaci (počet pater, výšky, jádro s výtahovou šachtou, sloty bez překryvu).",
+        "Generátor holých pater je deterministický a jeho výstup odpovídá specifikaci (počet pater, výšky, jádro s výtahovou šachtou, sloty bez překryvu); pásy pater s vlastní výškou a rastrem sloupů, hala bez vnitřních sloupů (columnSpacing = 0), škálový test 150 x 150 m / 300 pater.",
         "Registr modulů vybírá implementaci role podle konfigurace; test vymění výtah za jinou implementaci beze změny volajícího kódu.",
         "Výtah-teleport odmítne neexistující patro a žádost mimo dosah dveří; hodiny = SystemClock (PC, UTC).",
         "scripts/check.ps1 a scripts/verify-hygiene.ps1 exit 0."
@@ -463,7 +463,7 @@
       "preferred_agent": "claude",
       "preferred_model": "sonnet",
       "write_scope": "src/WhatIf.Workshop/**, tests/WhatIf.Workshop.Tests/**, WhatIf.sln",
-      "risks": "Neplánovat dopředu rozhraní elektrické a datové sítě; v0 jsou jen sloty a jména rolí. Čísla rozměrů budovy jsou návrh, ne měření.",
+      "risks": "Neplánovat dopředu rozhraní elektrické a datové sítě; v0 jsou jen sloty a jména rolí. Čísla rozměrů budovy jsou návrh, ne měření. Pásy/haly doplněny 2026-11-23 (motokára, střelnice); cílovou velikost určí WI-016.",
       "dispatch": {
         "job_id": "20261123T214755731435Z_WI-013",
         "agent": "claude",
@@ -530,6 +530,34 @@
       "preferred_model": "sonnet",
       "write_scope": "race_game: engine-unity/NightRacer/Assets/Scripts/Workshop/**, engine-unity/NightRacer/Assets/Scenes/Workshop.unity",
       "risks": "Křížení s aktivní What If linií race_game (RG-2xx, PlanetView.cs); koordinace přes orchestrátora race_game."
+    },
+    {
+      "id": "WI-016",
+      "title": "Dílna: obří mrakodrap ve velkoměstě Planety 2.0 — dimenze, hratelnost a limity enginu (research)",
+      "phase": "W1",
+      "priority": "P1",
+      "status": "todo",
+      "dependencies": [],
+      "role": "Research",
+      "effort": "S",
+      "goal": "Uživatel 2026-11-23: „Planeta 2.0 by měla obsahovat velkoměsto. Mrakodrap chci obrovský, aby se vešela dráha na motokáru, střelnice, datacentrum. Máme planetu 1:1, jak velký a hratelný mrakodrap zvládneme?“ Desk research: program pater (motokárová hala, střelnice, datacentrum, trafostanice/generátory), limity enginu planety pro výšku a půdorys, hratelnost, velkoměsto v Planetě 2.0; jedno doporučení BuildingSpec s pásy pater a plán měření horní meze na i3-1215U.",
+      "scope": [
+        "research/claude/wi016-megatower-sizing.md (≤ ~250 řádků, sekce 1–6 z briefu, třídy V/M/E/O).",
+        "Detail: agent_pool/shared/briefs/WI-016.md. No Unity build, No Unity player, nic nestahovat."
+      ],
+      "acceptance": [
+        "Sekce 1–6 z briefu; každé číslo nese třídu V/M/E/O; jedna doporučená specifikace jako JSON fragment BuildingSpec s pásy (WI-013 bod 7).",
+        "Tabulka limitů pokrývá 8 bodů z briefu (přesnost/rebase, hranice sektorů, dohled/landmark, stíny/far plane, noční okna, kolize letadla, paměť/GPU, streamování pater) s cestou M nebo zdrojem V.",
+        "Plán měření s prahem u každého řádku, celkem ≤ 1 h běhů; navazující tickety s ownerem a závislostmi.",
+        "scripts/verify-hygiene.ps1 exit 0."
+      ],
+      "verification": [
+        "Orchestrátor: přepočítat 2 odvozená čísla (dohled, plocha patra) a ověřit 2 citace V (research-rules §8)."
+      ],
+      "preferred_agent": "claude",
+      "preferred_model": "sonnet",
+      "write_scope": "research/claude/wi016-megatower-sizing.md",
+      "risks": "Čísla velikosti jsou návrh, dokud je neměří navazující ticket; nepředbíhat rozhodnutí o velkoměstě (umístění a třídu navrhnout, ne zavést)."
     }
   ],
   "pool_path": "agent_pool",
