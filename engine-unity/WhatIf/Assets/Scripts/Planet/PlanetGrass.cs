@@ -109,6 +109,10 @@ namespace NightRacer.PlanetViewer
         public int Instances => count;
         public int Triangles { get; private set; }
         public double BuildMs;
+        /// <summary>Tufts submitted within 25 m of the camera by the last Rebuild (placement probe of the grass-shots run).</summary>
+        public int NearCount { get; private set; }
+        /// <summary>False while a sector candidate build is still running on a worker.</summary>
+        public bool Ready { get; private set; }
 
         public PlanetGrassLayer()
         {
@@ -320,7 +324,7 @@ namespace NightRacer.PlanetViewer
 
         void OnBegin(ScriptableRenderContext ctx, Camera c)
         {
-            if (c != target || c == null || count == 0 || tmplMeshes == null) return;
+            if (c != target || c == null || count == 0 || tmplMeshes == null || !PlanetGrassQuality.DrawOn) return;
             Material activeMat = (useSeasonal && seasonalMat != null) ? seasonalMat : mat;
             var worldBounds = new Bounds(builtAt, Vector3.one * (2f * Radius + 80f));
             for (int t = 0; t < tmplCount; t++)
@@ -356,7 +360,7 @@ namespace NightRacer.PlanetViewer
         {
             pending = false;
             var cache = sectorCaches.GetValue(d, _ => new SectorCache());
-            if (cache.Cands != null && cache.FrameId == d.FrameId && cache.BuiltSeasonal == useSeasonal && cache.Quality == PlanetGrassQuality.Level.GetHashCode())
+            if (cache.BuildTask == null && cache.Cands != null && cache.FrameId == d.FrameId && cache.BuiltSeasonal == useSeasonal && cache.Quality == PlanetGrassQuality.Level.GetHashCode())
             {
                 if (useSeasonal && cache.StateVer != PlanetSeasonalVegState.Version)
                     UpdateCachePhenology(cache);
@@ -365,7 +369,7 @@ namespace NightRacer.PlanetViewer
 
             if (cache.BuildTask != null)
             {
-                if (!cache.BuildTask.IsCompleted) { pending = true; return null; }
+                if (!cache.BuildTask.IsCompleted) { pending = true; return cache.Cands != null ? cache : null; }   // keep drawing the previous candidates while the worker builds the new level
                 var pack = cache.BuildTask.Result;
                 cache.BuildTask = null;
                 if (cache.Quality != PlanetGrassQuality.Level.GetHashCode() || cache.BuiltSeasonal != useSeasonal || cache.FrameId != d.FrameId)
@@ -396,6 +400,7 @@ namespace NightRacer.PlanetViewer
             var g = ex.G;
             var eff = ex.Eff;
 
+            if (cache.FrameId != frameId || cache.BuiltSeasonal != seasonal) cache.Cands = null;   // other frame / mode: the old candidates are invalid; a pure level change keeps them until the worker is done
             cache.FrameId = frameId;
             cache.StateVer = stateVer;
             cache.BuiltSeasonal = seasonal;
@@ -463,6 +468,12 @@ namespace NightRacer.PlanetViewer
                             dens *= Mathf.Lerp(1f, Mathf.SmoothStep(0.10f, 0.80f, nD), gq.DensityPatch);
                             dens *= Mathf.Lerp(0.35f, 1f, verge) * Mathf.Lerp(0.55f, 1f, slope);
                             float hMul = Mathf.Lerp(1f, 0.45f + 1.10f * nH, gq.HeightPatch);
+                            if (gq.TallBand > 0f)
+                            {
+                                // belts of tall tufts (low-frequency noise > 0.62), like the variable growth of the trees
+                                float nT = PlanetGrassQuality.Noise2(nu * 0.028f - 31f, nv * 0.028f + 5f, faceSeed + 13u);
+                                hMul *= 1f + gq.TallBand * Mathf.SmoothStep(0.58f, 0.70f, nT);
+                            }
                             hMul *= Mathf.Lerp(0.6f, 1f, verge) * Mathf.Lerp(0.75f, 1f, slope) * Mathf.Lerp(1f, 0.80f, maxForest);
                             uint seed = Hash((uint)(id.Col * 73856093) ^ (uint)(id.Row * 19349663) ^ (uint)(id.Face * 83492791) ^ (uint)(a * 2654435761u));
 
@@ -550,6 +561,7 @@ namespace NightRacer.PlanetViewer
         {
             var sw = System.Diagnostics.Stopwatch.StartNew();
             count = 0;
+            NearCount = 0;
             Triangles = 0;
             EnsureBuckets(tmplCount);
             for (int t = 0; t < tmplCount; t++) buckets[t].Clear();
@@ -570,7 +582,8 @@ namespace NightRacer.PlanetViewer
                 if (secDistSq > maxSqr * maxSqr) continue;
 
                 SectorCache cache = GetOrBuildSectorCache(d, ex, out bool pending);
-                if (pending || cache == null || cache.Cands == null) { anyPending = true; continue; }
+                if (pending) anyPending = true;
+                if (cache == null || cache.Cands == null) continue;
                 nearSectors.Add((secDistSq, p, cache));
             }
             if (nearSectors.Count > 1) nearSectors.Sort((a, b) => a.distSq.CompareTo(b.distSq));
@@ -581,6 +594,7 @@ namespace NightRacer.PlanetViewer
             float radius = Radius;
             int maxInst = MaxInstances;
             float r2 = radius * radius;
+            float nearM = PlanetGrassQuality.Current.NearM, farKeep = PlanetGrassQuality.Current.FarKeep;
             const float nearUnculledSq = 144f; // 12 m unculled radius around camera
             for (int s = 0; s < nearSectors.Count; s++)
             {
@@ -627,8 +641,10 @@ namespace NightRacer.PlanetViewer
                             if (outside) continue;
                         }
 
-                        float tDist = Mathf.Sqrt(distSq) / radius;
-                        float keep = tDist < 0.55f ? 1f : Mathf.Lerp(1f, 0.32f, (tDist - 0.55f) / 0.45f);
+                        float dist = Mathf.Sqrt(distSq);
+                        float tDist = dist / radius;
+                        // two density bands: full inside NearM, FarKeep beyond (a short ramp avoids a visible ring)
+                        float keep = dist <= nearM ? 1f : Mathf.Lerp(1f, farKeep, Mathf.Clamp01((dist - nearM) / 6f));
                         if (cand.KeepRand > keep) continue;
 
                         float widen = Mathf.Lerp(1.0f, 1.75f, tDist);
@@ -636,12 +652,14 @@ namespace NightRacer.PlanetViewer
                         Matrix4x4 m = Matrix4x4.TRS(wp, secRot * cand.LocalRot, sc);
                         buckets[cand.Variant].Add(in m, in cand.Pheno);
                         count++;
+                        if (distSq < 625f) NearCount++;
                         if (count >= maxInst) goto done;
                     }
                 }
             }
 
         done:
+            Ready = !anyPending;
             if (anyPending) sig = -1; // retry next frame when worker cache finishes
             if (tmplMeshes != null)
             {

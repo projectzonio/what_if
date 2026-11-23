@@ -63,7 +63,7 @@ Shader "NightRacer/PlanetGrassSeasonal"
                 float2 uv : TEXCOORD2;
                 half4 phenoInfo : TEXCOORD3; // (growth, season, snow, clusterPhase)
                 half2 grassInfo : TEXCOORD4; // (rootHeight 0..1, distFade 0..1)
-                half3 amb : TEXCOORD5;
+                half3 amb : TEXCOORD5;   // RG-225: complete lighting (main light + shadow + ambient), per vertex: no per-fragment shadow-cascade lookup
                 UNITY_VERTEX_INPUT_INSTANCE_ID
             };
 
@@ -110,7 +110,15 @@ Shader "NightRacer/PlanetGrassSeasonal"
                 o.uv = i.uv0;
                 o.phenoInfo = (half4)pInfo;
                 o.grassInfo = half2(saturate((half)wgt), (half)smoothstep(_Fade0 * 0.65, _Fade1, dist));
-                o.amb = PlanetAmbient(half3(0, 1, 0));
+                half distFade = (half)smoothstep(_Fade0 * 0.65, _Fade1, dist);
+                #if defined(_PLANET_RECV)
+                Light l = PlanetMainLight(wp);
+                #else
+                Light l = GetMainLight();
+                #endif
+                half baseNdl = saturate(dot(half3(0, 1, 0), l.direction));
+                half ndl = lerp(saturate(baseNdl * 0.62h + 0.30h) * 0.85h, baseNdl * 0.95h, distFade);
+                o.amb = l.color * (ndl * l.shadowAttenuation) + PlanetAmbient(half3(0, 1, 0));
                 return o;
             }
 
@@ -126,14 +134,7 @@ Shader "NightRacer/PlanetGrassSeasonal"
                 half3 alb = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, i.uv).rgb * i.col;
                 alb = ApplySeasonalTint(alb, pheno.r, pheno.g, i.phenoInfo.w, autumnT, springT, i.phenoInfo.z, half3(0, 1, 0));
 
-                #if defined(_PLANET_RECV)
-                Light l = PlanetMainLight(i.posWS);
-                #else
-                Light l = GetMainLight();
-                #endif
-                half baseNdl = saturate(dot(half3(0, 1, 0), l.direction));
-                half ndl = lerp(saturate(baseNdl * 0.62h + 0.30h) * 0.85h, baseNdl * 0.95h, i.grassInfo.y);
-                half3 lit = l.color * (ndl * l.shadowAttenuation) + i.amb;
+                half3 lit = i.amb;
                 half3 gAlb = alb * lerp(0.75h, 0.96h, (half)pheno.b);
                 if (_PlanetTexOn > 0.5)
                 {

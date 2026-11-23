@@ -82,7 +82,7 @@ namespace NightRacer.Kn5Test
                 for (int i = 0; i < v2sp.Length; i++)
                     if (string.Equals(v2sp[i].Id, spawnArg, StringComparison.OrdinalIgnoreCase)) { pspawn.Dir = v2sp[i].Dir; pspawn.AltitudeM = v2sp[i].AltitudeMslM - v2sp[i].GroundM; break; }
             }
-            if (pRun != "orbit" && pRun != "fly" && pRun != "drive" && pRun != "manual" && pRun != "agent" && pRun != "shots" && pRun != "fly-plane" && pRun != "reentry" && pRun != "veg-season-check") { Refuse("--stream-run " + pRun + " is not available for --stream-map planet (fly|drive|manual|agent|shots|orbit|fly-plane|reentry|veg-season-check)"); yield break; }
+            if (pRun != "orbit" && pRun != "fly" && pRun != "drive" && pRun != "manual" && pRun != "agent" && pRun != "shots" && pRun != "fly-plane" && pRun != "reentry" && pRun != "veg-season-check" && pRun != "grass-shots") { Refuse("--stream-run " + pRun + " is not available for --stream-map planet (fly|drive|manual|agent|shots|orbit|fly-plane|reentry|veg-season-check|grass-shots)"); yield break; }
             if (pspawn.Name == "p1" && Arg("--planet-heading") == null && (pRun == "fly" || pRun == "drive")) pspawn.HeadingDeg = 45;   // 45 deg: no sea within 30 km (the user ride heads for the sea at 158 deg)
             if (Arg("--planet-heading") != null) pspawn.HeadingDeg = double.Parse(Arg("--planet-heading"), CultureInfo.InvariantCulture);
             pAlt = Arg("--planet-altitude") != null ? double.Parse(Arg("--planet-altitude"), CultureInfo.InvariantCulture) : (pRun == "fly" ? (pspawn.AltitudeM > 100 ? pspawn.AltitudeM : 50.0) : pspawn.AltitudeM);
@@ -166,6 +166,7 @@ namespace NightRacer.Kn5Test
             else if (pRun == "drive" || pRun == "manual" || isAgentPort) yield return PlanetCar(pRun == "manual" || isAgentPort);
             // RG-202
             else if (pRun == "veg-season-check") yield return PlanetVegSeasonCheckRun();
+            else if (pRun == "grass-shots") yield return PlanetGrassShotsRun();
             else yield return PlanetShotsRun();
             PlanetFinish();
         }
