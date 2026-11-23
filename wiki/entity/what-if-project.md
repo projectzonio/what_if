@@ -33,3 +33,11 @@ Repo `projectzonio/what_if` (lokálně `D:\workspace\what_if`). Cíl: perzistent
 | skilly | `.claude/skills/wi-*`, [[agent-skills]] |
 
 Původ workflow a kódu: převzato z race_game 2026-11-16 (PD-003). Planetary engine a world generator vznikly v race_game jako testovací půda pro What If; historie je v `.planning/what-if/docs/race_game-lane-history/`.
+
+Vztah k race_game (ADR-042 v race_game `.planning/race-game/docs/decisions.md`, bod 6 doplněn 2026-11-23):
+- Po importu historie (filter-repo, RG-237 + WI ticket importu) je what_if jediný vlastník WorldGenu, planetárního enginu a Unity kódu planety.
+- race_game (NightRacer, osobní KN5 sandbox) What If odebírá jako závislost, žádný fork:
+  - knihovny `WhatIf.*` jako hotové DLL připnuté na tag what_if;
+  - Unity kód planety jako UPM balíček (pracovní název `com.whatif.planet`).
+- Závislost vede jen z what_if do race_game. what_if nesmí odkazovat na race_game a nesmí obsahovat KN5 kód ani KN5/AC data.
+- Kvůli tomu se API knihoven a balíčku verzuje tagy.
