@@ -1,0 +1,41 @@
+{
+  "schema": "nightracer.veg-lab-preset.v1",
+  "species_id": "grass_short",
+  "title": "Short Mown Lawn Grass (Lolium / Festuca)",
+  "kind": "grass",
+  "variants": ["A", "G"],
+  "seed": 23107,
+  "dimensions": {
+    "height_m": 0.08,
+    "height_range_m": [0.05, 0.10],
+    "crown_radius_m": 0.10,
+    "crown_base_m": 0.0
+  },
+  "crown_shape": "tuft_short",
+  "foliage_style": {
+    "leaf_type": "grass_short",
+    "tuft_count": 5,
+    "tint": [0.78, 0.94, 0.62],
+    "base_rgb": [0.16, 0.30, 0.08],
+    "tip_rgb": [0.40, 0.62, 0.18]
+  },
+  "textures": {
+    "bark_source": "procedural",
+    "foliage_source": ["ambientcg-foliage007", "procedural-grass-blades"],
+    "bark_tint": [0.22, 0.36, 0.10]
+  },
+  "budgets": {
+    "A": {
+      "tuft_tris": 6,
+      "lod0_tufts": 4,
+      "lod1_ratio": 0.25
+    },
+    "G": {
+      "blades_per_tuft": 14,
+      "tris_per_blade": 3,
+      "tuft_max_tris": 60,
+      "lod0_tufts": 2,
+      "lod1_ratio": 0.25
+    }
+  }
+}

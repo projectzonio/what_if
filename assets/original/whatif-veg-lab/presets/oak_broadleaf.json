@@ -1,0 +1,57 @@
+{
+  "schema": "nightracer.veg-lab-preset.v1",
+  "species_id": "oak_broadleaf",
+  "title": "Central European Pedunculate Oak (Quercus robur)",
+  "kind": "tree",
+  "variants": ["A", "B", "C"],
+  "seed": 23101,
+  "dimensions": {
+    "height_m": 16.0,
+    "height_range_m": [14.0, 18.0],
+    "crown_radius_m": 5.8,
+    "crown_base_m": 4.4
+  },
+  "crown_shape": "broad_dome",
+  "skeleton": {
+    "stem_count": 1,
+    "trunk_radius_m": 0.46,
+    "primary_limbs": 6,
+    "secondary_per_limb": 4,
+    "crookedness": 0.24,
+    "droop": 0.08
+  },
+  "foliage_style": {
+    "leaf_type": "broadleaf_cutout",
+    "twig_leaves_per_tile": 10,
+    "cluster_twigs_per_tile": 14,
+    "tint": [0.84, 0.90, 0.72],
+    "core_bg_rgb": [0.16, 0.25, 0.08]
+  },
+  "textures": {
+    "bark_source": "polyhaven-jolcham_oak_bark_01",
+    "foliage_source": ["ambientcg-leafset016"],
+    "bark_tint": [0.88, 0.85, 0.80]
+  },
+  "budgets": {
+    "A": {
+      "card_count_target": 2100,
+      "card_size_m": 0.47,
+      "bark_lod0_tris": 1000,
+      "lod1_ratio": 0.25
+    },
+    "B": {
+      "cells_lod0": 115,
+      "card_size_m": 1.48,
+      "bark_lod0_tris": 1000,
+      "lod1_ratio": 0.25
+    },
+    "C": {
+      "core_lobe_count": 6,
+      "core_tris_lod0": 420,
+      "fringe_cards_lod0": 92,
+      "fringe_size_m": 1.55,
+      "bark_lod0_tris": 680,
+      "lod1_ratio": 0.25
+    }
+  }
+}
