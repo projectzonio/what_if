@@ -463,7 +463,14 @@
       "preferred_agent": "claude",
       "preferred_model": "sonnet",
       "write_scope": "src/WhatIf.Workshop/**, tests/WhatIf.Workshop.Tests/**, WhatIf.sln",
-      "risks": "Neplánovat dopředu rozhraní elektrické a datové sítě; v0 jsou jen sloty a jména rolí. Čísla rozměrů budovy jsou návrh, ne měření."
+      "risks": "Neplánovat dopředu rozhraní elektrické a datové sítě; v0 jsou jen sloty a jména rolí. Čísla rozměrů budovy jsou návrh, ne měření.",
+      "dispatch": {
+        "job_id": "20261123T214755731435Z_WI-013",
+        "agent": "claude",
+        "model": "sonnet",
+        "status": "pending",
+        "created_at": "2026-11-23T21:47:55Z"
+      }
     },
     {
       "id": "WI-014",
