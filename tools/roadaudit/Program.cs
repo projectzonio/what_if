@@ -3,7 +3,7 @@
 //   A  terrain above the road ribbon: every up-facing road triangle sampled ~1 m, terrain mesh height (the viewer's triangulation, vertex heights after the bench) minus ribbon height;
 //   B  the verge: per across-row of the ribbon, the terrain just past the shoulder against the asphalt edge and the steepest outward rise per metre (the "launch ramp");
 //   C  the seam: corridor map vs settlement map at the pinned entrance (distance of the nearest rows, height, half width).
-// Exit 0 always (it measures, it does not gate). Usage: roadaudit --seed 1 --region 2:1022:1023 [--region ...] [--r 150] [--bake-r 350] [--out artifacts/roadaudit] [--max-entrances N]
+// Exit 0 always except --gate (see Gate.cs: 0 green, 1 defects, 3 out of memory). Usage: roadaudit --seed 1 --region 2:1022:1023 [--region ...] [--r 150] [--bake-r 350] [--out artifacts/roadaudit] [--max-entrances N]
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -20,7 +20,7 @@ using GSectorId = NightRacer.Streaming.SectorId;
 using PSectorId = WhatIf.Planet.SectorId;
 using PVec3 = WhatIf.Planet.Vec3;
 
-static class Program
+static partial class Program
 {
     static readonly CultureInfo CI = CultureInfo.InvariantCulture;
     const double R = CubeSphere.Radius;
@@ -93,7 +93,7 @@ static class Program
 
     static int Main(string[] args)
     {
-        ulong seed = 1; double rMax = 150, bakeR = 350; string outDir = "artifacts/roadaudit"; int maxEnt = 12; var regions = new List<RegionId>(); bool verge = true, coverage = false;
+        ulong seed = 1; double rMax = 150, bakeR = 350; string outDir = "artifacts/roadaudit"; int maxEnt = 12; var regions = new List<RegionId>(); bool verge = true, coverage = false, gate = false; double reach = 5.7;
         for (int i = 0; i < args.Length; i++)
             switch (args[i])
             {
@@ -105,12 +105,15 @@ static class Program
                 case "--max-entrances": maxEnt = int.Parse(args[++i], CI); break;
                 case "--no-verge": verge = false; break;
                 case "--coverage": coverage = true; break;
+                case "--gate": gate = true; break;
+                case "--reach": reach = double.Parse(args[++i], CI); break;
                 default: Console.Error.WriteLine("unknown " + args[i]); return 2;
             }
-        if (regions.Count == 0) { regions.Add(new RegionId(2, 10, 1022, 1023)); regions.Add(new RegionId(2, 10, 1021, 1022)); }
+        if (regions.Count == 0 && !gate) { regions.Add(new RegionId(2, 10, 1022, 1023)); regions.Add(new RegionId(2, 10, 1021, 1022)); }
         Directory.CreateDirectory(outDir);
         w = new AnchorWorld(seed) { KeepRoadGraphs = true };
         if (coverage) return Coverage(seed);
+        if (gate) return RunGate(seed, regions, outDir, reach);
         var ents = new List<Ent>(); var seen = new HashSet<ulong>();
         foreach (var reg in regions)
         {

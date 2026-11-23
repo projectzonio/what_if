@@ -15,8 +15,8 @@
     <CheckDir>D:\workspace\dev-cache\compile-check\$(RepoName)</CheckDir>
     <UnityManaged>D:\Program Files\Unity\Hub\Editor\6000.3.26f1\Editor\Data\Managed\UnityEngine</UnityManaged>
   </PropertyGroup>
-  <ItemGroup><Compile Include="Program.cs" /></ItemGroup>
-  <Target Name="EnsureCompileCheck" BeforeTargets="ResolveAssemblyReferences;CoreCompile" Condition="!Exists('$(CheckDir)\out\check.dll')">
+  <ItemGroup><Compile Include="Program.cs" /><Compile Include="Gate.cs" /></ItemGroup>
+  <Target Name="EnsureCompileCheck" BeforeTargets="ResolveAssemblyReferences;CoreCompile">
     <Exec Command="powershell -NoProfile -ExecutionPolicy Bypass -File &quot;$(RepoRoot)tools\game-unity\compile-check.ps1&quot;" />
   </Target>
   <ItemGroup>
