@@ -95,6 +95,65 @@ namespace NightRacer.PlanetViewer
             public SpeciesRaw[] Species;
             public GrassRaw Grass;
             public double ReadMs;
+            public List<string> Skipped = new List<string>();   // RG-230 tolerant (lab) loads: species that failed, "id: reason"
+        }
+
+        /// <summary>RG-230: LOD / fade distances of one species (m). Lod1M 0 = no LOD1 (SkipLod1).</summary>
+        public struct VegDist { public float Lod0M, Lod1M, FarM; public bool SkipLod1, CastShadows, HasImpostor; }
+
+        /// <summary>
+        /// RG-230: one vegetation species as data (was: hard-coded arrays indexed by species in PlanetVegetation*). Dir = the RG-191 derivatives directory
+        /// (&lt;id&gt;.json sidecar + &lt;id&gt;_lod0.nrm, optional _lod1.nrm, _foliage.png, _bark.png, _impostor.nrm/.png; grass kind: tufts[]).
+        /// PlanetDefaults() reproduces the planet's 7 species and their distance / tint / blossom / wind / shadow values bit for bit.
+        /// </summary>
+        public sealed class SpeciesDef
+        {
+            public string Id, Kind = "tree", Variant = "", Dir, Label;
+            public bool IsTree;                       // tree layer (cull height 6 m); false = shrub layer (shrubs, ferns, grass tufts)
+            public bool Evergreen;
+            public VegDist Low, Max;
+            public Color Tint = new Color(0.84f, 0.86f, 0.78f, 1f);
+            public Color BlossomColor = Color.white; public float BlossomStrength;
+            public float WindAmp = -1f;               // < 0: keep the material default
+            public float ShadowMinR;                  // canopy shadow blob min radius (m); 0 = no blob
+            public float FoliageCutoff = 0.45f, ImpostorCutoff = 0.42f;
+            public SpeciesDef Clone() { return (SpeciesDef)MemberwiseClone(); }
+        }
+
+        /// <summary>The planet's 7 species (values of RG-193 / RG-202 / RG-214, unchanged).</summary>
+        public static SpeciesDef[] PlanetDefaults(string thirdpartyDir)
+        {
+            var white = Color.white; var pink = new Color(0.98f, 0.88f, 0.92f, 1f);
+            var d = new[]
+            {
+                new SpeciesDef { Id = "fir_tree_01", Label = "fir", IsTree = true, Evergreen = true, Tint = new Color(0.78f, 0.82f, 0.74f, 1f), ShadowMinR = 2.6f,
+                    Max = new VegDist { Lod0M = 36f, Lod1M = 82f,  FarM = 300f, SkipLod1 = false, CastShadows = true,  HasImpostor = true },
+                    Low = new VegDist { Lod0M = 24f, Lod1M = 75f,  FarM = 260f, SkipLod1 = false, CastShadows = false, HasImpostor = true } },
+                new SpeciesDef { Id = "fir_sapling", Label = "sapling", IsTree = true, Evergreen = true, Tint = new Color(0.78f, 0.82f, 0.74f, 1f),
+                    Max = new VegDist { Lod0M = 12f, Lod1M = 28f,  FarM = 80f,  SkipLod1 = false, CastShadows = false, HasImpostor = true },
+                    Low = new VegDist { Lod0M = 12f, Lod1M = 28f,  FarM = 70f,  SkipLod1 = false, CastShadows = false, HasImpostor = true } },
+                new SpeciesDef { Id = "tree_small_02", Label = "small", IsTree = true, Tint = new Color(0.84f, 0.86f, 0.78f, 1f), BlossomColor = pink, BlossomStrength = 0.65f, ShadowMinR = 2.0f,
+                    Max = new VegDist { Lod0M = 36f, Lod1M = 0f,   FarM = 260f, SkipLod1 = true,  CastShadows = true,  HasImpostor = true },
+                    Low = new VegDist { Lod0M = 20f, Lod1M = 0f,   FarM = 240f, SkipLod1 = true,  CastShadows = false, HasImpostor = true } },
+                new SpeciesDef { Id = "jacaranda_tree", Label = "jacaranda", IsTree = true, Tint = new Color(0.84f, 0.84f, 0.80f, 1f), BlossomColor = new Color(0.74f, 0.50f, 0.92f, 1f), BlossomStrength = 0.85f, ShadowMinR = 6.0f,
+                    Max = new VegDist { Lod0M = 38f, Lod1M = 0f,   FarM = 300f, SkipLod1 = true,  CastShadows = true,  HasImpostor = true },
+                    Low = new VegDist { Lod0M = 28f, Lod1M = 0f,   FarM = 260f, SkipLod1 = true,  CastShadows = false, HasImpostor = true } },
+                new SpeciesDef { Id = "shrub_03", Label = "shrub03", Kind = "plant", Tint = new Color(0.85f, 0.88f, 0.80f, 1f), BlossomColor = pink, BlossomStrength = 0.70f, WindAmp = 0.03f,
+                    Max = new VegDist { Lod0M = 20f, Lod1M = 0f,   FarM = 28f,  SkipLod1 = true,  CastShadows = false, HasImpostor = false },
+                    Low = new VegDist { Lod0M = 16f, Lod1M = 0f,   FarM = 24f,  SkipLod1 = true,  CastShadows = false, HasImpostor = false } },
+                new SpeciesDef { Id = "shrub_sorrel_01", Label = "sorrel", Kind = "plant", Tint = new Color(0.85f, 0.88f, 0.80f, 1f), WindAmp = 0.03f,
+                    Max = new VegDist { Lod0M = 6f,  Lod1M = 12f,  FarM = 15f,  SkipLod1 = false, CastShadows = false, HasImpostor = false },
+                    Low = new VegDist { Lod0M = 6f,  Lod1M = 10f,  FarM = 14f,  SkipLod1 = false, CastShadows = false, HasImpostor = false } },
+                new SpeciesDef { Id = "fern_02", Label = "fern", Kind = "plant", Tint = new Color(0.84f, 0.89f, 0.78f, 1f), WindAmp = 0.03f,
+                    Max = new VegDist { Lod0M = 12f, Lod1M = 24f,  FarM = 34f,  SkipLod1 = false, CastShadows = false, HasImpostor = false },
+                    Low = new VegDist { Lod0M = 10f, Lod1M = 22f,  FarM = 32f,  SkipLod1 = false, CastShadows = false, HasImpostor = false } },
+            };
+            for (int i = 0; i < d.Length; i++)
+            {
+                if (d[i].BlossomStrength <= 0f) d[i].BlossomColor = white;
+                d[i].Dir = string.IsNullOrEmpty(thirdpartyDir) ? null : Path.Combine(thirdpartyDir, "polyhaven-" + d[i].Id, "files", "derivatives");
+            }
+            return d;
         }
 
         public sealed class SpeciesGpu : IDisposable
@@ -107,6 +166,8 @@ namespace NightRacer.PlanetViewer
             public Material BarkMat, FoliageMat, ImpostorMat;
             public float HeightM, Lod0M, Lod1M, FarM;
             public bool SkipLod1, HasImpostor;
+            // RG-230 overdraw estimate inputs: card areas (m^2 at scale 1) and alpha coverage of the foliage / impostor textures
+            public float Lod0BarkM2, Lod0FolM2, Lod1BarkM2, Lod1FolM2, ImpM2, FolCoverage = 1f, ImpCoverage = 1f;
 
             public void Dispose()
             {
@@ -204,30 +265,13 @@ namespace NightRacer.PlanetViewer
                 return new PackRaw { Dir = thirdpartyDir, Ok = false, Error = "assets/thirdparty directory not found" };
             try
             {
+                SpeciesDef[] defs = PlanetDefaults(thirdpartyDir);
                 var list = new SpeciesRaw[SpeciesCount];
                 for (int i = 0; i < SpeciesCount; i++)
                 {
-                    string id = SpeciesIds[i];
-                    string der = Path.Combine(thirdpartyDir, "polyhaven-" + id, "files", "derivatives");
-                    string jp = Path.Combine(der, id + ".json");
-                    if (!File.Exists(jp)) return new PackRaw { Dir = thirdpartyDir, Ok = false, Error = "missing sidecar " + jp };
-                    var sc = JsonUtility.FromJson<SpeciesSidecar>(File.ReadAllText(jp));
-                    var sr = new SpeciesRaw { Id = id, Sidecar = sc };
-                    sr.Lod0 = ReadNrm(Path.Combine(der, id + "_lod0.nrm"));
-                    string l1p = Path.Combine(der, id + "_lod1.nrm");
-                    if (File.Exists(l1p)) sr.Lod1 = ReadNrm(l1p);
-                    string folp = Path.Combine(der, id + "_foliage.png");
-                    if (!File.Exists(folp)) return new PackRaw { Dir = thirdpartyDir, Ok = false, Error = "missing foliage png " + folp };
-                    sr.FoliagePng = File.ReadAllBytes(folp);
-                    if (sc.kind == "tree")
-                    {
-                        string bp = Path.Combine(der, id + "_bark.png");
-                        if (File.Exists(bp)) sr.BarkPng = File.ReadAllBytes(bp);
-                        string ip = Path.Combine(der, id + "_impostor.nrm");
-                        string itp = Path.Combine(der, id + "_impostor.png");
-                        if (File.Exists(ip) && File.Exists(itp)) { sr.Impostor = ReadNrm(ip); sr.ImpostorPng = File.ReadAllBytes(itp); }
-                    }
-                    list[i] = sr;
+                    string err;
+                    list[i] = ReadSpecies(defs[i], out err);
+                    if (list[i] == null) return new PackRaw { Dir = thirdpartyDir, Ok = false, Error = err };
                 }
                 GrassRaw gr = null;
                 string gder = Path.Combine(thirdpartyDir, "polyhaven-" + GrassId, "files", "derivatives");
@@ -251,8 +295,87 @@ namespace NightRacer.PlanetViewer
             }
         }
 
+        /// <summary>
+        /// One species from its derivatives directory. Missing sidecar / foliage -> null + error; a broken .nrm throws (the planet pack fails as a whole, as before).
+        /// RG-230: a grass-kind species without _lod0.nrm takes its first tuft (tufts[0]) as LOD0.
+        /// </summary>
+        public static SpeciesRaw ReadSpecies(SpeciesDef def, out string error)
+        {
+            error = null;
+            string id = def.Id, der = def.Dir ?? "";
+            string jp = Path.Combine(der, id + ".json");
+            if (!File.Exists(jp)) { error = "missing sidecar " + jp; return null; }
+            var sc = JsonUtility.FromJson<SpeciesSidecar>(File.ReadAllText(jp));
+            var sr = new SpeciesRaw { Id = id, Sidecar = sc };
+            string l0p = Path.Combine(der, id + "_lod0.nrm");
+            if (!File.Exists(l0p) && sc != null && sc.tufts != null && sc.tufts.Length > 0) l0p = Path.Combine(der, sc.tufts[0].file);
+            sr.Lod0 = ReadNrm(l0p);
+            string l1p = Path.Combine(der, id + "_lod1.nrm");
+            if (File.Exists(l1p)) sr.Lod1 = ReadNrm(l1p);
+            string folp = Path.Combine(der, id + "_foliage.png");
+            if (!File.Exists(folp)) { error = "missing foliage png " + folp; return null; }
+            sr.FoliagePng = File.ReadAllBytes(folp);
+            if (sc.kind == "tree")
+            {
+                string bp = Path.Combine(der, id + "_bark.png");
+                if (File.Exists(bp)) sr.BarkPng = File.ReadAllBytes(bp);
+                string ip = Path.Combine(der, id + "_impostor.nrm");
+                string itp = Path.Combine(der, id + "_impostor.png");
+                if (File.Exists(ip) && File.Exists(itp)) { sr.Impostor = ReadNrm(ip); sr.ImpostorPng = File.ReadAllBytes(itp); }
+            }
+            return sr;
+        }
+
+        /// <summary>RG-230 (lab): reads a species list on a worker thread; a species that fails stays null in Species[] and is listed in Skipped (no fallback of the whole pack).</summary>
+        public static Task<PackRaw> BeginLoadSpecies(SpeciesDef[] defs)
+        {
+            var copy = (SpeciesDef[])defs.Clone();
+            return Task.Run(() =>
+            {
+                var sw = System.Diagnostics.Stopwatch.StartNew();
+                var pack = new PackRaw { Dir = "lab species list (" + copy.Length + ")", Ok = true, Species = new SpeciesRaw[copy.Length] };
+                for (int i = 0; i < copy.Length; i++)
+                {
+                    try
+                    {
+                        string err;
+                        pack.Species[i] = ReadSpecies(copy[i], out err);
+                        if (pack.Species[i] == null) pack.Skipped.Add(copy[i].Id + ": " + err);
+                    }
+                    catch (Exception e) { pack.Species[i] = null; pack.Skipped.Add(copy[i].Id + ": " + e.Message); }
+                }
+                pack.ReadMs = sw.Elapsed.TotalMilliseconds;
+                return pack;
+            });
+        }
+
+        /// <summary>Triangle area (mesh units^2) of the bark (slot 0) and foliage (slot != 0) submeshes: input of the RG-230 overdraw estimate.</summary>
+        public static void CardAreas(NrmData d, out float barkM2, out float foliageM2)
+        {
+            barkM2 = 0f; foliageM2 = 0f;
+            if (d == null) return;
+            for (int s = 0; s < d.Submeshes.Length; s++)
+            {
+                double a = 0;
+                int st = d.Submeshes[s].Start, en = st + d.Submeshes[s].Count;
+                for (int i = st; i + 2 < en; i += 3)
+                {
+                    Vector3 p0 = d.Pos[d.Indices[i]], p1 = d.Pos[d.Indices[i + 1]], p2 = d.Pos[d.Indices[i + 2]];
+                    a += 0.5 * Vector3.Cross(p1 - p0, p2 - p0).magnitude;
+                }
+                if (d.Submeshes[s].Slot == 0) barkM2 += (float)a; else foliageM2 += (float)a;
+            }
+        }
+
         /// <summary>Builds a DXT5 RGBA texture with alpha-coverage-preserving mipmaps so distant alpha-tested cards do not thin out.</summary>
         public static Texture2D LoadCutoutTexture(byte[] pngBytes, float cutoff, TextureWrapMode wrap, string name)
+        {
+            float coverage;
+            return LoadCutoutTexture(pngBytes, cutoff, wrap, name, out coverage);
+        }
+
+        /// <summary>As above; coverage = share of mip-0 texels that pass the cutoff (RG-230 overdraw estimate: covered vs rasterised card area).</summary>
+        public static Texture2D LoadCutoutTexture(byte[] pngBytes, float cutoff, TextureWrapMode wrap, string name, out float coverage)
         {
             var src = new Texture2D(2, 2, TextureFormat.RGBA32, false, false);
             if (!ImageConversion.LoadImage(src, pngBytes, false)) { UnityEngine.Object.Destroy(src); throw new InvalidDataException("PNG decode failed: " + name); }
@@ -267,6 +390,7 @@ namespace NightRacer.PlanetViewer
             int pass0 = 0;
             for (int i = 0; i < m0.Length; i++) if (m0[i].a >= cutByte) pass0++;
             double cov0 = m0.Length > 0 ? (double)pass0 / m0.Length : 0.0;
+            coverage = (float)cov0;
 
             Color32[] prev = m0;
             int pw = w, ph = h;
@@ -328,12 +452,15 @@ namespace NightRacer.PlanetViewer
         /// </summary>
         public static Mesh BuildCanopyShadowProxy(int speciesIndex, SpeciesSidecar sidecar)
         {
-            if (sidecar == null) return null;
-            float r;
-            if (speciesIndex == FirTree) r = Mathf.Max(2.6f, sidecar.radius_m * 1.15f);
-            else if (speciesIndex == Jacaranda) r = Mathf.Max(6.0f, sidecar.radius_m * 1.15f);
-            else if (speciesIndex == TreeSmall) r = Mathf.Max(2.0f, sidecar.radius_m * 1.15f);
-            else return null;
+            float minR = speciesIndex == FirTree ? 2.6f : (speciesIndex == Jacaranda ? 6.0f : (speciesIndex == TreeSmall ? 2.0f : 0f));
+            return BuildCanopyShadowProxy(sidecar, minR);
+        }
+
+        /// <summary>RG-230: the same blob from the species data (ShadowMinR; 0 = none).</summary>
+        public static Mesh BuildCanopyShadowProxy(SpeciesSidecar sidecar, float minR)
+        {
+            if (sidecar == null || minR <= 0f) return null;
+            float r = Mathf.Max(minR, sidecar.radius_m * 1.15f);
 
             const float y = 0.08f;
             var mesh = new Mesh { name = sidecar.species + "_shadow_blob" };

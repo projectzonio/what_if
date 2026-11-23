@@ -72,6 +72,16 @@ namespace NightRacer.AgentPort
             { "get", new AgentCommand { Usage = "get [key]", Help = "one key of the set table, or all of them", Run = Get } },
             { "log", new AgentCommand { Usage = "log [n]", Help = "last n (default 20, max 500) player log lines with level", Run = Log } },
             { "quit", new AgentCommand { Usage = "quit", Help = "normal finish: the report is written, the player exits (--stream-run agent / manual)", Run = Quit } },
+            // RG-230 vegetation lab (--planet-veg-lab); every veg.* command answers the error "no veg lab" outside the lab
+            { "veg.reload", new AgentCommand { Usage = "veg.reload", Help = "re-reads lab.json + the species directories, rebuilds meshes / textures / layout without a restart; answers when the lab is complete again (ms)", Run = VegReload } },
+            { "veg.layer", new AgentCommand { Usage = "veg.layer <bark|leaves|impostor|shrub|grass|shadow> on|off", Help = "one vegetation layer on / off", Run = VegLayer } },
+            { "veg.config", new AgentCommand { Usage = "veg.config <all|no_leaves|no_grass|no_shadows|impostors_only|nothing>", Help = "a bench layer configuration", Run = VegConfig } },
+            { "veg.quality", new AgentCommand { Usage = "veg.quality low|medium|high|ultra", Help = "RG-225 grass level + tree distance set (low -> low set, else the max set)", Run = VegQuality } },
+            { "veg.density", new AgentCommand { Usage = "veg.density <zone> <0..2>", Help = "instance density factor of a lab zone (re-layout)", Run = VegDensity } },
+            { "veg.dist", new AgentCommand { Usage = "veg.dist <species> lod0,lod1,far", Help = "LOD / far distances (m) of one species, lod1 0 = no LOD1", Run = VegDist } },
+            { "veg.only", new AgentCommand { Usage = "veg.only <species|*>", Help = "draw one species only (* = all)", Run = VegOnly } },
+            { "veg.pose", new AgentCommand { Usage = "veg.pose [name]", Help = "a lab pose as x,y,z,yaw,pitch for shot (current frame); without a name the pose names", Run = VegPose } },
+            { "veg.stats", new AgentCommand { Usage = "veg.stats", Help = "draw calls, instances, triangles per layer / species, overdraw estimate, frame / GPU / CPU main ms (P50/P95 of the last 120 frames)", Run = VegStats } },
         };
 
         static readonly string[] SetKeys = { "timescale", "paused", "fps-cap", "camera" };
@@ -416,6 +426,128 @@ namespace NightRacer.AgentPort
             c.Out.KS("file", file.Replace('\\', '/')).KI("width", wd).KI("height", ht).KI("bytes", bytes);
             if (pose != null) c.Out.KV3("pose_pos", at).KN("pose_yaw", rot.eulerAngles.y, 1);
             else c.Out.KV3("cam_pos", camPos0);
+        }
+
+        // ------------------------------------------------------------------------------------------------ RG-230 veg lab
+        static NightRacer.PlanetViewer.PlanetVegLab Lab(AgentCall c)
+        {
+            var lab = NightRacer.PlanetViewer.PlanetVegLab.Active;
+            if (lab == null || lab.Veg == null) c.Error = "no veg lab (start the planet run with --planet-veg-lab)";
+            return lab;
+        }
+
+        static IEnumerator VegReload(AgentCall c)
+        {
+            var lab = Lab(c); if (lab == null) yield break;
+            var sw = Stopwatch.StartNew();
+            string err = lab.Reload();
+            if (err != null) { c.Error = err; yield break; }
+            while (!(lab.Veg.LoadDone && lab.TilesPending == 0 && lab.Veg.Rebuilds > 0) && sw.Elapsed.TotalSeconds < 120) yield return null;
+            yield return null;
+            lab.LastReloadMs = sw.Elapsed.TotalMilliseconds;
+            if (!lab.Veg.LoadDone) { c.Error = "reload: species not loaded after 120 s"; yield break; }
+            c.Out.KN("reload_ms", lab.LastReloadMs, 0).KI("species", lab.Species.Length).KI("instances", lab.InstanceCount).KB("ready", lab.Veg.IsReady)
+                .KN("read_ms", lab.Veg.ReadMs, 0).KN("gpu_build_ms", lab.Veg.GpuBuildMs, 0).KS("skipped", lab.Veg.SkippedNote).KS("notes", string.Join(" | ", lab.Notes.ToArray()));
+        }
+
+        static IEnumerator VegLayer(AgentCall c)
+        {
+            var lab = Lab(c); if (lab == null) yield break;
+            string layer = c.Pos(0), v = c.Pos(1);
+            bool known = layer == "grass" || Array.IndexOf(NightRacer.PlanetViewer.PlanetVegetationSeasonal.LayerNames, layer) >= 0;
+            if (!known || (v != "on" && v != "off")) { c.Error = "usage: veg.layer <bark|leaves|impostor|shrub|grass|shadow> on|off"; yield break; }
+            lab.SetLayer(layer, v == "on"); lab.Veg.MarkDirty();
+            c.Out.KS("layer", layer).KB("on", lab.LayerOn(layer));
+        }
+
+        static IEnumerator VegConfig(AgentCall c)
+        {
+            var lab = Lab(c); if (lab == null) yield break;
+            if (!lab.ApplyConfig(c.Pos(0) ?? "")) { c.Error = "usage: veg.config <all|no_leaves|no_grass|no_shadows|impostors_only|nothing>"; yield break; }
+            c.Out.KS("config", c.Pos(0));
+        }
+
+        static IEnumerator VegQuality(AgentCall c)
+        {
+            var lab = Lab(c); if (lab == null) yield break;
+            string err = lab.SetQuality(c.Pos(0) ?? "");
+            if (err != null) { c.Error = err; yield break; }
+            c.Out.KS("grass_level", NightRacer.PlanetViewer.PlanetGrassQuality.Current.Name);
+        }
+
+        static IEnumerator VegDensity(AgentCall c)
+        {
+            var lab = Lab(c); if (lab == null) yield break;
+            float d;
+            if (c.Pos(0) == null || !F(c.Pos(1) ?? "", out d)) { c.Error = "usage: veg.density <zone> <0..2>"; yield break; }
+            string err = lab.SetDensity(c.Pos(0), d);
+            if (err != null) { c.Error = err; yield break; }
+            c.Out.KS("zone", c.Pos(0)).KN("density", d, 2).KI("instances", lab.InstanceCount);
+        }
+
+        static IEnumerator VegDist(AgentCall c)
+        {
+            var lab = Lab(c); if (lab == null) yield break;
+            string[] p = (c.Pos(1) ?? "").Split(',');
+            float l0, l1, far;
+            if (c.Pos(0) == null || p.Length != 3 || !F(p[0], out l0) || !F(p[1], out l1) || !F(p[2], out far)) { c.Error = "usage: veg.dist <species> lod0,lod1,far"; yield break; }
+            string err = lab.SetDist(c.Pos(0), l0, l1, far);
+            if (err != null) { c.Error = err; yield break; }
+            c.Out.KS("species", c.Pos(0)).KN("lod0", l0, 1).KN("lod1", l1, 1).KN("far", far, 1);
+        }
+
+        static IEnumerator VegOnly(AgentCall c)
+        {
+            var lab = Lab(c); if (lab == null) yield break;
+            string err = lab.SetOnly(c.Pos(0) ?? "");
+            if (err != null) { c.Error = err; yield break; }
+            c.Out.KS("only", c.Pos(0));
+        }
+
+        static IEnumerator VegPose(AgentCall c)
+        {
+            var lab = Lab(c); if (lab == null) yield break;
+            string name = c.Pos(0);
+            if (name == null)
+            {
+                c.Out.K("poses").Arr();
+                foreach (string n in lab.PoseNames()) c.Out.S(n);
+                c.Out.EndArr();
+                yield break;
+            }
+            string pose = lab.PoseUnity(name);
+            if (pose == null) { c.Error = "no pose " + name + " (veg.pose lists them)"; yield break; }
+            c.Out.KS("name", name).KS("pose", pose);
+        }
+
+        static IEnumerator VegStats(AgentCall c)
+        {
+            var lab = Lab(c); if (lab == null) yield break;
+            var veg = lab.Veg; var w = c.Out; var view = lab.View;
+            double f50, f95, g50, g95, c50, c95; int n;
+            lab.RingStats(out f50, out f95, out g50, out g95, out c50, out c95, out n);
+            double scr = lab.ScreenPx;
+            bool grass = view.Grass != null && lab.GrassOn;
+            w.KI("frames", n).KN("frame_p50_ms", f50).KN("frame_p95_ms", f95).KN("gpu_p50_ms", g50).KN("gpu_p95_ms", g95).KN("cpu_main_p50_ms", c50).KN("cpu_main_p95_ms", c95)
+             .KI("veg_draw_calls", veg.DrawCallsLast).KI("veg_instances", veg.InstancesLast).KI("veg_tris", veg.TrianglesLast)
+             .KI("grass_instances", grass ? view.Grass.Instances : 0).KI("grass_tris", grass ? view.Grass.Triangles : 0)
+             .KI("planet_draws", view.Draws).KI("planet_tris", view.Triangles).KI("lab_instances", lab.InstanceCount).KI("tiles_pending", lab.TilesPending)
+             .KB("veg_ready", veg.IsReady).KS("grass_level", NightRacer.PlanetViewer.PlanetGrassQuality.Current.Name).KB("impostors_only", veg.ForceImpostor)
+             .KN("overdraw_leaf", veg.OverdrawLeafPx / scr).KN("overdraw_leaf_covered", veg.OverdrawLeafCoveredPx / scr).KN("overdraw_bark", veg.OverdrawBarkPx / scr).KN("overdraw_impostor", veg.OverdrawImpPx / scr)
+             .KN("last_reload_ms", lab.LastReloadMs, 0);
+            w.K("layers").Obj();
+            for (int i = 0; i < NightRacer.PlanetViewer.PlanetVegetationSeasonal.LayerCount; i++)
+                w.K(NightRacer.PlanetViewer.PlanetVegetationSeasonal.LayerNames[i]).Obj().KB("on", (veg.Layers & (1 << i)) != 0).KI("calls", veg.LayerCalls[i]).KI("instances", veg.LayerInstances[i]).KI("tris", veg.LayerTris[i]).EndObj();
+            w.K("grass").Obj().KB("on", lab.GrassOn).EndObj().EndObj();
+            w.K("species").Arr();
+            for (int s = 0; s < lab.Species.Length; s++)
+            {
+                var d = veg.DistOf(s);
+                w.Obj().KS("id", lab.Species[s].Id).KB("loaded", veg.GpuOf(s) != null).KI("placed", lab.PerSpeciesPlaced[s]).KI("drawn", veg.DrawnBySpecies[s]).KI("tris", veg.TrisBySpecies[s])
+                 .KN("leaf_overdraw", veg.LeafPxBySpecies[s] / scr).KS("dist", d.Lod0M.ToString("F0", IC) + "," + d.Lod1M.ToString("F0", IC) + "," + d.FarM.ToString("F0", IC)).EndObj();
+            }
+            w.EndArr();
+            yield break;
         }
 
         // ------------------------------------------------------------------------------------------------ set / get
