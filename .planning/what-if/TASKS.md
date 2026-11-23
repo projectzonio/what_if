@@ -1,6 +1,6 @@
 # What If — task index
 
-12 ticketů. Stavy a dependencies: `task_pool.json`; tento index i tickety generuje `python agent_pool/scripts/pool.py render`.
+15 ticketů. Stavy a dependencies: `task_pool.json`; tento index i tickety generuje `python agent_pool/scripts/pool.py render`.
 
 | Ticket | Stav | P | Fáze | Agent/model | Dependencies | Název |
 |---|---|---|---|---|---|---|
@@ -16,3 +16,6 @@
 | [WI-010](tasks/WI-010.md) | todo | P1 | M2 | claude/opus | WI-006 | Dokončení ADR-001..015 a registru PE-001..020 ve složce decisions/ |
 | [WI-011](tasks/WI-011.md) | todo | P2 | M3 | claude/sonnet | WI-006, WI-009 | Rust workspace: kontraktní crates (čas, prostor, identita, revize) pro Stage 1 (jeden proces) |
 | [WI-012](tasks/WI-012.md) | todo | P2 | M3 | claude/sonnet | WI-006, WI-009 | Rozhodnutí: co s C# planetárním jádrem a WorldGen (zůstane, port do Rust, nebo obojí) |
+| [WI-013](tasks/WI-013.md) | todo | P0 | W1 | claude/sonnet | — | Dílna: knihovna WhatIf.Workshop (holá patra, moduly, výtah-teleport, hodiny PC) |
+| [WI-014](tasks/WI-014.md) | todo | P0 | W1 | claude/sonnet | WI-013 | Dílna: localhost server WhatIf.Workshop.Server (HTTP + WebSocket, protokol v0) |
+| [WI-015](tasks/WI-015.md) | todo | P1 | W1 | claude/sonnet | WI-013, WI-014 | Dílna: Unity scéna v race_game (holá patra z modelu, výtah-teleport přes server) |

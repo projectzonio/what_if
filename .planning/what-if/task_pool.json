@@ -56,6 +56,16 @@
         "WI-011",
         "WI-012"
       ]
+    },
+    {
+      "id": "W1",
+      "name": "Dílna v0: mrakodrap s holými patry",
+      "gate": "Localhost server drží budovu a moduly, klient v Unity ji zobrazí a výtah-teleport jde přes server; systémy jsou vyměnitelné konfigurací.",
+      "required_tasks": [
+        "WI-013",
+        "WI-014",
+        "WI-015"
+      ]
     }
   ],
   "tasks": [
@@ -426,6 +436,93 @@
       "preferred_model": "sonnet",
       "write_scope": "decisions/ADR/ADR-016-planet-core-language.md",
       "risks": "Rozhodnutí patří uživateli."
+    },
+    {
+      "id": "WI-013",
+      "title": "Dílna: knihovna WhatIf.Workshop (holá patra, moduly, výtah-teleport, hodiny PC)",
+      "phase": "W1",
+      "priority": "P0",
+      "status": "todo",
+      "dependencies": [],
+      "role": "Implementation",
+      "effort": "M",
+      "goal": "Uživatel 2026-11-23: začít Dílnou (mrakodrap ve městě, trafostanice + generátory, rozvodná síť, datová síť, datacentrum), ne vše naráz, stačí holá patra; výtah na principu teleportu; všechny systémy modulární a snadno vyměnitelné; čas zatím podle PC, na jednotkách NTP. Sdílený C# model (netstandard2.1) pro server i Unity: místo ve městě s parcelami, mrakodrap generovaný jako holá patra, sloty pro budoucí systémy, registr modulů s výměnou implementace konfigurací, výtah-teleport a hodiny PC.",
+      "scope": [
+        "src/WhatIf.Workshop (netstandard2.1, bez balíčků, bez Unity typů), tests/WhatIf.Workshop.Tests (konzolový runner jako ostatní tests/*), zařazení do WhatIf.sln.",
+        "Návrh a detail: agent_pool/shared/briefs/WI-013.md."
+      ],
+      "acceptance": [
+        "Generátor holých pater je deterministický a jeho výstup odpovídá specifikaci (počet pater, výšky, jádro s výtahovou šachtou, sloty bez překryvu).",
+        "Registr modulů vybírá implementaci role podle konfigurace; test vymění výtah za jinou implementaci beze změny volajícího kódu.",
+        "Výtah-teleport odmítne neexistující patro a žádost mimo dosah dveří; hodiny = SystemClock (PC, UTC).",
+        "scripts/check.ps1 a scripts/verify-hygiene.ps1 exit 0."
+      ],
+      "verification": [
+        "Orchestrátor: check.ps1, runner WhatIf.Workshop.Tests, branch-scope, přečíst veřejné API proti briefu."
+      ],
+      "preferred_agent": "claude",
+      "preferred_model": "sonnet",
+      "write_scope": "src/WhatIf.Workshop/**, tests/WhatIf.Workshop.Tests/**, WhatIf.sln",
+      "risks": "Neplánovat dopředu rozhraní elektrické a datové sítě; v0 jsou jen sloty a jména rolí. Čísla rozměrů budovy jsou návrh, ne měření."
+    },
+    {
+      "id": "WI-014",
+      "title": "Dílna: localhost server WhatIf.Workshop.Server (HTTP + WebSocket, protokol v0)",
+      "phase": "W1",
+      "priority": "P0",
+      "status": "todo",
+      "dependencies": [
+        "WI-013"
+      ],
+      "role": "Implementation",
+      "effort": "M",
+      "goal": "Uživatel 2026-11-23: začít Dílnou (mrakodrap ve městě, trafostanice + generátory, rozvodná síť, datová síť, datacentrum), ne vše naráz, stačí holá patra; výtah na principu teleportu; všechny systémy modulární a snadno vyměnitelné; čas zatím podle PC, na jednotkách NTP. Autoritativní localhost server Dílny: drží místo, budovu a výběr modulů z konfigurace, obsluhuje výtah, posílá čas a změny přes WebSocket, ukládá stav. Single-player i později online = stejný server.",
+      "scope": [
+        "src/WhatIf.Workshop.Server (net8.0, Microsoft.NET.Sdk.Web, bez NuGet balíčků), data/workshop/*.json (specifikace místa a budovy, výběr modulů), architecture/workshop/PROTOCOL-v0.md, tools/whatif-workshop/run-server.ps1, testy v tests/WhatIf.Workshop.Server.Tests.",
+        "Detail: agent_pool/shared/briefs/WI-014.md (orchestrátor doplní při uvolnění po WI-013)."
+      ],
+      "acceptance": [
+        "Endpointy podle PROTOCOL-v0.md, vazba jen na 127.0.0.1; test spustí server na volném portu a projde health, site, building, modules, clock, elevator.",
+        "Výměna implementace modulu jen změnou data/workshop/modules.json; restart serveru zachová stav.",
+        "scripts/check.ps1 a scripts/verify-hygiene.ps1 exit 0."
+      ],
+      "verification": [
+        "Orchestrátor: check.ps1, ruční běh run-server.ps1 + curl na endpointy, branch-scope."
+      ],
+      "preferred_agent": "claude",
+      "preferred_model": "sonnet",
+      "write_scope": "src/WhatIf.Workshop.Server/**, tests/WhatIf.Workshop.Server.Tests/**, data/workshop/**, architecture/workshop/**, tools/whatif-workshop/**, WhatIf.sln",
+      "risks": "Server nesmí poslouchat mimo localhost. Žádná autentizace v v0, proto jen loopback."
+    },
+    {
+      "id": "WI-015",
+      "title": "Dílna: Unity scéna v race_game (holá patra z modelu, výtah-teleport přes server)",
+      "phase": "W1",
+      "priority": "P1",
+      "status": "todo",
+      "dependencies": [
+        "WI-013",
+        "WI-014"
+      ],
+      "role": "Implementation",
+      "effort": "M",
+      "goal": "Uživatel 2026-11-23: začít Dílnou (mrakodrap ve městě, trafostanice + generátory, rozvodná síť, datová síť, datacentrum), ne vše naráz, stačí holá patra; výtah na principu teleportu; všechny systémy modulární a snadno vyměnitelné; čas zatím podle PC, na jednotkách NTP. Unity klient Dílny: připojí se k localhost serveru, procedurálně postaví holá patra z modelu, hráč chodí, panel výtahu pošle žádost na server a hráče přenese. Scéna žije v race_game (engine-unity/NightRacer) pod cestami, které jdou na whitelist splitu RG-237 (ADR-042), a nesmí záviset na KN5.",
+      "scope": [
+        "race_game worktree (ne what_if): Assets/Scripts/Workshop/**, Assets/Scenes/Workshop.unity, DLL WhatIf.Workshop v Assets/Plugins stejným mechanismem jako WhatIf.Planet*.",
+        "Detail: agent_pool/shared/briefs/WI-015.md (orchestrátor doplní při uvolnění po WI-014, po dohodě s orchestrátorem race_game o whitelistu RG-237)."
+      ],
+      "acceptance": [
+        "Scéna bez serveru ukáže srozumitelnou chybu; se serverem postaví budovu podle /building a výtah přenese hráče na zvolené patro přes server.",
+        "Žádná reference na Kn5 kód ani asmdef (grep = 0); cesty Dílny zapsané na whitelist RG-237.",
+        "Ruční test v race_game frontě (uživatel) a frametime P95 na i3-1215U změřený."
+      ],
+      "verification": [
+        "Orchestrátor: compile-check Unity, grep Kn5, ruční test uživatele."
+      ],
+      "preferred_agent": "claude",
+      "preferred_model": "sonnet",
+      "write_scope": "race_game: engine-unity/NightRacer/Assets/Scripts/Workshop/**, engine-unity/NightRacer/Assets/Scenes/Workshop.unity",
+      "risks": "Křížení s aktivní What If linií race_game (RG-2xx, PlanetView.cs); koordinace přes orchestrátora race_game."
     }
   ],
   "pool_path": "agent_pool",
