@@ -48,12 +48,16 @@ namespace NightRacer.PlanetViewer
         public static double ShoreMinM = double.PositiveInfinity, LakeLevelM = double.NaN; public static long ShoreN;
         public static long SectorsBaked, SectorsWithRoad, RoadTris, MapsBuilt, MapFails, BenchChanged, BenchRaised, BenchLowered, LakeSectors, LakeVerts, LakeBad, TunnelTris, BridgeTris;
         public static double BakeMsSum, BakeMsMax, BenchMsSum, MapBuildMsSum;
+        public static float ReachMin = float.PositiveInfinity, ReachMax;   // RG-223: bench reach beyond the band, per sector and map (largest triangle edge + ReachSpareM)
+        public const float ReachSpareM = 0.3f;
+        public static long PlaneLowered, PlaneOver10, PlaneOver30, PlaneOver100; public static double PlaneLoweredSum; public static float PlaneLoweredMax;   // RG-223: piece-plane rule below the projection height by > 2 cm
         static readonly object statLock = new object();
         public static string Summary()
         {
             return "roads: sectors " + SectorsBaked + " (with roads " + SectorsWithRoad + "), road tris " + RoadTris + " (tunnel " + TunnelTris + ", bridge " + BridgeTris + "), maps built " + MapsBuilt + " (failed " + MapFails + ", " + MapBuildMsSum.ToString("F0") + " ms)"
                 + "; bench changed " + BenchChanged + " (raised " + BenchRaised + ", lowered " + BenchLowered + "), road bake " + (SectorsBaked > 0 ? (BakeMsSum / SectorsBaked).ToString("F2") : "0") + " ms mean / " + BakeMsMax.ToString("F1") + " ms max, bench " + (SectorsBaked > 0 ? (BenchMsSum / SectorsBaked).ToString("F2") : "0")
-                + " ms mean; lake sectors " + LakeSectors + ", lake vertices " + LakeVerts + ", bed above water " + LakeBad + "; first lake level " + LakeLevelM.ToString("F2") + " m, bed lowered " + BedLowered + " (max " + BedLoweredMaxM.ToString("F2") + " m) , shore ring (non-lake vertices of lake cells) min height above the level " + (ShoreN > 0 ? ShoreMinM.ToString("F2") : "n/a") + " m over " + ShoreN + " vertices";
+                + " ms mean; lake sectors " + LakeSectors + ", lake vertices " + LakeVerts + ", bed above water " + LakeBad + "; first lake level " + LakeLevelM.ToString("F2") + " m, bed lowered " + BedLowered + " (max " + BedLoweredMaxM.ToString("F2") + " m) , shore ring (non-lake vertices of lake cells) min height above the level " + (ShoreN > 0 ? ShoreMinM.ToString("F2") : "n/a") + " m over " + ShoreN + " vertices"
+                + "; bench reach beyond the band " + (ReachMax > 0 ? ReachMin.ToString("F2") + "-" + ReachMax.ToString("F2") : "n/a") + " m, piece plane below the projection > 2 cm: " + PlaneLowered + " vertex evaluations (> 10 cm " + PlaneOver10 + ", > 30 cm " + PlaneOver30 + ", > 1 m " + PlaneOver100 + "; mean " + (PlaneLowered > 0 ? (PlaneLoweredSum / PlaneLowered).ToString("F3") : "0") + " m, max " + PlaneLoweredMax.ToString("F2") + " m)";
         }
 
         static readonly ConditionalWeakTable<SectorMeshData, RoadSector> table = new ConditionalWeakTable<SectorMeshData, RoadSector>();
@@ -211,7 +215,12 @@ namespace NightRacer.PlanetViewer
             foreach (var s in srcs)
             {
                 for (int n = 0; n < Cnt; n++) s.Ch.ToLocal(dirs[n], out tx[n], out tz[n]);
-                s.Map.BenchPoints(tx, tz, Cnt, bBench, bCap, bEff);
+                // RG-223 (ADR-041 V1, invariant I2): the bench reach beyond the band = the largest triangle edge of this sector's lattice in this map's chart + 0.3 m
+                // (planet cells 4.5-4.7 m, drawn diagonal 6.7-7.8 m; the WorldGen tile keeps FlatMarginM 5.7 > its 5.66 m diagonal)
+                float reach = WorldGenMap.MaxCellEdge(tx, tz, V) + ReachSpareM;
+                var bst = new WorldGenMap.BenchStats();
+                s.Map.BenchPoints(tx, tz, Cnt, bBench, bCap, bEff, reach, V, ref bst);
+                lock (statLock) { if (reach < ReachMin) ReachMin = reach; if (reach > ReachMax) ReachMax = reach; PlaneLowered += bst.PlaneLowered; PlaneOver10 += bst.Over10; PlaneOver30 += bst.Over30; PlaneOver100 += bst.Over100; PlaneLoweredSum += bst.PlaneLoweredSum; if (bst.PlaneLoweredMax > PlaneLoweredMax) PlaneLoweredMax = bst.PlaneLoweredMax; }
                 for (int n = 0; n < Cnt; n++)
                 {
                     if (!float.IsNaN(bBench[n]) && (float.IsNaN(mBench[n]) || bBench[n] < mBench[n])) mBench[n] = bBench[n];   // the lowest road wins across the maps too

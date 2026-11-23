@@ -135,6 +135,8 @@ namespace NightRacer.PlanetViewer
             // RG-187 rework 1: the forest road of P2 (a routed corridor) and the shore of the nearest lakes (found by the roadcheck run, PlanetView.CorridorSpot / LakeSpot), the user falls / drives into the water 40 m ahead
             new PlanetSpawn { Name = "p2road", Dir = new PVec3(0.57838441874164692, 0.57606007688317251, 0.57760388847223043), HeadingDeg = 109.1, AltitudeM = 2, Why = "P2 forest road (corridor)" },
             new PlanetSpawn { Name = "p2lake", Dir = new PVec3(0.57844790892337172, 0.57860291452214541, 0.57499276862292581), HeadingDeg = -177.8, AltitudeM = 2, Why = "P2 lake shore, water 40 m ahead" },
+            // RG-223: the RG-220 exit of Town F2.L10.r1021.c1022 (pinned entrance ent0), heading along the corridor out of the town (entrance road direction 55.2 deg points into the town, +180)
+            new PlanetSpawn { Name = "p2exit", Dir = new PVec3(0.574964313, 0.580279095, 0.576794773), HeadingDeg = -124.8, AltitudeM = 2, Why = "Town F2.L10.r1021.c1022 ent0: settlement exit, corridor out of town" },
             new PlanetSpawn { Name = "p1lake", Dir = new PVec3(0.13910968416157973, 0.95597142566723348, 0.25839336113805755), HeadingDeg = 34.5, AltitudeM = 2, Why = "P1 lake shore, water 40 m ahead" },
             // RG-183: orbit descent onto P1 (20 000 km), run --stream-run orbit
             new PlanetSpawn { Name = "orbit", Dir = new PVec3(0.1383395819644689, 0.9563947640893876, 0.257237663036151), HeadingDeg = 158, AltitudeM = 2e7, Why = "20 000 km over P1" },

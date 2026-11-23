@@ -312,37 +312,272 @@ namespace NightRacer.StreamingRuntime
         /// <summary>True when the 256 m cell owns a ribbon segment or a junction patch (BuildSector of any other cell only returns the empty ground quad).</summary>
         public bool HasContent(GSectorId id) { return segs.ContainsKey(id) || patches.ContainsKey(id); }
 
+        // RG-223 (ADR-041 V1): one ground ribbon segment as its drawn band (road + both shoulders, the corners are Pt(g, k, +-(half + ShoulderM)) with the mitre normals,
+        // exactly the outline BuildSector draws), or a junction node disc (Node: centre A, radius R). Ya / Yb = the road's terrain level (ribbon Y - Lift) at station k / k + 1.
+        struct BandSeg { public float Ax, Az, Bx, Bz, L0x, L0z, R0x, R0z, L1x, L1z, R1x, R1z, Ya, Yb, Yc, R; public bool Node, Tri; public int Grp; }   // Tri: a drawn junction patch triangle L0 / L1 / R1 (heights Ya / Yb / Yc), A / B = its box
+
+        // RG-223: the up-facing triangles that Patch (StarPatch) draws for a junction node, at the road's terrain level (drawn y - Lift): x, z, y per corner, 9 floats per triangle. Built once per node, any thread.
+        readonly System.Collections.Concurrent.ConcurrentDictionary<int, float[]> patchPieces = new System.Collections.Concurrent.ConcurrentDictionary<int, float[]>();
+        float[] PatchPieces(int node)
+        {
+            return patchPieces.GetOrAdd(node, nd =>
+            {
+                var c = new Content(); Patch(c, nd); var r = new List<float>();
+                for (int t = 0; t + 2 < c.RoadIdx.Count; t += 3)
+                {
+                    Vector3 a = c.RoadPos[c.RoadIdx[t]], b = c.RoadPos[c.RoadIdx[t + 1]], d = c.RoadPos[c.RoadIdx[t + 2]];
+                    Vector3 n = Vector3.Cross(b - a, d - a); float m = n.magnitude; if (m < 1e-6f || Math.Abs(n.y) / m < 0.5f) continue;
+                    r.Add(a.x); r.Add(a.z); r.Add(a.y - Lift); r.Add(b.x); r.Add(b.z); r.Add(b.y - Lift); r.Add(d.x); r.Add(d.z); r.Add(d.y - Lift);
+                }
+                return r.ToArray();
+            });
+        }
+
+        void CollectBand(GSectorId id, List<BandSeg> band, List<FlatSeg> caps, List<TunSeg> tun)
+        {
+            for (int dz = -1; dz <= 1; dz++)
+                for (int dx = -1; dx <= 1; dx++)
+                {
+                    var c = new GSectorId(id.X + dx, id.Z + dz);
+                    List<long> sl;
+                    if (segs.TryGetValue(c, out sl))
+                        foreach (long p in sl)
+                        {
+                            Geo g = geo[(int)(p >> 20)]; int k = (int)(p & 0xFFFFF);
+                            if (Graph.Edges[g.Edge].Span == "tunnel")
+                            {
+                                tun.Add(new TunSeg { Ax = (float)g.X[k], Az = (float)g.Z[k], Bx = (float)g.X[k + 1], Bz = (float)g.Z[k + 1], R = (float)g.Half + ShoulderM + FlatMarginM, Ya = (float)g.Y[k], Yb = (float)g.Y[k + 1], Half = (float)g.Half, FirstOfEdge = k == 0, LastOfEdge = k + 2 >= g.X.Length, Portal = (k == 0 && g.PortalA) || (k + 2 >= g.X.Length && g.PortalB) });
+                                continue;
+                            }
+                            if (g.Bridge)
+                            {
+                                caps.Add(new FlatSeg { Ax = (float)g.X[k], Az = (float)g.Z[k], Bx = (float)g.X[k + 1], Bz = (float)g.Z[k + 1], Ya = (float)g.Y[k] - Lift - (DeckThickM + 0.1f), Yb = (float)g.Y[k + 1] - Lift - (DeckThickM + 0.1f), R = (float)g.Half + 0.6f, Cap = true, Grp = g.Edge });
+                                continue;
+                            }
+                            double ht = g.Half + ShoulderM;
+                            band.Add(new BandSeg
+                            {
+                                Ax = (float)g.X[k], Az = (float)g.Z[k], Bx = (float)g.X[k + 1], Bz = (float)g.Z[k + 1],
+                                L0x = (float)(g.X[k] + g.Nx[k] * ht), L0z = (float)(g.Z[k] + g.Nz[k] * ht), R0x = (float)(g.X[k] - g.Nx[k] * ht), R0z = (float)(g.Z[k] - g.Nz[k] * ht),
+                                L1x = (float)(g.X[k + 1] + g.Nx[k + 1] * ht), L1z = (float)(g.Z[k + 1] + g.Nz[k + 1] * ht), R1x = (float)(g.X[k + 1] - g.Nx[k + 1] * ht), R1z = (float)(g.Z[k + 1] - g.Nz[k + 1] * ht),
+                                Ya = (float)g.Y[k] - Lift, Yb = (float)g.Y[k + 1] - Lift, R = (float)ht, Grp = g.Edge,
+                            });
+                        }
+                    List<int> pl;
+                    if (patches.TryGetValue(c, out pl))
+                        foreach (int node in pl)
+                        {
+                            bool ground = false; double half = 0;   // as CollectFlat: a node where a bridge meets a ground road is benched too
+                            foreach (int ei in incident[node]) { if (Graph.Edges[ei].Span == "ground") ground = true; half = Math.Max(half, Graph.Edges[ei].WidthM * 0.5); }
+                            if (!ground) continue;
+                            NightRacer.WorldGen.GNode gn = Graph.Nodes[node];
+                            band.Add(new BandSeg { Ax = (float)gn.P.X, Az = (float)gn.P.Z, Bx = (float)gn.P.X, Bz = (float)gn.P.Z, Ya = (float)gn.Y, Yb = (float)gn.Y, R = (float)half + 2f + ShoulderM, Node = true, Grp = -1 - node });
+                            // the drawn patch itself: on a sloped junction its legs fall away from the node height of the disc (measured 0.4 m inside the disc, RG-223)
+                            float[] pp = PatchPieces(node);
+                            for (int t = 0; t + 8 < pp.Length; t += 9)
+                                band.Add(new BandSeg
+                                {
+                                    Tri = true, L0x = pp[t], L0z = pp[t + 1], Ya = pp[t + 2], L1x = pp[t + 3], L1z = pp[t + 4], Yb = pp[t + 5], R1x = pp[t + 6], R1z = pp[t + 7], Yc = pp[t + 8], R0x = pp[t + 6], R0z = pp[t + 7],
+                                    Ax = Math.Min(pp[t], Math.Min(pp[t + 3], pp[t + 6])), Bx = Math.Max(pp[t], Math.Max(pp[t + 3], pp[t + 6])), Az = Math.Min(pp[t + 1], Math.Min(pp[t + 4], pp[t + 7])), Bz = Math.Max(pp[t + 1], Math.Max(pp[t + 4], pp[t + 7])),
+                                    R = 0f, Grp = -1 - node,
+                                });
+                        }
+                }
+        }
+
+        static float SegDist2(float px, float pz, float ax, float az, float bx, float bz, out float qx, out float qz)
+        {
+            float dx = bx - ax, dz = bz - az, l2 = dx * dx + dz * dz;
+            float t = l2 > 1e-8f ? Mathf.Clamp01(((px - ax) * dx + (pz - az) * dz) / l2) : 0f;
+            qx = ax + dx * t; qz = az + dz * t; float ex = px - qx, ez = pz - qz; return ex * ex + ez * ez;
+        }
+
+        /// <summary>RG-223: distance from (px, pz) to the drawn band of s (0 inside) and the road's terrain level at the band point nearest to it (the projection), not at the nearest centreline point.</summary>
+        static float BandDist(ref BandSeg s, float px, float pz, out float y)
+        {
+            if (s.Node) { y = s.Ya; float ddx = px - s.Ax, ddz = pz - s.Az; return Math.Max(0f, (float)Math.Sqrt(ddx * ddx + ddz * ddz) - s.R); }
+            if (s.Tri)
+            {
+                float tqx = px, tqz = pz, t2 = 0f;
+                if (!InTri(px, pz, s.L0x, s.L0z, s.L1x, s.L1z, s.R1x, s.R1z))
+                {
+                    float ex, ez, e2;
+                    t2 = SegDist2(px, pz, s.L0x, s.L0z, s.L1x, s.L1z, out tqx, out tqz);
+                    e2 = SegDist2(px, pz, s.L1x, s.L1z, s.R1x, s.R1z, out ex, out ez); if (e2 < t2) { t2 = e2; tqx = ex; tqz = ez; }
+                    e2 = SegDist2(px, pz, s.R1x, s.R1z, s.L0x, s.L0z, out ex, out ez); if (e2 < t2) { t2 = e2; tqx = ex; tqz = ez; }
+                }
+                y = TriPlane(s.L0x, s.L0z, s.Ya, s.L1x, s.L1z, s.Yb, s.R1x, s.R1z, s.Yc, tqx, tqz, 1e3f, Math.Min(s.Ya, Math.Min(s.Yb, s.Yc)));
+                return (float)Math.Sqrt(t2);
+            }
+            // polygon L0 -> L1 -> R1 -> R0; inside = the same side of all four edges
+            float c0 = (s.L1x - s.L0x) * (pz - s.L0z) - (s.L1z - s.L0z) * (px - s.L0x);
+            float c1 = (s.R1x - s.L1x) * (pz - s.L1z) - (s.R1z - s.L1z) * (px - s.L1x);
+            float c2 = (s.R0x - s.R1x) * (pz - s.R1z) - (s.R0z - s.R1z) * (px - s.R1x);
+            float c3 = (s.L0x - s.R0x) * (pz - s.R0z) - (s.L0z - s.R0z) * (px - s.R0x);
+            float qx = px, qz = pz, d2 = 0f;
+            bool inside = (c0 >= 0 && c1 >= 0 && c2 >= 0 && c3 >= 0) || (c0 <= 0 && c1 <= 0 && c2 <= 0 && c3 <= 0);
+            if (!inside)
+            {
+                float ex, ez, e2;
+                d2 = SegDist2(px, pz, s.L0x, s.L0z, s.L1x, s.L1z, out qx, out qz);
+                e2 = SegDist2(px, pz, s.L1x, s.L1z, s.R1x, s.R1z, out ex, out ez); if (e2 < d2) { d2 = e2; qx = ex; qz = ez; }
+                e2 = SegDist2(px, pz, s.R1x, s.R1z, s.R0x, s.R0z, out ex, out ez); if (e2 < d2) { d2 = e2; qx = ex; qz = ez; }
+                e2 = SegDist2(px, pz, s.R0x, s.R0z, s.L0x, s.L0z, out ex, out ez); if (e2 < d2) { d2 = e2; qx = ex; qz = ez; }
+            }
+            // station parameter of the band point: its distances to the two across lines (k: L0-R0, k + 1: L1-R1), exact for parallel lines, the mitre fan between them otherwise
+            float a0x = s.L0x - s.R0x, a0z = s.L0z - s.R0z, a1x = s.L1x - s.R1x, a1z = s.L1z - s.R1z;
+            float l0 = (float)Math.Sqrt(a0x * a0x + a0z * a0z), l1 = (float)Math.Sqrt(a1x * a1x + a1z * a1z);
+            float u = 0f;
+            if (l0 > 1e-6f && l1 > 1e-6f)
+            {
+                float d0 = Math.Abs(a0x * (qz - s.R0z) - a0z * (qx - s.R0x)) / l0, d1 = Math.Abs(a1x * (qz - s.R1z) - a1z * (qx - s.R1x)) / l1;
+                if (d0 + d1 > 1e-6f) u = d0 / (d0 + d1);
+            }
+            y = s.Ya + (s.Yb - s.Ya) * u;
+            return (float)Math.Sqrt(d2);
+        }
+
+        /// <summary>RG-223: vertices OUTSIDE the band (visible ground) whose height the piece-plane rule set more than 2 cm below the projection height, their sum and maximum (metres).</summary>
+        /// <summary>RG-223: the piece-plane rule lowers a vertex at most this far below its projection height (the per-vertex rule is conservative; measured need: chord over a band kink up to 0.21 m).</summary>
+        public const float PlaneCapM = 0.30f;
+        public struct BenchStats { public long PlaneLowered, Over10, Over30, Over100; public double PlaneLoweredSum; public float PlaneLoweredMax; }
+
+        /// <summary>
+        /// RG-223: height at (px, pz) of the band piece planes of a segment = the two drawn triangles (L0, R0, R1) and (L0, R1, L1) of BuildSector at the road's terrain level, the lower one.
+        /// A triangle whose gradient is steeper than 1.5 x the segment grade + 3 % is folded (inner corner of a tight bend, L0 ~ L1): the segment's centreline plane replaces it.
+        /// Short segments (&lt; 0.5 m): fallback.
+        /// </summary>
+        static float SegPlane(ref BandSeg s, float px, float pz, float fallback)
+        {
+            if (s.Tri) return TriPlane(s.L0x, s.L0z, s.Ya, s.L1x, s.L1z, s.Yb, s.R1x, s.R1z, s.Yc, px, pz, 0.35f, fallback);
+            float dx = s.Bx - s.Ax, dz = s.Bz - s.Az, l2 = dx * dx + dz * dz;
+            if (l2 < 0.25f) return fallback;
+            float grade = Math.Abs(s.Yb - s.Ya) / (float)Math.Sqrt(l2), lim = grade * 1.5f + 0.03f;
+            float cl = s.Ya + (s.Yb - s.Ya) * (((px - s.Ax) * dx + (pz - s.Az) * dz) / l2);
+            return Math.Min(TriPlane(s.L0x, s.L0z, s.Ya, s.R0x, s.R0z, s.Ya, s.R1x, s.R1z, s.Yb, px, pz, lim, cl), TriPlane(s.L0x, s.L0z, s.Ya, s.R1x, s.R1z, s.Yb, s.L1x, s.L1z, s.Yb, px, pz, lim, cl));
+        }
+
+        static float TriPlane(float ax, float az, float ha, float bx, float bz, float hb, float cx, float cz, float hc, float px, float pz, float gradLim, float fallback)
+        {
+            float ux = bx - ax, uz = bz - az, vx = cx - ax, vz = cz - az, det = ux * vz - vx * uz;
+            if (Math.Abs(det) < 1e-3f) return fallback;
+            float gx = ((hb - ha) * vz - (hc - ha) * uz) / det, gz = (ux * (hc - ha) - vx * (hb - ha)) / det;
+            if (gx * gx + gz * gz > gradLim * gradLim) return fallback;
+            return ha + gx * (px - ax) + gz * (pz - az);
+        }
+
+        /// <summary>
+        /// RG-223: does one of the six SectorMesh triangles around lattice vertex i (lat x lat lattice, cells (a, c, b) + (b, c, d)) overlap the band quad of s? A vertex on the lattice border
+        /// returns true (its other triangles belong to the neighbour sector, which evaluates the same border vertex with the same rule: the seam stays one height).
+        /// </summary>
+        static bool TouchesIncident(ref BandSeg s, double[] xs, double[] zs, int i, int lat)
+        {
+            int ci = i % lat, cj = i / lat;
+            if (ci == 0 || cj == 0 || ci == lat - 1 || cj == lat - 1) return true;
+            // cell (ci, cj): v = a -> (a, c, b); cell (ci-1, cj): v = b -> (a, c, b), (b, c, d); cell (ci, cj-1): v = c -> both; cell (ci-1, cj-1): v = d -> (b, c, d)
+            for (int q = 0; q < 6; q++)
+            {
+                int ai, bi, cc, di; int cx = q == 0 ? ci : (q <= 2 ? ci - 1 : (q <= 4 ? ci : ci - 1)), cy = q == 0 ? cj : (q <= 2 ? cj : (q <= 4 ? cj - 1 : cj - 1));
+                ai = cy * lat + cx; bi = ai + 1; cc = ai + lat; di = cc + 1;
+                bool second = q == 2 || q == 4 || q == 5;
+                int t0 = second ? bi : ai, t1 = cc, t2 = second ? di : bi;
+                if (TriQuad(ref s, (float)xs[t0], (float)zs[t0], (float)xs[t1], (float)zs[t1], (float)xs[t2], (float)zs[t2])) return true;
+            }
+            return false;
+        }
+
+        static bool TriQuad(ref BandSeg s, float ax, float az, float bx, float bz, float cx, float cz)
+        {
+            float y;
+            if (BandDist(ref s, ax, az, out y) <= 0f || BandDist(ref s, bx, bz, out y) <= 0f || BandDist(ref s, cx, cz, out y) <= 0f) return true;
+            if (InTri(s.L0x, s.L0z, ax, az, bx, bz, cx, cz) || InTri(s.L1x, s.L1z, ax, az, bx, bz, cx, cz) || InTri(s.R0x, s.R0z, ax, az, bx, bz, cx, cz) || InTri(s.R1x, s.R1z, ax, az, bx, bz, cx, cz)) return true;
+            float[] qx = { s.L0x, s.L1x, s.R1x, s.R0x }, qz = { s.L0z, s.L1z, s.R1z, s.R0z };
+            for (int k = 0; k < 4; k++)
+            {
+                float px = qx[k], pz = qz[k], ex = qx[(k + 1) & 3], ez = qz[(k + 1) & 3];
+                if (Cross(px, pz, ex, ez, ax, az, bx, bz) || Cross(px, pz, ex, ez, bx, bz, cx, cz) || Cross(px, pz, ex, ez, cx, cz, ax, az)) return true;
+            }
+            return false;
+        }
+
+        static bool InTri(float px, float pz, float ax, float az, float bx, float bz, float cx, float cz)
+        {
+            float d1 = (bx - ax) * (pz - az) - (bz - az) * (px - ax), d2 = (cx - bx) * (pz - bz) - (cz - bz) * (px - bx), d3 = (ax - cx) * (pz - cz) - (az - cz) * (px - cx);
+            return (d1 >= 0 && d2 >= 0 && d3 >= 0) || (d1 <= 0 && d2 <= 0 && d3 <= 0);
+        }
+
+        static bool Cross(float ax, float az, float bx, float bz, float cx, float cz, float dx, float dz)
+        {
+            float o1 = (bx - ax) * (cz - az) - (bz - az) * (cx - ax), o2 = (bx - ax) * (dz - az) - (bz - az) * (dx - ax);
+            float o3 = (dx - cx) * (az - cz) - (dz - cz) * (ax - cx), o4 = (dx - cx) * (bz - cz) - (dz - cz) * (bx - cx);
+            return ((o1 > 0) != (o2 > 0)) && ((o3 > 0) != (o4 > 0));
+        }
+
+        /// <summary>The largest terrain triangle edge (sides and the drawn b-c diagonal of SectorMesh) of a v x v lattice of chart points, metres.</summary>
+        public static float MaxCellEdge(double[] xs, double[] zs, int v)
+        {
+            double m2 = 0;
+            for (int j = 0; j < v - 1; j++)
+                for (int i = 0; i < v - 1; i++)
+                {
+                    int a = j * v + i, b = a + 1, c = a + v, d = c + 1;
+                    m2 = Math.Max(m2, D2(xs, zs, a, b)); m2 = Math.Max(m2, D2(xs, zs, a, c)); m2 = Math.Max(m2, D2(xs, zs, b, c));
+                    m2 = Math.Max(m2, D2(xs, zs, b, d)); m2 = Math.Max(m2, D2(xs, zs, c, d));
+                }
+            return (float)Math.Sqrt(m2);
+        }
+        static double D2(double[] xs, double[] zs, int a, int b) { double dx = xs[a] - xs[b], dz = zs[a] - zs[b]; return dx * dx + dz * dz; }
+
         /// <summary>
         /// The road bench at n points (map chart metres xs / zs): bench[i] = terrain height the WorldGen rule wants (NaN: no ground road in reach), cap[i] = a bridge deck's terrain ceiling (+inf: none),
         /// eff[i] = distance to the nearest road outline minus nothing, i.e. (distance to the centreline - road half width) of the nearest ground road (1e9: none in reach). All arrays hold at least n entries and are overwritten.
+        /// RG-223 (ADR-041 V1): reachM = how far beyond the drawn band (road + shoulder) a point is benched; the caller passes the largest terrain triangle edge + 0.3 m
+        /// (invariant I2: every vertex of a triangle that touches the band is in reach). The height is the road's terrain level at the band point nearest to the point
+        /// (projection onto the drawn band) - 3 cm, per road the nearest band point, the lowest road wins. The band = ribbon segments (road + shoulders) + the drawn junction
+        /// patch triangles + the node discs. Invariant I4 where the band is not one plane (sag, steep bend, sloped junction): the vertex is also kept under the plane of every
+        /// band piece that one of its own lattice triangles touches (lat = lattice width; lattice border vertices: every piece in reach, so both sectors of a seam agree),
+        /// at most PlaneCapM below the projection height. Caps, the tunnel veto and eff keep the FlatMarginM rule.
         /// </summary>
-        public void BenchPoints(double[] xs, double[] zs, int n, float[] bench, float[] cap, float[] eff)
+        public void BenchPoints(double[] xs, double[] zs, int n, float[] bench, float[] cap, float[] eff, float reachM, int lat, ref BenchStats st)
         {
             double x0 = double.MaxValue, x1 = double.MinValue, z0 = double.MaxValue, z1 = double.MinValue;
             for (int i = 0; i < n; i++) { x0 = Math.Min(x0, xs[i]); x1 = Math.Max(x1, xs[i]); z0 = Math.Min(z0, zs[i]); z1 = Math.Max(z1, zs[i]); bench[i] = float.NaN; cap[i] = float.PositiveInfinity; eff[i] = 1e9f; }
             if (n == 0) return;
             float cs = CellSize;
             int cx0 = (int)Math.Floor(x0 / cs) - 1, cx1 = (int)Math.Floor(x1 / cs) + 1, cz0 = (int)Math.Floor(z0 / cs) - 1, cz1 = (int)Math.Floor(z1 / cs) + 1;
-            var fs = new List<FlatSeg>(); var tun = new List<TunSeg>();
+            var bs = new List<BandSeg>(); var caps = new List<FlatSeg>(); var tun = new List<TunSeg>();
             for (int cz = cz0; cz <= cz1; cz += 3)
                 for (int cx = cx0; cx <= cx1; cx += 3)
                 {
-                    // CollectFlat(id) reads the 3 x 3 cells around id: step 3 covers the range once
                     bool any = false;
                     for (int dz = -1; dz <= 1 && !any; dz++) for (int dx = -1; dx <= 1 && !any; dx++) any = HasContent(new GSectorId(cx + 1 + dx, cz + 1 + dz));
-                    if (any) CollectFlat(new GSectorId(cx + 1, cz + 1), fs, tun);
+                    if (any) CollectBand(new GSectorId(cx + 1, cz + 1), bs, caps, tun);
                 }
-            if (fs.Count == 0 && tun.Count == 0) return;
-            // keep what can reach the points
-            double pad = FlatMarginM + 30.0;
-            fs.RemoveAll(s => Math.Max(s.Ax, s.Bx) < x0 - pad || Math.Min(s.Ax, s.Bx) > x1 + pad || Math.Max(s.Az, s.Bz) < z0 - pad || Math.Min(s.Az, s.Bz) > z1 + pad);
+            double pad = Math.Max(FlatMarginM, reachM) + 30.0;
+            bs.RemoveAll(s => Math.Max(s.Ax, s.Bx) < x0 - pad || Math.Min(s.Ax, s.Bx) > x1 + pad || Math.Max(s.Az, s.Bz) < z0 - pad || Math.Min(s.Az, s.Bz) > z1 + pad);
+            caps.RemoveAll(s => Math.Max(s.Ax, s.Bx) < x0 - pad || Math.Min(s.Ax, s.Bx) > x1 + pad || Math.Max(s.Az, s.Bz) < z0 - pad || Math.Min(s.Az, s.Bz) > z1 + pad);
             tun.RemoveAll(s => Math.Max(s.Ax, s.Bx) < x0 - pad || Math.Min(s.Ax, s.Bx) > x1 + pad || Math.Max(s.Az, s.Bz) < z0 - pad || Math.Min(s.Az, s.Bz) > z1 + pad);
-            if (fs.Count == 0) return;
-            fs.Sort((a, b) => a.Grp.CompareTo(b.Grp));
+            if (bs.Count == 0 && caps.Count == 0) return;
+            bs.Sort((a, b) => a.Grp.CompareTo(b.Grp));
+            // a 16 m bucket grid over the points: each piece is listed (in group order) in the buckets its outline + reach touches
+            const float BC = 16f; float bm = Math.Max(reachM, FlatMarginM) + 0.5f;
+            int gnx = (int)((x1 - x0) / BC) + 1, gnz = (int)((z1 - z0) / BC) + 1; var cells = new List<int>[gnx * gnz];
+            for (int q = 0; q < bs.Count; q++)
+            {
+                BandSeg s = bs[q]; float mnx, mxx, mnz, mxz;
+                if (s.Node) { mnx = s.Ax - s.R; mxx = s.Ax + s.R; mnz = s.Az - s.R; mxz = s.Az + s.R; }
+                else
+                {
+                    mnx = Math.Min(Math.Min(Math.Min(s.Ax, s.Bx), Math.Min(s.L0x, s.R0x)), Math.Min(s.L1x, s.R1x)); mxx = Math.Max(Math.Max(Math.Max(s.Ax, s.Bx), Math.Max(s.L0x, s.R0x)), Math.Max(s.L1x, s.R1x));
+                    mnz = Math.Min(Math.Min(Math.Min(s.Az, s.Bz), Math.Min(s.L0z, s.R0z)), Math.Min(s.L1z, s.R1z)); mxz = Math.Max(Math.Max(Math.Max(s.Az, s.Bz), Math.Max(s.L0z, s.R0z)), Math.Max(s.L1z, s.R1z));
+                }
+                int gx0 = Math.Max(0, (int)Math.Floor((mnx - bm - x0) / BC)), gx1 = Math.Min(gnx - 1, (int)Math.Floor((mxx + bm - x0) / BC));
+                int gz0 = Math.Max(0, (int)Math.Floor((mnz - bm - z0) / BC)), gz1 = Math.Min(gnz - 1, (int)Math.Floor((mxz + bm - z0) / BC));
+                for (int gz = gz0; gz <= gz1; gz++) for (int gx = gx0; gx <= gx1; gx++) { int ci = gz * gnx + gx; if (cells[ci] == null) cells[ci] = new List<int>(); cells[ci].Add(q); }
+            }
             for (int i = 0; i < n; i++)
             {
                 float px = (float)xs[i], pz = (float)zs[i];
-                // tunnel veto (Flatten): nearest tunnel segment, inside the tube and not at a portal end -> the vertex keeps the carved height
                 float tD2 = float.MaxValue, tR2 = 0; bool tEnd = false;
                 for (int q = 0; q < tun.Count; q++)
                 {
@@ -354,28 +589,47 @@ namespace NightRacer.StreamingRuntime
                     tD2 = d2; tR2 = s.R * s.R; tEnd = (s.FirstOfEdge && raw * len < TileStep) || (s.LastOfEdge && (1f - raw) * len < TileStep);
                 }
                 if (tD2 < tR2 && !tEnd) continue;
-                float bestY = float.MaxValue, capY = float.MaxValue, grpD = float.MaxValue, grpY = 0, effMin = 1e9f; int grp = int.MinValue; bool have = false;
-                for (int q = 0; q <= fs.Count; q++)
+                float capY = float.MaxValue, effMin = 1e9f;
+                for (int q = 0; q < caps.Count; q++)
                 {
-                    if (q == fs.Count || (grp != int.MinValue && fs[q].Grp != grp))
+                    FlatSeg s = caps[q]; float reach = s.R + FlatMarginM, qx, qz;
+                    if (px < Math.Min(s.Ax, s.Bx) - reach || px > Math.Max(s.Ax, s.Bx) + reach || pz < Math.Min(s.Az, s.Bz) - reach || pz > Math.Max(s.Az, s.Bz) + reach) continue;
+                    if (SegDist2(px, pz, s.Ax, s.Az, s.Bx, s.Bz, out qx, out qz) >= reach * reach) continue;
+                    float dx = s.Bx - s.Ax, dz = s.Bz - s.Az, l2 = dx * dx + dz * dz;
+                    float t = l2 > 1e-6f ? Mathf.Clamp01(((px - s.Ax) * dx + (pz - s.Az) * dz) / l2) : 0f;
+                    float y = s.Ya + (s.Yb - s.Ya) * t; if (y < capY) capY = y;
+                }
+                float bestY = float.MaxValue, grpD = float.MaxValue, grpY = 0, planeY = float.MaxValue, bandD = float.MaxValue; int grp = int.MinValue; bool have = false;
+                var cl = cells[Math.Min(gnz - 1, Math.Max(0, (int)((pz - z0) / BC))) * gnx + Math.Min(gnx - 1, Math.Max(0, (int)((px - x0) / BC)))]; int cn = cl == null ? 0 : cl.Count;
+                for (int k = 0; k <= cn; k++)
+                {
+                    if (k == cn || (grp != int.MinValue && bs[cl[k]].Grp != grp))
                     {
                         if (grpD != float.MaxValue) { if (!have || grpY < bestY) bestY = grpY; have = true; }
                         grpD = float.MaxValue;
-                        if (q == fs.Count) break;
+                        if (k == cn) break;
                     }
-                    FlatSeg s = fs[q]; grp = s.Grp;
-                    float reach = s.R + FlatMarginM;
-                    if (px < Math.Min(s.Ax, s.Bx) - reach || px > Math.Max(s.Ax, s.Bx) + reach || pz < Math.Min(s.Az, s.Bz) - reach || pz > Math.Max(s.Az, s.Bz) + reach) continue;
-                    float dx = s.Bx - s.Ax, dz = s.Bz - s.Az, l2 = dx * dx + dz * dz;
-                    float t = l2 > 1e-6f ? Mathf.Clamp01(((px - s.Ax) * dx + (pz - s.Az) * dz) / l2) : 0f;
-                    float ex = px - (s.Ax + dx * t), ez = pz - (s.Az + dz * t), d2 = ex * ex + ez * ez;
-                    if (d2 >= reach * reach) continue;
-                    float y = s.Ya + (s.Yb - s.Ya) * t;
-                    if (s.Cap) { if (y < capY) capY = y; continue; }
-                    if (d2 < grpD) { grpD = d2; grpY = y; }
-                    float e = (float)Math.Sqrt(d2) - (s.R - ShoulderM); if (e < effMin) effMin = e;
+                    BandSeg s = bs[cl[k]]; grp = s.Grp;
+                    float box = s.R * 1.5f + Math.Max(reachM, FlatMarginM);   // mitre corners reach up to ~1.4 x the band half width from the station
+                    if (px < Math.Min(s.Ax, s.Bx) - box || px > Math.Max(s.Ax, s.Bx) + box || pz < Math.Min(s.Az, s.Bz) - box || pz > Math.Max(s.Az, s.Bz) + box) continue;
+                    // eff: the pre-RG-223 rule (centreline distance - half width, within half + shoulder + FlatMarginM), the scatter keeps its look
+                    float cqx, cqz, c2 = s.Tri ? float.MaxValue : SegDist2(px, pz, s.Ax, s.Az, s.Bx, s.Bz, out cqx, out cqz), er = s.R + FlatMarginM;
+                    if (c2 < er * er) { float e = (float)Math.Sqrt(c2) - (s.R - ShoulderM); if (e < effMin) effMin = e; }
+                    float y, d = BandDist(ref s, px, pz, out y);
+                    if (d >= reachM) continue;
+                    if (d < bandD) bandD = d;
+                    if (d < grpD - 1e-3f || (d < grpD + 1e-3f && y < grpY)) { grpD = d; grpY = y; }   // nearest band point per road; overlapping quads (inner side of a bend): the lower
+                    // invariant I4 on a band that is not one plane (a sag, a steep bend, a junction leg): the piece's own plane evaluated at the point. Every terrain vertex of a triangle
+                    // that holds a band point P of this piece is in reach, so with all of them at or below the piece plane the triangle is at or below the band at P (planes are linear)
+                    float pl = s.Node ? s.Ya : SegPlane(ref s, px, pz, y);
+                    if (pl < y - 0.005f && lat > 0 && !TouchesIncident(ref s, xs, zs, i, lat)) pl = y;   // the piece plane binds only through a lattice triangle of this vertex that touches the piece
+                    if (pl < planeY) planeY = pl;
                 }
-                if (have) bench[i] = bestY - FlatBiasM;
+                if (have)
+                {
+                    float pb = Math.Max(Math.Min(bestY, planeY), bestY - PlaneCapM); bench[i] = pb - FlatBiasM;
+                    float low = bestY - pb; if (low > 0.02f && bandD > 0f) { st.PlaneLowered++; if (low > 0.1f) st.Over10++; if (low > 0.3f) st.Over30++; if (low > 1f) st.Over100++; st.PlaneLoweredSum += low; if (low > st.PlaneLoweredMax) st.PlaneLoweredMax = low; }
+                }
                 if (capY != float.MaxValue) cap[i] = capY;
                 eff[i] = effMin;
             }
