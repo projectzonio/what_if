@@ -55,6 +55,7 @@ namespace NightRacer.Kn5Test
         {
             srep.map = "planet";
             pRun = Arg("--stream-run", "fly");
+            if (Has("--planet-veg-lab-bench")) pRun = "veg-lab-bench";   // RG-230
             prep = new PlanetReport { run = pRun };
             if (Has("--planet-demo") && !PlanetDemoOptions()) yield break;
             string pVerArg = Arg("--planet-version", "1");
@@ -82,7 +83,7 @@ namespace NightRacer.Kn5Test
                 for (int i = 0; i < v2sp.Length; i++)
                     if (string.Equals(v2sp[i].Id, spawnArg, StringComparison.OrdinalIgnoreCase)) { pspawn.Dir = v2sp[i].Dir; pspawn.AltitudeM = v2sp[i].AltitudeMslM - v2sp[i].GroundM; break; }
             }
-            if (pRun != "orbit" && pRun != "fly" && pRun != "drive" && pRun != "manual" && pRun != "agent" && pRun != "shots" && pRun != "fly-plane" && pRun != "reentry" && pRun != "veg-season-check" && pRun != "grass-shots") { Refuse("--stream-run " + pRun + " is not available for --stream-map planet (fly|drive|manual|agent|shots|orbit|fly-plane|reentry|veg-season-check|grass-shots)"); yield break; }
+            if (pRun != "orbit" && pRun != "fly" && pRun != "drive" && pRun != "manual" && pRun != "agent" && pRun != "shots" && pRun != "fly-plane" && pRun != "reentry" && pRun != "veg-season-check" && pRun != "grass-shots" && pRun != "veg-lab-bench") { Refuse("--stream-run " + pRun + " is not available for --stream-map planet (fly|drive|manual|agent|shots|orbit|fly-plane|reentry|veg-season-check|grass-shots|veg-lab-bench)"); yield break; }
             if (pspawn.Name == "p1" && Arg("--planet-heading") == null && (pRun == "fly" || pRun == "drive")) pspawn.HeadingDeg = 45;   // 45 deg: no sea within 30 km (the user ride heads for the sea at 158 deg)
             if (Arg("--planet-heading") != null) pspawn.HeadingDeg = double.Parse(Arg("--planet-heading"), CultureInfo.InvariantCulture);
             pAlt = Arg("--planet-altitude") != null ? double.Parse(Arg("--planet-altitude"), CultureInfo.InvariantCulture) : (pRun == "fly" ? (pspawn.AltitudeM > 100 ? pspawn.AltitudeM : 50.0) : pspawn.AltitudeM);
@@ -101,7 +102,7 @@ namespace NightRacer.Kn5Test
             yield return null;
 
             // resolution + preset (measured runs: 1920x1080 exclusive like the stream measure; shots / manual keep the window)
-            bool measured = pRun == "fly" || pRun == "drive" || pRun == "orbit";
+            bool measured = pRun == "fly" || pRun == "drive" || pRun == "orbit" || pRun == "veg-lab-bench";
             if (measured && Arg("--planet-windowed", "0") != "1")
             {
                 string[] res = Arg("--resolution", "1920x1080").Split('x'); int rw = int.Parse(res[0]), rh = int.Parse(res[1]); prep.resolution = res[0] + "x" + res[1];
@@ -133,8 +134,9 @@ namespace NightRacer.Kn5Test
                 Mode = prep.emit == "shared" ? EmitMode.Shared : EmitMode.Own, Colliders = cols, BakeThread = prep.bake == "thread", UploadBudgetMs = SF("--planet-upload-ms", 1.5f),
                 ColliderRadiusM = SF("--planet-collider-m", 200f), FarOn = Arg("--planet-far", "1") != "0"
             };
+            if (!PlanetVegLabPrepare()) yield break;   // RG-230: lab anchor + spawn pose (no road snap)
             double requestedHeading = pspawn.HeadingDeg;
-            if (pRun == "drive" || pRun == "manual" || isAgentPort) PlanetAdjustSpawn(pSeed, isAgentPort);
+            if (!vegLab && (pRun == "drive" || pRun == "manual" || isAgentPort)) PlanetAdjustSpawn(pSeed, isAgentPort);
             if (pRun == "manual" && pspawn.Name == "p2road" && Has("--planet-heading"))
             {
                 prep.headingDeg = pspawn.HeadingDeg = requestedHeading;
@@ -142,7 +144,8 @@ namespace NightRacer.Kn5Test
             }
             pview.SetFrame(pspawn.Dir);
             // RG-186: planet scatter (trees, bushes, houses, street trees, rocks), --planet-scatter 0|1 (default 1), --planet-scatter-dist a,b,c,d (tree LOD1, tree far, bush, house)
-            if (Arg("--planet-scatter", "1") == "1" && !pEmpty) { NightRacer.StreamingRuntime.WorldGenScatter.ConfigureDistances(prep.preset, Arg("--planet-scatter-dist")); pview.EnableScatter(cam); rep.notes.Add("RG-186 planet scatter on: " + NightRacer.StreamingRuntime.WorldGenScatter.DistNote); }
+            if (vegLab && !pEmpty) PlanetVegLabEnable();   // RG-230: lab layout instead of the planet scatter
+            else if (Arg("--planet-scatter", "1") == "1" && !pEmpty) { NightRacer.StreamingRuntime.WorldGenScatter.ConfigureDistances(prep.preset, Arg("--planet-scatter-dist")); pview.EnableScatter(cam); rep.notes.Add("RG-186 planet scatter on: " + NightRacer.StreamingRuntime.WorldGenScatter.DistNote); }
             if (!pEmpty) { pview.CreateWater(); pview.Streamer.PrebuildFar(3); }
             procBaseMiB = (double)Mem().PrivateUsage / MiB; prep.privateMiBStart = procBaseMiB;
             rep.notes.Add("RG-179 planet viewer: run " + pRun + ", spawn " + pspawn.Name + ", emit " + prep.emit + ", bake " + prep.bake + ", colliders " + cols + ", upload budget " + F1(pview.UploadBudgetMs) + " ms, empty " + pEmpty);
@@ -167,6 +170,7 @@ namespace NightRacer.Kn5Test
             // RG-202
             else if (pRun == "veg-season-check") yield return PlanetVegSeasonCheckRun();
             else if (pRun == "grass-shots") yield return PlanetGrassShotsRun();
+            else if (pRun == "veg-lab-bench") yield return PlanetVegLabBench();   // RG-230
             else yield return PlanetShotsRun();
             PlanetFinish();
         }

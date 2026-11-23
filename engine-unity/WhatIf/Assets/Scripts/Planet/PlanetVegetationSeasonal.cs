@@ -99,12 +99,13 @@ namespace NightRacer.PlanetViewer
     /// RG-202: GPU-instanced continuous Growth (0..1) + 5-Stage Season (0..5) renderer directly on RG-193 Poly Haven 7 species.
     /// Keeps full RG-193 3D branch skeletons, 2048px foliage textures, LOD/impostor specs, and zero extra tree texture VRAM,
     /// while driving seasonal foliage abscission/bloom/autumn coloration and snow dusting synchronously across near meshes and impostors.
+    /// RG-230: the species are data (PlanetVegetationLoader.SpeciesDef); the default constructor uses PlanetDefaults() and behaves as before.
+    /// The lab constructor takes any species list plus lab controls (layer mask, one species only, per-species distances, impostors only, overdraw estimate).
     /// </summary>
     public sealed class PlanetVegetationSeasonal : IDisposable
     {
         public const int Lod0 = PlanetVegetation.Lod0, Lod1 = PlanetVegetation.Lod1, Impostor = PlanetVegetation.Impostor, Lods = PlanetVegetation.Lods;
         const int Chunk = 1000;
-        const int SCount = PlanetVegetationLoader.SpeciesCount;
         const float RebuildMoveM = PlanetVegetation.RebuildMoveM;
         const float RebuildTurnDeg = PlanetVegetation.RebuildTurnDeg;
         const float WidenDeg = PlanetVegetation.WidenDeg;
@@ -112,51 +113,23 @@ namespace NightRacer.PlanetViewer
         const float SwapBandFrac = PlanetVegetation.SwapBandFrac;
         const float FarFadeFrac = PlanetVegetation.FarFadeFrac;
 
-        struct DistSpec { public float Lod0M, Lod1M, FarM; public bool SkipLod1, CastShadows, HasImpostor; }
-        static readonly DistSpec[] MaxDists =
-        {
-            new DistSpec { Lod0M = 36f, Lod1M = 82f,  FarM = 300f, SkipLod1 = false, CastShadows = true,  HasImpostor = true  }, // fir_tree_01
-            new DistSpec { Lod0M = 12f, Lod1M = 28f,  FarM = 80f,  SkipLod1 = false, CastShadows = false, HasImpostor = true  }, // fir_sapling
-            new DistSpec { Lod0M = 36f, Lod1M = 0f,   FarM = 260f, SkipLod1 = true,  CastShadows = true,  HasImpostor = true  }, // tree_small_02
-            new DistSpec { Lod0M = 38f, Lod1M = 0f,   FarM = 300f, SkipLod1 = true,  CastShadows = true,  HasImpostor = true  }, // jacaranda_tree
-            new DistSpec { Lod0M = 20f, Lod1M = 0f,   FarM = 28f,  SkipLod1 = true,  CastShadows = false, HasImpostor = false }, // shrub_03
-            new DistSpec { Lod0M = 6f,  Lod1M = 12f,  FarM = 15f,  SkipLod1 = false, CastShadows = false, HasImpostor = false }, // shrub_sorrel_01
-            new DistSpec { Lod0M = 12f, Lod1M = 24f,  FarM = 34f,  SkipLod1 = false, CastShadows = false, HasImpostor = false }, // fern_02
-        };
-        static readonly DistSpec[] LowDists =
-        {
-            new DistSpec { Lod0M = 24f, Lod1M = 75f, FarM = 260f, SkipLod1 = false, CastShadows = false, HasImpostor = true  }, // fir_tree_01
-            new DistSpec { Lod0M = 12f, Lod1M = 28f, FarM = 70f,  SkipLod1 = false, CastShadows = false, HasImpostor = true  }, // fir_sapling
-            new DistSpec { Lod0M = 20f, Lod1M = 0f,  FarM = 240f, SkipLod1 = true,  CastShadows = false, HasImpostor = true  }, // tree_small_02
-            new DistSpec { Lod0M = 28f, Lod1M = 0f,  FarM = 260f, SkipLod1 = true,  CastShadows = false, HasImpostor = true  }, // jacaranda_tree
-            new DistSpec { Lod0M = 16f, Lod1M = 0f,  FarM = 24f,  SkipLod1 = true,  CastShadows = false, HasImpostor = false }, // shrub_03
-            new DistSpec { Lod0M = 6f,  Lod1M = 10f, FarM = 14f,  SkipLod1 = false, CastShadows = false, HasImpostor = false }, // shrub_sorrel_01
-            new DistSpec { Lod0M = 10f, Lod1M = 22f, FarM = 32f,  SkipLod1 = false, CastShadows = false, HasImpostor = false }, // fern_02
-        };
-        static readonly Color[] SpeciesTints =
-        {
-            new Color(0.78f, 0.82f, 0.74f, 1f), // fir_tree_01
-            new Color(0.78f, 0.82f, 0.74f, 1f), // fir_sapling
-            new Color(0.84f, 0.86f, 0.78f, 1f), // tree_small_02
-            new Color(0.84f, 0.84f, 0.80f, 1f), // jacaranda_tree
-            new Color(0.85f, 0.88f, 0.80f, 1f), // shrub_03
-            new Color(0.85f, 0.88f, 0.80f, 1f), // shrub_sorrel_01
-            new Color(0.84f, 0.89f, 0.78f, 1f), // fern_02
-        };
+        // RG-230 lab layers (bit = 1 << index of LayerNames)
+        public const int LayerBark = 1, LayerLeaves = 2, LayerImpostor = 4, LayerShrub = 8, LayerShadow = 16, LayerAll = 31, LayerCount = 5;
+        public static readonly string[] LayerNames = { "bark", "leaves", "impostor", "shrub", "shadow" };
 
-        static DistSpec[] activeDists = LowDists;
-        static float maxDist = 260f;
+        static bool presetLow = true;
         public static string DistNote = "low";
 
         public static void ConfigureDistances(string preset)
         {
             bool low = string.IsNullOrEmpty(preset) || preset.ToLowerInvariant().Contains("low");
-            activeDists = low ? LowDists : MaxDists;
-            float mx = 0f;
-            for (int i = 0; i < activeDists.Length; i++) if (activeDists[i].FarM > mx) mx = activeDists[i].FarM;
-            maxDist = mx;
-            DistNote = (low ? "low" : preset) + " (fir " + activeDists[0].Lod0M + "/" + activeDists[0].Lod1M + "/" + activeDists[0].FarM + " m)";
+            presetLow = low;
+            PlanetVegetationLoader.VegDist fir = low ? PlanetVegetationLoader.PlanetDefaults(null)[0].Low : PlanetVegetationLoader.PlanetDefaults(null)[0].Max;
+            DistNote = (low ? "low" : preset) + " (fir " + fir.Lod0M + "/" + fir.Lod1M + "/" + fir.FarM + " m)";
         }
+
+        /// <summary>The distance set the graphics preset selected (true = low).</summary>
+        public static bool PresetLow => presetLow;
 
         sealed class Bucket
         {
@@ -193,12 +166,19 @@ namespace NightRacer.PlanetViewer
             public int N;
         }
 
+        readonly PlanetVegetationLoader.SpeciesDef[] defs;
+        readonly int sCount;
+        readonly PlanetVegetationLoader.VegDist[] dists;
+        float maxDist = 260f;
+        readonly bool labMode;
+
         readonly Dictionary<SectorId, SectorData> data = new Dictionary<SectorId, SectorData>();
-        readonly Bucket[] buckets = new Bucket[SCount * Lods];
-        readonly Matrix4x4[][] shadowBuckets = new Matrix4x4[SCount][];
-        readonly int[] shadowCounts = new int[SCount];
+        readonly Bucket[] buckets;
+        readonly Matrix4x4[][] shadowBuckets;
+        readonly int[] shadowCounts;
         readonly Vector4[] chunkParams = new Vector4[Chunk];
         readonly Plane[] planes = new Plane[6];
+        readonly Plane[] viewPlanes = new Plane[6];
         readonly int vegParamsId = Shader.PropertyToID("_VegParams");
 
         Task<PlanetVegetationLoader.PackRaw> loadTask;
@@ -220,23 +200,94 @@ namespace NightRacer.PlanetViewer
 
         public int Rebuilds, DrawCallsLast, DrawCallsMax, InstancesLast, InstancesMax, TrianglesLast, TrianglesMax, LoadedInstances, LoadedInstancesMax;
         public double RebuildMsSum, RebuildMsMax, ReadMs;
-        public readonly int[] SpeciesTotals = new int[SCount];
+        public readonly int[] SpeciesTotals;
         public string StatusNote = "loading";
 
-        public PlanetVegetationSeasonal()
+        // RG-230 lab controls and per-draw breakdown (defaults: everything on, no change to the planet path)
+        public int Layers = LayerAll;
+        public int OnlySpecies = -1;
+        public bool MeasureOverdraw;
+        bool forceImpostor;
+        public readonly int[] LayerCalls = new int[LayerCount], LayerInstances = new int[LayerCount];
+        public readonly long[] LayerTris = new long[LayerCount];
+        public readonly int[] DrawnBySpecies;
+        public readonly long[] TrisBySpecies;
+        public readonly double[] LeafPxBySpecies;
+        // overdraw estimate of the last rebuild (projected pixels summed over the drawn instances; divide by the screen pixels for the factor)
+        public double OverdrawLeafPx, OverdrawLeafCoveredPx, OverdrawBarkPx, OverdrawImpPx, OverdrawImpCoveredPx;
+        public string SkippedNote = "";
+
+        public PlanetVegetationSeasonal() : this(PlanetVegetationLoader.PlanetDefaults(null), null) { }
+
+        /// <summary>RG-230: species list + its load task (lab); load == null = the shared planet pack (default constructor).</summary>
+        public PlanetVegetationSeasonal(PlanetVegetationLoader.SpeciesDef[] speciesDefs, Task<PlanetVegetationLoader.PackRaw> load)
         {
             PlanetSeasonalVegState.InitFromArgs();
+            defs = speciesDefs;
+            sCount = defs.Length;
+            labMode = load != null;
+            dists = new PlanetVegetationLoader.VegDist[sCount];
+            for (int s = 0; s < sCount; s++) dists[s] = presetLow ? defs[s].Low : defs[s].Max;
+            RecomputeMaxDist();
+            buckets = new Bucket[sCount * Lods];
+            shadowBuckets = new Matrix4x4[sCount][];
+            shadowCounts = new int[sCount];
+            SpeciesTotals = new int[sCount];
+            DrawnBySpecies = new int[sCount];
+            TrisBySpecies = new long[sCount];
+            LeafPxBySpecies = new double[sCount];
             for (int i = 0; i < buckets.Length; i++) buckets[i] = new Bucket();
-            loadTask = PlanetVegetationSeasonalLoader.BeginTreeLoad();
+            loadTask = load ?? PlanetVegetationSeasonalLoader.BeginTreeLoad();
             ApplyFadeBlocks();
+        }
+
+        public int SpeciesCount => sCount;
+        public PlanetVegetationLoader.SpeciesDef Def(int s) => defs[s];
+        public PlanetVegetationLoader.VegDist DistOf(int s) => dists[s];
+        public PlanetVegetationLoader.SpeciesGpu GpuOf(int s) => speciesGpu != null ? speciesGpu[s] : null;
+        public bool IsReady => ready && !fallback;
+        public bool IsFallback => fallback;
+        public bool LoadDone => ready;
+        public double GpuBuildMs => gpuBuildMs;
+        public bool ForceImpostor { get { return forceImpostor; } set { if (forceImpostor == value) return; forceImpostor = value; ApplyFadeBlocks(); dirty = true; } }
+        public void MarkDirty() { dirty = true; }
+
+        void RecomputeMaxDist()
+        {
+            float mx = 0f;
+            for (int i = 0; i < sCount; i++) if (dists[i].FarM > mx) mx = dists[i].FarM;
+            maxDist = mx;
+        }
+
+        /// <summary>RG-230 lab: new LOD / far distances of one species (lod1 &lt;= 0 = no LOD1).</summary>
+        public void SetDist(int s, float lod0, float lod1, float far)
+        {
+            if (s < 0 || s >= sCount) return;
+            dists[s].Lod0M = Mathf.Max(0.5f, lod0);
+            dists[s].Lod1M = Mathf.Max(0f, lod1);
+            dists[s].SkipLod1 = lod1 <= 0f;
+            dists[s].FarM = Mathf.Max(dists[s].Lod0M, far);
+            RecomputeMaxDist(); ApplyFadeBlocks(); dirty = true;
+        }
+
+        /// <summary>RG-230 lab: switch every species to its low / max distance set (veg.quality).</summary>
+        public void SetDistSet(bool low)
+        {
+            for (int s = 0; s < sCount; s++) dists[s] = low ? defs[s].Low : defs[s].Max;
+            RecomputeMaxDist(); ApplyFadeBlocks(); dirty = true;
         }
 
         void ApplyFadeBlocks()
         {
-            for (int s = 0; s < SCount; s++)
+            for (int s = 0; s < sCount; s++)
             {
-                DistSpec d = activeDists[s];
+                PlanetVegetationLoader.VegDist d = dists[s];
                 int b0 = s * Lods + Lod0, b1 = s * Lods + Lod1, b2 = s * Lods + Impostor;
+                if (forceImpostor && d.HasImpostor)
+                {
+                    buckets[b2].Mpb.SetVector("_Fade", new Vector4(-1f, -0.5f, d.FarM * (1f - FarFadeFrac), d.FarM)); buckets[b2].Mpb.SetFloat("_Flip", 0f);
+                    continue;
+                }
                 if (d.SkipLod1)
                 {
                     if (d.HasImpostor)
@@ -292,39 +343,43 @@ namespace NightRacer.PlanetViewer
             try
             {
                 long baseVram = 0;
-                speciesGpu = new PlanetVegetationLoader.SpeciesGpu[SCount];
-                for (int s = 0; s < SCount; s++)
+                speciesGpu = new PlanetVegetationLoader.SpeciesGpu[sCount];
+                for (int s = 0; s < sCount; s++)
                 {
-                    var r = raw.Species[s];
-                    bool isEvergreen = s == PlanetVegetationLoader.FirTree || s == PlanetVegetationLoader.FirSapling;
-                    BlossomSpec(s, out Color bCol, out float bStr);
+                    var r = s < raw.Species.Length ? raw.Species[s] : null;
+                    if (r == null) continue;   // RG-230 lab: species that failed to load (listed in raw.Skipped)
+                    var def = defs[s];
+                    bool isEvergreen = def.Evergreen;
+                    Color bCol = def.BlossomColor; float bStr = def.BlossomStrength;
 
                     var g = new PlanetVegetationLoader.SpeciesGpu
                     {
                         Id = r.Id,
                         Sidecar = r.Sidecar,
                         HeightM = r.Sidecar.height_m,
-                        SkipLod1 = activeDists[s].SkipLod1,
-                        HasImpostor = activeDists[s].HasImpostor && r.Impostor != null && r.ImpostorPng != null,
+                        SkipLod1 = dists[s].SkipLod1,
+                        HasImpostor = dists[s].HasImpostor && r.Impostor != null && r.ImpostorPng != null,
                     };
                     g.Lod0 = r.Lod0.ToUnityMesh(r.Id + "_lod0");
                     g.Lod0Slots = ExtractSlots(r.Lod0);
-                    if (!g.SkipLod1 && r.Lod1 != null)
+                    if ((!g.SkipLod1 || labMode) && r.Lod1 != null)
                     {
                         g.Lod1 = r.Lod1.ToUnityMesh(r.Id + "_lod1");
                         g.Lod1Slots = ExtractSlots(r.Lod1);
                     }
 
-                    g.FoliageTex = PlanetVegetationLoader.LoadCutoutTexture(r.FoliagePng, 0.45f, TextureWrapMode.Clamp, r.Id + "_foliage");
+                    float cov;
+                    g.FoliageTex = PlanetVegetationLoader.LoadCutoutTexture(r.FoliagePng, def.FoliageCutoff, TextureWrapMode.Clamp, r.Id + "_foliage", out cov);
+                    g.FolCoverage = cov;
                     baseVram += (long)(g.FoliageTex.width * g.FoliageTex.height * 4L / 3L);
                     g.FoliageMat = new Material(folSrc) { name = r.Id + "_sfol_mat", enableInstancing = true };
                     g.FoliageMat.SetTexture("_MainTex", g.FoliageTex);
-                    g.FoliageMat.SetColor("_Tint", SpeciesTints[s]);
+                    g.FoliageMat.SetColor("_Tint", def.Tint);
                     g.FoliageMat.SetFloat("_Evergreen", isEvergreen ? 1f : 0f);
                     g.FoliageMat.SetColor("_BlossomColor", bCol);
                     g.FoliageMat.SetFloat("_BlossomStrength", bStr);
-                    if (s == PlanetVegetationLoader.ShrubSorrel || s == PlanetVegetationLoader.Fern02 || s == PlanetVegetationLoader.Shrub03)
-                        g.FoliageMat.SetFloat("_WindAmp", 0.03f);
+                    if (def.WindAmp >= 0f)
+                        g.FoliageMat.SetFloat("_WindAmp", def.WindAmp);
 
                     if (r.BarkPng != null)
                     {
@@ -337,44 +392,40 @@ namespace NightRacer.PlanetViewer
                     if (g.HasImpostor)
                     {
                         g.Impostor = r.Impostor.ToUnityMesh(r.Id + "_impostor");
-                        g.ImpostorTex = PlanetVegetationLoader.LoadCutoutTexture(r.ImpostorPng, 0.42f, TextureWrapMode.Clamp, r.Id + "_impostor");
+                        g.ImpostorTex = PlanetVegetationLoader.LoadCutoutTexture(r.ImpostorPng, def.ImpostorCutoff, TextureWrapMode.Clamp, r.Id + "_impostor", out cov);
+                        g.ImpCoverage = cov;
                         baseVram += (long)(g.ImpostorTex.width * g.ImpostorTex.height * 4L / 3L);
                         g.ImpostorMat = new Material(impSrc) { name = r.Id + "_simp_mat", enableInstancing = true };
                         g.ImpostorMat.SetTexture("_MainTex", g.ImpostorTex);
-                        g.ImpostorMat.SetColor("_Tint", SpeciesTints[s]);
+                        g.ImpostorMat.SetColor("_Tint", def.Tint);
                         g.ImpostorMat.SetFloat("_Evergreen", isEvergreen ? 1f : 0f);
                         g.ImpostorMat.SetColor("_BlossomColor", bCol);
                         g.ImpostorMat.SetFloat("_BlossomStrength", bStr);
                     }
-                    if (activeDists[s].CastShadows)
-                        g.ShadowProxy = PlanetVegetationLoader.BuildCanopyShadowProxy(s, r.Sidecar);
+                    if (dists[s].CastShadows || labMode)
+                        g.ShadowProxy = PlanetVegetationLoader.BuildCanopyShadowProxy(r.Sidecar, def.ShadowMinR);
+                    if (labMode)
+                    {
+                        PlanetVegetationLoader.CardAreas(r.Lod0, out g.Lod0BarkM2, out g.Lod0FolM2);
+                        PlanetVegetationLoader.CardAreas(r.Lod1, out g.Lod1BarkM2, out g.Lod1FolM2);
+                        float ib;
+                        PlanetVegetationLoader.CardAreas(r.Impostor, out ib, out g.ImpM2);
+                        g.ImpM2 += ib;
+                    }
                     speciesGpu[s] = g;
                 }
                 BaseTexBytes = baseVram;
                 SeasonalVramBytes = 0L;
                 gpuBuildMs = sw.Elapsed.TotalMilliseconds;
                 ready = true;
-                StatusNote = "RG-202 seasonal Poly Haven veg ready (" + SCount + " species from " + raw.Dir + ", base tex " + (baseVram / (1024.0 * 1024.0)).ToString("F1") + " MiB, delta 0.0 MiB, read " + raw.ReadMs.ToString("F0") + " ms, GPU " + gpuBuildMs.ToString("F0") + " ms)";
+                if (raw.Skipped != null && raw.Skipped.Count > 0) SkippedNote = string.Join("; ", raw.Skipped.ToArray());
+                StatusNote = "RG-202 seasonal Poly Haven veg ready (" + sCount + " species from " + raw.Dir + ", base tex " + (baseVram / (1024.0 * 1024.0)).ToString("F1") + " MiB, delta 0.0 MiB, read " + raw.ReadMs.ToString("F0") + " ms, GPU " + gpuBuildMs.ToString("F0") + " ms)"
+                    + (SkippedNote.Length > 0 ? "; skipped: " + SkippedNote : "");
                 UnityEngine.Debug.Log(StatusNote);
             }
             catch (Exception e)
             {
                 EnableFallback("RG-202 seasonal vegetation GPU upload failed (" + e.Message + "); falling back to procedural meshes.");
-            }
-        }
-
-        static void BlossomSpec(int sp, out Color color, out float strength)
-        {
-            switch (sp)
-            {
-                case PlanetVegetationLoader.Jacaranda:
-                    color = new Color(0.74f, 0.50f, 0.92f, 1f); strength = 0.85f; return; // lilac-violet outer crown
-                case PlanetVegetationLoader.TreeSmall:
-                    color = new Color(0.98f, 0.88f, 0.92f, 1f); strength = 0.65f; return; // soft white-pink blossom flecks
-                case PlanetVegetationLoader.Shrub03:
-                    color = new Color(0.98f, 0.88f, 0.92f, 1f); strength = 0.70f; return;
-                default:
-                    color = Color.white; strength = 0f; return;
             }
         }
 
@@ -412,7 +463,7 @@ namespace NightRacer.PlanetViewer
             {
                 lo = Vector3.Min(lo, p[i]);
                 hi = Vector3.Max(hi, p[i]);
-                if (species[i] < SCount) SpeciesTotals[species[i]]++;
+                if (species[i] < sCount) SpeciesTotals[species[i]]++;
             }
             hi.y += 22f; lo.y -= 1f; lo -= new Vector3(12f, 0, 12f); hi += new Vector3(12f, 0, 12f);
             d.B = new Bounds((lo + hi) * 0.5f, hi - lo);
@@ -428,6 +479,7 @@ namespace NightRacer.PlanetViewer
             data.Remove(id);
             dirty = true;
             LoadedInstances -= d.N;
+            for (int i = 0; i < d.N; i++) if (d.Species[i] < sCount && labMode) SpeciesTotals[d.Species[i]]--;
         }
 
         public void SetCamera(Camera cam)
@@ -465,11 +517,19 @@ namespace NightRacer.PlanetViewer
             int calls = 0, insts = 0, tris = 0;
             bool castGlobal = WorldGenScatter.CastShadows;
             var worldBounds = new Bounds(p, Vector3.one * (2f * maxDist + 80f));
+            int layers = Layers;
+            if (labMode)
+            {
+                Array.Clear(LayerCalls, 0, LayerCount); Array.Clear(LayerInstances, 0, LayerCount); Array.Clear(LayerTris, 0, LayerCount);
+                Array.Clear(DrawnBySpecies, 0, sCount); Array.Clear(TrisBySpecies, 0, sCount);
+            }
 
-            for (int s = 0; s < SCount; s++)
+            for (int s = 0; s < sCount; s++)
             {
                 var g = speciesGpu[s];
-                bool cast = castGlobal && activeDists[s].CastShadows;
+                if (g == null) continue;
+                bool tree = defs[s].IsTree;
+                bool cast = castGlobal && dists[s].CastShadows;
                 for (int lod = 0; lod < Lods; lod++)
                 {
                     int bIdx = s * Lods + lod;
@@ -483,7 +543,10 @@ namespace NightRacer.PlanetViewer
 
                     if (lod == Impostor)
                     {
+                        int li = tree ? 2 : 3;
+                        if ((layers & (1 << li)) == 0) continue;
                         var rp = new RenderParams(g.ImpostorMat) { worldBounds = worldBounds, shadowCastingMode = ShadowCastingMode.Off, receiveShadows = false, matProps = b.Mpb };
+                        int c0 = calls;
                         for (int o = 0; o < n; o += Chunk)
                         {
                             int k = Math.Min(Chunk, n - o);
@@ -494,6 +557,7 @@ namespace NightRacer.PlanetViewer
                         }
                         insts += n;
                         tris += n * 2;
+                        if (labMode) { LayerCalls[li] += calls - c0; LayerInstances[li] += n; LayerTris[li] += n * 2; DrawnBySpecies[s] += n; TrisBySpecies[s] += n * 2; }
                     }
                     else
                     {
@@ -503,9 +567,13 @@ namespace NightRacer.PlanetViewer
                             Array.Copy(b.Params, 0, chunkParams, 0, n);
                             b.Mpb.SetVectorArray(vegParamsId, chunkParams);
                         }
+                        bool any = false;
                         for (int sm = 0; sm < mesh.subMeshCount; sm++)
                         {
                             bool isBark = slots != null && slots[sm] == 0 && g.BarkMat != null;
+                            int li = !tree ? 3 : (isBark ? 0 : 1);
+                            if ((layers & (1 << li)) == 0) continue;
+                            any = true;
                             Material smat = isBark ? g.BarkMat : g.FoliageMat;
                             var rp = new RenderParams(smat)
                             {
@@ -514,6 +582,7 @@ namespace NightRacer.PlanetViewer
                                 receiveShadows = false,
                                 matProps = b.Mpb
                             };
+                            int c0 = calls;
                             for (int o = 0; o < n; o += Chunk)
                             {
                                 int k = Math.Min(Chunk, n - o);
@@ -525,21 +594,25 @@ namespace NightRacer.PlanetViewer
                                 Graphics.RenderMeshInstanced(rp, mesh, sm, b.Matrices, k, o);
                                 calls++;
                             }
-                            tris += n * (int)(mesh.GetIndexCount(sm) / 3);
+                            int t = n * (int)(mesh.GetIndexCount(sm) / 3);
+                            tris += t;
+                            if (labMode) { LayerCalls[li] += calls - c0; LayerInstances[li] += n; LayerTris[li] += t; TrisBySpecies[s] += t; }
                         }
-                        insts += n;
+                        if (any) { insts += n; if (labMode) DrawnBySpecies[s] += n; }
                     }
                 }
                 int sc = shadowCounts[s];
-                if (cast && sc > 0 && g.ShadowProxy != null && shadowMat != null)
+                if (cast && sc > 0 && g.ShadowProxy != null && shadowMat != null && (layers & LayerShadow) != 0)
                 {
                     var srp = new RenderParams(shadowMat) { worldBounds = worldBounds, shadowCastingMode = ShadowCastingMode.Off, receiveShadows = false };
+                    int c0 = calls;
                     for (int o = 0; o < sc; o += Chunk)
                     {
                         int k = Math.Min(Chunk, sc - o);
                         Graphics.RenderMeshInstanced(srp, g.ShadowProxy, 0, shadowBuckets[s], k, o);
                         calls++;
                     }
+                    if (labMode) { LayerCalls[4] += calls - c0; LayerInstances[4] += sc; LayerTris[4] += sc * 2; }
                 }
             }
 
@@ -555,9 +628,9 @@ namespace NightRacer.PlanetViewer
             int calls = 0, insts = 0, tris = 0;
             bool cast = WorldGenScatter.CastShadows;
             var worldBounds = new Bounds(p, Vector3.one * (2f * maxDist + 80f));
-            for (int s = 0; s < SCount; s++)
+            for (int s = 0; s < sCount; s++)
             {
-                bool isTree = s <= PlanetVegetationLoader.Jacaranda;
+                bool isTree = defs[s].IsTree;
                 for (int lod = 0; lod < Lods; lod++)
                 {
                     int bIdx = s * Lods + lod;
@@ -630,7 +703,7 @@ namespace NightRacer.PlanetViewer
         {
             long t0 = Stopwatch.GetTimestamp();
             for (int i = 0; i < buckets.Length; i++) buckets[i].Count = 0;
-            for (int s = 0; s < SCount; s++) shadowCounts[s] = 0;
+            for (int s = 0; s < sCount; s++) shadowCounts[s] = 0;
 
             float vfov = Mathf.Min(cam.fieldOfView + 2f * WidenDeg, 150f);
             Matrix4x4 proj = Matrix4x4.Perspective(vfov, cam.aspect, 0.3f, maxDist + RebuildMoveM + 30f);
@@ -644,6 +717,8 @@ namespace NightRacer.PlanetViewer
             double yearPhase = PlanetSeasonalVegState.YearPhase;
             double tilt = PlanetSeasonalVegState.AxialTiltDeg;
             int stateVer = PlanetSeasonalVegState.Version;
+            int only = OnlySpecies;
+            bool forceImp = forceImpostor;
 
             foreach (var kv in data)
             {
@@ -661,11 +736,13 @@ namespace NightRacer.PlanetViewer
                     Vector3 v = q - p;
                     float distSq = v.x * v.x + v.y * v.y + v.z * v.z;
                     byte sp = d.Species[i];
-                    if (sp >= SCount) continue;
-                    DistSpec ds = activeDists[sp];
+                    if (sp >= sCount) continue;
+                    if (only >= 0 && sp != only) continue;
+                    if (speciesGpu != null && speciesGpu[sp] == null) continue;
+                    PlanetVegetationLoader.VegDist ds = dists[sp];
                     float farLim = ds.FarM + RebuildMoveM;
                     if (distSq > farLim * farLim) continue;
-                    float cullH = sp <= PlanetVegetationLoader.Jacaranda ? 6f : 1f;
+                    float cullH = defs[sp].IsTree ? 6f : 1f;
                     if (!InFrustum(q + new Vector3(0f, cullH, 0f))) continue;
 
                     Matrix4x4 instMat;
@@ -693,10 +770,15 @@ namespace NightRacer.PlanetViewer
                         d.CachedVer[i] = stateVer;
                     }
 
-                    if (ds.CastShadows && distSq <= 88f * 88f && (sp == PlanetVegetationLoader.FirTree || (vp.y >= 0.92f && vp.y <= 4.75f)))
+                    if (ds.CastShadows && distSq <= 88f * 88f && (defs[sp].Evergreen || (vp.y >= 0.92f && vp.y <= 4.75f)))
                         PushShadowProxy(sp, in instMat);
 
                     int b0 = sp * Lods;
+                    if (forceImp)
+                    {
+                        if (ds.HasImpostor) buckets[b0 + Impostor].Push(in instMat, in vp);
+                        continue;
+                    }
                     if (ds.SkipLod1)
                     {
                         if (ds.HasImpostor)
@@ -736,6 +818,66 @@ namespace NightRacer.PlanetViewer
 
             double ms = (Stopwatch.GetTimestamp() - t0) * 1000.0 / Stopwatch.Frequency;
             Rebuilds++; RebuildMsSum += ms; if (ms > RebuildMsMax) RebuildMsMax = ms;
+            if (MeasureOverdraw && !fallback) EstimateOverdraw(cam, p);
+        }
+
+        /// <summary>
+        /// RG-230 overdraw estimate (lab only): for every instance in a bucket inside the real view frustum, the card area of the drawn mesh part
+        /// (m^2 x instance scale^2) projected at its distance: px = area x k x (f / d)^2, f = focal length in pixels, k = 0.5 for randomly oriented
+        /// foliage / bark cards, 1 for camera-facing impostors. Rasterised px = the alpha-tested fragments shaded; covered px = rasterised x alpha coverage.
+        /// The fade / dither bands count both LODs (both are drawn there). Ignores occlusion (an upper bound of shaded fragments).
+        /// </summary>
+        void EstimateOverdraw(Camera cam, Vector3 p)
+        {
+            OverdrawLeafPx = OverdrawLeafCoveredPx = OverdrawBarkPx = OverdrawImpPx = OverdrawImpCoveredPx = 0;
+            Array.Clear(LeafPxBySpecies, 0, sCount);
+            GeometryUtility.CalculateFrustumPlanes(cam, viewPlanes);
+            double f = cam.pixelHeight * 0.5 / Math.Tan(cam.fieldOfView * 0.5 * Mathf.Deg2Rad);
+            double f2 = f * f;
+            int layers = Layers;
+            for (int s = 0; s < sCount; s++)
+            {
+                var g = speciesGpu[s];
+                if (g == null) continue;
+                bool tree = defs[s].IsTree;
+                for (int lod = 0; lod < Lods; lod++)
+                {
+                    Bucket b = buckets[s * Lods + lod];
+                    if (b.Count == 0) continue;
+                    float fol, bark;
+                    if (lod == Lod0) { fol = g.Lod0FolM2; bark = g.Lod0BarkM2; }
+                    else if (lod == Lod1) { if (g.Lod1 == null) continue; fol = g.Lod1FolM2; bark = g.Lod1BarkM2; }
+                    else { if (g.Impostor == null) continue; fol = g.ImpM2; bark = 0f; }
+                    bool folOn = lod == Impostor ? (layers & (tree ? LayerImpostor : LayerShrub)) != 0 : (layers & (tree ? LayerLeaves : LayerShrub)) != 0;
+                    bool barkOn = (layers & (tree ? LayerBark : LayerShrub)) != 0 && g.BarkMat != null;
+                    if (!folOn && !barkOn) continue;
+                    float hMid = Mathf.Max(0.3f, g.HeightM * 0.5f);
+                    double sumW = 0;
+                    for (int i = 0; i < b.Count; i++)
+                    {
+                        Matrix4x4 m = b.Matrices[i];
+                        float s2 = m.m00 * m.m00 + m.m10 * m.m10 + m.m20 * m.m20;
+                        Vector3 c = new Vector3(m.m03, m.m13 + hMid * Mathf.Sqrt(s2), m.m23);
+                        float rad = Mathf.Max(1f, hMid * Mathf.Sqrt(s2));
+                        bool vis = true;
+                        for (int k = 0; k < 6; k++) if (viewPlanes[k].GetDistanceToPoint(c) < -rad) { vis = false; break; }
+                        if (!vis) continue;
+                        double dd = Math.Max(1.0, (c - p).sqrMagnitude);
+                        sumW += s2 * f2 / dd;
+                    }
+                    if (lod == Impostor)
+                    {
+                        if (!folOn) continue;
+                        double px = sumW * fol;
+                        OverdrawImpPx += px; OverdrawImpCoveredPx += px * g.ImpCoverage;
+                    }
+                    else
+                    {
+                        if (folOn) { double px = sumW * fol * 0.5; OverdrawLeafPx += px; OverdrawLeafCoveredPx += px * g.FolCoverage; LeafPxBySpecies[s] += px; }
+                        if (barkOn) OverdrawBarkPx += sumW * bark * 0.5;
+                    }
+                }
+            }
         }
 
         bool InFrustum(Vector3 q)
@@ -746,7 +888,9 @@ namespace NightRacer.PlanetViewer
 
         public string Describe()
         {
-            string sp = "fir " + SpeciesTotals[0] + ", sapling " + SpeciesTotals[1] + ", small " + SpeciesTotals[2] + ", jacaranda " + SpeciesTotals[3] + ", shrub03 " + SpeciesTotals[4] + ", sorrel " + SpeciesTotals[5] + ", fern " + SpeciesTotals[6];
+            var parts = new string[sCount];
+            for (int i = 0; i < sCount; i++) parts[i] = (defs[i].Label ?? defs[i].Id) + " " + SpeciesTotals[i];
+            string sp = string.Join(", ", parts);
             return "seasonal veg (" + (fallback ? "FALLBACK" : "PolyHaven") + ", " + DistNote + ", baseTex " + (BaseTexBytes / (1024.0 * 1024.0)).ToString("F1") + " MiB, deltaVRAM " + (SeasonalVramBytes / (1024.0 * 1024.0)).ToString("F1") + " MiB): loaded max " + LoadedInstancesMax + " (" + sp + "), drawn max " + InstancesMax + " in " + DrawCallsMax + " draw calls (last " + DrawCallsLast + "), " + TrianglesMax + " tris max (last " + TrianglesLast + "); rebuilds " + Rebuilds + " (sum " + RebuildMsSum.ToString("F1") + " ms, max " + RebuildMsMax.ToString("F2") + " ms)";
         }
 
