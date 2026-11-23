@@ -5,7 +5,7 @@ Navazuje na GPT research `tmp/zonio_integrace.md` (mimo git, vycházel ze zastar
 ## 0. Verdikt v pěti bodech
 
 1. **Jde to a základ už existuje.** FW Twin bench v Zoniu dnes kompiluje *skutečný* firmware (28 harness vstupů), mluví skutečným MQTT a má HTTP/WS API. Hra nemusí obsahovat nic ze Zonia, stačí se připojit jako klient.
-2. **Největší technická past je čas.** FW twiny běží v reálném čase (wall clock). Příběh 2006 → současnost potřebuje zrychlený čas. Dílna proto musí být **bublina reálného času** uvnitř zrychleného světa (sekce 3.1).
+2. **Největší technická past je čas.** FW twiny běží v reálném čase (wall clock). Příběh 2006 → současnost potřebuje zrychlený čas. Pracovní hypotéza: dílna jako **bublina reálného času** uvnitř zrychleného světa (sekce 3.1). Řízení času dostane vlastní research (sekce 9).
 3. **Druhá past je hráčův kód.** Twin se dnes staví per rodina (`build_*.ps1`, MSVC, Windows exe). Obecná cesta „libovolný sketch hráče → twin“ **neexistuje**, musí vzniknout (sekce 3.2). Kód hráče běží **u hráče na PC** (rozhodnuto 2026-11-23), takže server cizí kód nespouští. Pravidlo důvěry: **klient vlastní rozhodnutí, server vlastní fyziku** (sekce 3.3).
 4. **Ekonomiku a politiku lze napojit legálně**, ale ne na všechny zdroje. Páteř: World Bank, Eurostat, OECD, ČSÚ, ČNB ARAD, GDELT. Vyhnout se: IMF (komerční užití jen se svolením), ACLED (firemní licence), FRED série s copyrightem. V-Dem je CC BY-SA, což znamená sdílení odvozeného datasetu pod stejnou licencí.
 5. **Herní jednotka je kalibrovaný FW twin, ne skutečný kus** (uživatel, 2026-11-23). Skutečný firmware se nekalibruje. Kalibrují se **hranice**: modely senzorů, aktuátorů, prostředí a časování platformy. Skutečný HW slouží jen ve vývoji jako zdroj kalibrace. Dílna má **offline** a **online** část (sekce 3.7).
@@ -86,7 +86,13 @@ Důsledky:
 - **Hodnocení soutěže** nestojí na bitové shodě běhů (reálný čas, síť), ale na **outcome oracle** na serveru (Zonio ho má jako koncept): měří se výsledek ve světě (teplota udržena, energie ušetřena, služba dostupná) s tolerancemi.
 - Wasm s fuelem (wasmtime) zůstává jako volba pro *serverové* herní skripty a mody, kde je potřeba determinismus D3. Na hráčův kód není potřeba.
 
-### 3.4 ARM desky přes SSH a FTP
+### 3.4 ARM desky a další zařízení: na protokolu nezáleží
+
+**Rozhodnuto 2026-11-23 (uživatel):** ARM desky budou různé. SSH, FTP, WebSocket, MQTT, SQLite DB API i ADB jsou rovnocenné. Ve hře lze zapojit prakticky cokoli.
+
+Důsledek pro návrh: **zařízení ve hře = identita + sada protokolových koncových bodů** (`ssh`, `ftp`/`sftp`, `ws`, `mqtt`, `sqlite-api`, `adb`, `http`…), ne pevný typ desky. Server vede v katalogu jen to, kde zařízení ve světě je, jaké má napájení a jak je připojené do simulované sítě. Co uvnitř běží (ESP32 twin, arm64 kontejner, emulátor Androidu, libovolný proces), je věc klienta. Nový typ zařízení = nový záznam v katalogu + adaptér protokolu, žádná změna serveru.
+
+Varianty, jak na klientovi provozovat ARM Linux (podle potřeby desky, ne jako jedna volba):
 
 | Varianta | Co hráč dostane | Cena |
 |---|---|---|
@@ -95,7 +101,7 @@ Důsledky:
 | C. skutečný ARM HW nebo ARM server | nativní rychlost, KVM | hardware / provoz |
 | D. x86 kontejner „převlečený“ za desku | rychlé, ale není to ARM | nejnižší, porušuje „skutečné“ |
 
-**Doporučení:** A jako výchozí deska, B jen pro příběhové momenty („první Raspberry Pi“), C až pro server multiplayeru. Místo čistého FTP použít **SFTP** (je součástí `sshd`, jeden port, šifrované). Pokud hra vyžaduje „FTP“ jako herní prvek (stará infrastruktura z roku 2006), dá se v kontejneru pustit i `vsftpd`. adb později přes emulátor Androidu nebo Android-x86 / Cuttlefish (neověřeno).
+Rychlost (A) a věrnost (B) se volí podle desky. Plain FTP (`vsftpd`) i SFTP (součást `sshd`) jsou obě v pořádku, FTP se hodí i jako herní prvek staré infrastruktury z roku 2006. adb přes emulátor Androidu nebo Android-x86 / Cuttlefish (neověřeno).
 
 ARM kontejnery běží **u hráče** (Docker Desktop / WSL2 na Windows), stejně jako twiny.
 
@@ -131,10 +137,13 @@ ARM kontejnery běží **u hráče** (Docker Desktop / WSL2 na Windows), stejně
 
 - **Quaternius Animated LowPoly Dinosaurs**: CC0, rigované, animace idle, walk, run, attack, jump, death; FBX/OBJ/Blend. Dobrý startovní placeholder.
 - Poly Haven a ambientCG (už v race_game), Poly Pizza (licence se liší model od modelu, kontrolovat).
-- **Blender MCP generátory, licenční pasti:**
-  - **Hunyuan3D**: licence výslovně **neplatí v EU, UK a Jižní Koreji, a to i pro výstupy**. V ČR tedy nepoužívat.
-  - **Hyper3D Rodin**: komerční užití výstupů závisí na předplatném; vlastnictví výstupů jsem v podmínkách nedohledal. Ověřit před použitím.
-  - Blender při průzkumu neběžel, takže jsem neověřil, které generátory máš zapnuté (`get_addon_status`).
+- **Blender MCP je vývojový nástroj, ve hře není** (uživatel, 2026-11-23). Používá se na tvorbu vlastního obsahu (procedurální modely přes `bpy`, úpravy, export).
+- **Licenční politika obsahu je přísnější než „cokoli legální“:** `asset-library/policy/LICENSING.md` (hra je zamýšlená jako volně a veřejně dostupná) připouští **jen CC0 1.0**; CC-BY, CC-BY-SA i „public domain“ bez právního posouzení jsou vyloučené. Pro obsah tedy platí:
+  - Quaternius (CC0) a Poly Haven / ambientCG projdou po ověření na úrovni assetu podle `pipeline/ACQUISITION.md`.
+  - Poly Pizza a OpenGameArt jen položky výslovně pod CC0.
+  - **Výstupy AI generátorů nejsou CC0**: Hunyuan3D (licence neplatí v EU, UK a Jižní Koreji, a to i pro výstupy), Hyper3D Rodin (komerční užití podle předplatného, vlastnictví výstupů nedohledáno). Do registru neprojdou, dokud se politika nezmění.
+  - Vlastní tvorba (Blender ručně nebo přes `bpy`) je first-party, v pořádku.
+- **Data nejsou assety:** ekonomické zdroje pod CC BY (World Bank, ČSÚ…) vyžadují uvedení zdroje. Politika CC0 se na ně nevztahuje, potřebují ale vlastní záznam o licenci a obrazovku s uvedením zdrojů. Pokud se politika CC0 chápe i pro data, je to rozhodnutí pro uživatele.
 - Parní planeta: fyzika parního stroje (tlak, teplota, účinnost) se hodí do stejného modelu jako tepelná zóna Zonia (RC model). Jen jiná doména, kterou hra vlastní.
 
 ### 3.7 Kalibrovaný twin a dílna offline/online (uživatel, 2026-11-23)
@@ -170,6 +179,21 @@ Většina kalibrace tak padá na **server**, což sedí s pravidlem „server vl
 Návrh postavený offline (sketch + rozmístění dílů) se přenese online. Server ověří verze dílů v katalogu a dosadí své kalibrační profily. Twin na klientovi zůstává stejný.
 
 **První kalibrace:** ESP32 + VEML7700 + grow LED (jak navrhuje GPT). Zonio už má scénáře, metriky a referenční tracker pro grow_led soak, chybí měřicí sada ze skutečného kusu.
+
+### 3.8 Obsah za běhu: nové textury bez nového buildu (uživatel, 2026-11-23)
+
+Požadavek: načtení nových textur (a obecně obsahu) **nesmí vyžadovat nový build** klienta.
+
+Dnešní stav: `asset-library/unity/IMPORT_PROFILE.md` počítá s generováním platformních derivátů „during build/import“. To je cesta přes Unity import, tedy build. Je potřeba doplnit **runtime cestu**:
+
+- **Content pack** = složka nebo archiv s manifestem (id assetu z `registry/assets.json`, verze, SHA-256, barevný prostor, PBR role mapy) a soubory: textury PNG nebo KTX2, modely GLB. Klient packy načítá ze složky při startu a umí je **znovu načíst za běhu** (ve vývoji hlídání souborů).
+- **Textury za běhu:** PNG/JPG přes Unity `ImageConversion.LoadImage` (jednoduché, ale nekomprimované v paměti GPU); KTX2/Basis Universal (komprimované, transkódované na GPU formát) přes balíček KTX pro Unity. Volba je otázka paměti na iGPU, měřit.
+- **Modely za běhu:** glTF/GLB přes glTFast. Import profil ho už zmiňuje, jen pro build/import, ne pro runtime.
+- **Materiály** se skládají za běhu ze zdrojových map podle manifestu. Je to v souladu s profilem: katalog drží fakta o zdrojových mapách, ne jeden Unity Material.
+- **Server** posílá jen id a verzi assetu, nikdy soubory v herním protokolu. Online: chybějící pack si klient stáhne z distribučního místa a ověří hash. Offline: lokální složka.
+- Alternativa uvnitř Unity: Addressables s aktualizací obsahu (content update). Nevyžaduje nový build přehrávače, ale vyžaduje build bundlů v Unity. Na „vlož PNG a je to tam“ je složka s manifestem jednodušší.
+
+Úprava `IMPORT_PROFILE.md` je samostatný úkol asset-library (mimo tento dokument).
 
 ## 4. Prior art: v čem je What If jiný
 
@@ -231,16 +255,36 @@ Zonio zůstává mimo hru: na klientovi běží bench jako samostatný nástroj,
 ## 7. Rozhodnutí pro uživatele
 
 1. ~~Sólo, nebo multiplayer?~~ **Rozhodnuto 2026-11-23:** hráčův kód běží u hráče, server simuluje síť a fyziku, single-player = localhost server + klient, pomocné skripty jsou základ serveru. Cíl je daný.
-2. **Časová bublina** (makro čas stojí, když běží dílna, jen offline): souhlas, nebo zkoumat krokovaný `millis()`? A jaké pravidlo času pro online svět?
+2. **Řízení času: potřebuje vlastní research** (uživatel, 2026-11-23). Zadání v sekci 9. Časová bublina z §3.1 je jen pracovní hypotéza.
 2b. ~~Skutečný HW ve hře?~~ **Rozhodnuto 2026-11-23:** na hraní stačí kalibrovaný twin, skutečný HW jen jako zdroj kalibrace. Dílna má offline a online část. Potvrdit výklad v tabulce sekce 3.7 (offline = localhost a díly `PROVISIONAL`, online = svět a jen `CALIBRATED`).
-3. **ARM desky:** výchozí varianta A (arm64 kontejner, rychlé) a B (plná Pi) jen pro příběh?
+3. ~~ARM desky?~~ **Rozhodnuto 2026-11-23:** desky různé, protokoly (SSH, FTP, WebSocket, MQTT, SQLite DB API, ADB) rovnocenné, ve hře lze zapojit prakticky cokoli (§3.4).
 4. **Datové zdroje:** schválit páteř WDI + Eurostat + OECD + ČSÚ + ČNB ARAD + GDELT; V-Dem jen s oddělenými daty (ShareAlike); IMF, ACLED a FRED s copyrightem vyloučit.
-5. **Generátory v Blender MCP:** Hunyuan3D vyloučit (EU); Rodin jen po ověření plánu.
+5. ~~Generátory v Blender MCP?~~ **Rozhodnuto 2026-11-23:** Blender MCP ve hře není, je to vývojový nástroj. Výstupy AI generátorů neprojdou politikou CC0 v `asset-library` (§3.6). Obsah se načítá za běhu bez nového buildu (§3.8).
+5b. **Otevřené:** platí politika jen CC0 i pro data (ekonomické řady pod CC BY), nebo se data řídí vlastní politikou s uvedením zdrojů?
 6. ~~Kam s dokumentem?~~ **Rozhodnuto 2026-11-23:** `research/claude/`. Tickety WI- až po demu.
 
 ## 8. Neměřeno (k měření ve F1–F3)
 
 Start a RAM jedné twin instance; kolik twinů utáhne i3-1215U (klient i localhost server na jednom stroji); latence smyčky senzor → kód → aktuátor přes localhost a přes síť; jestli jde RF prostředí twinu měnit za běhu; latence událost → zobrazení; odezva SSH v arm64 kontejneru přes binfmt; propustnost brokeru při N hráčích; pokrytí shimem u běžných Arduino knihoven.
+
+## 9. Zadání researche: řízení času (uživatel, 2026-11-23)
+
+**Proč:** čas se týká všech vrstev najednou a nedá se rozhodnout od stolu. Twiny jsou skutečný FW na hodinách hostitele; příběh potřebuje roky za hodiny; online svět je sdílený; architektura What If už má `WorldInstant` (návrh i128, epocha J2000 TT, nezměřeno), doménové hodiny a multirate scheduler (§2.6) a kauzální bariéry (GPT-05).
+
+**Otázky:**
+
+| # | Otázka | Kde hledat |
+|---|---|---|
+| T1 | Dá se čas twinu virtualizovat? Které cesty FW závisí na hodinách hostitele: `millis/micros/delay`, `esp_timer`, Wi-Fi a MQTT timeouty, keepalive, NTP/RTC, watchdog. Krokovaný, nebo škálovaný čas v shimu, a za jakou cenu pro věrnost? | `fw_twin_cpp/arduino_shim/src/Arduino.cpp`, `esp_timer.h`, `zonio_runtime/zrt_loop.cpp`; měření na 2–3 rodinách |
+| T2 | Pozastavení a obnova twinu: zastavit proces, uložit NVS, obnovit. Jak FW reaguje na skok času (NTP, plánovače, statistiky)? | shim, NVS soubory, `twin_nvs_seed.h` |
+| T3 | Vazba zrychlené makro domény na 1× mikro doménu: sample-and-hold, interpolace, injektované události; konzistence přes kauzální bariéry | `final_for_orchestrator.md` §2.5–2.7, GPT-05/06/07 |
+| T4 | Sdílený online svět: globální čas, nebo bubliny na hráče (instance), hlasování o zrychlení, zpomalení serveru při přetížení | prior art: EVE Online Time Dilation, KSP time warp (fyzika vs. „on rails“), Paradox rychlosti, Factorio lockstep, MMO instancing |
+| T5 | Kalendář příběhu: herní letopočet vs. skutečná data (posun, roky na kapitolu), větev budoucnosti od „dneška“ (`BranchId`) | §3.5 |
+| T6 | Synchronizace hodin klient–server: časová razítka simulace na stimulech a příkazech, jitter, kompenzace latence ve smyčce regulace | §3.3; NTP/PTP principy, herní netcode |
+| T7 | Astronomie a fyzika: oběžné dráhy, den a noc, roční období při zrychlení (adaptivní integrace vs. analytické dráhy) | W01, W04, GPT-06 |
+
+**Výstup:** `research/claude/time-control-<datum>.md`: matice variant (věrnost × cena × online/offline), doporučení, měřicí plán. Lokální doklady mají přednost před webem. Každé číslo bez měření „návrh, nezměřeno“.
+**Brána:** T1 a T2 doložené měřením aspoň na jedné rodině (grow_led nebo weather); T4 s aspoň třemi prior-art vzory a jejich kompromisy; doporučení slučitelné s §3.3 (server vlastní fyziku) a §3.7 (offline/online).
 
 ## Zdroje
 
