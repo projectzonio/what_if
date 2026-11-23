@@ -221,9 +221,13 @@ namespace NightRacer.PlanetViewer
                 if (zr > z.z1) { Note("arboretum: no room for " + Species[s].Id + " (row " + row + ")"); continue; }
                 float r = 1.5f; var sc = SidecarOf(s); if (sc != null) r = Mathf.Max(1f, sc.radius_m);
                 float sp = Mathf.Max(z.spacing_m, 2.2f * r);
-                for (int k = 0; k < Mathf.Max(1, z.per_row); k++)
+                int per = Mathf.Max(1, z.per_row);
+                for (int k = 0; k < per; k++)
                     Add(side * (z.first_m + k * sp), zr, (byte)s, 1f, (s * 47 + k * 113) % 360, z.name);
-                arbPoses.Add(new VegLabPose { name = "arb-" + Species[s].Label, zone = z.name, x = -side * 3f, z = zr, h = 1.7f, yaw = side > 0 ? 90f : 270f, pitch = sc != null && sc.height_m > 6f ? -14f : 6f });
+                // side view of the row: between this row and the previous one (behind the camera), looking north at the middle instance
+                float hgt = sc != null ? sc.height_m : 2f;
+                float back = Mathf.Min(z.row_m * 0.85f, Mathf.Max(6f, hgt * 1.1f + 2f));
+                arbPoses.Add(new VegLabPose { name = "arb-" + Species[s].Label, zone = z.name, x = side * (z.first_m + sp * (per - 1) * 0.5f), z = zr - back, h = 1.7f, yaw = 0f, pitch = hgt > 6f ? -16f : (hgt > 2f ? -4f : 8f) });
             }
         }
 
