@@ -1,0 +1,57 @@
+{
+  "schema": "nightracer.veg-lab-preset.v1",
+  "species_id": "birch",
+  "title": "Central European Silver Birch (Betula pendula)",
+  "kind": "tree",
+  "variants": ["A", "B", "C"],
+  "seed": 23102,
+  "dimensions": {
+    "height_m": 17.5,
+    "height_range_m": [15.0, 20.0],
+    "crown_radius_m": 3.5,
+    "crown_base_m": 5.2
+  },
+  "crown_shape": "slender_oval",
+  "skeleton": {
+    "stem_count": 1,
+    "trunk_radius_m": 0.24,
+    "primary_limbs": 8,
+    "secondary_per_limb": 4,
+    "crookedness": 0.16,
+    "droop": 0.34
+  },
+  "foliage_style": {
+    "leaf_type": "broadleaf_cutout",
+    "twig_leaves_per_tile": 8,
+    "cluster_twigs_per_tile": 10,
+    "tint": [0.92, 1.00, 0.74],
+    "core_bg_rgb": [0.20, 0.30, 0.10]
+  },
+  "textures": {
+    "bark_source": "procedural-birch-bark",
+    "foliage_source": ["ambientcg-leafset014"],
+    "bark_tint": [0.96, 0.95, 0.92]
+  },
+  "budgets": {
+    "A": {
+      "card_count_target": 1850,
+      "card_size_m": 0.38,
+      "bark_lod0_tris": 960,
+      "lod1_ratio": 0.25
+    },
+    "B": {
+      "cells_lod0": 90,
+      "card_size_m": 1.18,
+      "bark_lod0_tris": 960,
+      "lod1_ratio": 0.25
+    },
+    "C": {
+      "core_lobe_count": 5,
+      "core_tris_lod0": 360,
+      "fringe_cards_lod0": 82,
+      "fringe_size_m": 1.25,
+      "bark_lod0_tris": 640,
+      "lod1_ratio": 0.25
+    }
+  }
+}
