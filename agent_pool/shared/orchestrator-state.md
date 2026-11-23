@@ -3,27 +3,28 @@
 Přepisuje se (ne připisuje) na konci každé relace orchestrátora. Nástroj: `python -X utf8 -I tools/review/trim-handover.py` (limit 12 kB).
 
 ## Resume here
-2026-11-23 večer: **Dílna (fáze W1) založena a WI-013 předán.** Uživatel: „Začneme Dílnou jako takovou. Mrakodrap ve městě, trafostanice + generátory, rozvodná síť, datová síť, datacentrum... Ne vše naráz, stačí holá patra, budeme doplňovat. Výtah stačí na principu teleportu… Všechny systémy musí být modulární, snadno vyměnitelné. Čas zatím podle PC a na jednotkách NTP.“
-- Rozhodnuto týž den (AskUserQuestion): model + server v **C#** ve what_if (model `netstandard2.1` jako DLL i pro Unity), **Unity scéna v race_game** pod cestami na whitelistu splitu RG-237 (ADR-042 race_game), práce přes **tickety WI-** (pool tím pro Dílnu není parkovaný).
-- WI-013 (model: místo, holá patra, sloty, `ModuleRegistry`, `TeleportElevator`, `SystemClock`) — handoff hotový, worktree `D:\workspace\what_if-worktrees\claude-WI-013`, prompt `agent_pool/shared/prompts/WI-013.md`; worker zatím nespuštěný.
-- WI-014 (localhost server, HTTP + WS, protokol v0) a WI-015 (Unity scéna v race_game) mají kostru briefu; doplnit při uvolnění.
-- Podklad: `research/claude/zonio-whatif-integration-20261123.md` (klient/server, kalibrovaný twin, offline/online dílna, zařízení protokolově agnostická, obsah za běhu, zadání researche času §9).
-- `pool.py next` ukazuje WI-013 jako WAIT jen kvůli simulaci slotů v pořadí ID (výzkumné WI-002..009 se počítají, i když neběží); `pool.py handoff` funguje přímo.
+2026-11-23 noc (orchestrátor z race_game převzal i What If, projekt je cross-repo): **obří mrakodrap a velkoměsto, WI-016 předán, WI-013 doplněn o haly.** Uživatel: „Planeta 2.0 by měla obsahovat velkoměsto. Mrakodrap chci obrovský, aby se vešela dráha na motokáru, střelnice, datacentrum. Máme planetu 1:1, jak velký a hratelný mrakodrap zvládneme?“
+- WI-013 (worker zatím nespuštěný, větev fast-forward na `27ddf98`): brief bod 7, tedy `BuildingSpec.bands[]` (výška patra a rastr sloupů po pásech), hala `columnSpacing = 0`, `FloorDef.columns[]`, škálový test 150 × 150 m / 300 pater. Acceptance v poolu upravena (What If mandát). Prompt `agent_pool/shared/prompts/WI-013.md` platí beze změny.
+- WI-016 (Research, Sonnet, bez Unity): `research/claude/wi016-megatower-sizing.md`. Obsah: program pater (motokára, střelnice ISSF, datacentrum, trafostanice), 8 limitů enginu, hratelnost, velkoměsto v Planetě 2.0, jedno doporučení `BuildingSpec` s pásy a plán měření ≤ 1 h. Worktree `D:\workspace\what_if-worktrees\claude-WI-016`.
+- Předběžná odpověď uživateli (O, odvozeno, ověří WI-016):
+  - Výšku ani půdorys neomezuje přesnost (ulp 0,12 mm v 1 km) ani zakřivení (0,44 mm přes 150 m).
+  - Interiér stojí jen aktuální patro (teleport).
+  - Skutečné meze: landmark za 600 m (dnes budova zmizí), rozpočet 3 ms stavby sektoru u velkoměsta (RG-167 e10 FAIL 3,14 ms), obsah pater.
+  - Pracovní návrh: ~1 km, půdorys ~120–150 m, haly přes 2–3 patra.
+- Mezera ve znalostech: chybí wiki stránka o sídlech a městech planety (poloměry 450/900/1400 m jsou jen v `src/WhatIf.Planet.Anchors/Settlements.cs:34` a v ticketech RG-182). Napsat spolu s `wiki/entity/workshop.md`.
 
 ## Decisions inbox (user)
-
 - Potvrdit výklad dílny offline/online (research §3.7): offline = localhost a díly `PROVISIONAL`, online = svět a jen `CALIBRATED`.
 - Platí CC0-only politika `asset-library` i pro data (ekonomické řady pod CC BY)?
 - Research řízení času (§9, T1–T7): kdy spustit.
 
 ## Pending from the user
-
 - Jazyk planetárního jádra a world generatoru (WI-012 / ADR-016); do té doby se kód nepřepisuje.
 - USER-001..010 a OQ-01..33: podklad připraví WI-007.
 - Push do `projectzonio/what_if` (vše lokální).
 
 ## Next step
-
-1. Až worker WI-013 skončí review: skill `wi-orchestrator` §1 (branch-scope, check, hygiene, merge, approve), pak napsat `wiki/entity/workshop.md` (sources `src/WhatIf.Workshop/**`, `tests/WhatIf.Workshop.Tests/**`), lint + RAG rebuild + případ v `rag-evaluation.v1.json`.
-2. Doplnit brief WI-014 podle skutečného API z WI-013 (přesné typy, endpointy, výchozí port), `brief-graph-check.py WI-014`, `pool.py handoff WI-014`, prompt uživateli v code blocku.
-3. Před WI-015: požádat orchestrátora race_game (přes uživatele) o zápis `engine-unity/NightRacer/Assets/Scripts/Workshop/**` a `Assets/Scenes/Workshop.unity` na whitelist RG-237 a ověřit, že se nekříží s aktivními RG-2xx.
+1. Review WI-016 (skill `wi-orchestrator` §1): přepočítat dohled √(2Rh) a plochu patra, ověřit 2 citace V. Doporučený `BuildingSpec` dát do briefu WI-014 (`data/workshop/building.skyscraper.v0.json`) a založit navazující tickety z jeho sekce 6: velkoměsto v Planetě 2.0, umístění věže + landmark LOD, hala s motokárou v Unity. Ticket, který sahá na Unity/planetu, koordinovat s orchestrátorem race_game (RG-237 whitelist, `PlanetView.cs` sdílí RG-228).
+2. Review WI-013, pak `wiki/entity/workshop.md` (sources `src/WhatIf.Workshop/**`, `tests/WhatIf.Workshop.Tests/**`, `research/claude/wi016-megatower-sizing.md`) + stránka o sídlech planety; lint, RAG rebuild, případ v `rag-evaluation.v1.json`.
+3. Doplnit brief WI-014 podle API z WI-013 a výsledku WI-016, `brief-graph-check.py WI-014`, `pool.py handoff WI-014`, prompt uživateli v code blocku.
+4. Před WI-015: zapsat `engine-unity/NightRacer/Assets/Scripts/Workshop/**` a `Assets/Scenes/Workshop.unity` na whitelist RG-237 v race_game a ověřit, že se nekříží s aktivními RG-2xx.
