@@ -1,0 +1,41 @@
+{
+  "schema": "nightracer.veg-lab-preset.v1",
+  "species_id": "grass_tall",
+  "title": "Tall Meadow Grass (Arrhenatherum / Dactylis)",
+  "kind": "grass",
+  "variants": ["A", "G"],
+  "seed": 23108,
+  "dimensions": {
+    "height_m": 0.72,
+    "height_range_m": [0.50, 0.90],
+    "crown_radius_m": 0.26,
+    "crown_base_m": 0.0
+  },
+  "crown_shape": "tuft_tall",
+  "foliage_style": {
+    "leaf_type": "grass_tall",
+    "tuft_count": 5,
+    "tint": [0.84, 0.95, 0.68],
+    "base_rgb": [0.14, 0.26, 0.07],
+    "tip_rgb": [0.48, 0.58, 0.20]
+  },
+  "textures": {
+    "bark_source": "procedural",
+    "foliage_source": ["ambientcg-foliage008", "procedural-grass-blades"],
+    "bark_tint": [0.22, 0.34, 0.09]
+  },
+  "budgets": {
+    "A": {
+      "tuft_tris": 6,
+      "lod0_tufts": 4,
+      "lod1_ratio": 0.25
+    },
+    "G": {
+      "blades_per_tuft": 14,
+      "tris_per_blade": 4,
+      "tuft_max_tris": 60,
+      "lod0_tufts": 2,
+      "lod1_ratio": 0.25
+    }
+  }
+}
