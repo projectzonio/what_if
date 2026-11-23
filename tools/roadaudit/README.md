@@ -32,10 +32,10 @@ For every sector that holds street or corridor geometry in a gate region (sector
 | Mark | Check |
 |---|---|
 | **A** | every up-facing road triangle, sampled ~1 m: terrain height at that point minus ribbon height |
-| **T** | every vertex of a terrain triangle that holds a ribbon sample (invariant I4: a triangle that touches the road is entirely at road height) vs the nearest ribbon sample of its sector. This is where a reach shorter than the cell diagonal (7.8 m) shows up |
+| **T** | every vertex of a terrain triangle that holds a ribbon sample (invariant I4: a triangle that touches the road is entirely at road height) vs the nearest ribbon sample of the WHOLE region (any sector, 16 m planet-space grid); sectors without their own ribbon that are touched by a neighbour's ribbon are measured too. Touched vertices without a reference within 16 m are counted (must be 0). Top places print the reference distance and height. This is where a reach shorter than the cell diagonal (7.8 m) shows up |
 | **V** | every terrain vertex within `-Reach` (default 5.7 m = `FlatMarginM`, the bench reach today) of a ribbon sample |
 | **B** | every across-row of every WorldGen map cell in the gate regions: terrain at 0.5 m steps up to `-Reach` beyond the row end vs the row height (defect); beyond: the outward rise per metre (1-6 m) as a histogram (carve rule 1:1.5 = 0.67 m/m) |
-| **C** | seam at every pinned entrance: height of the nearest settlement-map row vs the nearest corridor-map row, `|dY|` > 2 cm = defect. The two rows are up to ~3 m apart, so a few % of grade alone gives a few cm; the summary prints how many seam defects are within 2 cm + 0.10 m/m x row distance |
+| **C** | seam at every pinned entrance: the entrance point is projected onto the axis of the settlement map and of the corridor map (1 m axis polyline), `Y` is interpolated at that same point, `|dY|` > 2 cm = defect. An entrance whose projection is > 1 m away on either map is listed as `seam NOT evaluated` (by name), never dropped silently. Self-test: `ROADAUDIT_SEAM_TEST_SHIFT_M=0.05` lifts the corridor map by 5 cm in this check, every seam must then be reported |
 
 Verdict = A + T + V + B + C defects. Raise `-Reach` when RG-223 raises the bench reach, so V and B follow the fix; T needs no tuning.
 
