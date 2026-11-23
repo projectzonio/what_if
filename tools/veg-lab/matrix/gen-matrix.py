@@ -76,6 +76,15 @@ for v in 'ABC':
         zones.insert(2, {'name': 'dense_forest', 'kind': 'scatter', 'x0': -100, 'x1': 100, 'z0': -100, 'z1': 100, 'per_ha': 150, 'seed': 22, 'mix': mix_s})
     write(f'lab-tree-{v}.json', lab(zones, [SPAWN] + FOREST_POSES + ARB_POSES, ['all', 'no_leaves', 'nothing'], 'forest_off', f'idx-{v}.json'))
 
+# wide shots of the tall conifers (the arb_pine / arb_spruce poses at 12 m crop the crown: pine 20 m, spruce 22 m; row 0 = oak/birch at z 200, row 1 = spruce/pine at z 222, x = +/-(18 + 14 k); camera between two row-0 trees 36 m in front of row 1; NEGATIVE pitch = look up); shots only, not in the cost tables
+WIDE_POSES = [
+    {'name': 'arb_pine_wide', 'zone': 'arboretum', 'x': -25, 'z': 186, 'h': 1.7, 'yaw': 0, 'pitch': -22},
+    {'name': 'arb_spruce_wide', 'zone': 'arboretum', 'x': 25, 'z': 186, 'h': 1.7, 'yaw': 0, 'pitch': -18},
+]
+for v in 'ABC':
+    zones = [dict(MEADOW), dict(ARB)]
+    write(f'lab-shots-{v}.json', lab(zones, [SPAWN] + WIDE_POSES, ['all'], '', f'idx-{v}.json'))
+
 # grass: RG-231 grass kinds (drawn as lab shrub layer) at two densities, plus planet grass (RG-225 levels) as the reference
 MEADOW_POSES = [
     {'name': 'meadow', 'zone': 'meadow', 'x': -40, 'z': -330, 'h': 1.6, 'yaw': 270, 'pitch': 4},

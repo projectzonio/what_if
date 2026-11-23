@@ -1,7 +1,7 @@
 # RG-232: runs a batch of the veg-lab audit matrix sequentially (each bench takes the notebook slot itself via run-kn5.ps1).
 # Usage: run-matrix.ps1 -Batch trees|grass|repeat   (start it with tools/review/run-bg.ps1; one line per run in artifacts/veg-lab/runs/matrix-<batch>.log)
 # Raw output of every run: artifacts/veg-lab/runs/m-<name>/veglab-*.csv|json, shots-*/ (git-ignored).
-param([Parameter(Mandatory)][ValidateSet('trees', 'grass', 'repeat')][string]$Batch)
+param([Parameter(Mandatory)][ValidateSet('trees', 'grass', 'repeat', 'shots')][string]$Batch)
 $root = (Resolve-Path "$PSScriptRoot/../../..").Path
 $runs = New-Object System.Collections.Generic.List[object]
 function Add-Run($name, $lab, $preset, $extra) { $runs.Add([pscustomobject]@{ Name = $name; Lab = $lab; Preset = $preset; Extra = $extra }) }
@@ -12,6 +12,7 @@ switch ($Batch) {
         foreach ($v in 'A', 'G') { foreach ($d in 'd1', 'd2') { Add-Run "grass-$v-$d-medium" "tools/veg-lab/matrix/lab-grass-$v-$d.json" 'max' '--grass-quality medium' } }
         foreach ($v in 'A', 'G') { Add-Run "grass-$v-d2-ultra" "tools/veg-lab/matrix/lab-grass-$v-d2.json" 'max' '--grass-quality ultra' }
     }
+    'shots' { foreach ($v in 'A', 'B', 'C') { Add-Run "shots-$v-max" "tools/veg-lab/matrix/lab-shots-$v.json" 'max' '' } }
     'repeat' { foreach ($v in 'A', 'B', 'C') { Add-Run "tree-$v-max-r2" "tools/veg-lab/matrix/lab-tree-$v.json" 'max' '' } }
 }
 $log = Join-Path $root "artifacts/veg-lab/runs/matrix-$Batch.log"; New-Item -ItemType Directory -Force (Split-Path $log) | Out-Null

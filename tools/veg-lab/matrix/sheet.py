@@ -16,4 +16,5 @@ def sheet(cols, poses, out):
     im.save(os.path.join(R, out), quality=88); print(out, im.size)
 sheet([('A', 'm-tree-A-max'), ('B', 'm-tree-B-max'), ('C (not equal look)', 'm-tree-C-max')],
       ['forest_in', 'forest_off', 'arb_oak', 'arb_birch', 'arb_spruce', 'arb_pine'], 'sheet-trees-max.jpg')
+sheet([('A', 'm-shots-A-max'), ('B', 'm-shots-B-max'), ('C (not equal look)', 'm-shots-C-max')], ['arb_pine_wide', 'arb_spruce_wide'], 'sheet-conifers-wide.jpg')
 sheet([('grass A d2', 'm-grass-A-d2-medium'), ('grass G d2', 'm-grass-G-d2-medium')], ['meadow', 'meadow_down'], 'sheet-grass.jpg')
