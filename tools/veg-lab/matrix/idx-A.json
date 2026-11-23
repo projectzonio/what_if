@@ -1,0 +1,38 @@
+[
+ {
+  "id": "oak_broadleaf",
+  "kind": "tree",
+  "variant": "A",
+  "dir": "artifacts/veg-lab/species/oak_broadleaf_A"
+ },
+ {
+  "id": "birch",
+  "kind": "tree",
+  "variant": "A",
+  "dir": "artifacts/veg-lab/species/birch_A"
+ },
+ {
+  "id": "spruce",
+  "kind": "tree",
+  "variant": "A",
+  "dir": "artifacts/veg-lab/species/spruce_A"
+ },
+ {
+  "id": "pine",
+  "kind": "tree",
+  "variant": "A",
+  "dir": "artifacts/veg-lab/species/pine_A"
+ },
+ {
+  "id": "hazel",
+  "kind": "shrub",
+  "variant": "A",
+  "dir": "artifacts/veg-lab/species/hazel_A"
+ },
+ {
+  "id": "juniper_low",
+  "kind": "shrub",
+  "variant": "A",
+  "dir": "artifacts/veg-lab/species/juniper_low_A"
+ }
+]
