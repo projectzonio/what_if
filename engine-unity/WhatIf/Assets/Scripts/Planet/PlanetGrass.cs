@@ -17,10 +17,10 @@ namespace NightRacer.PlanetViewer
     /// </summary>
     public sealed class PlanetGrassLayer : IDisposable
     {
-        public const float Radius = 64f;
-        public const int MaxInstances = 6000;
-        const int PerCell = 24;
         const int Chunk = 1000;
+        // RG-225: radius / instance cap come from PlanetGrassQuality (level table), not constants
+        public float Radius => PlanetGrassQuality.Current.Radius;
+        public int MaxInstances => PlanetGrassQuality.Current.MaxInstances;
 
         struct GrassCand
         {
@@ -55,6 +55,7 @@ namespace NightRacer.PlanetViewer
             public int FrameId;
             public int StateVer;
             public bool BuiltSeasonal;
+            public int Quality;
             public Task<SectorCandPack> BuildTask;
             public GrassCand[] Cands;
             public CandBlock[] Blocks;
@@ -97,7 +98,7 @@ namespace NightRacer.PlanetViewer
         Task<PlanetVegetationLoader.PackRaw> loadTask;
         Task<PlanetVegetationSeasonalLoader.SeasonalPackRaw> seasonalTask;
         bool cardsChecked, useCards, useSeasonal;
-        int count, logs, lastStateVer = -1;
+        int count, logs, lastStateVer = -1, lastQualityVer = -1;
         Vector3 builtAt = new Vector3(1e9f, 0, 0);
         Vector3 lastFwd;
         bool hasLastFwd;
@@ -268,6 +269,13 @@ namespace NightRacer.PlanetViewer
         internal void Update(Vector3 cam, Dictionary<WhatIf.Planet.SectorId, PObj> sectors, int signature, bool shadowsOff = true)
         {
             EnsureCards();
+            if (lastQualityVer != PlanetGrassQuality.Version)
+            {
+                lastQualityVer = PlanetGrassQuality.Version;
+                ApplyQualityMaterial(mat);
+                if (seasonalMat != null) ApplyQualityMaterial(seasonalMat);
+                sig = -1;
+            }
             bool stateChanged = useSeasonal && lastStateVer != PlanetSeasonalVegState.Version;
             if (stateChanged)
             {
@@ -297,6 +305,14 @@ namespace NightRacer.PlanetViewer
                 Rebuild(cam, sectors);
             }
             camPos = cam;
+        }
+
+        static void ApplyQualityMaterial(Material m)
+        {
+            var q = PlanetGrassQuality.Current;
+            m.SetFloat("_Fade0", q.Fade0);
+            m.SetFloat("_Fade1", q.Fade1);
+            if (m.HasProperty("_ColVar")) m.SetFloat("_ColVar", q.ColorVar);
         }
 
         Vector3 camPos; Camera target; bool hooked;
@@ -340,7 +356,7 @@ namespace NightRacer.PlanetViewer
         {
             pending = false;
             var cache = sectorCaches.GetValue(d, _ => new SectorCache());
-            if (cache.Cands != null && cache.FrameId == d.FrameId && cache.BuiltSeasonal == useSeasonal)
+            if (cache.Cands != null && cache.FrameId == d.FrameId && cache.BuiltSeasonal == useSeasonal && cache.Quality == PlanetGrassQuality.Level.GetHashCode())
             {
                 if (useSeasonal && cache.StateVer != PlanetSeasonalVegState.Version)
                     UpdateCachePhenology(cache);
@@ -351,9 +367,14 @@ namespace NightRacer.PlanetViewer
             {
                 if (!cache.BuildTask.IsCompleted) { pending = true; return null; }
                 var pack = cache.BuildTask.Result;
+                cache.BuildTask = null;
+                if (cache.Quality != PlanetGrassQuality.Level.GetHashCode() || cache.BuiltSeasonal != useSeasonal || cache.FrameId != d.FrameId)
+                {
+                    cache.Cands = null; // level / mode / frame changed while the worker ran: rebuild
+                    return GetOrBuildSectorCache(d, ex, out pending);
+                }
                 cache.Cands = pack.Cands;
                 cache.Blocks = pack.Blocks;
-                cache.BuildTask = null;
                 if (useSeasonal && cache.StateVer != PlanetSeasonalVegState.Version)
                     UpdateCachePhenology(cache);
                 return cache;
@@ -378,7 +399,9 @@ namespace NightRacer.PlanetViewer
             cache.FrameId = frameId;
             cache.StateVer = stateVer;
             cache.BuiltSeasonal = seasonal;
-            cache.BuildTask = Task.Run(() => BuildSectorCands(id, vt, g, eff, seasonal, tmpls, yearPhase, axialTilt, growthAuto, seasonAuto, growthOver, seasonOver));
+            cache.Quality = PlanetGrassQuality.Level.GetHashCode();
+            var qp = PlanetGrassQuality.Current;
+            cache.BuildTask = Task.Run(() => BuildSectorCands(id, vt, g, eff, seasonal, tmpls, yearPhase, axialTilt, growthAuto, seasonAuto, growthOver, seasonOver, qp));
             pending = true;
             return null;
         }
@@ -386,8 +409,10 @@ namespace NightRacer.PlanetViewer
         static SectorCandPack BuildSectorCands(
             SectorId id, PVert[] vt, PGround[] g, float[] eff,
             bool seasonal, int tmpls, float yearPhase, float axialTilt,
-            bool growthAuto, bool seasonAuto, float growthOver, float seasonOver)
+            bool growthAuto, bool seasonAuto, float growthOver, float seasonOver, PlanetGrassQuality.Params gq)
         {
+            int perCell = gq.PerCell;
+            uint faceSeed = (uint)id.Face + 1u;
             const int V = SectorMeshData.V;
             var list = new List<GrassCand>(4096);
             var blocks = new List<CandBlock>(64);
@@ -427,9 +452,21 @@ namespace NightRacer.PlanetViewer
                             if (minEff < 2.2f || minH < 2.5f || minNy < 0.8f) continue;
 
                             float dens = Mathf.Lerp(1f, 0.20f, maxForest);
+
+                            // RG-225: patchy density / height from low-frequency noise on the global cell grid (bare vs lush meadow),
+                            // thinner and shorter on slopes and towards the road verge (Eff 2.2 .. 6 m), shorter / sparser in forest
+                            float nu = g[a].u, nv = g[a].v;
+                            float nD = PlanetGrassQuality.Noise2(nu * 0.045f, nv * 0.045f, faceSeed);
+                            float nH = PlanetGrassQuality.Noise2(nu * 0.11f + 17f, nv * 0.11f - 9f, faceSeed + 7u);
+                            float verge = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01((minEff - 2.2f) / 3.8f));
+                            float slope = Mathf.Clamp01((minNy - 0.8f) / 0.2f);
+                            dens *= Mathf.Lerp(1f, Mathf.SmoothStep(0.10f, 0.80f, nD), gq.DensityPatch);
+                            dens *= Mathf.Lerp(0.35f, 1f, verge) * Mathf.Lerp(0.55f, 1f, slope);
+                            float hMul = Mathf.Lerp(1f, 0.45f + 1.10f * nH, gq.HeightPatch);
+                            hMul *= Mathf.Lerp(0.6f, 1f, verge) * Mathf.Lerp(0.75f, 1f, slope) * Mathf.Lerp(1f, 0.80f, maxForest);
                             uint seed = Hash((uint)(id.Col * 73856093) ^ (uint)(id.Row * 19349663) ^ (uint)(id.Face * 83492791) ^ (uint)(a * 2654435761u));
 
-                            for (int k = 0; k < PerCell; k++)
+                            for (int k = 0; k < perCell; k++)
                             {
                                 seed = Hash(seed + 0x9e3779b9u); float fx = (seed & 0xffff) / 65535f;
                                 seed = Hash(seed + 0x9e3779b9u); float fy = (seed & 0xffff) / 65535f;
@@ -441,8 +478,8 @@ namespace NightRacer.PlanetViewer
                                 bMax = Vector3.Max(bMax, pl);
                                 float yaw = ((seed >> 16) & 0xffff) / 65535f * 360f;
                                 float keepRand = ((seed >> 8) & 0xff) / 255f;
-                                float scaleXZ = 1.70f + 0.65f * (((seed >> 4) & 0x0f) / 15f);
-                                float scaleY = 0.95f + 0.45f * ((seed & 0x0f) / 15f);
+                                float scaleXZ = Mathf.Lerp(gq.ScaleXZMin, gq.ScaleXZMax, ((seed >> 4) & 0x0f) / 15f);
+                                float scaleY = Mathf.Lerp(gq.ScaleYMin, gq.ScaleYMax, (seed & 0x0f) / 15f) * hMul;
 
                                 byte variant;
                                 Vector4 ph;
@@ -541,7 +578,9 @@ namespace NightRacer.PlanetViewer
             bool hasFrustum = target != null;
             if (hasFrustum) GeometryUtility.CalculateFrustumPlanes(target, frustumPlanes);
 
-            float r2 = Radius * Radius;
+            float radius = Radius;
+            int maxInst = MaxInstances;
+            float r2 = radius * radius;
             const float nearUnculledSq = 144f; // 12 m unculled radius around camera
             for (int s = 0; s < nearSectors.Count; s++)
             {
@@ -556,7 +595,7 @@ namespace NightRacer.PlanetViewer
                 {
                     ref readonly var blk = ref blocks[b];
                     Vector3 wpBlk = secMat.MultiplyPoint3x4(blk.Center);
-                    float maxBlk = Radius + blk.Radius;
+                    float maxBlk = radius + blk.Radius;
                     float blkDistSq = (wpBlk - cam).sqrMagnitude;
                     if (blkDistSq > maxBlk * maxBlk) continue;
                     if (hasFrustum && blkDistSq > (12f + blk.Radius) * (12f + blk.Radius))
@@ -588,7 +627,7 @@ namespace NightRacer.PlanetViewer
                             if (outside) continue;
                         }
 
-                        float tDist = Mathf.Sqrt(distSq) / Radius;
+                        float tDist = Mathf.Sqrt(distSq) / radius;
                         float keep = tDist < 0.55f ? 1f : Mathf.Lerp(1f, 0.32f, (tDist - 0.55f) / 0.45f);
                         if (cand.KeepRand > keep) continue;
 
@@ -597,7 +636,7 @@ namespace NightRacer.PlanetViewer
                         Matrix4x4 m = Matrix4x4.TRS(wp, secRot * cand.LocalRot, sc);
                         buckets[cand.Variant].Add(in m, in cand.Pheno);
                         count++;
-                        if (count >= MaxInstances) goto done;
+                        if (count >= maxInst) goto done;
                     }
                 }
             }

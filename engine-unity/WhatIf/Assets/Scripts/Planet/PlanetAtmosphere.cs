@@ -217,7 +217,7 @@ namespace NightRacer.Kn5Test
                 if (!VegOpen || !PlanetSeasonalVegState.Enabled) return;
 
                 float vy = y + 68f;
-                GUI.Box(new Rect(x, vy, w, 96f), IsFlightMode ? "Vegetation (Shift+V / U)" : "Vegetation (V)");
+                GUI.Box(new Rect(x, vy, w, 122f), IsFlightMode ? "Vegetation (Shift+V / U)" : "Vegetation (V)");
                 bool autoMode = PlanetSeasonalVegState.SeasonAuto;
                 bool nextAuto = GUI.Toggle(new Rect(x + 10f, vy + 22f, 160f, 20f), autoMode, " Planetary Auto");
                 if (nextAuto != autoMode) PlanetSeasonalVegState.SetAuto(true, nextAuto);
@@ -235,6 +235,13 @@ namespace NightRacer.Kn5Test
                     float ns = GUI.HorizontalSlider(new Rect(x + 10f, vy + 66f, w - 20f, 18f), s, 0.0f, 4.99f);
                     if (Mathf.Abs(ns - s) > 0.005f) PlanetSeasonalVegState.SetSeasonManual(ns);
                 }
+
+                // RG-225: grass quality switch (low / medium / high / ultra), below the season slider
+                GUI.Label(new Rect(x + 10f, vy + 92f, 44f, 20f), "Grass");
+                string[] gNames = { "Low", "Med", "High", "Ultra" };
+                GrassLevel gl = PlanetGrassQuality.Level;
+                int gSel = GUI.Toolbar(new Rect(x + 54f, vy + 92f, w - 64f, 22f), (int)gl, gNames);
+                if (gSel != (int)gl) PlanetGrassQuality.Set((GrassLevel)gSel);
             }
         }
     }

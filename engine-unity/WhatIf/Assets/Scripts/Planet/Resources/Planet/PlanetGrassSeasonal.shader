@@ -11,6 +11,7 @@ Shader "NightRacer/PlanetGrassSeasonal"
         _Tint ("Atlas Tint", Color) = (0.74, 0.78, 0.68, 1)
         _Fade0 ("Fade start (m)", Float) = 42
         _Fade1 ("Fade end (m)", Float) = 64
+        _ColVar ("Per-tuft colour variation (RG-225)", Float) = 1
         _VegOverride ("Override (growth, season, snow, on)", Vector) = (1, 3, 0, 0)
         _GrassPheno ("Default Pheno (growth, season, snow, clusterPhase)", Vector) = (1, 3, 0, 0.5)
     }
@@ -37,7 +38,7 @@ Shader "NightRacer/PlanetGrassSeasonal"
             TEXTURE2D(_MainTex); SAMPLER(sampler_MainTex);
             TEXTURE2D(_PhenoMap); SAMPLER(sampler_PhenoMap);
             CBUFFER_START(UnityPerMaterial)
-                float _Cutoff, _Fade0, _Fade1;
+                float _Cutoff, _Fade0, _Fade1, _ColVar;
                 half4 _Tint;
                 float4 _VegOverride;
             CBUFFER_END
@@ -103,7 +104,8 @@ Shader "NightRacer/PlanetGrassSeasonal"
                 wp.z += sway * 0.6;
 
                 o.cs = TransformWorldToHClip(wp);
-                o.col = _Tint.rgb * half3(0.82h + 0.18h * (half)h, 0.84h + 0.18h * (half)frac(h * 7.0), 0.78h + 0.16h * (half)h);
+                half3 colBase = half3(0.82h + 0.18h * (half)h, 0.84h + 0.18h * (half)frac(h * 7.0), 0.78h + 0.16h * (half)h);
+                o.col = _Tint.rgb * lerp(half3(0.91h, 0.93h, 0.89h), colBase, (half)_ColVar);
                 o.posWS = wp;
                 o.uv = i.uv0;
                 o.phenoInfo = (half4)pInfo;
