@@ -6,6 +6,8 @@ Otázky jsou otevřené. Doporučení jsou návrhy k projednání. Označení �
 
 ### USER-002 · OQ-02 — Má mít multiplayer jednu společnou rychlost času?
 
+- **Rozhodnuto uživatelem 2026-11-24:** „Simulace mají manipulaci času. what_if jako takový musí mít čas serveru, v časové bublině dílny (mrakodrapu) se řídíme zonio simulací.“ Výklad: sdílený svět What If běží na čase serveru (server je jediná autorita času světa, hráč/klient ho nemění). Manipulace času (pauza, zrychlení, skok) existuje jen uvnitř simulací; v časové bublině Dílny (mrakodrap) řídí čas Zonio simulace. Neurčeno: zda čas serveru běží 1:1 s reálným časem a jak se bublina po skončení vrací na čas světa (výzkum T1–T7).
+
 - **Doporučení.** Jedna rychlost na sdílenou časovou větev. Regiony mají vlastní postup výpočtu. Pravidla pro změnu rychlosti a reakci na přetížení mají být explicitní.
 - **Dopad na architekturu.** Odděluje stav rychlosti větve, regionální potvrzený postup a provozní hodiny. Kontakty mezi ostrovy a kauzální obnova potřebují společné časové souřadnice.
 - **Bez odpovědi se zablokuje.** Pravidlo změny rychlosti pro sdílený svět a jeho vynucení plánovačem (B1, B2, INT-01, INT-10).
@@ -172,6 +174,8 @@ Tyto tři otázky mají vlastní zdroj v podkladu k Dílně a do limitu WI-006 s
 - **Zdroje.** `research/claude/zonio-whatif-integration-20261123.md:141–146,261–263` (politika Dílny) · `research/gpt/final_for_orchestrator.md:739–752` (evidence původu a licence).
 
 ### Kdy spustit výzkum řízení času Dílny?
+
+- **Částečně rozhodnuto 2026-11-24 (viz USER-002):** časová bublina Dílny už není hypotéza; uvnitř mrakodrapu řídí čas Zonio simulace, svět běží na čase serveru. Otevřené zůstává jen, kdy spustit T1–T7 (vazba bubliny na čas světa, obnova po pauze).
 
 - **Doporučení.** Spustit po prvním reprodukovatelném demu na localhostu s běžícím twinem. Začít měřením hodin a obnovy (T1–T2). Na výsledky navázat ověřením vazby na makročas a sdílený svět.
 - **Dopad na architekturu.** Výzkum posoudí virtualizaci hodin twinu, obnovu po pauze, vazbu na čas světa, multiplayer a kalendář. Časová bublina zůstává pracovní hypotézou.
