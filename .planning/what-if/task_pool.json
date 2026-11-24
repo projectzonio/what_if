@@ -759,7 +759,14 @@
       "preferred_agent": "claude",
       "preferred_model": "sonnet",
       "write_scope": "architecture/blockers/B1-cross-island-interaction.md",
-      "risks": "Hrozí, že protokol vyžaduje globální čas; ostrov musí zůstat na sdílené časové ose světa (final §2.1)."
+      "risks": "Hrozí, že protokol vyžaduje globální čas; ostrov musí zůstat na sdílené časové ose světa (final §2.1).",
+      "dispatch": {
+        "job_id": "20261124T083928965581Z_WI-018",
+        "agent": "claude",
+        "model": "sonnet",
+        "status": "pending",
+        "created_at": "2026-11-24T08:39:28Z"
+      }
     },
     {
       "id": "WI-019",
@@ -792,7 +799,14 @@
       "preferred_agent": "claude",
       "preferred_model": "sonnet",
       "write_scope": "architecture/blockers/B3-mutation-activation.md",
-      "risks": "Konflikt skalární vs vektorová revize (W06 vs W02/W08) – nesmí se vrátit globální revize."
+      "risks": "Konflikt skalární vs vektorová revize (W06 vs W02/W08) – nesmí se vrátit globální revize.",
+      "dispatch": {
+        "job_id": "20261124T083930088907Z_WI-019",
+        "agent": "claude",
+        "model": "sonnet",
+        "status": "pending",
+        "created_at": "2026-11-24T08:39:30Z"
+      }
     },
     {
       "id": "WI-020",
@@ -822,7 +836,14 @@
       "preferred_agent": "claude",
       "preferred_model": "sonnet",
       "write_scope": "decisions/USER_DECISIONS.md",
-      "risks": "Nepředbíhat rozhodnutí uživatele."
+      "risks": "Nepředbíhat rozhodnutí uživatele.",
+      "dispatch": {
+        "job_id": "20261124T083931025044Z_WI-020",
+        "agent": "claude",
+        "model": "sonnet",
+        "status": "pending",
+        "created_at": "2026-11-24T08:39:31Z"
+      }
     }
   ],
   "pool_path": "agent_pool",

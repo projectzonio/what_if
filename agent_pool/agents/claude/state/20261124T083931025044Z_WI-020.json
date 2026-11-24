@@ -1,0 +1,11 @@
+{
+  "id": "20261124T083931025044Z_WI-020",
+  "status": "pending",
+  "agent": "claude",
+  "kind": "task",
+  "task": "WI-020",
+  "title": "Rework balíku rozhodnutí uživatele (USER_DECISIONS) jen z research/gpt",
+  "created_at": "2026-11-24T08:39:31Z",
+  "timeout_minutes": 120,
+  "model": "sonnet"
+}
