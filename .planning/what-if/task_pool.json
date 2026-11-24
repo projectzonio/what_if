@@ -304,7 +304,7 @@
       "title": "Master Architecture Baseline (integrace blokátorů B1–B4 do jednoho dokumentu)",
       "phase": "M1",
       "priority": "P0",
-      "status": "todo",
+      "status": "review",
       "dependencies": [
         "WI-004",
         "WI-005",
@@ -336,9 +336,15 @@
         "job_id": "20261124T091211698152Z_WI-006",
         "agent": "claude",
         "model": "opus",
-        "status": "pending",
-        "created_at": "2026-11-24T09:12:11Z"
-      }
+        "status": "complete",
+        "created_at": "2026-11-24T09:12:11Z",
+        "started_at": "2026-11-24T09:15:06Z",
+        "completed_at": "2026-11-24T09:23:41Z"
+      },
+      "evidence": [
+        "agent_pool/agents/claude/outbox/20261124T091211698152Z_WI-006.md"
+      ],
+      "evidence_branch": "agent/claude/WI-006"
     },
     {
       "id": "WI-007",
@@ -630,7 +636,7 @@
       "title": "Dílna: Unity scéna v race_game (holá patra z modelu, výtah-teleport přes server)",
       "phase": "W1",
       "priority": "P1",
-      "status": "todo",
+      "status": "review",
       "dependencies": [
         "WI-013",
         "WI-014"
@@ -658,9 +664,15 @@
         "job_id": "20261124T073558745752Z_WI-015",
         "agent": "claude",
         "model": "sonnet",
-        "status": "pending",
-        "created_at": "2026-11-24T07:35:58Z"
-      }
+        "status": "complete",
+        "created_at": "2026-11-24T07:35:58Z",
+        "started_at": "2026-11-24T09:14:19Z",
+        "completed_at": "2026-11-24T09:38:29Z"
+      },
+      "evidence": [
+        "agent_pool/agents/claude/outbox/20261124T073558745752Z_WI-015.md"
+      ],
+      "evidence_branch": "agent/claude/WI-015"
     },
     {
       "id": "WI-016",
