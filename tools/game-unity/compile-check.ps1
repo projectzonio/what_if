@@ -35,7 +35,12 @@ if (-not $ScriptAssemblies) {
 $names = Get-ChildItem (Join-Path $project 'Assets/Plugins') -Filter '*.dll.meta' | ForEach-Object { $_.Name -replace '\.dll\.meta$', '' }
 foreach ($name in $names) {
     $csproj = Join-Path $root "src/$name/$name.csproj"
-    if (-not (Test-Path $csproj)) { throw "Assets/Plugins/$name.dll.meta has no src/$name/$name.csproj" }
+    if (-not (Test-Path $csproj)) {
+        # External dependency (WhatIf.Workshop from the what_if tag, WI-015): no source here, use the synced DLL.
+        $synced = Join-Path $project "Assets/Plugins/$name.dll"
+        if (Test-Path $synced) { Copy-Item $synced $plug -Force; continue }
+        throw "Assets/Plugins/$name.dll.meta has no src/$name/$name.csproj and no synced $name.dll (run tools/game-unity/sync-sdk.ps1)"
+    }
     $log = & dotnet build $csproj -c Release -o $plug --nologo -v q 2>&1
     if ($LASTEXITCODE -ne 0) { $log | Select-String 'error' | Select-Object -Unique | ForEach-Object { $_.Line }; throw "dotnet build failed for $name" }
 }
