@@ -9,7 +9,15 @@ Přepisuje se (ne připisuje) na konci každé relace orchestrátora. Nástroj: 
 - Tag `workshop-v0` je na what_if main (`095bbff`). race_game WI-015 z něj builduje `WhatIf.Workshop.dll` (ADR-042 bod 6).
 - **WI-015 má dva worktree:** kód je v `D:\workspace\race_game-worktrees\claude-WI-015`, outbox a pool ve `D:\workspace\what_if-worktrees\claude-WI-015`. race_game `scripts/new-worktree.ps1` teď přijímá `WI-\d{3}` (`b29209e5`). Cesty Dílny jsou na whitelistu v acceptance RG-237. Prompt WI-015 je ruční, vygenerovaný soubor `prompts/WI-015.md` ukazuje na what_if worktree a neplatí.
 
+- **Zákaz W01–W09 (uživatel 2026-11-24): „worker je jen nástřel!!! Platí research/gpt.“** `research/worker-0N` je smazaný a zablokovaný (`.gitignore`, `verify-hygiene.ps1`, commit `08c81b5`). Pravidlo je přepsané v AGENTS, policy, wiki, skills, šabloně promptu a všech briefech. WI-008 je zablokovaný. Zasažené výstupy citují nástřely:
+  - B1 (WI-002) a B3 (WI-003);
+  - `decisions/USER_DECISIONS.md` (WI-007);
+  - `integration/SOURCE_TRACE.md` (WI-001).
+  Platí jen jako návrh, dokud je uživatel nerozhodne přepracovat z `research/gpt`.
+
 ## Decisions inbox (user)
+- **Přepracovat B1, B3 a USER_DECISIONS jen z `research/gpt`?** (doporučení: ano, jako rework WI-002/003/007; před WI-006 nutné)
+- **`audit/` (OQ-01..33, CONFLICTS):** je jen rejstřík ID, nebo také zakázaný?
 - **12 otázek „Potřeba před WI-006“** v `decisions/USER_DECISIONS.md` (WI-007). Předložit uživateli souhrnně, odpovědi odblokují WI-006.
 - Dílna (také v USER_DECISIONS §Dílna):
   - offline/online výklad;
