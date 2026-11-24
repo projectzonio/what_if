@@ -1,6 +1,6 @@
 # What If — task index
 
-17 ticketů. Stavy a dependencies: `task_pool.json`; tento index i tickety generuje `python agent_pool/scripts/pool.py render`.
+20 ticketů. Stavy a dependencies: `task_pool.json`; tento index i tickety generuje `python agent_pool/scripts/pool.py render`.
 
 | Ticket | Stav | P | Fáze | Agent/model | Dependencies | Název |
 |---|---|---|---|---|---|---|
@@ -9,7 +9,7 @@
 | [WI-003](tasks/WI-003.md) | done | P0 | M1 | claude/sonnet | WI-001 | Blokátor 3: aktivace mutací a závislé fyzikální reprezentace (PE-011, INT-03, INT-12, C-04) |
 | [WI-004](tasks/WI-004.md) | done | P0 | M1 | claude/sonnet | WI-001 | Blokátor 2: kauzálně konzistentní obnova více regionů (PE-013, INT-07, C-09, NC-37, NC-46) |
 | [WI-005](tasks/WI-005.md) | done | P0 | M1 | claude/sonnet | WI-001 | Blokátor 4: přechody mezi doménami a úrovněmi věrnosti, transakce, větvení (PE-014, PE-018, PE-019, INT-05, INT-06) |
-| [WI-006](tasks/WI-006.md) | todo | P0 | M1 | claude/opus | WI-002, WI-003, WI-004, WI-005, WI-007 | Master Architecture Baseline (integrace blokátorů B1–B4 do jednoho dokumentu) |
+| [WI-006](tasks/WI-006.md) | todo | P0 | M1 | claude/opus | WI-004, WI-005, WI-009, WI-018, WI-019, WI-020 | Master Architecture Baseline (integrace blokátorů B1–B4 do jednoho dokumentu) |
 | [WI-007](tasks/WI-007.md) | done | P0 | M0 | claude/sonnet | WI-001 | Balík rozhodnutí pro uživatele: USER-001..010 a OQ-01..33 s doporučeními |
 | [WI-008](tasks/WI-008.md) | blocked | P1 | M2 | claude/sonnet | WI-006 | Doplnit W01–W09 odkazy na integrované kontrakty (bez přepisu originálů) |
 | [WI-009](tasks/WI-009.md) | done | P1 | M0 | claude/sonnet | WI-001 | Analýza mezer: C# What If kód (src/WhatIf.*) proti kontraktům z baseline |
@@ -21,3 +21,6 @@
 | [WI-015](tasks/WI-015.md) | todo | P1 | W1 | claude/sonnet | WI-013, WI-014 | Dílna: Unity scéna v race_game (holá patra z modelu, výtah-teleport přes server) |
 | [WI-016](tasks/WI-016.md) | done | P1 | W1 | claude/sonnet | — | Dílna: obří mrakodrap ve velkoměstě Planety 2.0 — dimenze, hratelnost a limity enginu (research) |
 | [WI-017](tasks/WI-017.md) | todo | P1 | W1 | claude/sonnet | WI-013, WI-014, WI-015 | Dílna: motokárová hala v Unity (trať 800 m v hale bez sloupů, auto, měření m5) |
+| [WI-018](tasks/WI-018.md) | todo | P0 | M1 | claude/sonnet | WI-001 | Rework blokátoru 1 (B1) jen z research/gpt: autorita interakce mezi fyzikálními ostrovy |
+| [WI-019](tasks/WI-019.md) | todo | P0 | M1 | claude/sonnet | WI-001 | Rework blokátoru 3 (B3) jen z research/gpt: aktivace mutací a závislé fyzikální reprezentace |
+| [WI-020](tasks/WI-020.md) | todo | P0 | M0 | claude/sonnet | WI-001 | Rework balíku rozhodnutí uživatele (USER_DECISIONS) jen z research/gpt |

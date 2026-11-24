@@ -4,11 +4,13 @@ Generováno z task_pool.json. Queue není spuštěný OS proces.
 
 ## Stav
 
-{"done": 10, "todo": 6, "blocked": 1}
+{"done": 10, "todo": 9, "blocked": 1}
 
 ## Ready (volné)
 
-- WI-006 — Master Architecture Baseline (integrace blokátorů B1–B4 do jednoho dokumentu)
+- WI-018 — Rework blokátoru 1 (B1) jen z research/gpt: autorita interakce mezi fyzikálními ostrovy
+- WI-019 — Rework blokátoru 3 (B3) jen z research/gpt: aktivace mutací a závislé fyzikální reprezentace
+- WI-020 — Rework balíku rozhodnutí uživatele (USER_DECISIONS) jen z research/gpt
 
 ## Rezervace / práce / review / blokery
 

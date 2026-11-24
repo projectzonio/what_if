@@ -306,15 +306,16 @@
       "priority": "P0",
       "status": "todo",
       "dependencies": [
-        "WI-002",
-        "WI-003",
         "WI-004",
         "WI-005",
-        "WI-007"
+        "WI-009",
+        "WI-018",
+        "WI-019",
+        "WI-020"
       ],
       "role": "Architecture",
       "effort": "L",
-      "goal": "Sloučit výstupy WI-002..005 a rozhodnutí uživatele z WI-007 do jednoho architecture/MASTER_BASELINE.md: sdílené kontrakty (čas, prostor, gravitace, autorita, mutace, perzistence), registr PE-001..020 se stavem, validační plán a benchmark brány. Vyřešit rozpory mezi blokátory.",
+      "goal": "Sloučit výstupy WI-004, WI-005, WI-018, WI-019 a rozhodnutí uživatele z WI-020 do jednoho architecture/MASTER_BASELINE.md: sdílené kontrakty (čas, prostor, gravitace, autorita, mutace, perzistence), registr PE-001..020 se stavem, validační plán a benchmark brány. Vyřešit rozpory mezi blokátory.",
       "scope": [
         "Číst všechny výstupy blokátorů a integration/SOURCE_TRACE.md; final_for_orchestrator §3, §7, §8, §10.",
         "Výstup architecture/MASTER_BASELINE.md a aktualizovaný integration/INTERFACE_CONTRACTS.md."
@@ -726,6 +727,102 @@
       "preferred_model": "sonnet",
       "write_scope": "doplní orchestrátor při uvolnění (Assets/Scripts/Workshop/** v race_game + model/server dle API)",
       "risks": "Trať 800 m v ploše 18 480 m² kolem jádra je jen plošný odhad (WI-016 O); geometrii ověří test."
+    },
+    {
+      "id": "WI-018",
+      "title": "Rework blokátoru 1 (B1) jen z research/gpt: autorita interakce mezi fyzikálními ostrovy",
+      "phase": "M1",
+      "priority": "P0",
+      "status": "todo",
+      "dependencies": [
+        "WI-001"
+      ],
+      "role": "Research",
+      "effort": "M",
+      "goal": "Navrhnout protokol, kdo vlastní náraz dvou nezávisle vlastněných physics islands (vlak × náklaďák), kdo určuje okamžik kolize, kdo commitne impuls a co dělat při neshodě na kontaktním manifoldu. Bez globální fyzikální autority. Včetně migrace ostrova nezávislé na solveru (INT-11). Rework: původní výstup (WI-002) čerpal z research/worker-0N (W01–W09), které uživatel 2026-11-24 prohlásil za nástřel. Přepsat jen z research/gpt/.",
+      "scope": [
+        "Přepsat architecture/blockers/B1-cross-island-interaction.md. Číst GPT-03, final §5.1 a §3.4, GPT-01 a GPT-08 dle potřeby.",
+        "Starý B1 slouží jen jako seznam témat; nic z něj nepřebírat bez ověření v research/gpt."
+      ],
+      "acceptance": [
+        "Výstup má sekce: Problém (s citací zdrojů path:řádky), Navržený kontrakt (typy, pole, invarianty), Protokol (kroky, selhání, retry), Vztah k PE-/INT-/C- ID, Co zůstává otevřené, Validační kritéria V1–V8 z final_for_orchestrator §8, které se týkají blokátoru.",
+        "Žádné vymyšlené číselné hodnoty: každé číslo je označené „návrh, nezměřeno“ nebo má zdroj. Rozpory se zdroji se hlásí, ne mlčky řeší.",
+        "Rozhodnutí patřící uživateli (final_for_orchestrator §7.1 USER-001..010, audit/OPEN_QUESTIONS) se neřeší, jen se vypíšou s doporučením.",
+        "Původní dokumenty (research/**) se nepřepisují.",
+        "Pokrývá souběžné nárazy, zpožděnou informaci o kolizi a migraci ostrova uprostřed kontaktu.",
+        "Žádný odkaz na W01–W09 ani `research/worker-*`; `audit/` a `integration/` jen jako rejstřík ID (C-/NC-/OQ-/INT-/PE-), ne zdroj tvrzení. Kontrola: `grep -E '\bW0[1-9]\b|worker-0'` nad výstupem vrátí 0 řádků.",
+        "Každé tvrzení má citaci `research/gpt/...` (soubor, sekce, řádky). Tvrzení, které se opíralo jen o W0N, buď nahradit zdrojem z gpt, nebo vypustit a uvést v „Co zůstává otevřené“."
+      ],
+      "verification": [
+        "Orchestrátor: kontrola proti V3 a C-06 z audit/CONFLICTS.md."
+      ],
+      "preferred_agent": "claude",
+      "preferred_model": "sonnet",
+      "write_scope": "architecture/blockers/B1-cross-island-interaction.md",
+      "risks": "Hrozí, že protokol vyžaduje globální čas; ostrov musí zůstat na sdílené časové ose světa (final §2.1)."
+    },
+    {
+      "id": "WI-019",
+      "title": "Rework blokátoru 3 (B3) jen z research/gpt: aktivace mutací a závislé fyzikální reprezentace",
+      "phase": "M1",
+      "priority": "P0",
+      "status": "todo",
+      "dependencies": [
+        "WI-001"
+      ],
+      "role": "Research",
+      "effort": "M",
+      "goal": "Definovat vztah mezi strukturálním commitem, aktivací kolizní geometrie, effective world instant, regionálním watermarkem a replikační verzí (příklad mostu z final §4.1). Revision vector místo skalárního world_revision. Rework: původní výstup (WI-003) čerpal z research/worker-0N (W01–W09), které uživatel 2026-11-24 prohlásil za nástřel. Přepsat jen z research/gpt/.",
+      "scope": [
+        "Přepsat architecture/blockers/B3-mutation-activation.md. Číst GPT-05, final §2.5, §3.5, §5.2, §4.1 (příklad mostu), GPT-01 a GPT-04 dle potřeby.",
+        "Revision vector vs. skalární revize: rozhodnout jen na základě gpt; spor mezi gpt hlásit."
+      ],
+      "acceptance": [
+        "Výstup má sekce: Problém (s citací zdrojů path:řádky), Navržený kontrakt (typy, pole, invarianty), Protokol (kroky, selhání, retry), Vztah k PE-/INT-/C- ID, Co zůstává otevřené, Validační kritéria V1–V8 z final_for_orchestrator §8, které se týkají blokátoru.",
+        "Žádné vymyšlené číselné hodnoty: každé číslo je označené „návrh, nezměřeno“ nebo má zdroj. Rozpory se zdroji se hlásí, ne mlčky řeší.",
+        "Rozhodnutí patřící uživateli (final_for_orchestrator §7.1 USER-001..010, audit/OPEN_QUESTIONS) se neřeší, jen se vypíšou s doporučením.",
+        "Původní dokumenty (research/**) se nepřepisují.",
+        "Příklad zničeného mostu je rozepsán krok po kroku (commit, aktivace kolizí, navigace, hydrologie, Unity) včetně chybových větví.",
+        "Žádný odkaz na W01–W09 ani `research/worker-*`; `audit/` a `integration/` jen jako rejstřík ID (C-/NC-/OQ-/INT-/PE-), ne zdroj tvrzení. Kontrola: `grep -E '\bW0[1-9]\b|worker-0'` nad výstupem vrátí 0 řádků.",
+        "Každé tvrzení má citaci `research/gpt/...` (soubor, sekce, řádky). Tvrzení, které se opíralo jen o W0N, buď nahradit zdrojem z gpt, nebo vypustit a uvést v „Co zůstává otevřené“."
+      ],
+      "verification": [
+        "Orchestrátor: kontrola proti V4 a C-04."
+      ],
+      "preferred_agent": "claude",
+      "preferred_model": "sonnet",
+      "write_scope": "architecture/blockers/B3-mutation-activation.md",
+      "risks": "Konflikt skalární vs vektorová revize (W06 vs W02/W08) – nesmí se vrátit globální revize."
+    },
+    {
+      "id": "WI-020",
+      "title": "Rework balíku rozhodnutí uživatele (USER_DECISIONS) jen z research/gpt",
+      "phase": "M0",
+      "priority": "P0",
+      "status": "todo",
+      "dependencies": [
+        "WI-001"
+      ],
+      "role": "Research",
+      "effort": "S",
+      "goal": "Sloučit USER-001..010 z final_for_orchestrator §7.1 s audit/OPEN_QUESTIONS.md (OQ-01..33) do jednoho rozhodovacího balíku: otázka, doporučení, dopad na architekturu, co se zablokuje bez odpovědi. Rozhodnutí nedělat. Rework: původní výstup (WI-007) čerpal z research/worker-0N (W01–W09), které uživatel 2026-11-24 prohlásil za nástřel. Přepsat jen z research/gpt/.",
+      "scope": [
+        "Přepsat decisions/USER_DECISIONS.md. Otázky brát z final §7.1 (USER-001..010), §9 a sekcí otevřených otázek v gpt01..08. `audit/OPEN_QUESTIONS.md` jen jako rejstřík OQ-ID a jen tam, kde stejná otázka existuje v gpt; otázku bez opory v gpt neuvádět.",
+        "Zachovat oddíl „Dílna (W1)“ se třemi otázkami (zdroj: research/claude/zonio-whatif-integration-20261123.md §3.7, §9; tento soubor není W0N)."
+      ],
+      "acceptance": [
+        "Každá otázka má doporučení a „co se zablokuje“; USER-001..010 jsou namapované na OQ-ID.",
+        "Max. 12 otázek označeno „potřeba před WI-006“, ostatní „lze odložit“.",
+        "Žádný odkaz na W01–W09 ani `research/worker-*`; `audit/` a `integration/` jen jako rejstřík ID (C-/NC-/OQ-/INT-/PE-), ne zdroj tvrzení. Kontrola: `grep -E '\bW0[1-9]\b|worker-0'` nad výstupem vrátí 0 řádků.",
+        "Každé tvrzení má citaci `research/gpt/...` (soubor, sekce, řádky). Tvrzení, které se opíralo jen o W0N, buď nahradit zdrojem z gpt, nebo vypustit a uvést v „Co zůstává otevřené“."
+      ],
+      "verification": [
+        "Orchestrátor: kontrola mapování USER<->OQ."
+      ],
+      "preferred_agent": "claude",
+      "preferred_model": "sonnet",
+      "write_scope": "decisions/USER_DECISIONS.md",
+      "risks": "Nepředbíhat rozhodnutí uživatele."
     }
   ],
   "pool_path": "agent_pool",
