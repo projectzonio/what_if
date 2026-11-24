@@ -236,7 +236,14 @@
       "preferred_agent": "claude",
       "preferred_model": "sonnet",
       "write_scope": "architecture/blockers/B2-causal-recovery.md",
-      "risks": "Závisí na semantice větví (final §5.4), která je neuzavřená; hlásit jako otevřenou otázku."
+      "risks": "Závisí na semantice větví (final §5.4), která je neuzavřená; hlásit jako otevřenou otázku.",
+      "dispatch": {
+        "job_id": "20261124T073250059192Z_WI-004",
+        "agent": "claude",
+        "model": "sonnet",
+        "status": "pending",
+        "created_at": "2026-11-24T07:32:50Z"
+      }
     },
     {
       "id": "WI-005",
@@ -267,7 +274,14 @@
       "preferred_agent": "claude",
       "preferred_model": "sonnet",
       "write_scope": "architecture/blockers/B4-cross-domain-transitions.md",
-      "risks": "Nejširší blokátor; při překročení odhadu rozdělit na fidelity / transakce / větve."
+      "risks": "Nejširší blokátor; při překročení odhadu rozdělit na fidelity / transakce / větve.",
+      "dispatch": {
+        "job_id": "20261124T073250748166Z_WI-005",
+        "agent": "claude",
+        "model": "sonnet",
+        "status": "pending",
+        "created_at": "2026-11-24T07:32:50Z"
+      }
     },
     {
       "id": "WI-006",
@@ -398,7 +412,14 @@
       "preferred_agent": "claude",
       "preferred_model": "sonnet",
       "write_scope": "integration/CODE_GAP_ANALYSIS.md",
-      "risks": "Experimentální kód neprezentovat jako hotové rozhodnutí; čísla z experimentů jsou z konkrétních běhů."
+      "risks": "Experimentální kód neprezentovat jako hotové rozhodnutí; čísla z experimentů jsou z konkrétních běhů.",
+      "dispatch": {
+        "job_id": "20261124T073251502670Z_WI-009",
+        "agent": "claude",
+        "model": "sonnet",
+        "status": "pending",
+        "created_at": "2026-11-24T07:32:51Z"
+      }
     },
     {
       "id": "WI-010",

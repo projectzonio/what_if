@@ -1,0 +1,11 @@
+{
+  "id": "20261124T073250748166Z_WI-005",
+  "status": "pending",
+  "agent": "claude",
+  "kind": "task",
+  "task": "WI-005",
+  "title": "Blokátor 4: přechody mezi doménami a úrovněmi věrnosti, transakce, větvení (PE-014, PE-018, PE-019, INT-05, INT-06)",
+  "created_at": "2026-11-24T07:32:50Z",
+  "timeout_minutes": 120,
+  "model": "sonnet"
+}
