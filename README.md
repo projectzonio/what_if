@@ -2,7 +2,7 @@
 
 Architektonický výzkum univerzální simulační platformy: jeden autoritativní fyzikální svět od povrchu planety po meziplanetární prostor. Postava, auto, letadlo, raketa a kosmická loď sdílí stejný čas, stejné souřadnice a stejnou identitu objektů.
 
-**Fáze:** konsolidace architektury (Master Architecture Baseline) a práce nad převzatým planetárním enginem a world generatorem v C#. Jazyk autoritativního jádra je Rust (D-018), podmíněně A/B testem Rust vs C++ (WI-022, D-031); první crates jsou ve WI-011. Pracovní stack: Rust (autoritativní runtime), Node.js (control plane), Unity (jen klient), Python (vědecká a validační vrstva).
+**Fáze:** konsolidace architektury (Master Architecture Baseline) a práce nad převzatým planetárním enginem a world generatorem v C#. Jazyk autoritativního jádra je Rust (D-018), podmíněně A/B testem Rust vs C# (WI-022, D-031); první crates jsou ve WI-011. Pracovní stack: Rust (autoritativní runtime), Node.js (control plane), Unity (jen klient), Python (vědecká a validační vrstva).
 
 **Agentní workflow:** pool, tickety `WI-xxx`, skilly orchestrátor/worker a znalostní vrstva (wiki, RAG, GraphRAG-lite) převzaté z race_game 2026-11-16. Vstup pro agenty: `AGENTS.md`, `.planning/what-if/README.md`, `agent_pool/README.md`. Zdroje se čtou odzadu: `research/gpt/final_for_orchestrator.md` je nejvyšší vrstva.
 

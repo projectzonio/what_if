@@ -14,7 +14,7 @@ Přepisuje se (ne připisuje) na konci každé relace orchestrátora. Nástroj: 
 - Bez pushe na GitHub (uživatel).
 
 ## Decisions inbox (user)
-- **Jazyk jádra rozhodne A/B test WI-022 (D-031):** „uděláme ab test, pokud rust přidá režie, tak zustaneme u c++“. Neptat se a nediskutovat, změřit. Do výsledku Rust (D-018). C# kód rozhodnut D-030.
+- **Jazyk jádra rozhodne A/B test WI-022 Rust vs C# (D-031):** „uděláme ab test, pokud rust přidá režie, tak zustaneme u c++“, upřesněno „nemyslel jsem c++ doslova“ (výklad orchestrátora: C#). Neptat se a nediskutovat, změřit. Do výsledku Rust (D-018). C# kód rozhodnut D-030.
 - **Z WI-021, nerozhodnuto (doporučení orchestrátora):**
   - RZ-04 klient je jen původce příkazů, autorita stavu i účinku je server: potvrdit.
   - RZ-06 / USER-008: potvrdit Physics jako jediného skladatele gravitace.
@@ -27,7 +27,7 @@ Přepisuje se (ne připisuje) na konci každé relace orchestrátora. Nástroj: 
 - Push do `projectzonio/what_if`: uživatel 2026-11-24 řekl ne, vše zůstává lokálně.
 
 ## Next step
-0. **Po approve WI-011: `pool.py handoff WI-022`** (A/B Rust vs C++; brief hotový, nic se neinstaluje, notebook musí být volný, neběžet souběžně s WI-017). Výsledek vyhodnotit podle pravidla v briefu a zapsat do D-018/D-031.
+0. **Po approve WI-011: `pool.py handoff WI-022`** (A/B Rust vs C#; brief hotový, nic se neinstaluje, notebook musí být volný, neběžet souběžně s WI-017). Výsledek vyhodnotit podle pravidla v briefu a zapsat do D-018/D-031.
 1. **Review WI-017 po Rework 1:** spustit `wi017_probe.ps1` (auto musí jet po trati), `distance_along_track_m` ≥ 200 a `stuck` = 0 v obou bězích, snímek rovinky s levou bariérou, `KartTrack.cs` < 300 řádků, test segmentu ≤ 2 m, compile-check 0, grep izolace 0. Pak jízda uživatele `tools/whatif-workshop/run-manual.ps1 -Kart` z race_game worktree WI-017. Po verdiktu merge obou větví; tag `workshop-v1` musí ukazovat na commit v what_if main. Wiki `workshop`: KartTrack, `sync-car.ps1` + `package-plugins.ps1`.
 2. **Review WI-011:** `. D:/tools/rust/env.ps1`, `cargo test`, `cargo clippy -- -D warnings`, interop test, žádná externí crate, každý typ má PE-/INT- ID; napsat wiki stránku pro `rust/**`.
 3. **Review WI-012:** jazyk D-018, část 2 Accepted pro první etapu D-030; doplnit `ADR/README.md`, `DECISION_LOG.md`, `AGENTS.md` řádek o ADR-016.

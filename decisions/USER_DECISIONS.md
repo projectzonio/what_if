@@ -229,8 +229,10 @@ Tyto tři otázky mají vlastní zdroj v podkladu k Dílně a do limitu WI-006 s
 - Potvrzený návrh orchestrátora: v první etapě se C# kód planety a WorldGenu do Rustu neportuje. Generátor zůstává jediná implementace v C# a běží na straně serveru na vyžádání. Rust (autorita) přebírá hotové sektory s verzí a hashem. Cena je .NET proces vedle Rust serveru. Port až jako celek (`Planet`, `Surface`, `Planet.WorldGen`, `Anchors`, `WorldGen`), když pro něj bude změřený důvod.
 - Zbývá navrhnout: kontrakt sektoru (verze, hash, obsah kolizí) a přesun podloží a kolizí silnic z Unity (`PlanetRoad.cs`) na server.
 
-## A/B test Rust vs C++ (2026-11-25)
+## A/B test jazyka jádra: Rust vs C# (2026-11-25)
 - Uživatel doslova: „uděláme ab test, pokud rust přidá režie, tak zustaneme u c++“. Rozhodnuto -> D-031.
-- Jazyk jádra (D-018 Rust) tedy platí podmíněně do výsledku WI-022. Přidá-li Rust režii podle pravidla ve WI-022, je jádro v C++; jinak je Rust konečný.
+- Jazyk jádra (D-018 Rust) tedy platí podmíněně do výsledku WI-022. Přidá-li Rust režii podle pravidla ve WI-022, je jádro v C#; jinak je Rust konečný.
 - Prahy pravidla určil orchestrátor před měřením (mandát pro experimenty What If), uživatel je smí změnit.
-- Oprava staršího tvrzení: MSVC na notebooku je (VS 18 Community 14.51.36231 a Build Tools 2022, Windows SDK 10.0.22621.0). 2026-11-24 se hlásilo jako chybějící; ověřeno překladem a spuštěním 128bitového součtu 2026-11-25. Pro C++ rameno se nic neinstaluje.
+- Oprava staršího tvrzení: MSVC na notebooku je (VS 18 Community 14.51.36231 a Build Tools 2022, Windows SDK 10.0.22621.0). 2026-11-24 se hlásilo jako chybějící; ověřeno překladem a spuštěním 128bitového součtu 2026-11-25. Pro test WI-022 se nic neinstaluje.
+- **Upřesnění uživatele týž den, doslova:** „nemyslel jsem c++ doslova“. Výklad orchestrátora: myšleno C# (dnešní jazyk kódu a Unity, tedy to, u čeho lze „zůstat“). Test WI-022 je Rust vs C#.
+- Stejně lze číst i výrok z 2026-11-24 „Jazyk jádra jsme v researche rozhodli na c++ kvůli kompatibilitě s unity“ (D-017): výzkum C++ pro jádro nikde nenavrhuje a s Unity je kompatibilní C#. Uživatel to výslovně nepotvrdil, proto se D-017 nepřepisuje.

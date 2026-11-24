@@ -25,4 +25,4 @@
 | [WI-019](tasks/WI-019.md) | done | P0 | M1 | claude/sonnet | WI-001 | Rework blokátoru 3 (B3) jen z research/gpt: aktivace mutací a závislé fyzikální reprezentace |
 | [WI-020](tasks/WI-020.md) | done | P0 | M0 | claude/sonnet | WI-001 | Rework balíku rozhodnutí uživatele (USER_DECISIONS) jen z research/gpt |
 | [WI-021](tasks/WI-021.md) | done | P1 | M1 | claude/opus | WI-010 | Cleanup rozhodnutí: sjednotit rozhodnutí rozházená v research/gpt a research/claude do jednoho rejstříku |
-| [WI-022](tasks/WI-022.md) | todo | P1 | M3 | claude/sonnet | WI-011 | A/B test jazyka jádra: Rust (windows-gnu) vs C++ (MSVC) — běhová režie, FFI z Unity Mono |
+| [WI-022](tasks/WI-022.md) | todo | P1 | M3 | claude/sonnet | WI-011 | A/B test jazyka jádra: Rust vs C# — režie celé cesty (generátor -> autorita -> Unity) a kernely |
