@@ -10,6 +10,9 @@ sources:
   - architecture/blockers/B2-causal-recovery.md
   - architecture/blockers/B4-cross-domain-transitions.md
   - integration/CODE_GAP_ANALYSIS.md
+  - architecture/blockers/B1-cross-island-interaction.md
+  - architecture/blockers/B3-mutation-activation.md
+  - decisions/USER_DECISIONS.md
 updated: 2026-11-24
 status: implemented
 aliases:

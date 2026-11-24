@@ -733,7 +733,7 @@
       "title": "Rework blokátoru 1 (B1) jen z research/gpt: autorita interakce mezi fyzikálními ostrovy",
       "phase": "M1",
       "priority": "P0",
-      "status": "todo",
+      "status": "done",
       "dependencies": [
         "WI-001"
       ],
@@ -764,16 +764,24 @@
         "job_id": "20261124T083928965581Z_WI-018",
         "agent": "claude",
         "model": "sonnet",
-        "status": "pending",
-        "created_at": "2026-11-24T08:39:28Z"
-      }
+        "status": "complete",
+        "created_at": "2026-11-24T08:39:28Z",
+        "started_at": "2026-11-24T08:48:08Z",
+        "completed_at": "2026-11-24T08:53:27Z"
+      },
+      "evidence": [
+        "agent_pool/agents/claude/outbox/20261124T083928965581Z_WI-018.md",
+        "agent_pool/shared/reviews/WI-018.md"
+      ],
+      "reviewer": "claude-sonnet-5.5-orchestrator",
+      "reviewed_at": "2026-11-24T08:58:18Z"
     },
     {
       "id": "WI-019",
       "title": "Rework blokátoru 3 (B3) jen z research/gpt: aktivace mutací a závislé fyzikální reprezentace",
       "phase": "M1",
       "priority": "P0",
-      "status": "todo",
+      "status": "done",
       "dependencies": [
         "WI-001"
       ],
@@ -804,16 +812,24 @@
         "job_id": "20261124T083930088907Z_WI-019",
         "agent": "claude",
         "model": "sonnet",
-        "status": "pending",
-        "created_at": "2026-11-24T08:39:30Z"
-      }
+        "status": "complete",
+        "created_at": "2026-11-24T08:39:30Z",
+        "started_at": "2026-11-24T08:48:41Z",
+        "completed_at": "2026-11-24T08:54:17Z"
+      },
+      "evidence": [
+        "agent_pool/agents/claude/outbox/20261124T083930088907Z_WI-019.md",
+        "agent_pool/shared/reviews/WI-019.md"
+      ],
+      "reviewer": "claude-sonnet-5.5-orchestrator",
+      "reviewed_at": "2026-11-24T08:58:18Z"
     },
     {
       "id": "WI-020",
       "title": "Rework balíku rozhodnutí uživatele (USER_DECISIONS) jen z research/gpt",
       "phase": "M0",
       "priority": "P0",
-      "status": "todo",
+      "status": "done",
       "dependencies": [
         "WI-001"
       ],
@@ -841,9 +857,17 @@
         "job_id": "20261124T083931025044Z_WI-020",
         "agent": "claude",
         "model": "sonnet",
-        "status": "pending",
-        "created_at": "2026-11-24T08:39:31Z"
-      }
+        "status": "complete",
+        "created_at": "2026-11-24T08:39:31Z",
+        "started_at": "2026-11-24T08:48:54Z",
+        "completed_at": "2026-11-24T08:55:56Z"
+      },
+      "evidence": [
+        "agent_pool/agents/claude/outbox/20261124T083931025044Z_WI-020.md",
+        "agent_pool/shared/reviews/WI-020.md"
+      ],
+      "reviewer": "claude-sonnet-5.5-orchestrator",
+      "reviewed_at": "2026-11-24T08:58:19Z"
     }
   ],
   "pool_path": "agent_pool",
