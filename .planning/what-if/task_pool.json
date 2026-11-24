@@ -331,7 +331,14 @@
       "preferred_agent": "claude",
       "preferred_model": "opus",
       "write_scope": "architecture/MASTER_BASELINE.md, integration/INTERFACE_CONTRACTS.md",
-      "risks": "Největší riziko: čtyři kontrakty (fyzika, perzistence, mutace, čas) postavené každý na jiném modelu vlastnictví (final §10.1)."
+      "risks": "Největší riziko: čtyři kontrakty (fyzika, perzistence, mutace, čas) postavené každý na jiném modelu vlastnictví (final §10.1).",
+      "dispatch": {
+        "job_id": "20261124T091211698152Z_WI-006",
+        "agent": "claude",
+        "model": "opus",
+        "status": "pending",
+        "created_at": "2026-11-24T09:12:11Z"
+      }
     },
     {
       "id": "WI-007",
