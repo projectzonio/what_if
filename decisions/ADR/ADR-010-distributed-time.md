@@ -1,6 +1,6 @@
 # ADR-010: Distribuovaný čas — sdílená osa větve a regionální watermarky
 
-- **Stav:** Accepted — USER-002, USER-003 (čas serveru = jediná autorita času světa, 1:1 s reálným časem, bez zrychlení; `decisions/USER_DECISIONS.md:10`, `:25`); Proposed zůstává návrat bubliny na čas světa (T1–T7) a zbytek MB §10 (viz `## Stav`)
+- **Stav:** Accepted — USER-002, USER-003 (čas serveru = jediná autorita času světa, 1:1 s reálným časem, bez zrychlení; `decisions/USER_DECISIONS.md:10`, `:25`); Proposed zůstává návrat bubliny na čas světa (T1–T7) a zbytek MB §10 (viz `## Stav`) · DECISION_LOG (`decisions/DECISION_LOG.md`): D-015, D-016; bublina Dílny rozpor RZ-03 (čeká na uživatele)
 - **Datum:** 2026-11-16 (šablona), 2026-11-24 (doplněno ve WI-010)
 - **PE:** PE-001, PE-003, PE-009 (`decisions/PE_REGISTER.md`)
 - **Rozpory:** C-03 pravidla rychlosti času (téma podle rejstříku); INT-01, INT-10; R2 čas ostrova (MB §8)

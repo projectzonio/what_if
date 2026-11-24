@@ -1,6 +1,6 @@
 # ADR-005: ECS jako interní strategie runtime
 
-- **Stav:** Proposed (conditional) — podmínky: validace V5 a V8 (MB §9), benchmark brány Physics a Scheduler (`research/gpt/final_for_orchestrator.md:893-905`); jazyk jádra = Rust (USER_DECISIONS 2026-11-24, `decisions/USER_DECISIONS.md:9`; ADR-016 zapíše WI-012), volba ECS knihovny zůstává Proposed
+- **Stav:** Proposed (conditional) — podmínky: validace V5 a V8 (MB §9), benchmark brány Physics a Scheduler (`research/gpt/final_for_orchestrator.md:893-905`); jazyk jádra = Rust (USER_DECISIONS 2026-11-24, `decisions/USER_DECISIONS.md:9`; ADR-016 zapíše WI-012), volba ECS knihovny zůstává Proposed · DECISION_LOG (`decisions/DECISION_LOG.md`): D-018 (jazyk Rust)
 - **Datum:** 2026-11-16 (šablona), 2026-11-24 (doplněno ve WI-010)
 - **PE:** PE-007, PE-008 (`decisions/PE_REGISTER.md`)
 - **Rozpory:** INT-06 komponentová autorita (`research/gpt/final_for_orchestrator.md:602`)

@@ -2,7 +2,7 @@
 
 ADR-001..015 rozepisují schválený návrh baseline `architecture/MASTER_BASELINE.md` (MB) do jednotlivých rozhodnutí. Nejsou novým výzkumem. Citují jen `research/gpt/**`, blokátory `architecture/blockers/B1..B4`, MB a `decisions/USER_DECISIONS.md` (UD). Registr PE-001..020: `decisions/PE_REGISTER.md`.
 
-Přijetí dělá jen uživatel (`AGENTS.md`, Sources). Rozhodnutí z 2026-11-24 (`decisions/USER_DECISIONS.md:5-19`) přijímají jen tyto body: ADR-001 Accepted (conditional, OQ-04), ADR-008 (USER-009), ADR-010 (USER-002, USER-003) a ADR-013 (USER-005, USER-004). Smíšená ADR rozepisují v oddílu `## Stav`, co je Accepted a co Proposed. Stavy:
+Přijetí dělá jen uživatel (`AGENTS.md`, Sources). Rozhodnutí z 2026-11-24 (`decisions/USER_DECISIONS.md:5-19`) přijímají jen tyto body: ADR-001 Accepted (conditional, OQ-04), ADR-008 (USER-009), ADR-010 (USER-002, USER-003) a ADR-013 (USER-005, USER-004). Smíšená ADR rozepisují v oddílu `## Stav`, co je Accepted a co Proposed. Stavy: Úplný rejstřík rozhodnutí a rozporů včetně vazby ADR → D: `decisions/DECISION_LOG.md` (WI-021).
 
 - **Accepted** — bod rozhodl uživatel nebo orchestrátor z jeho delegace; odkaz na USER-xxx v hlavičce.
 - **Accepted (conditional)** — rozhodnuto, ale znovu se otevře, když neprojde uvedená validace.
@@ -33,6 +33,6 @@ Každé ADR má oddíly Kontext / Rozhodnutí (u Proposed „Rozhodnutí (navrho
 ## Poznámky
 
 - **Pojmenování** podle MB §7: `HistoryKey = (WorldId, BranchId)`, `StreamKey = (HistoryKey, AuthorityKind, AuthorityId, Generation)`, generace ostrova `island_generation` (K1–K3). C-ID se uvádí vždy s tématem, protože GPT dokumenty používají C-0N jako vlastní čísla (MB §8 R5).
-- **Rozpory uvnitř `research/gpt`** zachycené v ADR: R1 kvantum času (ADR-001), R2 čas ostrova (ADR-010), R3 autorita fyzikálního stavu (ADR-006), R4 `WorldRevision` (ADR-013), R6 skalární pole plánovače (ADR-014), R7 pořadí fencingu (ADR-009). Nový: kdo skládá gravitaci, Final:172 proti Final:113 a `:475` (ADR-003).
-- **Jazyk jádra** je Rust (`decisions/USER_DECISIONS.md:9`); ADR-016 zapíše WI-012, do tohoto souboru nepatří. ADR-004, ADR-005 a ADR-015 na něj odkazují; backend, ECS knihovna a determinismus zůstávají Proposed.
+- **Rozpory uvnitř `research/gpt`** zachycené v ADR: R1 kvantum času (ADR-001), R2 čas ostrova (ADR-010), R3 autorita fyzikálního stavu (ADR-006), R4 `WorldRevision` (ADR-013), R6 skalární pole plánovače (ADR-014), R7 pořadí fencingu (ADR-009). Nový: kdo skládá gravitaci, Final:172 proti Final:113 a `:475` (ADR-003). V DECISION_LOG jako D-028 / RZ-06 (R8); přijetí čeká na USER-008.
+- **Jazyk jádra** je Rust (`decisions/USER_DECISIONS.md:9`); ADR-016 zapíše WI-012, do tohoto souboru nepatří. ADR-004, ADR-005 a ADR-015 na něj odkazují; backend, ECS knihovna a determinismus zůstávají Proposed. DECISION_LOG: D-018 (Rust), D-017 (C++) nahrazeno, rozpor RZ-01.
 - **Mezery:** PE-019 (větvení) a PE-020 (přetížení) nemají vlastní ADR (`decisions/PE_REGISTER.md`).

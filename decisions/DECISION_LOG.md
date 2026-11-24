@@ -1,0 +1,185 @@
+# Decision log — What If
+
+Jeden rejstřík rozhodnutí. Sjednocuje rozhodnutí uživatele a přijaté volby, které byly rozházené v `research/gpt/**`, `research/claude/**`, `decisions/USER_DECISIONS.md`, `architecture/MASTER_BASELINE.md` §10, `decisions/ADR/**` a ve wiki Dílny. Vznikl ve WI-021 (2026-11-24). Otevřené otázky zůstávají v `decisions/USER_DECISIONS.md` (UD), tady je jen odkaz.
+
+## Jak číst
+
+| Zkratka | Soubor |
+| --- | --- |
+| Final | `research/gpt/final_for_orchestrator.md` |
+| gpt01 … gpt08 | `research/gpt/gpt01.md` … `research/gpt/gpt08.md` |
+| zonio | `research/claude/zonio-whatif-integration-20261123.md` |
+| wi016 | `research/claude/wi016-megatower-sizing.md` |
+| UD | `decisions/USER_DECISIONS.md` |
+| MB | `architecture/MASTER_BASELINE.md` |
+| workshop | `wiki/entity/workshop.md` |
+| briefs/WI-0xx, reviews/WI-0xx | `agent_pool/shared/briefs/WI-0xx.md`, `agent_pool/shared/reviews/WI-0xx.md` |
+| outbox WI-016 | `agent_pool/agents/claude/outbox/20261123T220833808288Z_WI-016.md` |
+| PD | `.planning/what-if/docs/decisions.md` (procesní rozhodnutí PD-001..006) |
+
+- **Jeden řádek = jedno rozhodnutí.** ID `D-001…`, data podle zdroje. U 2026-11-24 je čas commitu, který rozhodnutí zapsal do UD (`git log -- decisions/USER_DECISIONS.md`): `c1fce41` 11:38, `02c7a40` 11:56, `7be588a` 12:05, `134bf7f` 12:36. Pořadí výroků téhož dne určuje stav „nahrazeno“.
+- **Znění:** „Doslova:“ = slova uživatele v uvozovkách, převzatá ze zdroje beze změny. „Podle zdroje:“ = zdroj rozhodnutí zapisuje, ale ne doslovnými slovy uživatele.
+- **Kdo:** *uživatel*; *orchestrátor z delegace*, když uživatel volbu výslovně delegoval (UD:7, bod 3: „3. rozhodni ty na základě research“); *orchestrátor (technické)* = technické rozhodnutí v rámci briefu; *baseline (návrh)* = volba MB/ADR, kterou uživatel nepřijal.
+- **Stav:** `platí` · `platí (podmíněně)` · `nahrazeno D-xxx` · `rozpor RZ-xx`. Rozpory s oběma citacemi a výsledným stavem jsou v oddílu [Rozpory](#rozpory).
+- Nic se tu nepovyšuje. GPT výstupy jsou návrhy (`AGENTS.md`, Sources; Final:26), proto rozhodovací věty GPT dokumentů nejsou řádky D-xxx. Jsou v [Příloze A](#příloha-a--pokrytí-grepu-v-researchgpt-a-researchclaude) jako „návrh“ s vazbou na PE/ADR.
+- Čísla v řádcích (rozměry, kvantum, výkony) jsou návrh, nezměřeno, pokud řádek neříká jinak.
+
+## Rejstřík
+
+| ID | Datum | Kdo | Znění | Zdroj | Stav | Dotčené PE / ADR / WI |
+| --- | --- | --- | --- | --- | --- | --- |
+| D-001 | 2026-11-23 | uživatel | Podle zdroje: „Rozdělení klient/server (uživatel, 2026-11-23, cíl daný): hráčův kód běží u hráče na PC; server poskytuje simulaci sítě, fyziku a další autoritativní domény. I single-player je rozdělen na localhost server + klient.“ Pomocné skripty jsou základ budoucího serveru. | zonio:19, :257, :9 | platí | PE-015; ADR-011; WI-014 (localhost server Dílny), WI-015 |
+| D-002 | 2026-11-23 | uživatel (oddíl nadepsaný „rozhodnuto 2026-11-23“) | Podle zdroje: „Pravidlo důvěry: klient vlastní rozhodnutí, server vlastní fyziku.“ Server → klient: hodnoty senzorů jako stimuly. Klient → server: příkazy aktuátorů z hráčova kódu. Server rozhoduje, co příkaz ve světě způsobí. | zonio:68, :72-78 | rozpor RZ-04 | PE-015; ADR-011; validace V8 (MB §9) |
+| D-003 | 2026-11-23 | uživatel | Podle zdroje: „Herní jednotka je kalibrovaný FW twin, ne skutečný kus“; „na hraní stačí kalibrovaný twin, skutečný HW jen jako zdroj kalibrace. Dílna má offline a online část.“ Tabulka offline/online je ve zdroji označená „výklad, potvrdit“ (zonio:169). | zonio:11, :149-151, :259 | platí (twin, kalibrace); výklad offline/online: rozpor RZ-02 | UD:178-183; Dílna WI-013..017 |
+| D-004 | 2026-11-23 | uživatel | Podle zdroje: „ARM desky budou různé. SSH, FTP, WebSocket, MQTT, SQLite DB API i ADB jsou rovnocenné. Ve hře lze zapojit prakticky cokoli.“ | zonio:91, :260 | platí | žádné PE/ADR; fáze F3 (zonio:250), bez WI |
+| D-005 | 2026-11-23 | uživatel | Podle zdroje: „Blender MCP je vývojový nástroj, ve hře není“; „Výstupy AI generátorů neprojdou politikou CC0 v `asset-library`“. | zonio:140, :144, :262 | platí | obsahová politika `asset-library` (mimo repo); bez WI |
+| D-006 | 2026-11-23 | uživatel | Podle zdroje: načtení nových textur (a obecně obsahu) „nesmí vyžadovat nový build“ klienta; „Obsah se načítá za běhu bez nového buildu (§3.8).“ | zonio:183-185, :262 | platí | Unity klient (race_game); bez WI |
+| D-007 | 2026-11-23 | uživatel | Podle zdroje: „Kam s dokumentem? Rozhodnuto 2026-11-23: `research/claude/`. Tickety WI- až po demu.“ | zonio:264 | umístění platí; „tickety až po demu“ nahrazeno D-010 (odvozeno: uživatel týž den spustil Dílnu, tickety WI-013..017 vznikly před demem ~2026-12-21, zonio:242) | WI-013..017 |
+| D-008 | 2026-11-23 | uživatel | Podle zdroje: „Řízení času: potřebuje vlastní research (uživatel, 2026-11-23). Zadání v sekci 9. Časová bublina z §3.1 je jen pracovní hypotéza.“ Zadání T1–T7, výstup `research/claude/time-control-<datum>.md`. | zonio:258, :270-287 | platí jako zadání (termín spuštění otevřený, UD:192-199); bublina: rozpor RZ-03 | PE-001; ADR-010 (návrat bubliny Proposed); bez WI |
+| D-009 | 2026-11-23 | uživatel | Podle zdroje: „What If nemá omezení NightRaceru (ta byla kvůli KN5).“ „Zonio není součástí hry. Hra potřebuje jen: MQTT + API FW twinu + nástroje arduino/npm, dále ARM desky přes SSH a FTP“. | zonio:14-17 | platí; obsah dál omezuje politika CC0 (zonio:141, D-005); Zonio lab je od What If odtržená (D-019) | bez PE/ADR |
+| D-010 | 2026-11-23 | uživatel | Doslova: „Začneme Dílnou jako takovou. Mrakodrap ve městě, trafostanice + generátory, rozvodná síť, datová síť, datacentrum... Ne vše naráz, stačí holá patra, budeme doplňovat. Výtah stačí na principu teleportu, skutečný přidáme, až ho ve hře vyrobíme. Všechny systémy musí být modulární, snadno vyměnitelné.“ | briefs/WI-013:7 | platí | WI-013, WI-014, WI-015; workshop:48-56 |
+| D-011 | 2026-11-23 | uživatel | Doslova (týž výrok): „Čas zatím podle PC a na jednotkách NTP.“ | briefs/WI-013:7 | nahrazeno D-015 a D-016 jako čas světa; `SystemClock` (role `clock` → `pc`) zůstává jen jako v0 (workshop:56, :86). NTP na jednotkách rozhodnutí 2026-11-24 neřeší. | WI-013, WI-014 |
+| D-012 | 2026-11-23 | uživatel | Doslova: „Planeta 2.0 by měla obsahovat velkoměsto. Mrakodrap chci obrovský, aby se vešela dráha na motokáru, střelnice, datacentrum.“ | briefs/WI-016:7; briefs/WI-013:26 | platí | WI-013 (pásy pater), WI-016, WI-017 |
+| D-013 | 2026-11-23 | uživatel | Doslova: „S body 1-3 souhlasím“. Body (outbox WI-016:30-32): 1. velikost 160 × 120 × ≈ 415 m, 2. střelnice 300 m jako venkovní parcela u paty, 3. datacentrum 2 patra, průměr 10 kW/rack. | reviews/WI-014:20; outbox WI-016:29-32; wi016:141 | platí; rozměry jsou návrh, nezměřeno, měření m1..m9 neproběhlo (wi016 §6) | WI-014 (`data/workshop/building.skyscraper.v0.json`), WI-016, WI-017 |
+| D-014 | 2026-11-23 | orchestrátor (technické) | Podle zdroje: model `src/WhatIf.Workshop` je `netstandard2.1` bez balíčků a Unity typů a server i Unity ho sdílí jako DLL; i single-player = localhost server + klient, autoritu má server; Unity scéna se zatím staví v race_game (race_game ADR-042). | workshop:50-53; briefs/WI-014:7 | platí | WI-013, WI-014, WI-015 |
+| D-015 | 2026-11-24 11:38 | uživatel | Doslova: „Simulace mají manipulaci času. what_if jako takový musí mít čas serveru, v časové bublině dílny (mrakodrapu) se řídíme zonio simulací.“ (USER-002) | UD:25 | platí v části „čas serveru, manipulace času jen v simulacích“; věta „Neurčeno: zda čas serveru běží 1:1“ v UD:25 je nahrazena D-016; část o bublině mrakodrapu: rozpor RZ-03 | PE-001, PE-003, PE-009; ADR-010 (Accepted); C-03, INT-01 |
+| D-016 | 2026-11-24 11:56 | uživatel; USER-003 uzavřel orchestrátor odvozením | Doslova: „Server 1:1 s reálným časem.“ Z toho UD:10: „sdílený svět tedy nemá zrychlení (USER-003 uzavřeno: strop = 1×)“. | UD:7, :10 | platí | PE-001, PE-009; ADR-010 (Accepted), ADR-011; INT-10 |
+| D-017 | 2026-11-24 11:56 | uživatel | Doslova: „Jazyk jádra jsme v researche rozhodli na c++ kvůli kompatibilitě s unity.“ | UD:7 | nahrazeno D-018; rozpor RZ-01 | ADR-016 (zapíše WI-012); WI-011, WI-012 |
+| D-018 | 2026-11-24 12:05 | uživatel | Doslova: „Rust jsme odsunuli kvůli náročnosti. Pokud je rust reálně náročný na tvorbu stejně jako c++, tak můžeme použít rust.“ a „rust jsme už používali na pokus přepisu zonio serveru do rustu, měl by být ok.“ Jazyk autoritativního jádra = Rust. | UD:9; shoda s Final:68 | platí | ADR-016 (zapíše WI-012), ADR-004, ADR-005, ADR-015; WI-011, WI-012 |
+| D-019 | 2026-11-24 11:56 | uživatel | Doslova: „Dílnu bych udělal dual- pro práci na zonio separovat úplně, pro what_if jako základna hráče kopii řízenou časem serveru.“ a „Pro zonio lab bude dílna úplně odtržená od what_if, pouze zobrazení zonio simulací.“ Upřesnění: „jde o to, že zonio sim zasahuje do skutečného světa na skutečné jednotky. Unity dílna je pouze zobrazovač dat a plně se podřídí zonio simulacím.“ | UD:7, :11-13 | platí; rozpor RZ-02 (výklad zonio §3.7) a RZ-03 (bublina v D-015) | ADR-010; Dílna WI-013..017; workshop:88-91 |
+| D-020 | 2026-11-24 11:56 | uživatel; omezení ticketů orchestrátor | Doslova: „Už to specifikuji po 5.“ Do dodání specifikace nové tickety Dílny jen tam, kde se varianty neliší (model budovy, patra, hala) (UD:14). | UD:7, :14 | platí (čeká na specifikaci uživatele) | WI-017 |
+| D-021 | 2026-11-24 11:56 | orchestrátor z delegace | OQ-04 / PE-002: `i128 WorldInstant`, epocha J2000 TT, kvantum q = 1/(1,44 × 10⁹) s. Podmínka: testovací vektory astronomických převodů (MB §9 V1); selžou-li, rozhodnutí se znovu otevře. | UD:16; Final:427-429; delegace UD:7 | platí (podmíněně: V1); uzavírá rozpor R1 (MB §8) | PE-002; ADR-001 (Accepted (conditional)), ADR-002, ADR-012; C-02; WI-011 |
+| D-022 | 2026-11-24 11:56 | orchestrátor z delegace | USER-009: potvrzené transakce (ekonomika, stavba, inventář) = nulová ztráta po potvrzení trvanlivého zápisu; průběžný fyzikální stav se smí vrátit na poslední konzistentní kauzální řez + přehrání vstupů (B2). | UD:17; delegace UD:7 | platí; velikost okna určí měření B2 V5, číslo zatím není | PE-013; ADR-008 (Accepted); C-09 |
+| D-023 | 2026-11-24 11:56 | orchestrátor z delegace | USER-004: ekonomická transakce se potvrzuje v regionálním žurnálu; samostatná služba v první verzi není (sága s kompenzací až při potřebě). | UD:18; delegace UD:7 | platí | PE-018; ADR-013 (Accepted), ADR-014 |
+| D-024 | 2026-11-24 11:56 | orchestrátor z delegace | USER-005: první verze jen stavby v jednom regionu; víceregionální až s obnovitelným transakčním protokolem (PE-018). | UD:19; delegace UD:7 | platí | PE-011, PE-018; ADR-013 (Accepted), ADR-014 |
+| D-025 | 2026-11-24 12:36 | uživatel | Doslova: „nightracer má těžit z pokroku planetary engine a world gen a úprav jízdního modelu. Stejně tak má what_if těžit z pokroku jízdních prvků v nightracer.“ Návrh orchestrátora schválen slovy „souhlasím s návrhy, bez push na github.“ Jízdní jádro bez KN5 žije ve What If, race_game ho odebírá přes tag, KN5 a AC data zůstávají v race_game. | UD:213-218 (race_game ADR-042 bod 7) | platí; hranici vymezí RG-237; push zatím ne | knihovny `WhatIf.Vehicle*`, balíček `com.whatif.vehicle` (pracovní názvy); bez WI |
+| D-026 | 2026-11-24 | uživatel | Doslova: „Na D: můžeš stáhnout a nainstalovat vše potřebné.“ Řečeno k chybějícímu MSVC linkeru pro Rust/C++. | UD:9 | platí pro toolchain jádra na D:. Rozsah mimo tento kontext zdroj neurčuje, C: zůstává uživateli (`AGENTS.md`). | WI-011 (Rust `x86_64-pc-windows-gnu` v `D:\tools\rust`, UD:9) |
+| D-027 | 2026-11-24 | uživatel | Doslova: „worker je jen nástřel!!! Platí D:\workspace\what_if\research\gpt. Workery jsem smazal – okamžitě je zablokuj v gitu.“ | `wiki/decision/source-precedence.md:26`; PD:8-9 (PD-002) | platí; nahrazuje pořadí zdrojů PD-002 z 2026-11-16 | WI-018, WI-019, WI-020 (reworky jen z `research/gpt`); všechny ADR |
+| D-028 | 2026-11-24 | baseline (návrh WI-006/WI-010) | Skládání a aplikaci gravitace drží Physics Runtime (MB §1.1, MB:38). ADR-003 to přebírá. | MB:38; `decisions/ADR/ADR-003-gravity-composition.md:37-44` | rozpor RZ-06 (R8 z review WI-010); přijetí čeká na USER-008 | PE-005; ADR-003 (Proposed); C-07 |
+
+Procesní rozhodnutí PD-001..006 (autonomie, pořadí zdrojů, převzetí race_game, model a rozpočet, kapacita workerů, externí GPT práce) žijí v PD a sem se neopisují. Výjimkou je D-027, protože mění, které zdroje rozhodnutí platí.
+
+## Rozpory
+
+| ID | Téma | Citace A | Citace B | Výsledný stav |
+| --- | --- | --- | --- | --- |
+| RZ-01 | Jazyk autoritativního jádra: C++ vs Rust | UD:7 (11:56): „Jazyk jádra jsme v researche rozhodli na c++ kvůli kompatibilitě s unity.“ (D-017) | UD:9 (12:05): Rust (D-018). Final:68: „Authoritative Simulation Runtime — Rust“. `research/gpt` ani `research/claude` jádro v C++ nenavrhují. C++ se v `research/claude` objevuje jen u FW twinů Zonia (zonio:9, :26). | **Rust platí (D-018), C++ nahrazeno.** Napojení Unity je pro oba jazyky stejné (C ABI + P/Invoke, UD:9). ADR-016 zapíše WI-012. |
+| RZ-02 | Výklad Dílny: offline/online (Zonio lab vs What If) | zonio:169-179, :259 (2026-11-23, „výklad, potvrdit“): offline dílna = localhost, díly `PROVISIONAL`, časová bublina; online dílna = herní svět, jen `CALIBRATED`, sdílený čas | UD:11-13 (2026-11-24, D-019): Zonio lab je úplně odtržená od What If, jen zobrazuje, autorita stavu i času = Zonio simulace. What If má kopii Dílny jako základnu hráče, řízenou časem serveru. | **Rozdělení D-019 platí.** Řádky „Server“ a „Čas“ tabulky zonio:171-177 jsou nahrazené. Otázka katalogu dílů `PROVISIONAL`/`CALIBRATED` pro What If kopii zůstává otevřená (UD:178-183) do specifikace uživatele (D-020). Výklad zonio:169 uživatel nepotvrdil. |
+| RZ-03 | Časová bublina mrakodrapu | UD:25 (11:38, D-015): „v časové bublině dílny (mrakodrapu) se řídíme zonio simulací“. UD:194: „časová bublina Dílny už není hypotéza; uvnitř mrakodrapu řídí čas Zonio simulace“. zonio:8, :42-50: pracovní hypotéza bubliny. | UD:13 (11:56, D-019): „What If: kopie Dílny jako základna hráče, řízená časem serveru“. UD:12: čas řídí Zonio simulace jen v Zonio lab. Mrakodrap je What If Dílna (WI-013..015, workshop:88-90). | **Nerozhodnuto, čeká na uživatele.** Pozdější znění (D-019) dává What If kopii čas serveru a Zonio čas jen Zonio labu. Zda uvnitř What If mrakodrapu existuje bublina řízená Zonio simulací, žádný zdroj neříká. ADR-010 drží „návrat bubliny na čas světa (T1–T7)“ jako Proposed. Otázka je v outboxu WI-021. |
+| RZ-04 | Autorita klient/server | zonio:72: „klient vlastní rozhodnutí, server vlastní fyziku“; zonio:77: klient je autorita příkazů aktuátorů (D-002) | Final:522-526: „Unity remains a presentation client. … it cannot become the authority over persistent world state.“ MB §4.1 zamítá „Unity jako autorita trvalého stavu“. V8 (Final:888-892): Unity necommituje. UD:12: Unity Dílna v Zonio labu „nic nerozhoduje“. | **Slučitelné ve výkladu WI-021, uživatel ho nepotvrdil.** „Rozhodnutí“ klienta v zonio:72 znamená příkazy hráčova kódu, tedy vstup. Stav světa i účinek příkazu počítá server (zonio:76-78, D-001), takže klient není autorita trvalého stavu. Unity je v obou případech prezentace. |
+| RZ-05 | Zrychlený čas příběhu vs čas serveru 1:1 | zonio:8, :48, :252: makro doména zrychlená, kapitoly po rocích. zonio:240: zrychlení „platí v single-playeru“, sdílený svět potřebuje vlastní pravidlo. | UD:10 (D-016): svět What If běží 1:1 s reálným časem, sdílený svět nemá zrychlení, „Manipulace času jen uvnitř simulací.“ | **Pro sdílený svět platí 1× (D-016).** Zrychlení a skoky příběhu v single-playeru žádné rozhodnutí neřeší (T4, T5 v zonio:281-282). Zůstává otevřené. |
+| RZ-06 | Kdo skládá gravitaci (R8 z review WI-010) | Final:172: „Gravity composition — Gravity Service“ | Final:113: „Gravity composition and application — Physics Runtime“. Final:475: „Physics composes and applies the resulting accelerations exactly once.“ gpt02:60 (vlastník fyzikálního vyhodnocení skládá příspěvky a aplikuje korekce rámce), gpt02:650 (ADR-GRAV-002: výhradní univerzální skládání), gpt02:754 (jedna univerzální autorita skládání a integrace). | **Baseline drží Physics:** MB §1.1 (MB:38) a ADR-003 (D-028, Proposed). Přijetí čeká na USER-008 (UD:104-109). |
+| RZ-07 | MB §10 vs rozhodnutí 2026-11-24 (zastaralý text) | MB:300: „Nic z tabulky není rozhodnuto.“ MB §5 C-02, C-03, C-09 a §8 R1 (MB:214-221, :260) „čeká na uživatele“. Odkazy MB §10 na UD (`UD:7-12`, `UD:28-33` …) míří na řádky z doby před WI-020. | UD:5-19 (D-015, D-016, D-021..D-024), ADR-001, ADR-008, ADR-010 a ADR-013 Accepted (`decisions/ADR/README.md:5`). | **Platí UD a tento rejstřík.** MB je pro WI-021 read-only (`architecture/**`), opravu MB §5, §8 a §10 dělá orchestrátor (outbox WI-021). |
+
+## Vazba ADR → D
+
+| ADR | Stav (hlavička ADR) | Rozhodnutí |
+| --- | --- | --- |
+| ADR-001 | Accepted (conditional) | D-021 |
+| ADR-002 | Proposed | D-021 (OQ-04 uzavřeno); USER-001, OQ-33 otevřené |
+| ADR-003 | Proposed | D-028 / RZ-06; USER-008 otevřené |
+| ADR-004 | Proposed | D-018 (jazyk); OQ-19 a backend otevřené |
+| ADR-005 | Proposed (conditional) | D-018 (jazyk); ECS knihovna otevřená |
+| ADR-006 | Proposed | žádné D; OQ-06, OQ-19 otevřené |
+| ADR-007 | Proposed | žádné D; USER-006, OQ-18, OQ-05 otevřené |
+| ADR-008 | Accepted | D-022; OQ-24 otevřené |
+| ADR-009 | Proposed (conditional) | žádné D; K9/R7 otevřené |
+| ADR-010 | Accepted | D-015, D-016; RZ-03 otevřené |
+| ADR-011 | Proposed | D-016 (USER-003), D-001; USER-010 otevřené |
+| ADR-012 | Proposed | D-021 (OQ-04); USER-010 otevřené |
+| ADR-013 | Accepted | D-023, D-024 |
+| ADR-014 | Proposed | D-023, D-024; OQ-18, USER-006, USER-007 otevřené |
+| ADR-015 | Proposed | D-018 (jazyk); OQ-32, OQ-24 otevřené |
+| ADR-016 | neexistuje (zapíše WI-012) | D-018 (D-017 nahrazeno) |
+
+## Otevřené (nejsou rozhodnutí)
+
+- **V UD jako otázky:** USER-001, USER-006, USER-007, USER-008, USER-010; OQ-06, OQ-18, OQ-19, OQ-24, OQ-32, OQ-33; B1–B4; operace odvozených větví; tři otázky Dílny (UD:178-199). OQ-05 je validační parametr (UD:210).
+- **Ze zdrojů, v UD chybí:** zonio:261 (bod 4: „Datové zdroje: schválit páteř WDI + Eurostat + OECD + ČSÚ + ČNB ARAD + GDELT; V-Dem jen s oddělenými daty (ShareAlike); IMF, ACLED a FRED s copyrightem vyloučit.“). Je to licence a zdroj dat, tedy rozhodnutí uživatele. Nově z RZ-03: bublina uvnitř What If mrakodrapu. Z RZ-05: zrychlení v single-playeru. Z gpt04:1524: samostatné rozhodnutí o kompatibilitě verzí modelů před implementací perzistence.
+- Vypuštěné OQ (OQ-09, 10, 11, 17, 20..23, 25..29, 31) se nevracejí (UD:211).
+
+## Příloha A — pokrytí grepu v `research/gpt` a `research/claude`
+
+Příkaz (PowerShell, bez rozlišení velikosti písmen): `Select-String -Path research/gpt/*.md, research/claude/*.md -Pattern 'rozhodn|Rozhodnuto|decided|Decision|uživatel'`. Výsledek: 155 řádků v 11 souborech. S rozlišením velikosti písmen je jich 69, ty jsou podmnožinou. Každý řádek patří do jedné z kategorií níže, nezařazený nezůstal žádný (vyloučený podíl 0 / 155).
+
+- **→ D-xxx:** řádek je zdrojem rozhodnutí v rejstříku.
+- **návrh:** rozhodovací věta GPT dokumentu. Je to návrh (`AGENTS.md`, Sources), ne rozhodnutí. Uvedena je vazba na PE/ADR, kde návrh žije.
+- **otevřené:** otázka, kterou drží UD, MB nebo ADR jako nerozhodnutou.
+- **není rozhodnutí:** nadpis, výhrada autora, koordinační tabulka, technický pojem („commit decision“, „NPC decision“) nebo odkaz na zakázaný nástřel.
+
+Klíč první buňky: `final` = Final, `gpt0N` = `research/gpt/gpt0N.md`, `wi016`, `zonio`. Čísla jsou řádky souboru.
+
+| Řádky | Kategorie | Důvod / vazba |
+| --- | --- | --- |
+| `final:20, 22, 26` | není rozhodnutí | Inventář repa a výhrada: GPT dokumenty i doporučení jsou návrhy, ne přijatá rozhodnutí (Final:26). |
+| `final:31, 47` | návrh | Ústřední architektonické rozhodnutí Final §1.1. MB §1 ho drží jako baseline k review (MB:3, :25). |
+| `final:128, 132, 162, 187, 221, 256, 290, 327, 361, 407` | návrh | Rozhodovací matice Final §2, „Accept conditionally“ (Final:133-142: „None should be declared fully accepted…“). Promítá se do PE-001, PE-005, PE-006, PE-007/008, PE-011, PE-009, PE-010/013, PE-014 jako Accepted-conditional (`decisions/PE_REGISTER.md`). Final:162 = zamítnutá varianta MB §4.1. Final:187 souvisí s RZ-06. |
+| `final:429` | → D-021 | Final sám říká, že epocha a kvantum jsou návrh. Rozhodnuto z delegace (UD:16). |
+| `final:763` | návrh | Přetížení jako kontrakt první třídy → PE-020 (bez ADR). |
+| `final:797` | není rozhodnutí | Doporučený formát záznamu změny. |
+| `final:802, 803, 805, 806` | návrh | Registr PE Final §7 → `decisions/PE_REGISTER.md`. |
+| `final:828, 829` | → D-015, D-016, D-022, D-023, D-024 / otevřené | Seznam USER-001..010 pro uživatele. Rozhodnuto: USER-002 (D-015), USER-003 (D-016), USER-004 (D-023), USER-005 (D-024), USER-009 (D-022). Otevřené: USER-001, 006, 007, 008, 010. |
+| `final:988` | není rozhodnutí | Podmínka formální baseline (MB §9). |
+| `gpt01:19, 629` | návrh | Exekutivní volba a volba alternativy GPT-01 (čas) → PE-001..003; ADR-001, ADR-010. |
+| `gpt01:1138, 1140, 1142, 1161, 1163` | návrh | Tabulka ADR-TIME-xxx pro integrátora a jejich priority (gpt01:1165-1167) → ADR-001, ADR-010. |
+| `gpt01:82` | není rozhodnutí | Výhrada: návrhy nejsou přijatá globální rozhodnutí. |
+| `gpt01:235` | není rozhodnutí | Odkaz na rozhodnutí v zakázaném nástřelu. Necituje se. |
+| `gpt01:514, 1464` | není rozhodnutí | Slovo „decision“ v obecném smyslu. |
+| `gpt01:1313, 1401` | otevřené | Úvod otevřených otázek. Retence historie → OQ-24 (UD:139-144). |
+| `gpt01:1452` | není rozhodnutí | Doporučené pořadí integrace (MB §9). |
+| `gpt02:45, 49, 645, 647, 661` | návrh | Gravitace → PE-005, ADR-003. ADR-GRAV-xxx čekají na přijetí integrátorem (gpt02:661). |
+| `gpt02:618` | není rozhodnutí | Koordinační seznam. |
+| `gpt02:748` | otevřené | Otevřené otázky gravitace → USER-008 (UD:104-109). |
+| `gpt02:774` | není rozhodnutí | Nadpis seznamu podkladů. |
+| `gpt02:811` | návrh | Názor autora, že vyhodnocení a integraci vlastní fyzika (gpt02:809). Podporuje stranu Physics v RZ-06. |
+| `gpt03:19, 380, 726` | návrh | Regiony vs fyzikální ostrovy, alternativa 3 → PE-006, PE-012, PE-017; ADR-004, ADR-006, ADR-009. |
+| `gpt03:65` | není rozhodnutí | Přehled „existing decisions“ ze zakázaných nástřelů. Necituje se. |
+| `gpt03:122` | není rozhodnutí | Rozlišení návrhů a rozhodnutí. |
+| `gpt03:620` | otevřené | Sloučení ostrovů s různou časovou škálou → R2 (MB §8), B1:60. |
+| `gpt03:715, 716` | není rozhodnutí | Koordinační tabulka. |
+| `gpt03:873` | otevřené | Úvod otevřených otázek → OQ-19 (UD:132-137). |
+| `gpt04:19, 571, 1209, 1213, 1253, 1587` | návrh | Identita a stav entity → PE-007, PE-008; ADR-005 (ADR-ENTITY-xxx k přijetí integrátorem). |
+| `gpt04:118` | není rozhodnutí | „Existing decision“ ze zakázaného nástřelu. Obsah drží PE-007 přes Final §2.4. |
+| `gpt04:1192, 1194` | není rozhodnutí | Koordinační tabulka. |
+| `gpt04:1418, 1534` | otevřené | Otevřené otázky a připravenost ke zmrazení. |
+| `gpt04:1524` | otevřené | Doporučuje samostatné rozhodnutí o kompatibilitě verzí modelů. V UD ani v ADR samostatně není (nejblíž OQ-24, ADR-015). Viz Otevřené. |
+| `gpt05:28, 607, 912, 913` | návrh | Mutace světa → PE-011, PE-018; ADR-013. |
+| `gpt05:486, 791, 801, 1028` | není rozhodnutí | Technický pojem „commit / transaction decision“, tedy rozhodnutí protokolu za běhu. |
+| `gpt05:619` | není rozhodnutí | Vložené CSS diagramu Mermaid (třída `.mermaid-decision`). |
+| `gpt05:900, 910, 1197` | není rozhodnutí | Koordinace a závislosti. |
+| `gpt05:1101, 1125, 1129` | → D-023, D-024 | Otázka transakčního koordinátoru. UD:65 a UD:79 cituje gpt05:1121-1129. Rozhodnuto USER-004 a USER-005. |
+| `gpt05:1166` | otevřené | Protokol synchronizace hranic → B1, PE-017, OQ-06. |
+| `gpt05:1222` | není rozhodnutí | Odkaz na oddíly zakázaného nástřelu. Necituje se. |
+| `gpt05:1226` | není rozhodnutí | Výhrada: návrhy nejsou přijatá rozhodnutí. |
+| `gpt06:17, 40, 579, 1169, 1177, 1185, 1193, 1201, 1209, 1217, 1225, 1249, 1257` | návrh | Multirate plánovač → PE-009, ADR-010. Jedna logická osa (gpt06:1177) je slučitelná s D-015 a D-016. |
+| `gpt06:1233` | návrh | Změna věrnosti zachová stav → PE-014, ADR-014. |
+| `gpt06:1241` | návrh | Zmeškané termíny → PE-020 (bez ADR). |
+| `gpt06:287, 291, 1052` | není rozhodnutí | Slovo v tabulce frekvencí. |
+| `gpt06:1152, 1156` | není rozhodnutí | Koordinační tabulka. |
+| `gpt07:17, 600, 1064, 1066, 1164` | návrh | Determinismus a replay → PE-010, PE-013; ADR-015, ADR-008. gpt07:1066 výslovně „not decisions already accepted“. |
+| `gpt07:9, 142` | není rozhodnutí | Metodická výhrada autora. |
+| `gpt07:670, 774, 801` | není rozhodnutí | „NPC decision“ je stav AI, ne rozhodnutí architektury. |
+| `gpt07:927` | otevřené | Atomický protokol fencingu → R7/K9 (MB §7, §8), ADR-009. |
+| `gpt07:1053` | není rozhodnutí | Koordinace. |
+| `gpt08:25, 31, 618, 1177, 1590` | návrh | Přechody věrnosti → PE-014, PE-016; ADR-014. |
+| `gpt08:63` | není rozhodnutí | Výhrada: syntéza není přijaté rozhodnutí. |
+| `gpt08:121` | otevřené | Společné úrovně věrnosti vs úrovně subsystémů → C-08 `FidelityLevel` (MB §5, rozhodnuto podmíněně). |
+| `gpt08:217, 344` | není rozhodnutí | Funkce rozhodování o věrnosti za běhu (technický pojem). gpt08:344 navíc odkazuje na nástřel. |
+| `gpt08:1164, 1545` | není rozhodnutí | Koordinace a závislosti. |
+| `gpt08:1405` | otevřené | Rozhodnutí mimo GPT-08 → USER-006, USER-007, OQ-18 (UD). |
+| `wi016:140` | není rozhodnutí | Nadpis oddílu. |
+| `wi016:141` | → D-013 | Otázka velikosti, uživatel ji potvrdil (reviews/WI-014:20). |
+| `zonio:9, 19, 257` | → D-001 | Rozdělení klient/server. zonio:9 je zdrojem i pro D-002. |
+| `zonio:68, 72` | → D-002 | Pravidlo důvěry, rozpor RZ-04. |
+| `zonio:11, 149, 259` | → D-003 | Kalibrovaný twin, rozpor RZ-02. |
+| `zonio:91, 260` | → D-004 | ARM desky. |
+| `zonio:140, 262` | → D-005 | Blender MCP. zonio:262 je zdrojem i pro D-006. |
+| `zonio:183` | → D-006 | Obsah za běhu. |
+| `zonio:264` | → D-007 | Umístění dokumentu, tickety. |
+| `zonio:258, 270, 272` | → D-008 | Research řízení času T1–T7. |
+| `zonio:14` | → D-009 | Nadpis zadání (zonio:16-19). |
+| `zonio:146` | otevřené | CC0 pro data → UD:185-190 (otázka uživatele). |
+| `zonio:246, 255` | není rozhodnutí | Brána fáze F0 a nadpis sekce 7. Rozhodnuté body sekce 7 jsou D-001, D-003 až D-008, otevřené body 4 a 5b jsou v oddílu Otevřené. |
+| `zonio:12` | není rozhodnutí | „uživatelském režimu“ = user-mode emulace procesů. |
+
+Souhrn: final 25, gpt01 14, gpt02 9, gpt03 9, gpt04 12, gpt05 18, gpt06 20, gpt07 12, gpt08 12, wi016 2, zonio 22 = 155. Kategorie: → D-xxx 25 řádků (final 3, gpt05 3, wi016 1, zonio 18), návrh 68, otevřené 13, není rozhodnutí 49. `final:828, 829` se počítá jako → D-xxx, ačkoli část bodů zůstává otevřená. Kontrolu dělá skript `artifacts/tmp/coverage.py` (outbox WI-021): 0 chybí, 0 navíc, 0 duplicit.

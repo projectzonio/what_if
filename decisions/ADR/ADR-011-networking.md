@@ -1,6 +1,6 @@
 # ADR-011: Síťová vrstva a replikace na klienta
 
-- **Stav:** Proposed — čeká na uživatele: USER-010 cílové platformy WebGL a mobil (`decisions/USER_DECISIONS.md:125-130`); USER-003 uzavřen (strop = 1×, `:10`)
+- **Stav:** Proposed — čeká na uživatele: USER-010 cílové platformy WebGL a mobil (`decisions/USER_DECISIONS.md:125-130`); USER-003 uzavřen (strop = 1×, `:10`) · DECISION_LOG (`decisions/DECISION_LOG.md`): D-016 (USER-003), D-001 (klient/server, RZ-04); USER-010 bez D
 - **Datum:** 2026-11-16 (šablona), 2026-11-24 (doplněno ve WI-010)
 - **PE:** PE-015 (`decisions/PE_REGISTER.md`)
 - **Rozpory:** žádný kritický C-ID; souvisí INT-10 (frekvence snapshotů při zrychlení)

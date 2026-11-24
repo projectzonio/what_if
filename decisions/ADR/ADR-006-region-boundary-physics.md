@@ -1,6 +1,6 @@
 # ADR-006: Fyzika na hranicích regionů a autorita fyzikálního ostrova
 
-- **Stav:** Proposed — čeká na uživatele: OQ-06 autorita kontaktu dvou ostrovů (`decisions/USER_DECISIONS.md:32-37`), OQ-19 velké ostrovy (`:132-137`)
+- **Stav:** Proposed — čeká na uživatele: OQ-06 autorita kontaktu dvou ostrovů (`decisions/USER_DECISIONS.md:32-37`), OQ-19 velké ostrovy (`:132-137`) · DECISION_LOG (`decisions/DECISION_LOG.md`): žádné D (OQ-06, OQ-19 otevřené)
 - **Datum:** 2026-11-16 (šablona), 2026-11-24 (doplněno ve WI-010)
 - **PE:** PE-006, PE-017 (`decisions/PE_REGISTER.md`)
 - **Rozpory:** C-01 epochy vlastnictví, C-06 kolize přes hranici regionů (`research/gpt/final_for_orchestrator.md:540-545`, `:572-577`); INT-02, INT-08; R3 (MB §8)

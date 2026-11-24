@@ -1,6 +1,6 @@
 # ADR-013: Mutace světa — commit, konvergence, aktivace
 
-- **Stav:** Accepted — USER-005 (první verze: stavby v jednom regionu) a USER-004 (ekonomická transakce v regionálním žurnálu) (`decisions/USER_DECISIONS.md:18-19`); kontrakt B3 zůstává Proposed (conditional) do V4 (viz `## Stav`)
+- **Stav:** Accepted — USER-005 (první verze: stavby v jednom regionu) a USER-004 (ekonomická transakce v regionálním žurnálu) (`decisions/USER_DECISIONS.md:18-19`); kontrakt B3 zůstává Proposed (conditional) do V4 (viz `## Stav`) · DECISION_LOG (`decisions/DECISION_LOG.md`): D-023, D-024
 - **Datum:** 2026-11-16 (šablona), 2026-11-24 (doplněno ve WI-010)
 - **PE:** PE-011 (`decisions/PE_REGISTER.md`)
 - **Rozpory:** C-04 sémantika revizí (`research/gpt/final_for_orchestrator.md:556-561`); INT-03; R4 `WorldRevision` (MB §8)

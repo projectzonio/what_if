@@ -1,6 +1,6 @@
 # ADR-009: Ownership Coordinator a fencing
 
-- **Stav:** Proposed (conditional) — podmínky: validace V3 a V5 (MB §9), benchmark Ownership (`research/gpt/final_for_orchestrator.md:893-905`), otevřené pořadí fencingu K9/R7
+- **Stav:** Proposed (conditional) — podmínky: validace V3 a V5 (MB §9), benchmark Ownership (`research/gpt/final_for_orchestrator.md:893-905`), otevřené pořadí fencingu K9/R7 · DECISION_LOG (`decisions/DECISION_LOG.md`): žádné D (K9/R7 otevřené)
 - **Datum:** 2026-11-16 (šablona), 2026-11-24 (doplněno ve WI-010)
 - **PE:** PE-012 (`decisions/PE_REGISTER.md`)
 - **Rozpory:** C-01 epochy vlastnictví, C-05 sémantika migrace (`research/gpt/final_for_orchestrator.md:540-545`, `:564-569`); R7 pořadí fencingu (MB §8)

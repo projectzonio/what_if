@@ -1,6 +1,6 @@
 # ADR-003: Gravity composition — specializovaní provideři, jednotné skládání
 
-- **Stav:** Proposed — čeká na uživatele: USER-008 detailní gravitace (`decisions/USER_DECISIONS.md:104-109`)
+- **Stav:** Proposed — čeká na uživatele: USER-008 detailní gravitace (`decisions/USER_DECISIONS.md:104-109`) · DECISION_LOG (`decisions/DECISION_LOG.md`): D-028, rozpor RZ-06 (R8, kdo skládá gravitaci); USER-008 bez D
 - **Datum:** 2026-11-16 (šablona), 2026-11-24 (doplněno ve WI-010)
 - **PE:** PE-005 (`decisions/PE_REGISTER.md`)
 - **Rozpory:** C-07 vlastnictví neinerciálních zrychlení (`research/gpt/final_for_orchestrator.md:580-585`)
