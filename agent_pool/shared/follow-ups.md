@@ -15,3 +15,10 @@
 - **R8 (nový rozpor v research/gpt):** kdo skládá gravitaci. Final §2.2 tabulka uvádí „Gravity composition — Gravity Service“ (`research/gpt/final_for_orchestrator.md:172`). Final §1.3 (`:113`), §3.3 (`:475`) a GPT-02 (`research/gpt/gpt02.md:60`, `:650`, `:754`) uvádějí Physics Runtime. MB i ADR-003 drží Physics. Doplnit do MB §8 a do wiki `planetary-engine-research` (nebo nechat na WI-021).
 - PE-019 (větvení) je v ADR jen částečně (ADR-008) a PE-020 (přetížení) nemá ADR. Kandidáti na ADR-017/018 po WI-021/WI-012.
 - `architecture/blockers/B*` stále odkazují na vypuštěné OQ (MB §7 K8). Patří do WI-021.
+
+## Z review WI-021 (2026-11-24)
+- **MB je zastaralý (RZ-07):** `architecture/MASTER_BASELINE.md:300` „Nic z tabulky není rozhodnuto“, §5 C-02/C-03/C-09 (`:214-221`) a §8 R1 (`:260`) neodpovídají rozhodnutím 2026-11-24. Odkazy MB §10 na UD míří na řádky z doby před WI-020. Spolu s úklidem blokátorů B* (K8) jeden dokumentační ticket.
+- `research/claude/wi016-megatower-sizing.md:134-138` navrhuje WI-017..WI-021 s jiným obsahem než dnešní tickety. Střelnice 300 m a parcela trafostanice (D-013 bod 2) nemají ticket.
+- V `USER_DECISIONS.md` chybí otázky: datová páteř (zonio:261, licence a zdroje dat) a kompatibilita verzí modelů (gpt04:1524, rozhodnout před implementací perzistence).
+- `research/claude/zonio-whatif-integration-20261123.md:284` (T7) odkazuje na dva zakázané nástřely. Kdo spustí T1–T7, je nesmí číst.
+- ADR-010: pokud uživatel u RZ-03 rozhodne, že What If kopie bublinu nemá, zjednodušit `## Stav`.
