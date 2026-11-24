@@ -4,7 +4,7 @@ Generováno z task_pool.json. Queue není spuštěný OS proces.
 
 ## Stav
 
-{"done": 17, "blocked": 1, "in_progress": 3}
+{"done": 17, "blocked": 1, "in_progress": 3, "todo": 1}
 
 ## Ready (volné)
 

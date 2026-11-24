@@ -20,3 +20,4 @@
 - [[workshop]], [[planetary-engine-research]]: uživatel uzavřel čas labu, RZ-03 a RZ-05 zavřené, ADR-010 bez bublin.
 - [[planetary-engine-research]]: jazyk jádra Rust označen za konečný, RZ-01 uzavřen; `AGENTS.md` a README už nepíšou, že je jazyk otevřený.
 - [[planetary-engine-research]]: D-030, C# kód se v první etapě neportuje.
+- [[planetary-engine-research]]: D-031, jazyk jádra rozhodne A/B test WI-022.

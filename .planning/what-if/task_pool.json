@@ -1059,6 +1059,35 @@
         "agent_pool/agents/claude/outbox/20261124T114146005196Z_WI-021.md",
         "agent_pool/shared/reviews/WI-021.md"
       ]
+    },
+    {
+      "id": "WI-022",
+      "title": "A/B test jazyka jádra: Rust (windows-gnu) vs C++ (MSVC) — běhová režie, FFI z Unity Mono",
+      "phase": "M3",
+      "priority": "P1",
+      "status": "todo",
+      "dependencies": [
+        "WI-011"
+      ],
+      "role": "Implementation",
+      "effort": "M",
+      "goal": "Uživatel 2026-11-25: „uděláme ab test, pokud rust přidá režie, tak zustaneme u c++“. Změřit na i3-1215U stejné kernely jádra v Rustu a v C++ a podle předem daného pravidla (brief) určit, zda Rust přidává režii.",
+      "scope": [
+        "experiments/core-lang-ab/: stejné kernely K1–K6 v Rustu a C++, runner s A/A kontrolou, výsledky jako JSON + souhrn.",
+        "FFI K5 z Unity Mono (mono.exe z editoru, bez Unity) a .NET 8."
+      ],
+      "acceptance": [
+        "Obě ramena dávají na stejných vstupech stejné výsledky (checksum); odchylka je nález, ne vynechaný kernel.",
+        "A/A kontrola ≤ 2 %, jinak je běh neplatný.",
+        "Souhrn uvádí poměr Rust/C++ každého kernelu s rozptylem a výsledek rozhodovacího pravidla z briefu; nic se neopravuje po pohledu na výsledek mimo jedno společné ladicí kolo."
+      ],
+      "verification": [
+        "Orchestrátor: zopakovat jeden kernel obou ramen, přepočítat poměry z JSON, přečíst kernely na shodu algoritmu."
+      ],
+      "preferred_agent": "claude",
+      "preferred_model": "sonnet",
+      "write_scope": "experiments/core-lang-ab/**",
+      "risks": "Různé překladače (LLVM 23 vs MSVC 14.51) měří i překladač, ne jen jazyk; popsat, nezamlčet. Notebook musí být volný."
     }
   ],
   "pool_path": "agent_pool",
