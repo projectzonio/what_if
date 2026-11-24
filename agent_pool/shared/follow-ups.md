@@ -22,3 +22,7 @@
 - V `USER_DECISIONS.md` chybí otázky: datová páteř (zonio:261, licence a zdroje dat) a kompatibilita verzí modelů (gpt04:1524, rozhodnout před implementací perzistence).
 - `research/claude/zonio-whatif-integration-20261123.md:284` (T7) odkazuje na dva zakázané nástřely. Kdo spustí T1–T7, je nesmí číst.
 - ADR-010: pokud uživatel u RZ-03 rozhodne, že What If kopie bublinu nemá, zjednodušit `## Stav`.
+
+## Z review WI-017, kolo 1 (2026-11-24)
+- Automatické měření s autem musí zapisovat ujetou vzdálenost; `valid` jen z fullscreenu propustil stojící auto. Pro další měření s autodrive převzít jako pravidlo briefu.
+- Wiki `workshop`: `build-client.ps1` nově potřebuje `sync-car.ps1` a `package-plugins.ps1` (doplnit při approve WI-017).
