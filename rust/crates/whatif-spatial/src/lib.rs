@@ -8,10 +8,14 @@
 pub const DEFAULT_CELL_SIZE_METERS: f64 = 32_768.0;
 
 /// Reference frame identifier (`PE-004`, MB §3.2).
+///
+/// Width (`u64`) is a proposal; format/generator remains open (`B4:60`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Default)]
 pub struct FrameId(pub u64);
 
 /// Spatial anchor identifier within a reference frame (`PE-004`, MB §3.2).
+///
+/// Width (`u64`) is a proposal; format/generator remains open (`B4:60`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Default)]
 pub struct AnchorId(pub u64);
 
@@ -34,18 +38,24 @@ pub struct SpatialState {
 
 impl SpatialState {
     /// Normalizes `local` into `[0.0, cell_size)` and carries whole cells into `cell` (`PE-004`).
+    ///
+    /// Atomic on error: `self` is left unchanged if any axis fails validation or overflows `i64`.
     pub fn normalize(&mut self, cell_size: f64) -> Result<(), SpatialError> {
+        const MAX_SHIFT_BOUND: f64 = 18_446_744_073_709_551_616.0; // 2^64, exact in f64
+
         if !cell_size.is_finite() || cell_size <= 0.0 {
             return Err(SpatialError::InvalidCellSize);
         }
+        let mut next_cell = self.cell;
+        let mut next_local = self.local;
         for i in 0..3 {
-            let x = self.local[i];
+            let x = next_local[i];
             if !x.is_finite() {
                 return Err(SpatialError::NonFiniteCoordinate);
             }
             if (0.0..cell_size).contains(&x) {
                 if x == 0.0 {
-                    self.local[i] = 0.0;
+                    next_local[i] = 0.0;
                 }
                 continue;
             }
@@ -62,14 +72,17 @@ impl SpatialState {
                     rem = 0.0;
                 }
             }
-            if !shift.is_finite() || shift < i64::MIN as f64 || shift > i64::MAX as f64 {
+            if !shift.is_finite() || !(-MAX_SHIFT_BOUND..=MAX_SHIFT_BOUND).contains(&shift) {
                 return Err(SpatialError::CellOverflow);
             }
-            self.cell[i] = self.cell[i]
-                .checked_add(shift as i64)
+            let sum = i128::from(next_cell[i])
+                .checked_add(shift as i128)
                 .ok_or(SpatialError::CellOverflow)?;
-            self.local[i] = if rem == 0.0 { 0.0 } else { rem };
+            next_cell[i] = i64::try_from(sum).map_err(|_| SpatialError::CellOverflow)?;
+            next_local[i] = if rem == 0.0 { 0.0 } else { rem };
         }
+        self.cell = next_cell;
+        self.local = next_local;
         Ok(())
     }
 
@@ -116,5 +129,37 @@ mod tests {
 
         let mut ovf = state([i64::MAX, 0, 0], [DEFAULT_CELL_SIZE_METERS, 0.0, 0.0]);
         assert_eq!(ovf.normalize_default(), Err(SpatialError::CellOverflow));
+    }
+
+    #[test]
+    fn error_leaves_state_bitwise_unchanged() {
+        let mut s = state([0, 0, 0], [40_000.0, 0.0, f64::NAN]);
+        let orig_cell = s.cell;
+        let orig_bits = [
+            s.local[0].to_bits(),
+            s.local[1].to_bits(),
+            s.local[2].to_bits(),
+        ];
+        assert_eq!(s.normalize_default(), Err(SpatialError::NonFiniteCoordinate));
+        assert_eq!(s.cell, orig_cell);
+        assert_eq!(
+            [s.local[0].to_bits(), s.local[1].to_bits(), s.local[2].to_bits()],
+            orig_bits
+        );
+    }
+
+    #[test]
+    fn handles_exact_pow2_63_cell_shift_without_silent_saturation() {
+        let two_63_cells = 2.0_f64.powi(63) * DEFAULT_CELL_SIZE_METERS;
+
+        let mut ovf = state([0, 0, 0], [two_63_cells, 0.0, 0.0]);
+        assert_eq!(ovf.normalize_default(), Err(SpatialError::CellOverflow));
+        assert_eq!(ovf.cell, [0, 0, 0]);
+        assert_eq!(ovf.local[0].to_bits(), two_63_cells.to_bits());
+
+        let mut ok = state([-5, 0, 0], [two_63_cells, 0.0, 0.0]);
+        ok.normalize_default().unwrap();
+        assert_eq!(ok.cell, [i64::MAX - 4, 0, 0]);
+        assert_eq!(ok.local, [0.0, 0.0, 0.0]);
     }
 }

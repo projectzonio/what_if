@@ -30,4 +30,4 @@ Assert(carryRc == WorldInstantNative.Ok && carried == new RawInstant(6, 0), $"Ca
 int ovfRc = WorldInstantNative.AddQuanta(new(long.MaxValue, ulong.MaxValue), new(0, 1), out _);
 Assert(ovfRc == WorldInstantNative.ErrOverflow, $"Expected overflow, got {ovfRc}");
 
-Console.WriteLine("WhatIf.TimeInterop P/Invoke test PASSED (6 vectors + carry + overflow).");
+Console.WriteLine("WhatIf.TimeInterop P/Invoke test PASSED (5 vectors + carry + overflow).");
