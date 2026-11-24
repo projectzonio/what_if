@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- WI-013: What If Workshop shared domain model (site plots, bare-floor building generator with floor bands/halls,
+       system slots, swappable module registry, teleport elevator, PC UTC clock).
+       netstandard2.1, no package or project references, no Unity types, C# 8. -->
+  <PropertyGroup>
+    <TargetFramework>netstandard2.1</TargetFramework>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <Nullable>disable</Nullable>
+    <AssemblyName>WhatIf.Workshop</AssemblyName>
+    <RootNamespace>WhatIf.Workshop</RootNamespace>
+    <Version>0.1.0</Version>
+  </PropertyGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="WhatIf.Workshop.Tests" />
+  </ItemGroup>
+</Project>
