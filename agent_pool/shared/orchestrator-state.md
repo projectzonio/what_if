@@ -29,7 +29,7 @@ Přepisuje se (ne připisuje) na konci každé relace orchestrátora. Nástroj: 
 - Push do `projectzonio/what_if` (vše lokální).
 
 ## Next step
-1. Až `pool.py next` řekne u WI-014 START: `pool.py handoff WI-014` a dát uživateli prompt v code blocku. Brief je hotový.
+1. **Předáno 2026-11-24 (uživatel: „Děláme na WI ticketech“):** WI-014 (implementace) + WI-002, WI-003, WI-007 (research) = kapacita 6/6. Briefy research mají Knowledge pointers a WI-007 navíc oddíl Dílna (3 otázky z inboxu). Další na řadě jsou WI-004 a WI-005 (research), až se uvolní jednotka. Review: `branch-scope.py`, `check.ps1`, `verify-hygiene.ps1`; u research ověřit citace (research-rules §8).
 2. Před WI-015: zapsat `engine-unity/NightRacer/Assets/Scripts/Workshop/**` a `Assets/Scenes/Workshop.unity` na whitelist RG-237 v race_game a ověřit, že se nekříží s aktivními RG-2xx. Vyřešit, jak worktree pro WI ticket v race_game vznikne (`scripts/new-worktree.ps1` přijímá jen `RG-\d{3}`).
 3. Po review WI-014: doplnit do `wiki/entity/workshop.md` sources serveru a dat (`src/WhatIf.Workshop.Server/**`, `data/workshop/**`, `architecture/workshop/**`).
 4. RG-239/RG-240 se řídí handoverem race_game.
