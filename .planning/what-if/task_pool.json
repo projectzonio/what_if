@@ -117,7 +117,7 @@
       "title": "Blokátor 1: autorita interakce mezi fyzikálními ostrovy (PE-017, INT-08, INT-11, C-05, C-06)",
       "phase": "M1",
       "priority": "P0",
-      "status": "todo",
+      "status": "done",
       "dependencies": [
         "WI-001"
       ],
@@ -147,16 +147,24 @@
         "job_id": "20261124T064515423722Z_WI-002",
         "agent": "claude",
         "model": "sonnet",
-        "status": "pending",
-        "created_at": "2026-11-24T06:45:15Z"
-      }
+        "status": "complete",
+        "created_at": "2026-11-24T06:45:15Z",
+        "started_at": "2026-11-24T06:58:56Z",
+        "completed_at": "2026-11-24T07:05:32Z"
+      },
+      "evidence": [
+        "agent_pool/agents/claude/outbox/20261124T064515423722Z_WI-002.md",
+        "agent_pool/shared/reviews/WI-002.md"
+      ],
+      "reviewer": "claude-opus-5.5-orchestrator",
+      "reviewed_at": "2026-11-24T07:31:14Z"
     },
     {
       "id": "WI-003",
       "title": "Blokátor 3: aktivace mutací a závislé fyzikální reprezentace (PE-011, INT-03, INT-12, C-04)",
       "phase": "M1",
       "priority": "P0",
-      "status": "todo",
+      "status": "done",
       "dependencies": [
         "WI-001"
       ],
@@ -186,9 +194,17 @@
         "job_id": "20261124T064516071729Z_WI-003",
         "agent": "claude",
         "model": "sonnet",
-        "status": "pending",
-        "created_at": "2026-11-24T06:45:16Z"
-      }
+        "status": "complete",
+        "created_at": "2026-11-24T06:45:16Z",
+        "started_at": "2026-11-24T07:01:44Z",
+        "completed_at": "2026-11-24T07:08:50Z"
+      },
+      "evidence": [
+        "agent_pool/agents/claude/outbox/20261124T064516071729Z_WI-003.md",
+        "agent_pool/shared/reviews/WI-003.md"
+      ],
+      "reviewer": "claude-opus-5.5-orchestrator",
+      "reviewed_at": "2026-11-24T07:31:14Z"
     },
     {
       "id": "WI-004",
@@ -291,7 +307,7 @@
       "title": "Balík rozhodnutí pro uživatele: USER-001..010 a OQ-01..33 s doporučeními",
       "phase": "M0",
       "priority": "P0",
-      "status": "todo",
+      "status": "done",
       "dependencies": [
         "WI-001"
       ],
@@ -316,9 +332,17 @@
         "job_id": "20261124T064516750540Z_WI-007",
         "agent": "claude",
         "model": "sonnet",
-        "status": "pending",
-        "created_at": "2026-11-24T06:45:16Z"
-      }
+        "status": "complete",
+        "created_at": "2026-11-24T06:45:16Z",
+        "started_at": "2026-11-24T07:18:12Z",
+        "completed_at": "2026-11-24T07:25:41Z"
+      },
+      "evidence": [
+        "agent_pool/agents/claude/outbox/20261124T064516750540Z_WI-007.md",
+        "agent_pool/shared/reviews/WI-007.md"
+      ],
+      "reviewer": "claude-opus-5.5-orchestrator",
+      "reviewed_at": "2026-11-24T07:31:14Z"
     },
     {
       "id": "WI-008",
@@ -506,7 +530,7 @@
       "title": "Dílna: localhost server WhatIf.Workshop.Server (HTTP + WebSocket, protokol v0)",
       "phase": "W1",
       "priority": "P0",
-      "status": "todo",
+      "status": "done",
       "dependencies": [
         "WI-013"
       ],
@@ -519,7 +543,7 @@
       ],
       "acceptance": [
         "Endpointy podle PROTOCOL-v0.md, vazba jen na 127.0.0.1; test spustí server na volném portu a projde health, site, building (hlavička bez columns/slots), floor (GET /v0/buildings/{id}/floors/{index}), modules, clock, elevator a WebSocket události clock + occupant-moved.",
-        "Výměna implementace modulu jen změnou data/workshop/modules.json; restart serveru zachová stav.",
+        "Výměna implementace modulu jen změnou data/workshop/modules.v0.json; restart serveru zachová stav.",
         "scripts/check.ps1 a scripts/verify-hygiene.ps1 exit 0.",
         "building.skyscraper.v0.json = potvrzená velikost z WI-016 §5 (108 pater, vrchol 414,8 m ± 0,01 m, test); site.v0.json s parcelami building 160 × 120 m, substation, generator-yard a venkovní střelnicí 300 m bez překryvu (test).",
         "Hlavička budovy neobsahuje columns ani slots, klient čte patra jednotlivě (review WI-013: obří věž má desítky tisíc slotů); patro karting má 0 vnitřních sloupů (test)."
@@ -535,9 +559,17 @@
         "job_id": "20261124T064514776245Z_WI-014",
         "agent": "claude",
         "model": "sonnet",
-        "status": "pending",
-        "created_at": "2026-11-24T06:45:14Z"
-      }
+        "status": "complete",
+        "created_at": "2026-11-24T06:45:14Z",
+        "started_at": "2026-11-24T06:58:04Z",
+        "completed_at": "2026-11-24T07:24:14Z"
+      },
+      "evidence": [
+        "agent_pool/agents/claude/outbox/20261124T064514776245Z_WI-014.md",
+        "agent_pool/shared/reviews/WI-014.md"
+      ],
+      "reviewer": "claude-opus-5.5-orchestrator",
+      "reviewed_at": "2026-11-24T07:32:05Z"
     },
     {
       "id": "WI-015",

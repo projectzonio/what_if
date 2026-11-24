@@ -9,6 +9,18 @@ sources:
   - src/WhatIf.Workshop/Clock.cs
   - src/WhatIf.Workshop/WorkshopDefaults.cs
   - tests/WhatIf.Workshop.Tests/Program.cs
+  - src/WhatIf.Workshop.Server/WorkshopServerHost.cs
+  - src/WhatIf.Workshop.Server/WorkshopEventHub.cs
+  - src/WhatIf.Workshop.Server/WorkshopStateStore.cs
+  - src/WhatIf.Workshop.Server/ProtocolModels.cs
+  - src/WhatIf.Workshop.Server/Program.cs
+  - tests/WhatIf.Workshop.Server.Tests/Program.cs
+  - architecture/workshop/PROTOCOL-v0.md
+  - data/workshop/building.skyscraper.v0.json
+  - data/workshop/site.v0.json
+  - data/workshop/modules.v0.json
+  - tools/whatif-workshop/run-server.ps1
+  - agent_pool/shared/reviews/WI-014.md
   - agent_pool/shared/reviews/WI-013.md
   - research/claude/wi016-megatower-sizing.md
   - agent_pool/shared/briefs/WI-013.md
@@ -31,7 +43,7 @@ aliases:
 
 # Dílna (Workshop): mrakodrap s holými patry ve velkoměstě Planety 2.0
 
-Fáze W1. Uživatel 2026-11-23: „Mrakodrap ve městě, trafostanice + generátory, rozvodná síť, datová síť, datacentrum... stačí holá patra“; týž den: „Mrakodrap chci obrovský, aby se vešela dráha na motokáru, střelnice, datacentrum.“ Stav: model hotový (WI-013 schválen 2026-11-24), server WI-014 a Unity scéna WI-015 čekají; velikost navrhl research WI-016 (schválen).
+Fáze W1. Uživatel 2026-11-23: „Mrakodrap ve městě, trafostanice + generátory, rozvodná síť, datová síť, datacentrum... stačí holá patra“; týž den: „Mrakodrap chci obrovský, aby se vešela dráha na motokáru, střelnice, datacentrum.“ Stav: model (WI-013) a localhost server (WI-014) hotové a schválené 2026-11-24, Unity scéna WI-015 čeká; velikost navrhl research WI-016 (schválen).
 
 ## Architektura (rozhodnuto 2026-11-23)
 - Model `src/WhatIf.Workshop` (`netstandard2.1`, bez balíčků a Unity typů) sdílí server i Unity jako DLL, stejně jako knihovny [[what-if-planet-runtime]].
@@ -47,6 +59,19 @@ Fáze W1. Uživatel 2026-11-23: „Mrakodrap ve městě, trafostanice + generát
 - Pás (`FloorBandSpec`) má `id`, `fromFloor`, `floorCount`, `floorHeight`, `columnSpacing` a `slotKinds`. Překryv pásů nebo přesah `floorCount` hodí výjimku se jménem pásu. Hala (`columnSpacing = 0`) má sloupy jen po obvodu a nejvýš 4 velké sloty kolem jádra.
 - Role v0: `clock` → `pc`, `elevator` → `teleport`, `building-generator` → `grid-v0` (`WorkshopDefaults.CreateRegistry`). Chybějící výběr vyhodí výjimku, tichý default neexistuje.
 - Změřený objem (Release, WI-013): budova 150 × 150 m / 300 pater se generuje 38 ms. Běžné patro má 361 slotů a 391 sloupů, celá budova 107 229 slotů. Klient proto dostává jen hlavičku budovy a jednotlivá patra, ne celý `BuildingDef` (WI-014).
+
+## Server v kódu (WI-014, `src/WhatIf.Workshop.Server`)
+- `net8.0` + ASP.NET Core minimal API, 0 NuGet balíčků. Poslouchá jen `127.0.0.1` (výchozí port 5280, `0` = volný port). Spuštění: `powershell -NoProfile -ExecutionPolicy Bypass -File tools/whatif-workshop/run-server.ps1 -Port 5280 -StateDir artifacts/workshop`.
+- Protokol v0 popisuje `architecture/workshop/PROTOCOL-v0.md`. Každá odpověď nese `protocol: v0` a pole DTO na kořeni, takže Unity čte `JsonUtility.FromJson<FloorDef>` bez obálky.
+- Endpointy:
+  - `GET /v0/health`, `/v0/site`, `/v0/modules`, `/v0/clock`, `/v0/state`;
+  - `GET /v0/buildings/{id}` vrací hlavičku bez `columns`/`slots` (11 kB pro 108 pater);
+  - `GET /v0/buildings/{id}/floors/{index}` vrací celé patro, neznámé id nebo index = 404;
+  - `POST /v0/elevator/request`;
+  - WebSocket `/v0/events` (`clock` 1 Hz a `occupant-moved`).
+- Data jsou v `data/workshop/`. `building.skyscraper.v0.json` = spec z WI-016: 160 × 120 m, 108 pater, 414,8 m, jádro 36 × 20 m na (62, 50), 8 výtahů 4 × 4 m a 2 schodiště, 6 pásů (patro 5 `karting` je hala, 0 vnitřních sloupů). `site.v0.json` obsahuje věž, trafostanici, generátory, venkovní střelnici `range-300` (320 × 30 m) a ulice. `modules.v0.json` určuje výběr modulů. Pořadí hledání výběru: `--modules-file` > `<state-dir>/modules.v0.json` > `data/workshop`.
+- Stav osazenstva je `<state-dir>/state.v0.json`. Zapisuje se atomicky (tmp + rename) a po restartu se načte.
+- `totalHeight` je součet floatů (`414.8000000000007`). Výšky proto porovnávej s tolerancí.
 
 ## Velikost (WI-016, všechno návrh, nezměřeno)
 - Doporučení: 160 × 120 m, 108 pater, ≈ 415 m. Pásy: technika, 2 patra datacentra, motokárová hala 12 m bez sloupů (trať 800 m), střelnice 10 / 25 / 50 m. Střelnice 300 m se do věže nevejde (potřebuje ≥ 290 m otevřeno k nebi), patří na venkovní parcelu.
