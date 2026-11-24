@@ -620,7 +620,14 @@
       "preferred_agent": "claude",
       "preferred_model": "sonnet",
       "write_scope": "race_game: engine-unity/NightRacer/Assets/Scripts/Workshop/**, engine-unity/NightRacer/Assets/Scenes/Workshop.unity",
-      "risks": "Křížení s aktivní What If linií race_game (RG-2xx, PlanetView.cs); koordinace přes orchestrátora race_game."
+      "risks": "Křížení s aktivní What If linií race_game (RG-2xx, PlanetView.cs); koordinace přes orchestrátora race_game.",
+      "dispatch": {
+        "job_id": "20261124T073558745752Z_WI-015",
+        "agent": "claude",
+        "model": "sonnet",
+        "status": "pending",
+        "created_at": "2026-11-24T07:35:58Z"
+      }
     },
     {
       "id": "WI-016",
