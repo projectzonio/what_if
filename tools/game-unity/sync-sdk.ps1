@@ -31,3 +31,4 @@ foreach ($name in 'NightRacer.Streaming', 'NightRacer.Mods', 'NightRacer.Nitro',
     if ($LASTEXITCODE -ne 0) { throw "dotnet build failed for $name ($LASTEXITCODE)" }
     Copy-IfChanged (Join-Path $o "$name.dll") $dst
 }
+& "$PSScriptRoot/../whatif-workshop/sync-workshop-dll.ps1"   # WI-015: WhatIf.Workshop.dll from the what_if tag in tools/whatif-workshop/WHATIF_REF (Assets/Scripts/Workshop)

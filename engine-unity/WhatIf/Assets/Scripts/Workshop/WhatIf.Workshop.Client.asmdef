@@ -1,0 +1,16 @@
+{
+    "name": "WhatIf.Workshop.Client",
+    "rootNamespace": "WhatIf.Workshop.Client",
+    "references": [],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": true,
+    "precompiledReferences": [
+        "WhatIf.Workshop.dll"
+    ],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}
