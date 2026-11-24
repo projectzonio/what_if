@@ -3,6 +3,8 @@
 Přepisuje se (ne připisuje) na konci každé relace orchestrátora. Nástroj: `python -X utf8 -I tools/review/trim-handover.py` (limit 12 kB).
 
 ## Resume here
+**2026-11-25: uživatel uzavřel čas labu (D-029), znovu se neptat.** Realita 1 = Zonio lab: zobrazení Zonio simulací, interaktivní frontend s fyzikou reálného světa, simulace jednotek zrychlují čas. Realita 2 = What If online i kampaň: čas serveru, bez manipulace. RZ-03 a RZ-05 zavřené, T1–T7 bez předmětu. **WI-011 a WI-012 jsou v `review`**, review ještě neproběhlo; WI-017 běží (Rework 1).
+
 **2026-11-24 noc (orchestrátor race_game, cross-repo): WI-021 schválen, WI-017 vrácen (Rework 1), předány WI-011 a WI-012.**
 - **WI-021 approve** (merge `3ca0770`, `reviews/WI-021.md`): `decisions/DECISION_LOG.md` D-001..D-028, RZ-01..RZ-07. Wiki `planetary-engine-research` + RAG případ `wi-decision-log`, vyhodnocení 21/21. Nové rozhodnutí uživatele = nový řádek D-xxx + značka na konci existujícího řádku v `USER_DECISIONS.md`.
 - **WI-017 Rework 1** (brief, sekce „Rework 1“). Orchestrátor pustil postavený build a nafotil autodrive: auto v m5 **nevyjelo z boxů** (nejbližší vrchol osy ležel za jádrem), takže P95 1,7 / 2,4 ms neplatí. Levá bariéra chybí na celé jižní rovince (~130 m). Důkaz `race_game/artifacts/tmp/wi017-probe/sheet.png`, skript `race_game/artifacts/tmp/wi017_probe.ps1` (znovu použitelný po reworku). Uživatel ještě nejel.
@@ -12,15 +14,12 @@ Přepisuje se (ne připisuje) na konci každé relace orchestrátora. Nástroj: 
 
 ## Decisions inbox (user)
 - **Z WI-021, nerozhodnuto (doporučení orchestrátora):**
-  - RZ-03 bublina v What If mrakodrapu: ne, celá kopie na čase serveru, Zonio čas jen v odtrženém Zonio labu.
   - RZ-04 klient je jen původce příkazů, autorita stavu i účinku je server: potvrdit.
-  - RZ-05 zrychlení v single-playeru: rozhodnout se specifikací Dílny, do té doby 1×.
   - RZ-06 / USER-008: potvrdit Physics jako jediného skladatele gravitace.
   - Datová páteř (zonio:261) a CC0 pro data: odložit na F4.
-- **Specifikace dvojí Dílny** (uživatel slíbil „po 5“). Pak založit tickety pro zobrazovač Zonio lab a pro kopii ve What If.
-- Kdy spustit výzkum T1–T7 (návrat bubliny na čas světa). V režimu Zonio lab možná zbytečné, ověřit se specifikací.
+- Realita 1 (Zonio lab): reality jsou rozhodnuté (D-029), chybí jen rozsah interaktivity a fyziky. Doptat se až při zakládání ticketu na zobrazovač.
 - **`audit/`**: jen rejstřík ID, nebo také zakázaný?
-- Dílna: výklad offline/online; platí CC0-only i pro data?
+- Dílna: katalog `PROVISIONAL`/`CALIBRATED` v realitě 2; platí CC0-only i pro data?
 
 ## Pending from the user
 - Push do `projectzonio/what_if`: uživatel 2026-11-24 řekl ne, vše zůstává lokálně.
