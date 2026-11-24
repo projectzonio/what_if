@@ -13,7 +13,7 @@ Canonical backlog: `task_pool.json` (tickety WI-001..012, fáze M0–M3). `TASKS
 
 ## Zdroje (čtou se odzadu)
 
-`research/gpt/final_for_orchestrator.md` → `research/gpt/gpt01..08.md` → `research/worker-0N/w0N-supplement-01.md` → `w0N-original.md` → `audit/`. Detailní stopa: `integration/SOURCE_TRACE.md` (WI-001).
+Platí jen `research/gpt/` (uživatel 2026-11-24): 1. `research/gpt/final_for_orchestrator.md`, 2. `research/gpt/gpt01..08.md`. `research/worker-0N/**` (W01–W09) byly jen nástřel: smazané a v gitu zablokované, nečti je, necituj a neobnovuj. `audit/` a `integration/` z nich vznikly: ber je jen jako rejstřík ID (C-/NC-/OQ-/INT-/PE-), nikdy jako zdroj tvrzení.
 
 ## Kód a nástroje
 

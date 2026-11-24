@@ -15,9 +15,9 @@ Rules: `AGENTS.md`, `.planning/what-if/docs/decisions.md` (PD-001..), `agent_poo
 - **Step back at the second rework** of the same ticket: change the mechanism, do not patch the same approach again.
 
 ## What If specifics
-- **Sources are read from the back (user, 2026-11-16):** `research/gpt/final_for_orchestrator.md` first, then `research/gpt/gpt0N.md`, then `research/worker-0N/w0N-supplement-01.md`, then `w0N-original.md`, then `audit/`. A higher layer overrides a lower only where it says so; contradictions are reported (they are "blind work" findings, not model errors), never silently resolved.
+- **Sources (user, 2026-11-24; replaces the 2026-11-16 order):** only `research/gpt/` is valid: 1. `research/gpt/final_for_orchestrator.md`, 2. `research/gpt/gpt01..08.md`. `research/worker-0N/**` (W01–W09 originals and supplements) were only drafts: deleted, blocked in git (`.gitignore` + `scripts/verify-hygiene.ps1`); never read, cite or restore them. `audit/` and `integration/` were derived from those drafts: use them only as an ID register (C-/NC-/OQ-/INT-/PE-), never as a source of a claim. Contradictions inside `research/gpt` are reported with both citations. GPT output is a proposal: ADRs are `Accepted` only after the user decided.
 - GPT output is a proposal, never an accepted decision. ADR status `Accepted` only after the user decided (`decisions/USER_DECISIONS.md`).
-- Originals in `research/**` are not overwritten; integration goes into new files (`w0N-integration-note.md`, `architecture/**`).
+- Originals in `research/**` are not overwritten; integration goes into new files (`architecture/**`, `decisions/**`).
 - External GPT output enters through intake only: orchestrator copies it into `research/gpt/`, cleans UI junk (`python` one-offs, see `wiki/concept/agent-harness-traps.md`), commits as its own commit. External workers take no slot and never write to the pool.
 - Model budget (user, 2026-11-16): subagents and workers on Sonnet; Opus only where the ticket says so (WI-006, WI-010). Fable only with explicit per-ticket permission.
 - The C# planetary engine and world generator (`src/WhatIf.*`) were developed in race_game as What If's test bed; their wiki is `wiki/entity/what-if-planet-*.md`, history `.planning/what-if/docs/race_game-lane-history/`. race_game still carries its own copy until the user retires that lane.

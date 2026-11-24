@@ -2,6 +2,7 @@
 #  - no binaries / build output (dll exe pdb so dylib, bin/ obj/ target/ artifacts/ .vs/), no secrets files (.env, *.pfx, *.key)
 #  - no file over 1 MB (raw run data stays local + a SHA-256 list)
 #  - no ChatGPT UI junk in research/ (favicons, utm_source=chatgpt.com, images.openai.com)
+#  - no research/worker-0N files (W01-W09 drafts, banned by the user 2026-11-24)
 #  - task_pool.json valid (pool.py validate)
 # Simplified from race_game scripts/verify-hygiene.ps1 (Unity/KN5 rules removed).
 . "$PSScriptRoot/_common.ps1"
@@ -12,7 +13,8 @@ Exit-OnError {
         $bad = @()
         foreach ($f in $files) {
             $n = $f.Replace([string][char]92, '/')
-            if ($n -match '\.(dll|exe|pdb|so|dylib|pfx|key|pem)$') { $bad += "$n : binary or key file" }
+            if ($n -like 'research/worker-*') { $bad += "$n : research/worker-0N drafts are banned (user 2026-11-24), only research/gpt is valid" }
+            elseif ($n -match '\.(dll|exe|pdb|so|dylib|pfx|key|pem)$') { $bad += "$n : binary or key file" }
             elseif ($n -match '(^|/)(bin|obj|target|artifacts|\.vs)/') { $bad += "$n : build output" }
             elseif ($n -match '(^|/)\.env(\.|$)' -and $n -notmatch 'example') { $bad += "$n : secrets file" }
             elseif ((Get-Item -LiteralPath $f).Length -gt 1MB) { $bad += "$n : larger than 1 MB" }

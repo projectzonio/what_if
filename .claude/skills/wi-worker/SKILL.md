@@ -14,7 +14,7 @@ Rules: `AGENTS.md`, your brief `agent_pool/shared/briefs/WI-0xx.md` (newest date
 4. Do not read old transcripts for facts — the orchestrator puts them into the brief.
 
 ## Work
-- **Read sources from the back:** `research/gpt/final_for_orchestrator.md` first, then `research/gpt/gpt0N.md`, `research/worker-0N/w0N-supplement-01.md`, `w0N-original.md`, `audit/`. Documents are 40–110 kB: grep the section you need (`Grep` with `-n`, `Read` with offset/limit), never open a whole file.
+- **Sources (user, 2026-11-24; replaces the 2026-11-16 order):** only `research/gpt/` is valid: 1. `research/gpt/final_for_orchestrator.md`, 2. `research/gpt/gpt01..08.md`. `research/worker-0N/**` (W01–W09 originals and supplements) were only drafts: deleted, blocked in git (`.gitignore` + `scripts/verify-hygiene.ps1`); never read, cite or restore them. `audit/` and `integration/` were derived from those drafts: use them only as an ID register (C-/NC-/OQ-/INT-/PE-), never as a source of a claim. Contradictions inside `research/gpt` are reported with both citations. GPT output is a proposal: ADRs are `Accepted` only after the user decided. Documents are 40–110 kB: grep the section you need (`Grep` with `-n`, `Read` with offset/limit), never open a whole file.
 - **Every claim in a deliverable carries its source** (`file §section` or `path:lines`). Numbers are "návrh, nezměřeno" unless measured; never invent values. A contradiction between sources is reported with both citations, not resolved silently.
 - Do not overwrite `research/**` originals; write only your owned paths.
 - Decisions that belong to the user (USER-001..010, `audit/OPEN_QUESTIONS.md`) are listed with a recommendation, not decided.

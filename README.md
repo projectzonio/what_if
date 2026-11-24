@@ -10,9 +10,9 @@ Architektonický výzkum univerzální simulační platformy: jeden autoritativn
 
 | Krok | Stav |
 | --- | --- |
-| Výzkumy W01–W09 | hotovo, `research/worker-0N/w0N-original.md` |
+| Výzkumy W01–W09 | jen nástřel, smazáno 2026-11-24, nepoužívat |
 | Audit W10 v0.1 (cross-system validace) | hotovo, `audit/WORKER_10_REVIEW.md` |
-| Doplňující výzkumy W01–W09 podle W10 §12 | hotovo, `research/worker-0N/w0N-supplement-01.md` (Claude Sonnet subagenti) |
+| Doplňující výzkumy W01–W09 podle W10 §12 | jen nástřel, smazáno 2026-11-24, nepoužívat |
 | Sloučení: rozpory, otevřené otázky, kontrakty | hotovo, `audit/CONFLICTS.md`, `audit/OPEN_QUESTIONS.md`, `integration/` |
 | GPT-01..08 (osm návrhů řešení konfliktů) a integrované hodnocení | hotovo, `research/gpt/` (`final_for_orchestrator.md`) |
 | Rozhodnutí uživatele (OQ priorita 1) | čeká, podklad WI-007 |
@@ -22,7 +22,7 @@ Architektonický výzkum univerzální simulační platformy: jeden autoritativn
 ## Struktura
 
 ```
-research/worker-01..09/   původní výzkumy (w0N-original.md) a doplňky (w0N-supplement-NN.md)
+research/gpt/             jediný platný výzkum (final_for_orchestrator.md, gpt01..08.md); research/worker-0N smazán 2026-11-24
 research/gpt/             GPT-01..08 a final_for_orchestrator.md (integrované hodnocení, nejvyšší vrstva)
 architecture/             konsolidovaná architektura (po druhém auditu W10)
 integration/              graf závislostí, kontrakty rozhraní, integrační roadmapa
@@ -54,7 +54,7 @@ agent_pool/ wiki/         pool a znalostní vrstva (druhý mozek)
 - `w0N-original.md` se obsahově nemění. Opravily se jen zbytky z kopírování z ChatGPT UI. Rozpory se řeší v `audit/CONFLICTS.md` a v doplňcích, ne přepisem originálu.
 - Rozpory mezi W01–W09 vznikly paralelní prací naslepo. Nejde o chybu autora.
 - Diagramy se píší jako ```` ```mermaid ```` bloky, GitHub je vykreslí.
-- Nový výzkum: zadání do `audit/`, výstup do `research/worker-0N/w0N-supplement-NN.md`, nové rozpory do `audit/CONFLICTS.md`.
+- Nový výzkum: zadání do `audit/`, výstup do `research/claude/` nebo `research/gpt/`, nové rozpory do `audit/CONFLICTS.md`.
 
 ## Asset Library
 
