@@ -10,3 +10,8 @@
 - race_game `Directory.Build.props` (`ArtifactsPath = artifacts/`) vyřadí zdroje pod `artifacts/` z globu — past pro každý další what_if -> race_game DLL sync (zdroj rozbalovat mimo repo, WI-015 používá `D:/workspace/dev-cache/`).
 - race_game `Packages/manifest.json` nemá modul `screencapture`; snímky přes `ReadPixels` (patří do race_game wiki `unity-build-pipeline`).
 - Klient Dílny kreslí jen aktuální patro, sloty se nekreslí, WebSocket `occupant-moved` se jen loguje (v0 = jeden hráč).
+
+## Z review WI-010 (2026-11-24)
+- **R8 (nový rozpor v research/gpt):** kdo skládá gravitaci. Final §2.2 tabulka uvádí „Gravity composition — Gravity Service“ (`research/gpt/final_for_orchestrator.md:172`). Final §1.3 (`:113`), §3.3 (`:475`) a GPT-02 (`research/gpt/gpt02.md:60`, `:650`, `:754`) uvádějí Physics Runtime. MB i ADR-003 drží Physics. Doplnit do MB §8 a do wiki `planetary-engine-research` (nebo nechat na WI-021).
+- PE-019 (větvení) je v ADR jen částečně (ADR-008) a PE-020 (přetížení) nemá ADR. Kandidáti na ADR-017/018 po WI-021/WI-012.
+- `architecture/blockers/B*` stále odkazují na vypuštěné OQ (MB §7 K8). Patří do WI-021.
