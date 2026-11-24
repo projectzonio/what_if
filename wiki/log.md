@@ -21,3 +21,4 @@
 - [[planetary-engine-research]]: jazyk jádra Rust označen za konečný, RZ-01 uzavřen; `AGENTS.md` a README už nepíšou, že je jazyk otevřený.
 - [[planetary-engine-research]]: D-030, C# kód se v první etapě neportuje.
 - [[planetary-engine-research]]: D-031, jazyk jádra rozhodne A/B test WI-022.
+- [[planetary-engine-research]]: D-031 upřesněno, A/B test WI-022 je Rust vs C# („c++“ nebylo doslova).

@@ -1062,7 +1062,7 @@
     },
     {
       "id": "WI-022",
-      "title": "A/B test jazyka jádra: Rust (windows-gnu) vs C++ (MSVC) — běhová režie, FFI z Unity Mono",
+      "title": "A/B test jazyka jádra: Rust vs C# — režie celé cesty (generátor -> autorita -> Unity) a kernely",
       "phase": "M3",
       "priority": "P1",
       "status": "todo",
@@ -1071,23 +1071,23 @@
       ],
       "role": "Implementation",
       "effort": "M",
-      "goal": "Uživatel 2026-11-25: „uděláme ab test, pokud rust přidá režie, tak zustaneme u c++“. Změřit na i3-1215U stejné kernely jádra v Rustu a v C++ a podle předem daného pravidla (brief) určit, zda Rust přidává režii.",
+      "goal": "Uživatel 2026-11-25: „uděláme ab test, pokud rust přidá režie, tak zustaneme u c++“, upřesněno „nemyslel jsem c++ doslova“ (výklad orchestrátora: C#). Změřit na i3-1215U stejnou cestu jádra v Rustu a v C# včetně hranic mezi jazyky a podle předem daného pravidla (brief) určit, zda Rust přidává režii.",
       "scope": [
-        "experiments/core-lang-ab/: stejné kernely K1–K6 v Rustu a C++, runner s A/A kontrolou, výsledky jako JSON + souhrn.",
-        "FFI K5 z Unity Mono (mono.exe z editoru, bez Unity) a .NET 8."
+        "experiments/core-lang-ab/: cesty S1 (server: sektor z C# generátoru -> autorita -> krok -> snapshot) a S2 (Unity Mono: klient čte snapshot) v obou ramenech, kernely K1-K4 a K6 informativně.",
+        "Runner s A/A kontrolou, výsledky jako JSON + souhrn."
       ],
       "acceptance": [
-        "Obě ramena dávají na stejných vstupech stejné výsledky (checksum); odchylka je nález, ne vynechaný kernel.",
+        "Obě ramena dávají na stejných vstupech stejné výsledky (checksum); odchylka je nález, ne vynechaná část.",
         "A/A kontrola ≤ 2 %, jinak je běh neplatný.",
-        "Souhrn uvádí poměr Rust/C++ každého kernelu s rozptylem a výsledek rozhodovacího pravidla z briefu; nic se neopravuje po pohledu na výsledek mimo jedno společné ladicí kolo."
+        "Souhrn uvádí poměr Rust/C# pro S1 a S2 s rozptylem a výsledek rozhodovacího pravidla z briefu; jedno společné ladicí kolo."
       ],
       "verification": [
-        "Orchestrátor: zopakovat jeden kernel obou ramen, přepočítat poměry z JSON, přečíst kernely na shodu algoritmu."
+        "Orchestrátor: zopakovat S1 obou ramen, přepočítat poměry z JSON, přečíst obě implementace na shodu algoritmu a hranic."
       ],
       "preferred_agent": "claude",
       "preferred_model": "sonnet",
       "write_scope": "experiments/core-lang-ab/**",
-      "risks": "Různé překladače (LLVM 23 vs MSVC 14.51) měří i překladač, ne jen jazyk; popsat, nezamlčet. Notebook musí být volný."
+      "risks": "JIT zahřátí a GC v C#, kopie na hranici v Rustu: obojí je skutečná cena, nevynechávat. Notebook musí být volný."
     }
   ],
   "pool_path": "agent_pool",
