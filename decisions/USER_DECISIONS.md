@@ -1,127 +1,191 @@
-# Rozhodnutí pro What If
+# What If — otázky k rozhodnutí
 
-„Potřeba před WI-006“ označuje volby potřebné pro uzavření příslušné části Master Architecture Baseline. Návrh kontraktu lze mezitím připravit a otevřený bod zapsat do baseline. Doporučení jsou podklady k rozhodnutí. Číselné cíle, prahy a odhady jsou návrh, nezměřeno. OQ typy **U** (uživatel) a **A** (architektonický audit / ADR) přebírají značení auditu. Odlišná určení vlastníka jsou uvedena u otázky. [Brief WI-006 §Acceptance a §Prepared handoff](../agent_pool/shared/briefs/WI-006.md) · [audit/OPEN_QUESTIONS.md:3–7,55–64](../audit/OPEN_QUESTIONS.md#L3-L7) · [final_for_orchestrator.md §7.1, §8, §9.2](../research/gpt/final_for_orchestrator.md#L828-L845)
-
-## Mapování USER → OQ
-
-| ID | Hlavní protějšek | Téma |
-| --- | --- | --- |
-| USER-001 | OQ-01 | Reálné a fiktivní světy |
-| USER-002 | OQ-02 | Rychlost sdíleného času a právo ji měnit |
-| USER-003 | OQ-03 | Strop zrychlení v multiplayeru |
-| USER-004 | OQ-07 | Autorita ekonomických transakcí |
-| USER-005 | OQ-08 | Stavby přes hranici regionu |
-| USER-006 | OQ-12 | Věrnost meteorologie |
-| USER-007 | OQ-13 | Zpětná vazba na atmosféru |
-| USER-008 | OQ-14 | Rozsah detailní gravitace |
-| USER-009 | OQ-15 | Ztráta dat při obnově |
-| USER-010 | OQ-16 | Cílové klientské platformy |
-
-Párování vychází z konkrétního znění otázek. Rozsah těles v OQ-14 navazuje na OQ-01, zdroje meteorologických dat v OQ-33 na OQ-12 a limit kroku domény v OQ-30 na OQ-02 a OQ-03. [final_for_orchestrator.md:828–842](../research/gpt/final_for_orchestrator.md#L828-L842) · [audit/OPEN_QUESTIONS.md:11–31,50–53](../audit/OPEN_QUESTIONS.md#L11-L31)
+Otázky jsou otevřené. Doporučení jsou návrhy k projednání. Označení „potřeba před WI-006“ se týká uzavření dotčené části Master Architecture Baseline. U technických otázek B1–B4 jde o návrh kontraktu pro WI-006. Volby označené USER patří uživateli. OQ-ID slouží k dohledání odpovídajícího tématu. [§7.1](../research/gpt/final_for_orchestrator.md#L828-L842) · [§9.2](../research/gpt/final_for_orchestrator.md#L938-L955)
 
 ## Potřeba před WI-006
 
-### WI-002 · Autorita interakce mezi ostrovy
+### USER-002 · OQ-02 — Má mít multiplayer jednu společnou rychlost času?
 
-| ID | Otázka | Doporučení | Dopad na architekturu | Bez odpovědi se zablokuje | Zdroje |
-| --- | --- | --- | --- | --- | --- |
-| OQ-06 · A | Kdo drží epochu vlastnictví regionu, ostrova a entity? | Oddělit regionální fencing, autoritu fyzikálního ostrova a generaci převáděné entity. U každého zápisu uvést, který údaj se kontroluje. | Arbitráž, předání ostrova a odmítnutí zápisů od starého vlastníka dostanou explicitní pravidla. | Finální podmínky přijetí nárazu, převodu a souběžného zápisu ve WI-002. | `audit/OPEN_QUESTIONS.md:16`, `audit/CONFLICTS.md:85`, `research/gpt/final_for_orchestrator.md:482–502,540–545`, `agent_pool/shared/briefs/WI-002.md:13–14,23` |
-| OQ-04 · A | Jaký je formát, kvantum a epocha `WorldInstant`? Sdílejí epochu všechny světy? | Ověřit kanonické `i128`, kvantum W01 a epochu J2000 TT na dělitelnosti kroků a převodech. Pro přenos ověřit deltu. U fiktivních světů připustit epochu bez vazby na pozemský kalendář. Jde o návrh, nezměřeno. | Určí časové značky kontaktů, bariér, journalu a snapshotů. | Zmrazení společného časového formátu pro WI-002–005 a jeho zápis do WI-006. | `audit/OPEN_QUESTIONS.md:14`, `research/gpt/final_for_orchestrator.md:415–431,547–553`, `research/gpt/gpt01.md:760`, `integration/SOURCE_TRACE.md:99–100` |
-| OQ-30 · A | Kdo stanoví maximální krok domény při zrychlení? | Každá doména publikuje svůj limit, Time Authority vynucuje přípustné zrychlení. | Rozliší numerickou stabilitu od rychlosti sdílených hodin a kapacity synchronizace. | Přesné chování plánovače a protokolu interakcí při překročení limitu domény. | `audit/OPEN_QUESTIONS.md:50`, `research/worker-09/w09-supplement-01.md:388–390`, `research/gpt/final_for_orchestrator.md:597–608` |
+- **Doporučení.** Jedna rychlost na sdílenou časovou větev. Regiony mají vlastní postup výpočtu. Pravidla pro změnu rychlosti a reakci na přetížení mají být explicitní.
+- **Dopad na architekturu.** Odděluje stav rychlosti větve, regionální potvrzený postup a provozní hodiny. Kontakty mezi ostrovy a kauzální obnova potřebují společné časové souřadnice.
+- **Bez odpovědi se zablokuje.** Pravidlo změny rychlosti pro sdílený svět a jeho vynucení plánovačem (B1, B2, INT-01, INT-10).
+- **Zdroje.** `research/gpt/final_for_orchestrator.md:143–162,594–606,832` · `research/gpt/gpt01.md:1345–1356`.
 
-### WI-003 · Aktivace mutací
+### B1 · OQ-06 — Kdo potvrdí kontakt mezi dvěma samostatně vlastněnými ostrovy?
 
-| ID | Otázka | Doporučení | Dopad na architekturu | Bez odpovědi se zablokuje | Zdroje |
-| --- | --- | --- | --- | --- | --- |
-| OQ-08 · U · USER-005 | Může půdorys stavby překročit vlastnickou hranici regionu? | Pro první etapy omezit stavbu na jeden region. Schválit zvlášť případ, kdy návrh mostu vyžaduje atomický commit ve více regionech. | Zvolí se lokální aktivace nebo koordinovaná rezervace a commit zahrnující postup při výpadku koordinátora. | Uzavření pravidla pro přijetí víceregionální stavby a příslušné aktivační bariéry. | `audit/OPEN_QUESTIONS.md:18`, `research/gpt/final_for_orchestrator.md:835,660–679`, `research/worker-06/w06-supplement-01.md:208–212,331`, `agent_pool/shared/briefs/WI-003.md:13–14,23` |
-| OQ-20 · A | Co se stane s kolizemi, dokud objekt nemá stav `PhysicsIntegrated`? | Vyžadovat dokončenou fyzikální projekci před zpřístupněním nové kolizní revize. | Aktivace kolizí se řídí stavem povinné projekce a její revizí. | Finální pravidlo bezpečné kolizní revize a test částečně dokončené mutace. | `audit/OPEN_QUESTIONS.md:35`, `research/worker-06/w06-supplement-01.md:330`, `research/gpt/final_for_orchestrator.md:660–679`, `agent_pool/shared/briefs/WI-003.md:13–14,23` |
+- **Doporučení.** Jednoznačně určit autoritu interakce a zapsat jeden výsledek s efektivním časem. Udržet samostatnou epochu regionu, identitu ostrova jako jednotky přenosu a generaci přenosu entity.
+- **Dopad na architekturu.** Protokol určí okamžik kontaktu, rozhodování při souběhu dopadů a vlastníka potvrzení impulzu. Platnost zápisu se naváže na vlastnictví a čas.
+- **Bez odpovědi se zablokuje.** Přijetí kontraktu B1 a test jediného autoritativního výsledku kontaktu (C-01, C-06, INT-02, INT-08, PE-006, PE-017).
+- **Zdroje.** `research/gpt/final_for_orchestrator.md:540–545,572–577,637–659,859–864,941–943` · `research/gpt/gpt06.md:1430–1442`. OQ-06 odpovídá části o vlastnictví.
 
-### WI-004 · Kauzální obnova
+### B2 — Jak obnovit jeden kauzálně konzistentní stav světa?
 
-| ID | Otázka | Doporučení | Dopad na architekturu | Bez odpovědi se zablokuje | Zdroje |
-| --- | --- | --- | --- | --- | --- |
-| OQ-15 · U · USER-009 | Kolik dat lze ztratit při pádu a jak dlouho smí trvat obnova ve hře a ve vědeckém běhu? | Pro potvrzené transakce navrhnout nulovou ztrátu. Pro řídicí události a spojitou fyziku stanovit oddělené cíle ztráty (RPO) a doby obnovy (RTO), včetně profilu vědeckého běhu. Návrhy W05 nejdřív ověřit pády a benchmarkem. | Nastaví hranici trvalého potvrzení, četnost checkpointů a pravidla pro obnovu podle třídy dat. | Schválení garancí WI-004 a měřitelné limity jeho validační brány ve WI-006. | `audit/OPEN_QUESTIONS.md:30`, `research/gpt/final_for_orchestrator.md:506–520,839`, `research/worker-05/w05-supplement-01.md:359–380,482`, `agent_pool/shared/briefs/WI-004.md:13–14,23` |
-| OQ-23 · A | Co po ztrátě journalu nebo když chybí konzistentní řez? Je potřeba nová epocha? | Region při ztrátě transakčního journalu izolovat. U spojité fyziky povolit auditovanou degradaci, pokud ji dovolí OQ-15. Vynutit fencing novou epochou před obnovou zápisů. | Určí, kdy obnovit ze snapshotu, kdy zakázat zápisy a co se vykáže jako ztráta stavu. | Uzavření chybové větve WI-004 pro chybějící konzistentní řez a návrat regionu do provozu. | `audit/OPEN_QUESTIONS.md:43`, `research/worker-05/w05-supplement-01.md:21,483–487`, `research/gpt/final_for_orchestrator.md:506–520,591–593`, `agent_pool/shared/briefs/WI-004.md:23` |
+- **Doporučení.** Definovat společný kauzální řez checkpointů a replaye s epochami, stavem ostrovů, pozicemi v žurnálech, zprávami a identitou větve. Zachovat pořadí závislých událostí a stabilní rozhodnutí při shodném čase tam, kde je potřeba.
+- **Dopad na architekturu.** Obnova regionu musí zahrnout vazby na ostatní regiony a domény, včetně rozpracovaných přenosů a zpráv. Stav odvozené větve potřebuje vlastní kontext obnovy.
+- **Bez odpovědi se zablokuje.** Kontrakt a validační scénář obnovy po pádu během meziregionální operace (C-09, INT-07, PE-013).
+- **Zdroje.** `research/gpt/final_for_orchestrator.md:345–361,506–520,945–947` · `research/gpt/gpt01.md:1370–1383` · `research/gpt/gpt07.md:1385–1393`.
 
-### WI-005 · Přechody mezi doménami
+### USER-009 · OQ-15 — Jaká ztráta dat při obnově je přijatelná?
 
-| ID | Otázka | Doporučení | Dopad na architekturu | Bez odpovědi se zablokuje | Zdroje |
-| --- | --- | --- | --- | --- | --- |
-| OQ-07 · U · USER-004 | Vlastní účty a inventář regionální journal, nebo samostatná transakční služba? | Pro první etapy regionální journal. Pokud uživatel zvolí externí službu, rezervace a následné mutace koordinovat sagou s idempotentní kompenzací. | Určí vlastníka commitu, hranici atomické změny a zdroj pravdy při obnově nákupu. | Uzavření transakční a kompenzační větve WI-005 a návaznosti na obnovu WI-004. | `audit/OPEN_QUESTIONS.md:17`, `research/gpt/final_for_orchestrator.md:713–725,834`, `research/worker-05/w05-supplement-01.md:357`, `research/worker-06/w06-supplement-01.md:316` |
-| OQ-17 · A | Jaké simulační domény mají být ve Stage 1? | Vycházet z D0–D4 a D8. Orbitální domény, docking a interakci tekutin s konstrukcí plánovat později. | Vymezí přechody, adaptéry a případy, které musí pokrýt první validační sada. | Zmrazení matice povinných přechodů a rozsahu validace WI-005 ve WI-006. | `audit/OPEN_QUESTIONS.md:32`, `research/worker-03/w03-supplement-01.md:435`, `research/gpt/final_for_orchestrator.md:680–698`, `agent_pool/shared/briefs/WI-005.md:13–14,18–22` |
-| OQ-18 · A | Které bilance jsou závazné a co vyvolá `Violated`? | Pro Stage 2 navrhnout tvrdou bilanci vody a hmoty, energii a hybnost zatím měřit. Porušený přechod vrátit a ponechat platnou reprezentaci. Prahy ověřit měřením. | Definuje podmínky přijetí přechodu, účetnictví toků a návrat při selhání. | Uzavření minimálního kontraktu bilancí a chování při porušení ve WI-005. | `audit/OPEN_QUESTIONS.md:33,55–64`, `research/worker-08/w08-supplement-01.md:419–423`, `research/gpt/final_for_orchestrator.md:601,608,680–698`, `agent_pool/shared/briefs/WI-005.md:22` |
+- **Doporučení.** Zvolit zvlášť cíl obnovy pro potvrzené transakce a pro průběžný fyzikální stav. Pro první skupinu určit okamžik potvrzení trvanlivého zápisu, pro druhou přípustný rozsah obnovy z checkpointu a přehrání vstupů.
+- **Dopad na architekturu.** Odpověď určí třídy trvanlivosti, pravidla potvrzení žurnálu a požadavky na checkpointy a replay.
+- **Bez odpovědi se zablokuje.** Přijetí a měření garancí ztráty dat v B2 (PE-013) a dohoda o potvrzení transakcí v B3/B4.
+- **Zdroje.** `research/gpt/final_for_orchestrator.md:506–520,839,893–905` · `research/gpt/gpt05.md:1102–1112`.
 
-### WI-006 · Společná pravidla baseline
+### B3 — Kdy smí fyzika začít používat změnu světa?
 
-| ID | Otázka | Doporučení | Dopad na architekturu | Bez odpovědi se zablokuje | Zdroje |
-| --- | --- | --- | --- | --- | --- |
-| OQ-02 · U · USER-002 | Jedna rychlost světa, rychlost po regionech, nebo po hráčích? Kdo ji smí měnit? | Jedna autoritativní `TimeScale` pro sdílený svět a individuální zrychlení v oddělené větvi. Pro první prototyp navrhnout změnu na žádost oprávněného hostitele přes Time Authority a účinnost na bariéře. | Určuje rozsah časové bariéry, oprávnění příkazu a oddělení větví od sdíleného světa. | Uzavření politiky Time Authority a chování klientů při žádosti o změnu rychlosti. | `audit/OPEN_QUESTIONS.md:12`, `research/gpt/final_for_orchestrator.md:597,606,832`, `research/worker-09/w09-supplement-01.md:20–21,385–386`, `research/worker-07/w07-supplement-01.md §4.7 a §8` |
-| OQ-12 · U · USER-006 | Má být počasí procedurální, regionálně konzistentní, nebo plně numerické? | Pro první herní cíl navrhnout regionálně konzistentní počasí. Samostatně potvrdit potřeby vědeckého profilu a validace. | Určuje použití třídy `Conservative` pro atmosféru, závislost na datech a validační zátěž. | Fixace cílového profilu atmosféry ve WI-006, následně výběr zdrojů OQ-33. | `audit/OPEN_QUESTIONS.md:27,53`, `research/gpt/final_for_orchestrator.md:836`, `research/worker-08/w08-supplement-01.md:418–425`, `research/worker-08/w08-original.md:262–275` |
+- **Doporučení.** Po autoritativním zápisu zaznamenat závislosti a efektivní okamžik. Stanovit bariéru připravenosti podle třídy mutace a spotřebitele. Pro částečné selhání určit bezpečný stav a postup obnovy projekce.
+- **Dopad na architekturu.** Kolize, navigace, prostředí a replikace mají vlastní verze projekcí. Připravenost k fyzické interakci spojuje strukturální revizi, aktivní kolizní geometrii a potvrzený čas regionu.
+- **Bez odpovědi se zablokuje.** Kontrakt B3 a test, že fyzika kolem okamžiku aktivace použije správnou kolizní geometrii (C-04, INT-03, PE-011).
+- **Zdroje.** `research/gpt/final_for_orchestrator.md:259–290,610–631,660–678,949–951` · `research/gpt/gpt05.md:1130–1140,1167–1176`.
+
+### USER-005 · OQ-08 — Smí první verze podporovat stavby přes hranice regionů?
+
+- **Doporučení.** Zpočátku omezit stavbu na jeden region. Povolení víceregionální stavby navázat na obnovitelný transakční protokol a společné podmínky aktivace.
+- **Dopad na architekturu.** Volba určí, zda musí první kontrakt stavby koordinovat přípravu, vlastnictví, viditelnost a aktivaci několika regionálních revizí.
+- **Bez odpovědi se zablokuje.** Rozsah přijímaných příkazů a meziregionálních validačních scénářů B3 (PE-011, PE-018).
+- **Zdroje.** `research/gpt/final_for_orchestrator.md:660–679,713–725,835` · `research/gpt/gpt05.md:1121–1129`.
+
+### B4 — Jak předat stav a autoritu mezi modely s různou věrností?
+
+- **Doporučení.** Pro každý pár domén specifikovat mapování stavu, časovou platnost, zachované veličiny, toleranci chyby a postup při neúspěchu. Předání autority potvrdit ve společném okamžiku tam, kde modely nelze bezpečně aktivovat nezávisle.
+- **Dopad na architekturu.** Přechod nese verzi zdrojového stavu, identitu modelů a nového vlastníka. Fyzikální interakce mezi modely vyžaduje vlastní pravidla výměny stavu a výsledku.
+- **Bez odpovědi se zablokuje.** Kontrakt B4 a test zachování fyzikálních veličin a jediné autority při přechodu (INT-05, INT-09, PE-014).
+- **Zdroje.** `research/gpt/final_for_orchestrator.md:391–407,680–698,877–882,953–955` · `research/gpt/gpt08.md:1433–1470`.
+
+### USER-004 · OQ-07 — Kde se potvrzuje ekonomická transakce?
+
+- **Doporučení.** Začít regionálním žurnálem pro operace v jeho působnosti. Při požadavku na samostatnou službu specifikovat sagu s kompenzací a stavem pro obnovu nedokončené operace.
+- **Dopad na architekturu.** Umístění autority určí hranici potvrzení inventáře a účtů. Operace, která zároveň spotřebuje fyzické zdroje, potřebuje pravidlo společného výsledku nebo kompenzace.
+- **Bez odpovědi se zablokuje.** Výběr autority a kontrakt ekonomické části mezidoménových transakcí v B4 (PE-018).
+- **Zdroje.** `research/gpt/final_for_orchestrator.md:713–725,834,953–955` · `research/gpt/gpt05.md:1121–1129`.
+
+### OQ-04 — Jaká epocha a kvantum patří do kanonického času?
+
+- **Doporučení.** Pro návrh kontraktu vyjít z `i128`. Ověřit návrh J2000 TT a kvanta z integrovaného výzkumu proti požadavkům astronomických převodů, plánování a replaye. Rozměr kvanta a epocha zůstávají návrhy bez doloženého měření.
+- **Dopad na architekturu.** Jednotka a epocha určují význam časových razítek v žurnálu, přenosech a checkpointu. Síť smí čas kódovat relativně se stejnou sémantikou.
+- **Bez odpovědi se zablokuje.** Uzavření datového kontraktu sdíleného času a přesných testovacích vektorů pro B1–B4 (C-02, INT-01, PE-002).
+- **Zdroje.** `research/gpt/final_for_orchestrator.md:415–431,548–553,968–982` · `research/gpt/gpt01.md:1315–1326,1385–1391` · `research/gpt/gpt04.md:1489–1495` · `research/gpt/gpt06.md:1407–1413`.
 
 ## Lze odložit
 
-### Navazuje na WI-002 a společný prostorový kontrakt
+### USER-003 · OQ-03 — Jaké nejvyšší zrychlení má nabídnout multiplayer?
 
-| ID | Otázka | Doporučení | Dopad na architekturu | Bez odpovědi se zablokuje | Zdroje |
-| --- | --- | --- | --- | --- | --- |
-| OQ-05 · A | Jak velká má být prostorová buňka (2¹⁵ m nebo 2¹² m)? Obě velikosti jsou návrh, nezměřeno. | Jako kandidáta ověřit větší buňku W01, region popsat množinou buněk a parametry zmrazit po ověření přesnosti a hranic. | Parametr ovlivní normalizaci souřadnic, prostorový klíč a rozdělení regionů. | Zmrazení prostorového klíče a měření halo pro konkrétní geometrii. | `audit/OPEN_QUESTIONS.md:15`, `audit/CONFLICTS.md:32`, `integration/SOURCE_TRACE.md:20` |
-| OQ-19 · A | Omezit velikost ostrovů, nebo spojovat více řešičů? | Do pozdější etapy používat měřením doložený limit a zaznamenat chování při jeho dosažení. | Ovlivní obří vlaky a mosty, migraci a zátěž solveru. | Nasazení mimo ověřený rozsah ostrovů a rozhodnutí o dělení řešiče. | `audit/OPEN_QUESTIONS.md:34,59`, `research/gpt/final_for_orchestrator.md:607,637–659` |
-| OQ-31 · A | Má být graf ostrovů uvnitř fyzikálního backendu? | Držet graf nad backendem a ověřit export stavu potřebného k předání. | Udržuje vlastnictví a migraci oddělené od interní reprezentace solveru. | Volba konkrétního backendového adaptéru a ověření obnovy interního stavu solveru. | `audit/OPEN_QUESTIONS.md:51`, `research/gpt/final_for_orchestrator.md:607,637–659` |
+- **Doporučení.** Zvolit strop až po síťových měřeních a testu doménových omezení při stejném zrychlení větve.
+- **Dopad na architekturu.** Domény deklarují přípustný krok a synchronizační omezení, plánovač je vynucuje. Cíl určí potřebnou propustnost a frekvenci snapshotů při zrychlení.
+- **Bez odpovědi se zablokuje.** Závazný limit zrychlení a výkonová brána multiplayeru (INT-10, PE-009).
+- **Zdroje.** `research/gpt/final_for_orchestrator.md:318–325,606,833,893–905` · `research/gpt/gpt01.md:1345–1356`.
 
-### Navazuje na WI-003
+### USER-001 · OQ-01 — Má engine podporovat reálná i fiktivní nebeská tělesa?
 
-| ID | Otázka | Doporučení | Dopad na architekturu | Bez odpovědi se zablokuje | Zdroje |
-| --- | --- | --- | --- | --- | --- |
-| OQ-25 · A | Jak omezit řetězec odvozených mutací (`causation_depth`)? | Při dosažení limitu operaci odložit a vyhlásit alarm. Práh stanovit z měření scénářů s kaskádou. | Fronty a audit musí sledovat odložené operace a příčinu. | Konkrétní limit kaskády a provozní test jeho překročení. | `audit/OPEN_QUESTIONS.md:45`, `research/worker-06/w06-supplement-01.md §8`, `research/gpt/final_for_orchestrator.md:660–678` |
+- **Doporučení.** Podporovat obojí. Reálný svět použít jako referenci pro validaci. U každého světa evidovat použité modely a původ vstupů.
+- **Dopad na architekturu.** Identita světa a větve musí fungovat s různými referenčními rámci, modely a datovými sadami.
+- **Bez odpovědi se zablokuje.** Závazný rozsah nabídky světů a výběr referenčních dat pro první ověření (PE-004, PE-019).
+- **Zdroje.** `research/gpt/final_for_orchestrator.md:415–425,432–446,739–752,831` · `research/gpt/gpt01.md:1248–1266`.
 
-### Navazuje na WI-004
+### USER-008 · OQ-14 — Která tělesa potřebují detailní gravitační model?
 
-| ID | Otázka | Doporučení | Dopad na architekturu | Bez odpovědi se zablokuje | Zdroje |
-| --- | --- | --- | --- | --- | --- |
-| OQ-22 · A | etcd, Postgres, nebo vlastní Raft pro coordinator? | Navrhnout rozhraní kompatibilní s etcd a v první etapě ověřit lokální implementaci. | Oddělí fencing a podmíněné zápisy od konkrétní provozní závislosti. | Výběr distribuovaného coordinatoru a jeho provozní testy. | `audit/OPEN_QUESTIONS.md:42`, `research/worker-05/w05-supplement-01.md:481` |
-| OQ-24 · A | Jak dlouho uchovávat journal, deduplikaci, meziregionální zprávy a audit? | Uchovat data potřebná k poslednímu stabilnímu obnovitelnému snapshotu a navazující retenci ověřit na replayi a výpadcích. | Určuje dostupnost opakovaného doručení, auditní historie a náklady úložiště. | Nastavení produkčního promazávání a doložení doby replaye. | `audit/OPEN_QUESTIONS.md:44`, `research/worker-09/w09-supplement-01.md:391`, `research/worker-05/w05-supplement-01.md:352–355` |
-| OQ-32 · A | Kde vyžadovat bitový replay a kde stačí tolerance? | Vědecké výsledky ověřovat tolerancemi a přesný replay cílit na potvrzené události. | U každé domény definuje požadované vstupy a způsob porovnání obnoveného stavu. | Schválení finálních metrik reprodukovatelnosti a cílových tolerancí. | `audit/OPEN_QUESTIONS.md:52,55–64`, `research/worker-08/w08-supplement-01.md:426`, `research/gpt/gpt07.md:660–668`, `research/gpt/final_for_orchestrator.md §2.7` |
+- **Doporučení.** Detailní Země, volitelně Měsíc a Mars. Pro ostatní tělesa začít se zjednodušenými modely a deklarovat oblast jejich platnosti.
+- **Dopad na architekturu.** Výběr těles určí poskytovatele, referenční data a validační scénáře v rámci kontraktu pro skládání gravitačních příspěvků.
+- **Bez odpovědi se zablokuje.** Výběr detailních modelů a jejich přesnostní brány pro jednotlivá tělesa (PE-005).
+- **Zdroje.** `research/gpt/final_for_orchestrator.md:165–187,458–479,838` · `research/gpt/gpt02.md:735–748`.
 
-### Navazuje na WI-005
+### USER-006 · OQ-12 — Jakou věrnost má mít první meteorologická simulace?
 
-| ID | Otázka | Doporučení | Dopad na architekturu | Bez odpovědi se zablokuje | Zdroje |
-| --- | --- | --- | --- | --- | --- |
-| OQ-10 · U | Jak v referenčním scénáři přejde postava z letadla do rakety? | Letadlo přistane na kosmodromu a postava nastoupí do rakety jako posádka. | Vybere sekvenci přechodů a předpoklady end-to-end scénáře. | Finální scénář VAL-REFERENCE-001 pro přestup a jeho akceptační test. | `audit/OPEN_QUESTIONS.md:25`, `research/worker-03/w03-supplement-01.md:376–378,428` |
-| OQ-11 · U | Při nástupu vyměňovat hybnost a podporovat pohyb v interiéru? | V první etapě sedadla (`Attached`) a zero-impact pouze pod měřením podloženým prahem hmotnosti. | Ovlivní pravidla předání rychlosti, detekci kolize a potřebu pohyblivých rámců uvnitř vozidla. | Finální chování nástupu a validace chodných interiérů. | `audit/OPEN_QUESTIONS.md:26`, `audit/CONFLICTS.md:57`, `research/worker-03/w03-supplement-01.md §8` |
-| OQ-13 · U · USER-007 | Mají entity měnit atmosféru? | Začít jednosměrným vzorkováním. Pro pozdější etapu posoudit `EnvironmentImpulse` včetně bilancí a replaye. | Rozhoduje o zpětnovazebním rozhraní a autoritě zápisů do prostředí. | Schválení závazku pro požáry, výbuchy a další zpětnou vazbu v pozdější etapě. | `audit/OPEN_QUESTIONS.md:28`, `audit/CONFLICTS.md:68–69`, `research/worker-08/w08-supplement-01.md:421–426`, `research/gpt/final_for_orchestrator.md:837` |
+- **Doporučení.** Nejprve stanovit, které jevy potřebuje hra nebo vědecký scénář, a podle toho vybrat model a měřitelné tolerance. Pro první validaci upřednostnit konzistentní vzorky větru a stavu atmosféry na hranicích regionů.
+- **Dopad na architekturu.** Cíl určí, které environmentální modely a časové intervaly musí poskytovatel vzorků podporovat a kde záleží na převodu toků mezi modely.
+- **Bez odpovědi se zablokuje.** Výběr meteorologického modelu, dat a prahů pro ověření věrnosti (PE-016).
+- **Zdroje.** `research/gpt/final_for_orchestrator.md:458–479,836,883–887` · `research/gpt/gpt06.md:1444–1457` · `research/gpt/gpt08.md:1433–1444` · `research/gpt/gpt07.md:1404–1411`.
 
-### Navazuje na WI-006 a pozdější implementaci
+### USER-007 · OQ-13 — Smí entity měnit stav atmosféry?
 
-| ID | Otázka | Doporučení | Dopad na architekturu | Bez odpovědi se zablokuje | Zdroje |
-| --- | --- | --- | --- | --- | --- |
-| OQ-01 · U · USER-001 | Reálné i fiktivní světy? Jak velký má být katalog reálného vesmíru? | Obojí. Země jako referenční svět, fiktivní tělesa jako pluginy s deklarovanou přesností. Rozšíření katalogu rozhodnout podle požadovaných scénářů. | Konfigurace těles musí umět modely rotace, času a gravitace s různou přesností a původem. | Zmrazení katalogu a požadavků na data pro další tělesa. | `audit/OPEN_QUESTIONS.md:11`, `audit/CONFLICTS.md:77`, `research/gpt/final_for_orchestrator.md:739–752,831`, `research/gpt/gpt01.md:760` |
-| OQ-03 · U · USER-003 | Jaký nejvyšší warp má zvládnout multiplayer na LAN a WAN? | Strop zvolit až po měření sítě, lookaheadu, zatížení a chování klienta. Odhady W09 jsou návrh, nezměřeno. | Určuje potřebu včasného nasazení on-rails a chování klientské predikce. | Číselná garance multiplayerového warpu a rozhodnutí o povinných on-rails doménách. | `audit/OPEN_QUESTIONS.md:13`, `research/gpt/final_for_orchestrator.md:606,833`, `research/worker-09/w09-supplement-01.md:20–21,385`, `research/worker-07/w07-supplement-01.md:279` |
-| OQ-09 · A | Kdo vlastní model orientace a rotace těles? | Navrhnout W04 jako autora modelu a W01 jako jeho publikující rozhraní v grafu rámců. Rozhodnutí výslovně předložit podle NC-10. | Určuje jediný zdroj orientace a místo spotřeby v transformacích. | Konečné přidělení odpovědnosti za konkrétní modely rotace a jejich validaci. | `audit/OPEN_QUESTIONS.md:19`, `audit/CONFLICTS.md:35`, `research/worker-04/w04-supplement-01.md:375`, `research/gpt/final_for_orchestrator.md:432–458` |
-| OQ-14 · U · USER-008 | Která tělesa dostanou detailní gravitaci? Ovlivní ji entity a mutace terénu? | Detailní Země, rozsah Měsíce a Marsu potvrdit podle scénářů, ostatní zjednodušit. V první etapě bez automatické změny pole entitou nebo mutací terénu. | Určí konfiguraci providerů, kalibrační data a požadavky na validaci gravitačních přechodů. | Detailní gravitační pokrytí dalších těles a rozhodnutí, zda zavést explicitní anomálie. | `audit/OPEN_QUESTIONS.md:29`, `research/gpt/final_for_orchestrator.md:838`, `research/worker-04/w04-supplement-01.md:366–371` |
-| OQ-16 · U · USER-010 | Má být cílem WebGL a mobil? | Pro první ověření navrhnout desktop. Pokud jsou web nebo mobil produktový požadavek, ověřit jejich transport a náhradní cestu před uzavřením ADR-011. | Mění výběr spojení, možnosti datagramů a platformní testy. | Závazný seznam klientů a volba náhradního transportu. | `audit/OPEN_QUESTIONS.md:31`, `audit/CONFLICTS.md:76,109`, `research/gpt/final_for_orchestrator.md:840`, `research/worker-07/w07-supplement-01.md:270,283`, `decisions/ADR/ADR-011-networking.md:3–14` |
-| OQ-21 · A | Predikovat klienta vlastním kinematickým modelem, nebo ručním krokem Unity fyziky? | Ověřit obě varianty sdílenými testovacími vektory a vybrat podle shody se serverem a ceny. | Určuje krok klientské predikce a obnovu stavu po autoritativním snapshotu. | Volba implementace predikce a její validační brána. | `audit/OPEN_QUESTIONS.md:36`, `audit/CONFLICTS.md:74,109`, `research/worker-07/w07-supplement-01.md:280`, `research/gpt/final_for_orchestrator.md §3.7` |
-| OQ-26 · A | Jak zacházet s budoucími přestupnými sekundami? | Před přijetím ADR ověřit V-01 z primárního zdroje a verzovat pravidla civilních převodů. | Určuje převod UTC na kanonický čas a opakovatelnost datových importů. | Stabilní politika převodu budoucích civilních časových značek. | `audit/OPEN_QUESTIONS.md:46`, `audit/CONFLICTS.md:101`, `research/worker-01/w01-supplement-01.md §3.3 a §4.3` |
-| OQ-27 · A | Potřebuje produkční runtime SPICE? | Používat SPICE k validaci. Případné nasazení otevřít s licenčním a provozním podkladem. | Určuje externí runtime závislosti a validaci přesnosti modelů. | Výběr produkčního nástroje pro efemeridy a schválení závislosti. | `audit/OPEN_QUESTIONS.md:47`, `audit/CONFLICTS.md:77`, `research/gpt/final_for_orchestrator.md:739–752` |
-| OQ-28 · A | Jakou slapovou soustavu použít a kam patří slapy a relativita? | Soustavu explicitně vybrat před přijetím gravitačních dat. Slapy a relativistické členy řešit nejdřív ve vědeckém profilu. | Udrží konzistentní gravitační koeficienty, výšky a odvozené dráhy. | Schválení datové konfigurace gravitačních providerů s detailními koeficienty. | `audit/OPEN_QUESTIONS.md:48`, `research/worker-04/w04-supplement-01.md:368–373` |
-| OQ-29 · A | Použít uvnitř procesu optimistickou synchronizaci s rollbackem? | V prvních etapách konzervativní synchronizace. Znovu posoudit po měření vyčerpání lookaheadu v uzavřených podsystémech. | Ovlivní schopnost vracet spekulativní operace a zacházení s externími účinky. | Případný výběr optimistického plánovače pro vybrané podsystémy. | `audit/OPEN_QUESTIONS.md:49`, `research/worker-09/w09-supplement-01.md:145–159,388` |
-| OQ-33 · U | Jaké meteorologické datové sady, licence a objemy schválit? | Vybrat konkrétní sady až s OQ-12. Před použitím ověřit licenci každé verze a zaznamenat `dataset_version` i předpokládaný objem. | Určuje ingest, distribuci dat a reprodukovatelnost předepsaných vrstev. | Schválení meteorologického datového zdroje a jeho datová pipeline. | `audit/OPEN_QUESTIONS.md:53`, `research/worker-08/w08-supplement-01.md:420–425`, `research/gpt/final_for_orchestrator.md:739–752` |
+- **Doporučení.** Začít jednosměrným spojením, kdy entity čtou stav atmosféry. Obousměrnou vazbu otevřít s konkrétním scénářem a pravidly pro toky, čas a zachování veličin.
+- **Dopad na architekturu.** Zpětná vazba potřebuje způsob, jak předat účinek entity environmentálnímu modelu a zahrnout ho do jeho autoritativní aktualizace.
+- **Bez odpovědi se zablokuje.** Rozsah interakcí entit s atmosférou a případný kontrakt zpětné vazby (INT-09, PE-016).
+- **Zdroje.** `research/gpt/final_for_orchestrator.md:458–479,837,883–887` · `research/gpt/gpt08.md:1433–1444`.
+
+### USER-010 · OQ-16 — Mají být WebGL a mobil součástí první klientské verze?
+
+- **Doporučení.** Potvrdit cílové platformy před volbou transportu a výkonových kritérií klienta. Pro baseline vyjít ze společného kontraktu autoritativních snapshotů.
+- **Dopad na architekturu.** Podporované platformy určují, pro které klienty musí fungovat přenos snapshotů, predikce a smíření se stavem serveru.
+- **Bez odpovědi se zablokuje.** Výběr klientského transportu a akceptační matice platforem (PE-015).
+- **Zdroje.** `research/gpt/final_for_orchestrator.md:521–530,840,888–903`.
+
+### OQ-19 — Kdy rozdělovat výpočet velmi velkého ostrova?
+
+- **Doporučení.** Změřit velikost a složitost kontaktů na reprezentativních sestavách. Na základě zátěže zvolit jednodušší model nebo teprve zvažovat distribuovaný řešič.
+- **Dopad na architekturu.** Redukce modelu ovlivní věrnost, dělení grafu navíc koordinaci řešiče a přenos jeho stavu.
+- **Bez odpovědi se zablokuje.** Provozní limit velkých sestav a zdůvodněný výběr řešiče pro případy nad limitem (PE-006, PE-020).
+- **Zdroje.** `research/gpt/gpt03.md:874–892` · `research/gpt/final_for_orchestrator.md:753–763,893–899`.
+
+### OQ-24 — Jak dlouho držet detailní historii pro obnovu a přehrání?
+
+- **Doporučení.** Odvodit retenci a kompakci z požadovaného horizontu obnovy a reprodukovatelnosti. Při změně řešiče evidovat, zda replay používá původní profil, migraci, nebo přibližnou rekonstrukci.
+- **Dopad na architekturu.** Politika určuje délku dostupnosti podrobné historie, checkpointů a historických profilů běhu.
+- **Bez odpovědi se zablokuje.** Retenční pravidla a garance replaye mimo okno okamžité obnovy (PE-010, PE-013).
+- **Zdroje.** `research/gpt/gpt01.md:1395–1403` · `research/gpt/gpt07.md:1423–1437` · `research/gpt/final_for_orchestrator.md:345–353`. OQ-24 odpovídá části o retenci historie.
+
+### OQ-32 — Kde stačí numerická tolerance a kde je nutný bitový replay?
+
+- **Doporučení.** U fyzikálních a vědeckých výsledků začít tolerancemi podle domény. U vybraných diskrétních systémů určit, zda je bitově shodný replay skutečným požadavkem.
+- **Dopad na architekturu.** Rozdělení určí, které vstupy a verze modelů uchovat a jak porovnávat výsledky, včetně chaotických systémů.
+- **Bez odpovědi se zablokuje.** Konkrétní validační kritérium replaye pro jednotlivé vědecké modely a výběr diskrétních systémů s bitovou garancí (INT-04, PE-010).
+- **Zdroje.** `research/gpt/final_for_orchestrator.md:330–351` · `research/gpt/gpt06.md:1459–1465` · `research/gpt/gpt07.md:1404–1411`.
+
+### Jaké operace mají podporovat odvozené větve světa?
+
+- **Doporučení.** Požadovat identitu větve v referencích i metadatech projekcí a počítat s možností sdílení neměnných checkpointů předka. Pravidla dlouhodobého uchování, sloučení a povýšení větve vybrat až s požadovanými scénáři.
+- **Dopad na architekturu.** Rozhodnutí ovlivní odkazování na entity, životnost checkpointů a pravidla pro konfliktní změny a externí vstupy.
+- **Bez odpovědi se zablokuje.** Podpora trvalých a slučovatelných větví a garance replaye jejich historie (INT-07, PE-019).
+- **Zdroje.** `research/gpt/final_for_orchestrator.md:699–712` · `research/gpt/gpt04.md:1476–1487` · `research/gpt/gpt05.md:1153–1160` · `research/gpt/gpt07.md:1395–1402`.
+
+### OQ-33 — Jaké datové zdroje má používat vědecká simulace?
+
+- **Doporučení.** Požadavky na objem a výběr sad odvodit od zvolené věrnosti. U každé sady požadovat verzi, původ a licenční záznam s vazbou na model a podmínky výpočtu.
+- **Dopad na architekturu.** Evidence původu propojí výsledek s konkrétní sadou, referenčním rámcem a časovým standardem. Umožní znovu sestavit vstupy pro validaci.
+- **Bez odpovědi se zablokuje.** Výběr a převzetí konkrétních vědeckých dat a reprodukce výsledků založených na nich (PE-010, PE-016).
+- **Zdroje.** `research/gpt/final_for_orchestrator.md:739–752,836` · `research/gpt/gpt07.md:1367–1375`.
+
+### OQ-18 — Které veličiny musí environmentální modely zachovat při změně věrnosti?
+
+- **Doporučení.** Validovat zachování vody a hmoty s deklarovanými tolerancemi. Pro každý pár modelů určit předávané toky, okrajové podmínky a bezpečnou reakci na překročení tolerance.
+- **Dopad na architekturu.** Atmosféra, oceán a terén dostanou vlastní pravidla výměny a koordinace. Konkrétní tolerance navážou na obecný kontrakt B4.
+- **Bez odpovědi se zablokuje.** Přijetí konkrétního environmentálního přechodu a jeho testů zachování veličin (INT-12, PE-014, PE-016).
+- **Zdroje.** `research/gpt/final_for_orchestrator.md:680–698,883–887` · `research/gpt/gpt08.md:1433–1444,1472–1484`.
 
 ## Dílna (W1)
 
-| Otázka pro uživatele | Doporučení | Dopad na architekturu | Bez odpovědi se zablokuje | Zdroje |
-| --- | --- | --- | --- | --- |
-| Potvrdit offline jako localhost s katalogem včetně `PROVISIONAL` a online jako sdílený svět pouze s `CALIBRATED`? | Potvrdit navržené rozdělení. Offline umožnit testování před kalibrací, online rozhodnutí o dostupnosti dílu vynutit na serveru. Skutečný hardware používat jako vývojový zdroj kalibrace. | Katalog nese stav kalibrace a online server ověřuje profil při nasazení dílu. | Závazné pravidlo zpřístupnění online dílů a pravidla převodu návrhu z localhostu do světa. Lokální demo může pokračovat podle stávajícího briefu. | `agent_pool/shared/orchestrator-state.md:21–24`, `research/claude/zonio-whatif-integration-20261123.md §3.7, §6–7`, `agent_pool/shared/briefs/WI-014.md` |
-| Platí CC0-only z `asset-library` i pro ekonomické řady pod CC BY? | Potvrdit vlastní politiku simulačních dat s evidencí licence, verze, podmínek redistribuce a uvedení zdroje pro každou řadu. Při rozšíření CC0-only na data zvolit řady splňující tuto podmínku nebo syntetická data. | Určuje manifest dat a zdrojů, způsob uvedení autorství i podmínky distribuce odvozených dat. | Schválení konkrétních řad a jejich veřejná distribuce v ekonomice F4. Jednotlivé zdroje vyžadují vlastní souhlas. | `agent_pool/shared/orchestrator-state.md:21–24`, `asset-library/policy/LICENSING.md:3–24`, `research/claude/zonio-whatif-integration-20261123.md §3.5–3.6, §6–7` |
-| Kdy spustit výzkum řízení času T1–T7? | Navrhnout start po prvním reprodukovatelném localhost demu s běžícím twinem. Začít měřením chování hodin a obnovy (T1–T2), výstup T1–T7 použít před závazkem k akceleraci, kalendáři a online režimu. | Výzkum určí chování hodin twinu, vazbu na makročas, online synchronizaci, kalendář a fyzikální integraci. Časová bublina je pracovní hypotéza. | Výběr režimu zrychlení a časových garancí pro Dílna ↔ sdílený svět. Lokální ověření na hodinách hostitele může být vstupem do výzkumu. | `agent_pool/shared/orchestrator-state.md:21–24`, `research/claude/zonio-whatif-integration-20261123.md §3.1, §6–9`, `research/gpt/final_for_orchestrator.md §2.5–2.7` |
+Tyto tři otázky mají vlastní zdroj v podkladu k Dílně a do limitu WI-006 se nezapočítávají. Odkazy na GPT uvádějí související kontrakty Planetary Engine.
 
-## Rozpory a rozdíly v podkladech
+### Má offline Dílna běžet na localhostu a online Dílna ve sdíleném světě?
 
-- **OQ-04 · C-02, NC-01.** W01 navrhuje kanonické `i128` s kvantem 1/1,44·10⁹ s, GPT-01 `i128` v nanosekundách a W07 `i64` s jednotkou z handshake. Integrovaný návrh výslovně rozlišuje kanonický formát a deltu na drátě. Kvantum a epochu ponechává k ověření. Parametry jsou návrh, nezměřeno. Audit vede OQ-04 jako A, stopa WI-001 ji výslovně předává uživateli. [W01:43–54](../research/worker-01/w01-supplement-01.md#L43-L54) · [GPT-01:1147](../research/gpt/gpt01.md#L1147) · [W07:281](../research/worker-07/w07-supplement-01.md#L281) · [final:415–431,547–553](../research/gpt/final_for_orchestrator.md#L415-L431) · [OQ:14](../audit/OPEN_QUESTIONS.md#L14) · [SOURCE_TRACE:99–100](../integration/SOURCE_TRACE.md#L99-L100)
-- **OQ-06 · C-01.** W02 odvozuje epochu entity z ostrova, W05 kombinuje regionální epochu s generací entity a W06 razítkuje mutaci oběma identitami. Integrovaný návrh výslovně rozděluje tři odpovědnosti. [audit/CONFLICTS.md:85](../audit/CONFLICTS.md#L85) · [final:540–545](../research/gpt/final_for_orchestrator.md#L540-L545)
-- **OQ-02 · NC-03, C-03.** W09 v originálu uvádí `time_scale` v regionálním stavu. Jeho doplněk tuto volbu výslovně ruší a sbíhá se s W07 k jedné globální rychlosti. Oprávnění měnit rychlost zůstává otevřené. [W09 original:497–501](../research/worker-09/w09-original.md#L497-L501) · [W09 supplement:20,369](../research/worker-09/w09-supplement-01.md#L20) · [audit/CONFLICTS.md:28,87](../audit/CONFLICTS.md#L28) · [OQ:12](../audit/OPEN_QUESTIONS.md#L12)
-- **OQ-07 · NC-35.** W05 požaduje samostatnou transakční službu a doplnění výsledků při obnově. W06 doporučuje regionální journal a pro případ externí DB sagu. Integrovaná USER-004 nechává obě varianty otevřené. [W05:354–357](../research/worker-05/w05-supplement-01.md#L354-L357) · [W06:316](../research/worker-06/w06-supplement-01.md#L316) · [final:834](../research/gpt/final_for_orchestrator.md#L834)
-- **OQ-09 · NC-10.** OPEN_QUESTIONS uvádí typ A, zatímco CONFLICTS označuje stejnou volbu za rozhodnutí uživatele. Vlastníka potvrzení má vyjasnit orchestrátor s uživatelem. [OQ:19](../audit/OPEN_QUESTIONS.md#L19) · [audit/CONFLICTS.md:35](../audit/CONFLICTS.md#L35)
-- **OQ-14 · USER-008.** W04 doporučuje detailní Zemi a Měsíc s volitelným Marsem. Souhrn USER-008 uvádí volitelný Měsíc i Mars. Rozsah Měsíce vyžaduje explicitní volbu. [W04:366–371](../research/worker-04/w04-supplement-01.md#L366-L371) · [final:838](../research/gpt/final_for_orchestrator.md#L838)
-- **OQ-15 · USER-009.** W05 D-11 uvádí fyziku do 1 s reálného času. Tabulka v témže dokumentu dává do 1 s řídicím událostem a fyzice interval checkpointu (příklad 5–30 s). Audit přebírá 1 s pro události. W05 pro první etapu navrhuje obnovu do 30 s. Všechny hodnoty jsou návrh, nezměřeno. Uživatel má potvrdit garance po třídách a profilu běhu. [W05:23,359–368](../research/worker-05/w05-supplement-01.md#L359-L368) · [OQ:30](../audit/OPEN_QUESTIONS.md#L30) · [final:839](../research/gpt/final_for_orchestrator.md#L839)
-- **OQ-16 · NC-51.** W07 popisuje QUIC jako volbu k prověření a současně označuje ADR-011 za rozhodnuté ve W10. Zapsaná ADR-011 má stav `Proposed`. Vyžaduje potvrzení cílových platforem a měření kompatibility. [W07:270,283](../research/worker-07/w07-supplement-01.md#L270) · [audit/CONFLICTS.md:76](../audit/CONFLICTS.md#L76) · [ADR-011:3–14](ADR/ADR-011-networking.md#L3-L14)
-- **Dílna · licence a čas.** Výzkum v §3.6 popisuje CC BY data mimo CC0 politiku a v §7 stejný rozsah politiky výslovně nechává uživateli. Pracovní hypotéza časové bubliny a varianta oddělených instancí T4 zároveň potřebují vymezit vztah k jedné sdílené rychlosti z USER-002. [Zonio/What If:140–146,257–263,270–287](../research/claude/zonio-whatif-integration-20261123.md#L140-L146) · [final:832](../research/gpt/final_for_orchestrator.md#L832) · [OQ:12](../audit/OPEN_QUESTIONS.md#L12)
+- **Doporučení.** Offline katalog může zahrnout díly s profilem `PROVISIONAL`. Online server ověřuje verze dílů a používá vlastní profily `CALIBRATED`.
+- **Dopad na architekturu.** Katalog nese stav profilu. Přenos návrhu do sdíleného světa vyžaduje kontrolu na serveru.
+- **Bez odpovědi se zablokuje.** Pravidla dostupnosti dílů online a akceptace přenosu návrhu z localhostu.
+- **Zdroje.** `research/claude/zonio-whatif-integration-20261123.md:149–165,169–179,259` (výklad Dílny) · `research/gpt/final_for_orchestrator.md:521–530` (hranice autority klienta).
+
+### Má CC0-only politika platit i pro data Dílny?
+
+- **Doporučení.** Pro datové řady zvážit samostatnou politiku umožňující zdroje s uvedením původu a evidencí licence u každé sady. Potvrzení rozsahu politiky patří uživateli.
+- **Dopad na architekturu.** Volba mění pravidla přijímání dat, obsah licenčního záznamu a požadavky na zobrazení zdrojů.
+- **Bez odpovědi se zablokuje.** Schválení výběru a dovozu datových řad mimo CC0.
+- **Zdroje.** `research/claude/zonio-whatif-integration-20261123.md:141–146,261–263` (politika Dílny) · `research/gpt/final_for_orchestrator.md:739–752` (evidence původu a licence).
+
+### Kdy spustit výzkum řízení času Dílny?
+
+- **Doporučení.** Spustit po prvním reprodukovatelném demu na localhostu s běžícím twinem. Začít měřením hodin a obnovy (T1–T2). Na výsledky navázat ověřením vazby na makročas a sdílený svět.
+- **Dopad na architekturu.** Výzkum posoudí virtualizaci hodin twinu, obnovu po pauze, vazbu na čas světa, multiplayer a kalendář. Časová bublina zůstává pracovní hypotézou.
+- **Bez odpovědi se zablokuje.** Zahájení práce T1–T7 a navazující volba garancí času mezi Dílnou a světem.
+- **Zdroje.** `research/claude/zonio-whatif-integration-20261123.md:245–249,258,270–287` (doporučené pořadí a zadání) · `research/gpt/final_for_orchestrator.md:143–162,293–325` (sdílený čas a doménový běh).
+
+## Rozdíly mezi návrhy
+
+- **Časové kvantum (OQ-04).** Integrovaný návrh předkládá kvantum 1/(1,44 × 10⁹) s a epochu J2000 TT k validaci. GPT-01 a GPT-04 uvažují nanosekundy, GPT-06 ponechává formát kanonického okamžiku otevřený. `research/gpt/final_for_orchestrator.md:415–431` · `research/gpt/gpt01.md:1385–1391` · `research/gpt/gpt04.md:1489–1495` · `research/gpt/gpt06.md:1407–1413`.
+- **Autorita integrovaného fyzikálního stavu (B1).** GPT-04 v otevřené otázce doporučuje pro integrovaný fyzikální stav vlastníka regionu. Integrovaný návrh přiděluje autoritativní integraci propojeného stavu vlastníkovi fyzikálního ostrova, který může přesahovat region. Přesnou hranici vlastnictví musí vyjasnit kontrakt B1. `research/gpt/gpt04.md:1450–1458` · `research/gpt/final_for_orchestrator.md:190–221`.
+- **Čas ostrova (USER-002, B1).** Integrovaný návrh výslovně vykládá časovou osu ostrova z GPT-03 jako lokální postup na sdílené ose. Tím omezuje výklad původního návrhu ostrovní časové osy. `research/gpt/final_for_orchestrator.md:148–162,213–217` · `research/gpt/gpt03.md:61,903–914`.
+
+## Co zůstává otevřené
+
+- OQ-30 je obsaženo v dopadu USER-003. Doména deklaruje mez kroku a plánovač ji podle integrovaného návrhu vynucuje. `research/gpt/final_for_orchestrator.md:318–325`.
+- OQ-05 zůstává ve WI-006 validačním parametrem. Integrovaný návrh uvádí jediného kandidáta na rozměr buňky jako návrh. `research/gpt/final_for_orchestrator.md:432–446`.
+- Samostatné otázky OQ-09, OQ-10, OQ-11, OQ-17, OQ-20, OQ-21, OQ-22, OQ-23, OQ-25, OQ-26, OQ-27, OQ-28, OQ-29 a OQ-31 jsou vypuštěny. Pro jejich konkrétní volbu nebo rozsah se v kvalifikovaných zdrojích nenašel odpovídající podklad.
