@@ -757,7 +757,14 @@
       "preferred_agent": "claude",
       "preferred_model": "sonnet",
       "write_scope": "doplní orchestrátor při uvolnění (Assets/Scripts/Workshop/** v race_game + model/server dle API)",
-      "risks": "Trať 800 m v ploše 18 480 m² kolem jádra je jen plošný odhad (WI-016 O); geometrii ověří test."
+      "risks": "Trať 800 m v ploše 18 480 m² kolem jádra je jen plošný odhad (WI-016 O); geometrii ověří test.",
+      "dispatch": {
+        "job_id": "20261124T104104623998Z_WI-017",
+        "agent": "claude",
+        "model": "sonnet",
+        "status": "pending",
+        "created_at": "2026-11-24T10:41:04Z"
+      }
     },
     {
       "id": "WI-018",
