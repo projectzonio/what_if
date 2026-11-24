@@ -3,41 +3,28 @@
 Přepisuje se (ne připisuje) na konci každé relace orchestrátora. Nástroj: `python -X utf8 -I tools/review/trim-handover.py` (limit 12 kB).
 
 ## Resume here
-**2026-11-24 později: WI-004, WI-005, WI-009 review OK, merge + approve (`50e15fe`).** Výstupy B2, B4 a `integration/CODE_GAP_ANALYSIS.md` čerpají z `research/gpt`, citace ověřené (155 / 24 / 78, 0 chyb). **Uživatel schválil přepracování B1, B3 a USER_DECISIONS jen z `research/gpt`.** Hotové tickety nejdou do `pool.py rework` (jen z `review`), proto nové **WI-018 (B1), WI-019 (B3), WI-020 (USER_DECISIONS)**, závislost WI-001, sonnet, handoff hotový (worktree `claude-WI-018..020`, prompty `agent_pool/shared/prompts/`), čekají na ruční start uživatelem a `claim`. WI-006 má teď závislosti WI-004, 005, 009, 018, 019, 020 a nespouštět ho dřív. Po jejich review: grep `\bW0[1-9]\b|worker-0` musí vracet 0, zkontrolovat i `integration/INTERFACE_CONTRACTS.md`, `INTEGRATION_ROADMAP.md` a `DEPENDENCY_GRAPH.md` (stále odkazují na W0N; patří do WI-006). Nedoručeno z outboxu WI-009: v `wiki/concept/what-if-planet-engine.md` ř. 55 upřesnit výstupní typ `AdaptedSector` a experimentální charakter adaptéru v1. Priorita uživatele: nejdřív virtuální Dílna (WI-015, pak WI-017 mrakodrap/hala), potom napojení Zonio simulace a IoT serveru (zatím bez ticketu, návrh WI-018 nad WI-014).
+**2026-11-24 odpoledne (orchestrátor race_game, cross-repo; uživatel: „Priorita jsou WI-xxx tickety“).**
+- **WI-006 schválen** (merge `d349f82`, `reviews/WI-006.md`): MASTER_BASELINE + INTERFACE_CONTRACTS jen z `research/gpt`, 7/7 citací, pokrytí PE/C/INT úplné. Nálezy v `follow-ups.md`. Wiki `concept/planetary-engine-research.md` přepsaná na stav baseline.
+- **WI-015 schválen** (what_if merge `dd13a61`, race_game merge `9146628d` + oprava `compile-check.ps1` `7816bd3d`). Jízda uživatele: „WI-015 jízda OK, výtah funguje, patra čitelná.“ Wiki `entity/workshop.md` má sekce Unity klient a Čas.
+- **USER-002 rozhodnuto uživatelem:** „Simulace mají manipulaci času. what_if jako takový musí mít čas serveru, v časové bublině dílny (mrakodrapu) se řídíme zonio simulací.“ Zapsáno do `decisions/USER_DECISIONS.md` (USER-002 + Dílna T1–T7) a jako doplněk briefu WI-010.
+- **WI-010 běží** (Opus, `claude-WI-010`). Doplněk briefu o čase přišel během běhu; při review zkontrolovat, že ADR-001/010 ho mají (část USER-002 smí být Accepted, zbytek Proposed).
+- **WI-017 předán** (sonnet, GPU): what_if `claude-WI-017` + race_game `D:/workspace/race_game-worktrees/claude-WI-017` (Library zkopírovaná). Mechanismus v briefu: trať jako model `KartTrack.cs` + test + tag `workshop-v1`, server beze změny, Unity `KartTrackBuilder` v asmdef klienta, auto přes most `Assets/Scripts/WorkshopKart/` (Assembly-CSharp, hranice splitu pro RG-237). Prompt je ruční (`prompts/WI-017.md`, otevřít race_game worktree).
+- **WI-011 a WI-012 čekají na WI-021** (toolchain pro WI-011 je připravený).
 
-2026-11-24 (orchestrátor race_game, cross-repo; uživatel: „Děláme na WI ticketech“). **Schváleno WI-013, WI-014, WI-002, WI-003 a WI-007. Předány WI-004, WI-005, WI-009 a WI-015.**
-- WI-014 (server Dílny): orchestrátor ho sám spustil a otestoval curl (`reviews/WI-014.md`): hlavička 11 kB bez sloupů/slotů, 108 pater, 414,8 m, patro 5 má 0 vnitřních sloupů, chybějící patro vrací 404, výtah funguje a server poslouchá jen na loopbacku. Ve wiki `workshop.md` přibyla sekce Server.
-- WI-002, WI-003 (blokátory B1, B3) a WI-007 (`decisions/USER_DECISIONS.md`: 12 otázek „potřeba před WI-006“ + 21 odložených + 3 Dílna). Citace ověřené (B1 4/4, B3 3/3).
-- Tag `workshop-v0` je na what_if main (`095bbff`). race_game WI-015 z něj builduje `WhatIf.Workshop.dll` (ADR-042 bod 6).
-- **WI-015 má dva worktree:** kód je v `D:\workspace\race_game-worktrees\claude-WI-015`, outbox a pool ve `D:\workspace\what_if-worktrees\claude-WI-015`. race_game `scripts/new-worktree.ps1` teď přijímá `WI-\d{3}` (`b29209e5`). Cesty Dílny jsou na whitelistu v acceptance RG-237. Prompt WI-015 je ruční, vygenerovaný soubor `prompts/WI-015.md` ukazuje na what_if worktree a neplatí.
-
-- **Zákaz W01–W09 (uživatel 2026-11-24): „worker je jen nástřel!!! Platí research/gpt.“** `research/worker-0N` je smazaný a zablokovaný (`.gitignore`, `verify-hygiene.ps1`, commit `08c81b5`). Pravidlo je přepsané v AGENTS, policy, wiki, skills, šabloně promptu a všech briefech. WI-008 je zablokovaný. Zasažené výstupy citují nástřely:
-  - B1 (WI-002) a B3 (WI-003);
-  - `decisions/USER_DECISIONS.md` (WI-007);
-  - `integration/SOURCE_TRACE.md` (WI-001).
-  Platí jen jako návrh, dokud je uživatel nerozhodne přepracovat z `research/gpt`.
+- **Rozhodnutí uživatele odpoledne** (vše v `decisions/USER_DECISIONS.md` „Rozhodnutí 2026-11-24“): jádro **Rust** (nejdřív řečeno C++, pak odvoláno: „rust jsme už používali na pokus přepisu zonio serveru do rustu, měl by být ok“), čas serveru **1:1**, Dílna **dvojí** (Zonio lab = jen zobrazovač Zonio simulací, které řídí skutečné jednotky; What If = kopie jako základna hráče na čase serveru; specifikaci dodá uživatel „po 5“). OQ-04, USER-004/005/009 rozhodl orchestrátor z research na pokyn uživatele. WI-011 = Rust (`rust/**`, cdylib + C ABI), WI-012 = osud C# kódu vůči Rust jádru, oba závisí na novém **WI-021** (cleanup rozhodnutí z research/gpt + research/claude do `decisions/DECISION_LOG.md`, Opus high, po WI-010). WI-010 dostal druhý doplněk briefu (jazyk Rust).
 
 ## Decisions inbox (user)
-- **Přepracovat B1, B3 a USER_DECISIONS jen z `research/gpt`?** (doporučení: ano, jako rework WI-002/003/007; před WI-006 nutné)
-- **`audit/` (OQ-01..33, CONFLICTS):** je jen rejstřík ID, nebo také zakázaný?
-- **12 otázek „Potřeba před WI-006“** v `decisions/USER_DECISIONS.md` (WI-007). Předložit uživateli souhrnně, odpovědi odblokují WI-006.
-- Dílna (také v USER_DECISIONS §Dílna):
-  - offline/online výklad;
-  - CC0-only i pro data?
-  - kdy spustit research času T1–T7.
+- (vyřízeno 2026-11-24) Uživatel: „Na D: můžeš stáhnout a nainstalovat vše potřebné.“ Nainstalován Rust 1.100.0 `x86_64-pc-windows-gnu` + clippy do `D:\tools\rust` (rustup-init sha256 ověřen proti oficiálnímu), env `. D:\tools\rust\env.ps1`; MSVC Build Tools zamítnuty, protože by psaly na C: (instalátor, Windows SDK). Sonda cdylib + clippy + P/Invoke OK.
+- **Specifikace dvojí Dílny** (uživatel slíbil „po 5“) — pak založit tickety Zonio lab zobrazovače a What If kopie.
+- Kdy spustit výzkum T1–T7 (návrat bubliny na čas světa) — v Zonio lab režimu možná zbytečné, ověřit se specifikací.
+- **`audit/`**: jen rejstřík ID, nebo také zakázaný?
+- Dílna: offline/online výklad; CC0-only i pro data.
 
 ## Pending from the user
-- Jazyk planetárního jádra a world generatoru (WI-012 / ADR-016); do té doby se kód nepřepisuje.
 - Push do `projectzonio/what_if` (vše lokální).
 
 ## Next step
-1. **Review WI-004, WI-005, WI-009** (research): `branch-scope.py`, `verify-hygiene.ps1`, sekce podle acceptance a 3+ citace proti zdrojům.
-2. **Review WI-015 (cross-repo):**
-   - branch-scope race_game worktree proti briefu (cesty jsou relativní k repu race_game);
-   - `check.ps1` race_game;
-   - grep `Kn5|NightRacer\.` v `Assets/Scripts/Workshop` = 0;
-   - čistý build (`tools/game-unity/build-player.ps1`) projde díky řádku v `sync-sdk.ps1`;
-   - snímky + P95.
-   Pak ruční test uživatele z race_game fronty (spawn patro 0 u výtahu `e1`). Merge race_game větve do race_game main a what_if větve (outbox) do what_if main. Do `wiki/entity/workshop.md` doplnit klienta.
-3. Po WI-002..005 + WI-007 a odpovědích uživatele: WI-006 (Opus, Architecture L).
-4. RG-239/RG-240 se řídí handoverem race_game.
+1. **Review WI-017** až přijde do `review`: test trati (determinismus, uzavřenost, odstupy, skutečná délka vs 800 m), tag `workshop-v1` na commitu větve, race_game `WHATIF_REF`, grep `Kn5|NightRacer|Assembly-CSharp` v `Assets/Scripts/Workshop/` = 0, compile-check 0, m5 P95, snímky. Pak spustit jízdu `tools/whatif-workshop/run-manual.ps1 -Kart` z race_game worktree WI-017, verdikt do `reviews/WI-017.md`. Merge obou větví; tag `workshop-v1` musí ukazovat na commit v what_if main.
+2. **Review WI-010**: grep W0N = 0 v `decisions/ADR` + `PE_REGISTER.md`, ADR tabulka bez děr, 5 citací, Accepted jen USER-002 část, ADR-003 opraven podle Final §2.2. Po approve přidat `decisions/PE_REGISTER.md` do `sources:` `concept/planetary-engine-research.md`.
+3. Po approve WI-010: handoff **WI-021** (Opus, effort high; brief hotový, doplnit Knowledge pointers z `brief-graph-check.py`). Po WI-021: WI-012 a WI-011. Další Dílna po WI-017: střelnice / datacentrum (zatím bez ticketu, založit podle WI-016 §6).
+4. RG tickety se řídí handoverem race_game. RG-224 (GPU) neběží souběžně s WI-017.

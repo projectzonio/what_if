@@ -1,0 +1,11 @@
+{
+  "id": "20261124T104104623998Z_WI-017",
+  "status": "running",
+  "agent": "claude",
+  "kind": "task",
+  "task": "WI-017",
+  "title": "Dílna: motokárová hala v Unity (trať 800 m v hale bez sloupů, auto, měření m5)",
+  "created_at": "2026-11-24T10:41:04Z",
+  "timeout_minutes": 120,
+  "model": "sonnet"
+}

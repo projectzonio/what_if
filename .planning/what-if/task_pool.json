@@ -467,7 +467,7 @@
       "title": "Dokončení ADR-001..015 a registru PE-001..020 ve složce decisions/",
       "phase": "M2",
       "priority": "P1",
-      "status": "todo",
+      "status": "review",
       "dependencies": [
         "WI-006"
       ],
@@ -486,55 +486,71 @@
       "preferred_agent": "claude",
       "preferred_model": "opus",
       "write_scope": "decisions/**",
-      "risks": "Nepovyšovat na Accepted, co vyžaduje rozhodnutí uživatele."
+      "risks": "Nepovyšovat na Accepted, co vyžaduje rozhodnutí uživatele.",
+      "dispatch": {
+        "job_id": "20261124T102452981824Z_WI-010",
+        "agent": "claude",
+        "model": "opus",
+        "status": "complete",
+        "created_at": "2026-11-24T10:24:52Z",
+        "started_at": "2026-11-24T10:36:22Z",
+        "completed_at": "2026-11-24T10:48:26Z"
+      },
+      "evidence": [
+        "agent_pool/agents/claude/outbox/20261124T102452981824Z_WI-010.md"
+      ],
+      "evidence_branch": "agent/claude/WI-010"
     },
     {
       "id": "WI-011",
-      "title": "Rust workspace: kontraktní crates (čas, prostor, identita, revize) pro Stage 1 (jeden proces)",
+      "title": "Rust jádro: kontraktní crates (čas, prostor, identita, revize) pro Stage 1 (jeden proces) + C ABI pro Unity",
       "phase": "M3",
       "priority": "P2",
       "status": "todo",
       "dependencies": [
         "WI-006",
-        "WI-009"
+        "WI-009",
+        "WI-021"
       ],
       "role": "Implementation",
       "effort": "L",
-      "goal": "Založit Rust workspace (cargo je dostupný) s knihovnami pro WorldInstant/WorldDuration, SpatialState, EntityId, RevisionVector podle MASTER_BASELINE, s testy a bez síťové vrstvy. Spouštět až po schválení WI-006 a odpovědi uživatele na jazykovou volbu (WI-012).",
+      "goal": "Jazyk jádra = Rust (uživatel 2026-11-24). Cargo workspace s crates pro WorldInstant/WorldDuration (i128, q = 1/(1,44e9) s, J2000 TT), SpatialState, EntityId, RevisionVector podle architecture/MASTER_BASELINE.md, s testy, bez síťové vrstvy, a cdylib s C ABI pro P/Invoke z Unity Mono. Spouštět až po instalaci MSVC linkeru (VS Build Tools) schválené uživatelem.",
       "scope": [
-        "Nový adresář rust/ (Cargo workspace), testy v crates.",
-        "Kontrakty přesně podle baseline; čísla (kvantum času, buňka 2^15 m) jako konfigurovatelné konstanty s odkazem na PE-ID."
+        "Nový adresář rust/ (Cargo workspace), testy v crates, crate cdylib s C ABI.",
+        "Kontrakty přesně podle baseline; čísla (kvantum času, buňka 2^15 m) jako konstanty s odkazem na PE-ID."
       ],
       "acceptance": [
-        "cargo test a cargo clippy bez chyb.",
-        "Každý veřejný typ cituje PE-/INT- ID z baseline."
+        "cargo test a cargo clippy -- -D warnings bez chyb (verze nástrojů v outboxu).",
+        "Každý veřejný typ cituje PE-/INT- ID z baseline.",
+        "C ABI: netstandard2.1 test P/Invoke převede WorldInstant tam a zpět beze ztráty."
       ],
       "verification": [
-        "Orchestrátor: cargo test; kontrola, že žádný typ nepřidává nepopsané pole."
+        "Orchestrátor: cargo test + clippy + P/Invoke test; kontrola, že žádný typ nepřidává nepopsané pole."
       ],
       "preferred_agent": "claude",
       "preferred_model": "sonnet",
       "write_scope": "rust/**",
-      "risks": "Čeká na rozhodnutí o jazyku a časové reprezentaci (i128)."
+      "risks": "Toolchain: . D:\\\\tools\\\\rust\\\\env.ps1 (Rust 1.100 windows-gnu, ověřeno 2026-11-24). Rozhraní C# kódu vůči jádru určuje WI-012."
     },
     {
       "id": "WI-012",
-      "title": "Rozhodnutí: co s C# planetárním jádrem a WorldGen (zůstane, port do Rust, nebo obojí)",
+      "title": "Rozhodnutí: co s C# planetárním jádrem a WorldGen vůči Rust jádru (zůstane, port do Rust, nebo obojí)",
       "phase": "M3",
       "priority": "P2",
       "status": "todo",
       "dependencies": [
         "WI-006",
-        "WI-009"
+        "WI-009",
+        "WI-021"
       ],
       "role": "Research",
       "effort": "S",
-      "goal": "Připravit pro uživatele rozhodovací podklad: final_for_orchestrator určuje autoritativní runtime v Rustu, kód planetárního enginu a world generatoru je v C#. Varianty (ponechat C# jako nástroj/generátor, portovat jádro, běžet vedle sebe), náklady, dopad na determinismus (D1–D3), doporučení.",
+      "goal": "Jazyk jádra je rozhodnut uživatelem: Rust (2026-11-24). Kód planetárního enginu a world generatoru je v C#. Zapsat ADR-016 (jazyk = Rust, Accepted s odkazem na rozhodnutí) a pro existující C# kód varianty (ponechat C# jako nástroj/generátor, portovat do Rust, běžet vedle sebe přes C ABI), náklady, dopad na determinismus (D1–D3) a doporučení.",
       "scope": [
-        "Výstup decisions/ADR/ADR-016-planet-core-language.md (Proposed)."
+        "Výstup decisions/ADR/ADR-016-planet-core-language.md."
       ],
       "acceptance": [
-        "Tři varianty s dopadem na kontrakty a na testy; doporučení; co se zablokuje."
+        "ADR-016: jazyk Rust Accepted (citace USER_DECISIONS „Rozhodnutí 2026-11-24“); tři varianty pro C# kód s dopadem na kontrakty a testy; doporučení; co se zablokuje."
       ],
       "verification": [
         "Orchestrátor: kontrola proti CODE_GAP_ANALYSIS."
@@ -542,7 +558,7 @@
       "preferred_agent": "claude",
       "preferred_model": "sonnet",
       "write_scope": "decisions/ADR/ADR-016-planet-core-language.md",
-      "risks": "Rozhodnutí patří uživateli."
+      "risks": "Volba varianty pro C# kód patří uživateli."
     },
     {
       "id": "WI-013",
@@ -638,7 +654,7 @@
       "title": "Dílna: Unity scéna v race_game (holá patra z modelu, výtah-teleport přes server)",
       "phase": "W1",
       "priority": "P1",
-      "status": "review",
+      "status": "done",
       "dependencies": [
         "WI-013",
         "WI-014"
@@ -672,9 +688,11 @@
         "completed_at": "2026-11-24T09:38:29Z"
       },
       "evidence": [
-        "agent_pool/agents/claude/outbox/20261124T073558745752Z_WI-015.md"
+        "agent_pool/agents/claude/outbox/20261124T073558745752Z_WI-015.md",
+        "agent_pool/shared/reviews/WI-015.md"
       ],
-      "evidence_branch": "agent/claude/WI-015"
+      "reviewer": "claude-opus-5.5-orchestrator",
+      "reviewed_at": "2026-11-24T10:38:49Z"
     },
     {
       "id": "WI-016",
@@ -724,7 +742,7 @@
       "title": "Dílna: motokárová hala v Unity (trať 800 m v hale bez sloupů, auto, měření m5)",
       "phase": "W1",
       "priority": "P1",
-      "status": "todo",
+      "status": "in_progress",
       "dependencies": [
         "WI-013",
         "WI-014",
@@ -747,7 +765,15 @@
       "preferred_agent": "claude",
       "preferred_model": "sonnet",
       "write_scope": "doplní orchestrátor při uvolnění (Assets/Scripts/Workshop/** v race_game + model/server dle API)",
-      "risks": "Trať 800 m v ploše 18 480 m² kolem jádra je jen plošný odhad (WI-016 O); geometrii ověří test."
+      "risks": "Trať 800 m v ploše 18 480 m² kolem jádra je jen plošný odhad (WI-016 O); geometrii ověří test.",
+      "dispatch": {
+        "job_id": "20261124T104104623998Z_WI-017",
+        "agent": "claude",
+        "model": "sonnet",
+        "status": "running",
+        "created_at": "2026-11-24T10:41:04Z",
+        "started_at": "2026-11-24T10:50:00Z"
+      }
     },
     {
       "id": "WI-018",
@@ -887,6 +913,38 @@
         "agent_pool/agents/claude/outbox/20261124T083931025044Z_WI-020.md",
         "agent_pool/shared/reviews/WI-020.md"
       ],
+      "reviewer": "claude-sonnet-5.5-orchestrator",
+      "reviewed_at": "2026-11-24T08:58:19Z"
+    },
+    {
+      "id": "WI-021",
+      "title": "Cleanup rozhodnutí: sjednotit rozhodnutí rozházená v research/gpt a research/claude do jednoho rejstříku",
+      "phase": "M1",
+      "priority": "P1",
+      "status": "todo",
+      "dependencies": [
+        "WI-010"
+      ],
+      "role": "Architecture",
+      "effort": "M",
+      "goal": "Uživatel 2026-11-24: „rozhodnutí jsou rozházená v research what_if (gpt + claude sekce)… Možná by to chtělo cleanup ticket pro Opus high.“ Najít všechna rozhodnutí uživatele a přijaté volby v research/gpt/** a research/claude/** (a v decisions/USER_DECISIONS.md, MB §10, ADR), sjednotit je do jednoho rejstříku s citací, stavem (platí / nahrazeno / rozpor) a dopadem na tickety; rozpory nahlásit s oběma citacemi.",
+      "scope": [
+        "Nový decisions/DECISION_LOG.md: jedno rozhodnutí = řádek (ID, datum, znění, zdroj path:line, stav, nahrazuje, dotčené PE/ADR/WI).",
+        "decisions/USER_DECISIONS.md: otázky, které jsou už rozhodnuté, přesunout/označit jako rozhodnuté s odkazem do DECISION_LOG.",
+        "Stav v hlavičkách decisions/ADR/*.md srovnat s DECISION_LOG (jen pole Stav a odkaz, ne obsah ADR)."
+      ],
+      "acceptance": [
+        "Každé rozhodnutí v research/gpt/** a research/claude/** (grep „rozhodn|decided|Decision|uživatel“) je v DECISION_LOG nebo vypsané jako „není rozhodnutí“ s důvodem; vyloučený podíl 0.",
+        "Rozpory (např. jazyk jádra Rust vs C++, výklad Dílny) mají obě citace a výsledný stav; nic nerozhodnuté se nepovyšuje.",
+        "grep W0[1-9]|worker-0 nad výstupy = 0; verify-hygiene exit 0."
+      ],
+      "verification": [
+        "Orchestrátor: 5 náhodných řádků DECISION_LOG proti zdroji; grep pokrytí research/claude."
+      ],
+      "preferred_agent": "claude",
+      "preferred_model": "opus",
+      "write_scope": "decisions/DECISION_LOG.md, decisions/USER_DECISIONS.md, decisions/ADR/** (jen Stav)",
+      "risks": "research/claude není zakázaný zdroj (není W0N), ale tvrzení o architektuře dál z research/gpt; uživatelská rozhodnutí z obou.",
       "reviewer": "claude-sonnet-5.5-orchestrator",
       "reviewed_at": "2026-11-24T08:58:19Z"
     }

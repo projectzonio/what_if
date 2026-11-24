@@ -1,0 +1,10 @@
+{
+  "schema": "wi015-frametime-1",
+  "gpu": "Intel(R) UHD Graphics", "cpu": "12th Gen Intel(R) Core(TM) i3-1215U",
+  "resolution": "1920x1080", "vsync": 0,
+  "seconds_per_run": 60, "warmup_seconds": 3, "camera_turn_deg_per_s": 20,
+  "runs": [
+    { "floor": 0, "band": "", "frames": 18832, "mean_ms": 3.186, "p50_ms": 2.899, "p95_ms": 4.528, "p99_ms": 4.702, "max_ms": 6.744 },
+    { "floor": 5, "band": "karting", "frames": 20583, "mean_ms": 2.915, "p50_ms": 2.672, "p95_ms": 4.258, "p99_ms": 4.406, "max_ms": 18.386 }
+  ]
+}

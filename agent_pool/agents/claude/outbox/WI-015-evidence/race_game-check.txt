@@ -1,0 +1,205 @@
+﻿> dotnet format NightRacer.sln --verify-no-changes --no-restore
+powershell : Při načítání pracovního prostoru se vygenerovala upozornění. Pokud chcete upozornění protokolovat, nastavt
+e možnost verbosity na úroveň diagnostic.
+At line:1 char:353
++ ... ude-WI-015; powershell -NoProfile -ExecutionPolicy Bypass -File scrip ...
++                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (Při načítání pr...veň diagnostic.:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+Hygiene OK (7035 candidate files).
+Meta deletions OK (0 deleted paths checked).
+> dotnet build NightRacer.sln -c Release --nologo
+  Zjišťují se projekty, které se mají obnovit...
+  Obnovil se projekt D:\workspace\race_game-worktrees\claude-WI-015\tests\NightRacer.Physics.PluginManifest.Tests\NightRacer.Physics.PluginManifest.Tests.csproj (v 78 ms).
+  Obnovil se projekt D:\workspace\race_game-worktrees\claude-WI-015\tests\NightRacer.Physics.PluginHost.Tests\NightRacer.Physics.PluginHost.Tests.csproj (v 78 ms).
+  Obnovil se projekt D:\workspace\race_game-worktrees\claude-WI-015\tests\NightRacer.Physics.PluginHost.Fixtures\NightRacer.Physics.PluginHost.Fixtures.csproj (v 78 ms).
+  Obnovil se projekt D:\workspace\race_game-worktrees\claude-WI-015\src\NightRacer.CarImport\NightRacer.CarImport.csproj (v 78 ms).
+  Obnovil se projekt D:\workspace\race_game-worktrees\claude-WI-015\tests\NightRacer.Physics.Plugins.ArcadeU2.Tests\NightRacer.Physics.Plugins.ArcadeU2.Tests.csproj (v 78 ms).
+  Obnovil se projekt D:\workspace\race_game-worktrees\claude-WI-015\src\NightRacer.Audio\NightRacer.Audio.csproj (v 95 ms).
+  Obnovil se projekt D:\workspace\race_game-worktrees\claude-WI-015\src\NightRacer.Kn5\NightRacer.Kn5.csproj (v 95 ms).
+  Obnovil se projekt D:\workspace\race_game-worktrees\claude-WI-015\src\NightRacer.Physics.Plugins.TestRig\NightRacer.Physics.Plugins.TestRig.csproj (v 97 ms).
+  Obnovil se projekt D:\workspace\race_game-worktrees\claude-WI-015\src\NightRacer.Physics.Plugins.Dummy\NightRacer.Physics.Plugins.Dummy.csproj (v 7 ms).
+  Obnovil se projekt D:\workspace\race_game-worktrees\claude-WI-015\src\NightRacer.Physics.Plugins.CarbonDrift\NightRacer.Physics.Plugins.CarbonDrift.csproj (v 7 ms).
+  Obnovil se projekt D:\workspace\race_game-worktrees\claude-WI-015\src\NightRacer.Physics.Plugins.ArcadeU2\NightRacer.Physics.Plugins.ArcadeU2.csproj (v 6 ms).
+  Obnovil se projekt D:\workspace\race_game-worktrees\claude-WI-015\src\WhatIf.Planet.WorldGen\WhatIf.Planet.WorldGen.csproj (v 2 ms).
+  Obnovil se projekt D:\workspace\race_game-worktrees\claude-WI-015\src\NightRacer.Physics.PluginManifest\NightRacer.Physics.PluginManifest.csproj (v 1 ms).
+  Obnovil se projekt D:\workspace\race_game-worktrees\claude-WI-015\src\NightRacer.Physics.Plugins.Dummy3\NightRacer.Physics.Plugins.Dummy3.csproj (v 6 ms).
+  Obnovil se projekt D:\workspace\race_game-worktrees\claude-WI-015\src\WhatIf.Planet.Surface\WhatIf.Planet.Surface.csproj (v 4 ms).
+  Obnovil se projekt D:\workspace\race_game-worktrees\claude-WI-015\src\NightRacer.Physics.Plugins.SimLite\NightRacer.Physics.Plugins.SimLite.csproj (v 7 ms).
+  Obnovil se projekt D:\workspace\race_game-worktrees\claude-WI-015\tests\NightRacer.Physics.Harness.Tests\NightRacer.Physics.Harness.Tests.csproj (v 2 ms).
+  Obnovil se projekt D:\workspace\race_game-worktrees\claude-WI-015\tests\NightRacer.Nitro.Tests\NightRacer.Nitro.Tests.csproj (v 1 ms).
+  Obnovil se projekt D:\workspace\race_game-worktrees\claude-WI-015\tests\NightRacer.Mods.Tests\NightRacer.Mods.Tests.csproj (v 3 ms).
+  Obnovil se projekt D:\workspace\race_game-worktrees\claude-WI-015\src\WhatIf.Planet.Runtime\WhatIf.Planet.Runtime.csproj (v 5 ms).
+  Obnovil se projekt D:\workspace\race_game-worktrees\claude-WI-015\src\WhatIf.Planet.FarLayer\WhatIf.Planet.FarLayer.csproj (v 2 ms).
+  Obnovil se projekt D:\workspace\race_game-worktrees\claude-WI-015\src\WhatIf.Planet.Experiment\WhatIf.Planet.Experiment.csproj (v 2 ms).
+  Obnovil se projekt D:\workspace\race_game-worktrees\claude-WI-015\src\WhatIf.Planet.FarLayer.Experiment\WhatIf.Planet.FarLayer.Experiment.csproj (v 5 ms).
+  Obnovil se projekt D:\workspace\race_game-worktrees\claude-WI-015\src\WhatIf.Planet.Surface.Experiment\WhatIf.Planet.Surface.Experiment.csproj (v 7 ms).
+  Obnovil se projekt D:\workspace\race_game-worktrees\claude-WI-015\tests\NightRacer.Streaming.Tests\NightRacer.Streaming.Tests.csproj (v 1 ms).
+  Obnovil se projekt D:\workspace\race_game-worktrees\claude-WI-015\src\WhatIf.Planet.Anchors.Experiment\WhatIf.Planet.Anchors.Experiment.csproj (v 3 ms).
+  Obnovil se projekt D:\workspace\race_game-worktrees\claude-WI-015\src\WhatIf.Planet.Anchors\WhatIf.Planet.Anchors.csproj (v 9 ms).
+  Obnovil se projekt D:\workspace\race_game-worktrees\claude-WI-015\tests\NightRacer.Smoke.Tests\NightRacer.Smoke.Tests.csproj (v 1 ms).
+  Obnovil se projekt D:\workspace\race_game-worktrees\claude-WI-015\tests\NightRacer.Physics.Plugins.TestRig.Tests\NightRacer.Physics.Plugins.TestRig.Tests.csproj (v 3 ms).
+  Obnovil se projekt D:\workspace\race_game-worktrees\claude-WI-015\tests\NightRacer.Racing.Tests\NightRacer.Racing.Tests.csproj (v 5 ms).
+  Obnovil se projekt D:\workspace\race_game-worktrees\claude-WI-015\tests\NightRacer.Physics.Plugins.SimLite.Tests\NightRacer.Physics.Plugins.SimLite.Tests.csproj (v 3 ms).
+  Obnovil se projekt D:\workspace\race_game-worktrees\claude-WI-015\tests\NightRacer.Physics.Sdk.Tests\NightRacer.Physics.Sdk.Tests.csproj (v 3 ms).
+  Obnovil se projekt D:\workspace\race_game-worktrees\claude-WI-015\src\NightRacer.Physics.PluginHost\NightRacer.Physics.PluginHost.csproj (v 3 ms).
+  Obnovil se projekt D:\workspace\race_game-worktrees\claude-WI-015\tests\NightRacer.Physics.Plugins.CarbonDrift.Tests\NightRacer.Physics.Plugins.CarbonDrift.Tests.csproj (v 6 ms).
+  Obnovil se projekt D:\workspace\race_game-worktrees\claude-WI-015\src\WhatIf.Planet.Runtime.Experiment\WhatIf.Planet.Runtime.Experiment.csproj (v 15 ms).
+  Obnovil se projekt D:\workspace\race_game-worktrees\claude-WI-015\src\NightRacer.Physics.Harness\NightRacer.Physics.Harness.csproj (v 3 ms).
+  Obnovil se projekt D:\workspace\race_game-worktrees\claude-WI-015\tests\NightRacer.Kn5.Tests\NightRacer.Kn5.Tests.csproj (v 1 ms).
+  Obnovil se projekt D:\workspace\race_game-worktrees\claude-WI-015\src\NightRacer.Nitro\NightRacer.Nitro.csproj (v 1 ms).
+  Obnovil se projekt D:\workspace\race_game-worktrees\claude-WI-015\tests\NightRacer.CarImport.Tests\NightRacer.CarImport.Tests.csproj (v 3 ms).
+  Obnovil se projekt D:\workspace\race_game-worktrees\claude-WI-015\src\NightRacer.WorldGen\NightRacer.WorldGen.csproj (v 1 ms).
+  Obnovil se projekt D:\workspace\race_game-worktrees\claude-WI-015\tests\NightRacer.Audio.Tests\NightRacer.Audio.Tests.csproj (v 15 ms).
+  Obnovil se projekt D:\workspace\race_game-worktrees\claude-WI-015\src\NightRacer.Streaming\NightRacer.Streaming.csproj (v 16 ms).
+  Obnovil se projekt D:\workspace\race_game-worktrees\claude-WI-015\src\WhatIf.Planet\WhatIf.Planet.csproj (v 1 ms).
+  Obnovil se projekt D:\workspace\race_game-worktrees\claude-WI-015\src\NightRacer.Physics.StepTiming\NightRacer.Physics.StepTiming.csproj (v 2 ms).
+  Obnovil se projekt D:\workspace\race_game-worktrees\claude-WI-015\src\NightRacer.Smoke\NightRacer.Smoke.csproj (v 14 ms).
+  Obnovil se projekt D:\workspace\race_game-worktrees\claude-WI-015\src\NightRacer.Racing\NightRacer.Racing.csproj (v 6 ms).
+  Obnovil se projekt D:\workspace\race_game-worktrees\claude-WI-015\src\NightRacer.Physics.Sdk\NightRacer.Physics.Sdk.csproj (v 1 ms).
+  Obnovil se projekt D:\workspace\race_game-worktrees\claude-WI-015\tools\worldgen\cli\NightRacer.WorldGen.Cli.csproj (v 2 ms).
+  Obnovil se projekt D:\workspace\race_game-worktrees\claude-WI-015\tools\racing\cli\NightRacer.Racing.Cli.csproj (v 5 ms).
+  Obnovil se projekt D:\workspace\race_game-worktrees\claude-WI-015\tools\kn5-index\Kn5Index.csproj (v 5 ms).
+  Obnovil se projekt D:\workspace\race_game-worktrees\claude-WI-015\src\NightRacer.Physics.PluginTool\NightRacer.Physics.PluginTool.csproj (v 2 ms).
+  Obnovil se projekt D:\workspace\race_game-worktrees\claude-WI-015\tests\WhatIf.Planet.FarLayer.Tests\WhatIf.Planet.FarLayer.Tests.csproj (v 2 ms).
+  Obnovil se projekt D:\workspace\race_game-worktrees\claude-WI-015\tests\WhatIf.Planet.Runtime.Tests\WhatIf.Planet.Runtime.Tests.csproj (v 2 ms).
+  Obnovil se projekt D:\workspace\race_game-worktrees\claude-WI-015\tests\WhatIf.Planet.Surface.Tests\WhatIf.Planet.Surface.Tests.csproj (v 2 ms).
+  Obnovil se projekt D:\workspace\race_game-worktrees\claude-WI-015\tests\WhatIf.Planet.Tests\WhatIf.Planet.Tests.csproj (v 7 ms).
+  Obnovil se projekt D:\workspace\race_game-worktrees\claude-WI-015\tests\NightRacer.WorldGen.Tests\NightRacer.WorldGen.Tests.csproj (v 2 ms).
+  Obnovil se projekt D:\workspace\race_game-worktrees\claude-WI-015\tests\WhatIf.Planet.Anchors.Tests\WhatIf.Planet.Anchors.Tests.csproj (v 2 ms).
+  Obnovil se projekt D:\workspace\race_game-worktrees\claude-WI-015\src\NightRacer.Mods\NightRacer.Mods.csproj (v 2 ms).
+  NightRacer.Physics.Sdk -> D:\workspace\race_game-worktrees\claude-WI-015\artifacts\bin\NightRacer.Physics.Sdk\release\NightRacer.Physics.Sdk.dll
+  NightRacer.Kn5 -> D:\workspace\race_game-worktrees\claude-WI-015\artifacts\bin\NightRacer.Kn5\release\NightRacer.Kn5.dll
+  NightRacer.CarImport -> D:\workspace\race_game-worktrees\claude-WI-015\artifacts\bin\NightRacer.CarImport\release\NightRacer.CarImport.dll
+  NightRacer.Streaming -> D:\workspace\race_game-worktrees\claude-WI-015\artifacts\bin\NightRacer.Streaming\release\NightRacer.Streaming.dll
+  NightRacer.Nitro -> D:\workspace\race_game-worktrees\claude-WI-015\artifacts\bin\NightRacer.Nitro\release\NightRacer.Nitro.dll
+  NightRacer.Audio -> D:\workspace\race_game-worktrees\claude-WI-015\artifacts\bin\NightRacer.Audio\release\NightRacer.Audio.dll
+  WhatIf.Planet -> D:\workspace\race_game-worktrees\claude-WI-015\artifacts\bin\WhatIf.Planet\release\WhatIf.Planet.dll
+  NightRacer.WorldGen -> D:\workspace\race_game-worktrees\claude-WI-015\artifacts\bin\NightRacer.WorldGen\release\NightRacer.WorldGen.dll
+  NightRacer.Physics.PluginManifest -> D:\workspace\race_game-worktrees\claude-WI-015\artifacts\bin\NightRacer.Physics.PluginManifest\release\NightRacer.Physics.PluginManifest.dll
+  NightRacer.Smoke -> D:\workspace\race_game-worktrees\claude-WI-015\artifacts\bin\NightRacer.Smoke\release\NightRacer.Smoke.dll
+  NightRacer.Physics.Plugins.ArcadeU2 -> D:\workspace\race_game-worktrees\claude-WI-015\artifacts\bin\NightRacer.Physics.Plugins.ArcadeU2\release\NightRacer.Physics.Plugins.ArcadeU2.dll
+  NightRacer.Physics.Plugins.TestRig -> D:\workspace\race_game-worktrees\claude-WI-015\artifacts\bin\NightRacer.Physics.Plugins.TestRig\release\NightRacer.Physics.Plugins.TestRig.dll
+  NightRacer.Kn5.Tests -> D:\workspace\race_game-worktrees\claude-WI-015\artifacts\bin\NightRacer.Kn5.Tests\release\NightRacer.Kn5.Tests.dll
+  NightRacer.Physics.Plugins.SimLite -> D:\workspace\race_game-worktrees\claude-WI-015\artifacts\bin\NightRacer.Physics.Plugins.SimLite\release\NightRacer.Physics.Plugins.SimLite.dll
+  NightRacer.Streaming.Tests -> D:\workspace\race_game-worktrees\claude-WI-015\artifacts\bin\NightRacer.Streaming.Tests\release\NightRacer.Streaming.Tests.dll
+  WhatIf.Planet.Surface -> D:\workspace\race_game-worktrees\claude-WI-015\artifacts\bin\WhatIf.Planet.Surface\release\WhatIf.Planet.Surface.dll
+  WhatIf.Planet.FarLayer -> D:\workspace\race_game-worktrees\claude-WI-015\artifacts\bin\WhatIf.Planet.FarLayer\release\WhatIf.Planet.FarLayer.dll
+  NightRacer.Mods -> D:\workspace\race_game-worktrees\claude-WI-015\artifacts\bin\NightRacer.Mods\release\NightRacer.Mods.dll
+  NightRacer.Physics.PluginHost -> D:\workspace\race_game-worktrees\claude-WI-015\artifacts\bin\NightRacer.Physics.PluginHost\release\NightRacer.Physics.PluginHost.dll
+  NightRacer.Smoke.Tests -> D:\workspace\race_game-worktrees\claude-WI-015\artifacts\bin\NightRacer.Smoke.Tests\release\NightRacer.Smoke.Tests.dll
+  WhatIf.Planet.FarLayer.Tests -> D:\workspace\race_game-worktrees\claude-WI-015\artifacts\bin\WhatIf.Planet.FarLayer.Tests\release\WhatIf.Planet.FarLayer.Tests.dll
+  NightRacer.Physics.Harness -> D:\workspace\race_game-worktrees\claude-WI-015\artifacts\bin\NightRacer.Physics.Harness\release\NightRacer.Physics.Harness.dll
+  NightRacer.Physics.PluginHost.Fixtures -> D:\workspace\race_game-worktrees\claude-WI-015\artifacts\bin\NightRacer.Physics.PluginHost.Fixtures\release\NightRacer.Physics.PluginHost.Fixtures.dll
+  NightRacer.Physics.PluginTool -> D:\workspace\race_game-worktrees\claude-WI-015\artifacts\bin\NightRacer.Physics.PluginTool\release\NightRacer.Physics.PluginTool.dll
+  NightRacer.Physics.Plugins.CarbonDrift -> D:\workspace\race_game-worktrees\claude-WI-015\artifacts\bin\NightRacer.Physics.Plugins.CarbonDrift\release\NightRacer.Physics.Plugins.CarbonDrift.dll
+  NightRacer.Physics.Plugins.Dummy -> D:\workspace\race_game-worktrees\claude-WI-015\artifacts\bin\NightRacer.Physics.Plugins.Dummy\release\NightRacer.Physics.Plugins.Dummy.dll
+  NightRacer.Physics.Plugins.TestRig.Tests -> D:\workspace\race_game-worktrees\claude-WI-015\artifacts\bin\NightRacer.Physics.Plugins.TestRig.Tests\release\NightRacer.Physics.Plugins.TestRig.Tests.dll
+  NightRacer.Nitro.Tests -> D:\workspace\race_game-worktrees\claude-WI-015\artifacts\bin\NightRacer.Nitro.Tests\release\NightRacer.Nitro.Tests.dll
+  NightRacer.WorldGen.Tests -> D:\workspace\race_game-worktrees\claude-WI-015\artifacts\bin\NightRacer.WorldGen.Tests\release\NightRacer.WorldGen.Tests.dll
+  NightRacer.Racing -> D:\workspace\race_game-worktrees\claude-WI-015\artifacts\bin\NightRacer.Racing\release\NightRacer.Racing.dll
+  NightRacer.WorldGen.Cli -> D:\workspace\race_game-worktrees\claude-WI-015\artifacts\bin\NightRacer.WorldGen.Cli\release\NightRacer.WorldGen.Cli.dll
+  Kn5Index -> D:\workspace\race_game-worktrees\claude-WI-015\artifacts\bin\Kn5Index\release\kn5-index.dll
+  NightRacer.Physics.PluginManifest.Tests -> D:\workspace\race_game-worktrees\claude-WI-015\artifacts\bin\NightRacer.Physics.PluginManifest.Tests\release\NightRacer.Physics.PluginManifest.Tests.dll
+  NightRacer.Physics.Plugins.Dummy3 -> D:\workspace\race_game-worktrees\claude-WI-015\artifacts\bin\NightRacer.Physics.Plugins.Dummy3\debug\NightRacer.Physics.Plugins.Dummy3.dll
+  NightRacer.Physics.Sdk.Tests -> D:\workspace\race_game-worktrees\claude-WI-015\artifacts\bin\NightRacer.Physics.Sdk.Tests\release\NightRacer.Physics.Sdk.Tests.dll
+  WhatIf.Planet.FarLayer.Experiment -> D:\workspace\race_game-worktrees\claude-WI-015\artifacts\bin\WhatIf.Planet.FarLayer.Experiment\release\WhatIf.Planet.FarLayer.Experiment.dll
+  WhatIf.Planet.Surface.Tests -> D:\workspace\race_game-worktrees\claude-WI-015\artifacts\bin\WhatIf.Planet.Surface.Tests\release\WhatIf.Planet.Surface.Tests.dll
+  NightRacer.Racing.Tests -> D:\workspace\race_game-worktrees\claude-WI-015\artifacts\bin\NightRacer.Racing.Tests\release\NightRacer.Racing.Tests.dll
+  WhatIf.Planet.WorldGen -> D:\workspace\race_game-worktrees\claude-WI-015\artifacts\bin\WhatIf.Planet.WorldGen\release\WhatIf.Planet.WorldGen.dll
+  NightRacer.Racing.Cli -> D:\workspace\race_game-worktrees\claude-WI-015\artifacts\bin\NightRacer.Racing.Cli\release\NightRacer.Racing.Cli.dll
+  NightRacer.Physics.Plugins.SimLite.Tests -> D:\workspace\race_game-worktrees\claude-WI-015\artifacts\bin\NightRacer.Physics.Plugins.SimLite.Tests\release\NightRacer.Physics.Plugins.SimLite.Tests.dll
+  WhatIf.Planet.Surface.Experiment -> D:\workspace\race_game-worktrees\claude-WI-015\artifacts\bin\WhatIf.Planet.Surface.Experiment\release\WhatIf.Planet.Surface.Experiment.dll
+  NightRacer.Physics.Plugins.ArcadeU2.Tests -> D:\workspace\race_game-worktrees\claude-WI-015\artifacts\bin\NightRacer.Physics.Plugins.ArcadeU2.Tests\release\NightRacer.Physics.Plugins.ArcadeU2.Tests.dll
+  WhatIf.Planet.Runtime -> D:\workspace\race_game-worktrees\claude-WI-015\artifacts\bin\WhatIf.Planet.Runtime\release\WhatIf.Planet.Runtime.dll
+  WhatIf.Planet.Anchors -> D:\workspace\race_game-worktrees\claude-WI-015\artifacts\bin\WhatIf.Planet.Anchors\release\WhatIf.Planet.Anchors.dll
+  WhatIf.Planet.Experiment -> D:\workspace\race_game-worktrees\claude-WI-015\artifacts\bin\WhatIf.Planet.Experiment\release\WhatIf.Planet.Experiment.dll
+  NightRacer.Mods.Tests -> D:\workspace\race_game-worktrees\claude-WI-015\artifacts\bin\NightRacer.Mods.Tests\release\NightRacer.Mods.Tests.dll
+  NightRacer.Audio.Tests -> D:\workspace\race_game-worktrees\claude-WI-015\artifacts\bin\NightRacer.Audio.Tests\release\NightRacer.Audio.Tests.dll
+  NightRacer.Physics.StepTiming -> D:\workspace\race_game-worktrees\claude-WI-015\artifacts\bin\NightRacer.Physics.StepTiming\release\NightRacer.Physics.StepTiming.dll
+  WhatIf.Planet.Anchors.Experiment -> D:\workspace\race_game-worktrees\claude-WI-015\artifacts\bin\WhatIf.Planet.Anchors.Experiment\release\WhatIf.Planet.Anchors.Experiment.dll
+  WhatIf.Planet.Tests -> D:\workspace\race_game-worktrees\claude-WI-015\artifacts\bin\WhatIf.Planet.Tests\release\WhatIf.Planet.Tests.dll
+  WhatIf.Planet.Anchors.Tests -> D:\workspace\race_game-worktrees\claude-WI-015\artifacts\bin\WhatIf.Planet.Anchors.Tests\release\WhatIf.Planet.Anchors.Tests.dll
+  NightRacer.Physics.Harness.Tests -> D:\workspace\race_game-worktrees\claude-WI-015\artifacts\bin\NightRacer.Physics.Harness.Tests\release\NightRacer.Physics.Harness.Tests.dll
+  NightRacer.CarImport.Tests -> D:\workspace\race_game-worktrees\claude-WI-015\artifacts\bin\NightRacer.CarImport.Tests\release\NightRacer.CarImport.Tests.dll
+  NightRacer.Physics.Plugins.CarbonDrift.Tests -> D:\workspace\race_game-worktrees\claude-WI-015\artifacts\bin\NightRacer.Physics.Plugins.CarbonDrift.Tests\release\NightRacer.Physics.Plugins.CarbonDrift.Tests.dll
+  WhatIf.Planet.Runtime.Tests -> D:\workspace\race_game-worktrees\claude-WI-015\artifacts\bin\WhatIf.Planet.Runtime.Tests\release\WhatIf.Planet.Runtime.Tests.dll
+  WhatIf.Planet.Runtime.Experiment -> D:\workspace\race_game-worktrees\claude-WI-015\artifacts\bin\WhatIf.Planet.Runtime.Experiment\release\WhatIf.Planet.Runtime.Experiment.dll
+  NightRacer.Physics.PluginHost.Tests -> D:\workspace\race_game-worktrees\claude-WI-015\artifacts\bin\NightRacer.Physics.PluginHost.Tests\release\NightRacer.Physics.PluginHost.Tests.dll
+
+Vytváření sestavení bylo úspěšně dokončeno.
+    0 upozornění
+    Počet chyb: 0
+
+Uplynulý čas 00:00:08.04
+> dotnet build tests/NightRacer.Physics.PluginHost.Tests -c Release --nologo -v q
+
+Vytváření sestavení bylo úspěšně dokončeno.
+    0 upozornění
+    Počet chyb: 0
+
+Uplynulý čas 00:00:01.82
+> dotnet build tests/NightRacer.CspConfig.Tests -c Release --nologo -v q
+
+Vytváření sestavení bylo úspěšně dokončeno.
+    0 upozornění
+    Počet chyb: 0
+
+Uplynulý čas 00:00:01.30
+> dotnet build tools/graphics-lab/tests -c Release --nologo -v q
+
+Vytváření sestavení bylo úspěšně dokončeno.
+    0 upozornění
+    Počet chyb: 0
+
+Uplynulý čas 00:00:01.00
+> dotnet build tools/kn5-index/tests -c Release --nologo -v q
+
+Vytváření sestavení bylo úspěšně dokončeno.
+    0 upozornění
+    Počet chyb: 0
+
+Uplynulý čas 00:00:01.35
+build phase: 7 s; running 39 runners, 4 at a time
+ok   GraphicsLab.Tests                                       1,2 s
+ok   Kn5Index.Tests                                          1,2 s
+ok   NightRacer.Audio.Tests                                  5,8 s
+ok   NightRacer.CarImport.Tests                              1,5 s
+ok   NightRacer.CspConfig.Tests                              8,4 s
+ok   NightRacer.Kn5.Tests                                    1,5 s
+ok   NightRacer.Mods.Tests                                  10,4 s
+ok   NightRacer.Nitro.Tests                                  1,3 s
+ok   NightRacer.Physics.Harness.Tests                        1,9 s
+ok   NightRacer.Physics.PluginHost.Tests                     2,9 s
+ok   NightRacer.Physics.PluginManifest.Tests                 1,7 s
+ok   NightRacer.Physics.Plugins.ArcadeU2.Tests               2,9 s
+ok   NightRacer.Physics.Plugins.CarbonDrift.Tests            3,1 s
+ok   NightRacer.Physics.Plugins.SimLite.Tests                4,0 s
+ok   NightRacer.Physics.Plugins.TestRig.Tests                1,1 s
+ok   NightRacer.Physics.Sdk.Tests                            1,6 s
+ok   NightRacer.Racing.Tests                                 3,3 s
+ok   NightRacer.Smoke.Tests                                  1,1 s
+ok   NightRacer.Streaming.Tests                              4,6 s
+ok   NightRacer.WorldGen.Tests                              75,1 s
+ok   py-assets-test_fetch                                    1,7 s
+ok   py-assets-test_fetch_model                              1,4 s
+ok   py-assets-test_manifest                                 0,6 s
+ok   py-assets-test_nrmesh                                   0,4 s
+ok   py-assets-test_qa                                       9,7 s
+ok   py-assets-test_qa_checks                                4,9 s
+ok   py-assets-test_seasonal_veg                             0,8 s
+ok   py-assets-test_whatif_export                            1,3 s
+ok   py-conversion-audit                                     0,6 s
+ok   py-worldgen-test_fit_rules                              1,0 s
+ok   py-worldgen-test_geometry_probe                         0,6 s
+ok   py-worldgen-test_kn5_dataset                            0,4 s
+ok   py-worldgen-test_worldgen                               1,0 s
+ok   wait-run-selftest                                       7,2 s
+ok   WhatIf.Planet.Anchors.Tests                            24,5 s
+ok   WhatIf.Planet.FarLayer.Tests                            2,7 s
+ok   WhatIf.Planet.Runtime.Tests                             9,8 s
+ok   WhatIf.Planet.Surface.Tests                             2,7 s
+ok   WhatIf.Planet.Tests                                     2,7 s
+tests: 39/39 runners passed in 89 s (build + run)
+check: all steps passed.
