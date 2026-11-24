@@ -3,43 +3,32 @@
 Přepisuje se (ne připisuje) na konci každé relace orchestrátora. Nástroj: `python -X utf8 -I tools/review/trim-handover.py` (limit 12 kB).
 
 ## Resume here
-**2026-11-24 večer (orchestrátor race_game, cross-repo; uživatel: „Priorita jsou WI-xxx tickety“).**
-- **WI-010 je schválený po Rework 1** (merge `1ef6618`, `reviews/WI-010.md`).
-  - Kolo 1 vrátil orchestrátor: doplňky briefu přibyly po odbočení větve.
-  - Po reworku jsou přijatá ADR-001 (conditional V1), 008, 010 a 013, ostatní jsou Proposed. Rust je v ADR-004/005/015 a všech 72 odkazů na `USER_DECISIONS.md:NN` sedí na sekce.
-  - Wiki `planetary-engine-research` má `PE_REGISTER.md` v `sources:`. RAG má případ `wi-pe-register` a `wi-canonical-time` přijímá ADR-001/MB; vyhodnocení 20/20.
-- **WI-021 je předaný** (Opus, effort high, `claude-WI-021`).
-  - Brief má sekci „Prepared handoff — 2026-11-24“: značky „rozhodnuto -> D-xxx“ připisovat na konec existujících řádků, protože na ně odkazují ADR; R8 zapsat jako rozpor; ADR-042 bod 7 dostane vlastní D-xxx.
-  - Do startovního promptu byl ručně doplněn řádek: `research/claude/**` se smí citovat (make-prompt ho neuvádí).
-- **Rozhodnutí uživatele 2026-11-24 (race_game ADR-042 bod 7):**
-  - Jízdní jádro bez KN5 se přesune do What If (`WhatIf.Vehicle*`, `com.whatif.vehicle`) a race_game ho odebírá přes tag.
-  - Zlepšení jízdy z NightRaceru se commitne sem.
-  - Zapsáno na konci `decisions/USER_DECISIONS.md`. Hranici vymezí RG-237 v race_game.
-  - **Bez pushe na GitHub** (uživatel: „bez push na github“).
-- **WI-017 běží** (sonnet, GPU; race_game worktree `claude-WI-017`). Auto jede přes dočasný most `WorkshopKart`, který po přesunu jízdního jádra odpadne.
-- WI-011 a WI-012 čekají na WI-021. Toolchain Rust pro WI-011 je v `D:\tools\rust`.
+**2026-11-25: D-030 (C# planeta a WorldGen se v první etapě neportují). WI-011 Rework 1** (B3:14 „chybějící složka = neprokázané pokrytí“, `normalize` neatomický, saturace 2^63); čas, C ABI a identity přijaté, sonda `what_if/artifacts/tmp/wi011probe` (po reworku upravit na `Option`). **WI-012 Rework 1** (ADR-016 část 2 podle D-030). `scripts/test.ps1` bere Rust z `D:/tools/rust`. Běží tedy 3 reworky: WI-011, WI-012, WI-017. Kontrakt sektoru a `PlanetRoad.cs` jsou ve follow-ups.
+
+**2026-11-25: uživatel uzavřel čas labu (D-029), znovu se neptat.** Realita 1 = Zonio lab: zobrazení Zonio simulací, interaktivní frontend s fyzikou reálného světa, simulace jednotek zrychlují čas. Realita 2 = What If online i kampaň: čas serveru, bez manipulace. RZ-03 a RZ-05 zavřené, T1–T7 bez předmětu. WI-017 běží (Rework 1).
+
+**2026-11-24 noc (orchestrátor race_game, cross-repo): WI-021 schválen, WI-017 vrácen (Rework 1), předány WI-011 a WI-012.**
+- **WI-021 approve** (merge `3ca0770`, `reviews/WI-021.md`): `decisions/DECISION_LOG.md` D-001..D-028, RZ-01..RZ-07. Wiki `planetary-engine-research` + RAG případ `wi-decision-log`, vyhodnocení 21/21. Nové rozhodnutí uživatele = nový řádek D-xxx + značka na konci existujícího řádku v `USER_DECISIONS.md`.
+- **WI-017 Rework 1** (brief, sekce „Rework 1“). Orchestrátor pustil postavený build a nafotil autodrive: auto v m5 **nevyjelo z boxů** (nejbližší vrchol osy ležel za jádrem), takže P95 1,7 / 2,4 ms neplatí. Levá bariéra chybí na celé jižní rovince (~130 m). Důkaz `race_game/artifacts/tmp/wi017-probe/sheet.png`, skript `race_game/artifacts/tmp/wi017_probe.ps1` (znovu použitelný po reworku). Uživatel ještě nejel.
+- Tvar trati (799,46 m), odstupy, most, skripty a izolace jsou přijaté. Do obou worktree WI-017 je sloučený main.
+- Bez pushe na GitHub (uživatel).
 
 ## Decisions inbox (user)
-- **Specifikace dvojí Dílny** (uživatel slíbil „po 5“). Pak založit tickety pro zobrazovač Zonio lab a pro kopii ve What If.
-- Kdy spustit výzkum T1–T7 (návrat bubliny na čas světa). V režimu Zonio lab možná zbytečné, ověřit se specifikací.
+- **Jazyk jádra = Rust, konečné (D-018). Nepředkládat znovu Rust vs C++.** C# kód rozhodnut D-030.
+- **Z WI-021, nerozhodnuto (doporučení orchestrátora):**
+  - RZ-04 klient je jen původce příkazů, autorita stavu i účinku je server: potvrdit.
+  - RZ-06 / USER-008: potvrdit Physics jako jediného skladatele gravitace.
+  - Datová páteř (zonio:261) a CC0 pro data: odložit na F4.
+- Realita 1 (Zonio lab): reality jsou rozhodnuté (D-029), chybí jen rozsah interaktivity a fyziky. Doptat se až při zakládání ticketu na zobrazovač.
 - **`audit/`**: jen rejstřík ID, nebo také zakázaný?
-- Dílna: výklad offline/online; platí CC0-only i pro data?
+- Dílna: katalog `PROVISIONAL`/`CALIBRATED` v realitě 2; platí CC0-only i pro data?
 
 ## Pending from the user
 - Push do `projectzonio/what_if`: uživatel 2026-11-24 řekl ne, vše zůstává lokálně.
 
 ## Next step
-1. **Review WI-017**, až přijde do `review`:
-   - Test trati: determinismus, uzavřenost, odstupy, skutečná délka proti 800 m.
-   - Tag `workshop-v1` na commitu větve, race_game `WHATIF_REF`.
-   - Grep `Kn5|NightRacer|Assembly-CSharp` v `Assets/Scripts/Workshop/` = 0, compile-check 0, m5 P95, snímky.
-   - Jízda `tools/whatif-workshop/run-manual.ps1 -Kart` z race_game worktree WI-017, verdikt do `reviews/WI-017.md`.
-   - Merge obou větví; tag `workshop-v1` musí ukazovat na commit v what_if main.
-2. **Review WI-021**:
-   - Pokrytí grepu rozhodnutí v `research/gpt` a `research/claude`, vyloučený podíl 0.
-   - Rozpory Rust/C++, Dílna a R8 s oběma citacemi.
-   - Odkazy ADR -> `USER_DECISIONS.md:NN` sedí (skript `D:\workspace\race_game\artifacts\tmp\check_wi010.py <worktree>`).
-   - Hygiene exit 0.
-   - Po approve přidat `decisions/DECISION_LOG.md` do `sources:` stránky `planetary-engine-research` a přidat případ RAG.
-3. Po WI-021: handoff WI-012 a WI-011. Další Dílna po WI-017: střelnice nebo datacentrum (zatím bez ticketu, založit podle WI-016 §6).
-4. RG tickety se řídí handoverem race_game. RG-224 (GPU) neběží souběžně s WI-017.
+1. **Review WI-017 po Rework 1:** spustit `wi017_probe.ps1` (auto musí jet po trati), `distance_along_track_m` ≥ 200 a `stuck` = 0 v obou bězích, snímek rovinky s levou bariérou, `KartTrack.cs` < 300 řádků, test segmentu ≤ 2 m, compile-check 0, grep izolace 0. Pak jízda uživatele `tools/whatif-workshop/run-manual.ps1 -Kart` z race_game worktree WI-017. Po verdiktu merge obou větví; tag `workshop-v1` musí ukazovat na commit v what_if main. Wiki `workshop`: KartTrack, `sync-car.ps1` + `package-plugins.ps1`.
+2. **Review WI-011:** `. D:/tools/rust/env.ps1`, `cargo test`, `cargo clippy -- -D warnings`, interop test, žádná externí crate, každý typ má PE-/INT- ID; napsat wiki stránku pro `rust/**`.
+3. **Review WI-012:** jazyk D-018, část 2 Accepted pro první etapu D-030; doplnit `ADR/README.md`, `DECISION_LOG.md`, `AGENTS.md` řádek o ADR-016.
+4. Založit: dokumentační ticket „MB §5/§8/§10 + blokátory B*“ (follow-ups WI-021/WI-010); střelnice + trafostanice podle WI-016 §6.
+5. RG tickety se řídí handoverem race_game. RG-224 (GPU) neběží souběžně s WI-017.

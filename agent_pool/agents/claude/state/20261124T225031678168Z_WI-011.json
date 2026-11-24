@@ -1,0 +1,11 @@
+{
+  "id": "20261124T225031678168Z_WI-011",
+  "status": "complete",
+  "agent": "claude",
+  "kind": "task",
+  "task": "WI-011",
+  "title": "Rust jádro: kontraktní crates (čas, prostor, identita, revize) pro Stage 1 (jeden proces) + C ABI pro Unity",
+  "created_at": "2026-11-24T22:50:31Z",
+  "timeout_minutes": 120,
+  "model": "sonnet"
+}

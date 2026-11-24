@@ -26,3 +26,12 @@
 ## Z review WI-017, kolo 1 (2026-11-24)
 - Automatické měření s autem musí zapisovat ujetou vzdálenost; `valid` jen z fullscreenu propustil stojící auto. Pro další měření s autodrive převzít jako pravidlo briefu.
 - Wiki `workshop`: `build-client.ps1` nově potřebuje `sync-car.ps1` a `package-plugins.ps1` (doplnit při approve WI-017).
+
+## Z D-029 (2026-11-25)
+- Kampaň: kapitoly po rocích a zrychlený makročas (`research/claude/zonio-whatif-integration-20261123.md:48, :240, :252`) neodpovídají D-029 a musí se navrhnout jinak (na čase serveru). Bez ticketu.
+- `architecture/MASTER_BASELINE.md`: místa o bublinách a T1–T7 srovnat v dokumentačním ticketu MB.
+- Položka „ADR-010 zjednodušit `## Stav`“ z review WI-021 je hotová.
+
+## Z D-030 / review WI-012 (2026-11-25)
+- Založit ticket: kontrakt sektoru planety (verze generátoru, hash, kolizní obsah) pro C# generátor na serveru -> Rust autorita. Po approve WI-012.
+- Založit ticket: podloží a kolize silnic z race_game `PlanetRoad.cs` přesunout z Unity do knihovny volatelné na serveru (souvisí s RG-237).
