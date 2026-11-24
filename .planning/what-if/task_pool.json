@@ -530,7 +530,7 @@
       "preferred_agent": "claude",
       "preferred_model": "sonnet",
       "write_scope": "rust/**",
-      "risks": "Čeká na instalaci MSVC linkeru (VS Build Tools, schválení uživatele); bez něj cargo build končí „linker not found“."
+      "risks": "Toolchain: . D:\\\\tools\\\\rust\\\\env.ps1 (Rust 1.100 windows-gnu, ověřeno 2026-11-24). Rozhraní C# kódu vůči jádru určuje WI-012."
     },
     {
       "id": "WI-012",
