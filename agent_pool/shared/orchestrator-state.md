@@ -3,6 +3,8 @@
 Přepisuje se (ne připisuje) na konci každé relace orchestrátora. Nástroj: `python -X utf8 -I tools/review/trim-handover.py` (limit 12 kB).
 
 ## Resume here
+**2026-11-24 později: WI-004, WI-005, WI-009 review OK, merge + approve (`50e15fe`).** Výstupy B2, B4 a `integration/CODE_GAP_ANALYSIS.md` čerpají z `research/gpt`, citace ověřené (155 / 24 / 78, 0 chyb). `pool.py next` hlásí START WI-006 (opus), ale **nespouštět**: baseline integruje B1 a B3, které jsou označené jako nástřel (viz zákaz W01–W09 níže), dokud uživatel nerozhodne o přepracování. Nedoručeno z outboxu WI-009: v `wiki/concept/what-if-planet-engine.md` ř. 55 upřesnit výstupní typ `AdaptedSector` a experimentální charakter adaptéru v1. Priorita uživatele: nejdřív virtuální Dílna (WI-015, pak WI-017 mrakodrap/hala), potom napojení Zonio simulace a IoT serveru (zatím bez ticketu, návrh WI-018 nad WI-014).
+
 2026-11-24 (orchestrátor race_game, cross-repo; uživatel: „Děláme na WI ticketech“). **Schváleno WI-013, WI-014, WI-002, WI-003 a WI-007. Předány WI-004, WI-005, WI-009 a WI-015.**
 - WI-014 (server Dílny): orchestrátor ho sám spustil a otestoval curl (`reviews/WI-014.md`): hlavička 11 kB bez sloupů/slotů, 108 pater, 414,8 m, patro 5 má 0 vnitřních sloupů, chybějící patro vrací 404, výtah funguje a server poslouchá jen na loopbacku. Ve wiki `workshop.md` přibyla sekce Server.
 - WI-002, WI-003 (blokátory B1, B3) a WI-007 (`decisions/USER_DECISIONS.md`: 12 otázek „potřeba před WI-006“ + 21 odložených + 3 Dílna). Citace ověřené (B1 4/4, B3 3/3).
