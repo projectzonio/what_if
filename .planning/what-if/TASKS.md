@@ -13,7 +13,7 @@
 | [WI-007](tasks/WI-007.md) | done | P0 | M0 | claude/sonnet | WI-001 | Balík rozhodnutí pro uživatele: USER-001..010 a OQ-01..33 s doporučeními |
 | [WI-008](tasks/WI-008.md) | blocked | P1 | M2 | claude/sonnet | WI-006 | Doplnit W01–W09 odkazy na integrované kontrakty (bez přepisu originálů) |
 | [WI-009](tasks/WI-009.md) | done | P1 | M0 | claude/sonnet | WI-001 | Analýza mezer: C# What If kód (src/WhatIf.*) proti kontraktům z baseline |
-| [WI-010](tasks/WI-010.md) | in_progress | P1 | M2 | claude/opus | WI-006 | Dokončení ADR-001..015 a registru PE-001..020 ve složce decisions/ |
+| [WI-010](tasks/WI-010.md) | review | P1 | M2 | claude/opus | WI-006 | Dokončení ADR-001..015 a registru PE-001..020 ve složce decisions/ |
 | [WI-011](tasks/WI-011.md) | todo | P2 | M3 | claude/sonnet | WI-006, WI-009, WI-021 | Rust jádro: kontraktní crates (čas, prostor, identita, revize) pro Stage 1 (jeden proces) + C ABI pro Unity |
 | [WI-012](tasks/WI-012.md) | todo | P2 | M3 | claude/sonnet | WI-006, WI-009, WI-021 | Rozhodnutí: co s C# planetárním jádrem a WorldGen vůči Rust jádru (zůstane, port do Rust, nebo obojí) |
 | [WI-013](tasks/WI-013.md) | done | P0 | W1 | claude/sonnet | — | Dílna: knihovna WhatIf.Workshop (holá patra, moduly, výtah-teleport, hodiny PC) |
