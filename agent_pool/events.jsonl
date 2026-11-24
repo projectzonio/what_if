@@ -67,3 +67,4 @@
 {"ts": "2026-11-24T11:23:44Z", "task": "WI-010", "from": "review", "to": "in_progress", "agent": "claude", "job_id": "20261124T102452981824Z_WI-010", "cmd": "rework"}
 {"ts": "2026-11-24T11:34:33Z", "task": "WI-010", "from": "in_progress", "to": "review", "agent": "claude", "job_id": "20261124T102452981824Z_WI-010", "cmd": "review"}
 {"ts": "2026-11-24T11:34:47Z", "task": "WI-010", "from": "review", "to": "review", "agent": "claude", "job_id": "20261124T102452981824Z_WI-010", "cmd": "review --amend"}
+{"ts": "2026-11-24T11:39:39Z", "task": "WI-010", "from": "review", "to": "done", "agent": "claude", "job_id": "20261124T102452981824Z_WI-010", "cmd": "approve"}

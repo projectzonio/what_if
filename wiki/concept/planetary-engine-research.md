@@ -7,6 +7,7 @@ sources:
   - integration/INTERFACE_CONTRACTS.md
   - decisions/USER_DECISIONS.md
   - decisions/ADR/
+  - decisions/PE_REGISTER.md
   - audit/CONFLICTS.md
   - audit/OPEN_QUESTIONS.md
 updated: 2026-11-24
@@ -40,7 +41,7 @@ Jeden perzistentní logický svět, sdílený čas a prostor, více specializova
 - **Pojmenování (MB §7 K1–K3):** `StreamKey` (z B2, obecný), `HistoryKey` (WorldId/BranchId), generace ostrova z B1. Každé rozhodnutí B1/B3/B4 je druh `CommitRecord` z B2 (K6).
 - **Pozor na C-ID:** Final §4 používá registr C-01..09, ale GPT-0N číslují vlastní problémy jako C-0N (GPT-04 má vlastní C-01..C-08). U C-ID vždy uvádět i téma (MB §8 R5).
 - **`integration/INTERFACE_CONTRACTS.md`** je od WI-006 index kontraktů jen z `research/gpt` a B1–B4.
-- **ADR** `decisions/ADR/` jsou šablony (Proposed); WI-010 z nich dělá úplná ADR a nový `decisions/PE_REGISTER.md`. ADR-003 „sjednocený field provider“ neodpovídá Final §2.2 (specializované providery, jednotné skládání).
+- **ADR** `decisions/ADR/` jsou úplná ADR-001..015 (WI-010, schváleno 2026-11-24, `agent_pool/shared/reviews/WI-010.md`); registr PE-001..020 se stavy a ADR je `decisions/PE_REGISTER.md`. Přijaté podle rozhodnutí 2026-11-24: ADR-001 (i128, J2000 TT, q = 1/(1,44 × 10⁹) s; conditional V1), ADR-008 (USER-009 cíle obnovy), ADR-010 (čas serveru 1:1, jedna rychlost, manipulace jen v bublinách; T1–T7 Proposed), ADR-013 (stavby v jednom regionu, ekonomika v regionálním žurnálu). Ostatní Proposed. ADR-003 už není „sjednocený field provider“: specializované providery, skládání ve Physics (Final §2.2/§3.3). Jazyk jádra Rust; ADR-016 zapíše WI-012. Rozpor R8 (kdo skládá gravitaci, Final:172 vs :475) je ve `follow-ups.md`.
 - **Rozhodnuto 2026-11-24** (`decisions/USER_DECISIONS.md` „Rozhodnutí 2026-11-24“): jazyk jádra **Rust** (jako Final; C++ téhož dne zvažováno a odvoláno; Unity přes C ABI + P/Invoke), čas serveru 1:1 s reálným časem bez zrychlení, `WorldInstant` i128 + J2000 TT + q = 1/(1,44 × 10⁹) s, nulová ztráta potvrzených transakcí, ekonomika v regionálním žurnálu, stavby v jednom regionu. Dílna dvojí: [[workshop]].
 - **Otázky pro uživatele:** `decisions/USER_DECISIONS.md` (USER-001..010, OQ bez opory v gpt vypuštěny) a MB §10.
 

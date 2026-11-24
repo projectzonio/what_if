@@ -144,7 +144,18 @@
       "expectedAny": [
         "research/gpt/final_for_orchestrator.md",
         "audit/CONFLICTS.md",
-        "audit/WORKER_10_REVIEW.md"
+        "audit/WORKER_10_REVIEW.md",
+        "decisions/ADR/ADR-001-kanonicka-reprezentace-casu.md",
+        "architecture/MASTER_BASELINE.md"
+      ]
+    },
+    {
+      "id": "wi-pe-register",
+      "query": "registr PE-001..020 stav ADR blokátor validace",
+      "top": 5,
+      "expectedAny": [
+        "decisions/PE_REGISTER.md",
+        "wiki/concept/planetary-engine-research.md"
       ]
     },
     {

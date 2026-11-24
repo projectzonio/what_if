@@ -9,3 +9,7 @@
 
 - Nová stránka [[workshop]] (provisional): architektura W1 (WI-013..015), velikost a limity z WI-016, velkoměsto v Planetě 2.0.
 - [[what-if-project]]: vztah k race_game (ADR-042 bod 6, odběr DLL/UPM, žádný fork).
+
+## 2026-11-24 — ADR planetárního jádra (WI-010)
+
+- [[planetary-engine-research]]: ADR-001..015 úplná, `decisions/PE_REGISTER.md` v `sources:`; přijaté ADR-001/008/010/013 podle rozhodnutí uživatele 2026-11-24.
