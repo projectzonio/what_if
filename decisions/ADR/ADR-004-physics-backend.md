@@ -1,6 +1,6 @@
 # ADR-004: Physics backend
 
-- **Stav:** Proposed — čeká na uživatele: OQ-19 velké ostrovy (`decisions/USER_DECISIONS.md:132-137`). Volba konkrétního backendu čeká na benchmark bránu Physics; jazyk jádra = Rust (USER_DECISIONS 2026-11-24, `decisions/USER_DECISIONS.md:9`; ADR-016 zapíše WI-012)
+- **Stav:** Proposed — čeká na uživatele: OQ-19 velké ostrovy (`decisions/USER_DECISIONS.md:132-137`). Volba konkrétního backendu čeká na benchmark bránu Physics; jazyk jádra = Rust (USER_DECISIONS 2026-11-24, `decisions/USER_DECISIONS.md:9`; ADR-016 zapíše WI-012) · DECISION_LOG (`decisions/DECISION_LOG.md`): D-018 (jazyk Rust; C++ D-017 nahrazeno); OQ-19 bez D
 - **Datum:** 2026-11-16 (šablona), 2026-11-24 (doplněno ve WI-010)
 - **PE:** PE-006, PE-012 (`decisions/PE_REGISTER.md`)
 - **Rozpory:** INT-11 migrace ostrova vs interní stav solveru (`research/gpt/final_for_orchestrator.md:607`)

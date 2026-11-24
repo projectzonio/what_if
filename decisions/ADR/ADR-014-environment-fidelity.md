@@ -1,6 +1,6 @@
 # ADR-014: Fidelity, mezidoménové přechody a vazba na prostředí
 
-- **Stav:** Proposed — čeká na uživatele: OQ-18 zachované veličiny (`decisions/USER_DECISIONS.md:167-172`), USER-007 entity mění atmosféru (`:118-123`), USER-006 věrnost meteorologie (`:111-116`); USER-004 a USER-005 rozhodnuty (`:18-19`, ADR-013)
+- **Stav:** Proposed — čeká na uživatele: OQ-18 zachované veličiny (`decisions/USER_DECISIONS.md:167-172`), USER-007 entity mění atmosféru (`:118-123`), USER-006 věrnost meteorologie (`:111-116`); USER-004 a USER-005 rozhodnuty (`:18-19`, ADR-013) · DECISION_LOG (`decisions/DECISION_LOG.md`): D-023, D-024; OQ-18, USER-006, USER-007 bez D
 - **Datum:** 2026-11-16 (šablona), 2026-11-24 (doplněno ve WI-010)
 - **PE:** PE-014, PE-016, PE-018 (`decisions/PE_REGISTER.md`)
 - **Rozpory:** C-08 fidelity (téma podle rejstříku; MB §5); INT-05, INT-09, INT-12

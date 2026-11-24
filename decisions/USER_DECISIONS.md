@@ -1,28 +1,28 @@
 # What If — otázky k rozhodnutí
 
-Otázky jsou otevřené. Doporučení jsou návrhy k projednání. Označení „potřeba před WI-006“ se týká uzavření dotčené části Master Architecture Baseline. U technických otázek B1–B4 jde o návrh kontraktu pro WI-006. Volby označené USER patří uživateli. OQ-ID slouží k dohledání odpovídajícího tématu. [§7.1](../research/gpt/final_for_orchestrator.md#L828-L842) · [§9.2](../research/gpt/final_for_orchestrator.md#L938-L955)
+Otázky jsou otevřené. Doporučení jsou návrhy k projednání. Označení „potřeba před WI-006“ se týká uzavření dotčené části Master Architecture Baseline. U technických otázek B1–B4 jde o návrh kontraktu pro WI-006. Volby označené USER patří uživateli. OQ-ID slouží k dohledání odpovídajícího tématu. [§7.1](../research/gpt/final_for_orchestrator.md#L828-L842) · [§9.2](../research/gpt/final_for_orchestrator.md#L938-L955) Rozhodnuté body a rozpory: `decisions/DECISION_LOG.md` (WI-021).
 
 ## Rozhodnutí 2026-11-24
 
-Uživatel (doslova): „Jazyk jádra jsme v researche rozhodli na c++ kvůli kompatibilitě s unity. Server 1:1 s reálným časem. Dílnu bych udělal dual- pro práci na zonio separovat úplně, pro what_if jako základna hráče kopii řízenou časem serveru. Už to specifikuji po 5. Pro zonio lab bude dílna úplně odtržená od what_if, pouze zobrazení zonio simulací. 3. rozhodni ty na základě research“ (bod 3 = OQ-04, USER-009, USER-004, USER-005).
+Uživatel (doslova): „Jazyk jádra jsme v researche rozhodli na c++ kvůli kompatibilitě s unity. Server 1:1 s reálným časem. Dílnu bych udělal dual- pro práci na zonio separovat úplně, pro what_if jako základna hráče kopii řízenou časem serveru. Už to specifikuji po 5. Pro zonio lab bude dílna úplně odtržená od what_if, pouze zobrazení zonio simulací. 3. rozhodni ty na základě research“ (bod 3 = OQ-04, USER-009, USER-004, USER-005). Rozhodnuto -> D-016 (1:1), D-017 (C++, nahrazeno D-018), D-019 (Dílna), D-020 (specifikace); bod 3 = delegace D-021..D-024.
 
-- **ADR-016 jazyk autoritativního jádra: Rust** (konečné znění téhož dne). Uživatel nejdřív uvedl C++ („kvůli kompatibilitě s unity“), pak upřesnil: „Rust jsme odsunuli kvůli náročnosti. Pokud je rust reálně náročný na tvorbu stejně jako c++, tak můžeme použít rust.“ a „rust jsme už používali na pokus přepisu zonio serveru do rustu, měl by být ok.“ Ověřeno 2026-11-24: Rust 1.96 (`x86_64-pc-windows-msvc`) je nainstalovaný, C++ toolchain ne; oba potřebují MSVC linker (`link.exe`, VS Build Tools), který chybí — `cargo build` cdylib končí „linker not found“. Vyřešeno týž den (uživatel: „Na D: můžeš stáhnout a nainstalovat vše potřebné.“): Rust `x86_64-pc-windows-gnu` se self-contained linkerem v `D:\tools\rust`, cdylib + P/Invoke ověřeno. Unity napojení je pro oba jazyky stejné (C ABI + P/Invoke z Mono); Rust má nativní `i128`. Shoduje se s `research/gpt/final_for_orchestrator.md` (autoritativní runtime v Rustu). Rozházená rozhodnutí v `research/gpt` a `research/claude` sjednotí WI-021.
-- **USER-002 / USER-003 čas:** svět What If běží na čase serveru **1:1 s reálným časem**; sdílený svět tedy nemá zrychlení (USER-003 uzavřeno: strop = 1×). Manipulace času jen uvnitř simulací.
-- **Dílna je dvojí:**
-  - *Zonio lab:* Dílna úplně odtržená od What If, jen zobrazení Zonio simulací (čas řídí Zonio simulace). Upřesnění uživatele: „jde o to, že zonio sim zasahuje do skutečného světa na skutečné jednotky. Unity dílna je pouze zobrazovač dat a plně se podřídí zonio simulacím.“ Tedy: autorita (stav i čas) je výhradně Zonio simulace, která řídí skutečné jednotky; Unity Dílna nic nerozhoduje, nemá vlastní hodiny ani zápis do simulace, jen zobrazuje data.
-  - *What If:* kopie Dílny jako základna hráče, řízená časem serveru.
-  - Detailní specifikaci dodá uživatel (2026-11-24 „po 5“). Do té doby nové tickety Dílny jen tam, kde se varianty neliší (model budovy, patra, hala).
-- **Rozhodnuto orchestrátorem z research (delegace uživatele):**
-  - **OQ-04 / PE-002:** `i128` `WorldInstant`, epocha J2000 TT, kvantum q = 1/(1,44 × 10⁹) s (`final_for_orchestrator.md:427-429`). Důvod: 1,44 × 10⁹ = 2¹¹·3²·5⁷, takže kroky 50, 60, 90, 120, 144, 240 Hz i 1 ms jsou celé počty kvant; nanosekundy (`gpt01.md:691`) nedělí 1/60 s ani 1/90 s beze zbytku. Rozsah i128 při q ≈ 1,2 × 10²⁹ s. Podmínka: testovací vektory astronomických převodů (MB §9); selžou-li, rozhodnutí se znovu otevře.
-  - **USER-009:** potvrzené transakce (ekonomika, stavba, inventář) = nulová ztráta po potvrzení trvanlivého zápisu; průběžný fyzikální stav se smí vrátit na poslední konzistentní kauzální řez + přehrání vstupů (B2). Velikost okna určí měření B2 V5, číslo zatím žádné.
-  - **USER-004:** ekonomická transakce se potvrzuje v regionálním žurnálu; samostatná služba v první verzi není (sága s kompenzací až při potřebě).
-  - **USER-005:** první verze jen stavby v jednom regionu; víceregionální až s obnovitelným transakčním protokolem (PE-018).
+- **ADR-016 jazyk autoritativního jádra: Rust** (konečné znění téhož dne). Uživatel nejdřív uvedl C++ („kvůli kompatibilitě s unity“), pak upřesnil: „Rust jsme odsunuli kvůli náročnosti. Pokud je rust reálně náročný na tvorbu stejně jako c++, tak můžeme použít rust.“ a „rust jsme už používali na pokus přepisu zonio serveru do rustu, měl by být ok.“ Ověřeno 2026-11-24: Rust 1.96 (`x86_64-pc-windows-msvc`) je nainstalovaný, C++ toolchain ne; oba potřebují MSVC linker (`link.exe`, VS Build Tools), který chybí — `cargo build` cdylib končí „linker not found“. Vyřešeno týž den (uživatel: „Na D: můžeš stáhnout a nainstalovat vše potřebné.“): Rust `x86_64-pc-windows-gnu` se self-contained linkerem v `D:\tools\rust`, cdylib + P/Invoke ověřeno. Unity napojení je pro oba jazyky stejné (C ABI + P/Invoke z Mono); Rust má nativní `i128`. Shoduje se s `research/gpt/final_for_orchestrator.md` (autoritativní runtime v Rustu). Rozházená rozhodnutí v `research/gpt` a `research/claude` sjednotí WI-021. Rozhodnuto -> D-018 (nahrazuje D-017, rozpor RZ-01); instalace na D: -> D-026.
+- **USER-002 / USER-003 čas:** svět What If běží na čase serveru **1:1 s reálným časem**; sdílený svět tedy nemá zrychlení (USER-003 uzavřeno: strop = 1×). Manipulace času jen uvnitř simulací. Rozhodnuto -> D-016.
+- **Dílna je dvojí:** Rozhodnuto -> D-019 (rozpory RZ-02, RZ-03).
+  - *Zonio lab:* Dílna úplně odtržená od What If, jen zobrazení Zonio simulací (čas řídí Zonio simulace). Upřesnění uživatele: „jde o to, že zonio sim zasahuje do skutečného světa na skutečné jednotky. Unity dílna je pouze zobrazovač dat a plně se podřídí zonio simulacím.“ Tedy: autorita (stav i čas) je výhradně Zonio simulace, která řídí skutečné jednotky; Unity Dílna nic nerozhoduje, nemá vlastní hodiny ani zápis do simulace, jen zobrazuje data. -> D-019.
+  - *What If:* kopie Dílny jako základna hráče, řízená časem serveru. -> D-019; bublina v mrakodrapu: rozpor RZ-03.
+  - Detailní specifikaci dodá uživatel (2026-11-24 „po 5“). Do té doby nové tickety Dílny jen tam, kde se varianty neliší (model budovy, patra, hala). -> D-020.
+- **Rozhodnuto orchestrátorem z research (delegace uživatele):** -> D-021..D-024.
+  - **OQ-04 / PE-002:** `i128` `WorldInstant`, epocha J2000 TT, kvantum q = 1/(1,44 × 10⁹) s (`final_for_orchestrator.md:427-429`). Důvod: 1,44 × 10⁹ = 2¹¹·3²·5⁷, takže kroky 50, 60, 90, 120, 144, 240 Hz i 1 ms jsou celé počty kvant; nanosekundy (`gpt01.md:691`) nedělí 1/60 s ani 1/90 s beze zbytku. Rozsah i128 při q ≈ 1,2 × 10²⁹ s. Podmínka: testovací vektory astronomických převodů (MB §9); selžou-li, rozhodnutí se znovu otevře. Rozhodnuto -> D-021.
+  - **USER-009:** potvrzené transakce (ekonomika, stavba, inventář) = nulová ztráta po potvrzení trvanlivého zápisu; průběžný fyzikální stav se smí vrátit na poslední konzistentní kauzální řez + přehrání vstupů (B2). Velikost okna určí měření B2 V5, číslo zatím žádné. Rozhodnuto -> D-022.
+  - **USER-004:** ekonomická transakce se potvrzuje v regionálním žurnálu; samostatná služba v první verzi není (sága s kompenzací až při potřebě). Rozhodnuto -> D-023.
+  - **USER-005:** první verze jen stavby v jednom regionu; víceregionální až s obnovitelným transakčním protokolem (PE-018). Rozhodnuto -> D-024.
 
 ## Potřeba před WI-006
 
-### USER-002 · OQ-02 — Má mít multiplayer jednu společnou rychlost času?
+### USER-002 · OQ-02 — Má mít multiplayer jednu společnou rychlost času? — rozhodnuto -> D-015, D-016
 
-- **Rozhodnuto uživatelem 2026-11-24:** „Simulace mají manipulaci času. what_if jako takový musí mít čas serveru, v časové bublině dílny (mrakodrapu) se řídíme zonio simulací.“ Výklad: sdílený svět What If běží na čase serveru (server je jediná autorita času světa, hráč/klient ho nemění). Manipulace času (pauza, zrychlení, skok) existuje jen uvnitř simulací; v časové bublině Dílny (mrakodrap) řídí čas Zonio simulace. Neurčeno: zda čas serveru běží 1:1 s reálným časem a jak se bublina po skončení vrací na čas světa (výzkum T1–T7).
+- **Rozhodnuto uživatelem 2026-11-24:** „Simulace mají manipulaci času. what_if jako takový musí mít čas serveru, v časové bublině dílny (mrakodrapu) se řídíme zonio simulací.“ Výklad: sdílený svět What If běží na čase serveru (server je jediná autorita času světa, hráč/klient ho nemění). Manipulace času (pauza, zrychlení, skok) existuje jen uvnitř simulací; v časové bublině Dílny (mrakodrap) řídí čas Zonio simulace. Neurčeno: zda čas serveru běží 1:1 s reálným časem a jak se bublina po skončení vrací na čas světa (výzkum T1–T7). Rozhodnuto -> D-015; 1:1 -> D-016 (věta „Neurčeno“ tím nahrazena); bublina: rozpor RZ-03.
 
 - **Doporučení.** Jedna rychlost na sdílenou časovou větev. Regiony mají vlastní postup výpočtu. Pravidla pro změnu rychlosti a reakci na přetížení mají být explicitní.
 - **Dopad na architekturu.** Odděluje stav rychlosti větve, regionální potvrzený postup a provozní hodiny. Kontakty mezi ostrovy a kauzální obnova potřebují společné časové souřadnice.
@@ -43,7 +43,7 @@ Uživatel (doslova): „Jazyk jádra jsme v researche rozhodli na c++ kvůli kom
 - **Bez odpovědi se zablokuje.** Kontrakt a validační scénář obnovy po pádu během meziregionální operace (C-09, INT-07, PE-013).
 - **Zdroje.** `research/gpt/final_for_orchestrator.md:345–361,506–520,945–947` · `research/gpt/gpt01.md:1370–1383` · `research/gpt/gpt07.md:1385–1393`.
 
-### USER-009 · OQ-15 — Jaká ztráta dat při obnově je přijatelná?
+### USER-009 · OQ-15 — Jaká ztráta dat při obnově je přijatelná? — rozhodnuto -> D-022
 
 - **Doporučení.** Zvolit zvlášť cíl obnovy pro potvrzené transakce a pro průběžný fyzikální stav. Pro první skupinu určit okamžik potvrzení trvanlivého zápisu, pro druhou přípustný rozsah obnovy z checkpointu a přehrání vstupů.
 - **Dopad na architekturu.** Odpověď určí třídy trvanlivosti, pravidla potvrzení žurnálu a požadavky na checkpointy a replay.
@@ -57,7 +57,7 @@ Uživatel (doslova): „Jazyk jádra jsme v researche rozhodli na c++ kvůli kom
 - **Bez odpovědi se zablokuje.** Kontrakt B3 a test, že fyzika kolem okamžiku aktivace použije správnou kolizní geometrii (C-04, INT-03, PE-011).
 - **Zdroje.** `research/gpt/final_for_orchestrator.md:259–290,610–631,660–678,949–951` · `research/gpt/gpt05.md:1130–1140,1167–1176`.
 
-### USER-005 · OQ-08 — Smí první verze podporovat stavby přes hranice regionů?
+### USER-005 · OQ-08 — Smí první verze podporovat stavby přes hranice regionů? — rozhodnuto -> D-024
 
 - **Doporučení.** Zpočátku omezit stavbu na jeden region. Povolení víceregionální stavby navázat na obnovitelný transakční protokol a společné podmínky aktivace.
 - **Dopad na architekturu.** Volba určí, zda musí první kontrakt stavby koordinovat přípravu, vlastnictví, viditelnost a aktivaci několika regionálních revizí.
@@ -71,14 +71,14 @@ Uživatel (doslova): „Jazyk jádra jsme v researche rozhodli na c++ kvůli kom
 - **Bez odpovědi se zablokuje.** Kontrakt B4 a test zachování fyzikálních veličin a jediné autority při přechodu (INT-05, INT-09, PE-014).
 - **Zdroje.** `research/gpt/final_for_orchestrator.md:391–407,680–698,877–882,953–955` · `research/gpt/gpt08.md:1433–1470`.
 
-### USER-004 · OQ-07 — Kde se potvrzuje ekonomická transakce?
+### USER-004 · OQ-07 — Kde se potvrzuje ekonomická transakce? — rozhodnuto -> D-023
 
 - **Doporučení.** Začít regionálním žurnálem pro operace v jeho působnosti. Při požadavku na samostatnou službu specifikovat sagu s kompenzací a stavem pro obnovu nedokončené operace.
 - **Dopad na architekturu.** Umístění autority určí hranici potvrzení inventáře a účtů. Operace, která zároveň spotřebuje fyzické zdroje, potřebuje pravidlo společného výsledku nebo kompenzace.
 - **Bez odpovědi se zablokuje.** Výběr autority a kontrakt ekonomické části mezidoménových transakcí v B4 (PE-018).
 - **Zdroje.** `research/gpt/final_for_orchestrator.md:713–725,834,953–955` · `research/gpt/gpt05.md:1121–1129`.
 
-### OQ-04 — Jaká epocha a kvantum patří do kanonického času?
+### OQ-04 — Jaká epocha a kvantum patří do kanonického času? — rozhodnuto -> D-021
 
 - **Doporučení.** Pro návrh kontraktu vyjít z `i128`. Ověřit návrh J2000 TT a kvanta z integrovaného výzkumu proti požadavkům astronomických převodů, plánování a replaye. Rozměr kvanta a epocha zůstávají návrhy bez doloženého měření.
 - **Dopad na architekturu.** Jednotka a epocha určují význam časových razítek v žurnálu, přenosech a checkpointu. Síť smí čas kódovat relativně se stejnou sémantikou.
@@ -87,7 +87,7 @@ Uživatel (doslova): „Jazyk jádra jsme v researche rozhodli na c++ kvůli kom
 
 ## Lze odložit
 
-### USER-003 · OQ-03 — Jaké nejvyšší zrychlení má nabídnout multiplayer?
+### USER-003 · OQ-03 — Jaké nejvyšší zrychlení má nabídnout multiplayer? — rozhodnuto -> D-016
 
 - **Doporučení.** Zvolit strop až po síťových měřeních a testu doménových omezení při stejném zrychlení větve.
 - **Dopad na architekturu.** Domény deklarují přípustný krok a synchronizační omezení, plánovač je vynucuje. Cíl určí potřebnou propustnost a frekvenci snapshotů při zrychlení.
@@ -175,7 +175,7 @@ Uživatel (doslova): „Jazyk jádra jsme v researche rozhodli na c++ kvůli kom
 
 Tyto tři otázky mají vlastní zdroj v podkladu k Dílně a do limitu WI-006 se nezapočítávají. Odkazy na GPT uvádějí související kontrakty Planetary Engine.
 
-### Má offline Dílna běžet na localhostu a online Dílna ve sdíleném světě?
+### Má offline Dílna běžet na localhostu a online Dílna ve sdíleném světě? — otevřené; dotčeno D-019, rozpor RZ-02
 
 - **Doporučení.** Offline katalog může zahrnout díly s profilem `PROVISIONAL`. Online server ověřuje verze dílů a používá vlastní profily `CALIBRATED`.
 - **Dopad na architekturu.** Katalog nese stav profilu. Přenos návrhu do sdíleného světa vyžaduje kontrolu na serveru.
@@ -189,9 +189,9 @@ Tyto tři otázky mají vlastní zdroj v podkladu k Dílně a do limitu WI-006 s
 - **Bez odpovědi se zablokuje.** Schválení výběru a dovozu datových řad mimo CC0.
 - **Zdroje.** `research/claude/zonio-whatif-integration-20261123.md:141–146,261–263` (politika Dílny) · `research/gpt/final_for_orchestrator.md:739–752` (evidence původu a licence).
 
-### Kdy spustit výzkum řízení času Dílny?
+### Kdy spustit výzkum řízení času Dílny? — otevřené; dotčeno D-008, D-015, D-019, rozpor RZ-03
 
-- **Částečně rozhodnuto 2026-11-24 (viz USER-002):** časová bublina Dílny už není hypotéza; uvnitř mrakodrapu řídí čas Zonio simulace, svět běží na čase serveru. Otevřené zůstává jen, kdy spustit T1–T7 (vazba bubliny na čas světa, obnova po pauze).
+- **Částečně rozhodnuto 2026-11-24 (viz USER-002):** časová bublina Dílny už není hypotéza; uvnitř mrakodrapu řídí čas Zonio simulace, svět běží na čase serveru. Otevřené zůstává jen, kdy spustit T1–T7 (vazba bubliny na čas světa, obnova po pauze). -> D-015; rozpor RZ-03 (pozdější D-019 dává What If kopii čas serveru).
 
 - **Doporučení.** Spustit po prvním reprodukovatelném demu na localhostu s běžícím twinem. Začít měřením hodin a obnovy (T1–T2). Na výsledky navázat ověřením vazby na makročas a sdílený svět.
 - **Dopad na architekturu.** Výzkum posoudí virtualizaci hodin twinu, obnovu po pauze, vazbu na čas světa, multiplayer a kalendář. Časová bublina zůstává pracovní hypotézou.
@@ -200,7 +200,7 @@ Tyto tři otázky mají vlastní zdroj v podkladu k Dílně a do limitu WI-006 s
 
 ## Rozdíly mezi návrhy
 
-- **Časové kvantum (OQ-04).** Integrovaný návrh předkládá kvantum 1/(1,44 × 10⁹) s a epochu J2000 TT k validaci. GPT-01 a GPT-04 uvažují nanosekundy, GPT-06 ponechává formát kanonického okamžiku otevřený. `research/gpt/final_for_orchestrator.md:415–431` · `research/gpt/gpt01.md:1385–1391` · `research/gpt/gpt04.md:1489–1495` · `research/gpt/gpt06.md:1407–1413`.
+- **Časové kvantum (OQ-04).** Integrovaný návrh předkládá kvantum 1/(1,44 × 10⁹) s a epochu J2000 TT k validaci. GPT-01 a GPT-04 uvažují nanosekundy, GPT-06 ponechává formát kanonického okamžiku otevřený. `research/gpt/final_for_orchestrator.md:415–431` · `research/gpt/gpt01.md:1385–1391` · `research/gpt/gpt04.md:1489–1495` · `research/gpt/gpt06.md:1407–1413`. Rozhodnuto -> D-021.
 - **Autorita integrovaného fyzikálního stavu (B1).** GPT-04 v otevřené otázce doporučuje pro integrovaný fyzikální stav vlastníka regionu. Integrovaný návrh přiděluje autoritativní integraci propojeného stavu vlastníkovi fyzikálního ostrova, který může přesahovat region. Přesnou hranici vlastnictví musí vyjasnit kontrakt B1. `research/gpt/gpt04.md:1450–1458` · `research/gpt/final_for_orchestrator.md:190–221`.
 - **Čas ostrova (USER-002, B1).** Integrovaný návrh výslovně vykládá časovou osu ostrova z GPT-03 jako lokální postup na sdílené ose. Tím omezuje výklad původního návrhu ostrovní časové osy. `research/gpt/final_for_orchestrator.md:148–162,213–217` · `research/gpt/gpt03.md:61,903–914`.
 
@@ -211,8 +211,8 @@ Tyto tři otázky mají vlastní zdroj v podkladu k Dílně a do limitu WI-006 s
 - Samostatné otázky OQ-09, OQ-10, OQ-11, OQ-17, OQ-20, OQ-21, OQ-22, OQ-23, OQ-25, OQ-26, OQ-27, OQ-28, OQ-29 a OQ-31 jsou vypuštěny. Pro jejich konkrétní volbu nebo rozsah se v kvalifikovaných zdrojích nenašel odpovídající podklad.
 
 ## Vztah What If ↔ NightRacer (2026-11-24)
-- **Jízdní jádro bez KN5 žije ve What If** (race_game ADR-042 bod 7). Uživatel doslova: „nightracer má těžit z pokroku planetary engine a world gen a úprav jízdního modelu. Stejně tak má what_if těžit z pokroku jízdních prvků v nightracer.“ Návrh orchestrátora schválil slovy „souhlasím s návrhy, bez push na github.“
+- **Jízdní jádro bez KN5 žije ve What If** (race_game ADR-042 bod 7). Uživatel doslova: „nightracer má těžit z pokroku planetary engine a world gen a úprav jízdního modelu. Stejně tak má what_if těžit z pokroku jízdních prvků v nightracer.“ Návrh orchestrátora schválil slovy „souhlasím s návrhy, bez push na github.“ Rozhodnuto -> D-025.
 - Po importu bude ve What If model vozidla (Physics SDK, plugin host a pluginy), vstup, kamera a Unity vrstva jízdy. Pracovní názvy: knihovny `WhatIf.Vehicle*` a balíček `com.whatif.vehicle`.
 - race_game je odebírá přes tag, stejně jako planetu a WorldGen. Zlepšení jízdy z NightRaceru se commitne sem a race_game si posune tag. Směr závislosti je jen What If -> race_game.
 - KN5 a AC data zůstávají jen v race_game. Hranici vymezí RG-237.
-- Push na GitHub zatím ne.
+- Push na GitHub zatím ne. -> D-025.

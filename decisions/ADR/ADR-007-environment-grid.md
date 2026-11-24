@@ -1,6 +1,6 @@
 # ADR-007: Environmentální mřížka a vzorkování prostředí
 
-- **Stav:** Proposed — čeká na uživatele: USER-006 věrnost meteorologie (`decisions/USER_DECISIONS.md:111-116`), OQ-18 zachované veličiny (`:167-172`), OQ-05 velikost buňky jako validační parametr (`:210`)
+- **Stav:** Proposed — čeká na uživatele: USER-006 věrnost meteorologie (`decisions/USER_DECISIONS.md:111-116`), OQ-18 zachované veličiny (`:167-172`), OQ-05 velikost buňky jako validační parametr (`:210`) · DECISION_LOG (`decisions/DECISION_LOG.md`): žádné D (USER-006, OQ-18, OQ-05 otevřené)
 - **Datum:** 2026-11-16 (šablona), 2026-11-24 (doplněno ve WI-010)
 - **PE:** PE-004, PE-016 (`decisions/PE_REGISTER.md`)
 - **Rozpory:** INT-09 vzorky prostředí, INT-12 vodní bilance (`research/gpt/final_for_orchestrator.md:605`, `:608`)

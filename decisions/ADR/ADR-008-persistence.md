@@ -1,6 +1,6 @@
 # ADR-008: Perzistence a obnova
 
-- **Stav:** Accepted — USER-009 (nulová ztráta potvrzených transakcí; spojitý stav na kauzální řez + replay; `decisions/USER_DECISIONS.md:17`); Proposed zůstává OQ-24 retence historie (`:139-144`) a kontrakt B2 do V5 (viz `## Stav`)
+- **Stav:** Accepted — USER-009 (nulová ztráta potvrzených transakcí; spojitý stav na kauzální řez + replay; `decisions/USER_DECISIONS.md:17`); Proposed zůstává OQ-24 retence historie (`:139-144`) a kontrakt B2 do V5 (viz `## Stav`) · DECISION_LOG (`decisions/DECISION_LOG.md`): D-022; OQ-24 bez D
 - **Datum:** 2026-11-16 (šablona), 2026-11-24 (doplněno ve WI-010)
 - **PE:** PE-013, PE-019 (`decisions/PE_REGISTER.md`)
 - **Rozpory:** C-09 distribuovaná obnova (`research/gpt/final_for_orchestrator.md:588-593`); INT-07 (`:603`)

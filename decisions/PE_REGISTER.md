@@ -6,7 +6,7 @@ Registr architektonických rozhodnutí baseline. Stav a doporučení pocházejí
 - **Needs research** = kontrakt chybí nebo existuje jen jako neověřený kandidát blokátoru.
 - **Rejected** žádné PE nemá. Zamítnuté varianty jsou v MB §4.1.
 - Validace V1–V8 podle MB §9 a Final §8 (`research/gpt/final_for_orchestrator.md:844-892`). Žádný scénář zatím neproběhl. Všechna čísla v podkladech jsou návrh, nezměřeno.
-- Blokátory: B1 `architecture/blockers/B1-cross-island-interaction.md`, B2 `…/B2-causal-recovery.md`, B3 `…/B3-mutation-activation.md`, B4 `…/B4-cross-domain-transitions.md`. Rozhodnutí uživatele: `decisions/USER_DECISIONS.md` (UD).
+- Blokátory: B1 `architecture/blockers/B1-cross-island-interaction.md`, B2 `…/B2-causal-recovery.md`, B3 `…/B3-mutation-activation.md`, B4 `…/B4-cross-domain-transitions.md`. Rozhodnutí uživatele: `decisions/USER_DECISIONS.md` (UD). Rejstřík rozhodnutí a rozporů: `decisions/DECISION_LOG.md` (WI-021).
 
 | PE | Název | Doporučení (Final §7) | Stav | ADR | Blokátor | Validace | Otevřené rozhodnutí uživatele | Podmínka | Zdroj |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |

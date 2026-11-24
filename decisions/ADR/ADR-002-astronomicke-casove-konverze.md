@@ -1,6 +1,6 @@
 # ADR-002: Astronomické časové konverze
 
-- **Stav:** Proposed — čeká na uživatele: USER-001 reálné a fiktivní světy (`:97-102`), OQ-33 datové zdroje (`:160-165`)
+- **Stav:** Proposed — čeká na uživatele: USER-001 reálné a fiktivní světy (`:97-102`), OQ-33 datové zdroje (`:160-165`) · DECISION_LOG (`decisions/DECISION_LOG.md`): D-021 (OQ-04 uzavřeno); USER-001 a OQ-33 bez D
 - **Datum:** 2026-11-16 (šablona), 2026-11-24 (doplněno ve WI-010)
 - **PE:** PE-002, PE-004 (`decisions/PE_REGISTER.md`)
 - **Rozpory:** C-02 reprezentace kanonického času, zbývající bod „astronomical conversion validation“ (`research/gpt/final_for_orchestrator.md:553`)

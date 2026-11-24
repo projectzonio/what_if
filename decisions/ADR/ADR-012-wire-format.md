@@ -1,6 +1,6 @@
 # ADR-012: Wire format a verzované schéma kontraktů
 
-- **Stav:** Proposed — čeká na uživatele: USER-010 cílové platformy (`decisions/USER_DECISIONS.md:125-130`); OQ-04 uzavřen (ADR-001, `:16`)
+- **Stav:** Proposed — čeká na uživatele: USER-010 cílové platformy (`decisions/USER_DECISIONS.md:125-130`); OQ-04 uzavřen (ADR-001, `:16`) · DECISION_LOG (`decisions/DECISION_LOG.md`): D-021 (OQ-04); USER-010 bez D
 - **Datum:** 2026-11-16 (šablona), 2026-11-24 (doplněno ve WI-010)
 - **PE:** PE-002, PE-015 (`decisions/PE_REGISTER.md`)
 - **Rozpory:** C-02 reprezentace kanonického času, část „compact relative wire representation“ (`research/gpt/final_for_orchestrator.md:548-553`)
