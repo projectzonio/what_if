@@ -27,6 +27,8 @@ sources:
   - agent_pool/shared/briefs/WI-014.md
   - agent_pool/shared/briefs/WI-015.md
   - agent_pool/shared/reviews/WI-016.md
+  - agent_pool/shared/reviews/WI-015.md
+  - decisions/USER_DECISIONS.md
 updated: 2026-11-24
 status: provisional
 aliases:
@@ -43,7 +45,7 @@ aliases:
 
 # Dílna (Workshop): mrakodrap s holými patry ve velkoměstě Planety 2.0
 
-Fáze W1. Uživatel 2026-11-23: „Mrakodrap ve městě, trafostanice + generátory, rozvodná síť, datová síť, datacentrum... stačí holá patra“; týž den: „Mrakodrap chci obrovský, aby se vešela dráha na motokáru, střelnice, datacentrum.“ Stav: model (WI-013) a localhost server (WI-014) hotové a schválené 2026-11-24, Unity scéna WI-015 čeká; velikost navrhl research WI-016 (schválen).
+Fáze W1. Uživatel 2026-11-23: „Mrakodrap ve městě, trafostanice + generátory, rozvodná síť, datová síť, datacentrum... stačí holá patra“; týž den: „Mrakodrap chci obrovský, aby se vešela dráha na motokáru, střelnice, datacentrum.“ Stav: model (WI-013), localhost server (WI-014) a Unity klient (WI-015) hotové a schválené 2026-11-24, další je motokárová hala WI-017; velikost navrhl research WI-016 (schválen).
 
 ## Architektura (rozhodnuto 2026-11-23)
 - Model `src/WhatIf.Workshop` (`netstandard2.1`, bez balíčků a Unity typů) sdílí server i Unity jako DLL, stejně jako knihovny [[what-if-planet-runtime]].
@@ -72,6 +74,16 @@ Fáze W1. Uživatel 2026-11-23: „Mrakodrap ve městě, trafostanice + generát
 - Data jsou v `data/workshop/`. `building.skyscraper.v0.json` = spec z WI-016: 160 × 120 m, 108 pater, 414,8 m, jádro 36 × 20 m na (62, 50), 8 výtahů 4 × 4 m a 2 schodiště, 6 pásů (patro 5 `karting` je hala, 0 vnitřních sloupů). `site.v0.json` obsahuje věž, trafostanici, generátory, venkovní střelnici `range-300` (320 × 30 m) a ulice. `modules.v0.json` určuje výběr modulů. Pořadí hledání výběru: `--modules-file` > `<state-dir>/modules.v0.json` > `data/workshop`.
 - Stav osazenstva je `<state-dir>/state.v0.json`. Zapisuje se atomicky (tmp + rename) a po restartu se načte.
 - `totalHeight` je součet floatů (`414.8000000000007`). Výšky proto porovnávej s tolerancí.
+
+## Unity klient (WI-015, v race_game, schválen 2026-11-24)
+- Kód je v repu race_game (merge `9146628d`): `engine-unity/NightRacer/Assets/Scripts/Workshop/` (namespace `WhatIf.Workshop.Client`, asmdef bez `Assembly-CSharp`, jediná reference `WhatIf.Workshop.dll`), scéna `Assets/Scenes/Workshop.unity`, builder `Assets/Editor/WorkshopBuilder.cs`. Tento repo nese jen evidenci (`agent_pool/shared/reviews/WI-015.md`).
+- Třídy: `WorkshopClient` (HTTP přes `UnityWebRequest` + `JsonUtility` do DTO z DLL, WebSocket `/v0/events` s reconnectem), `FloorBuilder` (jedna mesh a materiál na typ prvku, kreslí jen aktuální patro), `WorkshopWalker` (WASD + myš), `ElevatorPanel` (dosah `TeleportElevator.DefaultDoorReachMeters` = 2 m, `POST /v0/elevator/request`), `WorkshopHud` (patro, pás, výška, hodiny; bez serveru celoobrazovková chyba, žádný offline režim).
+- DLL: race_game `tools/whatif-workshop/sync-workshop-dll.ps1` ji builduje z tagu `WHATIF_REF` (`workshop-v0`); volá ho `tools/game-unity/sync-sdk.ps1`. Spuštění pro člověka: `powershell -NoProfile -ExecutionPolicy Bypass -File tools/whatif-workshop/run-manual.ps1` (z race_game; sám nastartuje server z `D:/workspace/what_if`).
+- Změřeno (i3-1215U/UHD, 1080p): P95 4,5 ms patro 0, 4,3 ms patro 5. Jízda uživatele OK: „výtah funguje, patra čitelná“.
+- Pasti: race_game `Directory.Build.props` vyřadí zdroje pod `artifacts/` z globu (zdroj DLL se rozbaluje do `D:/workspace/dev-cache/`); v manifestu chybí modul `screencapture` (snímky přes `ReadPixels`).
+
+## Čas (uživatel 2026-11-24, USER-002)
+„Simulace mají manipulaci času. what_if jako takový musí mít čas serveru, v časové bublině dílny (mrakodrapu) se řídíme zonio simulací.“ Svět = čas serveru; v mrakodrapu řídí čas Zonio simulace. Dnešní `SystemClock` (role `clock` → `pc`) je jen v0; modul hodin Dílny napojený na Zonio simulaci je budoucí výměna přes `ModuleRegistry`.
 
 ## Velikost (WI-016, všechno návrh, nezměřeno)
 - Doporučení: 160 × 120 m, 108 pater, ≈ 415 m. Pásy: technika, 2 patra datacentra, motokárová hala 12 m bez sloupů (trať 800 m), střelnice 10 / 25 / 50 m. Střelnice 300 m se do věže nevejde (potřebuje ≥ 290 m otevřeno k nebi), patří na venkovní parcelu.

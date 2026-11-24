@@ -467,7 +467,7 @@
       "title": "Dokončení ADR-001..015 a registru PE-001..020 ve složce decisions/",
       "phase": "M2",
       "priority": "P1",
-      "status": "todo",
+      "status": "in_progress",
       "dependencies": [
         "WI-006"
       ],
@@ -491,8 +491,9 @@
         "job_id": "20261124T102452981824Z_WI-010",
         "agent": "claude",
         "model": "opus",
-        "status": "pending",
-        "created_at": "2026-11-24T10:24:52Z"
+        "status": "running",
+        "created_at": "2026-11-24T10:24:52Z",
+        "started_at": "2026-11-24T10:36:22Z"
       }
     },
     {
@@ -645,7 +646,7 @@
       "title": "Dílna: Unity scéna v race_game (holá patra z modelu, výtah-teleport přes server)",
       "phase": "W1",
       "priority": "P1",
-      "status": "review",
+      "status": "done",
       "dependencies": [
         "WI-013",
         "WI-014"
@@ -679,9 +680,11 @@
         "completed_at": "2026-11-24T09:38:29Z"
       },
       "evidence": [
-        "agent_pool/agents/claude/outbox/20261124T073558745752Z_WI-015.md"
+        "agent_pool/agents/claude/outbox/20261124T073558745752Z_WI-015.md",
+        "agent_pool/shared/reviews/WI-015.md"
       ],
-      "evidence_branch": "agent/claude/WI-015"
+      "reviewer": "claude-opus-5.5-orchestrator",
+      "reviewed_at": "2026-11-24T10:38:49Z"
     },
     {
       "id": "WI-016",
