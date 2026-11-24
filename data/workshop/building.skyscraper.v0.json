@@ -1,0 +1,190 @@
+{
+  "id": "building.skyscraper.v0",
+  "width": 160.0,
+  "depth": 120.0,
+  "floorCount": 108,
+  "groundFloorHeight": 8.0,
+  "floorHeight": 3.6,
+  "slabThickness": 0.3,
+  "columnSpacing": 8.0,
+  "slotKinds": [
+    "power",
+    "data",
+    "rack"
+  ],
+  "core": {
+    "x": 62.0,
+    "z": 50.0,
+    "width": 36.0,
+    "depth": 20.0,
+    "shafts": [
+      {
+        "id": "e1",
+        "kind": "elevator",
+        "x": 64.0,
+        "z": 50.0,
+        "width": 4.0,
+        "depth": 4.0,
+        "doorSide": "south",
+        "landingOffset": 0.5
+      },
+      {
+        "id": "e2",
+        "kind": "elevator",
+        "x": 72.0,
+        "z": 50.0,
+        "width": 4.0,
+        "depth": 4.0,
+        "doorSide": "south",
+        "landingOffset": 0.5
+      },
+      {
+        "id": "e3",
+        "kind": "elevator",
+        "x": 84.0,
+        "z": 50.0,
+        "width": 4.0,
+        "depth": 4.0,
+        "doorSide": "south",
+        "landingOffset": 0.5
+      },
+      {
+        "id": "e4",
+        "kind": "elevator",
+        "x": 92.0,
+        "z": 50.0,
+        "width": 4.0,
+        "depth": 4.0,
+        "doorSide": "south",
+        "landingOffset": 0.5
+      },
+      {
+        "id": "e5",
+        "kind": "elevator",
+        "x": 64.0,
+        "z": 66.0,
+        "width": 4.0,
+        "depth": 4.0,
+        "doorSide": "north",
+        "landingOffset": 0.5
+      },
+      {
+        "id": "e6",
+        "kind": "elevator",
+        "x": 72.0,
+        "z": 66.0,
+        "width": 4.0,
+        "depth": 4.0,
+        "doorSide": "north",
+        "landingOffset": 0.5
+      },
+      {
+        "id": "e7",
+        "kind": "elevator",
+        "x": 84.0,
+        "z": 66.0,
+        "width": 4.0,
+        "depth": 4.0,
+        "doorSide": "north",
+        "landingOffset": 0.5
+      },
+      {
+        "id": "e8",
+        "kind": "elevator",
+        "x": 92.0,
+        "z": 66.0,
+        "width": 4.0,
+        "depth": 4.0,
+        "doorSide": "north",
+        "landingOffset": 0.5
+      },
+      {
+        "id": "s1",
+        "kind": "stair",
+        "x": 62.0,
+        "z": 56.0,
+        "width": 6.0,
+        "depth": 8.0,
+        "doorSide": "west",
+        "landingOffset": 0.5
+      },
+      {
+        "id": "s2",
+        "kind": "stair",
+        "x": 92.0,
+        "z": 56.0,
+        "width": 6.0,
+        "depth": 8.0,
+        "doorSide": "east",
+        "landingOffset": 0.5
+      }
+    ]
+  },
+  "bands": [
+    {
+      "id": "tech-base",
+      "fromFloor": 1,
+      "floorCount": 2,
+      "floorHeight": 5.0,
+      "columnSpacing": 8.0,
+      "slotKinds": [
+        "plant"
+      ]
+    },
+    {
+      "id": "datacenter",
+      "fromFloor": 3,
+      "floorCount": 2,
+      "floorHeight": 5.0,
+      "columnSpacing": 9.0,
+      "slotKinds": [
+        "rack_hall",
+        "cooling"
+      ]
+    },
+    {
+      "id": "karting",
+      "fromFloor": 5,
+      "floorCount": 1,
+      "floorHeight": 12.0,
+      "columnSpacing": 0.0,
+      "slotKinds": [
+        "kart_track",
+        "pit"
+      ]
+    },
+    {
+      "id": "shooting",
+      "fromFloor": 6,
+      "floorCount": 1,
+      "floorHeight": 6.0,
+      "columnSpacing": 0.0,
+      "slotKinds": [
+        "range_10",
+        "range_25",
+        "range_50"
+      ]
+    },
+    {
+      "id": "tech-mid",
+      "fromFloor": 54,
+      "floorCount": 2,
+      "floorHeight": 5.0,
+      "columnSpacing": 8.0,
+      "slotKinds": [
+        "plant"
+      ]
+    },
+    {
+      "id": "tech-top",
+      "fromFloor": 107,
+      "floorCount": 1,
+      "floorHeight": 6.0,
+      "columnSpacing": 8.0,
+      "slotKinds": [
+        "plant",
+        "antenna"
+      ]
+    }
+  ]
+}

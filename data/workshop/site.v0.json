@@ -1,0 +1,106 @@
+{
+  "id": "site.workshop.v0",
+  "name": "Workshop Megatower Site (v0)",
+  "plots": [
+    {
+      "id": "building",
+      "kind": "building",
+      "x": 12.0,
+      "z": 12.0,
+      "width": 160.0,
+      "depth": 120.0,
+      "rotationDeg": 0.0,
+      "buildingId": "building.skyscraper.v0"
+    },
+    {
+      "id": "substation",
+      "kind": "substation",
+      "x": 184.0,
+      "z": 12.0,
+      "width": 40.0,
+      "depth": 60.0,
+      "rotationDeg": 0.0,
+      "buildingId": ""
+    },
+    {
+      "id": "generator-yard",
+      "kind": "generator-yard",
+      "x": 184.0,
+      "z": 72.0,
+      "width": 45.0,
+      "depth": 60.0,
+      "rotationDeg": 0.0,
+      "buildingId": ""
+    },
+    {
+      "id": "range-300",
+      "kind": "range-300",
+      "x": 12.0,
+      "z": 144.0,
+      "width": 320.0,
+      "depth": 30.0,
+      "rotationDeg": 0.0,
+      "buildingId": ""
+    },
+    {
+      "id": "street-south",
+      "kind": "street",
+      "x": 0.0,
+      "z": 0.0,
+      "width": 344.0,
+      "depth": 12.0,
+      "rotationDeg": 0.0,
+      "buildingId": ""
+    },
+    {
+      "id": "street-north",
+      "kind": "street",
+      "x": 0.0,
+      "z": 174.0,
+      "width": 344.0,
+      "depth": 12.0,
+      "rotationDeg": 0.0,
+      "buildingId": ""
+    },
+    {
+      "id": "street-west",
+      "kind": "street",
+      "x": 0.0,
+      "z": 12.0,
+      "width": 12.0,
+      "depth": 162.0,
+      "rotationDeg": 0.0,
+      "buildingId": ""
+    },
+    {
+      "id": "street-east",
+      "kind": "street",
+      "x": 332.0,
+      "z": 12.0,
+      "width": 12.0,
+      "depth": 162.0,
+      "rotationDeg": 0.0,
+      "buildingId": ""
+    },
+    {
+      "id": "street-service",
+      "kind": "street",
+      "x": 172.0,
+      "z": 12.0,
+      "width": 12.0,
+      "depth": 120.0,
+      "rotationDeg": 0.0,
+      "buildingId": ""
+    },
+    {
+      "id": "street-mid",
+      "kind": "street",
+      "x": 12.0,
+      "z": 132.0,
+      "width": 320.0,
+      "depth": 12.0,
+      "rotationDeg": 0.0,
+      "buildingId": ""
+    }
+  ]
+}

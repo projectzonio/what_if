@@ -1,0 +1,16 @@
+{
+  "bindings": [
+    {
+      "role": "clock",
+      "implementation": "pc"
+    },
+    {
+      "role": "elevator",
+      "implementation": "teleport"
+    },
+    {
+      "role": "building-generator",
+      "implementation": "grid-v0"
+    }
+  ]
+}

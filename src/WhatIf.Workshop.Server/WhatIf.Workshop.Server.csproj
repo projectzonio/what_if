@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <!-- WI-014: Localhost authoritative Workshop HTTP + WebSocket server (protocol v0).
+       Shared ASP.NET Core framework on net8.0, 0 NuGet packages, references WhatIf.Workshop. -->
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <AssemblyName>WhatIf.Workshop.Server</AssemblyName>
+    <RootNamespace>WhatIf.Workshop.Server</RootNamespace>
+    <Version>0.1.0</Version>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\WhatIf.Workshop\WhatIf.Workshop.csproj" />
+  </ItemGroup>
+</Project>

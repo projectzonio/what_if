@@ -1,0 +1,622 @@
+using System.Globalization;
+using System.Net;
+using System.Net.WebSockets;
+using System.Text;
+using System.Text.Json;
+using System.Xml.Linq;
+using WhatIf.Workshop;
+using WhatIf.Workshop.Server;
+
+// Console test runner for WhatIf.Workshop.Server (WI-014): exit 0 = ALL PASSED, 1 = a check failed.
+internal static class Program
+{
+    private const double Eps = 1e-6;
+    private static int _failures;
+
+    private static void Check(string name, bool ok, string detail = "")
+    {
+        Console.WriteLine($"{(ok ? "PASS" : "FAIL")} {name}{(detail.Length > 0 ? " :: " + detail : "")}");
+        if (!ok)
+        {
+            _failures++;
+        }
+    }
+
+    private sealed class CustomTestElevator : IElevator
+    {
+        public ElevatorResult Request(ElevatorRequest r)
+        {
+            return new ElevatorResult
+            {
+                ok = true,
+                reason = "custom-test-elevator",
+                floorIndex = r.toFloor,
+                x = 111.25,
+                y = 222.5,
+                z = 33.75,
+                durationSeconds = 7.5
+            };
+        }
+    }
+
+    private static async Task<int> Main()
+    {
+        string repoRoot = WorkshopServerHost.FindRepoRoot();
+
+        TestServerProjectConstraintsAndModuleDecoupling(repoRoot);
+        TestSkyscraperAndSiteDataFiles(repoRoot);
+        await TestLiveServerEndpointsWebSocketPersistenceAndModuleSwapAsync(repoRoot);
+
+        Console.WriteLine(_failures == 0
+            ? "ALL WhatIf.Workshop.Server.Tests PASSED"
+            : $"FAILED {_failures} check(s)");
+        return _failures == 0 ? 0 : 1;
+    }
+
+    private static void TestServerProjectConstraintsAndModuleDecoupling(string repoRoot)
+    {
+        string csprojPath = Path.Combine(repoRoot, "src", "WhatIf.Workshop.Server", "WhatIf.Workshop.Server.csproj");
+        Check("WhatIf.Workshop.Server.csproj exists", File.Exists(csprojPath), csprojPath);
+
+        XDocument doc = XDocument.Load(csprojPath);
+        string sdk = doc.Root?.Attribute("Sdk")?.Value ?? "";
+        string tfm = "";
+        foreach (XElement el in doc.Descendants("TargetFramework"))
+        {
+            tfm = el.Value.Trim();
+        }
+        int pkgCount = 0;
+        foreach (XElement _ in doc.Descendants("PackageReference"))
+        {
+            pkgCount++;
+        }
+        bool refsWorkshop = false;
+        foreach (XElement el in doc.Descendants("ProjectReference"))
+        {
+            string inc = el.Attribute("Include")?.Value ?? "";
+            if (inc.Contains("WhatIf.Workshop.csproj", StringComparison.Ordinal))
+            {
+                refsWorkshop = true;
+            }
+        }
+
+        Check("Server csproj uses Microsoft.NET.Sdk.Web on net8.0 with 0 NuGet packages and references WhatIf.Workshop",
+            sdk == "Microsoft.NET.Sdk.Web" && tfm == "net8.0" && pkgCount == 0 && refsWorkshop,
+            $"sdk={sdk}, tfm={tfm}, packages={pkgCount}, refsWorkshop={refsWorkshop}");
+
+        string serverSrcDir = Path.Combine(repoRoot, "src", "WhatIf.Workshop.Server");
+        bool referencesConcreteImpl = false;
+        string concreteHit = "";
+        string[] forbiddenTokens = { "TeleportElevator", "SystemClock", "new BuildingGenerator" };
+        foreach (string csFile in Directory.GetFiles(serverSrcDir, "*.cs", SearchOption.AllDirectories))
+        {
+            string src = File.ReadAllText(csFile);
+            foreach (string token in forbiddenTokens)
+            {
+                if (src.Contains(token, StringComparison.Ordinal))
+                {
+                    referencesConcreteImpl = true;
+                    concreteHit = $"{Path.GetFileName(csFile)}:{token}";
+                    break;
+                }
+            }
+        }
+        Check("Server resolves implementations solely via ModuleRegistry (no direct concrete class coupling)",
+            !referencesConcreteImpl,
+            concreteHit);
+
+        string protocolDocPath = Path.Combine(repoRoot, "architecture", "workshop", "PROTOCOL-v0.md");
+        Check("PROTOCOL-v0.md exists", File.Exists(protocolDocPath), protocolDocPath);
+    }
+
+    private static void TestSkyscraperAndSiteDataFiles(string repoRoot)
+    {
+        string dataDir = Path.Combine(repoRoot, "data", "workshop");
+        string buildingPath = Path.Combine(dataDir, "building.skyscraper.v0.json");
+        string sitePath = Path.Combine(dataDir, "site.v0.json");
+        string modulesPath = Path.Combine(dataDir, "modules.v0.json");
+
+        Check("data/workshop files exist",
+            File.Exists(buildingPath) && File.Exists(sitePath) && File.Exists(modulesPath));
+
+        BuildingSpec spec = JsonSerializer.Deserialize<BuildingSpec>(
+            File.ReadAllText(buildingPath, Encoding.UTF8),
+            WorkshopProtocol.JsonOptions)!;
+        BuildingDef building = BuildingGenerator.Generate(spec);
+
+        Check("building.skyscraper.v0 has 108 floors and totalHeight = 414.8 m +- 0.01 m",
+            building.floors.Length == 108 && Math.Abs(building.totalHeight - 414.8) <= 0.01,
+            string.Format(CultureInfo.InvariantCulture, "floors={0}, totalHeight={1:F3}", building.floors.Length, building.totalHeight));
+
+        Check("building.skyscraper.v0 footprint 160 x 120 m and core (62, 50) 36 x 20 m",
+            Math.Abs(building.width - 160.0) < Eps
+            && Math.Abs(building.depth - 120.0) < Eps
+            && Math.Abs(building.core.x - 62.0) < Eps
+            && Math.Abs(building.core.z - 50.0) < Eps
+            && Math.Abs(building.core.width - 36.0) < Eps
+            && Math.Abs(building.core.depth - 20.0) < Eps);
+
+        int elevCount = 0;
+        int stairCount = 0;
+        bool shaftsInsideCore = true;
+        bool shaftsOverlap = false;
+        ShaftDef[] shafts = building.core.shafts;
+        for (int i = 0; i < shafts.Length; i++)
+        {
+            ShaftDef s = shafts[i];
+            if (s.kind == ShaftKinds.Elevator)
+            {
+                elevCount++;
+            }
+            else if (s.kind == ShaftKinds.Stair)
+            {
+                stairCount++;
+            }
+
+            if (!RectInside(s.x, s.z, s.width, s.depth, building.core.x, building.core.z, building.core.width, building.core.depth))
+            {
+                shaftsInsideCore = false;
+            }
+            for (int j = 0; j < i; j++)
+            {
+                ShaftDef prev = shafts[j];
+                if (RectsOverlap(s.x, s.z, s.width, s.depth, prev.x, prev.z, prev.width, prev.depth))
+                {
+                    shaftsOverlap = true;
+                }
+            }
+        }
+        Check("building.skyscraper.v0 has 8 elevators + 2 stairs inside core without overlap",
+            elevCount == 8 && stairCount == 2 && shaftsInsideCore && !shaftsOverlap,
+            $"elevators={elevCount}, stairs={stairCount}, insideCore={shaftsInsideCore}, overlap={shaftsOverlap}");
+
+        string[] expectedBandIds = { "tech-base", "datacenter", "karting", "shooting", "tech-mid", "tech-top" };
+        var actualBandIds = new HashSet<string>(StringComparer.Ordinal);
+        foreach (FloorBandSpec b in spec.bands)
+        {
+            actualBandIds.Add(b.id);
+        }
+        bool allBandsNamed = true;
+        foreach (string expected in expectedBandIds)
+        {
+            if (!actualBandIds.Contains(expected))
+            {
+                allBandsNamed = false;
+            }
+        }
+        Check("building.skyscraper.v0 defines all 6 named bands", allBandsNamed);
+
+        FloorDef floor5 = building.floors[5];
+        int floor5InteriorCols = CountInteriorColumns(floor5);
+        Check("floor 5 (karting) has 0 interior columns",
+            floor5.bandId == "karting" && floor5InteriorCols == 0 && floor5.columns.Length > 0,
+            $"bandId={floor5.bandId}, totalCols={floor5.columns.Length}, interiorCols={floor5InteriorCols}");
+
+        SiteDef site = JsonSerializer.Deserialize<SiteDef>(
+            File.ReadAllText(sitePath, Encoding.UTF8),
+            WorkshopProtocol.JsonOptions)!;
+
+        bool hasBuildingPlot = false;
+        bool hasSubstationPlot = false;
+        bool hasGeneratorPlot = false;
+        bool hasRange300Plot = false;
+        bool hasStreetPlot = false;
+        bool plotsOverlap = false;
+        string overlapDetail = "";
+
+        for (int i = 0; i < site.plots.Length; i++)
+        {
+            PlotDef p = site.plots[i];
+            if (p.kind == PlotKinds.Building
+                && p.buildingId == "building.skyscraper.v0"
+                && Math.Abs(p.width - 160.0) < Eps
+                && Math.Abs(p.depth - 120.0) < Eps)
+            {
+                hasBuildingPlot = true;
+            }
+            if (p.kind == PlotKinds.Substation
+                && Math.Abs(p.width - 40.0) < Eps
+                && Math.Abs(p.depth - 60.0) < Eps)
+            {
+                hasSubstationPlot = true;
+            }
+            if (p.kind == PlotKinds.GeneratorYard
+                && Math.Abs(p.width * p.depth - 2700.0) <= 100.0)
+            {
+                hasGeneratorPlot = true;
+            }
+            if ((p.id == "range-300" || p.kind == "range-300")
+                && Math.Max(p.width, p.depth) >= 300.0 - Eps
+                && Math.Min(p.width, p.depth) >= 20.0 - Eps)
+            {
+                hasRange300Plot = true;
+            }
+            if (p.kind == PlotKinds.Street)
+            {
+                hasStreetPlot = true;
+            }
+
+            for (int j = 0; j < i; j++)
+            {
+                PlotDef prev = site.plots[j];
+                if (RectsOverlap(p.x, p.z, p.width, p.depth, prev.x, prev.z, prev.width, prev.depth))
+                {
+                    plotsOverlap = true;
+                    overlapDetail = $"{prev.id} overlaps {p.id}";
+                }
+            }
+        }
+
+        Check("site.v0.json contains building (160x120), substation (40x60), generator-yard (~2700 m2), range-300 (>=300x20), and streets",
+            hasBuildingPlot && hasSubstationPlot && hasGeneratorPlot && hasRange300Plot && hasStreetPlot);
+        Check("site.v0.json plots do not overlap", !plotsOverlap, overlapDetail);
+    }
+
+    private static async Task TestLiveServerEndpointsWebSocketPersistenceAndModuleSwapAsync(string repoRoot)
+    {
+        string tempStateDir = Path.Combine(
+            repoRoot,
+            "artifacts",
+            "tmp",
+            "workshop-server-tests",
+            Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(tempStateDir);
+
+        try
+        {
+            ShaftDef? elevShaft = null;
+            using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(10) };
+
+            await using (WorkshopServerHost host = WorkshopServerHost.Build(new WorkshopServerOptions
+            {
+                Port = 0,
+                StateDir = tempStateDir
+            }))
+            {
+                await host.StartAsync();
+
+                Check("Server binds exclusively to 127.0.0.1 on a free port",
+                    host.BoundAddresses.Count == 1
+                    && host.BaseUri.Host == "127.0.0.1"
+                    && IPAddress.Parse(host.BaseUri.Host).Equals(IPAddress.Loopback)
+                    && host.BoundPort > 0,
+                    string.Join(", ", host.BoundAddresses));
+
+                string baseUrl = host.BaseUri.GetLeftPart(UriPartial.Authority);
+
+                // 1) GET /v0/health
+                (HttpStatusCode healthCode, string healthJson) = await GetRawAsync(http, baseUrl + "/v0/health");
+                HealthResponse health = DeserializeWithProtocolV0<HealthResponse>(healthJson, "GET /v0/health");
+                Check("GET /v0/health returns 200 ok=true",
+                    healthCode == HttpStatusCode.OK && health.ok && health.service == WorkshopProtocol.ServiceName);
+
+                // 2) GET /v0/site
+                (HttpStatusCode siteCode, string siteJson) = await GetRawAsync(http, baseUrl + "/v0/site");
+                SiteDef site = DeserializeWithProtocolV0<SiteDef>(siteJson, "GET /v0/site");
+                Check("GET /v0/site returns SiteDef with plots",
+                    siteCode == HttpStatusCode.OK && site.id == "site.workshop.v0" && site.plots.Length >= 5);
+
+                // 3) GET /v0/modules
+                (HttpStatusCode modCode, string modJson) = await GetRawAsync(http, baseUrl + "/v0/modules");
+                ModulesResponse modules = DeserializeWithProtocolV0<ModulesResponse>(modJson, "GET /v0/modules");
+                Check("GET /v0/modules returns manifests from registry.GetManifests() + active selection",
+                    modCode == HttpStatusCode.OK
+                    && modules.manifests.Length >= 3
+                    && modules.selection.TryGet(WorkshopRoles.Clock, out string clockImpl) && clockImpl == "pc"
+                    && modules.selection.TryGet(WorkshopRoles.Elevator, out string elevImpl) && elevImpl == "teleport"
+                    && modules.selection.TryGet(WorkshopRoles.BuildingGenerator, out string genImpl) && genImpl == "grid-v0");
+
+                // 4) GET /v0/clock
+                (HttpStatusCode clockCode, string clockJson) = await GetRawAsync(http, baseUrl + "/v0/clock");
+                ClockResponse clockResp = DeserializeWithProtocolV0<ClockResponse>(clockJson, "GET /v0/clock");
+                bool validClockUtc = DateTimeOffset.TryParse(clockResp.utc, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out DateTimeOffset parsedUtc)
+                    && Math.Abs((DateTimeOffset.UtcNow - parsedUtc).TotalSeconds) < 30.0;
+                Check("GET /v0/clock returns UTC timestamp and source=pc",
+                    clockCode == HttpStatusCode.OK && clockResp.source == "pc" && validClockUtc,
+                    clockResp.utc);
+
+                // 5) GET /v0/buildings/{id} (header without columns/slots)
+                (HttpStatusCode bldCode, string bldJson) = await GetRawAsync(http, baseUrl + "/v0/buildings/building.skyscraper.v0");
+                BuildingHeaderResponse header = DeserializeWithProtocolV0<BuildingHeaderResponse>(bldJson, "GET /v0/buildings/{id}");
+                using (JsonDocument bldDoc = JsonDocument.Parse(bldJson))
+                {
+                    bool hasColumnsOrSlots = JsonContainsProperty(bldDoc.RootElement, "columns")
+                        || JsonContainsProperty(bldDoc.RootElement, "slots");
+                    Check("GET /v0/buildings/building.skyscraper.v0 header omits columns and slots",
+                        bldCode == HttpStatusCode.OK
+                        && !hasColumnsOrSlots
+                        && header.floorCount == 108
+                        && header.floors.Length == 108
+                        && Math.Abs(header.totalHeight - 414.8) <= 0.01
+                        && header.core.shafts.Length == 10,
+                        $"bytes={bldJson.Length}, hasColumnsOrSlots={hasColumnsOrSlots}");
+                }
+                elevShaft = header.core.shafts[0];
+
+                // 6) GET /v0/buildings/{id}/floors/5
+                (HttpStatusCode flrCode, string flrJson) = await GetRawAsync(http, baseUrl + "/v0/buildings/building.skyscraper.v0/floors/5");
+                FloorDef floor5 = DeserializeWithProtocolV0<FloorDef>(flrJson, "GET /v0/buildings/{id}/floors/5");
+                int interiorCols = CountInteriorColumns(floor5);
+                Check("GET /v0/buildings/building.skyscraper.v0/floors/5 returns full FloorDef with 0 interior columns",
+                    flrCode == HttpStatusCode.OK
+                    && floor5.index == 5
+                    && floor5.bandId == "karting"
+                    && Math.Abs(floor5.height - 12.0) < Eps
+                    && interiorCols == 0
+                    && floor5.columns.Length > 0
+                    && floor5.slots.Length > 0,
+                    $"cols={floor5.columns.Length}, interiorCols={interiorCols}, slots={floor5.slots.Length}");
+
+                // 7) 404 checks for unknown building id and floor index
+                (HttpStatusCode unkBldCode, string unkBldJson) = await GetRawAsync(http, baseUrl + "/v0/buildings/missing-building");
+                ErrorResponse unkBldErr = DeserializeWithProtocolV0<ErrorResponse>(unkBldJson, "404 unknown building");
+                (HttpStatusCode unkFlrCode, string unkFlrJson) = await GetRawAsync(http, baseUrl + "/v0/buildings/building.skyscraper.v0/floors/108");
+                ErrorResponse unkFlrErr = DeserializeWithProtocolV0<ErrorResponse>(unkFlrJson, "404 unknown floor");
+                Check("Unknown building id and out-of-range floor index return 404 with JSON error",
+                    unkBldCode == HttpStatusCode.NotFound && !string.IsNullOrEmpty(unkBldErr.error)
+                    && unkFlrCode == HttpStatusCode.NotFound && !string.IsNullOrEmpty(unkFlrErr.error));
+
+                // 8) WebSocket /v0/events (clock 1 Hz + occupant-moved) and POST /v0/elevator/request
+                using var ws = new ClientWebSocket();
+                using var wsCts = new CancellationTokenSource(TimeSpan.FromSeconds(8));
+                Uri wsUri = new($"ws://127.0.0.1:{host.BoundPort}/v0/events");
+                await ws.ConnectAsync(wsUri, wsCts.Token);
+
+                string firstEventJson = await ReceiveWebSocketTextAsync(ws, wsCts.Token);
+                ClockEventMessage clockEvent = DeserializeWithProtocolV0<ClockEventMessage>(firstEventJson, "WS clock event");
+                Check("WebSocket /v0/events delivers 1 Hz clock event",
+                    clockEvent.type == "clock" && clockEvent.source == "pc" && !string.IsNullOrEmpty(clockEvent.utc),
+                    firstEventJson);
+
+                // Rejected ride (far from shaft door) does not persist state
+                var badReq = new ElevatorRequest
+                {
+                    buildingId = "building.skyscraper.v0",
+                    shaftId = elevShaft.id,
+                    fromFloor = 0,
+                    toFloor = 5,
+                    occupantId = "player-rejected",
+                    x = 1.0,
+                    y = 0.0,
+                    z = 1.0
+                };
+                (HttpStatusCode badRideCode, string badRideJson) = await PostRawAsync(http, baseUrl + "/v0/elevator/request", badReq);
+                ElevatorResult badRide = DeserializeWithProtocolV0<ElevatorResult>(badRideJson, "POST /v0/elevator/request rejected");
+                Check("POST /v0/elevator/request rejects out-of-reach occupant",
+                    badRideCode == HttpStatusCode.OK && !badRide.ok && badRide.reason == "out-of-door-reach");
+
+                // Valid elevator ride from floor 0 to floor 5
+                var goodReq = new ElevatorRequest
+                {
+                    buildingId = "building.skyscraper.v0",
+                    shaftId = elevShaft.id,
+                    fromFloor = 0,
+                    toFloor = 5,
+                    occupantId = "player-alpha",
+                    x = elevShaft.landingX,
+                    y = 0.0,
+                    z = elevShaft.landingZ
+                };
+                (HttpStatusCode goodRideCode, string goodRideJson) = await PostRawAsync(http, baseUrl + "/v0/elevator/request", goodReq);
+                ElevatorResult goodRide = DeserializeWithProtocolV0<ElevatorResult>(goodRideJson, "POST /v0/elevator/request ok");
+                Check("POST /v0/elevator/request teleports occupant to floor 5 landing",
+                    goodRideCode == HttpStatusCode.OK
+                    && goodRide.ok
+                    && goodRide.floorIndex == 5
+                    && Math.Abs(goodRide.x - elevShaft.landingX) < Eps
+                    && Math.Abs(goodRide.y - floor5.elevation) < Eps
+                    && Math.Abs(goodRide.z - elevShaft.landingZ) < Eps);
+
+                // Read WebSocket messages until occupant-moved arrives (clock ticks may interleave)
+                OccupantMovedEventMessage? movedEvent = null;
+                for (int attempt = 0; attempt < 5; attempt++)
+                {
+                    string evtJson = await ReceiveWebSocketTextAsync(ws, wsCts.Token);
+                    using JsonDocument evtDoc = JsonDocument.Parse(evtJson);
+                    string evtType = evtDoc.RootElement.GetProperty("type").GetString() ?? "";
+                    if (evtType == "occupant-moved")
+                    {
+                        movedEvent = DeserializeWithProtocolV0<OccupantMovedEventMessage>(evtJson, "WS occupant-moved event");
+                        break;
+                    }
+                }
+
+                Check("WebSocket /v0/events delivers occupant-moved event after elevator ride",
+                    movedEvent != null
+                    && movedEvent.occupantId == "player-alpha"
+                    && movedEvent.buildingId == "building.skyscraper.v0"
+                    && movedEvent.shaftId == elevShaft.id
+                    && movedEvent.fromFloor == 0
+                    && movedEvent.toFloor == 5
+                    && movedEvent.floorIndex == 5
+                    && Math.Abs(movedEvent.y - floor5.elevation) < Eps);
+
+                await ws.CloseAsync(WebSocketCloseStatus.NormalClosure, "done", wsCts.Token);
+
+                string persistedStatePath = Path.Combine(tempStateDir, WorkshopStateStore.StateFileName);
+                string[] leftoverTmp = Directory.GetFiles(tempStateDir, "*.tmp");
+                Check("state.v0.json written atomically without leftover .tmp files",
+                    File.Exists(persistedStatePath) && leftoverTmp.Length == 0,
+                    persistedStatePath);
+
+                await host.StopAsync();
+            }
+
+            // 9) Module swap solely by editing modules.v0.json copy in state-dir + state survival across restart
+            var swappedSelection = new ModuleSelection()
+                .Set(WorkshopRoles.Clock, "pc")
+                .Set(WorkshopRoles.Elevator, "custom-test")
+                .Set(WorkshopRoles.BuildingGenerator, "grid-v0");
+            string stateModulesCopy = Path.Combine(tempStateDir, WorkshopServerHost.ModulesFileName);
+            File.WriteAllText(
+                stateModulesCopy,
+                JsonSerializer.Serialize(swappedSelection, WorkshopProtocol.IndentedJsonOptions) + "\n",
+                new UTF8Encoding(false));
+
+            await using (WorkshopServerHost restarted = WorkshopServerHost.Build(new WorkshopServerOptions
+            {
+                Port = 0,
+                StateDir = tempStateDir,
+                ConfigureRegistry = reg => reg.Register<IElevator>(
+                    WorkshopRoles.Elevator,
+                    "custom-test",
+                    _ => new CustomTestElevator())
+            }))
+            {
+                await restarted.StartAsync();
+                string baseUrl2 = restarted.BaseUri.GetLeftPart(UriPartial.Authority);
+
+                (HttpStatusCode stateCode, string stateJson) = await GetRawAsync(http, baseUrl2 + "/v0/state");
+                StateResponse loadedState = DeserializeWithProtocolV0<StateResponse>(stateJson, "GET /v0/state after restart");
+                Check("Server restart preserves occupant position from state.v0.json",
+                    stateCode == HttpStatusCode.OK
+                    && loadedState.occupants.Length == 1
+                    && loadedState.occupants[0].occupantId == "player-alpha"
+                    && loadedState.occupants[0].floorIndex == 5
+                    && Math.Abs(loadedState.occupants[0].x - elevShaft!.landingX) < Eps);
+
+                (HttpStatusCode mod2Code, string mod2Json) = await GetRawAsync(http, baseUrl2 + "/v0/modules");
+                ModulesResponse mod2 = DeserializeWithProtocolV0<ModulesResponse>(mod2Json, "GET /v0/modules swapped");
+                Check("Swapped modules.v0.json in state-dir activates custom-test elevator",
+                    mod2Code == HttpStatusCode.OK
+                    && mod2.selection.TryGet(WorkshopRoles.Elevator, out string activeElev)
+                    && activeElev == "custom-test");
+
+                var customReq = new ElevatorRequest
+                {
+                    buildingId = "building.skyscraper.v0",
+                    shaftId = "any-shaft",
+                    fromFloor = 0,
+                    toFloor = 42,
+                    occupantId = "player-beta",
+                    x = 0.0,
+                    y = 0.0,
+                    z = 0.0
+                };
+                (HttpStatusCode customCode, string customJson) = await PostRawAsync(http, baseUrl2 + "/v0/elevator/request", customReq);
+                ElevatorResult customRes = DeserializeWithProtocolV0<ElevatorResult>(customJson, "POST /v0/elevator/request swapped");
+                Check("Swapped elevator implementation serves POST /v0/elevator/request without code change",
+                    customCode == HttpStatusCode.OK
+                    && customRes.ok
+                    && customRes.reason == "custom-test-elevator"
+                    && customRes.floorIndex == 42
+                    && Math.Abs(customRes.x - 111.25) < Eps
+                    && Math.Abs(customRes.durationSeconds - 7.5) < Eps);
+
+                await restarted.StopAsync();
+            }
+        }
+        finally
+        {
+            if (Directory.Exists(tempStateDir))
+            {
+                try
+                {
+                    Directory.Delete(tempStateDir, recursive: true);
+                }
+                catch
+                {
+                }
+            }
+        }
+    }
+
+    private static T DeserializeWithProtocolV0<T>(string json, string context)
+    {
+        using JsonDocument doc = JsonDocument.Parse(json);
+        bool hasV0 = doc.RootElement.TryGetProperty("protocol", out JsonElement p)
+            && p.ValueKind == JsonValueKind.String
+            && p.GetString() == WorkshopProtocol.Version;
+        if (!hasV0)
+        {
+            Check($"{context} includes \"protocol\": \"v0\"", false, json);
+        }
+        return JsonSerializer.Deserialize<T>(json, WorkshopProtocol.JsonOptions)!;
+    }
+
+    private static async Task<(HttpStatusCode Status, string Body)> GetRawAsync(HttpClient http, string url)
+    {
+        using HttpResponseMessage resp = await http.GetAsync(url);
+        string body = await resp.Content.ReadAsStringAsync();
+        return (resp.StatusCode, body);
+    }
+
+    private static async Task<(HttpStatusCode Status, string Body)> PostRawAsync<T>(HttpClient http, string url, T bodyObj)
+    {
+        string reqJson = JsonSerializer.Serialize(bodyObj, WorkshopProtocol.JsonOptions);
+        using var content = new StringContent(reqJson, Encoding.UTF8, "application/json");
+        using HttpResponseMessage resp = await http.PostAsync(url, content);
+        string respBody = await resp.Content.ReadAsStringAsync();
+        return (resp.StatusCode, respBody);
+    }
+
+    private static async Task<string> ReceiveWebSocketTextAsync(ClientWebSocket ws, CancellationToken ct)
+    {
+        byte[] buffer = new byte[4096];
+        using var ms = new MemoryStream();
+        while (true)
+        {
+            WebSocketReceiveResult result = await ws.ReceiveAsync(new ArraySegment<byte>(buffer), ct);
+            if (result.MessageType == WebSocketMessageType.Close)
+            {
+                throw new InvalidOperationException("WebSocket closed unexpectedly while waiting for message.");
+            }
+            ms.Write(buffer, 0, result.Count);
+            if (result.EndOfMessage)
+            {
+                return Encoding.UTF8.GetString(ms.ToArray());
+            }
+        }
+    }
+
+    private static bool JsonContainsProperty(JsonElement element, string propertyName)
+    {
+        switch (element.ValueKind)
+        {
+            case JsonValueKind.Object:
+                foreach (JsonProperty prop in element.EnumerateObject())
+                {
+                    if (string.Equals(prop.Name, propertyName, StringComparison.Ordinal)
+                        || JsonContainsProperty(prop.Value, propertyName))
+                    {
+                        return true;
+                    }
+                }
+                return false;
+            case JsonValueKind.Array:
+                foreach (JsonElement item in element.EnumerateArray())
+                {
+                    if (JsonContainsProperty(item, propertyName))
+                    {
+                        return true;
+                    }
+                }
+                return false;
+            default:
+                return false;
+        }
+    }
+
+    private static int CountInteriorColumns(FloorDef floor)
+    {
+        int count = 0;
+        for (int i = 0; i < floor.columns.Length; i++)
+        {
+            if (!floor.columns[i].isPerimeter)
+            {
+                count++;
+            }
+        }
+        return count;
+    }
+
+    private static bool RectInside(double x, double z, double w, double d, double bx, double bz, double bw, double bd)
+    {
+        return x >= bx - Eps && z >= bz - Eps && x + w <= bx + bw + Eps && z + d <= bz + bd + Eps;
+    }
+
+    private static bool RectsOverlap(double ax, double az, double aw, double ad, double bx, double bz, double bw, double bd)
+    {
+        return ax < bx + bw - Eps && bx < ax + aw - Eps && az < bz + bd - Eps && bz < az + ad - Eps;
+    }
+}
