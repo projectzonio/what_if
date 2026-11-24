@@ -1,6 +1,6 @@
 # ADR-012: Wire format a verzované schéma kontraktů
 
-- **Stav:** Proposed — čeká na uživatele: OQ-04 jednotka a epocha kanonického času (`decisions/USER_DECISIONS.md:63-68`), USER-010 cílové platformy (`:107-112`)
+- **Stav:** Proposed — čeká na uživatele: USER-010 cílové platformy (`decisions/USER_DECISIONS.md:125-130`); OQ-04 uzavřen (ADR-001, `:16`)
 - **Datum:** 2026-11-16 (šablona), 2026-11-24 (doplněno ve WI-010)
 - **PE:** PE-002, PE-015 (`decisions/PE_REGISTER.md`)
 - **Rozpory:** C-02 reprezentace kanonického času, část „compact relative wire representation“ (`research/gpt/final_for_orchestrator.md:548-553`)
@@ -24,13 +24,13 @@
 
 ## Důsledky
 
-- Obsah relativního kódu času závisí na OQ-04 (jednotka a epocha) a na rozsahu, který musí zpráva pokrýt (`research/gpt/final_for_orchestrator.md:553`).
+- Obsah relativního kódu času vychází z jednotky a epochy podle OQ-04 (q = 1/(1,44 × 10⁹) s, J2000 TT; ADR-001, `decisions/USER_DECISIONS.md:16`) a závisí na rozsahu, který musí zpráva pokrýt (`research/gpt/final_for_orchestrator.md:553`).
 - Volba formátu pro klienta závisí na podporovaných platformách (USER-010) a na měření šířky pásma (`research/gpt/final_for_orchestrator.md:903`).
 - Integritní hash zpráv mezi regiony je součást `BoundaryMessage` (B2:19). Pořadí a idempotence plynou z `MessageId` a `EventId` (B2:16, B2:19; B3:15).
 
 ## Stav
 
-**Proposed.** Kanonický čas (PE-002) čeká na OQ-04, síťový formát klienta (PE-015) na USER-010 (`decisions/USER_DECISIONS.md:63-68`, `:107-112`). PE-002 a PE-015 jsou ve Final §7 „Conditional“ (`research/gpt/final_for_orchestrator.md:808`, `:821`).
+**Proposed.** Kanonický čas (PE-002) je Accepted (conditional) v ADR-001 (OQ-04, `decisions/USER_DECISIONS.md:16`); síťový formát klienta (PE-015) čeká na USER-010 (`:125-130`). PE-002 a PE-015 jsou ve Final §7 „Conditional“ (`research/gpt/final_for_orchestrator.md:808`, `:821`).
 
 ## Otevřené body
 
@@ -43,4 +43,4 @@
 - `research/gpt/final_for_orchestrator.md:431`, `:548-553`, `:808`, `:821`, `:893-905`
 - `research/gpt/gpt05.md:575`; `research/gpt/gpt08.md:813`; `research/gpt/gpt07.md:810-847`; `research/gpt/gpt04.md:145`, `:923`, `:1060`, `:1382`
 - B1:19; B2:16, B2:19; B3:15; B4:60; MB §3.1, §3.11
-- `decisions/USER_DECISIONS.md:63-68`, `:107-112`
+- `decisions/USER_DECISIONS.md:81-86`, `:125-130`

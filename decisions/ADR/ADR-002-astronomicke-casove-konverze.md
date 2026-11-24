@@ -1,6 +1,6 @@
 # ADR-002: Astronomické časové konverze
 
-- **Stav:** Proposed — čeká na uživatele: OQ-04 epocha (`decisions/USER_DECISIONS.md:63-68`), USER-001 reálné a fiktivní světy (`:79-84`), OQ-33 datové zdroje (`:142-147`)
+- **Stav:** Proposed — čeká na uživatele: USER-001 reálné a fiktivní světy (`:97-102`), OQ-33 datové zdroje (`:160-165`)
 - **Datum:** 2026-11-16 (šablona), 2026-11-24 (doplněno ve WI-010)
 - **PE:** PE-002, PE-004 (`decisions/PE_REGISTER.md`)
 - **Rozpory:** C-02 reprezentace kanonického času, zbývající bod „astronomical conversion validation“ (`research/gpt/final_for_orchestrator.md:553`)
@@ -24,13 +24,13 @@
 
 ## Důsledky
 
-- Identita světa nese mapování epochy a použité modely. Odpovídá to doporučení USER-001 evidovat u každého světa modely a původ vstupů (`decisions/USER_DECISIONS.md:81-82`).
+- Identita světa nese mapování epochy a použité modely. Odpovídá to doporučení USER-001 evidovat u každého světa modely a původ vstupů (`decisions/USER_DECISIONS.md:99-100`).
 - Replay astronomických výpočtů vyžaduje dostupné efemeridy a historické parametry orientace Země (`research/gpt/gpt07.md:1367-1375`). Výběr datových sad patří k OQ-33.
 - Validace porovná převody TAI/TT, hranice přestupných sekund UTC, UT1, TDB, TCB/TDB a časově závislé ECEF/ECI s nezávislými referenčními implementacemi, např. NASA SPICE a efemeridami JPL (`research/gpt/gpt01.md:1246-1260`). Výběr a stažení referenčních dat je rozhodnutí o datech a licencích (uživatel).
 
 ## Stav
 
-**Proposed.** Mapování epochy závisí na OQ-04. Rozsah reálných a fiktivních světů je USER-001. Referenční data jsou OQ-33 (`decisions/USER_DECISIONS.md:63-68`, `:79-84`, `:142-147`; MB §10).
+**Proposed.** OQ-04 je uzavřen: epocha J2000 TT podle ADR-001 (`decisions/USER_DECISIONS.md:16`), mapování astronomických škál z `WorldInstant` tedy vychází z J2000 TT a podléhá testovacím vektorům V1. Proposed zůstává kvůli USER-001 a OQ-33. Rozsah reálných a fiktivních světů je USER-001. Referenční data jsou OQ-33 (`decisions/USER_DECISIONS.md:97-102`, `:160-165`; MB §10).
 
 ## Otevřené body
 
@@ -43,4 +43,4 @@
 - `research/gpt/gpt01.md:732-782`, `:1246-1260`, `:1315-1328`, `:1360-1366`, `:1385-1393`
 - `research/gpt/gpt07.md:1367-1375`
 - `research/gpt/final_for_orchestrator.md:111`, `:548-553`
-- MB §1.1, §3.1, §10; `decisions/USER_DECISIONS.md:63-68`, `:79-84`, `:142-147`
+- MB §1.1, §3.1, §10; `decisions/USER_DECISIONS.md:81-86`, `:97-102`, `:160-165`

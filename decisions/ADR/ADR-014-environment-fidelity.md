@@ -1,6 +1,6 @@
 # ADR-014: Fidelity, mezidoménové přechody a vazba na prostředí
 
-- **Stav:** Proposed — čeká na uživatele: OQ-18 zachované veličiny (`decisions/USER_DECISIONS.md:149-154`), USER-007 entity mění atmosféru (`:100-105`), USER-006 věrnost meteorologie (`:93-98`), USER-004 ekonomická transakce (`:56-61`), USER-005 stavby přes regiony (`:42-47`)
+- **Stav:** Proposed — čeká na uživatele: OQ-18 zachované veličiny (`decisions/USER_DECISIONS.md:167-172`), USER-007 entity mění atmosféru (`:118-123`), USER-006 věrnost meteorologie (`:111-116`); USER-004 a USER-005 rozhodnuty (`:18-19`, ADR-013)
 - **Datum:** 2026-11-16 (šablona), 2026-11-24 (doplněno ve WI-010)
 - **PE:** PE-014, PE-016, PE-018 (`decisions/PE_REGISTER.md`)
 - **Rozpory:** C-08 fidelity (téma podle rejstříku; MB §5); INT-05, INT-09, INT-12
@@ -27,14 +27,14 @@
 
 ## Důsledky
 
-- Každý pár domén potřebuje specifikaci mapování, časové platnosti, zachovaných veličin, tolerance a postupu při neúspěchu (`decisions/USER_DECISIONS.md:51`).
+- Každý pár domén potřebuje specifikaci mapování, časové platnosti, zachovaných veličin, tolerance a postupu při neúspěchu (`decisions/USER_DECISIONS.md:69`).
 - Rozhodnutí přechodu, `OperationDecision` a `LifecycleEvent` jsou druhy `CommitRecord` a vstupují do kauzálního řezu B2 (MB §2.1 bod 5, K6; ADR-008).
 - Region nesmí serializovat entitu během nedokončené transformace stavu (`research/gpt/gpt08.md:455`).
 - Tolerance a modely jsou nezměřené. Benchmark Fidelity: cena přechodu a numerická chyba (`research/gpt/final_for_orchestrator.md:893-905`).
 
 ## Stav
 
-**Proposed.** PE-014 a PE-016 jsou ve Final §7 „Conditional“, PE-018 „Needs research“ (`research/gpt/final_for_orchestrator.md:820`, `:822`, `:824`). Čekají OQ-18 (zachování vody a hmoty s tolerancemi), USER-007 (začít jednosměrně), USER-006 (cíl věrnosti), USER-004 (regionální journal, externí služba jen se ságou) a USER-005 (jeden region) (`decisions/USER_DECISIONS.md:42-61`, `:93-105`, `:149-154`). MB §4 doporučuje PE-018 povýšit až po B4 V4/V6.
+**Proposed.** PE-014 a PE-016 jsou ve Final §7 „Conditional“, PE-018 „Needs research“ (`research/gpt/final_for_orchestrator.md:820`, `:822`, `:824`). Čekají OQ-18 (zachování vody a hmoty s tolerancemi), USER-007 (začít jednosměrně), a USER-006 (cíl věrnosti) (`decisions/USER_DECISIONS.md:111-123`, `:167-172`). USER-004 (regionální žurnál) a USER-005 (jeden region) jsou rozhodnuty a zapsány v ADR-013 (`decisions/USER_DECISIONS.md:18-19`); víceregionální transakce (PE-018) zůstávají Proposed. MB §4 doporučuje PE-018 povýšit až po B4 V4/V6.
 
 ## Otevřené body
 
@@ -46,4 +46,4 @@
 - `research/gpt/final_for_orchestrator.md:369-405`, `:497-503`, `:601`, `:605`, `:608`, `:680-698`, `:713-725`, `:820-824`, `:877-905`
 - `research/gpt/gpt08.md:200`, `:455`, `:944`; `research/gpt/gpt06.md:684-700`
 - B2:24; B3:26, B3:44, B3:59; B4:20-56, B4:139
-- MB §2.1, §3.3, §3.9, §5, §6, §7, §8; `decisions/USER_DECISIONS.md:42-61`, `:93-105`, `:149-154`
+- MB §2.1, §3.3, §3.9, §5, §6, §7, §8; `decisions/USER_DECISIONS.md:18-19`, `:111-123`, `:167-172`

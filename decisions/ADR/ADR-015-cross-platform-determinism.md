@@ -1,6 +1,6 @@
 # ADR-015: Determinismus po doménách (D1–D3)
 
-- **Stav:** Proposed — čeká na uživatele: OQ-32 rozdělení D2/D3 (`decisions/USER_DECISIONS.md:128-133`), OQ-24 retence historie (`:121-126`)
+- **Stav:** Proposed — čeká na uživatele: OQ-32 rozdělení D2/D3 (`decisions/USER_DECISIONS.md:146-151`), OQ-24 retence historie (`:139-144`)
 - **Datum:** 2026-11-16 (šablona), 2026-11-24 (doplněno ve WI-010)
 - **PE:** PE-010 (`decisions/PE_REGISTER.md`)
 - **Rozpory:** INT-04 determinismus po doménách (`research/gpt/final_for_orchestrator.md:600`)
@@ -24,18 +24,18 @@
 
 ## Důsledky
 
-- Rozdělení domén určuje, které vstupy a verze modelů se uchovávají a jak se porovnávají výsledky včetně chaotických systémů (`decisions/USER_DECISIONS.md:131`).
+- Rozdělení domén určuje, které vstupy a verze modelů se uchovávají a jak se porovnávají výsledky včetně chaotických systémů (`decisions/USER_DECISIONS.md:149`).
 - Runtime checkpoint se smí vázat na verzi backendu. Trvalý checkpoint ne (`research/gpt/gpt07.md:810-847`; ADR-004, ADR-008).
 - V5 ověřuje stabilní pořadí, replay podle garancí, kauzálně konzistentní obnovu, žádný commit staré epochy a to, že replay větve nemění rodiče (`research/gpt/final_for_orchestrator.md:871-876`).
 - Astronomický replay potřebuje tolerance modelů a dostupné efemeridy (`research/gpt/gpt07.md:1367-1375`; ADR-002).
 
 ## Stav
 
-**Proposed.** PE-010 je ve Final §7 „Conditional“ s recovery kontraktem jako podmínkou (`research/gpt/final_for_orchestrator.md:816`). OQ-32: UD doporučuje u fyzikálních a vědeckých výsledků začít tolerancemi po doménách a u diskrétních systémů ověřit, zda je bitový replay skutečný požadavek (`decisions/USER_DECISIONS.md:128-133`). Retence: OQ-24 (`:121-126`).
+**Proposed.** PE-010 je ve Final §7 „Conditional“ s recovery kontraktem jako podmínkou (`research/gpt/final_for_orchestrator.md:816`). OQ-32: UD doporučuje u fyzikálních a vědeckých výsledků začít tolerancemi po doménách a u diskrétních systémů ověřit, zda je bitový replay skutečný požadavek (`decisions/USER_DECISIONS.md:146-151`). Retence: OQ-24 (`:139-144`).
 
 ## Otevřené body
 
-- **Jazyk a backend.** Garance D2/D3 závisí na jazyku jádra, kompilátoru a fyzikálním backendu (`research/gpt/gpt07.md:1357-1365`). Jazyk je ADR-016 / WI-012, mimo scope. Backend je ADR-004.
+- **Jazyk a backend.** Garance D2/D3 závisí na jazyku jádra, kompilátoru a fyzikálním backendu (`research/gpt/gpt07.md:1357-1365`). Jazyk jádra je Rust (USER_DECISIONS 2026-11-24, `decisions/USER_DECISIONS.md:9`; ADR-016 zapíše WI-012); kompilátor/toolchain a garance D2/D3 na něm zůstávají Proposed do V5. Backend je ADR-004.
 - Politika upgradu backendu a retence historických runtime profilů (`research/gpt/gpt07.md:1164-1170`, `:1423-1437`).
 - Šablona doporučovala „po doménách, ne globálně“. Odpovídá bodu 1.
 
@@ -43,4 +43,4 @@
 
 - `research/gpt/final_for_orchestrator.md:330-351`, `:600`, `:816`, `:871-876`
 - `research/gpt/gpt07.md:165-189`, `:232-271`, `:501-527`, `:650-677`, `:727-747`, `:804`, `:810-847`, `:1164-1170`, `:1357-1375`, `:1423-1437`
-- B2:28, B2:105; MB §3.6, §4.1, §6, §9; `decisions/USER_DECISIONS.md:121-133`
+- B2:28, B2:105; MB §3.6, §4.1, §6, §9; `decisions/USER_DECISIONS.md:139-151`

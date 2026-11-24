@@ -1,6 +1,6 @@
 # ADR-007: Environmentální mřížka a vzorkování prostředí
 
-- **Stav:** Proposed — čeká na uživatele: USER-006 věrnost meteorologie (`decisions/USER_DECISIONS.md:93-98`), OQ-18 zachované veličiny (`:149-154`), OQ-05 velikost buňky jako validační parametr (`:190`)
+- **Stav:** Proposed — čeká na uživatele: USER-006 věrnost meteorologie (`decisions/USER_DECISIONS.md:111-116`), OQ-18 zachované veličiny (`:167-172`), OQ-05 velikost buňky jako validační parametr (`:210`)
 - **Datum:** 2026-11-16 (šablona), 2026-11-24 (doplněno ve WI-010)
 - **PE:** PE-004, PE-016 (`decisions/PE_REGISTER.md`)
 - **Rozpory:** INT-09 vzorky prostředí, INT-12 vodní bilance (`research/gpt/final_for_orchestrator.md:605`, `:608`)
@@ -26,12 +26,12 @@
 ## Důsledky
 
 - Výběr topologie (např. pro globální atmosféru a oceán) se dělá s modelem podle USER-006 a měří se v benchmark bráně Environment: cena vzorkování a latence projekcí (`research/gpt/final_for_orchestrator.md:893-905`).
-- Konzistence vzorků na hranicích regionů je validační invariant V7 (`research/gpt/final_for_orchestrator.md:883-887`). UD doporučuje pro první validaci konzistentní vzorky větru a stavu atmosféry na hranicích regionů (`decisions/USER_DECISIONS.md:95`).
+- Konzistence vzorků na hranicích regionů je validační invariant V7 (`research/gpt/final_for_orchestrator.md:883-887`). UD doporučuje pro první validaci konzistentní vzorky větru a stavu atmosféry na hranicích regionů (`decisions/USER_DECISIONS.md:113`).
 - Vodní bilance začíná prokazatelně dotčenou oblastí s okrajovými toky (INT-12; MB §6; B3:44, B3:59; B4:43).
 
 ## Stav
 
-**Proposed.** PE-004 a PE-016 jsou ve Final §7 „Conditional“ (`research/gpt/final_for_orchestrator.md:810`, `:822`). Čeká na USER-006 (cíl věrnosti meteorologie), OQ-18 (zachované veličiny) a OQ-05 jako validační parametr velikosti buňky (`decisions/USER_DECISIONS.md:93-98`, `:149-154`, `:190`; MB §10).
+**Proposed.** PE-004 a PE-016 jsou ve Final §7 „Conditional“ (`research/gpt/final_for_orchestrator.md:810`, `:822`). Čeká na USER-006 (cíl věrnosti meteorologie), OQ-18 (zachované veličiny) a OQ-05 jako validační parametr velikosti buňky (`decisions/USER_DECISIONS.md:111-116`, `:167-172`, `:210`; MB §10).
 
 ## Otevřené body
 
@@ -43,4 +43,4 @@
 - `research/gpt/final_for_orchestrator.md:105-127`, `:380-390`, `:432-446`, `:458-481`, `:605`, `:608`, `:810`, `:822`, `:883-905`
 - `research/gpt/gpt08.md:200`, `:669`, `:710`, `:930-944`
 - B3:26, B3:44, B3:59; B4:42-43; MB §1.1, §3.2, §3.3, §6, §10
-- `decisions/USER_DECISIONS.md:93-98`, `:149-154`, `:190`
+- `decisions/USER_DECISIONS.md:111-116`, `:167-172`, `:210`

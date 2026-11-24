@@ -1,6 +1,6 @@
 # ADR-006: Fyzika na hranicích regionů a autorita fyzikálního ostrova
 
-- **Stav:** Proposed — čeká na uživatele: OQ-06 autorita kontaktu dvou ostrovů (`decisions/USER_DECISIONS.md:14-19`), OQ-19 velké ostrovy (`:114-119`)
+- **Stav:** Proposed — čeká na uživatele: OQ-06 autorita kontaktu dvou ostrovů (`decisions/USER_DECISIONS.md:32-37`), OQ-19 velké ostrovy (`:132-137`)
 - **Datum:** 2026-11-16 (šablona), 2026-11-24 (doplněno ve WI-010)
 - **PE:** PE-006, PE-017 (`decisions/PE_REGISTER.md`)
 - **Rozpory:** C-01 epochy vlastnictví, C-06 kolize přes hranici regionů (`research/gpt/final_for_orchestrator.md:540-545`, `:572-577`); INT-02, INT-08; R3 (MB §8)
@@ -13,7 +13,7 @@
 - Fyzikální ostrov smí přesahovat regiony a má jednoho autoritativního integrátora pro potvrzený krok (Final §2.3, `research/gpt/final_for_orchestrator.md:204-213`). Vlastnictví regionu nenahrazuje fyzikální autoritu a ostrov nenahrazuje prostorové dělení (`:125-127`).
 - Dva regionální procesy nesmějí nezávisle řešit tentýž spojený kontaktní systém a výsledky smiřovat dodatečně (`research/gpt/gpt03.md:188`).
 - C-06: lokální halo a explicitní swept dotaz přes hranici se kombinují. Zbývá časová arbitráž, souběžné dopady a pozdě dorazivší informace o kolizi (`research/gpt/final_for_orchestrator.md:572-577`).
-- **Rozpor ve zdrojích (R3):** GPT-04 doporučuje pro integrovaný fyzikální stav vlastníka regionu (`research/gpt/gpt04.md:1450-1458`). Final přiděluje integraci vlastníkovi ostrova, který může přesahovat region (`research/gpt/final_for_orchestrator.md:204-221`). MB drží Final a B1 (MB §8 R3; `decisions/USER_DECISIONS.md:184`).
+- **Rozpor ve zdrojích (R3):** GPT-04 doporučuje pro integrovaný fyzikální stav vlastníka regionu (`research/gpt/gpt04.md:1450-1458`). Final přiděluje integraci vlastníkovi ostrova, který může přesahovat region (`research/gpt/final_for_orchestrator.md:204-221`). MB drží Final a B1 (MB §8 R3; `decisions/USER_DECISIONS.md:204`).
 
 ## Rozhodnutí (navrhované)
 
@@ -35,11 +35,11 @@
 
 ## Stav
 
-**Proposed.** PE-006 je ve Final §7 „Conditional“, PE-017 „Needs research“ (`research/gpt/final_for_orchestrator.md:812`, `:823`). OQ-06 v UD doporučuje jednoznačnou autoritu interakce a jeden výsledek s účinným časem (`decisions/USER_DECISIONS.md:14-19`). Hranice region/ostrov (R3) se ověří ve V3 (B1:88). Doporučení MB §4: PE-017 povýšit až po projití B1 V3.
+**Proposed.** PE-006 je ve Final §7 „Conditional“, PE-017 „Needs research“ (`research/gpt/final_for_orchestrator.md:812`, `:823`). OQ-06 v UD doporučuje jednoznačnou autoritu interakce a jeden výsledek s účinným časem (`decisions/USER_DECISIONS.md:32-37`). Hranice region/ostrov (R3) se ověří ve V3 (B1:88). Doporučení MB §4: PE-017 povýšit až po projití B1 V3.
 
 ## Zdroje
 
 - `research/gpt/final_for_orchestrator.md:125-127`, `:204-221`, `:491-493`, `:540-545`, `:572-577`, `:598`, `:604`, `:637-659`, `:812`, `:823`, `:859-864`
 - `research/gpt/gpt03.md:188`; `research/gpt/gpt04.md:1450-1458`
 - B1:13-45, B1:63, B1:88; B2:15; B4:22, B4:41
-- MB §2.1, §3.4, §4.1, §5, §6, §7, §8; `decisions/USER_DECISIONS.md:14-19`, `:114-119`, `:184`
+- MB §2.1, §3.4, §4.1, §5, §6, §7, §8; `decisions/USER_DECISIONS.md:32-37`, `:132-137`, `:204`

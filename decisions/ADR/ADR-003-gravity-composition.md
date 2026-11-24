@@ -1,6 +1,6 @@
 # ADR-003: Gravity composition — specializovaní provideři, jednotné skládání
 
-- **Stav:** Proposed — čeká na uživatele: USER-008 detailní gravitace (`decisions/USER_DECISIONS.md:86-91`)
+- **Stav:** Proposed — čeká na uživatele: USER-008 detailní gravitace (`decisions/USER_DECISIONS.md:104-109`)
 - **Datum:** 2026-11-16 (šablona), 2026-11-24 (doplněno ve WI-010)
 - **PE:** PE-005 (`decisions/PE_REGISTER.md`)
 - **Rozpory:** C-07 vlastnictví neinerciálních zrychlení (`research/gpt/final_for_orchestrator.md:580-585`)
@@ -32,7 +32,7 @@
 
 ## Stav
 
-**Proposed.** PE-005 je ve Final §7 „Conditional“ (`research/gpt/final_for_orchestrator.md:811`). Výběr těles s detailním modelem je USER-008. Doporučení: detailní Země, volitelně Měsíc a Mars, ostatní tělesa zjednodušeně s deklarovanou oblastí platnosti (`decisions/USER_DECISIONS.md:86-91`).
+**Proposed.** PE-005 je ve Final §7 „Conditional“ (`research/gpt/final_for_orchestrator.md:811`). Výběr těles s detailním modelem je USER-008. Doporučení: detailní Země, volitelně Měsíc a Mars, ostatní tělesa zjednodušeně s deklarovanou oblastí platnosti (`decisions/USER_DECISIONS.md:104-109`).
 
 ## Rozpor ve zdrojích
 
@@ -47,4 +47,4 @@ MB §1.1 a §3.3 drží Physics Runtime. ADR to přebírá. Gravity Service vlas
 
 - `research/gpt/final_for_orchestrator.md:112-113`, `:166-187`, `:458-481`, `:580-585`, `:811`, `:854-858`
 - `research/gpt/gpt02.md:60-65`, `:186`, `:311`, `:419-450`, `:545`, `:551-559`, `:650`, `:754`
-- MB §1.1, §3.3, §4.1, §5; `decisions/USER_DECISIONS.md:86-91`
+- MB §1.1, §3.3, §4.1, §5; `decisions/USER_DECISIONS.md:104-109`

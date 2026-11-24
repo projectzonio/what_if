@@ -1,6 +1,6 @@
 # ADR-004: Physics backend
 
-- **Stav:** Proposed — čeká na uživatele: OQ-19 velké ostrovy (`decisions/USER_DECISIONS.md:114-119`). Volba konkrétního backendu čeká na benchmark bránu Physics a na jazyk jádra (ADR-016 / WI-012, mimo scope)
+- **Stav:** Proposed — čeká na uživatele: OQ-19 velké ostrovy (`decisions/USER_DECISIONS.md:132-137`). Volba konkrétního backendu čeká na benchmark bránu Physics; jazyk jádra = Rust (USER_DECISIONS 2026-11-24, `decisions/USER_DECISIONS.md:9`; ADR-016 zapíše WI-012)
 - **Datum:** 2026-11-16 (šablona), 2026-11-24 (doplněno ve WI-010)
 - **PE:** PE-006, PE-012 (`decisions/PE_REGISTER.md`)
 - **Rozpory:** INT-11 migrace ostrova vs interní stav solveru (`research/gpt/final_for_orchestrator.md:607`)
@@ -32,11 +32,11 @@
 
 ## Stav
 
-**Proposed.** PE-006 a PE-012 jsou ve Final §7 „Conditional“ (`research/gpt/final_for_orchestrator.md:812`, `:818`). OQ-19 v UD: změřit velikost a složitost kontaktů na reprezentativních sestavách a podle zátěže zvolit jednodušší model, distribuovaný řešič až potom (`decisions/USER_DECISIONS.md:114-119`).
+**Proposed.** PE-006 a PE-012 jsou ve Final §7 „Conditional“ (`research/gpt/final_for_orchestrator.md:812`, `:818`). OQ-19 v UD: změřit velikost a složitost kontaktů na reprezentativních sestavách a podle zátěže zvolit jednodušší model, distribuovaný řešič až potom (`decisions/USER_DECISIONS.md:132-137`).
 
 ## Otevřené body
 
-- **Jazyk a runtime jádra.** Kandidáti Rapier, Avian a Parry jsou knihovny Rustu. Výběr backendu proto závisí na rozhodnutí o jazyku jádra (ADR-016, WI-012), které do tohoto ADR nepatří. Stávající C# jádro `src/WhatIf.*` se podle `AGENTS.md` bez rozhodnutí nepřepisuje.
+- **Jazyk a runtime jádra.** Jazyk jádra je Rust (USER_DECISIONS 2026-11-24, `decisions/USER_DECISIONS.md:9`; ADR-016 zapíše WI-012). Kandidáti Rapier, Avian a Parry jsou knihovny Rustu; konkrétní backend, knihovny a determinismus zůstávají Proposed (benchmark Physics, V3, V5). Stávající C# jádro `src/WhatIf.*` se podle `AGENTS.md` bez rozhodnutí nepřepisuje (WI-012).
 - Seznam interních údajů solveru potřebných k převodu (měření; MB §6 INT-11).
 - Zda je deterministická paralelní fyzika budoucí požadavek (`research/gpt/gpt07.md:1365`).
 
@@ -44,4 +44,4 @@
 
 - `research/gpt/gpt03.md:874-884`; `research/gpt/gpt07.md:92`, `:810-847`, `:1170`, `:1357-1365`; `research/gpt/gpt04.md:923`; `research/gpt/gpt02.md:545`
 - `research/gpt/final_for_orchestrator.md:204-213`, `:491-493`, `:607`, `:812`, `:818`, `:859-876`, `:893-905`
-- B1:19, B1:40, B1:62; MB §3.4, §6, §9; `decisions/USER_DECISIONS.md:114-119`
+- B1:19, B1:40, B1:62; MB §3.4, §6, §9; `decisions/USER_DECISIONS.md:132-137`
