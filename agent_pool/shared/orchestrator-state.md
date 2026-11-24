@@ -9,12 +9,14 @@ Přepisuje se (ne připisuje) na konci každé relace orchestrátora. Nástroj: 
 - **USER-002 rozhodnuto uživatelem:** „Simulace mají manipulaci času. what_if jako takový musí mít čas serveru, v časové bublině dílny (mrakodrapu) se řídíme zonio simulací.“ Zapsáno do `decisions/USER_DECISIONS.md` (USER-002 + Dílna T1–T7) a jako doplněk briefu WI-010.
 - **WI-010 běží** (Opus, `claude-WI-010`). Doplněk briefu o čase přišel během běhu; při review zkontrolovat, že ADR-001/010 ho mají (část USER-002 smí být Accepted, zbytek Proposed).
 - **WI-017 předán** (sonnet, GPU): what_if `claude-WI-017` + race_game `D:/workspace/race_game-worktrees/claude-WI-017` (Library zkopírovaná). Mechanismus v briefu: trať jako model `KartTrack.cs` + test + tag `workshop-v1`, server beze změny, Unity `KartTrackBuilder` v asmdef klienta, auto přes most `Assets/Scripts/WorkshopKart/` (Assembly-CSharp, hranice splitu pro RG-237). Prompt je ruční (`prompts/WI-017.md`, otevřít race_game worktree).
-- **WI-011 záměrně neuvolněn** (Rust; jazyk jádra WI-012/ADR-016 otevřený). WI-012 čeká na slot.
+- **WI-011 neuvolněn** (C++ toolchain chybí, instalace čeká na uživatele). WI-012 čeká na slot (research).
+
+- **Rozhodnutí uživatele odpoledne** (vše v `decisions/USER_DECISIONS.md` „Rozhodnutí 2026-11-24“): jádro **C++** (Unity), čas serveru **1:1**, Dílna **dvojí** (Zonio lab = jen zobrazovač Zonio simulací, které řídí skutečné jednotky; What If = kopie jako základna hráče na čase serveru; specifikaci dodá uživatel „po 5“). OQ-04, USER-004/005/009 rozhodl orchestrátor z research na pokyn uživatele. WI-011 přepsán na C++ (`cpp/**`, vlastní i128, C ABI), WI-012 přeostřen na osud C# kódu, WI-010 dostal druhý doplněk briefu.
 
 ## Decisions inbox (user)
-- **Jazyk planetárního jádra (WI-012 / ADR-016)** — odblokuje WI-011.
-- **MB §10:** OQ-04/PE-002 kvantum času (doporučení i128, kvantum po testovacích vektorech), USER-009 ztráta dat při obnově (potvrzené transakce bez ztráty), USER-004/005 ekonomika v regionálním journalu, stavby v jednom regionu.
-- Upřesnění k času: běží čas serveru 1:1 s reálným časem? Jak se bublina Dílny vrací na čas světa (T1–T7, kdy spustit)?
+- **Instalace C++ toolchainu** (VS Build Tools + CMake, na D:) — bez ní WI-011 neuvolňovat; na notebooku chybí cl/cmake/clang/g++.
+- **Specifikace dvojí Dílny** (uživatel slíbil „po 5“) — pak založit tickety Zonio lab zobrazovače a What If kopie.
+- Kdy spustit výzkum T1–T7 (návrat bubliny na čas světa) — v Zonio lab režimu možná zbytečné, ověřit se specifikací.
 - **`audit/`**: jen rejstřík ID, nebo také zakázaný?
 - Dílna: offline/online výklad; CC0-only i pro data.
 
