@@ -1,0 +1,11 @@
+[package]
+name = "whatif-ffi"
+edition.workspace = true
+version.workspace = true
+license.workspace = true
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+whatif-time = { path = "../whatif-time" }

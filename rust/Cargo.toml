@@ -1,0 +1,14 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/whatif-time",
+    "crates/whatif-spatial",
+    "crates/whatif-identity",
+    "crates/whatif-revision",
+    "crates/whatif-ffi",
+]
+
+[workspace.package]
+edition = "2024"
+version = "0.1.0"
+license = "UNLICENSED"
