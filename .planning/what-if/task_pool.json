@@ -553,7 +553,14 @@
       "preferred_agent": "claude",
       "preferred_model": "sonnet",
       "write_scope": "rust/**",
-      "risks": "Toolchain: . D:\\\\tools\\\\rust\\\\env.ps1 (Rust 1.100 windows-gnu, ověřeno 2026-11-24). Rozhraní C# kódu vůči jádru určuje WI-012."
+      "risks": "Toolchain: . D:\\\\tools\\\\rust\\\\env.ps1 (Rust 1.100 windows-gnu, ověřeno 2026-11-24). Rozhraní C# kódu vůči jádru určuje WI-012.",
+      "dispatch": {
+        "job_id": "20261124T225031678168Z_WI-011",
+        "agent": "claude",
+        "model": "sonnet",
+        "status": "pending",
+        "created_at": "2026-11-24T22:50:31Z"
+      }
     },
     {
       "id": "WI-012",
@@ -581,7 +588,14 @@
       "preferred_agent": "claude",
       "preferred_model": "sonnet",
       "write_scope": "decisions/ADR/ADR-016-planet-core-language.md",
-      "risks": "Volba varianty pro C# kód patří uživateli."
+      "risks": "Volba varianty pro C# kód patří uživateli.",
+      "dispatch": {
+        "job_id": "20261124T225039070479Z_WI-012",
+        "agent": "claude",
+        "model": "sonnet",
+        "status": "pending",
+        "created_at": "2026-11-24T22:50:39Z"
+      }
     },
     {
       "id": "WI-013",
@@ -765,7 +779,7 @@
       "title": "Dílna: motokárová hala v Unity (trať 800 m v hale bez sloupů, auto, měření m5)",
       "phase": "W1",
       "priority": "P1",
-      "status": "review",
+      "status": "in_progress",
       "dependencies": [
         "WI-013",
         "WI-014",
@@ -793,15 +807,30 @@
         "job_id": "20261124T104104623998Z_WI-017",
         "agent": "claude",
         "model": "sonnet",
-        "status": "complete",
+        "status": "running",
         "created_at": "2026-11-24T10:41:04Z",
         "started_at": "2026-11-24T10:50:00Z",
-        "completed_at": "2026-11-24T12:21:10Z"
+        "reworked_at": "2026-11-24T22:50:30Z"
       },
-      "evidence": [
-        "agent_pool/agents/claude/outbox/20261124T104104623998Z_WI-017.md"
-      ],
-      "evidence_branch": "agent/claude/WI-017"
+      "history": [
+        {
+          "at": "2026-11-24T22:50:30Z",
+          "reason": "m5 neplati (auto stalo v boxech, nearest vertex), chybi leva bariera na cele jizni rovince; viz brief Rework 1",
+          "dispatch": {
+            "job_id": "20261124T104104623998Z_WI-017",
+            "agent": "claude",
+            "model": "sonnet",
+            "status": "complete",
+            "created_at": "2026-11-24T10:41:04Z",
+            "started_at": "2026-11-24T10:50:00Z",
+            "completed_at": "2026-11-24T12:21:10Z"
+          },
+          "evidence": [
+            "agent_pool/agents/claude/outbox/20261124T104104623998Z_WI-017.md"
+          ],
+          "rework": true
+        }
+      ]
     },
     {
       "id": "WI-018",
