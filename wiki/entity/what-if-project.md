@@ -7,7 +7,10 @@ sources:
   - .planning/what-if/task_pool.json
   - agent_pool/README.md
   - WhatIf.sln
-updated: 2026-11-16
+  - architecture/blockers/B2-causal-recovery.md
+  - architecture/blockers/B4-cross-domain-transitions.md
+  - integration/CODE_GAP_ANALYSIS.md
+updated: 2026-11-24
 status: implemented
 aliases:
   - what if

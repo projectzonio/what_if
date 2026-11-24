@@ -211,7 +211,7 @@
       "title": "Blokátor 2: kauzálně konzistentní obnova více regionů (PE-013, INT-07, C-09, NC-37, NC-46)",
       "phase": "M1",
       "priority": "P0",
-      "status": "todo",
+      "status": "done",
       "dependencies": [
         "WI-001"
       ],
@@ -241,16 +241,24 @@
         "job_id": "20261124T073250059192Z_WI-004",
         "agent": "claude",
         "model": "sonnet",
-        "status": "pending",
-        "created_at": "2026-11-24T07:32:50Z"
-      }
+        "status": "complete",
+        "created_at": "2026-11-24T07:32:50Z",
+        "started_at": "2026-11-24T08:19:45Z",
+        "completed_at": "2026-11-24T08:26:51Z"
+      },
+      "evidence": [
+        "agent_pool/agents/claude/outbox/20261124T073250059192Z_WI-004.md",
+        "agent_pool/shared/reviews/WI-004.md"
+      ],
+      "reviewer": "claude-sonnet-5.5-orchestrator",
+      "reviewed_at": "2026-11-24T08:33:07Z"
     },
     {
       "id": "WI-005",
       "title": "Blokátor 4: přechody mezi doménami a úrovněmi věrnosti, transakce, větvení (PE-014, PE-018, PE-019, INT-05, INT-06)",
       "phase": "M1",
       "priority": "P0",
-      "status": "todo",
+      "status": "done",
       "dependencies": [
         "WI-001"
       ],
@@ -279,9 +287,17 @@
         "job_id": "20261124T073250748166Z_WI-005",
         "agent": "claude",
         "model": "sonnet",
-        "status": "pending",
-        "created_at": "2026-11-24T07:32:50Z"
-      }
+        "status": "complete",
+        "created_at": "2026-11-24T07:32:50Z",
+        "started_at": "2026-11-24T08:20:17Z",
+        "completed_at": "2026-11-24T08:27:04Z"
+      },
+      "evidence": [
+        "agent_pool/agents/claude/outbox/20261124T073250748166Z_WI-005.md",
+        "agent_pool/shared/reviews/WI-005.md"
+      ],
+      "reviewer": "claude-sonnet-5.5-orchestrator",
+      "reviewed_at": "2026-11-24T08:33:07Z"
     },
     {
       "id": "WI-006",
@@ -392,7 +408,7 @@
       "title": "Analýza mezer: C# What If kód (src/WhatIf.*) proti kontraktům z baseline",
       "phase": "M0",
       "priority": "P1",
-      "status": "todo",
+      "status": "done",
       "dependencies": [
         "WI-001"
       ],
@@ -418,9 +434,17 @@
         "job_id": "20261124T073251502670Z_WI-009",
         "agent": "claude",
         "model": "sonnet",
-        "status": "pending",
-        "created_at": "2026-11-24T07:32:51Z"
-      }
+        "status": "complete",
+        "created_at": "2026-11-24T07:32:51Z",
+        "started_at": "2026-11-24T08:20:39Z",
+        "completed_at": "2026-11-24T08:25:35Z"
+      },
+      "evidence": [
+        "agent_pool/agents/claude/outbox/20261124T073251502670Z_WI-009.md",
+        "agent_pool/shared/reviews/WI-009.md"
+      ],
+      "reviewer": "claude-sonnet-5.5-orchestrator",
+      "reviewed_at": "2026-11-24T08:33:07Z"
     },
     {
       "id": "WI-010",
