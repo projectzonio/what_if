@@ -17,6 +17,9 @@ foreach ($dir in 'tools/worldgen', 'tools/knowledge', 'agent_pool/scripts') {
     }
 }
 $runners += @{ Name = 'wait-run-selftest'; Cmd = 'powershell'; Args = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', 'tools/review/test_wait_run.ps1') }
+if ((Test-Path (Join-Path $script:RepoRoot 'rust/Cargo.toml')) -and (Test-Path 'D:\tools\rust\cargo\bin\cargo.exe')) {   # D: windows-gnu toolchain (same values as D:\tools\rust\env.ps1); the rustup in C:\Users has no linker
+    $env:RUSTUP_HOME = 'D:\tools\rust\rustup'; $env:CARGO_HOME = 'D:\tools\rust\cargo'; $env:PATH = 'D:\tools\rust\cargo\bin;' + $env:PATH
+}
 if (Test-Path (Join-Path $script:RepoRoot 'rust/Cargo.toml')) { $runners += @{ Name = 'cargo-test'; Cmd = 'cargo'; Args = @('test', '--workspace', '--manifest-path', 'rust/Cargo.toml', '--quiet') } }
 
 Exit-OnError {

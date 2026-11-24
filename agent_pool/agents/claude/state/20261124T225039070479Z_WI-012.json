@@ -1,0 +1,11 @@
+{
+  "id": "20261124T225039070479Z_WI-012",
+  "status": "complete",
+  "agent": "claude",
+  "kind": "task",
+  "task": "WI-012",
+  "title": "Osud C# kódu planety a WorldGen (zůstane, port, nebo obojí); jazyk jádra Rust je už rozhodnut (D-018)",
+  "created_at": "2026-11-24T22:50:39Z",
+  "timeout_minutes": 120,
+  "model": "sonnet"
+}

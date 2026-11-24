@@ -10,7 +10,7 @@ Registr architektonických rozhodnutí baseline. Stav a doporučení pocházejí
 
 | PE | Název | Doporučení (Final §7) | Stav | ADR | Blokátor | Validace | Otevřené rozhodnutí uživatele | Podmínka | Zdroj |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| PE-001 | Kanonická časová osa | Jedna logická osa na větev | Accepted-conditional | ADR-001, ADR-010 | – | V1 | – (USER-002/003 rozhodnuty, UD:10, UD:25; ADR-010 Accepted) | Čas serveru 1:1, jedna rychlost na sdílenou větev (Accepted); návrat bubliny T1–T7 Proposed | Final:807; `:143-162` |
+| PE-001 | Kanonická časová osa | Jedna logická osa na větev | Accepted-conditional | ADR-001, ADR-010 | – | V1 | – (USER-002/003 rozhodnuty, UD:10, UD:25; ADR-010 Accepted) | Čas serveru 1:1, jedna rychlost na sdílenou větev (Accepted); bez bublin, i v kampani (D-029) | Final:807; `:143-162` |
 | PE-002 | Reprezentace času | `i128 WorldInstant` | Accepted-conditional | ADR-001, ADR-002, ADR-012 | – | V1 | – (OQ-04 rozhodnut, UD:16; ADR-001 Accepted (conditional)) | `i128`, J2000 TT, q = 1/(1,44 × 10⁹) s; R1 uzavřen; testovací vektory V1 | Final:808; `:427-431` |
 | PE-003 | Regionální postup | Nezávislé potvrzené watermarky | Accepted-conditional | ADR-010 | B3 (definice `W`, B3:16), B2 (monotonie, B2:25) | V1 | – | Definice `W` a monotonie při obnově | Final:809; `:148-151` |
 | PE-004 | Prostorové souřadnice | Hierarchie frame/cell/local | Accepted-conditional | ADR-007, ADR-002 | – | V2 | USER-001 (UD:97-102); OQ-05 jako validační parametr (UD:210) | Velikost buňky `2^15 m` je návrh, nezměřeno | Final:810; `:432-446` |

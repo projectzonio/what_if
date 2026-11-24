@@ -9,7 +9,7 @@ Canonical backlog: `task_pool.json` (tickety WI-001..012, fáze M0–M3). `TASKS
 | M0 Základy a sledovatelnost | WI-001 stopa zdrojů odzadu, WI-007 balík rozhodnutí pro uživatele, WI-009 mezery C# kódu proti kontraktům | SOURCE_TRACE, USER_DECISIONS a CODE_GAP_ANALYSIS hotové |
 | M1 Integrační blokátory | WI-002..005 (B1 cross-island autorita, B3 aktivace mutací, B2 kauzální obnova, B4 přechody domén), WI-006 Master Baseline | čtyři blokátory z final_for_orchestrator §9.2 mají kontrakty |
 | M2 Propagace | WI-008 integrační poznámky k W01–W09, WI-010 úplná ADR | W01–W09 odkazují na sdílené kontrakty |
-| M3 Stage 1 | WI-011 Rust kontraktní crates, WI-012 rozhodnutí o jazyku planetárního jádra | po schválení baseline a rozhodnutí uživatele |
+| M3 Stage 1 | WI-011 Rust kontraktní crates, WI-012 osud existujícího C# kódu (jazyk jádra už rozhodnut: Rust, D-018) | WI-011 a WI-012 v review |
 
 ## Zdroje (čtou se odzadu)
 
