@@ -209,3 +209,10 @@ Tyto tři otázky mají vlastní zdroj v podkladu k Dílně a do limitu WI-006 s
 - OQ-30 je obsaženo v dopadu USER-003. Doména deklaruje mez kroku a plánovač ji podle integrovaného návrhu vynucuje. `research/gpt/final_for_orchestrator.md:318–325`.
 - OQ-05 zůstává ve WI-006 validačním parametrem. Integrovaný návrh uvádí jediného kandidáta na rozměr buňky jako návrh. `research/gpt/final_for_orchestrator.md:432–446`.
 - Samostatné otázky OQ-09, OQ-10, OQ-11, OQ-17, OQ-20, OQ-21, OQ-22, OQ-23, OQ-25, OQ-26, OQ-27, OQ-28, OQ-29 a OQ-31 jsou vypuštěny. Pro jejich konkrétní volbu nebo rozsah se v kvalifikovaných zdrojích nenašel odpovídající podklad.
+
+## Vztah What If ↔ NightRacer (2026-11-24)
+- **Jízdní jádro bez KN5 žije ve What If** (race_game ADR-042 bod 7). Uživatel doslova: „nightracer má těžit z pokroku planetary engine a world gen a úprav jízdního modelu. Stejně tak má what_if těžit z pokroku jízdních prvků v nightracer.“ Návrh orchestrátora schválil slovy „souhlasím s návrhy, bez push na github.“
+- Po importu bude ve What If model vozidla (Physics SDK, plugin host a pluginy), vstup, kamera a Unity vrstva jízdy. Pracovní názvy: knihovny `WhatIf.Vehicle*` a balíček `com.whatif.vehicle`.
+- race_game je odebírá přes tag, stejně jako planetu a WorldGen. Zlepšení jízdy z NightRaceru se commitne sem a race_game si posune tag. Směr závislosti je jen What If -> race_game.
+- KN5 a AC data zůstávají jen v race_game. Hranici vymezí RG-237.
+- Push na GitHub zatím ne.
