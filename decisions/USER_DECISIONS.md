@@ -223,3 +223,8 @@ Tyto tři otázky mají vlastní zdroj v podkladu k Dílně a do limitu WI-006 s
 - **Realita 2, What If (online i kampaň):** čas serveru, manipulace času není možná. To platí i pro single-player kampaň.
 - Odvozeno orchestrátorem, ne slova uživatele: uvnitř reality 2 není časová bublina; výzkum T1–T7 (návrat bubliny na čas světa) pro What If ztrácí předmět; časové skoky a zrychlené kapitoly příběhu v kampani (zonio:48, :240, :252) neodpovídají rozhodnutí a musí se navrhnout jinak.
 - Nerozhodnuto tím: katalog `PROVISIONAL`/`CALIBRATED` pro realitu 2 a přesný rozsah interaktivity a fyziky v realitě 1.
+
+## Osud C# kódu planety a WorldGenu (2026-11-25)
+- Uživatel doslova: „potvrzuji, v první etapě nic neportovat, pokračuj review WI-011.“ Rozhodnuto -> D-030.
+- Potvrzený návrh orchestrátora: v první etapě se C# kód planety a WorldGenu do Rustu neportuje. Generátor zůstává jediná implementace v C# a běží na straně serveru na vyžádání. Rust (autorita) přebírá hotové sektory s verzí a hashem. Cena je .NET proces vedle Rust serveru. Port až jako celek (`Planet`, `Surface`, `Planet.WorldGen`, `Anchors`, `WorldGen`), když pro něj bude změřený důvod.
+- Zbývá navrhnout: kontrakt sektoru (verze, hash, obsah kolizí) a přesun podloží a kolizí silnic z Unity (`PlanetRoad.cs`) na server.

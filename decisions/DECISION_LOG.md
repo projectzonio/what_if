@@ -57,6 +57,7 @@ Jeden rejstřík rozhodnutí. Sjednocuje rozhodnutí uživatele a přijaté volb
 | D-027 | 2026-11-24 | uživatel | Doslova: „worker je jen nástřel!!! Platí D:\workspace\what_if\research\gpt. Workery jsem smazal – okamžitě je zablokuj v gitu.“ | `wiki/decision/source-precedence.md:26`; PD:8-9 (PD-002) | platí; nahrazuje pořadí zdrojů PD-002 z 2026-11-16 | WI-018, WI-019, WI-020 (reworky jen z `research/gpt`); všechny ADR |
 | D-028 | 2026-11-24 | baseline (návrh WI-006/WI-010) | Skládání a aplikaci gravitace drží Physics Runtime (MB §1.1, MB:38). ADR-003 to přebírá. | MB:38; `decisions/ADR/ADR-003-gravity-composition.md:37-44` | rozpor RZ-06 (R8 z review WI-010); přijetí čeká na USER-008 | PE-005; ADR-003 (Proposed); C-07 |
 | D-029 | 2026-11-25 | uživatel | Doslova: „V simulaci jednotek používáme zrychlení času, už jsem na to odpovídal v několika chatech, lab bude ve 2 realitách- 1 realita je čistě zobrazení zonio simulací- interaktivní frontend s fyzikou reálného světa. V 2. realitě online/kampaň čas serveru- neumožnuje manipulaci času.“ | UD „Dvě reality labu (2026-11-25)“; dřívější odpovědi: D-015, D-019 | platí; nahrazuje část D-015 o bublině mrakodrapu, uzavírá RZ-03 a RZ-05, v RZ-02 řádky „Server“ a „Čas“ | PE-001; ADR-010; Dílna WI-013..017; wiki workshop |
+| D-030 | 2026-11-25 | uživatel | Doslova: „potvrzuji, v první etapě nic neportovat, pokračuj review WI-011.“ Potvrzen návrh orchestrátora: C# planeta a WorldGen se v první etapě neportují, generátor běží v C# na straně serveru na vyžádání, Rust přebírá verzované sektory s hashem; port jen jako celek při změřeném důvodu. | UD „Osud C# kódu planety a WorldGenu (2026-11-25)“ | platí | ADR-016 část 2, ADR-015 (D3 terén); PE-010; WI-012; race_game ADR-042 body 6–7 beze změny |
 
 Procesní rozhodnutí PD-001..006 (autonomie, pořadí zdrojů, převzetí race_game, model a rozpočet, kapacita workerů, externí GPT práce) žijí v PD a sem se neopisují. Výjimkou je D-027, protože mění, které zdroje rozhodnutí platí.
 
@@ -91,7 +92,7 @@ Procesní rozhodnutí PD-001..006 (autonomie, pořadí zdrojů, převzetí race_
 | ADR-013 | Accepted | D-023, D-024 |
 | ADR-014 | Proposed | D-023, D-024; OQ-18, USER-006, USER-007 otevřené |
 | ADR-015 | Proposed | D-018 (jazyk); OQ-32, OQ-24 otevřené |
-| ADR-016 | neexistuje (zapíše WI-012) | D-018 (D-017 nahrazeno) |
+| ADR-016 | WI-012 (rework) | D-018 (jazyk), D-030 (C# kód v první etapě neportovat) |
 
 ## Otevřené (nejsou rozhodnutí)
 
