@@ -1,0 +1,11 @@
+{
+  "id": "20261124T064516750540Z_WI-007",
+  "status": "pending",
+  "agent": "claude",
+  "kind": "task",
+  "task": "WI-007",
+  "title": "Balík rozhodnutí pro uživatele: USER-001..010 a OQ-01..33 s doporučeními",
+  "created_at": "2026-11-24T06:45:16Z",
+  "timeout_minutes": 120,
+  "model": "sonnet"
+}

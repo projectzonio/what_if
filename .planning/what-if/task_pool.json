@@ -142,7 +142,14 @@
       "preferred_agent": "claude",
       "preferred_model": "sonnet",
       "write_scope": "architecture/blockers/B1-cross-island-interaction.md",
-      "risks": "Hrozí, že protokol vyžaduje globální čas; ostrov musí zůstat na sdílené časové ose světa (final §2.1)."
+      "risks": "Hrozí, že protokol vyžaduje globální čas; ostrov musí zůstat na sdílené časové ose světa (final §2.1).",
+      "dispatch": {
+        "job_id": "20261124T064515423722Z_WI-002",
+        "agent": "claude",
+        "model": "sonnet",
+        "status": "pending",
+        "created_at": "2026-11-24T06:45:15Z"
+      }
     },
     {
       "id": "WI-003",
@@ -174,7 +181,14 @@
       "preferred_agent": "claude",
       "preferred_model": "sonnet",
       "write_scope": "architecture/blockers/B3-mutation-activation.md",
-      "risks": "Konflikt skalární vs vektorová revize (W06 vs W02/W08) – nesmí se vrátit globální revize."
+      "risks": "Konflikt skalární vs vektorová revize (W06 vs W02/W08) – nesmí se vrátit globální revize.",
+      "dispatch": {
+        "job_id": "20261124T064516071729Z_WI-003",
+        "agent": "claude",
+        "model": "sonnet",
+        "status": "pending",
+        "created_at": "2026-11-24T06:45:16Z"
+      }
     },
     {
       "id": "WI-004",
@@ -297,7 +311,14 @@
       "preferred_agent": "claude",
       "preferred_model": "sonnet",
       "write_scope": "decisions/USER_DECISIONS.md",
-      "risks": "Nepředbíhat rozhodnutí uživatele."
+      "risks": "Nepředbíhat rozhodnutí uživatele.",
+      "dispatch": {
+        "job_id": "20261124T064516750540Z_WI-007",
+        "agent": "claude",
+        "model": "sonnet",
+        "status": "pending",
+        "created_at": "2026-11-24T06:45:16Z"
+      }
     },
     {
       "id": "WI-008",
@@ -509,7 +530,14 @@
       "preferred_agent": "claude",
       "preferred_model": "sonnet",
       "write_scope": "src/WhatIf.Workshop.Server/**, tests/WhatIf.Workshop.Server.Tests/**, data/workshop/**, architecture/workshop/**, tools/whatif-workshop/**, WhatIf.sln",
-      "risks": "Server nesmí poslouchat mimo localhost. Žádná autentizace v v0, proto jen loopback."
+      "risks": "Server nesmí poslouchat mimo localhost. Žádná autentizace v v0, proto jen loopback.",
+      "dispatch": {
+        "job_id": "20261124T064514776245Z_WI-014",
+        "agent": "claude",
+        "model": "sonnet",
+        "status": "pending",
+        "created_at": "2026-11-24T06:45:14Z"
+      }
     },
     {
       "id": "WI-015",

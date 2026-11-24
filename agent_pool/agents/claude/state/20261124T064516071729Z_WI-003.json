@@ -1,0 +1,11 @@
+{
+  "id": "20261124T064516071729Z_WI-003",
+  "status": "pending",
+  "agent": "claude",
+  "kind": "task",
+  "task": "WI-003",
+  "title": "Blokátor 3: aktivace mutací a závislé fyzikální reprezentace (PE-011, INT-03, INT-12, C-04)",
+  "created_at": "2026-11-24T06:45:16Z",
+  "timeout_minutes": 120,
+  "model": "sonnet"
+}
