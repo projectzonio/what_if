@@ -2,6 +2,22 @@
 
 Otázky jsou otevřené. Doporučení jsou návrhy k projednání. Označení „potřeba před WI-006“ se týká uzavření dotčené části Master Architecture Baseline. U technických otázek B1–B4 jde o návrh kontraktu pro WI-006. Volby označené USER patří uživateli. OQ-ID slouží k dohledání odpovídajícího tématu. [§7.1](../research/gpt/final_for_orchestrator.md#L828-L842) · [§9.2](../research/gpt/final_for_orchestrator.md#L938-L955)
 
+## Rozhodnutí 2026-11-24
+
+Uživatel (doslova): „Jazyk jádra jsme v researche rozhodli na c++ kvůli kompatibilitě s unity. Server 1:1 s reálným časem. Dílnu bych udělal dual- pro práci na zonio separovat úplně, pro what_if jako základna hráče kopii řízenou časem serveru. Už to specifikuji po 5. Pro zonio lab bude dílna úplně odtržená od what_if, pouze zobrazení zonio simulací. 3. rozhodni ty na základě research“ (bod 3 = OQ-04, USER-009, USER-004, USER-005).
+
+- **ADR-016 jazyk autoritativního jádra: C++** (kvůli kompatibilitě s Unity, nativní plugin). Nahrazuje doporučení Rustu v `research/gpt/final_for_orchestrator.md`; podklad rozhodnutí není v repu (research mimo repo). Dopad: WI-011 se přepisuje z Rust na C++, WI-012 řeší osud C# kódu vůči C++ jádru.
+- **USER-002 / USER-003 čas:** svět What If běží na čase serveru **1:1 s reálným časem**; sdílený svět tedy nemá zrychlení (USER-003 uzavřeno: strop = 1×). Manipulace času jen uvnitř simulací.
+- **Dílna je dvojí:**
+  - *Zonio lab:* Dílna úplně odtržená od What If, jen zobrazení Zonio simulací (čas řídí Zonio simulace). Upřesnění uživatele: „jde o to, že zonio sim zasahuje do skutečného světa na skutečné jednotky. Unity dílna je pouze zobrazovač dat a plně se podřídí zonio simulacím.“ Tedy: autorita (stav i čas) je výhradně Zonio simulace, která řídí skutečné jednotky; Unity Dílna nic nerozhoduje, nemá vlastní hodiny ani zápis do simulace, jen zobrazuje data.
+  - *What If:* kopie Dílny jako základna hráče, řízená časem serveru.
+  - Detailní specifikaci dodá uživatel (2026-11-24 „po 5“). Do té doby nové tickety Dílny jen tam, kde se varianty neliší (model budovy, patra, hala).
+- **Rozhodnuto orchestrátorem z research (delegace uživatele):**
+  - **OQ-04 / PE-002:** `i128` `WorldInstant`, epocha J2000 TT, kvantum q = 1/(1,44 × 10⁹) s (`final_for_orchestrator.md:427-429`). Důvod: 1,44 × 10⁹ = 2¹¹·3²·5⁷, takže kroky 50, 60, 90, 120, 144, 240 Hz i 1 ms jsou celé počty kvant; nanosekundy (`gpt01.md:691`) nedělí 1/60 s ani 1/90 s beze zbytku. Rozsah i128 při q ≈ 1,2 × 10²⁹ s. Podmínka: testovací vektory astronomických převodů (MB §9); selžou-li, rozhodnutí se znovu otevře.
+  - **USER-009:** potvrzené transakce (ekonomika, stavba, inventář) = nulová ztráta po potvrzení trvanlivého zápisu; průběžný fyzikální stav se smí vrátit na poslední konzistentní kauzální řez + přehrání vstupů (B2). Velikost okna určí měření B2 V5, číslo zatím žádné.
+  - **USER-004:** ekonomická transakce se potvrzuje v regionálním žurnálu; samostatná služba v první verzi není (sága s kompenzací až při potřebě).
+  - **USER-005:** první verze jen stavby v jednom regionu; víceregionální až s obnovitelným transakčním protokolem (PE-018).
+
 ## Potřeba před WI-006
 
 ### USER-002 · OQ-02 — Má mít multiplayer jednu společnou rychlost času?

@@ -41,6 +41,7 @@ Jeden perzistentní logický svět, sdílený čas a prostor, více specializova
 - **Pozor na C-ID:** Final §4 používá registr C-01..09, ale GPT-0N číslují vlastní problémy jako C-0N (GPT-04 má vlastní C-01..C-08). U C-ID vždy uvádět i téma (MB §8 R5).
 - **`integration/INTERFACE_CONTRACTS.md`** je od WI-006 index kontraktů jen z `research/gpt` a B1–B4.
 - **ADR** `decisions/ADR/` jsou šablony (Proposed); WI-010 z nich dělá úplná ADR a nový `decisions/PE_REGISTER.md`. ADR-003 „sjednocený field provider“ neodpovídá Final §2.2 (specializované providery, jednotné skládání).
+- **Rozhodnuto 2026-11-24** (`decisions/USER_DECISIONS.md` „Rozhodnutí 2026-11-24“): jazyk jádra **C++** (kompatibilita s Unity; nahrazuje Rust z Final), čas serveru 1:1 s reálným časem bez zrychlení, `WorldInstant` i128 + J2000 TT + q = 1/(1,44 × 10⁹) s, nulová ztráta potvrzených transakcí, ekonomika v regionálním žurnálu, stavby v jednom regionu. Dílna dvojí: [[workshop]].
 - **Otázky pro uživatele:** `decisions/USER_DECISIONS.md` (USER-001..010, OQ bez opory v gpt vypuštěny) a MB §10.
 
 Kód planetárního enginu a generátoru: [[what-if-planet-engine]], [[worldgen]]. Přehled projektu: [[what-if-project]].

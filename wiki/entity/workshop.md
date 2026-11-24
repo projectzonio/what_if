@@ -83,7 +83,12 @@ Fáze W1. Uživatel 2026-11-23: „Mrakodrap ve městě, trafostanice + generát
 - Pasti: race_game `Directory.Build.props` vyřadí zdroje pod `artifacts/` z globu (zdroj DLL se rozbaluje do `D:/workspace/dev-cache/`); v manifestu chybí modul `screencapture` (snímky přes `ReadPixels`).
 
 ## Čas (uživatel 2026-11-24, USER-002)
-„Simulace mají manipulaci času. what_if jako takový musí mít čas serveru, v časové bublině dílny (mrakodrapu) se řídíme zonio simulací.“ Svět = čas serveru; v mrakodrapu řídí čas Zonio simulace. Dnešní `SystemClock` (role `clock` → `pc`) je jen v0; modul hodin Dílny napojený na Zonio simulaci je budoucí výměna přes `ModuleRegistry`.
+„Simulace mají manipulaci času. what_if jako takový musí mít čas serveru, v časové bublině dílny (mrakodrapu) se řídíme zonio simulací.“ Svět = čas serveru, 1:1 s reálným časem, bez zrychlení. Dnešní `SystemClock` (role `clock` → `pc`) je jen v0.
+
+**Dílna je dvojí (uživatel 2026-11-24, detail dodá):**
+- *Zonio lab:* úplně odtržená od What If. „Zonio sim zasahuje do skutečného světa na skutečné jednotky. Unity dílna je pouze zobrazovač dat a plně se podřídí zonio simulacím.“ Autorita stavu i času = Zonio simulace; Unity jen zobrazuje, nic nerozhoduje a nezapisuje.
+- *What If:* kopie Dílny jako základna hráče, řízená časem serveru What If (dnešní server WI-014 + klient WI-015).
+Rozhodnutí: `decisions/USER_DECISIONS.md` „Rozhodnutí 2026-11-24“.
 
 ## Velikost (WI-016, všechno návrh, nezměřeno)
 - Doporučení: 160 × 120 m, 108 pater, ≈ 415 m. Pásy: technika, 2 patra datacentra, motokárová hala 12 m bez sloupů (trať 800 m), střelnice 10 / 25 / 50 m. Střelnice 300 m se do věže nevejde (potřebuje ≥ 290 m otevřeno k nebi), patří na venkovní parcelu.
