@@ -14,6 +14,10 @@ Přepisuje se (ne připisuje) na konci každé relace orchestrátora. Nástroj: 
 
 ## Decisions inbox (user)
 - **Jazyk jádra = Rust, konečné (D-018). Nepředkládat znovu Rust vs C++.** Otázka z WI-012 se týká jen existujícího C# kódu planety a WorldGen.
+- **WI-012, osud C# kódu (nález orchestrátora 2026-11-25, ADR-016 část 2 zatím neschvalovat):**
+  - Hybrid workera (WorldGen offline v C#, port `Planet` + `Surface` = 1 480 ř.) stojí na nepravdivém předpokladu. WorldGen není na planetě offline: `src/WhatIf.Planet.Anchors/AnchorWorld.cs:87` volá `Generator.Run` při stavbě sídla, `SectorAdapter.cs:47` staví `TerrainModel` po sektorech a `AnchorSector` tvaruje terén pod silnicemi. `Anchors` (1 195) a `Planet.WorldGen` (187) ADR do řezu nezařadilo. Bench a kolidery silnic jsou navíc v Unity (`race_game Assets/Scripts/Planet/PlanetRoad.cs`), což odporuje „Unity není autorita“.
+  - Port jen `Planet`/`Surface` = dvě implementace D3 terénu (Rust + C# v Unity a race_game), tedy právě riziko (`tan`/`atan`), kvůli kterému ADR zamítá (c). gpt07:662, :677, :1283.
+  - Doporučení orchestrátora: Stage 1 bez portu; jediná implementace generátoru zůstává C# a běží na straně serveru jako samostatný nástroj/proces **na vyžádání**, Rust čte verzované sektory podle hashe. Port až jako celek (`Planet`, `Surface`, `Planet.WorldGen`, `Anchors`, `WorldGen` = 7 345 ř.) při změřeném důvodu. Rozhoduje uživatel; pak Rework 1 WI-012 (doplnit řetěz závislostí, opravit (a), „Oba světy používají SplitMix64“ nemá v Rustu oporu).
 - **Z WI-021, nerozhodnuto (doporučení orchestrátora):**
   - RZ-04 klient je jen původce příkazů, autorita stavu i účinku je server: potvrdit.
   - RZ-06 / USER-008: potvrdit Physics jako jediného skladatele gravitace.
