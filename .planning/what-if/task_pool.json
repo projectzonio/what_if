@@ -529,7 +529,7 @@
       "title": "Rust jádro: kontraktní crates (čas, prostor, identita, revize) pro Stage 1 (jeden proces) + C ABI pro Unity",
       "phase": "M3",
       "priority": "P2",
-      "status": "todo",
+      "status": "review",
       "dependencies": [
         "WI-006",
         "WI-009",
@@ -558,16 +558,22 @@
         "job_id": "20261124T225031678168Z_WI-011",
         "agent": "claude",
         "model": "sonnet",
-        "status": "pending",
-        "created_at": "2026-11-24T22:50:31Z"
-      }
+        "status": "complete",
+        "created_at": "2026-11-24T22:50:31Z",
+        "started_at": "2026-11-24T22:54:22Z",
+        "completed_at": "2026-11-24T23:00:58Z"
+      },
+      "evidence": [
+        "agent_pool/agents/claude/outbox/20261124T225031678168Z_WI-011.md"
+      ],
+      "evidence_branch": "agent/claude/WI-011"
     },
     {
       "id": "WI-012",
       "title": "Rozhodnutí: co s C# planetárním jádrem a WorldGen vůči Rust jádru (zůstane, port do Rust, nebo obojí)",
       "phase": "M3",
       "priority": "P2",
-      "status": "todo",
+      "status": "review",
       "dependencies": [
         "WI-006",
         "WI-009",
@@ -593,9 +599,15 @@
         "job_id": "20261124T225039070479Z_WI-012",
         "agent": "claude",
         "model": "sonnet",
-        "status": "pending",
-        "created_at": "2026-11-24T22:50:39Z"
-      }
+        "status": "complete",
+        "created_at": "2026-11-24T22:50:39Z",
+        "started_at": "2026-11-24T22:55:30Z",
+        "completed_at": "2026-11-24T22:57:20Z"
+      },
+      "evidence": [
+        "agent_pool/agents/claude/outbox/WI-012.md"
+      ],
+      "evidence_branch": "agent/claude/WI-012"
     },
     {
       "id": "WI-013",
