@@ -2,19 +2,22 @@
 type: concept
 sources:
   - research/gpt/final_for_orchestrator.md
+  - architecture/MASTER_BASELINE.md
+  - architecture/blockers/
   - integration/INTERFACE_CONTRACTS.md
+  - decisions/USER_DECISIONS.md
+  - decisions/ADR/
   - audit/CONFLICTS.md
   - audit/OPEN_QUESTIONS.md
-  - audit/WORKER_10_REVIEW.md
-  - integration/SOURCE_TRACE.md
-  - architecture/README.md
-updated: 2026-11-16
+updated: 2026-11-24
 status: provisional
 aliases:
-  - výzkum W01-W10
   - master architecture baseline
+  - MASTER_BASELINE
   - blokátory
   - PE-001
+  - PE registr
+  - ADR planetárního jádra
   - cross-island
   - kauzální řez
   - revision vector
@@ -22,13 +25,22 @@ aliases:
   - world mutation lifecycle
 ---
 
-# Planetary Engine: architektonický výzkum (stav 2026-11-16)
+# Planetary Engine: architektonický výzkum a baseline (stav 2026-11-24)
 
-Jeden perzistentní logický svět, sdílený čas a prostor, více specializovaných simulačních domén, nezávisle spravované fyzikální ostrovy a distribuovaná regionální autorita (`final_for_orchestrator` §1.1). Stav: **podmíněně vyřešeno, není formální baseline**.
+Jeden perzistentní logický svět, sdílený čas a prostor, více specializovaných simulačních domén, nezávisle spravované fyzikální ostrovy a distribuovaná regionální autorita (`final_for_orchestrator` §1.1). Stav: **návrh baseline hotový (WI-006), ADR ještě ne (WI-010), nic není Accepted bez rozhodnutí uživatele**.
 
-- **Osm návrhů GPT** (čas, gravitace, regiony×ostrovy, identita entity, mutace, scheduler, determinismus, fidelity) jsou přijaty podmíněně jako základ (final §2). Kontrakty a vlastnictví: final §1.3, §3. Registr rozhodnutí PE-001..020: final §7.
-- **Čtyři blokátory** formální baseline (final §9.2): autorita interakce mezi fyzikálními ostrovy (PE-017), kauzální obnova (PE-013), aktivace mutací (PE-011), přechody mezi doménami a větvení (PE-014/018/019). Tickety WI-002..005, výsledek WI-006 `architecture/MASTER_BASELINE.md`.
-- **Rozpory:** `audit/CONFLICTS.md` (C-01..09, NC-01..52) a INT-01..12 z final §4.1. Otevřené otázky pro uživatele: `audit/OPEN_QUESTIONS.md` (OQ-01..33) a USER-001..010.
-- **Validace** V1–V8 a benchmark brány: final §8.
+- **Zdroje:** platí jen `research/gpt/` ([[source-precedence]]). `audit/` a `integration/` vznikly z nástřelů W01–W09 a slouží jen jako rejstřík ID.
+- **Osm návrhů GPT** (čas, gravitace, regiony×ostrovy, identita entity, mutace, scheduler, determinismus, fidelity) jsou podmíněně přijaty jako základ (final §2). Registr PE-001..020 se stavy: final §7 (`final_for_orchestrator.md:807-826`).
+- **Blokátory B1–B4** (`architecture/blockers/`, WI-018/WI-004/WI-019/WI-005): autorita interakce mezi ostrovy (PE-017), kauzální obnova (PE-013), aktivace mutací (PE-011), přechody mezi doménami a větvení (PE-014/018/019).
+- **`architecture/MASTER_BASELINE.md`** (WI-006, 2026-11-24) je místo, kde žije sjednocený stav:
+  - jeden model vlastnictví pro čas, fyziku, mutace a perzistenci (§2), sdílené kontrakty (§3);
+  - registr PE se stavy (§4: 15 Accepted-conditional, 5 Needs research = PE-013, 017, 018, 019, 020);
+  - C-01..C-09 (§5) a INT-01..12 (§6), rozpory blokátorů K1–K9 (§7), rozpory uvnitř `research/gpt` R1–R7 (§8);
+  - validace V1–V8 a benchmark brány (§9), rozhodnutí uživatele (§10).
+- **Pojmenování (MB §7 K1–K3):** `StreamKey` (z B2, obecný), `HistoryKey` (WorldId/BranchId), generace ostrova z B1. Každé rozhodnutí B1/B3/B4 je druh `CommitRecord` z B2 (K6).
+- **Pozor na C-ID:** Final §4 používá registr C-01..09, ale GPT-0N číslují vlastní problémy jako C-0N (GPT-04 má vlastní C-01..C-08). U C-ID vždy uvádět i téma (MB §8 R5).
+- **`integration/INTERFACE_CONTRACTS.md`** je od WI-006 index kontraktů jen z `research/gpt` a B1–B4.
+- **ADR** `decisions/ADR/` jsou šablony (Proposed); WI-010 z nich dělá úplná ADR a nový `decisions/PE_REGISTER.md`. ADR-003 „sjednocený field provider“ neodpovídá Final §2.2 (specializované providery, jednotné skládání).
+- **Otázky pro uživatele:** `decisions/USER_DECISIONS.md` (USER-001..010, OQ bez opory v gpt vypuštěny) a MB §10.
 
-Pořadí čtení zdrojů: [[source-precedence]]. Kód planetárního enginu a generátoru: [[what-if-planet-engine]], [[worldgen]]. Přehled projektu: [[what-if-project]].
+Kód planetárního enginu a generátoru: [[what-if-planet-engine]], [[worldgen]]. Přehled projektu: [[what-if-project]].

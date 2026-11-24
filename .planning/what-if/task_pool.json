@@ -304,7 +304,7 @@
       "title": "Master Architecture Baseline (integrace blokátorů B1–B4 do jednoho dokumentu)",
       "phase": "M1",
       "priority": "P0",
-      "status": "review",
+      "status": "done",
       "dependencies": [
         "WI-004",
         "WI-005",
@@ -342,9 +342,11 @@
         "completed_at": "2026-11-24T09:23:41Z"
       },
       "evidence": [
-        "agent_pool/agents/claude/outbox/20261124T091211698152Z_WI-006.md"
+        "agent_pool/agents/claude/outbox/20261124T091211698152Z_WI-006.md",
+        "agent_pool/shared/reviews/WI-006.md"
       ],
-      "evidence_branch": "agent/claude/WI-006"
+      "reviewer": "claude-opus-5.5-orchestrator",
+      "reviewed_at": "2026-11-24T10:22:04Z"
     },
     {
       "id": "WI-007",
