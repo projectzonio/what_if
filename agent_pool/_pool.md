@@ -4,12 +4,10 @@ Generováno z task_pool.json. Queue není spuštěný OS proces.
 
 ## Stav
 
-{"done": 15, "blocked": 1, "review": 1, "todo": 2, "in_progress": 1}
+{"done": 15, "blocked": 1, "review": 1, "todo": 3, "in_progress": 1}
 
 ## Ready (volné)
 
-- WI-011 — C++ jádro: kontraktní knihovny (čas, prostor, identita, revize) pro Stage 1 (jeden proces) + C ABI pro Unity
-- WI-012 — Rozhodnutí: co s C# planetárním jádrem a WorldGen vůči C++ jádru (zůstane, port do C++, nebo obojí)
 
 ## Rezervace / práce / review / blokery
 

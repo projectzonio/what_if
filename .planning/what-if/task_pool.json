@@ -503,53 +503,54 @@
     },
     {
       "id": "WI-011",
-      "title": "C++ jádro: kontraktní knihovny (čas, prostor, identita, revize) pro Stage 1 (jeden proces) + C ABI pro Unity",
+      "title": "Rust jádro: kontraktní crates (čas, prostor, identita, revize) pro Stage 1 (jeden proces) + C ABI pro Unity",
       "phase": "M3",
       "priority": "P2",
       "status": "todo",
       "dependencies": [
         "WI-006",
-        "WI-009"
+        "WI-009",
+        "WI-021"
       ],
       "role": "Implementation",
       "effort": "L",
-      "goal": "Uživatel 2026-11-24: „Jazyk jádra jsme v researche rozhodli na c++ kvůli kompatibilitě s unity.“ Založit C++ projekt (CMake) s knihovnami pro WorldInstant/WorldDuration (i128, q = 1/(1,44e9) s, J2000 TT), SpatialState, EntityId, RevisionVector podle architecture/MASTER_BASELINE.md, s testy, bez síťové vrstvy, a tenkým C ABI (extern \"C\") pro P/Invoke z Unity Mono. Spouštět až po instalaci C++ toolchainu schválené uživatelem.",
+      "goal": "Jazyk jádra = Rust (uživatel 2026-11-24). Cargo workspace s crates pro WorldInstant/WorldDuration (i128, q = 1/(1,44e9) s, J2000 TT), SpatialState, EntityId, RevisionVector podle architecture/MASTER_BASELINE.md, s testy, bez síťové vrstvy, a cdylib s C ABI pro P/Invoke z Unity Mono. Spouštět až po instalaci MSVC linkeru (VS Build Tools) schválené uživatelem.",
       "scope": [
-        "Nový adresář cpp/ (CMake), knihovna + testy + C ABI hlavička.",
-        "Kontrakty přesně podle baseline; čísla (kvantum času, buňka 2^15 m) jako konstanty s odkazem na PE-ID.",
-        "i128 jako vlastní typ (MSVC nemá __int128), přes C ABI jako dvojice int64 hi/lo."
+        "Nový adresář rust/ (Cargo workspace), testy v crates, crate cdylib s C ABI.",
+        "Kontrakty přesně podle baseline; čísla (kvantum času, buňka 2^15 m) jako konstanty s odkazem na PE-ID."
       ],
       "acceptance": [
-        "Build a testy (ctest) bez chyb a bez varování na zvoleném toolchainu (verze nástrojů v outboxu).",
+        "cargo test a cargo clippy -- -D warnings bez chyb (verze nástrojů v outboxu).",
         "Každý veřejný typ cituje PE-/INT- ID z baseline.",
-        "C ABI: dotnet test (netstandard2.1 P/Invoke) převede WorldInstant tam a zpět beze ztráty."
+        "C ABI: netstandard2.1 test P/Invoke převede WorldInstant tam a zpět beze ztráty."
       ],
       "verification": [
-        "Orchestrátor: build + ctest + P/Invoke test; kontrola, že žádný typ nepřidává nepopsané pole."
+        "Orchestrátor: cargo test + clippy + P/Invoke test; kontrola, že žádný typ nepřidává nepopsané pole."
       ],
       "preferred_agent": "claude",
       "preferred_model": "sonnet",
-      "write_scope": "cpp/**",
-      "risks": "Čeká na instalaci C++ toolchainu (Visual Studio Build Tools / CMake na D:, schválení uživatele). Rozhraní C# kódu vůči jádru určuje WI-012."
+      "write_scope": "rust/**",
+      "risks": "Čeká na instalaci MSVC linkeru (VS Build Tools, schválení uživatele); bez něj cargo build končí „linker not found“."
     },
     {
       "id": "WI-012",
-      "title": "Rozhodnutí: co s C# planetárním jádrem a WorldGen vůči C++ jádru (zůstane, port do C++, nebo obojí)",
+      "title": "Rozhodnutí: co s C# planetárním jádrem a WorldGen vůči Rust jádru (zůstane, port do Rust, nebo obojí)",
       "phase": "M3",
       "priority": "P2",
       "status": "todo",
       "dependencies": [
         "WI-006",
-        "WI-009"
+        "WI-009",
+        "WI-021"
       ],
       "role": "Research",
       "effort": "S",
-      "goal": "Jazyk jádra je rozhodnut uživatelem: C++ (2026-11-24, kvůli kompatibilitě s Unity). Kód planetárního enginu a world generatoru je v C#. Zapsat ADR-016 (jazyk = C++, Accepted s odkazem na rozhodnutí) a pro existující C# kód varianty (ponechat C# jako nástroj/generátor, portovat do C++, běžet vedle sebe přes C ABI), náklady, dopad na determinismus (D1–D3) a doporučení.",
+      "goal": "Jazyk jádra je rozhodnut uživatelem: Rust (2026-11-24). Kód planetárního enginu a world generatoru je v C#. Zapsat ADR-016 (jazyk = Rust, Accepted s odkazem na rozhodnutí) a pro existující C# kód varianty (ponechat C# jako nástroj/generátor, portovat do Rust, běžet vedle sebe přes C ABI), náklady, dopad na determinismus (D1–D3) a doporučení.",
       "scope": [
         "Výstup decisions/ADR/ADR-016-planet-core-language.md."
       ],
       "acceptance": [
-        "ADR-016: jazyk C++ Accepted (citace USER_DECISIONS „Rozhodnutí 2026-11-24“); tři varianty pro C# kód s dopadem na kontrakty a testy; doporučení; co se zablokuje."
+        "ADR-016: jazyk Rust Accepted (citace USER_DECISIONS „Rozhodnutí 2026-11-24“); tři varianty pro C# kód s dopadem na kontrakty a testy; doporučení; co se zablokuje."
       ],
       "verification": [
         "Orchestrátor: kontrola proti CODE_GAP_ANALYSIS."
@@ -557,7 +558,7 @@
       "preferred_agent": "claude",
       "preferred_model": "sonnet",
       "write_scope": "decisions/ADR/ADR-016-planet-core-language.md",
-      "risks": "Volba varianty pro C# kód patří uživateli; podklad k C++ není v repu."
+      "risks": "Volba varianty pro C# kód patří uživateli."
     },
     {
       "id": "WI-013",
@@ -912,6 +913,38 @@
         "agent_pool/agents/claude/outbox/20261124T083931025044Z_WI-020.md",
         "agent_pool/shared/reviews/WI-020.md"
       ],
+      "reviewer": "claude-sonnet-5.5-orchestrator",
+      "reviewed_at": "2026-11-24T08:58:19Z"
+    },
+    {
+      "id": "WI-021",
+      "title": "Cleanup rozhodnutí: sjednotit rozhodnutí rozházená v research/gpt a research/claude do jednoho rejstříku",
+      "phase": "M1",
+      "priority": "P1",
+      "status": "todo",
+      "dependencies": [
+        "WI-010"
+      ],
+      "role": "Architecture",
+      "effort": "M",
+      "goal": "Uživatel 2026-11-24: „rozhodnutí jsou rozházená v research what_if (gpt + claude sekce)… Možná by to chtělo cleanup ticket pro Opus high.“ Najít všechna rozhodnutí uživatele a přijaté volby v research/gpt/** a research/claude/** (a v decisions/USER_DECISIONS.md, MB §10, ADR), sjednotit je do jednoho rejstříku s citací, stavem (platí / nahrazeno / rozpor) a dopadem na tickety; rozpory nahlásit s oběma citacemi.",
+      "scope": [
+        "Nový decisions/DECISION_LOG.md: jedno rozhodnutí = řádek (ID, datum, znění, zdroj path:line, stav, nahrazuje, dotčené PE/ADR/WI).",
+        "decisions/USER_DECISIONS.md: otázky, které jsou už rozhodnuté, přesunout/označit jako rozhodnuté s odkazem do DECISION_LOG.",
+        "Stav v hlavičkách decisions/ADR/*.md srovnat s DECISION_LOG (jen pole Stav a odkaz, ne obsah ADR)."
+      ],
+      "acceptance": [
+        "Každé rozhodnutí v research/gpt/** a research/claude/** (grep „rozhodn|decided|Decision|uživatel“) je v DECISION_LOG nebo vypsané jako „není rozhodnutí“ s důvodem; vyloučený podíl 0.",
+        "Rozpory (např. jazyk jádra Rust vs C++, výklad Dílny) mají obě citace a výsledný stav; nic nerozhodnuté se nepovyšuje.",
+        "grep W0[1-9]|worker-0 nad výstupy = 0; verify-hygiene exit 0."
+      ],
+      "verification": [
+        "Orchestrátor: 5 náhodných řádků DECISION_LOG proti zdroji; grep pokrytí research/claude."
+      ],
+      "preferred_agent": "claude",
+      "preferred_model": "opus",
+      "write_scope": "decisions/DECISION_LOG.md, decisions/USER_DECISIONS.md, decisions/ADR/** (jen Stav)",
+      "risks": "research/claude není zakázaný zdroj (není W0N), ale tvrzení o architektuře dál z research/gpt; uživatelská rozhodnutí z obou.",
       "reviewer": "claude-sonnet-5.5-orchestrator",
       "reviewed_at": "2026-11-24T08:58:19Z"
     }
