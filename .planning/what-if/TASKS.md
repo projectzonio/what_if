@@ -20,8 +20,8 @@
 | [WI-014](tasks/WI-014.md) | done | P0 | W1 | claude/sonnet | WI-013 | Dílna: localhost server WhatIf.Workshop.Server (HTTP + WebSocket, protokol v0) |
 | [WI-015](tasks/WI-015.md) | done | P1 | W1 | claude/sonnet | WI-013, WI-014 | Dílna: Unity scéna v race_game (holá patra z modelu, výtah-teleport přes server) |
 | [WI-016](tasks/WI-016.md) | done | P1 | W1 | claude/sonnet | — | Dílna: obří mrakodrap ve velkoměstě Planety 2.0 — dimenze, hratelnost a limity enginu (research) |
-| [WI-017](tasks/WI-017.md) | in_progress | P1 | W1 | claude/sonnet | WI-013, WI-014, WI-015 | Dílna: motokárová hala v Unity (trať 800 m v hale bez sloupů, auto, měření m5) |
+| [WI-017](tasks/WI-017.md) | review | P1 | W1 | claude/sonnet | WI-013, WI-014, WI-015 | Dílna: motokárová hala v Unity (trať 800 m v hale bez sloupů, auto, měření m5) |
 | [WI-018](tasks/WI-018.md) | done | P0 | M1 | claude/sonnet | WI-001 | Rework blokátoru 1 (B1) jen z research/gpt: autorita interakce mezi fyzikálními ostrovy |
 | [WI-019](tasks/WI-019.md) | done | P0 | M1 | claude/sonnet | WI-001 | Rework blokátoru 3 (B3) jen z research/gpt: aktivace mutací a závislé fyzikální reprezentace |
 | [WI-020](tasks/WI-020.md) | done | P0 | M0 | claude/sonnet | WI-001 | Rework balíku rozhodnutí uživatele (USER_DECISIONS) jen z research/gpt |
-| [WI-021](tasks/WI-021.md) | todo | P1 | M1 | claude/opus | WI-010 | Cleanup rozhodnutí: sjednotit rozhodnutí rozházená v research/gpt a research/claude do jednoho rejstříku |
+| [WI-021](tasks/WI-021.md) | review | P1 | M1 | claude/opus | WI-010 | Cleanup rozhodnutí: sjednotit rozhodnutí rozházená v research/gpt a research/claude do jednoho rejstříku |
