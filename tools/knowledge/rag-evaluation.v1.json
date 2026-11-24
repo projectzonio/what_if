@@ -159,6 +159,15 @@
       ]
     },
     {
+      "id": "wi-decision-log",
+      "query": "rejstřík rozhodnutí uživatele D-018 Rust C++ nahrazeno rozpor RZ",
+      "top": 5,
+      "expectedAny": [
+        "decisions/DECISION_LOG.md",
+        "wiki/concept/planetary-engine-research.md"
+      ]
+    },
+    {
       "id": "wi-skill-orchestrator",
       "query": "převezmi orchestraci what if, uvolni tickety, review ticketu",
       "top": 3,

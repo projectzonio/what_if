@@ -949,7 +949,7 @@
       "title": "Cleanup rozhodnutí: sjednotit rozhodnutí rozházená v research/gpt a research/claude do jednoho rejstříku",
       "phase": "M1",
       "priority": "P1",
-      "status": "review",
+      "status": "done",
       "dependencies": [
         "WI-010"
       ],
@@ -973,8 +973,8 @@
       "preferred_model": "opus",
       "write_scope": "decisions/DECISION_LOG.md, decisions/USER_DECISIONS.md, decisions/ADR/** (jen Stav)",
       "risks": "research/claude není zakázaný zdroj (není W0N), ale tvrzení o architektuře dál z research/gpt; uživatelská rozhodnutí z obou.",
-      "reviewer": "claude-sonnet-5.5-orchestrator",
-      "reviewed_at": "2026-11-24T08:58:19Z",
+      "reviewer": "claude-opus-5.5-orchestrator",
+      "reviewed_at": "2026-11-24T22:48:51Z",
       "dispatch": {
         "job_id": "20261124T114146005196Z_WI-021",
         "agent": "claude",
@@ -985,9 +985,9 @@
         "completed_at": "2026-11-24T12:02:41Z"
       },
       "evidence": [
-        "agent_pool/agents/claude/outbox/20261124T114146005196Z_WI-021.md"
-      ],
-      "evidence_branch": "agent/claude/WI-021"
+        "agent_pool/agents/claude/outbox/20261124T114146005196Z_WI-021.md",
+        "agent_pool/shared/reviews/WI-021.md"
+      ]
     }
   ],
   "pool_path": "agent_pool",

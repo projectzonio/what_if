@@ -13,3 +13,4 @@
 ## 2026-11-24 — ADR planetárního jádra (WI-010)
 
 - [[planetary-engine-research]]: ADR-001..015 úplná, `decisions/PE_REGISTER.md` v `sources:`; přijaté ADR-001/008/010/013 podle rozhodnutí uživatele 2026-11-24.
+- [[planetary-engine-research]]: `decisions/DECISION_LOG.md` (WI-021) v `sources:`, stav ADR opraven; RAG případ `wi-decision-log`.
