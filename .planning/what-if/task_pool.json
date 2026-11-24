@@ -442,7 +442,7 @@
       "title": "Dílna: knihovna WhatIf.Workshop (holá patra, moduly, výtah-teleport, hodiny PC)",
       "phase": "W1",
       "priority": "P0",
-      "status": "in_progress",
+      "status": "done",
       "dependencies": [],
       "role": "Implementation",
       "effort": "M",
@@ -468,10 +468,17 @@
         "job_id": "20261123T214755731435Z_WI-013",
         "agent": "claude",
         "model": "sonnet",
-        "status": "running",
+        "status": "complete",
         "created_at": "2026-11-23T21:47:55Z",
-        "started_at": "2026-11-23T22:14:07Z"
-      }
+        "started_at": "2026-11-23T22:14:07Z",
+        "completed_at": "2026-11-23T22:32:08Z"
+      },
+      "evidence": [
+        "agent_pool/agents/claude/outbox/20261123T214755731435Z_WI-013.md",
+        "agent_pool/shared/reviews/WI-013.md"
+      ],
+      "reviewer": "claude-opus-5.5-orchestrator",
+      "reviewed_at": "2026-11-24T06:38:12Z"
     },
     {
       "id": "WI-014",
@@ -487,13 +494,14 @@
       "goal": "Uživatel 2026-11-23: začít Dílnou (mrakodrap ve městě, trafostanice + generátory, rozvodná síť, datová síť, datacentrum), ne vše naráz, stačí holá patra; výtah na principu teleportu; všechny systémy modulární a snadno vyměnitelné; čas zatím podle PC, na jednotkách NTP. Autoritativní localhost server Dílny: drží místo, budovu a výběr modulů z konfigurace, obsluhuje výtah, posílá čas a změny přes WebSocket, ukládá stav. Single-player i později online = stejný server.",
       "scope": [
         "src/WhatIf.Workshop.Server (net8.0, Microsoft.NET.Sdk.Web, bez NuGet balíčků), data/workshop/*.json (specifikace místa a budovy, výběr modulů), architecture/workshop/PROTOCOL-v0.md, tools/whatif-workshop/run-server.ps1, testy v tests/WhatIf.Workshop.Server.Tests.",
-        "Detail: agent_pool/shared/briefs/WI-014.md (orchestrátor doplní při uvolnění po WI-013)."
+        "Detail: agent_pool/shared/briefs/WI-014.md (doplněno 2026-11-24 po WI-013)."
       ],
       "acceptance": [
-        "Endpointy podle PROTOCOL-v0.md, vazba jen na 127.0.0.1; test spustí server na volném portu a projde health, site, building, modules, clock, elevator.",
+        "Endpointy podle PROTOCOL-v0.md, vazba jen na 127.0.0.1; test spustí server na volném portu a projde health, site, building (hlavička bez columns/slots), floor (GET /v0/buildings/{id}/floors/{index}), modules, clock, elevator a WebSocket události clock + occupant-moved.",
         "Výměna implementace modulu jen změnou data/workshop/modules.json; restart serveru zachová stav.",
         "scripts/check.ps1 a scripts/verify-hygiene.ps1 exit 0.",
-        "building.skyscraper.v0.json = potvrzená velikost z WI-016 §5 (108 pater, vrchol 414,8 m ± 0,01 m, test); site.v0.json s parcelami building 160 × 120 m, substation, generator-yard a venkovní střelnicí 300 m bez překryvu (test)."
+        "building.skyscraper.v0.json = potvrzená velikost z WI-016 §5 (108 pater, vrchol 414,8 m ± 0,01 m, test); site.v0.json s parcelami building 160 × 120 m, substation, generator-yard a venkovní střelnicí 300 m bez překryvu (test).",
+        "Hlavička budovy neobsahuje columns ani slots, klient čte patra jednotlivě (review WI-013: obří věž má desítky tisíc slotů); patro karting má 0 vnitřních sloupů (test)."
       ],
       "verification": [
         "Orchestrátor: check.ps1, ruční běh run-server.ps1 + curl na endpointy, branch-scope."
