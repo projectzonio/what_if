@@ -18,3 +18,4 @@
 ## 2026-11-25 — dvě reality labu (D-029)
 
 - [[workshop]], [[planetary-engine-research]]: uživatel uzavřel čas labu, RZ-03 a RZ-05 zavřené, ADR-010 bez bublin.
+- [[planetary-engine-research]]: jazyk jádra Rust označen za konečný, RZ-01 uzavřen; `AGENTS.md` a README už nepíšou, že je jazyk otevřený.

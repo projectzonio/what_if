@@ -13,6 +13,7 @@ Přepisuje se (ne připisuje) na konci každé relace orchestrátora. Nástroj: 
 - Bez pushe na GitHub (uživatel).
 
 ## Decisions inbox (user)
+- **Jazyk jádra = Rust, konečné (D-018). Nepředkládat znovu Rust vs C++.** Otázka z WI-012 se týká jen existujícího C# kódu planety a WorldGen.
 - **Z WI-021, nerozhodnuto (doporučení orchestrátora):**
   - RZ-04 klient je jen původce příkazů, autorita stavu i účinku je server: potvrdit.
   - RZ-06 / USER-008: potvrdit Physics jako jediného skladatele gravitace.

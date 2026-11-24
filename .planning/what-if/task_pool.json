@@ -570,7 +570,7 @@
     },
     {
       "id": "WI-012",
-      "title": "Rozhodnutí: co s C# planetárním jádrem a WorldGen vůči Rust jádru (zůstane, port do Rust, nebo obojí)",
+      "title": "Osud C# kódu planety a WorldGen (zůstane, port, nebo obojí); jazyk jádra Rust je už rozhodnut (D-018)",
       "phase": "M3",
       "priority": "P2",
       "status": "review",
