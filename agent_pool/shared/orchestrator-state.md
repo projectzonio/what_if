@@ -12,6 +12,10 @@ Přepisuje se (ne připisuje) na konci každé relace orchestrátora. Nástroj: 
 - **Platí dál:** čas labu uzavřen D-029 (realita 1 = Zonio lab smí zrychlovat, realita 2 = What If online i kampaň na čase serveru). WI-017 nález z kola 1: auto v m5 nevyjelo z boxů, chybí levá bariéra; důkaz `race_game/artifacts/tmp/wi017-probe/sheet.png`, skript `race_game/artifacts/tmp/wi017_probe.ps1`. Tvar trati, odstupy, most, skripty a izolace jsou přijaté, uživatel ještě nejel.
 
 ## Decisions inbox (user)
+- **Pokyn uživatele 2026-11-25 (přes dohled):** „Pak potřebuji zablokovat RG tickety a nechat k práci pouze WI“ a „Budeš moje spojka s PC, jsem v práci a tato session je na /remote-control. Zapni supervizor.“ Výklad dohledu:
+  - RG tickety jsou `blocked`, pracuje se jen na WI. Běží supervizor, workery dostává přednostně agy (ke každému handoffu/reworku `launch-line`).
+  - Uživatel není u PC, jízdu WI-017 teď neudělá: po sondě nech ticket v `review` (čeká na jízdu), zapiš ji do Pending from the user a pokračuj na Next step 3. Nekonči kvůli jízdě `WAIT_USER`.
+  - WI-022 má hotovou implementaci i checksumy a čeká na klidný notebook (worktree `72af070`, outbox). Převezme ho supervizor až po sondě WI-017, nezakládej ho znovu.
 - **Jazyk jádra rozhodne A/B test WI-022 Rust vs C# (D-031):** „uděláme ab test, pokud rust přidá režie, tak zustaneme u c++“, upřesněno „nemyslel jsem c++ doslova“ (výklad orchestrátora: C#). Neptat se a nediskutovat, změřit. Do výsledku Rust (D-018). C# kód rozhodnut D-030.
 - **Z WI-021, nerozhodnuto (doporučení orchestrátora):**
   - RZ-04 klient je jen původce příkazů, autorita stavu i účinku je server: potvrdit.

@@ -835,7 +835,7 @@
       "title": "Dílna: motokárová hala v Unity (trať 800 m v hale bez sloupů, auto, měření m5)",
       "phase": "W1",
       "priority": "P1",
-      "status": "in_progress",
+      "status": "review",
       "dependencies": [
         "WI-013",
         "WI-014",
@@ -863,10 +863,11 @@
         "job_id": "20261124T104104623998Z_WI-017",
         "agent": "claude",
         "model": "sonnet",
-        "status": "running",
+        "status": "complete",
         "created_at": "2026-11-24T10:41:04Z",
         "started_at": "2026-11-24T10:50:00Z",
-        "reworked_at": "2026-11-24T22:50:30Z"
+        "reworked_at": "2026-11-24T22:50:30Z",
+        "completed_at": "2026-11-25T07:27:40Z"
       },
       "history": [
         {
@@ -886,7 +887,11 @@
           ],
           "rework": true
         }
-      ]
+      ],
+      "evidence": [
+        "agent_pool/agents/claude/outbox/20261124T104104623998Z_WI-017.md"
+      ],
+      "evidence_branch": "agent/claude/WI-017"
     },
     {
       "id": "WI-018",
@@ -1079,7 +1084,7 @@
       "title": "A/B test jazyka jádra: Rust vs C# — režie celé cesty (generátor -> autorita -> Unity) a kernely",
       "phase": "M3",
       "priority": "P1",
-      "status": "todo",
+      "status": "in_progress",
       "dependencies": [
         "WI-011"
       ],
@@ -1106,9 +1111,103 @@
         "job_id": "20261125T062430830293Z_WI-022",
         "agent": "claude",
         "model": "sonnet",
-        "status": "pending",
-        "created_at": "2026-11-25T06:24:30Z"
+        "status": "running",
+        "created_at": "2026-11-25T06:24:30Z",
+        "started_at": "2026-11-25T07:03:12Z"
       }
+    },
+    {
+      "id": "WI-023",
+      "title": "Úklid architektury: MASTER_BASELINE §5/§8/§10 a blokátory B1–B4 podle DECISION_LOG",
+      "phase": "M1",
+      "priority": "P1",
+      "status": "todo",
+      "dependencies": [
+        "WI-021",
+        "WI-012"
+      ],
+      "role": "Research",
+      "effort": "S",
+      "goal": "MB tvrdí „nic z tabulky není rozhodnuto“ a blokátory odkazují na vypuštěné OQ (RZ-07, MB §7 K8). Srovnat text s decisions/DECISION_LOG.md bez změny chování kontraktů.",
+      "scope": [
+        "architecture/MASTER_BASELINE.md §5 (C-02, C-03, C-09), §8 R1, nový řádek R8 (gravitace) a §10: stav a odkaz na D-xxx.",
+        "architecture/blockers/B1..B4: vypuštěné OQ nahradit odkazem na UD:211, jednotná jména K1–K3 (HistoryKey, StreamKey, generace ostrova).",
+        "architecture/README.md přepsat na skutečný obsah; integration/INTEGRATION_ROADMAP.md a DEPENDENCY_GRAPH.md označit v titulku jako zastaralé.",
+        "decisions/USER_DECISIONS.md: na konec dvě chybějící otázky (datová páteř, kompatibilita verzí modelů) jako otevřené."
+      ],
+      "acceptance": [
+        "Každá změna stavu cituje D-xxx; nic nerozhodnuté není povýšené; otevřené USER/OQ zůstávají otázkou s doporučením.",
+        "Čísla řádků v MB, B1–B4 a USER_DECISIONS.md, na která odkazují ADR, PE_REGISTER a DECISION_LOG, dál míří na stejný obsah (kontrolní skript nebo výpis 10 odkazů před/po v outboxu).",
+        "grep vypuštěných OQ nad architecture/blockers = 0 mimo výčet UD:211; grep W0[1-9]|worker-0 nad architecture/** = 0.",
+        "verify-hygiene a branch-scope exit 0."
+      ],
+      "verification": [
+        "Orchestrátor: 5 náhodných odkazů ADR -> MB/UD před a po, diff MB proti DECISION_LOG."
+      ],
+      "preferred_agent": "claude",
+      "preferred_model": "sonnet",
+      "write_scope": "architecture/**, integration/INTEGRATION_ROADMAP.md, integration/DEPENDENCY_GRAPH.md, decisions/USER_DECISIONS.md (jen konec)",
+      "risks": "Posun řádků rozbije odkazy z ADR; text se proto mění jen uvnitř existujících řádků."
+    },
+    {
+      "id": "WI-024",
+      "title": "Kontrakt sektoru planety: verze generátoru, hash, kolizní obsah (C# generátor na serveru -> autorita)",
+      "phase": "M3",
+      "priority": "P1",
+      "status": "todo",
+      "dependencies": [
+        "WI-012"
+      ],
+      "role": "Research",
+      "effort": "M",
+      "goal": "D-030 a ADR-016 Otevřené bod 1: C# generátor běží na serveru na vyžádání a autorita přebírá hotové sektory s verzí a hashem. Popsat kontrakt sektoru tak, aby platil při obou výsledcích WI-022 (Rust i C# jádro). Žádný kód.",
+      "scope": [
+        "Nový architecture/contracts/PLANET_SECTOR.md (Proposed): identita sektoru, verze generátoru a profilu, kanonické kódování a hash, obsah (povrch, silnice, sídla, kolize), chování při neshodě, vazba na mutace B3 a replikaci do Unity.",
+        "Inventura dnešního stavu s path:line: co SectorAdapter/AnchorSector/PlanetStreamer dnes vyrábí, co z toho je deterministické a co počítá Unity (PlanetRoad.cs).",
+        "Seznam navazujících implementačních ticketů s velikostí a testy."
+      ],
+      "acceptance": [
+        "Každé pole kontraktu má zdroj (research/gpt path:line, D-xxx, nebo kód path:line) nebo značku „návrh“; čísla jsou „návrh, nezměřeno“.",
+        "Pro oba výsledky WI-022 je napsáno, co se v kontraktu mění a co ne.",
+        "Rozpory uvnitř research/gpt mají obě citace; otázky pro uživatele jsou jen vypsané s doporučením.",
+        "Testovací plán: determinismus hashe, změna verze, poškozený sektor, sektor s mutací."
+      ],
+      "verification": [
+        "Orchestrátor: 5 citací kódu a 5 citací research/gpt proti zdroji."
+      ],
+      "preferred_agent": "claude",
+      "preferred_model": "opus",
+      "write_scope": "architecture/contracts/PLANET_SECTOR.md",
+      "risks": "Kontrakt nesmí předjímat výsledek A/B testu WI-022 ani přijetí ADR."
+    },
+    {
+      "id": "WI-025",
+      "title": "Dílna: obsah venkovních parcel jako data (střelnice 300 m, trafostanice, generátory)",
+      "phase": "W1",
+      "priority": "P2",
+      "status": "todo",
+      "dependencies": [
+        "WI-014"
+      ],
+      "role": "Implementation",
+      "effort": "S",
+      "goal": "D-013 bod 2: střelnice 300 m venku u paty věže. Parcely už jsou v data/workshop/site.v0.json, chybí jejich obsah. Deterministický model rozvržení v C# bez Unity; vykreslení je pozdější ticket.",
+      "scope": [
+        "src/WhatIf.Workshop/SiteLayout.cs: SiteLayoutGenerator.Generate(SiteDef) -> prvky (plotId, kind, kvádr v lokálních souřadnicích parcely).",
+        "Testy v tests/WhatIf.Workshop.Server.Tests."
+      ],
+      "acceptance": [
+        "Deterministické; každý prvek leží uvnitř své parcely a prvky téže parcely se nepřekrývají (test); střelnice má palebnou čáru a terče 300 m od sebe (test).",
+        "Rozměry bez zdroje jsou v kódu i outboxu označené „návrh, nezměřeno“.",
+        "check, hygiene a branch-scope exit 0."
+      ],
+      "verification": [
+        "Orchestrátor: testy a kontrola rozměrů proti WI-016 řádky 1.7 a 1.14."
+      ],
+      "preferred_agent": "claude",
+      "preferred_model": "sonnet",
+      "write_scope": "src/WhatIf.Workshop/SiteLayout.cs, tests/WhatIf.Workshop.Server.Tests/**",
+      "risks": "Nesmí běžet souběžně s měřením WI-022 (check.ps1 zatíží CPU)."
     }
   ],
   "pool_path": "agent_pool",
