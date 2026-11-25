@@ -108,5 +108,9 @@ Hranice měření: `loop-stats.py` čte `usage` z JSONL a USD nepočítá; hrani
 - **Limit relace** přeruší i subagenta; výsledek pak není známý (RG-082, 2026-10-21) — proto
   workery spouští uživatel ([[orchestration-workflow]]).
 - **Compact** zkrátí kontext, transcript zůstává celý: `export-sessions.js --session <id>`.
+- **Kódová stránka podprocesu (WI-022, 2026-11-25):** `subprocess.run(["tasklist", ...], text=True)` pod
+  `python -X utf8` spadne v konzoli CP852 (oddělovač tisíců je bajt 0xFF): čtecí vlákno umře, `stdout`
+  je `None` a pád přijde až o řádek dál. Jinému agentovi s jinou stránkou totéž projde. U systémových
+  nástrojů (`tasklist`, PowerShell, `dotnet`) dávej `encoding="utf-8", errors="replace"`.
 
 Související: `unity-notebook-runs` (race_game), [[workflow-tools]], [[agent-skills]].

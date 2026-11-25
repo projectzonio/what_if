@@ -22,6 +22,9 @@ aliases:
   - EntityId
   - whatif-ffi
   - cargo
+  - A/A kontrola
+  - prokládané měření
+  - thermal drift
 ---
 
 # Rust jádro: kontraktní crates (WI-011)
@@ -45,6 +48,9 @@ Unit testy 13/13. Nezávislá sonda: čas 10^6 × 4 zaokrouhlení, `normalize` 2
 
 ## Past: `normalize` a lokální fyzika (review WI-022, 2026-11-25)
 `normalize` drží `local` v `[0, 32 768)`. Fyzika sektoru počítá v rovině sektoru kolem nuly (x, z ± 152,87 m, výšky −60 až −51 m), takže výsledek `normalize` se do ní **nesmí vracet bez buňky**: záporná souřadnice by skočila o 32 768 m. V harnessu WI-022 tak po prvním tiku leželo 1 018 ze 4 096 koulí v jedné buňce mřížky. Shodný checksum obou jazyků to neodhalil (stejná chyba v obou); odhalilo to srovnání S1 (20–25 ms) s kernelem K4 téhož kroku (3,5 ms). Z běhů 1 a 2 se o jazyku nic neuzavírá, detail `agent_pool/shared/reviews/WI-022.md`.
+
+## Past: A/B měření po jednom procesu na stranu (review WI-022 kolo 3, 2026-11-25)
+Tři běhy A/B testu Rust vs C# neprošly A/A kontrolou (≤ 2 %). Drift stroje jde oběma rameny společně (předehřátí 60 s: 3,45 -> 3,81 ms; sekvenční poloviny 4,65 %, tatáž data prokládaně 0,05 %), pauza 120 s předehřátí ruší a procesy se i v klidu liší o ~1 %. Běh s jedním procesem na stranu projde do 2 % jen v 78,5 % případů (bootstrap 23 procesů, jedna sonda C# na S1a). Řešení pro Rework 3: krátké procesy prokládané po blocích ABBA / BAAB, štítky A1/A2 a B1/B2, A/A z týchž dat jako r. Zadání: `agent_pool/shared/briefs/WI-022.md` Rework 3, data `agent_pool/shared/reviews/WI-022.md` kolo 3. Jazyk dosud neuzavřen.
 
 ## Vazby
 Kontrakty a ID: [[planetary-engine-research]]. C# generátor, který jádro odebírá po sektorech (D-030): [[what-if-planet-engine]], [[worldgen]]. Projekt: [[what-if-project]].
