@@ -20,6 +20,9 @@ namespace WhatIf.PlanetViewer
     public sealed partial class WhatIfRunner : MonoBehaviour
     {
         public static Action<GameObject, VehiclePhysicsAdapter> CarSpawned;
+        public delegate GameObject CarBodySpawner(GameObject prefab, Vector3 pos, Quaternion rot, ref VehicleProfile profile, System.Collections.Generic.List<string> notes);
+        /// <summary>Optional body source of another host (car packages, a car model that changes the spec and the collider). Null: the placeholder prefab with moving wheels.</summary>
+        public static CarBodySpawner SpawnBody;
 
         public GameObject carPrefab;
         public Camera cam;
@@ -183,7 +186,8 @@ namespace WhatIf.PlanetViewer
                 if (plugin == null) { rep.error = "physics plugin not available"; Check("physics plugin created", false, PhysicsPluginSource.NameFromCommandLine() + ": " + PhysicsPluginSource.WhyNotOffered(PhysicsPluginSource.NameFromCommandLine())); return false; }
             }
             if (carPrefab == null) { rep.error = "carPrefab is not assigned"; Check("car prefab assigned", false, rep.error); return false; }
-            car = Instantiate(carPrefab, pos, rot);
+            if (SpawnBody != null) car = SpawnBody(carPrefab, pos, rot, ref profile, rep.notes);
+            else { car = Instantiate(carPrefab, pos, rot); PlanetCarWheels.Attach(car, profile); }
             car.name = profile.Spec.Id;
             rb = car.GetComponent<Rigidbody>();
             Transform colT = car.transform.Find(profile.Dto.model.colliderNode);
