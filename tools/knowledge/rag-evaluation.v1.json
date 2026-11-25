@@ -168,6 +168,15 @@
       ]
     },
     {
+      "id": "wi-master-baseline",
+      "query": "MASTER_BASELINE stav rozhodnutí D-xxx otevřené USER R8 kdo skládá gravitaci StreamKey HistoryKey",
+      "top": 5,
+      "expectedAny": [
+        "architecture/MASTER_BASELINE.md",
+        "wiki/concept/planetary-engine-research.md"
+      ]
+    },
+    {
       "id": "wi-core-rust",
       "query": "RevisionVector chybějící složka neprokázané pokrytí Rust crate",
       "top": 5,
