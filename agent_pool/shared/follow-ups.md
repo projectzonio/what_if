@@ -58,3 +58,6 @@
 ## Z review WI-024, kolo 3 (2026-11-25)
 - Ticket 2 z `PLANET_SECTOR` (kanonický payload): doplnit pět drobností z `reviews/WI-024.md` kolo 3 (dvojí `N_rp`, prázdné části silnic, množina `settlements[]`, rozsah `failed_sources[]` + tabulka `reason_code`, verze formátu v hashi).
 - [x] (WI-024) Wiki stránka pro `architecture/contracts/`: `what-if-planet-sector-contract`.
+
+## Z review WI-025, kolo 2 (2026-11-25)
+- `SiteModel.cs` `PlotKinds`: doplnit `range-300` a přesunout tam `SiteLayoutGenerator.Range300PlotKind`, až bude ticket vlastnit `SiteModel.cs` (nejspíš vykreslení parcel).

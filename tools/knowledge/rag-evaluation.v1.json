@@ -238,6 +238,15 @@
         "wiki/entity/whatif-core-rust.md",
         "agent_pool/shared/reviews/WI-022.md"
       ]
+    },
+    {
+      "id": "wi-site-layout",
+      "query": "obsah venkovních parcel střelnice 300 m trafostanice generátory SiteLayoutGenerator překryv transformátorů",
+      "top": 5,
+      "expectedAny": [
+        "wiki/entity/workshop.md",
+        "agent_pool/shared/reviews/WI-025.md"
+      ]
     }
   ]
 }

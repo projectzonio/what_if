@@ -28,3 +28,4 @@
 - [[whatif-core-rust]]: past `normalize` vrácené do lokální fyziky (review WI-022), výsledky běhů 1 a 2 neplatné; RAG případ `wi-normalize-feedback-trap`.
 - [[agent-harness-traps]]: kódová stránka podprocesu (`tasklist` pod `-X utf8`, review WI-022 kolo 2); RAG případ `wi-subprocess-codepage-trap`.
 - [[whatif-core-rust]]: past A/B měření po jednom procesu na stranu, prokládané bloky ABBA (review WI-022 kolo 3); RAG případ `wi-ab-interleave-trap`.
+- [[workshop]]: obsah venkovních parcel `SiteLayout.cs` (WI-025), past minima parcely psaného zvlášť; RAG případ `wi-site-layout`.

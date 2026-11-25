@@ -4,6 +4,7 @@ sources:
   - src/WhatIf.Workshop/BuildingModel.cs
   - src/WhatIf.Workshop/BuildingGenerator.cs
   - src/WhatIf.Workshop/SiteModel.cs
+  - src/WhatIf.Workshop/SiteLayout.cs
   - src/WhatIf.Workshop/Modules.cs
   - src/WhatIf.Workshop/Elevator.cs
   - src/WhatIf.Workshop/Clock.cs
@@ -28,8 +29,10 @@ sources:
   - agent_pool/shared/briefs/WI-015.md
   - agent_pool/shared/reviews/WI-016.md
   - agent_pool/shared/reviews/WI-015.md
+  - agent_pool/shared/reviews/WI-025.md
+  - agent_pool/shared/briefs/WI-025.md
   - decisions/USER_DECISIONS.md
-updated: 2026-11-24
+updated: 2026-11-25
 status: provisional
 aliases:
   - dílna
@@ -41,6 +44,8 @@ aliases:
   - motokárová hala
   - střelnice
   - datacentrum
+  - trafostanice
+  - venkovní parcela
 ---
 
 # Dílna (Workshop): mrakodrap s holými patry ve velkoměstě Planety 2.0
@@ -74,6 +79,13 @@ Fáze W1. Uživatel 2026-11-23: „Mrakodrap ve městě, trafostanice + generát
 - Data jsou v `data/workshop/`. `building.skyscraper.v0.json` = spec z WI-016: 160 × 120 m, 108 pater, 414,8 m, jádro 36 × 20 m na (62, 50), 8 výtahů 4 × 4 m a 2 schodiště, 6 pásů (patro 5 `karting` je hala, 0 vnitřních sloupů). `site.v0.json` obsahuje věž, trafostanici, generátory, venkovní střelnici `range-300` (320 × 30 m) a ulice. `modules.v0.json` určuje výběr modulů. Pořadí hledání výběru: `--modules-file` > `<state-dir>/modules.v0.json` > `data/workshop`.
 - Stav osazenstva je `<state-dir>/state.v0.json`. Zapisuje se atomicky (tmp + rename) a po restartu se načte.
 - `totalHeight` je součet floatů (`414.8000000000007`). Výšky proto porovnávej s tolerancí.
+
+## Obsah venkovních parcel (WI-025, `src/WhatIf.Workshop/SiteLayout.cs`)
+- `SiteLayoutGenerator.Generate(SiteDef)` vrací `SiteElementDef[]` (kvádry `x, y, z, width, height, depth`, lokálně v parcele, jen z jejího obdélníku). Neznámý druh parcely nevrací nic. Server ani Unity ho zatím nevolají, vykreslení je pozdější ticket.
+- `site.v0.json` dává 45 prvků: střelnice (palebná a terčová čára přesně 300 m od sebe, zadní val, 2 boční), trafostanice (4 transformátory, domek, 4 díly plotu), generátory (27 kontejnerů, 4 díly plotu). Počty a 300 m jsou z WI-016 ř. 1.4, 1.14 a 1.15, rozměry prvků jsou „návrh, nezměřeno“.
+- Příliš malá parcela hodí `ArgumentException`. Minimum se počítá z týchž konstant jako umístění (trafostanice 30 × 46 m).
+- Past: kolo 1 mělo minimum psané zvlášť a 214 rozměrů trafostanice vrátilo překrývající se transformátory; test jedné velikosti to neviděl. Generátor nad libovolným obdélníkem proto testuj přes rozsah rozměrů.
+- Druh `range-300` je konstanta `SiteLayoutGenerator.Range300PlotKind`, v `PlotKinds` chybí.
 
 ## Unity klient (WI-015, v race_game, schválen 2026-11-24)
 - Kód je v repu race_game (merge `9146628d`): `engine-unity/NightRacer/Assets/Scripts/Workshop/` (namespace `WhatIf.Workshop.Client`, asmdef bez `Assembly-CSharp`, jediná reference `WhatIf.Workshop.dll`), scéna `Assets/Scenes/Workshop.unity`, builder `Assets/Editor/WorkshopBuilder.cs`. Tento repo nese jen evidenci (`agent_pool/shared/reviews/WI-015.md`).

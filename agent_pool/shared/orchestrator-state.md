@@ -3,14 +3,14 @@
 Přepisuje se (ne připisuje) na konci každé relace orchestrátora. Nástroj: `python -X utf8 -I tools/review/trim-handover.py` (limit 12 kB).
 
 ## Resume here
-**2026-11-25 (orchestrátor pod supervizorem): WI-022 v Rework 2 (oprava runneru + měření), běží sám. WI-025 čeká v `review` na vydání reworku.**
-- **WI-022** `in_progress`, Rework 2 (`reviews/WI-022.md` kolo 2). Implementace Reworku 1 přijatá po čtení obou ramen, checksumy shodné, zátěž v mezích, `check.ps1` a hygiene exit 0. Runner padal v konzoli CP852 (`tasklist`), worker to opraví a pustí `run_ab.py`. `main` je ve větvi sloučený. Jazyk stále nerozhodnut.
-- **WI-025** zrevidován, výsledek **rework 1** (`reviews/WI-025.md`): překryv transformátorů u 214 z 1 435 přijatých rozměrů trafostanice. Oddíl `## Rework 1` je v briefu hotový. `pool.py rework` zatím nevydán schválně: preflight runneru WI-022 odmítá každý jiný ticket `in_progress`.
-- **WI-017** technicky OK, zůstává v `review` (čeká jen na jízdu uživatele, nemergováno; `reviews/WI-017.md`).
-- Bez pushe na GitHub (uživatel).
+**2026-11-25 (orchestrátor pod supervizorem): WI-022 Rework 3 a WI-025 Rework 1 vydané, běží samy ve stejné dávce.**
+- **WI-022** `in_progress`, Rework 3 (`reviews/WI-022.md` kolo 3). Běh 3 neplatný (A/A exit 3: S1a 2,55 / 6,10 / 6,52 %), worker to hlásil poctivě. Příčina z dat: drift stroje společný oběma ramenům, pauza 120 s z mého Reworku 1 a rozptyl ~1 % mezi procesy. Sonda orchestrátora (jen C#, S1a) ukázala, že prokládané bloky (8 procesů na štítek) mají A/A projít. Rework 3 mění **jen** `run_ab.py` (prokládané bloky ABBA, A/A z týchž dat) a **neměří**. Kód ramen se nemění. Jazyk nerozhodnut.
+- **WI-025** `in_progress`, Rework 1 (minimum parcely trafostanice + test rozsahu). Oba tickety mají řádek `SPUŠTĚNÍ:`.
+- **WI-017** technicky OK, v `review` (čeká na jízdu uživatele, nemergováno).
+- `main` sloučen do větví WI-022 a WI-025. Bez pushe na GitHub (uživatel).
 
 ## Decisions inbox (user)
-- **Pro dohled (měření WI-022, tato dávka):** běh musí mít klidný notebook, jinak runner skončí exit 2 (systém > 5 %) nebo 3 (A/A). Při něm nespouštět selftesty supervizoru ani další agenty. Sonda orchestrátora: cizí zátěž 28 % zvedla jednotlivá opakování až o 30 %.
+- **Pro dohled (příští dávka, měření WI-022):** měření pustí až další orchestrátor po review runneru. Běh potřebuje klidný notebook ~18 min (odhad, nezměřeno), jinak exit 2. Ve sondě 2026-11-25 kolem 11:39 běžela 70 s neznámá zátěž 27–53 % systému (viníka neznám, jen časově blízké spuštění svchost.exe a WmiPrvSE). Při měření nespouštět selftesty supervizoru ani další agenty.
 - **Pokyn uživatele 2026-11-25:** „po uvolnění ticketů se má orchestrátor vypnout, po dokončení workerů znovu zavolat -> review -> rework/release ticketů -> vypnout“. Supervizor volá orchestrátora jednou za dávku; na workery ani měření nečekej s otevřeným oknem.
 - **Pokyn uživatele 2026-11-25 (přes dohled):** „Pak potřebuji zablokovat RG tickety a nechat k práci pouze WI“ a „Budeš moje spojka s PC, jsem v práci a tato session je na /remote-control. Zapni supervizor.“ Výklad dohledu:
   - RG tickety jsou `blocked`, pracuje se jen na WI. Běží supervizor, workery dostává přednostně agy (ke každému handoffu/reworku `launch-line`).
@@ -34,10 +34,9 @@ Přepisuje se (ne připisuje) na konci každé relace orchestrátora. Nástroj: 
 - Push do `projectzonio/what_if`: uživatel 2026-11-24 řekl ne, vše zůstává lokálně.
 
 ## Next step
-1. **WI-025 rework vydej hned, jak WI-022 není `in_progress`:** sloučit `main` do `agent/claude/WI-025`, `pool.py rework WI-025`, `make-prompt.py rework WI-025`, `launch-line WI-025 --model sonnet --effort medium`. Nevydávej ho ve stejné dávce s dalším měřením WI-022.
-2. **Review WI-022 Rework 2:** r, MAD a pravidlo přepočítat ze surových `results/ab_results.json`, A/A ≤ 2 % u S1a, S1b, S2, `chk` obou A/A běhů shodné, zátěž v mezích (druhý svět nezměřen), `sys_busy_pct`, celek ≤ 30 min, vyloučený podíl 0, diff proti `8abb322` jen v `run_ab.py` a výsledcích. Pravidlo a prahy beze změny. Výsledek jako nový D-xxx (D-018, D-031, ADR-016 část 1, `AGENTS.md`, wiki `whatif-core-rust`; ADR přijímá uživatel).
-3. **Neplatné měření** (exit 2 / 3): neladit kód ramen. Exit 2 = najdi, co notebook vytěžuje, a pusť měření znovu; exit 3 = diagnóza A/A ze surových opakování a `sys_busy_pct`, je to třetí neplatný běh, takže změnit mechanismus měření, ne zopakovat.
-4. **Review WI-025 Rework 1:** test rozsahu musí selhat na `ec86b0c` (26 × 40), výstup pro `site.v0.json` beze změny. Potom merge, approve, wiki `workshop` (`SiteLayout.cs` do `sources:`), RAG případ.
-5. **Po verdiktu jízdy WI-017:** OK -> merge obou větví (`--no-ff`), ověřit, že `workshop-v1` (`d962464`) je předkem what_if main, `pool.py approve WI-017 --evidence agent_pool/shared/reviews/WI-017.md`, wiki `workshop` (`KartTrack.cs`, `sync-car.ps1` + `package-plugins.ps1`, pravidlo platnosti měření), RAG případ. FAIL -> `## Rework 2`, změnit mechanismus, ne záplatovat.
-6. Tickety z `PLANET_SECTOR` §9 založit až po přijetí kontraktu uživatelem a výsledku WI-022; 1a stojí na RG-237 (`blocked`). Drobnosti pro ticket 2 jsou ve `follow-ups.md`.
-7. RG tickety jsou `blocked` (pokyn uživatele). RG-224 (GPU) neběží souběžně s měřením WI-022.
+1. **Review WI-022 Rework 3 (runner):** diff proti `a36858c` jen `run_ab.py`, `results/`, `RESULTS.md` (kód ramen beze změny); pravidlo, prahy a acceptance beze změny; pořadí bloků, A/A pro obě ramena, rušený proces > 18 %, exit 2 / 3, `--selftest`, `--smoke` exit 0 (`AB` poměr ze smoke nikam nepiš). Potom **Rework 4 = jen měření** (žádné další úpravy): nesmí být vydán s jiným ticketem `in_progress` (preflight), `launch-line WI-022 --model sonnet --gpu yes`.
+2. **Review výsledku měření:** r, MAD, pravidlo a A/A (6 hodnot ≤ 2 %) přepočítat ze surových dat; `chk`, zátěž, celek ≤ 30 min, vyloučený podíl 0. Verdikt se zapíše jako D-xxx (D-018, D-031, ADR-016 část 1, `AGENTS.md`, wiki `whatif-core-rust`; ADR přijímá uživatel). Exit 3 podruhé = mechanismus vyčerpán, nezkoušet dál: sepsat uživateli volby (delší měření s víc procesy, nebo rozhodnout bez měření), jinak `WAIT_USER`.
+3. **Review WI-025 Rework 1:** test rozsahu musí selhat na `ec86b0c` (26 × 40), výstup pro `site.v0.json` beze změny, `check`/hygiene/branch-scope. Potom merge, approve, wiki `workshop` (`SiteLayout.cs` do `sources:`), RAG případ.
+4. **Po verdiktu jízdy WI-017:** OK -> merge obou větví (`--no-ff`), ověřit, že `workshop-v1` (`d962464`) je předkem what_if main, `pool.py approve WI-017 --evidence agent_pool/shared/reviews/WI-017.md`, wiki `workshop` (`KartTrack.cs`, `sync-car.ps1` + `package-plugins.ps1`, pravidlo platnosti měření), RAG případ. FAIL -> `## Rework 2`, změnit mechanismus, ne záplatovat.
+5. Tickety z `PLANET_SECTOR` §9 založit až po přijetí kontraktu uživatelem a výsledku WI-022; 1a stojí na RG-237 (`blocked`). Drobnosti pro ticket 2 jsou ve `follow-ups.md`.
+6. RG tickety jsou `blocked` (pokyn uživatele). RG-224 (GPU) neběží souběžně s měřením WI-022.

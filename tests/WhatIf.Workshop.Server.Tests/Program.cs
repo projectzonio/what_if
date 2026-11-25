@@ -45,6 +45,7 @@ internal static class Program
 
         TestServerProjectConstraintsAndModuleDecoupling(repoRoot);
         TestSkyscraperAndSiteDataFiles(repoRoot);
+        TestSiteLayoutGenerator(repoRoot);
         await TestLiveServerEndpointsWebSocketPersistenceAndModuleSwapAsync(repoRoot);
 
         Console.WriteLine(_failures == 0
@@ -250,6 +251,204 @@ internal static class Program
         Check("site.v0.json contains building (160x120), substation (40x60), generator-yard (~2700 m2), range-300 (>=300x20), and streets",
             hasBuildingPlot && hasSubstationPlot && hasGeneratorPlot && hasRange300Plot && hasStreetPlot);
         Check("site.v0.json plots do not overlap", !plotsOverlap, overlapDetail);
+    }
+
+    private static void TestSiteLayoutGenerator(string repoRoot)
+    {
+        string siteJson = File.ReadAllText(Path.Combine(repoRoot, "data", "workshop", "site.v0.json"), Encoding.UTF8);
+        SiteDef site = JsonSerializer.Deserialize<SiteDef>(siteJson, WorkshopProtocol.JsonOptions)!;
+
+        SiteElementDef[] first = SiteLayoutGenerator.Generate(site);
+        SiteElementDef[] second = SiteLayoutGenerator.Generate(site);
+
+        bool deterministic = first.Length == second.Length && first.Length > 0;
+        for (int i = 0; deterministic && i < first.Length; i++)
+        {
+            SiteElementDef a = first[i];
+            SiteElementDef b = second[i];
+            if (!string.Equals(a.plotId, b.plotId, StringComparison.Ordinal)
+                || !string.Equals(a.kind, b.kind, StringComparison.Ordinal)
+                || a.x != b.x
+                || a.y != b.y
+                || a.z != b.z
+                || a.width != b.width
+                || a.height != b.height
+                || a.depth != b.depth)
+            {
+                deterministic = false;
+            }
+        }
+        Check("SiteLayoutGenerator is deterministic on site.v0.json", deterministic, $"elements={first.Length}");
+
+        var plotsById = new Dictionary<string, PlotDef>(StringComparer.Ordinal);
+        foreach (PlotDef p in site.plots)
+        {
+            plotsById[p.id] = p;
+        }
+
+        bool allInside = true;
+        string insideDetail = "";
+        bool anyOverlap = false;
+        string overlapDetail = "";
+
+        var elementsByPlot = new Dictionary<string, List<SiteElementDef>>(StringComparer.Ordinal);
+        foreach (SiteElementDef el in first)
+        {
+            if (!plotsById.TryGetValue(el.plotId, out PlotDef? plot))
+            {
+                allInside = false;
+                insideDetail = $"unknown plotId '{el.plotId}'";
+                break;
+            }
+            if (el.width <= 0 || el.height <= 0 || el.depth <= 0 || el.y < -Eps
+                || !RectInside(el.x, el.z, el.width, el.depth, 0.0, 0.0, plot.width, plot.depth))
+            {
+                allInside = false;
+                insideDetail = $"{el.plotId}/{el.kind} ({el.x},{el.y},{el.z} {el.width}x{el.height}x{el.depth}) outside {plot.width}x{plot.depth}";
+                break;
+            }
+            if (!elementsByPlot.TryGetValue(el.plotId, out List<SiteElementDef>? list))
+            {
+                list = new List<SiteElementDef>();
+                elementsByPlot[el.plotId] = list;
+            }
+            for (int j = 0; j < list.Count; j++)
+            {
+                SiteElementDef prev = list[j];
+                if (RectsOverlap(el.x, el.z, el.width, el.depth, prev.x, prev.z, prev.width, prev.depth))
+                {
+                    anyOverlap = true;
+                    overlapDetail = $"{el.plotId}: {prev.kind} overlaps {el.kind}";
+                    break;
+                }
+            }
+            list.Add(el);
+        }
+        Check("SiteLayoutGenerator elements lie inside their plots", allInside, insideDetail);
+        Check("SiteLayoutGenerator elements on the same plot do not overlap", !anyOverlap, overlapDetail);
+
+        // Verify range-300: firing-line, target-line at 300 m, backstop-berm, 2 side-berms
+        List<SiteElementDef> rangeEls = elementsByPlot.TryGetValue("range-300", out var rList) ? rList : new List<SiteElementDef>();
+        SiteElementDef? firingLine = rangeEls.Find(e => e.kind == SiteElementKinds.FiringLine);
+        SiteElementDef? targetLine = rangeEls.Find(e => e.kind == SiteElementKinds.TargetLine);
+        int backstops = rangeEls.FindAll(e => e.kind == SiteElementKinds.BackstopBerm).Count;
+        int sideBerms = rangeEls.FindAll(e => e.kind == SiteElementKinds.SideBerm).Count;
+        double rangeDistance = (firingLine != null && targetLine != null)
+            ? Math.Abs((targetLine.x + targetLine.width * 0.5) - (firingLine.x + firingLine.width * 0.5))
+            : -1.0;
+        Check("range-300 has firing-line, target-line at 300 m, backstop-berm, and 2 side-berms",
+            firingLine != null && targetLine != null && backstops == 1 && sideBerms == 2 && Math.Abs(rangeDistance - 300.0) < Eps,
+            $"dist={rangeDistance}, backstops={backstops}, sideBerms={sideBerms}");
+
+        // Verify substation: 4 transformers, 1 control-house, fence
+        List<SiteElementDef> subEls = elementsByPlot.TryGetValue("substation", out var sList) ? sList : new List<SiteElementDef>();
+        int transformers = subEls.FindAll(e => e.kind == SiteElementKinds.Transformer).Count;
+        int controlHouses = subEls.FindAll(e => e.kind == SiteElementKinds.ControlHouse).Count;
+        int subFences = subEls.FindAll(e => e.kind == SiteElementKinds.Fence).Count;
+        Check("substation has 4 transformers, 1 control-house, and perimeter fence",
+            transformers == 4 && controlHouses == 1 && subFences == 4,
+            $"transformers={transformers}, controlHouses={controlHouses}, fences={subFences}");
+
+        // Verify generator-yard: generator containers and fence
+        List<SiteElementDef> genEls = elementsByPlot.TryGetValue("generator-yard", out var gList) ? gList : new List<SiteElementDef>();
+        int genContainers = genEls.FindAll(e => e.kind == SiteElementKinds.GeneratorContainer).Count;
+        int genFences = genEls.FindAll(e => e.kind == SiteElementKinds.Fence).Count;
+        Check("generator-yard has generator containers and perimeter fence",
+            genContainers == 27 && genFences == 4,
+            $"containers={genContainers}, fences={genFences}");
+
+        // Verify unknown / non-outdoor plot kinds return empty
+        var unknownSite = new SiteDef
+        {
+            id = "unknown-site",
+            plots = new[]
+            {
+                new PlotDef { id = "p-unknown", kind = "helipad", x = 0, z = 0, width = 50, depth = 50 },
+                new PlotDef { id = "p-empty", kind = PlotKinds.Empty, x = 50, z = 0, width = 50, depth = 50 },
+                new PlotDef { id = "p-street", kind = PlotKinds.Street, x = 0, z = 50, width = 100, depth = 12 },
+                new PlotDef { id = "p-building", kind = PlotKinds.Building, x = 0, z = 70, width = 100, depth = 100 }
+            }
+        };
+        SiteElementDef[] unknownResult = SiteLayoutGenerator.Generate(unknownSite);
+        Check("unknown and non-outdoor plot kinds return empty", unknownResult.Length == 0, $"count={unknownResult.Length}");
+
+        // Verify Z-major range-300 orientation
+        var zRangeSite = new SiteDef
+        {
+            id = "z-range",
+            plots = new[] { new PlotDef { id = "r-z", kind = SiteLayoutGenerator.Range300PlotKind, x = 0, z = 0, width = 30, depth = 320 } }
+        };
+        SiteElementDef[] zRangeEls = SiteLayoutGenerator.Generate(zRangeSite);
+        SiteElementDef? zFiring = Array.Find(zRangeEls, e => e.kind == SiteElementKinds.FiringLine);
+        SiteElementDef? zTarget = Array.Find(zRangeEls, e => e.kind == SiteElementKinds.TargetLine);
+        double zDist = (zFiring != null && zTarget != null)
+            ? Math.Abs((zTarget.z + zTarget.depth * 0.5) - (zFiring.z + zFiring.depth * 0.5))
+            : -1.0;
+        Check("Z-major range-300 places firing-line and target-line 300 m apart along Z",
+            zFiring != null && zTarget != null && Math.Abs(zDist - 300.0) < Eps,
+            $"zDist={zDist}");
+
+        // Dimension sweep: every integer (width, depth) must either throw ArgumentException or produce valid non-overlapping elements
+        CheckPlotDimensionSweep("substation", PlotKinds.Substation, 20, 60, 30, 80);
+        CheckPlotDimensionSweep("generator-yard", PlotKinds.GeneratorYard, 5, 80, 5, 80);
+        CheckPlotDimensionSweep("range-300 X-major", SiteLayoutGenerator.Range300PlotKind, 300, 340, 3, 40);
+        CheckPlotDimensionSweep("range-300 Z-major", SiteLayoutGenerator.Range300PlotKind, 3, 40, 300, 340);
+    }
+
+    private static void CheckPlotDimensionSweep(string label, string plotKind, int minW, int maxW, int minD, int maxD)
+    {
+        int accepted = 0;
+        string firstFailure = "";
+
+        for (int w = minW; w <= maxW && firstFailure.Length == 0; w++)
+        {
+            for (int d = minD; d <= maxD && firstFailure.Length == 0; d++)
+            {
+                var site = new SiteDef
+                {
+                    id = "sweep",
+                    plots = new[]
+                    {
+                        new PlotDef { id = "p", kind = plotKind, x = 0, z = 0, width = w, depth = d }
+                    }
+                };
+
+                SiteElementDef[] els;
+                try
+                {
+                    els = SiteLayoutGenerator.Generate(site);
+                }
+                catch (ArgumentException)
+                {
+                    continue;
+                }
+
+                accepted++;
+                for (int i = 0; i < els.Length && firstFailure.Length == 0; i++)
+                {
+                    SiteElementDef el = els[i];
+                    if (el.width <= 0 || el.height <= 0 || el.depth <= 0 || el.y < -Eps
+                        || !RectInside(el.x, el.z, el.width, el.depth, 0.0, 0.0, w, d))
+                    {
+                        firstFailure = $"{w}x{d}: {el.kind} ({el.x},{el.y},{el.z} {el.width}x{el.height}x{el.depth}) outside";
+                        break;
+                    }
+                    for (int j = 0; j < i; j++)
+                    {
+                        SiteElementDef prev = els[j];
+                        if (RectsOverlap(el.x, el.z, el.width, el.depth, prev.x, prev.z, prev.width, prev.depth))
+                        {
+                            firstFailure = $"{w}x{d}: {prev.kind} overlaps {el.kind}";
+                            break;
+                        }
+                    }
+                }
+            }
+        }
+
+        Check($"{label} sweep ({minW}-{maxW} x {minD}-{maxD}) has >= 1 valid size and no invalid/overlapping layouts",
+            accepted > 0 && firstFailure.Length == 0,
+            firstFailure.Length > 0 ? firstFailure : $"accepted={accepted}");
     }
 
     private static async Task TestLiveServerEndpointsWebSocketPersistenceAndModuleSwapAsync(string repoRoot)
