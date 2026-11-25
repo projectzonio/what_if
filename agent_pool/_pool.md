@@ -4,7 +4,7 @@ Generováno z task_pool.json. Queue není spuštěný OS proces.
 
 ## Stav
 
-{"done": 21, "blocked": 1, "review": 3}
+{"done": 21, "blocked": 1, "review": 1, "in_progress": 2}
 
 ## Ready (volné)
 
@@ -13,5 +13,5 @@ Generováno z task_pool.json. Queue není spuštěný OS proces.
 
 - WI-008: blocked / — / — — User 2026-11-24: research/worker-0N (W01-W09) je jen nastrel, smazan a zakazan; WI-008 psal integracni poznamky do research/worker-0N -> bez predmetu, preformulovat nebo zrusit.
 - WI-017: review / complete / claude —
-- WI-022: review / complete / claude —
-- WI-025: review / complete / claude —
+- WI-022: in_progress / running / claude —
+- WI-025: in_progress / running / claude —
