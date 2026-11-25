@@ -65,7 +65,9 @@ Jeden rejstřík rozhodnutí. Sjednocuje rozhodnutí uživatele a přijaté volb
 | D-035 | 2026-11-25 13:00 | uživatel | Doslova „3. Ano“ na otázku: potvrdit RZ-06. Gravitaci skládá a aplikuje jen Physics Runtime; Gravity Service vlastní providery. Výběr těles s detailním modelem (USER-008) rozhodnut není. | Final:113, :475; gpt02:60, :650, :754; MB:38; UD „Odpovědi uživatele 2026-11-25“ | platí; uzavírá RZ-06 (R8), potvrzuje D-028 | PE-005; ADR-003 bod 2; C-07 |
 | D-036 | 2026-11-25 13:40 | uživatel | Doslova „3. Ano“ a „4. Ano“ na otázky návrhu V1: smí se data stáhnout na D:; smí být v repu data s licencí BSD a public domain, s licenčním záznamem u každé sady. Zadaná je společná část variant A, B i C: vektory ERFA a `leap-seconds.list`. Varianta A/B/C (tedy odklad porovnání se SPICE a JPL) v odpovědi není a rozhodnutá není. Jiné licence (CC-BY, ShareAlike), herní obsah (CC0) a data Dílny tím dotčené nejsou. | `agent_pool/shared/navrh-V1-casova-data.md`; UD „Odpovědi uživatele 2026-11-25 (13:40)“ | platí; rozhoduje část OQ-33 | PE-002; ADR-001, ADR-002; WI-026 |
 | D-037 | 2026-11-25 13:40 | uživatel | Doslova „2. Obojí“ na otázku USER-001: reálná i fiktivní nebeská tělesa. | `agent_pool/shared/navrh-V1-casova-data.md`; UD:97-102; UD „Odpovědi uživatele 2026-11-25 (13:40)“ | platí; uzavírá USER-001 | PE-004, PE-019; ADR-002 bod 2 (mapování na astronomický čas je volitelné) |
-| D-038 | 2026-11-25 13:40 | uživatel; výklad kapsle orchestrátor | Doslova: „Dílna musí existovat ve dvou realitách, jedna realita je frontend pro zonio, musí umožnit manipulaci s časem. Druhá (herní varianta) reflektuje herní čas serveru. Proto má mít dílna časovou kapsli. Pokud pro manipulaci času stačí 1 realita (zrychlené běhy chytají longterm bugy)- tak stačí 1 realita.“ Výklad (ne slova uživatele): kapsle = oddělený čas reality 1; v realitě 2 z výroku bublina neplyne. | UD „Odpovědi uživatele 2026-11-25 (13:40)“ | platí; potvrzuje D-019 a D-029, RZ-03 zůstává uzavřený | PE-001; ADR-010; Dílna (wiki workshop) |
+| D-038 | 2026-11-25 13:40 | uživatel; výklad kapsle orchestrátor | Doslova: „Dílna musí existovat ve dvou realitách, jedna realita je frontend pro zonio, musí umožnit manipulaci s časem. Druhá (herní varianta) reflektuje herní čas serveru. Proto má mít dílna časovou kapsli. Pokud pro manipulaci času stačí 1 realita (zrychlené běhy chytají longterm bugy)- tak stačí 1 realita.“ Výklad (ne slova uživatele): kapsle = oddělený čas reality 1; v realitě 2 z výroku bublina neplyne. | UD „Odpovědi uživatele 2026-11-25 (13:40)“ | platí v části dvou realit; výklad kapsle je nahrazen D-040 (kapsle není); potvrzuje D-019 a D-029, RZ-03 zůstává uzavřený | PE-001; ADR-010; Dílna (wiki workshop) |
+| D-039 | 2026-11-25 ~13:50 | uživatel | Doslova „Varianta A, beru doporučení.“ na otázku 1 návrhu V1. Referencí časových vektorů V1 jsou ERFA a tabulka přestupných sekund; porovnání se SPICE a JPL (gpt01:1260) se odkládá k nebeské mechanice, neruší se. IERS a ostatní sady OQ-33 rozhodnuté nejsou. | `agent_pool/shared/navrh-V1-casova-data.md`; UD „Odpovědi uživatele 2026-11-25 (13:50)“ | platí; rozhoduje další část OQ-33, doplňuje D-036 | PE-002; ADR-001, ADR-002; WI-026 |
+| D-040 | 2026-11-25 ~13:50 | uživatel | Doslova „Časovou bublinu/kapsli vynecháme- uděláme 2 reality.“ Dílna má dvě reality (D-029, D-038), časová kapsle ani bublina nebude v žádné z nich jako zvláštní mechanismus. | UD „Odpovědi uživatele 2026-11-25 (13:50)“ | platí; nahrazuje výklad kapsle v D-038, potvrzuje D-029 | PE-001; ADR-010; Dílna (wiki workshop) |
 
 Procesní rozhodnutí PD-001..006 (autonomie, pořadí zdrojů, převzetí race_game, model a rozpočet, kapacita workerů, externí GPT práce) žijí v PD a sem se neopisují. Výjimkou je D-027, protože mění, které zdroje rozhodnutí platí.
 
@@ -85,8 +87,8 @@ Procesní rozhodnutí PD-001..006 (autonomie, pořadí zdrojů, převzetí race_
 
 | ADR | Stav (hlavička ADR) | Rozhodnutí |
 | --- | --- | --- |
-| ADR-001 | Accepted (conditional) | D-021; vektory V1 ve WI-026 (D-036) |
-| ADR-002 | Proposed | D-021 (OQ-04 uzavřeno), D-037 (USER-001 uzavřeno), D-036 (část OQ-33); zbytek OQ-33 (SPICE, JPL, IERS) otevřený |
+| ADR-001 | Accepted (conditional) | D-021; vektory V1 ve WI-026 (D-036, rozsah D-039) |
+| ADR-002 | Proposed | D-021 (OQ-04 uzavřeno), D-037 (USER-001 uzavřeno), D-036 a D-039 (část OQ-33: ERFA + přestupné sekundy, SPICE/JPL odloženo); IERS otevřené |
 | ADR-003 | Proposed | D-028 + D-035 (bod 2 rozhodnut, RZ-06 uzavřen); USER-008 (výběr těles) otevřené |
 | ADR-004 | Proposed | D-018 (jazyk); OQ-19 a backend otevřené |
 | ADR-005 | Proposed (conditional) | D-018 (jazyk); ECS knihovna otevřená |
@@ -104,7 +106,7 @@ Procesní rozhodnutí PD-001..006 (autonomie, pořadí zdrojů, převzetí race_
 
 ## Otevřené (nejsou rozhodnutí)
 
-- **V UD jako otázky:** USER-006, USER-007, USER-008, USER-010; OQ-06, OQ-18, OQ-19, OQ-24, OQ-32 (zbytek), OQ-33 (zbytek po D-036); B1–B4; operace odvozených větví; tři otázky Dílny (UD:178-199). OQ-05 je validační parametr (UD:210).
+- **V UD jako otázky:** USER-006, USER-007, USER-008, USER-010; OQ-06, OQ-18, OQ-19, OQ-24, OQ-32 (zbytek), OQ-33 (zbytek po D-036 a D-039); B1–B4; operace odvozených větví; tři otázky Dílny (UD:178-199). OQ-05 je validační parametr (UD:210).
 - **Ze zdrojů, do UD doplněno ve WI-023 (UD:240-252, stále otevřené):** zonio:261 (bod 4: „Datové zdroje: schválit páteř WDI + Eurostat + OECD + ČSÚ + ČNB ARAD + GDELT; V-Dem jen s oddělenými daty (ShareAlike); IMF, ACLED a FRED s copyrightem vyloučit.“). Je to licence a zdroj dat, tedy rozhodnutí uživatele. RZ-03 (bublina) a RZ-05 (zrychlení v kampani) uzavřelo D-029. Z gpt04:1524: samostatné rozhodnutí o kompatibilitě verzí modelů před implementací perzistence.
 - Vypuštěné OQ (OQ-09, 10, 11, 17, 20..23, 25..29, 31) se nevracejí (UD:211).
 

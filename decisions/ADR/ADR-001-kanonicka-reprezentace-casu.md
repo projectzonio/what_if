@@ -1,6 +1,6 @@
 # ADR-001: Kanonická reprezentace času
 
-- **Stav:** Accepted (conditional) — OQ-04 rozhodnuto orchestrátorem z delegace uživatele 2026-11-24 (`decisions/USER_DECISIONS.md:16`): `i128 WorldInstant`, J2000 TT, q = 1/(1,44 × 10⁹) s; podmínkou jsou testovací vektory V1 (MB §9; první sada ERFA + přestupné sekundy = WI-026, D-036) · DECISION_LOG (`decisions/DECISION_LOG.md`): D-021
+- **Stav:** Accepted (conditional) — OQ-04 rozhodnuto orchestrátorem z delegace uživatele 2026-11-24 (`decisions/USER_DECISIONS.md:16`): `i128 WorldInstant`, J2000 TT, q = 1/(1,44 × 10⁹) s; podmínkou jsou testovací vektory V1 (MB §9; sada ERFA + přestupné sekundy = WI-026, D-036; SPICE/JPL odloženo D-039) · DECISION_LOG (`decisions/DECISION_LOG.md`): D-021
 - **Datum:** 2026-11-16 (šablona), 2026-11-24 (doplněno ve WI-010)
 - **PE:** PE-001, PE-002 (`decisions/PE_REGISTER.md`)
 - **Rozpory:** C-02 reprezentace kanonického času; INT-01 čas ostrova; R1 kvantum (MB §8)

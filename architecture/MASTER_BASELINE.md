@@ -313,7 +313,7 @@ Stav podle `decisions/DECISION_LOG.md`: rozhodnuto je jen to, co má `D-xxx` (D-
 | USER-006 / OQ-12 | Věrnost meteorologie | Otevřené: výslovný cíl | PE-016 | UD:111-116 |
 | USER-007 / OQ-13 | Entity mění atmosféru | Otevřené: začít jednosměrně | PE-016, INT-09 | UD:118-123 |
 | USER-010 / OQ-16 | WebGL a mobil | Otevřené: rozhodnout cílové platformy | PE-015 | UD:125-130 |
-| OQ-19, OQ-24, OQ-32, OQ-33, OQ-18 | Velké ostrovy, retence, D2/D3, data, zachované veličiny | Otevřené: viz UD (OQ-33: ERFA + přestupné sekundy povoleny D-036) | PE-006/020, PE-010/013, PE-010/016, PE-014/016 | UD:132-151, :160-172 |
+| OQ-19, OQ-24, OQ-32, OQ-33, OQ-18 | Velké ostrovy, retence, D2/D3, data, zachované veličiny | Otevřené: viz UD (OQ-33: ERFA + přestupné sekundy povoleny D-036, SPICE/JPL odloženo D-039) | PE-006/020, PE-010/013, PE-010/016, PE-014/016 | UD:132-151, :160-172 |
 | Větve | Operace odvozených větví | Otevřené: izolované větve; merge a povýšení později | PE-019 | UD:153-158 |
 
 ## 11. Připravenost

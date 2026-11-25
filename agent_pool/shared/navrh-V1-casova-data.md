@@ -1,6 +1,6 @@
 # Návrh: data a licence pro časové vektory V1
 
-> **Stav 2026-11-25 13:40:** otázky 2, 3 a 4 zodpovězené (D-036, D-037). Varianta A/B/C zůstává otevřená, společná část (ERFA + přestupné sekundy) je WI-026.
+> **Stav 2026-11-25 13:40:** otázky 2, 3 a 4 zodpovězené (D-036, D-037). Otázka 1 zodpovězena týž den: varianta A (D-039), SPICE a JPL až s nebeskou mechanikou. Část ERFA + přestupné sekundy je WI-026.
 
 Orchestrátor, 2026-11-25. Čtení na telefonu ~3 min. Nic není rozhodnuté ani stažené, ticket V1 neexistuje.
 

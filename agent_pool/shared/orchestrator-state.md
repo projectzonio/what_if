@@ -12,6 +12,8 @@ Přepisuje se (ne připisuje) na konci každé relace orchestrátora. Nástroj: 
 - **WI-017** technicky OK, v `review` (čeká na jízdu, nemergováno). **WI-008** `blocked` = zrušen. Bez pushe na GitHub (uživatel).
 
 ## Decisions inbox (user)
+- **Uživatel 2026-11-25 ~13:50 (přes dohled), doslova:** „Varianta A, beru doporučení. Časovou bublinu/kapsli vynecháme- uděláme 2 reality.“ → V1: varianta A včetně odkladu porovnání se SPICE/JPL je schválená; kapsle ani bublina nebude (platí D-029). Zapsat při příští dávce, WI-026 se tím nemění.
+- **Otázka uživatele (nerozhodnuto, dohled odpověděl návrhem):** „fyziku přesouváme na server, takže jak vyřešíme běh pro zonio sim? Při zrychleném běhu bude spousta zrychlených dotazů (kolize, gravitace....) nebo si pro zonio vezmeme fixní pravidla a serveru se ta realita nedotkne?“ Návrh dohledu: druhá možnost. Opora: D-019, ADR-010 b. 0, zonio_app `wiki/entity/fw-twin-world-engine.md` (vlastní model světla/tepla/větrání). Na potvrzení čeká, zatím nezapisovat jako rozhodnutí.
 - **Otevřená otázka (jediná nová):** Stačí pro podmínku formátu času vektory ERFA + přestupné sekundy a porovnání se SPICE a JPL (`gpt01.md:1260`) odložit k nebeské mechanice (varianta A, doporučeno), nebo se má CSPICE + `de440s.bsp` (31 MB) přidat hned (varianta B)? WI-026 na odpovědi nezávisí.
 - **RG-237 („2. Ne“, 2026-11-25):** zůstává `blocked`, neobcházet (nekopírovat generátor bez historie), race_game pipeline zůstává OFF. Znovu se neptat, dokud se uživatel neozve.
 - **Pokyn uživatele 2026-11-25:** „po uvolnění ticketů se má orchestrátor vypnout, po dokončení workerů znovu zavolat -> review -> rework/release ticketů -> vypnout“. Na workery ani měření nečekej s otevřeným oknem.

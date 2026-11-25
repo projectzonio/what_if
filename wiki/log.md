@@ -32,3 +32,4 @@
 - [[whatif-core-rust]], [[planetary-engine-research]]: výsledek A/B testu WI-022 (režie NE, D-032, zůstává Rust); RAG případ `wi-ab-result`.
 - [[what-if-planet-sector-contract]], [[planetary-engine-research]]: D-033 (PLANET_SECTOR přijat, bitová shoda), D-034 (RZ-04), D-035 (RZ-06); RAG případ `wi-decisions-033-035`.
 - [[workshop]], [[planetary-engine-research]], [[whatif-core-rust]], [[what-if-planet-sector-contract]]: D-036 (data pro vektory času), D-037 (USER-001 obojí), D-038 (Dílna ve dvou realitách, časová kapsle); RAG případ `wi-decisions-036-038`.
+- [[workshop]], [[planetary-engine-research]], [[whatif-core-rust]]: D-039 (V1 varianta A, SPICE/JPL odloženo), D-040 (bez časové kapsle a bubliny); RAG případ `wi-decisions-039-040`.
