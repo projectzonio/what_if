@@ -64,7 +64,7 @@ Ostrov má vlastní posloupnost kroků a potvrzený postup na společné časov�
 
 ### Rozhodnutí uživatele
 
-Rozhodnuté položky nesou D-xxx (USER-002, 003, 004, 005, 009); otevřené zůstávají USER-001, 006, 007, 008, 010. OQ ID slouží k dohledání tématu v rejstříku. (Final §7.1, `research/gpt/final_for_orchestrator.md:828-842`.)
+Rozhodnuté položky nesou D-xxx (USER-001 = D-037, USER-002, 003, 004, 005, 009); otevřené zůstávají USER-006, 007, 008, 010. OQ ID slouží k dohledání tématu v rejstříku. (Final §7.1, `research/gpt/final_for_orchestrator.md:828-842`.)
 
 | Rozhodnutí | Doporučení |
 | --- | --- |

@@ -60,7 +60,7 @@ Final §3.5 a C-04 spolu s GPT-05 §F6 vyžadují regionální revize a revize s
 
 ### Rozhodnutí pro uživatele
 
-Rozhodnuté položky nesou D-xxx (USER-002, 003, 004, 005, 009); otevřené zůstávají USER-001, 006, 007, 008, 010. Doporučení vycházejí z Final §7.1. [Final §7.1](../../research/gpt/final_for_orchestrator.md#L828-L842)
+Rozhodnuté položky nesou D-xxx (USER-001 = D-037, USER-002, 003, 004, 005, 009); otevřené zůstávají USER-006, 007, 008, 010. Doporučení vycházejí z Final §7.1. [Final §7.1](../../research/gpt/final_for_orchestrator.md#L828-L842)
 
 | ID | Otázka | Doporučení |
 | --- | --- | --- |

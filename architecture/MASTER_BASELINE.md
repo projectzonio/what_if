@@ -308,12 +308,12 @@ Stav podle `decisions/DECISION_LOG.md`: rozhodnuto je jen to, co má `D-xxx` (D-
 | OQ-04 | Epocha a kvantum času | **Rozhodnuto (podmíněně, D-021):** `i128 WorldInstant`, J2000 TT, `q = 1/(1,44 × 10⁹) s` | Podmínka: testovací vektory V1 | UD:16, :81-86 |
 | OQ-06 | Autorita kontaktu dvou ostrovů | Otevřené: jedna autorita interakce, jeden výsledek s účinným časem | PE-006, PE-017 | UD:32-37 |
 | USER-003 / OQ-03 | Strop zrychlení | **Rozhodnuto (D-016, D-029):** strop = 1× (1:1 s reálným časem, bez manipulace i v kampani) | Uzavřeno | UD:10, :90-95, :220-225 |
-| USER-001 / OQ-01 | Reálné a fiktivní světy | Otevřené: obojí, s evidencí původu | PE-004, PE-019 | UD:97-102 |
+| USER-001 / OQ-01 | Reálné a fiktivní světy | **Rozhodnuto (D-037):** obojí, s evidencí původu | PE-004, PE-019 | UD:97-102 |
 | USER-008 / OQ-14 | Detailní gravitace | Otevřené: Země, volitelně Měsíc a Mars (kdo skládá: rozhodnuto D-035, Physics) | PE-005 | UD:104-109 |
 | USER-006 / OQ-12 | Věrnost meteorologie | Otevřené: výslovný cíl | PE-016 | UD:111-116 |
 | USER-007 / OQ-13 | Entity mění atmosféru | Otevřené: začít jednosměrně | PE-016, INT-09 | UD:118-123 |
 | USER-010 / OQ-16 | WebGL a mobil | Otevřené: rozhodnout cílové platformy | PE-015 | UD:125-130 |
-| OQ-19, OQ-24, OQ-32, OQ-33, OQ-18 | Velké ostrovy, retence, D2/D3, data, zachované veličiny | Otevřené: viz UD | PE-006/020, PE-010/013, PE-010/016, PE-014/016 | UD:132-151, :160-172 |
+| OQ-19, OQ-24, OQ-32, OQ-33, OQ-18 | Velké ostrovy, retence, D2/D3, data, zachované veličiny | Otevřené: viz UD (OQ-33: ERFA + přestupné sekundy povoleny D-036) | PE-006/020, PE-010/013, PE-010/016, PE-014/016 | UD:132-151, :160-172 |
 | Větve | Operace odvozených větví | Otevřené: izolované větve; merge a povýšení později | PE-019 | UD:153-158 |
 
 ## 11. Připravenost

@@ -267,6 +267,16 @@
         "decisions/DECISION_LOG.md",
         "architecture/contracts/PLANET_SECTOR.md"
       ]
+    },
+    {
+      "id": "wi-decisions-036-038",
+      "query": "D-038 dílna dvě reality časová kapsle manipulace s časem zonio frontend",
+      "top": 5,
+      "expectedAny": [
+        "wiki/entity/workshop.md",
+        "decisions/DECISION_LOG.md",
+        "decisions/USER_DECISIONS.md"
+      ]
     }
   ]
 }

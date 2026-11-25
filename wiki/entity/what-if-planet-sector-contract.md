@@ -39,7 +39,7 @@ aliases:
 - `LoadV2Rules` v race_game při chybějícím souboru tiše vrátí `Synthetic()`; kontrakt to zakazuje (T8).
 
 ## Otevřené
-- Rozhodnuto D-033: hash bázového sektoru = bitová shoda pod `runtime_profile`. Ostatní domény OQ-32 a externí data (`data_revision`, OQ-33, USER-001) otevřené.
+- Rozhodnuto D-033: hash bázového sektoru = bitová shoda pod `runtime_profile`. Ostatní domény OQ-32 a externí data (`data_revision`, OQ-33) a sada těles otevřené; USER-001 rozhodl D-037 (reálná i fiktivní).
 - Implementace (tickety 1a–5 z §9) stojí tranzitivně celá na RG-237, který je `blocked` (uživatel 2026-11-25: „2. Ne“).
 - Drobnosti pro ticket 2: `reviews/WI-024.md`, kolo 3.
 

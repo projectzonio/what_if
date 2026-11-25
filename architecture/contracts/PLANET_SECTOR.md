@@ -182,5 +182,5 @@ Unity je čistě prezentační klient (`Final:522-526`, `ADR-016:13`): dostává
 
 - **Otázky pro uživatele** (1 a 3 rozhodnuty `D-033`, 2 otevřená; `RG-237` zůstává `blocked`, uživatel 2026-11-25):
   1. **Rozhodnuto `D-033`: bitová shoda.** `gpt07:990` / `ADR-015` / `OQ-32`: Vyžadovat pro bázové sektory **bitovou shodu** pod `runtime_profile`, nebo **geometrickou ekvivalenci v toleranci**? *Doporučení:* bitová shoda pro bázový sektor a cache (`Varianta A`), tolerance pro D2 fyziku.
-  2. `OQ-33` + `USER-001`: Schválení případných externích datových/DEM revizí a sady těles (`BodyId`) pro `data_revision`. *Doporučení:* začít procedurální bází (`D-030`) a `BodyId` evidovat v identitě od prvního kontraktu (`UD:99`).
+  2. `OQ-33` + `USER-001` (`USER-001` rozhodl `D-037`: obojí; sada `BodyId` a data dál otevřené): Schválení případných externích datových/DEM revizí a sady těles (`BodyId`) pro `data_revision`. *Doporučení:* začít procedurální bází (`D-030`) a `BodyId` evidovat v identitě od prvního kontraktu (`UD:99`).
   3. **Přijato `D-033`.** Přijetí `PLANET_SECTOR` a navazujících změn v `ADR-015` / `ADR-016` po skončení `WI-022`.

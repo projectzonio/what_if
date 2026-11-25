@@ -96,7 +96,7 @@ Výběr protokolu, který umí atomicky publikovat grant a odkaz na checkpoint, 
 
 ### Rozhodnutí uživatele
 
-Rozhodnuté položky nesou D-xxx (USER-002, 003, 004, 005, 009); otevřené zůstávají USER-001, 006, 007, 008, 010. USER ID jsou ze seznamu Final §7.1. OQ ID propojují rejstřík s příslušným tématem; obsah doporučení vychází z citovaných GPT zdrojů. (Final §7.1.)
+Rozhodnuté položky nesou D-xxx (USER-001 = D-037, USER-002, 003, 004, 005, 009); otevřené zůstávají USER-006, 007, 008, 010. USER ID jsou ze seznamu Final §7.1. OQ ID propojují rejstřík s příslušným tématem; obsah doporučení vychází z citovaných GPT zdrojů. (Final §7.1.)
 
 | Rozhodnutí | Doporučení k potvrzení | Zdroj |
 | --- | --- | --- |

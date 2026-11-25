@@ -1419,6 +1419,35 @@
       ],
       "reviewer": "claude-opus-orchestrator",
       "reviewed_at": "2026-11-25T11:01:32Z"
+    },
+    {
+      "id": "WI-026",
+      "title": "Časové škály TT/TAI/UTC/TCG/TCB/TDB/UT1 a testovací vektory V1 (ERFA + přestupné sekundy)",
+      "phase": "M3",
+      "priority": "P1",
+      "status": "todo",
+      "dependencies": [
+        "WI-011"
+      ],
+      "role": "Implementation",
+      "effort": "M",
+      "goal": "Podmínka D-021: převody časových škál z WorldInstant v přesné celočíselné aritmetice, ověřené vektory ERFA v2.0.1 a tabulkou přestupných sekund (D-036). Společná část variant A, B a C návrhu V1; porovnání se SPICE a JPL v rozsahu není.",
+      "scope": [
+        "rust/crates/whatif-time: moduly leap a astro, data s licenčním záznamem, generátor vektorů, testy.",
+        "Beze změny whatif-ffi, interopu a stávajícího API."
+      ],
+      "acceptance": [
+        "Každý vektor se rovná očekávané hodnotě zaokrouhlené na kvantum; neshoda je nález, ne tolerance.",
+        "Data mají licenční záznam a SHA-256 z briefu; gen_v1_vectors.py --check exit 0; mutační důkaz v outboxu.",
+        "Bez f64, bez nového crate; clippy, check, hygiene a branch-scope exit 0."
+      ],
+      "verification": [
+        "Orchestrátor: nezávislý přepočet přesnými zlomky v Pythonu, hash dat z gitu, sonda hranic přestupných sekund."
+      ],
+      "preferred_agent": "claude",
+      "preferred_model": "sonnet",
+      "write_scope": "rust/crates/whatif-time/**",
+      "risks": "Zdrojové soubory ERFA jsou jen v artifacts/tmp/v1-src worktree; neshoda vektoru by znovu otevřela D-021."
     }
   ],
   "pool_path": "agent_pool",

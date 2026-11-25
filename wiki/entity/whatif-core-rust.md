@@ -41,7 +41,7 @@ Cargo workspace `rust/`, jen `std`, bez sítě, bez externích crates, `publish 
 
 | crate | co nese | pravidlo |
 | --- | --- | --- |
-| `whatif-time` | `WorldInstant`, `WorldDuration` (`i128`, q = 1/(1,44 × 10⁹) s, J2000 TT) | přetečení = `Err`, nikdy wrap; nanosekundy jen s explicitním `RoundingMode`; TT/TAI/UTC tu nejsou (ADR-002) |
+| `whatif-time` | `WorldInstant`, `WorldDuration` (`i128`, q = 1/(1,44 × 10⁹) s, J2000 TT) | přetečení = `Err`, nikdy wrap; nanosekundy jen s explicitním `RoundingMode`; TT/TAI/UTC tu nejsou (ADR-002), doplní je WI-026 s vektory ERFA (D-036) |
 | `whatif-spatial` | `SpatialState` (rámec, kotva, buňka `[i64;3]`, lokál `[f64;3]`), buňka 2^15 m = návrh | `normalize` je atomický, buňka se sčítá přes `i128`, mimo `i64` vrací `CellOverflow` |
 | `whatif-identity` | `EntityId(u128)`, generace a epochy s `checked_next` | šířky ID jsou návrh (B4:60) |
 | `whatif-revision` | `HistoryKey`, `StreamKey`, `RevisionVector` | **chybějící složka = neprokázané pokrytí, ne 0** (B3:14); `covers` / `compare` = částečné uspořádání; žádný globální `WorldRevision` |

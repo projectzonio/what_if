@@ -11,6 +11,11 @@ Přepisuje se (ne připisuje) na konci každé relace orchestrátora. Nástroj: 
 - Z dřívější dávky: **WI-022** `done` (jazyk jádra Rust, D-032). **WI-017** technicky OK, v `review` (čeká na jízdu, nemergováno). Bez pushe na GitHub (uživatel).
 
 ## Decisions inbox (user)
+- **Odpovědi uživatele 2026-11-25 13:40 k `navrh-V1-casova-data.md` (přes dohled), doslova:** „Ohledně otázek- upřesním znovu: / 1. Dílna musí existovat ve dvou realitách, jedna realita je frontend pro zonio, musí umožnit manipulaci s časem. Druhá (herní varianta) reflektuje herní čas serveru. Proto má mít dílna časovou kapsli. Pokud pro manipulaci času stačí 1 realita (zrychlené běhy chytají longterm bugy)- tak stačí 1 realita. / 2. Obojí / 3. Ano / 4. Ano“. Výklad dohledu (nezaměňovat s výrokem):
+  - **1:** odpovídá D-029 (realita 1 = frontend zonio simulací se zrychleným časem, realita 2 = čas serveru bez manipulace). „Stačí 1 realita“ dohled čte tak, že manipulace času stačí v realitě 1; je to výklad. **Časová kapsle** nikde v rozhodnutích není; porovnej s bublinou (D-015, D-029, RZ-03) a zapiš, co z výroku plyne. Nejde-li to odvodit, polož uživateli jednu konkrétní otázku.
+  - **Varianta A/B/C v odpovědi výslovně není.** A je podmnožina B i C, takže společná část (ERFA + přestupné sekundy) se smí zadat. Zúžení V1 (odklad porovnání se SPICE/JPL) NENÍ schválené, zeptej se jednou otázkou a ticket tím nezdržuj.
+  - **2 (USER-001):** reálná i fiktivní tělesa. **3:** stáhnout na D: ano. **4:** data s licencí BSD a public domain v repu ano, s licenčním záznamem u každé sady.
+  - RG-237 dál „ne“. Konec `DONE`; otázky zapiš sem, dohled je předá.
 - **Otevřené, uživatel řeší večer 2026-11-25:** návrh `navrh-V1-casova-data.md`, čtyři otázky na jeho konci: varianta A/B/C (a s ní zúžení V1), USER-001, stažení na D:, licence BSD / public domain v repu.
 - **RG-237 („2. Ne“, 2026-11-25):** zůstává `blocked`, neobcházet (nekopírovat generátor bez historie), race_game pipeline zůstává OFF. Znovu se neptat, dokud se uživatel neozve.
 - **Pokyn uživatele 2026-11-25:** „po uvolnění ticketů se má orchestrátor vypnout, po dokončení workerů znovu zavolat -> review -> rework/release ticketů -> vypnout“. Supervizor volá orchestrátora jednou za dávku; na workery ani měření nečekej s otevřeným oknem.

@@ -94,7 +94,7 @@ Uživatel (doslova): „Jazyk jádra jsme v researche rozhodli na c++ kvůli kom
 - **Bez odpovědi se zablokuje.** Závazný limit zrychlení a výkonová brána multiplayeru (INT-10, PE-009).
 - **Zdroje.** `research/gpt/final_for_orchestrator.md:318–325,606,833,893–905` · `research/gpt/gpt01.md:1345–1356`.
 
-### USER-001 · OQ-01 — Má engine podporovat reálná i fiktivní nebeská tělesa?
+### USER-001 · OQ-01 — Má engine podporovat reálná i fiktivní nebeská tělesa? — rozhodnuto -> D-037 (obojí)
 
 - **Doporučení.** Podporovat obojí. Reálný svět použít jako referenci pro validaci. U každého světa evidovat použité modely a původ vstupů.
 - **Dopad na architekturu.** Identita světa a větve musí fungovat s různými referenčními rámci, modely a datovými sadami.
@@ -157,7 +157,7 @@ Uživatel (doslova): „Jazyk jádra jsme v researche rozhodli na c++ kvůli kom
 - **Bez odpovědi se zablokuje.** Podpora trvalých a slučovatelných větví a garance replaye jejich historie (INT-07, PE-019).
 - **Zdroje.** `research/gpt/final_for_orchestrator.md:699–712` · `research/gpt/gpt04.md:1476–1487` · `research/gpt/gpt05.md:1153–1160` · `research/gpt/gpt07.md:1395–1402`.
 
-### OQ-33 — Jaké datové zdroje má používat vědecká simulace?
+### OQ-33 — Jaké datové zdroje má používat vědecká simulace? — část časových vektorů rozhodnuta -> D-036; zbytek otevřený
 
 - **Doporučení.** Požadavky na objem a výběr sad odvodit od zvolené věrnosti. U každé sady požadovat verzi, původ a licenční záznam s vazbou na model a podmínky výpočtu.
 - **Dopad na architekturu.** Evidence původu propojí výsledek s konkrétní sadou, referenčním rámcem a časovým standardem. Umožní znovu sestavit vstupy pro validaci.
@@ -175,7 +175,7 @@ Uživatel (doslova): „Jazyk jádra jsme v researche rozhodli na c++ kvůli kom
 
 Tyto tři otázky mají vlastní zdroj v podkladu k Dílně a do limitu WI-006 se nezapočítávají. Odkazy na GPT uvádějí související kontrakty Planetary Engine.
 
-### Má offline Dílna běžet na localhostu a online Dílna ve sdíleném světě? — otevřené; dotčeno D-019, rozpor RZ-02; reality rozhodnuty -> D-029
+### Má offline Dílna běžet na localhostu a online Dílna ve sdíleném světě? — otevřené; dotčeno D-019, rozpor RZ-02; reality rozhodnuty -> D-029, potvrzeny D-038
 
 - **Doporučení.** Offline katalog může zahrnout díly s profilem `PROVISIONAL`. Online server ověřuje verze dílů a používá vlastní profily `CALIBRATED`.
 - **Dopad na architekturu.** Katalog nese stav profilu. Přenos návrhu do sdíleného světa vyžaduje kontrolu na serveru.
@@ -261,3 +261,13 @@ Doslova: „1. Ano / 2. Ne / 3. Ano / 4. Ano / 5. Vyřešíme večer, potřebuji
 - **4 Ano:** WI-008 zrušen (pool nemá stav „zrušeno“, proto `blocked` s důvodem; vyřazen z brány M2).
 - **5 Večer:** zdroj dat a licence pro vektory V1 (OQ-33, USER-001) zůstává otevřený. Návrh: `agent_pool/shared/navrh-V1-casova-data.md`.
 - **6:** jízda WI-017 dnes zatím ne.
+
+## Odpovědi uživatele 2026-11-25 (13:40, přes dohled)
+
+Doslova: „Ohledně otázek- upřesním znovu: / 1. Dílna musí existovat ve dvou realitách, jedna realita je frontend pro zonio, musí umožnit manipulaci s časem. Druhá (herní varianta) reflektuje herní čas serveru. Proto má mít dílna časovou kapsli. Pokud pro manipulaci času stačí 1 realita (zrychlené běhy chytají longterm bugy)- tak stačí 1 realita. / 2. Obojí / 3. Ano / 4. Ano“. Body 2–4 odpovídají na otázky `agent_pool/shared/navrh-V1-casova-data.md`; bod 1 na otázku 1 (varianta A/B/C) neodpovídá, upřesňuje Dílnu.
+
+- **1 Dílna:** -> D-038. Dvě reality, manipulace času v realitě 1 (frontend pro zonio), realita 2 = herní čas serveru.
+  - Odvozeno orchestrátorem, ne slova uživatele: „časová kapsle“ = oddělení času Dílny od času světa. Druhá věta výroku a D-029 dávají herní Dílně čas serveru, poslední věta říká, že manipulace stačí v jedné realitě. Kapsle tedy připadá na realitu 1 (tam běží zrychlené simulace zonio, které chytají dlouhodobé chyby); v realitě 2 z výroku žádná bublina neplyne a RZ-03 zůstává uzavřený. Je to výklad: řekne-li uživatel, že kapsle má být uvnitř herní Dílny, mění se D-029.
+- **2 Obojí:** USER-001 -> D-037.
+- **3 Ano, 4 Ano:** -> D-036 (stažení na D:, data s licencí BSD a public domain v repu s licenčním záznamem u každé sady).
+- **Nerozhodnuto:** varianta A/B/C, a tedy zda se porovnání se SPICE a JPL (`research/gpt/gpt01.md:1260`) smí odložit. Společná část všech variant (ERFA + přestupné sekundy) je zadaná jako WI-026.

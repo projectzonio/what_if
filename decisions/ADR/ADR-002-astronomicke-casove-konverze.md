@@ -1,6 +1,6 @@
 # ADR-002: Astronomické časové konverze
 
-- **Stav:** Proposed — čeká na uživatele: USER-001 reálné a fiktivní světy (`:97-102`), OQ-33 datové zdroje (`:160-165`) · DECISION_LOG (`decisions/DECISION_LOG.md`): D-021 (OQ-04 uzavřeno); USER-001 a OQ-33 bez D
+- **Stav:** Proposed — USER-001 rozhodnut D-037 (obojí); čeká na uživatele: zbytek OQ-33 (`:160-165`), tedy zda se porovnání se SPICE a JPL odloží (D-036 pokrývá ERFA + přestupné sekundy, WI-026) · DECISION_LOG (`decisions/DECISION_LOG.md`): D-021 (OQ-04 uzavřeno), D-036 (část OQ-33), D-037 (USER-001)
 - **Datum:** 2026-11-16 (šablona), 2026-11-24 (doplněno ve WI-010)
 - **PE:** PE-002, PE-004 (`decisions/PE_REGISTER.md`)
 - **Rozpory:** C-02 reprezentace kanonického času, zbývající bod „astronomical conversion validation“ (`research/gpt/final_for_orchestrator.md:553`)
@@ -30,7 +30,7 @@
 
 ## Stav
 
-**Proposed.** OQ-04 je uzavřen: epocha J2000 TT podle ADR-001 (`decisions/USER_DECISIONS.md:16`), mapování astronomických škál z `WorldInstant` tedy vychází z J2000 TT a podléhá testovacím vektorům V1. Proposed zůstává kvůli USER-001 a OQ-33. Rozsah reálných a fiktivních světů je USER-001. Referenční data jsou OQ-33 (`decisions/USER_DECISIONS.md:97-102`, `:160-165`; MB §10).
+**Proposed.** OQ-04 je uzavřen: epocha J2000 TT podle ADR-001 (`decisions/USER_DECISIONS.md:16`), mapování astronomických škál z `WorldInstant` tedy vychází z J2000 TT a podléhá testovacím vektorům V1. Proposed zůstává kvůli zbytku OQ-33 (SPICE, JPL, IERS). Rozsah světů rozhodl D-037: reálné i fiktivní, mapování je volitelné (bod 2). Referenční data jsou OQ-33; ERFA + přestupné sekundy povolil D-036 (WI-026) (`decisions/USER_DECISIONS.md:97-102`, `:160-165`; MB §10).
 
 ## Otevřené body
 

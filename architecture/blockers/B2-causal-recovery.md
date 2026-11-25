@@ -75,7 +75,7 @@ Obnova pokračuje ve stejné historii a respektuje její dosavadní závazky. Na
 
 ### Rozhodnutí uživatele
 
-Rozhodnuté položky nesou D-xxx (USER-002, 003, 004, 005, 009); otevřené zůstávají USER-001, 006, 007, 008, 010. OQ jsou rejstříkové odkazy k příslušným tématům. Přímo do recovery vstupují zejména závazky za hranicí regionu a politika ztráty dat. [final §5.5](../../research/gpt/final_for_orchestrator.md#L713-L725), [§7.1](../../research/gpt/final_for_orchestrator.md#L828-L842)
+Rozhodnuté položky nesou D-xxx (USER-001 = D-037, USER-002, 003, 004, 005, 009); otevřené zůstávají USER-006, 007, 008, 010. OQ jsou rejstříkové odkazy k příslušným tématům. Přímo do recovery vstupují zejména závazky za hranicí regionu a politika ztráty dat. [final §5.5](../../research/gpt/final_for_orchestrator.md#L713-L725), [§7.1](../../research/gpt/final_for_orchestrator.md#L828-L842)
 
 | ID | Doporučení k rozhodnutí |
 | --- | --- |

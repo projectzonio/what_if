@@ -4,10 +4,11 @@ Generováno z task_pool.json. Queue není spuštěný OS proces.
 
 ## Stav
 
-{"done": 23, "blocked": 1, "review": 1}
+{"done": 23, "blocked": 1, "review": 1, "todo": 1}
 
 ## Ready (volné)
 
+- WI-026 — Časové škály TT/TAI/UTC/TCG/TCB/TDB/UT1 a testovací vektory V1 (ERFA + přestupné sekundy)
 
 ## Rezervace / práce / review / blokery
 
