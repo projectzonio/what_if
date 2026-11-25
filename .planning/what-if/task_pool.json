@@ -1101,7 +1101,14 @@
       "preferred_agent": "claude",
       "preferred_model": "sonnet",
       "write_scope": "experiments/core-lang-ab/**",
-      "risks": "JIT zahřátí a GC v C#, kopie na hranici v Rustu: obojí je skutečná cena, nevynechávat. Notebook musí být volný."
+      "risks": "JIT zahřátí a GC v C#, kopie na hranici v Rustu: obojí je skutečná cena, nevynechávat. Notebook musí být volný.",
+      "dispatch": {
+        "job_id": "20261125T062430830293Z_WI-022",
+        "agent": "claude",
+        "model": "sonnet",
+        "status": "pending",
+        "created_at": "2026-11-25T06:24:30Z"
+      }
     }
   ],
   "pool_path": "agent_pool",

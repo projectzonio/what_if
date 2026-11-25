@@ -8,9 +8,9 @@ Generováno z task_pool.json. Queue není spuštěný OS proces.
 
 ## Ready (volné)
 
-- WI-022 — A/B test jazyka jádra: Rust vs C# — režie celé cesty (generátor -> autorita -> Unity) a kernely
 
 ## Rezervace / práce / review / blokery
 
 - WI-008: blocked / — / — — User 2026-11-24: research/worker-0N (W01-W09) je jen nastrel, smazan a zakazan; WI-008 psal integracni poznamky do research/worker-0N -> bez predmetu, preformulovat nebo zrusit.
 - WI-017: in_progress / running / claude —
+- WI-022: todo / pending / claude —
