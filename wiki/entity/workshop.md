@@ -99,6 +99,8 @@ Fáze W1. Uživatel 2026-11-23: „Mrakodrap ve městě, trafostanice + generát
 
 **Konečné znění (uživatel 2026-11-25, D-029, znovu se neptat):** „V simulaci jednotek používáme zrychlení času, už jsem na to odpovídal v několika chatech, lab bude ve 2 realitách- 1 realita je čistě zobrazení zonio simulací- interaktivní frontend s fyzikou reálného světa. V 2. realitě online/kampaň čas serveru- neumožnuje manipulaci času.“ Realita 1 = Zonio lab (zrychlení času v simulacích jednotek, interaktivní frontend). Realita 2 = What If online i kampaň (čas serveru, žádná manipulace ani bublina). Citát z 2026-11-24 výše je v části o bublině mrakodrapu nahrazený. **Potvrzeno D-038 (2026-11-25 13:40):** realita 1 = frontend pro zonio s manipulací času, realita 2 = herní čas serveru; časová kapsle ani bublina nebude (D-040, uživatel: „Časovou bublinu/kapsli vynecháme- uděláme 2 reality.“).
 
+**Fyzika reality 1 (D-043, uživatel 2026-11-25 „3. Ano“ na návrh dohledu):** počítá ji simulace Zonia podle fixních pravidel, server What If se reality 1 nedotkne. Unity kreslí a posílá zásahy jako události se simulovaným časem, geometrie je předpočítaná podle rozmístění. Kolize a gravitace v Unity běží jen při 1× a simulaci neovlivňují; se skutečnou jednotkou jen 1×. Reality sdílejí jen verzovaná data. Otevřený zůstává rozsah interaktivity zobrazovače.
+
 **Dílna je dvojí (uživatel 2026-11-24):**
 - *Zonio lab:* úplně odtržená od What If. „Zonio sim zasahuje do skutečného světa na skutečné jednotky. Unity dílna je pouze zobrazovač dat a plně se podřídí zonio simulacím.“ Autorita stavu i času = Zonio simulace; Unity jen zobrazuje, nic nerozhoduje a nezapisuje.
 - *What If:* kopie Dílny jako základna hráče, řízená časem serveru What If (dnešní server WI-014 + klient WI-015).

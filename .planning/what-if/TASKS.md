@@ -29,4 +29,4 @@
 | [WI-023](tasks/WI-023.md) | done | P1 | M1 | claude/sonnet | WI-021, WI-012 | Úklid architektury: MASTER_BASELINE §5/§8/§10 a blokátory B1–B4 podle DECISION_LOG |
 | [WI-024](tasks/WI-024.md) | done | P1 | M3 | claude/opus | WI-012 | Kontrakt sektoru planety: verze generátoru, hash, kolizní obsah (C# generátor na serveru -> autorita) |
 | [WI-025](tasks/WI-025.md) | done | P2 | W1 | claude/sonnet | WI-014 | Dílna: obsah venkovních parcel jako data (střelnice 300 m, trafostanice, generátory) |
-| [WI-026](tasks/WI-026.md) | review | P1 | M3 | claude/sonnet | WI-011 | Časové škály TT/TAI/UTC/TCG/TCB/TDB/UT1 a testovací vektory V1 (ERFA + přestupné sekundy) |
+| [WI-026](tasks/WI-026.md) | in_progress | P1 | M3 | claude/sonnet | WI-011 | Časové škály TT/TAI/UTC/TCG/TCB/TDB/UT1 a testovací vektory V1 (ERFA + přestupné sekundy) |

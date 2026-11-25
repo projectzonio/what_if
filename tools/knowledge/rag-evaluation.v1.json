@@ -287,6 +287,16 @@
         "decisions/USER_DECISIONS.md",
         "decisions/ADR/ADR-002-astronomicke-casove-konverze.md"
       ]
+    },
+    {
+      "id": "wi-decisions-041-043",
+      "query": "D-043 fyzika reality 1 Zonio simulace fixní pravidla server What If se nedotkne",
+      "top": 5,
+      "expectedAny": [
+        "decisions/DECISION_LOG.md",
+        "decisions/USER_DECISIONS.md",
+        "wiki/entity/workshop.md"
+      ]
     }
   ]
 }

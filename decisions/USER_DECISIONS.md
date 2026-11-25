@@ -278,3 +278,11 @@ Doslova: „Varianta A, beru doporučení. Časovou bublinu/kapsli vynecháme- u
 
 - **Varianta A:** -> D-039. Porovnání se SPICE a JPL se odkládá k nebeské mechanice. Doporučení návrhu zní „Teď A“, B s nebeskou mechanikou, C až po ověření licence IERS.
 - **Bez bubliny a kapsle:** -> D-040. Výklad kapsle v D-038 tím odpadá, D-029 se nemění.
+
+## Odpovědi uživatele 2026-11-25 (po 14:13, přes dohled)
+
+Doslova: „1. Rust na disk D, disk C čeká fyzická výměna (kondice 85%, je na konci životnosti- proto je zákaz zápisu. Mazání z disku C je ještě horší, než zápis) / 2. Ano / 3. Ano“
+
+- **1 rustfmt na D:** -> D-041 (varianta B). Zákaz zápisu a mazání na disku C: -> PD-007 (`.planning/what-if/docs/decisions.md`).
+- **2 Ano:** -> D-042. Po schválení WI-026 ADR-001 bez podmínky vektorů a ADR-002 `Accepted`; relativistická konvence a IERS otevřené.
+- **3 Ano:** -> D-043. Potvrzený návrh dohledu na otázku uživatele „fyziku přesouváme na server, takže jak vyřešíme běh pro zonio sim? Při zrychleném běhu bude spousta zrychlených dotazů (kolize, gravitace....) nebo si pro zonio vezmeme fixní pravidla a serveru se ta realita nedotkne?“. Podrobnosti v D-043 jsou slova dohledu, uživatel odpověděl jen „Ano“.

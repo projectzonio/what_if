@@ -40,6 +40,6 @@ Rules: `AGENTS.md`, your brief `agent_pool/shared/briefs/WI-0xx.md` (newest date
 - `pool.py review` twice -> "requires in_progress": use `--amend`.
 - Output folders must exist before a log is written there (`mkdir` first).
 - Python one-off patches via `open()` write CRLF on Windows: use the Edit tool or `newline=''`.
-- Scratch scripts and throwaway outputs: `<worktree>/artifacts/tmp/` (git-ignored, on D:), not the C: session scratchpad, not Git Bash `/tmp`, do not override `$env:TEMP`.
+- Scratch scripts and throwaway outputs: `<worktree>/artifacts/tmp/` (git-ignored, on D:). Write and delete nothing on C: (PD-007): no session scratchpad, no Git Bash `/tmp`, no cleanup there. For builds and tests set `TEMP`/`TMP`/`TMPDIR` of that one process to `<worktree>/artifacts/tmp/temp`.
 - Waiting with Monitor: first call ToolSearch with `select:Monitor`, then Monitor with `description` + `command`.
 - Shell/harness traps: `wiki/concept/agent-harness-traps.md`.

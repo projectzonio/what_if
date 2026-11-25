@@ -19,3 +19,6 @@ Subagenti a běžní workeři Sonnet. Opus jen u WI-006 (Master Baseline) a WI-0
 
 ## PD-006 — Externí (GPT) práce
 Externí workeři nemají slot a nepíšou do repa ani poolu. Výstup vkládá orchestrátor do `research/gpt/` samostatným commitem; UI zbytky (favicony, `utm_source=chatgpt.com`, `images.openai.com`, `GitHub+N`) se čistí a `scripts/verify-hygiene.ps1` je hlídá.
+
+## PD-007 — Disk C: nezapisovat a nemazat (user, 2026-11-25)
+Uživatel doslova: „Rust na disk D, disk C čeká fyzická výměna (kondice 85%, je na konci životnosti- proto je zákaz zápisu. Mazání z disku C je ještě horší, než zápis)“. Platí pro všechny agenty, i pro Git Bash `/tmp` a úklid po sobě: soubor omylem zapsaný na C: se nechá být a nahlásí. Scratch jen do `<worktree>/artifacts/tmp/`. Build a testy píšou a mažou v TEMP, proto se `TEMP`/`TMP`/`TMPDIR` nastaví tomu jednomu procesu na `<worktree>/artifacts/tmp/temp`. To poslední je odvození orchestrátora (dřívější „do not override `$env:TEMP`“ v `AGENTS.md` by zápis na C: vynucovalo), ne slova uživatele.

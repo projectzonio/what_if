@@ -1425,7 +1425,7 @@
       "title": "Časové škály TT/TAI/UTC/TCG/TCB/TDB/UT1 a testovací vektory V1 (ERFA + přestupné sekundy)",
       "phase": "M3",
       "priority": "P1",
-      "status": "review",
+      "status": "in_progress",
       "dependencies": [
         "WI-011"
       ],
@@ -1452,11 +1452,10 @@
         "job_id": "20261125T124700195976Z_WI-026",
         "agent": "claude",
         "model": "sonnet",
-        "status": "complete",
+        "status": "running",
         "created_at": "2026-11-25T12:47:00Z",
         "started_at": "2026-11-25T12:47:56Z",
-        "reworked_at": "2026-11-25T13:02:19Z",
-        "completed_at": "2026-11-25T13:08:32Z"
+        "reworked_at": "2026-11-25T13:41:57Z"
       },
       "history": [
         {
@@ -1475,12 +1474,26 @@
             "agent_pool/agents/claude/outbox/WI-026.md"
           ],
           "rework": true
+        },
+        {
+          "at": "2026-11-25T13:41:57Z",
+          "reason": "Rework 2: jen formatovani novych souboru (D-041, rustfmt na D:); technicky OK. Viz brief Rework 2 a reviews/WI-026.md kolo 2",
+          "dispatch": {
+            "job_id": "20261125T124700195976Z_WI-026",
+            "agent": "claude",
+            "model": "sonnet",
+            "status": "complete",
+            "created_at": "2026-11-25T12:47:00Z",
+            "started_at": "2026-11-25T12:47:56Z",
+            "reworked_at": "2026-11-25T13:02:19Z",
+            "completed_at": "2026-11-25T13:08:32Z"
+          },
+          "evidence": [
+            "agent_pool/agents/claude/outbox/WI-026.md"
+          ],
+          "rework": true
         }
-      ],
-      "evidence": [
-        "agent_pool/agents/claude/outbox/WI-026.md"
-      ],
-      "evidence_branch": "agent/claude/WI-026"
+      ]
     }
   ],
   "pool_path": "agent_pool",
