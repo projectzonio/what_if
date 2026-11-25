@@ -463,21 +463,315 @@ fn overflow_before_1972_invalid_utc_and_expiry_flags() {
     let (_, val_at) = table.dtai_at_mjd(expiry_mjd).unwrap();
     assert_eq!(val_before, LeapValidity::Known);
     assert_eq!(val_at, LeapValidity::BeyondExpiry);
+
+    // Additional overflow / extreme-value checks for Tai::to_utc, Utc::to_tai, Utc::to_ut1, Ut1::to_utc
+    assert_eq!(Tai::from_quanta(i128::MAX).to_utc(table), Err(AstroError::Overflow));
+    assert_eq!(
+        Tai::from_quanta(i128::MIN).to_utc(table),
+        Err(AstroError::Leap(LeapError::Before1972))
+    );
+
+    let (tai_max_mjd, val_max_mjd) = Utc {
+        mjd: i64::MAX,
+        quanta_of_day: 0,
+    }
+    .to_tai(table)
+    .unwrap();
+    assert_eq!(val_max_mjd, LeapValidity::BeyondExpiry);
+    assert!(tai_max_mjd.quanta() > 0);
+    assert_eq!(
+        Utc {
+            mjd: i64::MIN,
+            quanta_of_day: 0,
+        }
+        .to_tai(table),
+        Err(AstroError::Leap(LeapError::Before1972))
+    );
+    assert_eq!(
+        Utc {
+            mjd: FIRST_LEAP_MJD,
+            quanta_of_day: i128::MAX,
+        }
+        .to_tai(table),
+        Err(AstroError::Leap(LeapError::InvalidUtcSecond))
+    );
+    assert_eq!(
+        Utc {
+            mjd: FIRST_LEAP_MJD,
+            quanta_of_day: i128::MIN,
+        }
+        .to_tai(table),
+        Err(AstroError::Leap(LeapError::InvalidUtcSecond))
+    );
+
+    let (_, val_ut1_max_mjd) = Utc {
+        mjd: i64::MAX,
+        quanta_of_day: 0,
+    }
+    .to_ut1(WorldDuration::from_quanta(0), table)
+    .unwrap();
+    assert_eq!(val_ut1_max_mjd, LeapValidity::BeyondExpiry);
+    assert_eq!(
+        Utc {
+            mjd: i64::MAX,
+            quanta_of_day: 0,
+        }
+        .to_ut1(WorldDuration::from_quanta(i128::MAX), table),
+        Err(AstroError::Overflow)
+    );
+    assert_eq!(
+        Utc {
+            mjd: FIRST_LEAP_MJD,
+            quanta_of_day: 0,
+        }
+        .to_ut1(WorldDuration::from_quanta(i128::MIN), table),
+        Err(AstroError::Overflow)
+    );
+    assert_eq!(
+        Utc {
+            mjd: i64::MIN,
+            quanta_of_day: 0,
+        }
+        .to_ut1(d_pos, table),
+        Err(AstroError::Leap(LeapError::Before1972))
+    );
+    assert_eq!(
+        Utc {
+            mjd: FIRST_LEAP_MJD,
+            quanta_of_day: i128::MAX,
+        }
+        .to_ut1(d_pos, table),
+        Err(AstroError::Leap(LeapError::InvalidUtcSecond))
+    );
+
+    assert_eq!(
+        Ut1::from_quanta(i128::MAX).to_utc(d_pos, table),
+        Err(AstroError::Overflow)
+    );
+    assert_eq!(
+        Ut1::from_quanta(i128::MAX).to_utc(d_neg, table),
+        Err(AstroError::Overflow)
+    );
+    assert_eq!(
+        Ut1::from_quanta(i128::MIN).to_utc(d_pos, table),
+        Err(AstroError::Overflow)
+    );
+    assert_eq!(
+        Ut1::from_quanta(i128::MIN).to_utc(WorldDuration::from_quanta(0), table),
+        Err(AstroError::Overflow)
+    );
+    assert_eq!(
+        Ut1::from_quanta(table.entries()[0].tai_start_quanta - DAY_QUANTA)
+            .to_utc(WorldDuration::from_quanta(0), table),
+        Err(AstroError::Leap(LeapError::Before1972))
+    );
+    assert_eq!(
+        Ut1::from_quanta(0).to_utc(WorldDuration::from_quanta(i128::MIN), table),
+        Err(AstroError::Overflow)
+    );
+    assert_eq!(
+        Ut1::from_quanta(table.entries()[0].tai_start_quanta)
+            .to_utc(WorldDuration::from_quanta(i128::MAX), table),
+        Err(AstroError::Overflow)
+    );
+    assert_eq!(
+        Ut1::from_quanta(i128::MAX / 2).to_utc(WorldDuration::from_quanta(0), table),
+        Err(AstroError::Overflow)
+    );
 }
 
 #[test]
 fn exact_fraction_sensitivity_for_lg_and_lb() {
+    // Independently derived T77 (1977-01-01 00:00:32.184) and TDB0 (-6.55e-5 s) from DJM77=43144, J2000=51544.5.
+    const EXPECTED_T77_QUANTA: i128 =
+        -(((51_544_i128 - 43_144) * 86_400 + 43_200) * QUANTUM_PER_SECOND) + 32_184 * 1_440_000;
+    const EXPECTED_TDB0_QUANTA: i128 = -655 * 144;
+    assert_eq!(T77_QUANTA, EXPECTED_T77_QUANTA);
+    assert_eq!(TDB0_QUANTA, EXPECTED_TDB0_QUANTA);
+
     // At TT = T77 + (10^19 - 6_969_290_134), TCG = TT + 6_969_290_134 exactly (1 ULP of L_G = 1 q).
     const EXPECTED_LG_NUM: i128 = 6_969_290_134;
     const EXPECTED_LG_DEN: i128 = 10_000_000_000_000_000_000;
-    let tt = Tt::from_quanta(T77_QUANTA + (EXPECTED_LG_DEN - EXPECTED_LG_NUM));
+    let tt = Tt::from_quanta(EXPECTED_T77_QUANTA + (EXPECTED_LG_DEN - EXPECTED_LG_NUM));
     let tcg = tt.to_tcg().unwrap();
     assert_eq!(tcg.quanta(), tt.quanta() + EXPECTED_LG_NUM);
 
     // At TDB = TDB0 + T77 + (10^17 - 1_550_519_768), TCB = (TDB - TDB0) + 1_550_519_768 exactly (1 ULP of L_B = 1 q).
     const EXPECTED_LB_NUM: i128 = 1_550_519_768;
     const EXPECTED_LB_DEN: i128 = 100_000_000_000_000_000;
-    let tdb = Tdb::from_quanta(TDB0_QUANTA + T77_QUANTA + (EXPECTED_LB_DEN - EXPECTED_LB_NUM));
+    let tdb = Tdb::from_quanta(
+        EXPECTED_TDB0_QUANTA + EXPECTED_T77_QUANTA + (EXPECTED_LB_DEN - EXPECTED_LB_NUM),
+    );
     let tcb = tdb.to_tcb().unwrap();
-    assert_eq!(tcb.quanta(), (tdb.quanta() - TDB0_QUANTA) + EXPECTED_LB_NUM);
+    assert_eq!(tcb.quanta(), (tdb.quanta() - EXPECTED_TDB0_QUANTA) + EXPECTED_LB_NUM);
+}
+
+#[test]
+fn tcg_to_tt_exact_half_away_from_zero() {
+    // TCG = T77 +/- 2.5e18 q gives exact half-quantum remainder: 6_969_290_134 * 2.5e18 / 1e19 = 1_742_322_533.5 q.
+    const EXPECTED_T77_QUANTA: i128 =
+        -(((51_544_i128 - 43_144) * 86_400 + 43_200) * QUANTUM_PER_SECOND) + 32_184 * 1_440_000;
+    const DELTA: i128 = 2_500_000_000_000_000_000;
+    const INT_SHIFT: i128 = 1_742_322_533;
+
+    // Positive result: (T77 + DELTA) - (INT_SHIFT + 0.5) > 0 -> HalfAwayFromZero rounds to -(INT_SHIFT) -> tcg - INT_SHIFT.
+    let tcg_pos = Tcg::from_quanta(EXPECTED_T77_QUANTA + DELTA);
+    assert!(tcg_pos.quanta() > 0);
+    let tt_pos = tcg_pos.to_tt().unwrap();
+    assert_eq!(tt_pos.quanta(), tcg_pos.quanta() - INT_SHIFT);
+
+    // Negative result: (T77 - DELTA) + (INT_SHIFT + 0.5) < 0 -> HalfAwayFromZero rounds to +(INT_SHIFT) -> tcg + INT_SHIFT.
+    let tcg_neg = Tcg::from_quanta(EXPECTED_T77_QUANTA - DELTA);
+    assert!(tcg_neg.quanta() < 0);
+    let tt_neg = tcg_neg.to_tt().unwrap();
+    assert_eq!(tt_neg.quanta(), tcg_neg.quanta() + INT_SHIFT);
+}
+
+#[test]
+fn ut1_to_utc_ambiguity_and_boundary_identities() {
+    let table = LeapTable::bundled();
+    let entries = table.entries();
+    let dut1_values = [
+        -900_000_000_i128 * (QUANTUM_PER_SECOND / 1_000_000_000),
+        -300_000_000_i128 * (QUANTUM_PER_SECOND / 1_000_000_000),
+        0,
+        300_000_000_i128 * (QUANTUM_PER_SECOND / 1_000_000_000),
+        900_000_000_i128 * (QUANTUM_PER_SECOND / 1_000_000_000),
+    ];
+
+    for pair in entries.windows(2) {
+        let prev = pair[0];
+        let next = pair[1];
+        let leap_mjd = next.mjd - 1;
+
+        let ambiguous_instants = [
+            // 23:59:60 (first, middle, last quantum)
+            Utc {
+                mjd: leap_mjd,
+                quanta_of_day: 86_400 * QUANTUM_PER_SECOND,
+            },
+            Utc {
+                mjd: leap_mjd,
+                quanta_of_day: 86_400 * QUANTUM_PER_SECOND + QUANTUM_PER_SECOND / 2,
+            },
+            Utc {
+                mjd: leap_mjd,
+                quanta_of_day: 86_401 * QUANTUM_PER_SECOND - 1,
+            },
+            // 00:00:00 of next day (first and last quantum of first second)
+            Utc {
+                mjd: next.mjd,
+                quanta_of_day: 0,
+            },
+            Utc {
+                mjd: next.mjd,
+                quanta_of_day: QUANTUM_PER_SECOND - 1,
+            },
+        ];
+
+        let unambiguous_instants = [
+            // Last quantum of 23:59:59
+            Utc {
+                mjd: leap_mjd,
+                quanta_of_day: 86_400 * QUANTUM_PER_SECOND - 1,
+            },
+            // First quantum of 00:00:01
+            Utc {
+                mjd: next.mjd,
+                quanta_of_day: QUANTUM_PER_SECOND,
+            },
+        ];
+
+        for dut1_q in dut1_values {
+            let dut1 = WorldDuration::from_quanta(dut1_q);
+
+            for &utc in &ambiguous_instants {
+                let (ut1, val) = utc.to_ut1(dut1, table).unwrap();
+                assert_eq!(val, LeapValidity::Known);
+                assert_eq!(
+                    ut1.to_utc(dut1, table),
+                    Err(AstroError::AmbiguousUt1),
+                    "expected AmbiguousUt1 at {utc:?} with dut1={dut1_q}"
+                );
+
+                // Unambiguous path via dta = dut1 - DTAI(day)
+                let day_dtai = if utc.mjd == leap_mjd {
+                    prev.dtai_seconds
+                } else {
+                    next.dtai_seconds
+                };
+                let dta = WorldDuration::from_quanta(dut1_q - (day_dtai as i128) * QUANTUM_PER_SECOND);
+                let (tai, _) = utc.to_tai(table).unwrap();
+                let ut1_via_tai = tai.to_ut1(dta).unwrap();
+                assert_eq!(ut1_via_tai, ut1);
+                let tai_rt = ut1_via_tai.to_tai(dta).unwrap();
+                assert_eq!(tai_rt, tai);
+                let (utc_rt, _) = tai_rt.to_utc(table).unwrap();
+                assert_eq!(utc_rt, utc);
+            }
+
+            for &utc in &unambiguous_instants {
+                let (ut1, val) = utc.to_ut1(dut1, table).unwrap();
+                assert_eq!(val, LeapValidity::Known);
+                let (utc_rt, val_rt) = ut1.to_utc(dut1, table).unwrap();
+                assert_eq!(val_rt, LeapValidity::Known);
+                assert_eq!(utc_rt, utc);
+
+                let day_dtai = if utc.mjd == leap_mjd {
+                    prev.dtai_seconds
+                } else {
+                    next.dtai_seconds
+                };
+                let dta = WorldDuration::from_quanta(dut1_q - (day_dtai as i128) * QUANTUM_PER_SECOND);
+                let (tai, _) = utc.to_tai(table).unwrap();
+                let ut1_via_tai = tai.to_ut1(dta).unwrap();
+                assert_eq!(ut1_via_tai, ut1);
+                let tai_rt = ut1_via_tai.to_tai(dta).unwrap();
+                assert_eq!(tai_rt, tai);
+                let (utc_from_tai, _) = tai_rt.to_utc(table).unwrap();
+                assert_eq!(utc_from_tai, utc);
+            }
+        }
+    }
+}
+
+#[test]
+fn leap_table_parse_rejects_malformed_inputs() {
+    // MissingHeader: missing #$ or #@
+    assert_eq!(
+        LeapTable::parse("#@ 4023129600\n2272060800 10\n"),
+        Err(LeapError::MissingHeader)
+    );
+    assert_eq!(
+        LeapTable::parse("#$ 3992312697\n2272060800 10\n"),
+        Err(LeapError::MissingHeader)
+    );
+
+    // NonMonotonic: reverse order, duplicate, or non-whole-day NTP timestamp
+    assert_eq!(
+        LeapTable::parse("#$ 3992312697\n#@ 4023129600\n2272060800 10\n2303424000 12\n2287785600 11\n"),
+        Err(LeapError::NonMonotonic)
+    );
+    assert_eq!(
+        LeapTable::parse("#$ 3992312697\n#@ 4023129600\n2272060800 10\n2272060800 11\n"),
+        Err(LeapError::NonMonotonic)
+    );
+    assert_eq!(
+        LeapTable::parse("#$ 3992312697\n#@ 4023129600\n2272060801 10\n"),
+        Err(LeapError::NonMonotonic)
+    );
+
+    // InvalidFormat: third column, non-numeric field, or first entry != 1972-01-01
+    assert_eq!(
+        LeapTable::parse("#$ 3992312697\n#@ 4023129600\n2272060800 10 99\n"),
+        Err(LeapError::InvalidFormat)
+    );
+    assert_eq!(
+        LeapTable::parse("#$ 3992312697\n#@ 4023129600\n2272060800 abc\n"),
+        Err(LeapError::InvalidFormat)
+    );
+    assert_eq!(
+        LeapTable::parse("#$ 3992312697\n#@ 4023129600\n2287785600 11\n"),
+        Err(LeapError::InvalidFormat)
+    );
 }

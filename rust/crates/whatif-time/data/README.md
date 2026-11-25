@@ -26,4 +26,4 @@ Reference datasets for V1 time-scale conversion tests (`WI-026`, `D-036`, `ADR-0
 - **Test vectors:** `rust/crates/whatif-time/data/erfa/vectors.csv`
   - **Status:** Derived from `src/t_erfa_c.c` (SHA-256 `8a92d0099c48df31ca566bea881c19497dc295dba58dba7136cc2f8443c31f15`) using `rust/crates/whatif-time/tools/gen_v1_vectors.py`.
   - **Constants source:** `src/erfam.h` (SHA-256 `0da6313033aacf9c64533a7e74be49ecda97b4aaa87e134f98287e4ff279886f`).
-  - All numeric values are preserved as exact decimal strings from the upstream C source without passing through `f64`.
+  - All numeric values are preserved as exact decimal strings from the upstream C source without passing through binary floating-point types.

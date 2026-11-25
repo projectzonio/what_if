@@ -33,6 +33,7 @@ pub const TDB0_QUANTA: i128 = -94_320;
 pub enum AstroError {
     Overflow,
     Leap(LeapError),
+    AmbiguousUt1,
 }
 
 impl From<TimeError> for AstroError {
@@ -291,8 +292,12 @@ impl Ut1 {
     }
 
     /// Converts UT1 to UTC given `dut1 = UT1 - UTC` (matches ERFA `eraUt1utc`).
+    ///
+    /// Note: around a positive leap second, the inserted second (`23:59:60.x`) and the first
+    /// second after insertion (`00:00:00.x` of the next day) map to the same `UT1` for a given
+    /// `dut1` and are indistinguishable; this method returns `Err(AstroError::AmbiguousUt1)`.
+    /// The unambiguous path is [`Ut1::to_tai`] with `dta = UT1 - TAI` followed by [`Tai::to_utc`].
     pub fn to_utc(self, dut1: WorldDuration, table: &LeapTable) -> Result<(Utc, LeapValidity), AstroError> {
-        // Approximate UTC without leap-second jumps to estimate the MJD for DTAI lookup.
         let approx_utc_q = self.0.checked_sub(dut1.quanta()).ok_or(AstroError::Overflow)?;
         let approx_since_j2000_midnight = approx_utc_q
             .checked_add(crate::leap::HALF_DAY_QUANTA)
@@ -303,8 +308,22 @@ impl Ut1 {
             .and_then(|v| i64::try_from(v).ok())
             .ok_or(AstroError::Overflow)?;
 
-        let (mut dtai_sec, _) = table.dtai_at_mjd(approx_mjd)?;
-        for _ in 0..2 {
+        let (dtai_approx, _) = table.dtai_at_mjd(approx_mjd)?;
+
+        let mut candidates = [Some(dtai_approx), None];
+        if let Some(prev_mjd) = approx_mjd.checked_sub(1)
+            && prev_mjd >= crate::leap::FIRST_LEAP_MJD
+        {
+            let (dtai_prev, _) = table.dtai_at_mjd(prev_mjd)?;
+            if dtai_prev != dtai_approx {
+                candidates[1] = Some(dtai_prev);
+            }
+        }
+
+        let mut valid: Option<(Utc, LeapValidity)> = None;
+        let mut last_err: Option<AstroError> = None;
+
+        for dtai_sec in candidates.into_iter().flatten() {
             let dtai_quanta = (dtai_sec as i128)
                 .checked_mul(QUANTUM_PER_SECOND)
                 .ok_or(AstroError::Overflow)?;
@@ -314,22 +333,25 @@ impl Ut1 {
                     .ok_or(AstroError::Overflow)?,
             );
             let tai = self.to_tai(dta)?;
-            let (utc, validity) = tai.to_utc(table)?;
-            let (refined_dtai, _) = table.dtai_at_mjd(utc.mjd)?;
-            if refined_dtai == dtai_sec {
-                return Ok((utc, validity));
+            match tai.to_utc(table) {
+                Ok((utc, validity)) => {
+                    let (utc_dtai, _) = table.dtai_at_mjd(utc.mjd)?;
+                    if utc_dtai == dtai_sec {
+                        if valid.is_some() {
+                            return Err(AstroError::AmbiguousUt1);
+                        }
+                        valid = Some((utc, validity));
+                    }
+                }
+                Err(AstroError::Overflow) => return Err(AstroError::Overflow),
+                Err(err) => last_err = Some(err),
             }
-            dtai_sec = refined_dtai;
         }
-        let dtai_quanta = (dtai_sec as i128)
-            .checked_mul(QUANTUM_PER_SECOND)
-            .ok_or(AstroError::Overflow)?;
-        let dta = WorldDuration::from_quanta(
-            dut1.quanta()
-                .checked_sub(dtai_quanta)
-                .ok_or(AstroError::Overflow)?,
-        );
-        self.to_tai(dta)?.to_utc(table)
+
+        match valid {
+            Some(res) => Ok(res),
+            None => Err(last_err.unwrap_or(AstroError::Leap(LeapError::Before1972))),
+        }
     }
 }
 
