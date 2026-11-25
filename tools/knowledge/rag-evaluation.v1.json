@@ -277,6 +277,16 @@
         "decisions/DECISION_LOG.md",
         "decisions/USER_DECISIONS.md"
       ]
+    },
+    {
+      "id": "wi-decisions-039-040",
+      "query": "D-039 varianta A vektory V1 SPICE JPL odloženo; D-040 časová kapsle vynechána",
+      "top": 5,
+      "expectedAny": [
+        "decisions/DECISION_LOG.md",
+        "decisions/USER_DECISIONS.md",
+        "decisions/ADR/ADR-002-astronomicke-casove-konverze.md"
+      ]
     }
   ]
 }

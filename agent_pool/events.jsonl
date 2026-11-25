@@ -121,3 +121,7 @@
 {"ts": "2026-11-25T11:53:17Z", "task": "WI-022", "from": "review", "to": "done", "agent": "claude", "job_id": "20261125T062430830293Z_WI-022", "cmd": "approve"}
 {"ts": "2026-11-25T12:03:47Z", "task": "WI-008", "from": "blocked", "to": "todo", "agent": null, "job_id": null, "cmd": "retry"}
 {"ts": "2026-11-25T12:03:47Z", "task": "WI-008", "from": "todo", "to": "blocked", "agent": null, "job_id": null, "cmd": "block"}
+{"ts": "2026-11-25T12:47:00Z", "task": "WI-026", "from": "todo", "to": "queued", "agent": "claude", "job_id": "20261125T124700195976Z_WI-026", "cmd": "handoff"}
+{"ts": "2026-11-25T12:47:57Z", "task": "WI-026", "from": "queued", "to": "in_progress", "agent": "claude", "job_id": "20261125T124700195976Z_WI-026", "cmd": "claim"}
+{"ts": "2026-11-25T12:55:25Z", "task": "WI-026", "from": "in_progress", "to": "review", "agent": "claude", "job_id": "20261125T124700195976Z_WI-026", "cmd": "review"}
+{"ts": "2026-11-25T13:02:19Z", "task": "WI-026", "from": "review", "to": "in_progress", "agent": "claude", "job_id": "20261125T124700195976Z_WI-026", "cmd": "rework"}

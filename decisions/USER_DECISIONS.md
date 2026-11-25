@@ -157,7 +157,7 @@ Uživatel (doslova): „Jazyk jádra jsme v researche rozhodli na c++ kvůli kom
 - **Bez odpovědi se zablokuje.** Podpora trvalých a slučovatelných větví a garance replaye jejich historie (INT-07, PE-019).
 - **Zdroje.** `research/gpt/final_for_orchestrator.md:699–712` · `research/gpt/gpt04.md:1476–1487` · `research/gpt/gpt05.md:1153–1160` · `research/gpt/gpt07.md:1395–1402`.
 
-### OQ-33 — Jaké datové zdroje má používat vědecká simulace? — část časových vektorů rozhodnuta -> D-036; zbytek otevřený
+### OQ-33 — Jaké datové zdroje má používat vědecká simulace? — část časových vektorů rozhodnuta -> D-036, D-039; zbytek otevřený
 
 - **Doporučení.** Požadavky na objem a výběr sad odvodit od zvolené věrnosti. U každé sady požadovat verzi, původ a licenční záznam s vazbou na model a podmínky výpočtu.
 - **Dopad na architekturu.** Evidence původu propojí výsledek s konkrétní sadou, referenčním rámcem a časovým standardem. Umožní znovu sestavit vstupy pro validaci.
@@ -270,4 +270,11 @@ Doslova: „Ohledně otázek- upřesním znovu: / 1. Dílna musí existovat ve d
   - Odvozeno orchestrátorem, ne slova uživatele: „časová kapsle“ = oddělení času Dílny od času světa. Druhá věta výroku a D-029 dávají herní Dílně čas serveru, poslední věta říká, že manipulace stačí v jedné realitě. Kapsle tedy připadá na realitu 1 (tam běží zrychlené simulace zonio, které chytají dlouhodobé chyby); v realitě 2 z výroku žádná bublina neplyne a RZ-03 zůstává uzavřený. Je to výklad: řekne-li uživatel, že kapsle má být uvnitř herní Dílny, mění se D-029.
 - **2 Obojí:** USER-001 -> D-037.
 - **3 Ano, 4 Ano:** -> D-036 (stažení na D:, data s licencí BSD a public domain v repu s licenčním záznamem u každé sady).
-- **Nerozhodnuto:** varianta A/B/C, a tedy zda se porovnání se SPICE a JPL (`research/gpt/gpt01.md:1260`) smí odložit. Společná část všech variant (ERFA + přestupné sekundy) je zadaná jako WI-026.
+- **Nerozhodnuto:** varianta A/B/C, a tedy zda se porovnání se SPICE a JPL (`research/gpt/gpt01.md:1260`) smí odložit. Společná část všech variant (ERFA + přestupné sekundy) je zadaná jako WI-026. Rozhodnuto týž den -> D-039 (varianta A).
+
+## Odpovědi uživatele 2026-11-25 (13:50, přes dohled)
+
+Doslova: „Varianta A, beru doporučení. Časovou bublinu/kapsli vynecháme- uděláme 2 reality.“
+
+- **Varianta A:** -> D-039. Porovnání se SPICE a JPL se odkládá k nebeské mechanice. Doporučení návrhu zní „Teď A“, B s nebeskou mechanikou, C až po ověření licence IERS.
+- **Bez bubliny a kapsle:** -> D-040. Výklad kapsle v D-038 tím odpadá, D-029 se nemění.

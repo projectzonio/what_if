@@ -1425,7 +1425,7 @@
       "title": "Časové škály TT/TAI/UTC/TCG/TCB/TDB/UT1 a testovací vektory V1 (ERFA + přestupné sekundy)",
       "phase": "M3",
       "priority": "P1",
-      "status": "todo",
+      "status": "in_progress",
       "dependencies": [
         "WI-011"
       ],
@@ -1447,7 +1447,35 @@
       "preferred_agent": "claude",
       "preferred_model": "sonnet",
       "write_scope": "rust/crates/whatif-time/**",
-      "risks": "Zdrojové soubory ERFA jsou jen v artifacts/tmp/v1-src worktree; neshoda vektoru by znovu otevřela D-021."
+      "risks": "Zdrojové soubory ERFA jsou jen v artifacts/tmp/v1-src worktree; neshoda vektoru by znovu otevřela D-021.",
+      "dispatch": {
+        "job_id": "20261125T124700195976Z_WI-026",
+        "agent": "claude",
+        "model": "sonnet",
+        "status": "running",
+        "created_at": "2026-11-25T12:47:00Z",
+        "started_at": "2026-11-25T12:47:56Z",
+        "reworked_at": "2026-11-25T13:02:19Z"
+      },
+      "history": [
+        {
+          "at": "2026-11-25T13:02:19Z",
+          "reason": "Rework 1: Ut1::to_utc v prestupne sekunde tise o 1 s vedle; chybi testy preteceni 4 prevodu; 2 prezivsi mutace; f64 v data/README.md. Viz reviews/WI-026.md a brief Rework 1",
+          "dispatch": {
+            "job_id": "20261125T124700195976Z_WI-026",
+            "agent": "claude",
+            "model": "sonnet",
+            "status": "complete",
+            "created_at": "2026-11-25T12:47:00Z",
+            "started_at": "2026-11-25T12:47:56Z",
+            "completed_at": "2026-11-25T12:55:25Z"
+          },
+          "evidence": [
+            "agent_pool/agents/claude/outbox/WI-026.md"
+          ],
+          "rework": true
+        }
+      ]
     }
   ],
   "pool_path": "agent_pool",

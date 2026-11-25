@@ -15,7 +15,7 @@ Každé ADR má oddíly Kontext / Rozhodnutí (u Proposed „Rozhodnutí (navrho
 | ADR | Rozhodnutí | Navrhovaný směr | PE | C / INT | Blokátor | Validace | Stav | Čeká na |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | [ADR-001](ADR-001-kanonicka-reprezentace-casu.md) | Kanonická reprezentace času | `i128 WorldInstant`, J2000 TT, q = 1/(1,44 × 10⁹) s | PE-001, PE-002 | C-02 čas; INT-01 | – | V1 | Accepted (conditional) — OQ-04 | V1 testovací vektory (WI-026); přetečení a wire kód otevřené |
-| [ADR-002](ADR-002-astronomicke-casove-konverze.md) | Astronomické časové konverze | Světový čas autoritativní, astronomický čas mapováním u konzumenta | PE-002, PE-004 | C-02 čas | – | V1, V2 | Proposed | zbytek OQ-33 po D-036 (OQ-04 a USER-001 uzavřeny) |
+| [ADR-002](ADR-002-astronomicke-casove-konverze.md) | Astronomické časové konverze | Světový čas autoritativní, astronomický čas mapováním u konzumenta | PE-002, PE-004 | C-02 čas | – | V1, V2 | Proposed | WI-026 a přijetí uživatelem; IERS (OQ-33 po D-036 a D-039) otevřené (OQ-04 a USER-001 uzavřeny) |
 | [ADR-003](ADR-003-gravity-composition.md) | Gravity composition | Specializovaní provideři, Physics skládá a aplikuje právě jednou | PE-005 | C-07 neinerciální zrychlení | – | V2 | Proposed (bod 2 rozhodnut D-035) | USER-008 (výběr těles) |
 | [ADR-004](ADR-004-physics-backend.md) | Physics backend | Vlastnictví nezávislé na backendu; volba backendu po měření | PE-006, PE-012 | INT-11 | B1 | V3, V5 | Proposed | OQ-19; backend po měření (jazyk = Rust, UD 2026-11-24) |
 | [ADR-005](ADR-005-ecs.md) | ECS | Kanonická obálka entity; ECS jen interně | PE-007, PE-008 | INT-06 | B4 | V5, V8 | Proposed (conditional) | — (jazyk = Rust; ECS knihovna otevřená) |
