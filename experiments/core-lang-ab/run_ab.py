@@ -53,7 +53,7 @@ def pin_self() -> None:
 
 def top5_busy_processes() -> list[str]:
     ps = "$a=Get-Process|Select Id,ProcessName,CPU; Start-Sleep -Milliseconds 1000; $b=Get-Process|Select Id,ProcessName,CPU; $m=@{}; foreach($x in $a){$m[$x.Id]=$x.CPU}; $b|%{[PSCustomObject]@{N=$_.ProcessName;I=$_.Id;D=if($m.ContainsKey($_.Id) -and $_.CPU -ne $null -and $m[$_.Id] -ne $null){$_.CPU-$m[$_.Id]}else{0}}}|Sort D -Desc|Select -First 5|%{\"$($_.N) (PID $($_.I)): $($_.D.ToString('F2'))s\"}"
-    return [l.strip() for l in subprocess.run(["powershell", "-NoProfile", "-Command", ps], capture_output=True, text=True).stdout.splitlines() if l.strip()]
+    return [l.strip() for l in subprocess.run(["powershell", "-NoProfile", "-Command", ps], capture_output=True, text=True, encoding="utf-8", errors="replace").stdout.splitlines() if l.strip()]
 
 
 def check_preflight() -> list[str]:
@@ -64,12 +64,12 @@ def check_preflight() -> list[str]:
         p = Path(r"D:\workspace\race_game\.git") / lock
         if p.exists():
             issues.append(f"Lock present: {p}")
-    r = subprocess.run([sys.executable, "-X", "utf8", str(ROOT / "agent_pool" / "scripts" / "pool.py"), "status"], cwd=ROOT, capture_output=True, text=True)
+    r = subprocess.run([sys.executable, "-X", "utf8", str(ROOT / "agent_pool" / "scripts" / "pool.py"), "status"], cwd=ROOT, capture_output=True, text=True, encoding="utf-8", errors="replace")
     for line in r.stdout.splitlines():
         parts = line.split()
         if len(parts) >= 2 and parts[0].startswith("WI-") and parts[0] != "WI-022" and parts[1] == "in_progress":
             issues.append(f"Other ticket in_progress: {line}")
-    for line in subprocess.run(["tasklist", "/FO", "CSV", "/NH"], capture_output=True, text=True).stdout.splitlines():
+    for line in subprocess.run(["tasklist", "/FO", "CSV", "/NH"], capture_output=True, text=True, encoding="utf-8", errors="replace").stdout.splitlines():
         if "unity.exe" in line.lower() or "nightracer" in line.lower():
             issues.append(f"Forbidden process running: {line}")
     return issues
@@ -77,7 +77,7 @@ def check_preflight() -> list[str]:
 
 def run_child(cmd: list[str], cwd: Path | None = None, merge_host: bool = False) -> tuple[dict, float]:
     t1 = get_system_times()
-    proc = subprocess.Popen(cmd, cwd=cwd or ROOT, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, creationflags=HIGH_PRIORITY_CLASS)
+    proc = subprocess.Popen(cmd, cwd=cwd or ROOT, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, encoding="utf-8", errors="replace", creationflags=HIGH_PRIORITY_CLASS)
     out, err = proc.communicate()
     t2 = get_system_times()
     if proc.returncode != 0:
@@ -162,7 +162,7 @@ def measure_build() -> dict:
     env = {**os.environ, "RUSTUP_HOME": r"D:\tools\rust\rustup", "CARGO_HOME": r"D:\tools\rust\cargo", "PATH": r"D:\tools\rust\cargo\bin;" + os.environ.get("PATH", "")}
     def timed(cmd: list[str], cwd: Path) -> float:
         t0 = time.perf_counter()
-        r = subprocess.run(cmd, cwd=cwd, env=env, capture_output=True, text=True)
+        r = subprocess.run(cmd, cwd=cwd, env=env, capture_output=True, text=True, encoding="utf-8", errors="replace")
         if r.returncode != 0:
             raise RuntimeError(f"Build failed: {' '.join(cmd)}\n{r.stderr}\n{r.stdout}")
         return round(time.perf_counter() - t0, 3)
