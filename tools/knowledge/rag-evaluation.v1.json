@@ -221,6 +221,14 @@
         "wiki/entity/whatif-core-rust.md",
         "agent_pool/shared/reviews/WI-022.md"
       ]
+    },
+    {
+      "id": "wi-subprocess-codepage-trap",
+      "query": "tasklist subprocess text=True python -X utf8 CP852 stdout None pád preflight",
+      "top": 5,
+      "expectedAny": [
+        "wiki/concept/agent-harness-traps.md"
+      ]
     }
   ]
 }

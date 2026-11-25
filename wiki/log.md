@@ -26,3 +26,4 @@
 - [[planetary-engine-research]]: MB a B1–B4 srovnané s DECISION_LOG (WI-023), RZ-07 uzavřen, R8 v MB, pravidlo úprav bez posunu řádků; RAG případ `wi-master-baseline`.
 - [[what-if-planet-sector-contract]] (nová, WI-024), vazby z [[what-if-planet-anchors]] a [[what-if-planet-runtime]]; RAG případ `wi-planet-sector-contract`.
 - [[whatif-core-rust]]: past `normalize` vrácené do lokální fyziky (review WI-022), výsledky běhů 1 a 2 neplatné; RAG případ `wi-normalize-feedback-trap`.
+- [[agent-harness-traps]]: kódová stránka podprocesu (`tasklist` pod `-X utf8`, review WI-022 kolo 2); RAG případ `wi-subprocess-codepage-trap`.
