@@ -529,7 +529,7 @@
       "title": "Rust jádro: kontraktní crates (čas, prostor, identita, revize) pro Stage 1 (jeden proces) + C ABI pro Unity",
       "phase": "M3",
       "priority": "P2",
-      "status": "in_progress",
+      "status": "review",
       "dependencies": [
         "WI-006",
         "WI-009",
@@ -558,10 +558,11 @@
         "job_id": "20261124T225031678168Z_WI-011",
         "agent": "claude",
         "model": "sonnet",
-        "status": "running",
+        "status": "complete",
         "created_at": "2026-11-24T22:50:31Z",
         "started_at": "2026-11-24T22:54:22Z",
-        "reworked_at": "2026-11-24T23:23:17Z"
+        "reworked_at": "2026-11-24T23:23:17Z",
+        "completed_at": "2026-11-24T23:38:46Z"
       },
       "history": [
         {
@@ -581,14 +582,18 @@
           ],
           "rework": true
         }
-      ]
+      ],
+      "evidence": [
+        "agent_pool/agents/claude/outbox/20261124T225031678168Z_WI-011.md"
+      ],
+      "evidence_branch": "agent/claude/WI-011"
     },
     {
       "id": "WI-012",
       "title": "Osud C# kódu planety a WorldGen (zůstane, port, nebo obojí); jazyk jádra Rust je už rozhodnut (D-018)",
       "phase": "M3",
       "priority": "P2",
-      "status": "in_progress",
+      "status": "review",
       "dependencies": [
         "WI-006",
         "WI-009",
@@ -614,10 +619,11 @@
         "job_id": "20261124T225039070479Z_WI-012",
         "agent": "claude",
         "model": "sonnet",
-        "status": "running",
+        "status": "complete",
         "created_at": "2026-11-24T22:50:39Z",
         "started_at": "2026-11-24T22:55:30Z",
-        "reworked_at": "2026-11-24T23:23:17Z"
+        "reworked_at": "2026-11-24T23:23:17Z",
+        "completed_at": "2026-11-24T23:39:15Z"
       },
       "history": [
         {
@@ -637,7 +643,11 @@
           ],
           "rework": true
         }
-      ]
+      ],
+      "evidence": [
+        "agent_pool/agents/claude/outbox/20261124T225039070479Z_WI-012.md"
+      ],
+      "evidence_branch": "agent/claude/WI-012"
     },
     {
       "id": "WI-013",

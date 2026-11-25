@@ -14,8 +14,8 @@
 | [WI-008](tasks/WI-008.md) | blocked | P1 | M2 | claude/sonnet | WI-006 | Doplnit W01–W09 odkazy na integrované kontrakty (bez přepisu originálů) |
 | [WI-009](tasks/WI-009.md) | done | P1 | M0 | claude/sonnet | WI-001 | Analýza mezer: C# What If kód (src/WhatIf.*) proti kontraktům z baseline |
 | [WI-010](tasks/WI-010.md) | done | P1 | M2 | claude/opus | WI-006 | Dokončení ADR-001..015 a registru PE-001..020 ve složce decisions/ |
-| [WI-011](tasks/WI-011.md) | in_progress | P2 | M3 | claude/sonnet | WI-006, WI-009, WI-021 | Rust jádro: kontraktní crates (čas, prostor, identita, revize) pro Stage 1 (jeden proces) + C ABI pro Unity |
-| [WI-012](tasks/WI-012.md) | in_progress | P2 | M3 | claude/sonnet | WI-006, WI-009, WI-021 | Osud C# kódu planety a WorldGen (zůstane, port, nebo obojí); jazyk jádra Rust je už rozhodnut (D-018) |
+| [WI-011](tasks/WI-011.md) | review | P2 | M3 | claude/sonnet | WI-006, WI-009, WI-021 | Rust jádro: kontraktní crates (čas, prostor, identita, revize) pro Stage 1 (jeden proces) + C ABI pro Unity |
+| [WI-012](tasks/WI-012.md) | review | P2 | M3 | claude/sonnet | WI-006, WI-009, WI-021 | Osud C# kódu planety a WorldGen (zůstane, port, nebo obojí); jazyk jádra Rust je už rozhodnut (D-018) |
 | [WI-013](tasks/WI-013.md) | done | P0 | W1 | claude/sonnet | — | Dílna: knihovna WhatIf.Workshop (holá patra, moduly, výtah-teleport, hodiny PC) |
 | [WI-014](tasks/WI-014.md) | done | P0 | W1 | claude/sonnet | WI-013 | Dílna: localhost server WhatIf.Workshop.Server (HTTP + WebSocket, protokol v0) |
 | [WI-015](tasks/WI-015.md) | done | P1 | W1 | claude/sonnet | WI-013, WI-014 | Dílna: Unity scéna v race_game (holá patra z modelu, výtah-teleport přes server) |
