@@ -68,8 +68,11 @@ Jeden rejstřík rozhodnutí. Sjednocuje rozhodnutí uživatele a přijaté volb
 | D-038 | 2026-11-25 13:40 | uživatel; výklad kapsle orchestrátor | Doslova: „Dílna musí existovat ve dvou realitách, jedna realita je frontend pro zonio, musí umožnit manipulaci s časem. Druhá (herní varianta) reflektuje herní čas serveru. Proto má mít dílna časovou kapsli. Pokud pro manipulaci času stačí 1 realita (zrychlené běhy chytají longterm bugy)- tak stačí 1 realita.“ Výklad (ne slova uživatele): kapsle = oddělený čas reality 1; v realitě 2 z výroku bublina neplyne. | UD „Odpovědi uživatele 2026-11-25 (13:40)“ | platí v části dvou realit; výklad kapsle je nahrazen D-040 (kapsle není); potvrzuje D-019 a D-029, RZ-03 zůstává uzavřený | PE-001; ADR-010; Dílna (wiki workshop) |
 | D-039 | 2026-11-25 ~13:50 | uživatel | Doslova „Varianta A, beru doporučení.“ na otázku 1 návrhu V1. Referencí časových vektorů V1 jsou ERFA a tabulka přestupných sekund; porovnání se SPICE a JPL (gpt01:1260) se odkládá k nebeské mechanice, neruší se. IERS a ostatní sady OQ-33 rozhodnuté nejsou. | `agent_pool/shared/navrh-V1-casova-data.md`; UD „Odpovědi uživatele 2026-11-25 (13:50)“ | platí; rozhoduje další část OQ-33, doplňuje D-036 | PE-002; ADR-001, ADR-002; WI-026 |
 | D-040 | 2026-11-25 ~13:50 | uživatel | Doslova „Časovou bublinu/kapsli vynecháme- uděláme 2 reality.“ Dílna má dvě reality (D-029, D-038), časová kapsle ani bublina nebude v žádné z nich jako zvláštní mechanismus. | UD „Odpovědi uživatele 2026-11-25 (13:50)“ | platí; nahrazuje výklad kapsle v D-038, potvrzuje D-029 | PE-001; ADR-010; Dílna (wiki workshop) |
+| D-041 | 2026-11-25 po 14:13 | uživatel | Doslova „1. Rust na disk D, …“ (celé v UD) na otázku formátování WI-026: varianta B. `rustfmt` se instaluje do toolchainu jádra na D:, podmínka `cargo fmt --check -p whatif-time` ve WI-026 zůstává (starý kód se podle briefu nepřeformátovává). Zákaz zápisu a mazání na C: je PD-007. | UD „Odpovědi uživatele 2026-11-25 (po 14:13)“; `agent_pool/shared/reviews/WI-026.md` kolo 2 | platí | WI-026 |
+| D-042 | 2026-11-25 po 14:13 | uživatel | Doslova „2. Ano“ na otázku: smí po schválení WI-026 ADR-001 ztratit podmínku vektorů a ADR-002 být `Accepted`. Relativistická konvence a IERS zůstávají otevřené. | UD „Odpovědi uživatele 2026-11-25 (po 14:13)“ | platí; **účinné schválením WI-026**, do té doby se stav obou ADR nemění | PE-002; ADR-001, ADR-002; D-021; WI-026 |
+| D-043 | 2026-11-25 po 14:13 | uživatel; znění návrhu dohled | Doslova „3. Ano“ na návrh dohledu k otázce uživatele o běhu fyziky pro Zonio sim. Podle dohledu (ne slova uživatele): v realitě 1 počítá fyziku simulace Zonia podle fixních pravidel a server What If se té reality nedotkne; Unity kreslí a posílá zásahy jako události se simulovaným časem; geometrie je předpočítaná podle rozmístění; kolize a gravitace v Unity běží jen při 1× a simulaci neovlivňují; se skutečnou jednotkou jen 1×; reality sdílejí jen verzovaná data. | UD „Odpovědi uživatele 2026-11-25 (po 14:13)“ | platí; upřesňuje D-019, D-029 a D-038 (realita 1), ADR-010 bod 0 se nemění | ADR-010 (beze změny); Dílna (wiki workshop) |
 
-Procesní rozhodnutí PD-001..006 (autonomie, pořadí zdrojů, převzetí race_game, model a rozpočet, kapacita workerů, externí GPT práce) žijí v PD a sem se neopisují. Výjimkou je D-027, protože mění, které zdroje rozhodnutí platí.
+Procesní rozhodnutí PD-001..007 (autonomie, pořadí zdrojů, převzetí race_game, model a rozpočet, kapacita workerů, externí GPT práce) žijí v PD a sem se neopisují. Výjimkou je D-027, protože mění, které zdroje rozhodnutí platí.
 
 ## Rozpory
 
@@ -87,8 +90,8 @@ Procesní rozhodnutí PD-001..006 (autonomie, pořadí zdrojů, převzetí race_
 
 | ADR | Stav (hlavička ADR) | Rozhodnutí |
 | --- | --- | --- |
-| ADR-001 | Accepted (conditional) | D-021; vektory V1 ve WI-026 (D-036, rozsah D-039) |
-| ADR-002 | Proposed | D-021 (OQ-04 uzavřeno), D-037 (USER-001 uzavřeno), D-036 a D-039 (část OQ-33: ERFA + přestupné sekundy, SPICE/JPL odloženo); IERS otevřené |
+| ADR-001 | Accepted (conditional) | D-021; vektory V1 ve WI-026 (D-036, rozsah D-039); D-042: po schválení WI-026 bez podmínky |
+| ADR-002 | Proposed | D-021 (OQ-04 uzavřeno), D-037 (USER-001 uzavřeno), D-036 a D-039 (část OQ-33: ERFA + přestupné sekundy, SPICE/JPL odloženo); D-042: po schválení WI-026 Accepted; IERS otevřené |
 | ADR-003 | Proposed | D-028 + D-035 (bod 2 rozhodnut, RZ-06 uzavřen); USER-008 (výběr těles) otevřené |
 | ADR-004 | Proposed | D-018 (jazyk); OQ-19 a backend otevřené |
 | ADR-005 | Proposed (conditional) | D-018 (jazyk); ECS knihovna otevřená |
