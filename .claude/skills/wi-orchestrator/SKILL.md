@@ -44,7 +44,7 @@ Rules: `AGENTS.md`, `.planning/what-if/docs/decisions.md` (PD-001..), `agent_poo
 5. Worker launch stays with the user (AGENTS.md); under pool-supervisor the supervisor launches (`pool-supervisor`, skill `watch-the-watcher`).
 
 ## 3. Rework
-1. Merge `main` into the ticket branch first. 2. Add a dated `## Rework N (orchestrator, <date>)` section: verdict verbatim, root cause, what stays, what changes, how verified. 3. `pool.py rework WI-0xx --reason "<verdict>"`; prompt `make-prompt.py rework WI-0xx --print`.
+1. Merge `main` into the ticket branch first. 2. Add a dated `## Rework N (orchestrator, <date>)` section: verdict verbatim, root cause, what stays, what changes, how verified. 3. `pool.py rework WI-0xx --reason "<verdict>"`; prompt `python -X utf8 tools/review/make-prompt.py rework WI-0xx` (writes `prompts/WI-0xx-rework.md`, which the supervisor prefers; `--print` writes nothing), then `launch-line`. Ticket-specific bans (no `check.ps1` during a measurement) go into that file, not into `WI-0xx.md`.
 
 ## 4. End of session
 - Overwrite (not append) `agent_pool/shared/orchestrator-state.md`: `## Resume here` (this session only), decisions inbox, `## Next step` (imperative). Read the file before Edit/Write.

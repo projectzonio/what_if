@@ -1,0 +1,11 @@
+{
+  "id": "20261125T085046981578Z_WI-024",
+  "status": "complete",
+  "agent": "claude",
+  "kind": "task",
+  "task": "WI-024",
+  "title": "Kontrakt sektoru planety: verze generátoru, hash, kolizní obsah (C# generátor na serveru -> autorita)",
+  "created_at": "2026-11-25T08:50:46Z",
+  "timeout_minutes": 120,
+  "model": "opus"
+}
