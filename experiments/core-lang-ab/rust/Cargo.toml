@@ -1,0 +1,29 @@
+[package]
+name = "core-lang-ab"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[lib]
+name = "ab_core"
+crate-type = ["cdylib", "rlib"]
+
+[[bin]]
+name = "ab_server"
+path = "src/ab_server.rs"
+
+[[bin]]
+name = "mono_host"
+path = "src/mono_host.rs"
+
+[dependencies]
+whatif-time = { path = "../../../rust/crates/whatif-time" }
+whatif-spatial = { path = "../../../rust/crates/whatif-spatial" }
+whatif-identity = { path = "../../../rust/crates/whatif-identity" }
+whatif-revision = { path = "../../../rust/crates/whatif-revision" }
+
+[profile.release]
+opt-level = 3
+lto = "fat"
+codegen-units = 1
+panic = "abort"

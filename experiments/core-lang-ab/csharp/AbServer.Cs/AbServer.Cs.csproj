@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <Optimize>true</Optimize>
+    <ServerGarbageCollection>false</ServerGarbageCollection>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\..\src\WhatIf.Planet\WhatIf.Planet.csproj" />
+    <ProjectReference Include="..\..\..\..\src\WhatIf.Planet.WorldGen\WhatIf.Planet.WorldGen.csproj" />
+    <ProjectReference Include="..\WhatIf.Core.Cs\WhatIf.Core.Cs.csproj" />
+  </ItemGroup>
+</Project>
