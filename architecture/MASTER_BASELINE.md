@@ -54,11 +54,11 @@ Největší riziko ticketu: čtyři kontrakty postavené každý na jiném model
 
 ### 2.1 Společná pravidla [WI-006]
 
-1. **Historie.** Každý autoritativní záznam patří do `HistoryKey = (WorldId, BranchId)` (B2 `HistoryKey`, B2:15). B3 `BranchKey = (world_id, timeline_id)` (B3:13) a B4 `WorldId, BranchId` ve `StateKey` (B4:17) jsou tentýž klíč; `timeline_id` ≡ `BranchId`. Důvod: Final §3.1 pojmenovává `WorldId` a `BranchId` (`research/gpt/final_for_orchestrator.md:417-419`).
-2. **Proud autority.** `StreamKey = (HistoryKey, AuthorityKind, AuthorityId, Generation)` podle B2:15. `AuthorityKind` ∈ {Region, Island, autoritativní doména, řídicí proud}. Regionální proud B3 (`StreamKey = (BranchKey, region_id)`, B3:13) je jeho případ `AuthorityKind = Region`. Pole `Generation` (životnost proudu) se do B3 doplňuje. B3 i B2 shodně počítají s pokračující sekvencí při výměně vlastníka (B3:13, B2:15).
+1. **Historie.** Každý autoritativní záznam patří do `HistoryKey = (WorldId, BranchId)` (B2:15, B3:13; původně v B3 `BranchKey = (world_id, timeline_id)`, `timeline_id` ≡ `BranchId`) a B4 `WorldId, BranchId` ve `StateKey` (B4:17) jsou tentýž klíč. Důvod: Final §3.1 pojmenovává `WorldId` a `BranchId` (`research/gpt/final_for_orchestrator.md:417-419`).
+2. **Proud autority.** `StreamKey = (HistoryKey, AuthorityKind, AuthorityId, Generation)` podle B2:15 a B3:13. `AuthorityKind` ∈ {Region, Island, autoritativní doména, řídicí proud}. Regionální proud B3 (B3:13) používá případ `AuthorityKind = Region` včetně pole `Generation`. B3 i B2 shodně počítají s pokračující sekvencí při výměně vlastníka (B3:13, B2:15).
 3. **Tři oddělené fencingové identity** podle Final §3.4–3.5 a C-01 (`research/gpt/final_for_orchestrator.md:491`, `:497-503`, `:539-545`):
    - `owner_epoch` regionu (Ownership Coordinator, B3 `RegionStamp`, B3:13),
-   - grant ostrova: `island_generation` + `authority_epoch` (B1 `IslandRef`/`IslandGrant`, B1:15); B4 pole `islandExecutionGeneration` (B4:19) je tentýž údaj pod jiným jménem a baseline používá jméno z B1,
+   - grant ostrova: `island_generation` + `authority_epoch` (B1 `IslandRef`/`IslandGrant`, B1:15); B4:19 používá též `island_generation` (původně `islandExecutionGeneration`),
    - `entity_generation` pro převod entity (B1:15, B3:13, B4:19).
    Každá z nich je instance B2 `AuthorityState.OwnerEpoch` pro svůj `AuthorityKind` (B2:17). B4 `WriteAuthority` (B4:19) přidává k tokenu aktivní model (`activationId`, `activeModel`, `activeFrom`) a je obecný tvar zapisovacího grantu.
 4. **Verze stavu** zůstávají oddělené: `state_version` (dynamický stav), `structure_revision` (strukturální mutace), `RevisionVector` (regionální a subsystémové prefixy). Globální skalár `world_revision` se jako univerzální verze nepoužívá (Final §3.5, `research/gpt/final_for_orchestrator.md:494-505`; B3:14, B3:22; B4:87).
@@ -85,7 +85,7 @@ Kontrola: všechny čtyři řádky používají tutéž historii, tentýž čas 
 
 - Pojmy: `WorldId`, `BranchId`, `WorldInstant`, `WorldDuration`, `RegionWatermark`, `IslandStep`, `WallClock`, `DomainTick` (Final §3.1, `research/gpt/final_for_orchestrator.md:415-425`).
 - Jedna logická časová osa na větev. Regiony mají nezávislé potvrzené watermarky. Ostrov má vlastní posloupnost kroků na sdílené ose, ne vlastní hodiny (Final §2.1, `research/gpt/final_for_orchestrator.md:143-162`; §2.3, `:213-217`).
-- Reprezentace `i128 WorldInstant` (Final §3.1, `research/gpt/final_for_orchestrator.md:427`). Epocha J2000 TT a kvantum `q = 1/(1,44 × 10⁹) s` jsou návrhy, ne přijatá rozhodnutí (`:429`). Rozpor s nanosekundami v GPT-01 je v §8. Rozhodnutí patří k OQ-04 (UD:63-68).
+- Reprezentace `i128 WorldInstant` (Final §3.1, `research/gpt/final_for_orchestrator.md:427`). Epocha J2000 TT a kvantum `q = 1/(1,44 × 10⁹) s` jsou rozhodnuty podmíněně (D-021, testovací vektory V1); čísla zůstávají návrh, nezměřeno (`:429`). Rozpor s nanosekundami v GPT-01 je v §8 (R1, uzavřeno podmíněně D-021; UD:16, :81-86).
 - Wire protokol smí kódovat čas kompaktně relativně, se stejnou sémantikou (`research/gpt/final_for_orchestrator.md:431`).
 - **Watermark [WI-006, přebráno z B3]:** `W` je poslední plně uzavřený kanonický okamžik regionu včetně událostí v tomto okamžiku. Nová účinnost vyžaduje `T > W`. Posun strukturální sekvence sám `W` nezvyšuje (B3:16). Obnova watermark nesnižuje (B2:25, B2:39; Final §3.6, `research/gpt/final_for_orchestrator.md:520`). B1 drží watermark na pokryté hranici, dokud není kontakt uzavřený (B1:24, B1:42).
 - **Hranice účinnosti [WI-006]:** změna s okamžikem `T` platí pro výpočet stavu od `t = T`, starý pohled pro `t < T` (B3:28). Na jednom `WorldInstant` může existovat víc verzí stavu, seřazených kauzálním pořadím a pozicí v proudu. Příkladem jsou přednárazový stav a výsledek dopadu (B1:24). Před hranicí publikuje zdroj, od hranice cíl (B4:36).
@@ -94,7 +94,7 @@ Kontrola: všechny čtyři řádky používají tutéž historii, tentýž čas 
 ### 3.2 Prostor — PE-004
 
 - `SpatialState = (FrameId, AnchorId, Cell[i64;3], Local[f64;3])` s explicitními jednotkami a sémantikou transformací rámců (Final §3.2, `research/gpt/final_for_orchestrator.md:432-442`).
-- Velikost buňky `2^15 m` je návrh (`:444`). OQ-05 zůstává validačním parametrem (UD:190).
+- Velikost buňky `2^15 m` je návrh (`:444`). OQ-05 zůstává validačním parametrem (UD:210).
 - ECEF je odvozená reprezentace, ne jediný kanonický stav (`:446`).
 - Fyzikální stav navíc nese pózu, rychlosti, hmotu a setrvačnost, stav sil a impulsů, časovou platnost, identitu modelu, metadata vlastnictví a verzi. Identita entity přežije i dobu bez aktivní fyzikální reprezentace (`research/gpt/final_for_orchestrator.md:448-457`).
 
@@ -144,7 +144,7 @@ Kontrola: všechny čtyři řádky používají tutéž historii, tentýž čas 
 - `FidelityLevel = (SimTier, ModelVariant)` a samostatné pojmy prostorový LOD, environmentální LOD, fyzikální tier, numerická varianta, doména/integrátor (Final §2.8, `research/gpt/final_for_orchestrator.md:380-390`).
 - Přechod je verzovaná, časově platná transformace stavu se zdrojovým a cílovým modelem, verzí zdroje, účinným okamžikem, mapováním, zachovanými veličinami, zahozenou informací, mezemi chyby, autoritou a potvrzenou aktivací. Nesmí vytvořit dvě autoritativní reprezentace (`research/gpt/final_for_orchestrator.md:391-405`). Změna reprezentace, přechod fidelity a skutečná fyzikální změna jsou tři různé operace (`:369-377`).
 - **Kandidát B4:** `FidelitySpec`, `TransitionIntent`, `InteractionSpec`, bilance s explicitním reziduem a mezí (B4:20-28). Protokol přechodu má jedno obnovitelné rozhodnutí na bariéře (B4:30-37). Výměna mezi modely během interakce: kontakt a dokování, letadlo a atmosféra, jemná a hrubá mřížka (B4:39-43).
-- Transakce: `OperationIntent`, `PreparedEffect`, `OperationDecision`. Možné jsou tři režimy: jedna autoritativní transakce, přísná atomická viditelnost s koordinátorem, nebo sága s kompenzacemi a stavem `NeedsReconciliation` (B4:45-56). Výsledek se nikdy neodvozuje z timeoutu (B2:24, B4:54). Umístění ekonomické autority je USER-004.
+- Transakce: `OperationIntent`, `PreparedEffect`, `OperationDecision`. Možné jsou tři režimy: jedna autoritativní transakce, přísná atomická viditelnost s koordinátorem, nebo sága s kompenzacemi a stavem `NeedsReconciliation` (B4:45-56). Výsledek se nikdy neodvozuje z timeoutu (B2:24, B4:54). Umístění ekonomické autority (USER-004) je rozhodnuto D-023: regionální žurnál, v1 bez samostatné služby.
 
 ### 3.10 Větvení — PE-019
 
@@ -168,24 +168,24 @@ Stavy: **Accepted-conditional** = Final §7 „Conditional“, tedy směr přija
 
 | PE | Rozhodnutí | Doporučení (Final §7) | Stav | Podmínka / kandidátní kontrakt | Zdroj |
 | --- | --- | --- | --- | --- | --- |
-| PE-001 | Kanonická časová osa | Jedna logická osa na větev | Accepted-conditional | USER-002 (rychlost na větev) | Final:807, §2.1 `:143-162`; §3.1 zde |
-| PE-002 | Reprezentace času | `i128 WorldInstant` | Accepted-conditional | OQ-04 epocha a kvantum; rozpor R1 | Final:808, `:427-431`; UD:63-68 |
+| PE-001 | Kanonická časová osa | Jedna logická osa na větev | Accepted-conditional | USER-002 rozhodnuto D-015, D-016 (rychlost na větev 1×) | Final:807, §2.1 `:143-162`; §3.1 zde |
+| PE-002 | Reprezentace času | `i128 WorldInstant` | Accepted-conditional | OQ-04 a R1 rozhodnuty podmíněně D-021 (testovací vektory V1) | Final:808, `:427-431`; UD:16, :81-86 |
 | PE-003 | Regionální postup | Nezávislé potvrzené watermarky | Accepted-conditional | Definice `W` podle B3:16, monotonie podle B2:25 | Final:809, `:148-151` |
-| PE-004 | Prostorové souřadnice | Hierarchie frame/cell/local | Accepted-conditional | OQ-05 velikost buňky (validační parametr) | Final:810, `:432-446`; UD:190 |
+| PE-004 | Prostorové souřadnice | Hierarchie frame/cell/local | Accepted-conditional | OQ-05 velikost buňky (validační parametr) | Final:810, `:432-446`; UD:210 |
 | PE-005 | Gravitace | Specializovaní provideři, jednotné skládání | Accepted-conditional | USER-008; znaménkové konvence C-07 | Final:811, `:165-189`, `:579-585` |
 | PE-006 | Fyzikální autorita | Nezávislá autorita ostrova | Accepted-conditional | Protokol kontaktu (PE-017) a migrace; rozpor R3 | Final:812, `:190-221` |
 | PE-007 | Identita entity | Trvalá, nezávislá na reprezentaci | Accepted-conditional | Formát ID a jedinečnost napříč větvemi (B4:60) | Final:813, `:224-240`, `:726-738` |
 | PE-008 | Stav entity | Verzovaný, komponentově vlastněný | Accepted-conditional | Komponentová autorita, INT-06 (B4:18-19) | Final:814, `:241-256` |
-| PE-009 | Plánovač | Hierarchický multirate | Accepted-conditional | USER-003, INT-10 vynucení limitů domén | Final:815, `:293-327` |
-| PE-010 | Determinismus | Tříúrovňový kontrakt D1–D3 | Accepted-conditional | OQ-32 rozdělení D2/D3; recovery kontrakt | Final:816, `:330-361`; UD:128-133 |
+| PE-009 | Plánovač | Hierarchický multirate | Accepted-conditional | USER-003 rozhodnuto D-016 (strop 1×), INT-10 vynucení limitů domén | Final:815, `:293-327` |
+| PE-010 | Determinismus | Tříúrovňový kontrakt D1–D3 | Accepted-conditional | OQ-32 rozdělení D2/D3; recovery kontrakt | Final:816, `:330-361`; UD:146-151 |
 | PE-011 | Mutace | Journal + aktivace podle závislostí | Accepted-conditional | Kandidát B3, validace V4 | Final:817, `:259-290`; B3 |
 | PE-012 | Distribuovaná migrace | Oddělené přenosy regionu, entity a domény | Accepted-conditional | Atomický přenos ostrova (C-05), převod nezávislý na backendu (INT-11) | Final:818, `:482-493`; B1:19, B1:40 |
-| PE-013 | Obnova | Konzistentní kauzální řez | Needs research | Kandidát B2, validace V5 neprovedena; USER-009 | Final:819, `:506-520`; B2 |
+| PE-013 | Obnova | Konzistentní kauzální řez | Needs research | Kandidát B2, validace V5 neprovedena; USER-009 rozhodnuto D-022 | Final:819, `:506-520`; B2 |
 | PE-014 | Fidelity | Doménové přechody se zachováním veličin | Accepted-conditional | Kontrakty vazby mezi modely (Final §5.3); kandidát B4 | Final:820, `:364-407`, `:680-698` |
 | PE-015 | Replikace | Autoritativní snapshoty s časem a revizí | Accepted-conditional | USER-010 | Final:821, `:521-530` |
 | PE-016 | Vazba na prostředí | Verzované časové vzorky | Accepted-conditional | USER-006, USER-007, OQ-18, INT-09 | Final:822, `:458-481` |
 | PE-017 | Interakce mezi ostrovy | Explicitní protokol autority interakce | Needs research | Kandidát B1, validace V3 neprovedena | Final:823, `:637-659`; B1 |
-| PE-018 | Mezidoménové transakce | Explicitní transakce/sága | Needs research | Kandidát B4, USER-004, USER-005 | Final:824, `:713-725`; B4:45-56 |
+| PE-018 | Mezidoménové transakce | Explicitní transakce/sága | Needs research | Kandidát B4, USER-004 (D-023) a USER-005 (D-024) | Final:824, `:713-725`; B4:45-56 |
 | PE-019 | Větvení | Identita, historie a replay podle větve | Needs research | `ForkRecord` (§3.10), merge a povýšení otevřené | Final:825, `:699-712`; B2:56; B4:65-70 |
 | PE-020 | Přetížení | Explicitní politika degradace a selhání | Needs research | Žádný kandidátní kontrakt | Final:826, `:753-763` |
 
@@ -211,20 +211,20 @@ Význam C-ID odpovídá registru, který Final §4 přebírá (`research/gpt/fin
 | ID | Téma | Rozhodnutí v baseline | Zbývá | Zdroj |
 | --- | --- | --- | --- | --- |
 | C-01 | Epochy vlastnictví | **Rozhodnuto (podmíněně):** regionální `owner_epoch`, grant ostrova jako jednotka převodu, `entity_generation`, každé samostatné pole (§2.1 bod 3) | Validace tokenů a atomický převod; ověřit B1 V3 + B2 V5 | Final `:539-545`; B1:15; B4:19 |
-| C-02 | Reprezentace kanonického času | **Rozhodnuto (podmíněně):** `i128` kanonicky, kompaktní relativní kód na drátě | Epocha, kvantum, přetečení, astronomické převody: **čeká na uživatele (OQ-04)** | Final `:547-553`; UD:63-68 |
-| C-03 | Pravidla rychlosti času (téma podle rejstříku; Final §4 jej neuvádí) | Jedna rychlost na sdílenou větev, domény deklarují limit, plánovač vynucuje | **Čeká na uživatele:** USER-002 (jedna rychlost), USER-003 (strop) | Final `:318-325`, `:606`, `:832-833`; UD:7-12, 72-77 |
+| C-02 | Reprezentace kanonického času | **Rozhodnuto (podmíněně, D-021):** `i128 WorldInstant`, epocha J2000 TT, kvantum `q = 1/(1,44 × 10⁹) s`, kompaktní relativní kód na drátě | Testovací vektory astronomických převodů (V1; při selhání se D-021 znovu otevře) | Final `:547-553`; UD:16, :81-86 |
+| C-03 | Pravidla rychlosti času (téma podle rejstříku; Final §4 jej neuvádí) | **Rozhodnuto (D-015, D-016, D-029):** čas serveru 1:1, jedna rychlost na větev (strop = 1×, bez manipulace a bublin ve What If), domény deklarují limit, plánovač vynucuje | Otevřené: reakce na přetížení při 1× (PE-020); Zonio lab realita 1 mimo What If | Final `:318-325`, `:606`, `:832-833`; UD:10, :23-30, :90-95, :220-225 |
 | C-04 | Sémantika revizí | **Rozhodnuto (podmíněně):** regionální prefixy + revize subsystémů, `RevisionVector`, žádný globální skalár; výklad `WorldRevision` podle B3:22 | Formální protokol kompatibility revizí: kandidát B3, validace V4 | Final `:555-561`, `:494-505`; B3:14, B3:22 |
 | C-05 | Sémantika migrace | **Rozhodnuto (podmíněně):** tři protokoly `RegionHandoff`, `EntityTransfer`, `DomainHandoff` | Atomický přenos ostrova a závislého stavu přes regiony (B1:40, B4:89) | Final `:563-569`, `:482-489`; B1:45 |
 | C-06 | Kolize přes hranici regionů | **Rozhodnuto (podmíněně):** lokální halo + explicitní swept dotaz; čas, souběh a pozdní informace řeší protokol B1 | Pokrytí při měnících se trajektoriích, velikost halo, výkon CCD: měření | Final `:571-577`; B1:29-31, B1:63 |
 | C-07 | Vlastnictví neinerciálních zrychlení | **Rozhodnuto (podmíněně):** Spatial Runtime dodá kinematiku rámce, Physics aplikuje korekce právě jednou | Znaménkové konvence a validace transformací (V2) | Final `:579-585`, `:177-187` |
 | C-08 | Fidelity (téma podle rejstříku; Final §4 jej neuvádí) | **Rozhodnuto (podmíněně):** `FidelityLevel = (SimTier, ModelVariant)` + oddělené LOD, tier, varianta, doména; `FidelitySpec` jako verzovaný profil | Kontrakty vazby mezi modely (Final §5.3), OQ-18 | Final `:380-390`, `:680-698`; B4:20, B4:88 |
-| C-09 | Distribuovaná obnova | **Směr rozhodnut:** hybridní checkpoint + replay; konstrukce řezu = kandidát B2 | Ověření B2 V5; ztráta dat **čeká na uživatele (USER-009)** | Final `:587-593`; B2:30-52 |
+| C-09 | Distribuovaná obnova | **Směr rozhodnut; USER-009 rozhodnuto (D-022):** hybridní checkpoint + replay, nulová ztráta potvrzených transakcí, fyzika na poslední kauzální řez + replay; konstrukce řezu = kandidát B2 | Ověření B2 V5 a změření velikosti okna ztráty fyzického stavu | Final `:587-593`; B2:30-52; UD:17, :46-51 |
 
 ## 6. Integrační rozpory INT-01..12
 
 | ID | Závažnost | Rozhodnutí v baseline | Stav | Zdroj |
 | --- | --- | --- | --- | --- |
-| INT-01 | Critical | Ostrov = posloupnost kroků na ose větve; synchronizují se jen kauzálně závislé ostrovy | Rozhodnuto (podmíněně); politika rozdílné rychlosti **čeká na uživatele (USER-002)** | Final `:597`, `:153-162`; B1:9, B1:60 |
+| INT-01 | Critical | Ostrov = posloupnost kroků na ose větve; synchronizují se jen kauzálně závislé ostrovy | Rozhodnuto (podmíněně); rychlost větve a strop = 1× (D-016, USER-002); chování ostrova, který 1× nestíhá, je otevřené (PE-020) | Final `:597`, `:153-162`; B1:9, B1:60 |
 | INT-02 | Critical | Grant ostrova oddělený od regionálního `owner_epoch`; regionální vlastník nemůže potvrdit fyzikální účinek za ostrov | Kandidát B1; hranice region/ostrov je rozpor R3 | Final `:598`; B1:23 |
 | INT-03 | Critical | Commit → příprava → aktivace na `T`, bariéra podle závislostí operace | Kandidát B3, validace V4 | Final `:599`, `:610-631`; B3:24-37 |
 | INT-04 | High | D1/D2/D3 po doménách; závazné diskrétní výstupy ze záznamu | Rozhodnuto (podmíněně); rozdělení domén **čeká na uživatele (OQ-32)** | Final `:600`, `:333-351`; B2:28 |
@@ -233,7 +233,7 @@ Význam C-ID odpovídá registru, který Final §4 přebírá (`research/gpt/fin
 | INT-07 | High | Obnova pokračuje ve stejné historii, fork z ověřeného řezu rodiče, `ForkRecord` (§3.10) | Kandidát B2/B4; merge a povýšení otevřené | Final `:603`; B2:54-56; B4:65-70 |
 | INT-08 | Critical | Rezervace, kanonická volba solveru, jeden `ImpactRecord` | Kandidát B1, validace V3 | Final `:604`, `:637-659`; B1:27-33 |
 | INT-09 | High | Vzorky s časovou platností a revizí; chybějící vzorek odloží krok nebo použije předem povolený profil s doloženou chybou | Kandidát B3/B4; zpětná vazba **čeká na uživatele (USER-007)** | Final `:605`; B3:26; B4:42 |
-| INT-10 | High | Doména deklaruje maximální krok a omezení, plánovač vynucuje | Rozhodnuto (podmíněně); strop **čeká na uživatele (USER-003)** | Final `:606`, `:318-325` |
+| INT-10 | High | Doména deklaruje maximální krok a omezení, plánovač vynucuje | Rozhodnuto (podmíněně); strop = 1× (D-016, USER-003); chování ostrova, který 1× nestíhá, je otevřené (PE-020) | Final `:606`, `:318-325` |
 | INT-11 | High | Převodní schéma nezávislé na backendu + verzovaný doplněk adaptéru; bez ověřeného převodu se nepřepne | Kandidát B1; seznam interních údajů solveru: měření | Final `:607`; B1:19, B1:40, B1:62 |
 | INT-12 | High | Začít vodní bilancí prokazatelně dotčené oblasti s okrajovými toky; přenosy se stabilní identitou | Kandidát B3/B4; tolerance a model neměřeny | Final `:608`; B3:44, B3:59; B4:43 |
 
@@ -241,24 +241,24 @@ Význam C-ID odpovídá registru, který Final §4 přebírá (`research/gpt/fin
 
 | # | Rozpor | Řešení v baseline | Dotčené |
 | --- | --- | --- | --- |
-| K1 | `StreamKey` má v B2 tvar `(HistoryKey, AuthorityKind, AuthorityId, Generation)` (B2:15), v B3 `(BranchKey, region_id)` (B3:13) | Platí B2. B3 je případ `AuthorityKind = Region` s doplněnou `Generation` | B2, B3 |
-| K2 | `HistoryKey (WorldId, BranchId)` (B2:15) vs `BranchKey (world_id, timeline_id)` (B3:13) | Jeden klíč, jméno `HistoryKey`, `timeline_id ≡ BranchId` | B2, B3, B4 |
-| K3 | Generace ostrova: `island_generation` (B1:15), `islandExecutionGeneration` (B4:19), obecně `Generation` (B2:15) | Jeden údaj, jméno z B1 | B1, B2, B4 |
+| K1 | Původně `StreamKey` měl v B2 tvar `(HistoryKey, AuthorityKind, AuthorityId, Generation)` (B2:15), v B3 `(BranchKey, region_id)` | Platí B2; sjednoceno ve WI-023 (B3:13, B3:17: `AuthorityKind = Region` s `Generation`) | B2, B3 |
+| K2 | Původně `HistoryKey (WorldId, BranchId)` (B2:15) vs `BranchKey (world_id, timeline_id)` | Jeden klíč, jméno `HistoryKey`, `timeline_id ≡ BranchId`; sjednoceno ve WI-023 (B3:13) | B2, B3, B4 |
+| K3 | Generace ostrova: `island_generation` (B1:15), původně `islandExecutionGeneration` v B4, obecně `Generation` (B2:15) | Jeden údaj, jméno z B1; sjednoceno ve WI-023 (B4:19 používá `island_generation`) | B1, B2, B4 |
 | K4 | Fork popsán dvakrát: B2:56 a B4:67 | Sjednocený `ForkRecord` (§3.10) | B2, B4 |
 | K5 | Autorita interakce: B1 vybírá solver ostrova (B1:30), B4 `InteractionSpec.resultOwner` (B4:22) | Pro samostatné ostrovy je `resultOwner` solver vybraný podle B1. B4 to sám uvádí jako závislost (B4:41) | B1, B4 |
 | K6 | Rozhodovací záznamy mají v každém blokátoru vlastní typ | Všechny jsou druhy `CommitRecord` z B2 (§2.1 bod 5) | B1–B4 |
 | K7 | Hranice účinnosti: B3 `t < T` starý / `t ≥ T` nový (B3:28), B1 dvě verze na tomtéž okamžiku (B1:24), B4 zdroj publikuje před a cíl od hranice (B4:36) | Slučitelné. Platí pravidlo §3.1 (polootevřený interval a uspořádání verzí uvnitř okamžiku) | B1, B3, B4 |
-| K8 | Blokátory odkazují na OQ, které UD vypustil (UD:191): B1:82 (OQ-22, 23, 25, 29, 31), B2:74 a B2:93 (OQ-10, 11, 22, 23), B4:113-126 (OQ-09, 10, 11, 17, 20–23, 25–29, 31) | Baseline je nepřebírá. Úklid blokátorů je mimo vlastnictví WI-006 (viz outbox) | B1, B2, B4 |
+| K8 | Blokátory odkazovaly na OQ, které UD vypustil (UD:211): B1:82 (OQ-22, 23, 25, 29, 31), B2:74 a B2:93 (OQ-10, 11, 22, 23), B4:113-126 (OQ-09, 10, 11, 17, 20–23, 25–29, 31) | Baseline je nepřebírá; uklizeno ve WI-023 | B1, B2, B4 |
 | K9 | Pořadí kroků fencingu: GPT-07 §F.10 vs §D.6 vs GPT-01 §F.10 (B2:72) | Baseline požaduje účinný fencing při commitu i publikaci před povolením nových zápisů (B2:72). Přesný atomický protokol zůstává otevřený | B2 |
 
 Řešení K1–K7 jsou pojmenovací a strukturální sjednocení bez změny chování blokátorů. Chování B1–B4 se nemění.
 
-## 8. Rozpory uvnitř `research/gpt` (obě citace)
+## 8. Rozpory uvnitř `research/gpt` (obě citace) — doplněk R8 na konci souboru
 
 | # | Rozpor | Citace A | Citace B | Stav |
 | --- | --- | --- | --- | --- |
-| R1 | Kvantum kanonického času: `1/(1,44 × 10⁹) s` od J2000 TT vs signed i128 nanosekundy; GPT-06 formát nechává otevřený | Final §3.1, `research/gpt/final_for_orchestrator.md:427-429` | GPT-01 §F.2 a §J.6, `research/gpt/gpt01.md:691`, `:1385-1393`; GPT-06 §J.1, `research/gpt/gpt06.md:1407-1413` | Čeká na uživatele (OQ-04) |
-| R2 | Ostrov má „vlastní committed simulation timeline“ vs jen lokální posloupnost kroků na sdílené ose | GPT-03 §A pravidlo 7, `research/gpt/gpt03.md:61`; §J.4, `:903-914` | Final §2.1 a §2.3, `research/gpt/final_for_orchestrator.md:153-162`, `:214-217` | Baseline drží Final (zamítnutá varianta §4.1); vyjednání time scale otevřené (B1:60) |
+| R1 | Kvantum kanonického času: `1/(1,44 × 10⁹) s` od J2000 TT vs signed i128 nanosekundy; GPT-06 formát nechává otevřený | Final §3.1, `research/gpt/final_for_orchestrator.md:427-429` | GPT-01 §F.2 a §J.6, `research/gpt/gpt01.md:691`, `:1385-1393`; GPT-06 §J.1, `research/gpt/gpt06.md:1407-1413` | Uzavřeno podmíněně (D-021, V1): J2000 TT a `q = 1/(1,44 × 10⁹) s`; nanosekundy zamítnuty (UD:16) |
+| R2 | Ostrov má „vlastní committed simulation timeline“ vs jen lokální posloupnost kroků na sdílené ose | GPT-03 §A pravidlo 7, `research/gpt/gpt03.md:61`; §J.4, `:903-914` | Final §2.1 a §2.3, `research/gpt/final_for_orchestrator.md:153-162`, `:214-217` | Baseline drží Final (zamítnutá varianta §4.1); vyjednání time scale: rychlost větve je 1× (D-016), co s ostrovem, který ji nestíhá, zůstává otevřené (PE-020, B1:60) |
 | R3 | Autorita integrovaného fyzikálního stavu: vlastník regionu vs vlastník fyzikálního ostrova přes regiony | GPT-04 §J3, `research/gpt/gpt04.md:1450-1458` | Final §2.3, `research/gpt/final_for_orchestrator.md:204-221` | Baseline drží Final a B1/B4:89 (grant na ostrov, regionální fencing tam, kde je předepsán); hranici ověří B1 V3 |
 | R4 | Revize světa: `WorldRevision` v rozsahu světa/větve vs žádný univerzální skalár | GPT-04 §F12, `research/gpt/gpt04.md:992-1030`; GPT-05 §F9 „exact world revision“, `research/gpt/gpt05.md:744-758` | Final §3.5, `research/gpt/final_for_orchestrator.md:494-505`; GPT-05 §F6, `research/gpt/gpt05.md:630-702` | Výklad B3:22: strukturální složka `RevisionVector` |
 | R5 | Jmenný prostor C-ID: Final §4 přebírá registr C-01..C-09 (C-01 epochy, C-02 čas, …). GPT dokumenty používají C-0N jako číslo vlastního přiděleného problému a GPT-04 má vlastní C-01..C-08 | Final §4, `research/gpt/final_for_orchestrator.md:532-593` | `research/gpt/gpt02.md:31` (C-02 = gravitace), `research/gpt/gpt03.md:14` (C-03 = regiony vs ostrovy), `research/gpt/gpt04.md:15`, `:206-293`, `research/gpt/gpt05.md:17`, `research/gpt/gpt07.md:13`, `research/gpt/gpt08.md:22` (C-08 = fidelity) | Baseline používá význam podle Final §4; odkazy na GPT uvádějí ID i téma (jako B4:91) |
@@ -271,7 +271,7 @@ Přijetí architektury stojí na měřitelných invariantech, ne na sjednocené 
 
 | Skupina | Invarianty (Final §8) | Hlavní brána kandidátního kontraktu |
 | --- | --- | --- |
-| V1 Čas | Společná reprezentace, nezávislý postup, kauzální pořadí, ostrov bez vlastní osy, warp neruší lease (`:848-853`) | B1:89, B2:101, B3:84, B4:134 |
+| V1 Čas | Společná reprezentace, nezávislý postup, kauzální pořadí, ostrov bez vlastní osy, warp neruší lease (ve What If vyloučeno, D-029) (`:848-853`) | B1:89, B2:101, B3:84, B4:134 |
 | V2 Prostor | Převody rámců v toleranci, korekce rotace právě jednou, bez skoku na hranici buněk, gravitace bez duplicity a výpadku (`:854-858`) | B1:90, B2:102, B3:85, B4:135 |
 | V3 Autorita | Jeden integrátor ostrova, bez duplicitní autority, zachovaný stav solveru, jeden výsledek kolize nezávislý na umístění (`:859-864`) | **B1:88 (hlavní)**, B2:103, B3:86, B4:136 |
 | V4 Mutace | Neměnná identita a revize, bez přepsání novější revize, aktivace jen v povoleném okamžiku, nezávislá obnova projekcí, bez starého collideru po bariéře (`:865-870`) | **B3:87 (hlavní)**, B1:91, B2:104, B4:137 |
@@ -297,24 +297,24 @@ Pořadí ověřování podle Final §10: zmrazit společné základy (čas, pros
 
 ## 10. Rozhodnutí uživatele
 
-Nic z tabulky není rozhodnuto. Doporučení jsou převzata z Final §7.1 (`research/gpt/final_for_orchestrator.md:828-842`) a UD.
+Stav podle `decisions/DECISION_LOG.md`: rozhodnuto je jen to, co má `D-xxx` (D-015, D-016, D-021..D-024, D-029); ostatní položky zůstávají otevřené. Doporučení jsou převzata z Final §7.1 (`research/gpt/final_for_orchestrator.md:828-842`) a UD.
 
 | ID | Otázka | Doporučení | Blokuje v baseline | Zdroj |
 | --- | --- | --- | --- | --- |
-| USER-002 / OQ-02 | Jedna rychlost času v multiplayeru? | Jedna rychlost na sdílenou větev | PE-001, INT-01, INT-10, C-03 | UD:7-12 |
-| USER-009 / OQ-15 | Přijatelná ztráta při obnově | Zvlášť pro transakce a spojitý stav | PE-013, C-09 | UD:28-33; B2:90 |
-| USER-005 / OQ-08 | Stavby přes hranice regionů | Zpočátku omezit na jeden region | PE-011, PE-018 | UD:42-47 |
-| USER-004 / OQ-07 | Kde se potvrzuje ekonomická transakce | Regionální journal; externí služba jen se ságou | PE-018 | UD:56-61; B4:106 |
-| OQ-04 | Epocha a kvantum času | `i128`, ověřit J2000 TT a kvantum; rozpor R1 | PE-002, C-02 | UD:63-68 |
-| OQ-06 | Autorita kontaktu dvou ostrovů | Jedna autorita interakce, jeden výsledek s účinným časem | PE-006, PE-017 | UD:14-19 |
-| USER-003 / OQ-03 | Strop zrychlení | Po síťových měřeních | PE-009, INT-10 | UD:72-77 |
-| USER-001 / OQ-01 | Reálné a fiktivní světy | Obojí, s evidencí původu | PE-004, PE-019 | UD:79-84 |
-| USER-008 / OQ-14 | Detailní gravitace | Země, volitelně Měsíc a Mars | PE-005 | UD:86-91 |
-| USER-006 / OQ-12 | Věrnost meteorologie | Výslovný cíl | PE-016 | UD:93-98 |
-| USER-007 / OQ-13 | Entity mění atmosféru | Začít jednosměrně | PE-016, INT-09 | UD:100-105 |
-| USER-010 / OQ-16 | WebGL a mobil | Rozhodnout cílové platformy | PE-015 | UD:107-112 |
-| OQ-19, OQ-24, OQ-32, OQ-33, OQ-18 | Velké ostrovy, retence, D2/D3, data, zachované veličiny | Viz UD | PE-006/020, PE-010/013, PE-010/016, PE-014/016 | UD:114-154 |
-| Větve | Operace odvozených větví | Izolované větve; merge a povýšení později | PE-019 | UD:135-140 |
+| USER-002 / OQ-02 | Jedna rychlost času v multiplayeru? | **Rozhodnuto (D-015, D-016, D-029):** čas serveru 1:1, jedna rychlost na větev, bez bublin ve What If | Uzavřeno (manipulace jen v Zonio labu mimo What If) | UD:10, :23-30, :220-225 |
+| USER-009 / OQ-15 | Přijatelná ztráta při obnově | **Rozhodnuto (D-022):** nulová ztráta potvrzených transakcí; fyzika na kauzální řez + replay | Uzavřeno; okno změří B2 V5 | UD:17, :46-51; B2:90 |
+| USER-005 / OQ-08 | Stavby přes hranice regionů | **Rozhodnuto (D-024):** první verze jen stavby v jednom regionu | Uzavřeno pro v1 (víceregionální až s PE-018) | UD:19, :60-65 |
+| USER-004 / OQ-07 | Kde se potvrzuje ekonomická transakce | **Rozhodnuto (D-023):** regionální žurnál; samostatná služba v1 není | Uzavřeno pro v1 (sága až při potřebě) | UD:18, :74-79; B4:106 |
+| OQ-04 | Epocha a kvantum času | **Rozhodnuto (podmíněně, D-021):** `i128 WorldInstant`, J2000 TT, `q = 1/(1,44 × 10⁹) s` | Podmínka: testovací vektory V1 | UD:16, :81-86 |
+| OQ-06 | Autorita kontaktu dvou ostrovů | Otevřené: jedna autorita interakce, jeden výsledek s účinným časem | PE-006, PE-017 | UD:32-37 |
+| USER-003 / OQ-03 | Strop zrychlení | **Rozhodnuto (D-016, D-029):** strop = 1× (1:1 s reálným časem, bez manipulace i v kampani) | Uzavřeno | UD:10, :90-95, :220-225 |
+| USER-001 / OQ-01 | Reálné a fiktivní světy | Otevřené: obojí, s evidencí původu | PE-004, PE-019 | UD:97-102 |
+| USER-008 / OQ-14 | Detailní gravitace | Otevřené: Země, volitelně Měsíc a Mars (a RZ-06: kdo skládá gravitaci) | PE-005 | UD:104-109 |
+| USER-006 / OQ-12 | Věrnost meteorologie | Otevřené: výslovný cíl | PE-016 | UD:111-116 |
+| USER-007 / OQ-13 | Entity mění atmosféru | Otevřené: začít jednosměrně | PE-016, INT-09 | UD:118-123 |
+| USER-010 / OQ-16 | WebGL a mobil | Otevřené: rozhodnout cílové platformy | PE-015 | UD:125-130 |
+| OQ-19, OQ-24, OQ-32, OQ-33, OQ-18 | Velké ostrovy, retence, D2/D3, data, zachované veličiny | Otevřené: viz UD | PE-006/020, PE-010/013, PE-010/016, PE-014/016 | UD:132-151, :160-172 |
+| Větve | Operace odvozených větví | Otevřené: izolované větve; merge a povýšení později | PE-019 | UD:153-158 |
 
 ## 11. Připravenost
 
@@ -331,3 +331,9 @@ Provedeno ve WI-006 (příkazy a výsledky jsou v outboxu `agent_pool/agents/cla
 5. **Vypuštěné OQ:** baseline neobsahuje OQ-09, 10, 11, 17, 20–23, 25–29, 31 kromě výčtu v K8.
 6. **Čísla:** baseline uvádí jen hodnoty ze zdrojů (`i128`, `q`, J2000 TT, `2^15 m`), všechny jako návrh.
 7. **Zakázané zdroje:** kontrolní grep z briefu WI-006 (oddíl „Doplněno 2026-11-24“) nad `architecture/MASTER_BASELINE.md` a `integration/INTERFACE_CONTRACTS.md` vrací 0 řádků. Vzor se zde necituje, aby nenašel sám sebe.
+
+## Doplněk §8: R8 — Kdo skládá gravitaci (RZ-06)
+
+| # | Rozpor | Citace A | Citace B | Stav |
+| --- | --- | --- | --- | --- |
+| R8 | Kdo skládá gravitaci: Gravity Service vs Physics Runtime | Final §2.2 tabulka, `research/gpt/final_for_orchestrator.md:172` („Gravity composition — Gravity Service“) | Final §1.3 (`:113`), §3.3 (`:475`, „Physics composes and applies“); GPT-02 (`research/gpt/gpt02.md:60`, `:650`, `:754`): W02 (fyzikální runtime, `gpt02:16`) skládá | Nerozhodnuto (USER-008); baseline drží Physics (MB §1.1, MB:38; ADR-003 Proposed; `decisions/DECISION_LOG.md` D-028, RZ-06) |

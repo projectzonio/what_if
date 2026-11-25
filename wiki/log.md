@@ -23,3 +23,4 @@
 - [[planetary-engine-research]]: D-031, jazyk jádra rozhodne A/B test WI-022.
 - [[planetary-engine-research]]: D-031 upřesněno, A/B test WI-022 je Rust vs C# („c++“ nebylo doslova).
 - [[whatif-core-rust]] (nová, WI-011), [[planetary-engine-research]]: ADR-016 schválen (WI-012).
+- [[planetary-engine-research]]: MB a B1–B4 srovnané s DECISION_LOG (WI-023), RZ-07 uzavřen, R8 v MB, pravidlo úprav bez posunu řádků; RAG případ `wi-master-baseline`.

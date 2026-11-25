@@ -1,10 +1,10 @@
 # What If — follow-ups (review findings without a ticket)
 
 ## Z review WI-006 (2026-11-24)
-- B1/B2/B4 citují OQ vypuštěné v USER_DECISIONS (MB §7 K8): B1:82, B2:74, B2:93, B4:113-126. Úklid blokátorů.
-- `integration/INTEGRATION_ROADMAP.md` (16 odkazů) a `integration/DEPENDENCY_GRAPH.md` (3) citují zakázané W0N. Přepsat z MB, nebo označit jako zastaralé.
-- `architecture/README.md` odkazuje na neexistující soubory a na `audit/W10_ROUND2_PROMPT.md`. Aktualizovat na MB + blokátory.
-- Pojmenování K1–K3 (`StreamKey`, `HistoryKey`, generace ostrova) propsat do B2/B3/B4 (wiki `planetary-engine-research` už má).
+- [x] (WI-023) B1/B2/B4 citují OQ vypuštěné v USER_DECISIONS (MB §7 K8): B1:82, B2:74, B2:93, B4:113-126. Úklid blokátorů.
+- [x] (WI-023, označeno zastaralé) `integration/INTEGRATION_ROADMAP.md` (16 odkazů) a `integration/DEPENDENCY_GRAPH.md` (3) citují zakázané W0N. Přepsat z MB, nebo označit jako zastaralé.
+- [x] (WI-023) `architecture/README.md` odkazuje na neexistující soubory a na `audit/W10_ROUND2_PROMPT.md`. Aktualizovat na MB + blokátory.
+- [x] (WI-023) Pojmenování K1–K3 (`StreamKey`, `HistoryKey`, generace ostrova) propsat do B2/B3/B4 (wiki `planetary-engine-research` už má).
 
 ## Z review WI-015 (2026-11-24)
 - race_game `Directory.Build.props` (`ArtifactsPath = artifacts/`) vyřadí zdroje pod `artifacts/` z globu — past pro každý další what_if -> race_game DLL sync (zdroj rozbalovat mimo repo, WI-015 používá `D:/workspace/dev-cache/`).
@@ -12,14 +12,14 @@
 - Klient Dílny kreslí jen aktuální patro, sloty se nekreslí, WebSocket `occupant-moved` se jen loguje (v0 = jeden hráč).
 
 ## Z review WI-010 (2026-11-24)
-- **R8 (nový rozpor v research/gpt):** kdo skládá gravitaci. Final §2.2 tabulka uvádí „Gravity composition — Gravity Service“ (`research/gpt/final_for_orchestrator.md:172`). Final §1.3 (`:113`), §3.3 (`:475`) a GPT-02 (`research/gpt/gpt02.md:60`, `:650`, `:754`) uvádějí Physics Runtime. MB i ADR-003 drží Physics. Doplnit do MB §8 a do wiki `planetary-engine-research` (nebo nechat na WI-021).
+- [x] (WI-023) **R8 (nový rozpor v research/gpt):** kdo skládá gravitaci. Final §2.2 tabulka uvádí „Gravity composition — Gravity Service“ (`research/gpt/final_for_orchestrator.md:172`). Final §1.3 (`:113`), §3.3 (`:475`) a GPT-02 (`research/gpt/gpt02.md:60`, `:650`, `:754`) uvádějí Physics Runtime. MB i ADR-003 drží Physics. Doplnit do MB §8 a do wiki `planetary-engine-research` (nebo nechat na WI-021).
 - PE-019 (větvení) je v ADR jen částečně (ADR-008) a PE-020 (přetížení) nemá ADR. Kandidáti na ADR-017/018 po WI-021/WI-012.
-- `architecture/blockers/B*` stále odkazují na vypuštěné OQ (MB §7 K8). Patří do WI-021.
+- [x] (WI-023) `architecture/blockers/B*` stále odkazují na vypuštěné OQ (MB §7 K8). Patří do WI-021.
 
 ## Z review WI-021 (2026-11-24)
-- **MB je zastaralý (RZ-07):** `architecture/MASTER_BASELINE.md:300` „Nic z tabulky není rozhodnuto“, §5 C-02/C-03/C-09 (`:214-221`) a §8 R1 (`:260`) neodpovídají rozhodnutím 2026-11-24. Odkazy MB §10 na UD míří na řádky z doby před WI-020. Spolu s úklidem blokátorů B* (K8) jeden dokumentační ticket.
+- [x] (WI-023) **MB je zastaralý (RZ-07):** `architecture/MASTER_BASELINE.md:300` „Nic z tabulky není rozhodnuto“, §5 C-02/C-03/C-09 (`:214-221`) a §8 R1 (`:260`) neodpovídají rozhodnutím 2026-11-24. Odkazy MB §10 na UD míří na řádky z doby před WI-020. Spolu s úklidem blokátorů B* (K8) jeden dokumentační ticket.
 - `research/claude/wi016-megatower-sizing.md:134-138` navrhuje WI-017..WI-021 s jiným obsahem než dnešní tickety. Střelnice 300 m a parcela trafostanice (D-013 bod 2) nemají ticket.
-- V `USER_DECISIONS.md` chybí otázky: datová páteř (zonio:261, licence a zdroje dat) a kompatibilita verzí modelů (gpt04:1524, rozhodnout před implementací perzistence).
+- [x] (WI-023, zapsáno jako otevřené) V `USER_DECISIONS.md` chybí otázky: datová páteř (zonio:261, licence a zdroje dat) a kompatibilita verzí modelů (gpt04:1524, rozhodnout před implementací perzistence).
 - `research/claude/zonio-whatif-integration-20261123.md:284` (T7) odkazuje na dva zakázané nástřely. Kdo spustí T1–T7, je nesmí číst.
 - ADR-010: pokud uživatel u RZ-03 rozhodne, že What If kopie bublinu nemá, zjednodušit `## Stav`.
 
@@ -29,7 +29,7 @@
 
 ## Z D-029 (2026-11-25)
 - Kampaň: kapitoly po rocích a zrychlený makročas (`research/claude/zonio-whatif-integration-20261123.md:48, :240, :252`) neodpovídají D-029 a musí se navrhnout jinak (na čase serveru). Bez ticketu.
-- `architecture/MASTER_BASELINE.md`: místa o bublinách a T1–T7 srovnat v dokumentačním ticketu MB.
+- [x] (WI-023) `architecture/MASTER_BASELINE.md`: místa o bublinách a T1–T7 srovnat v dokumentačním ticketu MB.
 - Položka „ADR-010 zjednodušit `## Stav`“ z review WI-021 je hotová.
 
 ## Z D-030 / review WI-012 (2026-11-25)
@@ -40,3 +40,17 @@
 - Měření snímků bez uživatele u PC: `PrintWindow` vrací bílé okno a `CopyFromScreen` přehrávač nezachytí, i když je v popředí. Není jisté, že se snímky prezentují, P95 pak vychází nízko (1,7–2,7 ms proti 4,3 ms prázdného patra ve WI-015). Příčina neurčená; před dalším měřením rozpočtu scény ověřit za přítomnosti uživatele.
 - Hook supervizoru odmítá v relaci orchestrátora odpojené spouštění procesů i úloh na pozadí z PowerShellu. Sondu se serverem a přehrávačem skládat ze dvou nástrojových běhů (server přes `run_in_background`, přehrávač v popředí).
 - Obsah venkovních parcel ve WI-025 je jen model; vykreslení v Unity nemá ticket (po merge WI-017).
+
+## Z review WI-024, kolo 1 (2026-11-25)
+- Generátor planety existuje ve dvou verzích: what_if `src` (snímek 2026-11-16) a novější race_game `src` (RG-187, RG-192, RG-206, profil V2; seznam souborů `reviews/WI-024.md` nález 1). Sjednocení patří k RG-237 (ADR-042 bod 6–7), ten je `blocked` pokynem uživatele. Dokud neproběhne, WI ticket „headless podloží silnic“ nemá na čem stát.
+- `PlanetRoad.Bake` v race_game: dosah podloží je z mřížky vlastního sektoru (`PlanetRoad.cs:220`), na hraně dvou sektorů může podloží dostat jen jeden. Neměřeno; opravu navrhne kontrakt WI-024 (T5b).
+- Po approve WI-024: wiki stránka pro `architecture/contracts/`, do `what-if-planet-anchors` a `what-if-planet-runtime` vynechaná pole `SectorHash` a vazba na `PlanetRoad`/`WorldGenMap`.
+
+## Z review WI-023 (2026-11-25)
+- MB:167 „Přijetí ADR čeká na uživatele“: ADR-001, 008, 010, 013 a 016 už přijaté jsou. Opravit uvnitř řádku při příštím zásahu do MB.
+- `architecture/workshop/PROTOCOL-v0.md:5` „dílna jako 1× real-time bublina“: po D-029 neplatí (kopie Dílny ve What If jede na čase serveru). Vlastník `architecture/workshop/**` při příštím ticketu Dílny.
+
+## Z review WI-024, kolo 2 (2026-11-25)
+- race_game `PlanetRoad.LakeFix` (`PlanetRoad.cs:321-323`): předčasný konec na mřížce po 4 vrcholech může na hraně sektorů snížit sdílený vrchol jen v jednom. Neměřeno; ticket 1c z `PLANET_SECTOR`.
+- race_game `BenchPoints` (`PlanetRoadMap.cs:561`): nestabilní řazení podle `Grp`, vstup závisí na výřezu sektoru. Neměřeno; ticket 1c.
+- race_game `AnchorWorld.LoadV2Rules` (`AnchorWorld.cs:131-164`): chybějící soubor pravidel V2 tiše nahradí `WorldRules.Synthetic()`. Při sjednocení generátoru (RG-237) změnit na chybu.

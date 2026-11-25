@@ -1121,7 +1121,7 @@
       "title": "Úklid architektury: MASTER_BASELINE §5/§8/§10 a blokátory B1–B4 podle DECISION_LOG",
       "phase": "M1",
       "priority": "P1",
-      "status": "in_progress",
+      "status": "done",
       "dependencies": [
         "WI-021",
         "WI-012"
@@ -1152,10 +1152,11 @@
         "job_id": "20261125T085045484980Z_WI-023",
         "agent": "claude",
         "model": "sonnet",
-        "status": "running",
+        "status": "complete",
         "created_at": "2026-11-25T08:50:45Z",
         "started_at": "2026-11-25T08:52:08Z",
-        "reworked_at": "2026-11-25T08:58:30Z"
+        "reworked_at": "2026-11-25T08:58:30Z",
+        "completed_at": "2026-11-25T09:03:24Z"
       },
       "history": [
         {
@@ -1175,7 +1176,13 @@
           ],
           "rework": true
         }
-      ]
+      ],
+      "evidence": [
+        "agent_pool/agents/claude/outbox/20261125T085045484980Z_WI-023.md",
+        "agent_pool/shared/reviews/WI-023.md"
+      ],
+      "reviewer": "claude-opus-orchestrator",
+      "reviewed_at": "2026-11-25T09:08:27Z"
     },
     {
       "id": "WI-024",
@@ -1214,8 +1221,28 @@
         "status": "complete",
         "created_at": "2026-11-25T08:50:46Z",
         "started_at": "2026-11-25T08:52:15Z",
-        "completed_at": "2026-11-25T08:57:41Z"
+        "reworked_at": "2026-11-25T09:04:08Z",
+        "completed_at": "2026-11-25T09:09:55Z"
       },
+      "history": [
+        {
+          "at": "2026-11-25T09:04:08Z",
+          "reason": "Rework 1: hash neurcuje kazde pole, inventura micha dve kopie generatoru, WorldGenMap chybi, T5 po podlozi silnic neplati; detail reviews/WI-024.md",
+          "dispatch": {
+            "job_id": "20261125T085046981578Z_WI-024",
+            "agent": "claude",
+            "model": "opus",
+            "status": "complete",
+            "created_at": "2026-11-25T08:50:46Z",
+            "started_at": "2026-11-25T08:52:15Z",
+            "completed_at": "2026-11-25T08:57:41Z"
+          },
+          "evidence": [
+            "agent_pool/agents/claude/outbox/20261125T085046981578Z_WI-024.md"
+          ],
+          "rework": true
+        }
+      ],
       "evidence": [
         "agent_pool/agents/claude/outbox/20261125T085046981578Z_WI-024.md"
       ],
