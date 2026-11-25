@@ -1147,7 +1147,14 @@
       "preferred_agent": "claude",
       "preferred_model": "sonnet",
       "write_scope": "architecture/**, integration/INTEGRATION_ROADMAP.md, integration/DEPENDENCY_GRAPH.md, decisions/USER_DECISIONS.md (jen konec)",
-      "risks": "Posun řádků rozbije odkazy z ADR; text se proto mění jen uvnitř existujících řádků."
+      "risks": "Posun řádků rozbije odkazy z ADR; text se proto mění jen uvnitř existujících řádků.",
+      "dispatch": {
+        "job_id": "20261125T085045484980Z_WI-023",
+        "agent": "claude",
+        "model": "sonnet",
+        "status": "pending",
+        "created_at": "2026-11-25T08:50:45Z"
+      }
     },
     {
       "id": "WI-024",
@@ -1178,7 +1185,14 @@
       "preferred_agent": "claude",
       "preferred_model": "opus",
       "write_scope": "architecture/contracts/PLANET_SECTOR.md",
-      "risks": "Kontrakt nesmí předjímat výsledek A/B testu WI-022 ani přijetí ADR."
+      "risks": "Kontrakt nesmí předjímat výsledek A/B testu WI-022 ani přijetí ADR.",
+      "dispatch": {
+        "job_id": "20261125T085046981578Z_WI-024",
+        "agent": "claude",
+        "model": "opus",
+        "status": "pending",
+        "created_at": "2026-11-25T08:50:46Z"
+      }
     },
     {
       "id": "WI-025",
