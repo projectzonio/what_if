@@ -40,3 +40,8 @@
 - Měření snímků bez uživatele u PC: `PrintWindow` vrací bílé okno a `CopyFromScreen` přehrávač nezachytí, i když je v popředí. Není jisté, že se snímky prezentují, P95 pak vychází nízko (1,7–2,7 ms proti 4,3 ms prázdného patra ve WI-015). Příčina neurčená; před dalším měřením rozpočtu scény ověřit za přítomnosti uživatele.
 - Hook supervizoru odmítá v relaci orchestrátora odpojené spouštění procesů i úloh na pozadí z PowerShellu. Sondu se serverem a přehrávačem skládat ze dvou nástrojových běhů (server přes `run_in_background`, přehrávač v popředí).
 - Obsah venkovních parcel ve WI-025 je jen model; vykreslení v Unity nemá ticket (po merge WI-017).
+
+## Z review WI-024, kolo 1 (2026-11-25)
+- Generátor planety existuje ve dvou verzích: what_if `src` (snímek 2026-11-16) a novější race_game `src` (RG-187, RG-192, RG-206, profil V2; seznam souborů `reviews/WI-024.md` nález 1). Sjednocení patří k RG-237 (ADR-042 bod 6–7), ten je `blocked` pokynem uživatele. Dokud neproběhne, WI ticket „headless podloží silnic“ nemá na čem stát.
+- `PlanetRoad.Bake` v race_game: dosah podloží je z mřížky vlastního sektoru (`PlanetRoad.cs:220`), na hraně dvou sektorů může podloží dostat jen jeden. Neměřeno; opravu navrhne kontrakt WI-024 (T5b).
+- Po approve WI-024: wiki stránka pro `architecture/contracts/`, do `what-if-planet-anchors` a `what-if-planet-runtime` vynechaná pole `SectorHash` a vazba na `PlanetRoad`/`WorldGenMap`.
