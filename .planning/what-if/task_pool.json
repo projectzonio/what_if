@@ -1334,7 +1334,7 @@
       "title": "Dílna: obsah venkovních parcel jako data (střelnice 300 m, trafostanice, generátory)",
       "phase": "W1",
       "priority": "P2",
-      "status": "review",
+      "status": "done",
       "dependencies": [
         "WI-014"
       ],
@@ -1387,9 +1387,11 @@
         }
       ],
       "evidence": [
-        "agent_pool/agents/claude/outbox/20261125T095139379217Z_WI-025.md"
+        "agent_pool/agents/claude/outbox/20261125T095139379217Z_WI-025.md",
+        "agent_pool/shared/reviews/WI-025.md"
       ],
-      "evidence_branch": "agent/claude/WI-025"
+      "reviewer": "claude-opus-orchestrator",
+      "reviewed_at": "2026-11-25T11:01:32Z"
     }
   ],
   "pool_path": "agent_pool",
