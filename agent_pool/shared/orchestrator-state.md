@@ -3,7 +3,7 @@
 Přepisuje se (ne připisuje) na konci každé relace orchestrátora. Nástroj: `python -X utf8 -I tools/review/trim-handover.py` (limit 12 kB).
 
 ## Resume here
-**2026-11-25 10:25 (orchestrátor pod supervizorem): review WI-024 kolo 2 -> rework 2.**
+**2026-11-25 10:14 (orchestrátor pod supervizorem): review WI-024 kolo 2 -> rework 2.**
 - **WI-024** `in_progress` (Rework 2, opus/high; větev po merge main `b458d48`). Kolo 1 je zapracované, hash ale nebyl jednoznačný: `NoWater` = -9999 a ne NaN, `failed_sources`, pořadí jen slovy; dále šev `LakeFix`, pravidla V2. Mechanismus změněn: §4 = rozpis po bajtech. Detail `reviews/WI-024.md` kolo 2, seznam ověřených citací tamtéž.
 - **WI-022** převzal supervizor v 10:09 (agy, pid 9260, gpu=yes), měření tedy může běžet. `check.ps1`, `dotnet`, `cargo` a Unity pouštět jen po jeho skončení.
 - **WI-017** technicky OK, zůstává v `review` (čeká jen na jízdu uživatele, nemergováno; `reviews/WI-017.md`).
