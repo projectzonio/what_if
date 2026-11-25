@@ -354,6 +354,7 @@ def main() -> int:
         except ValueError as e:
             print(f"CONSISTENCY ERROR: {e}"); return 1
         scenarios[mode], raw_procs[mode] = res, procs
+        (TMP_DIR / "ab_partial.json").write_text(json.dumps({"idle_busy_pct": idle_busy, "preheat": ph_log, "scenarios": scenarios, "raw_procs": raw_procs}), encoding="utf-8")
         if res["disturbed_fail"]:
             print(f"Too many disturbed processes (>2 per label, >18% busy) in {mode}: {res['disturbed']}. Top 5:\n" + "\n".join(f" - {p}" for p in top5_busy_processes()))
             return 2
