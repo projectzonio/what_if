@@ -9,7 +9,7 @@ using WhatIf.Planet.Anchors;
 using WhatIf.Planet.WorldGen;
 using PVec3 = WhatIf.Planet.Vec3;
 
-namespace NightRacer.PlanetViewer
+namespace WhatIf.PlanetViewer
 {
     /// <summary>RG-187 second vertex stream of a sector (the ground look): forest 0..1, height above sea [m], lattice cell u, v inside the 256-cell texture period. Roads are not in it any more (rework 1): they are the
     /// WorldGen road meshes of PlanetRoad.</summary>

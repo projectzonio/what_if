@@ -2,15 +2,15 @@ using System;
 using System.Collections.Generic;
 using WhatIf.Planet;
 
-namespace NightRacer.PlanetViewer
+namespace WhatIf.PlanetViewer
 {
-    /// <summary>One planet scatter instance in the sector's own frame (x east, y up, z north, metres from the sector centre). Yaw = heading of the width axis, atan2(z, x) (the NightRacer.WorldGen.Instance convention).</summary>
+    /// <summary>One planet scatter instance in the sector's own frame (x east, y up, z north, metres from the sector centre). Yaw = heading of the width axis, atan2(z, x) (the WhatIf.WorldGen.Instance convention).</summary>
     public struct PInst { public byte Kind, Variant; public float X, Y, Z, Yaw, Scale; }
 
     /// <summary>
     /// RG-186 What If demo 1: trees, bushes, houses, street trees and rocks for one anchor sector. A pure function of (planet seed, sector id, the sector's 65 x 65 lattice, its
     /// RG-183 surface code, absolute height and forest density): no Unity types, no shared state, so a worker thread runs it right after the sector bake and the same input gives
-    /// the same list. Kinds 0..3 reuse the NightRacer.WorldGen.ScatterKind values (tree, bush, house, street tree) without referencing the library; rocks are viewer-only (kind 10 + variant).
+    /// the same list. Kinds 0..3 reuse the WhatIf.WorldGen.ScatterKind values (tree, bush, house, street tree) without referencing the library; rocks are viewer-only (kind 10 + variant).
     /// Road / street clearance comes from the surface code lattice (code 1 corridor, 2 street, 3 shoulder) with a one-cell margin for the lattice discretisation; the test checks it against the real street graph.
     /// </summary>
     public static class PlanetScatter

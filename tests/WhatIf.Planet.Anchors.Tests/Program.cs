@@ -159,7 +159,7 @@ Console.WriteLine($"info: {wet} routed stations on water in the sample (reported
         int Find(int x) { while (pc[x] != x) { pc[x] = pc[pc[x]]; x = pc[x]; } return x; }
         foreach (var e in g.Edges) pc[Find(e.A)] = Find(e.B);
         int centre = g.Nodes.OrderBy(n => n.P.X * n.P.X + n.P.Z * n.P.Z).First().Id, conn = 0;
-        foreach (var en in sw.Ents) { var nd = g.Nodes.OrderBy(n => NightRacer.WorldGen.V2.Dist(n.P, en.Point)).First(); if (NightRacer.WorldGen.V2.Dist(nd.P, en.Point) < 0.5 && Find(nd.Id) == Find(centre)) conn++; }
+        foreach (var en in sw.Ents) { var nd = g.Nodes.OrderBy(n => WhatIf.WorldGen.V2.Dist(n.P, en.Point)).First(); if (WhatIf.WorldGen.V2.Dist(nd.P, en.Point) < 0.5 && Find(nd.Id) == Find(centre)) conn++; }
         Check("every entrance is connected to the street graph", conn == sw.Ents.Count, $"{conn} of {sw.Ents.Count}");
         if (s0.Class != SettlementClass.Village) { var vb = new SettlementWorld(w, s0, true, true); Check("town / city world has >= 5 x the graph nodes of its before (village budget) world", vb.Gen != null && g.Nodes.Count >= 5 * vb.Gen.Graph.Nodes.Count, $"{g.Nodes.Count} vs {vb.Gen?.Graph.Nodes.Count}"); }
     }
@@ -242,9 +242,9 @@ Console.WriteLine($"info: {wet} routed stations on water in the sample (reported
         var sec = new QuadSector(id); AnchorSector.Build(wk, sec, o);
         var hv = new float[N]; var fo = new float[N]; for (int n = 0; n < N; n++) { hv[n] = (float)(o.PlanetBase[n] + o.Contribution[n]); fo[n] = (float)sf.Sample(o.World[n].Normalized()).Forest; }
         var sw0 = System.Diagnostics.Stopwatch.StartNew();
-        var a = NightRacer.PlanetViewer.PlanetScatter.Build(Seed, id, o.Lx, o.Ly, o.Lz, o.Surface, hv, fo); double ms = sw0.Elapsed.TotalMilliseconds; mean += ms; max = Math.Max(max, ms);
-        var b = NightRacer.PlanetViewer.PlanetScatter.Build(Seed, id, o.Lx, o.Ly, o.Lz, o.Surface, hv, fo);
-        if (NightRacer.PlanetViewer.PlanetScatter.Hash(a) != NightRacer.PlanetViewer.PlanetScatter.Hash(b) || a.Count != b.Count) diffHash++;
+        var a = WhatIf.PlanetViewer.PlanetScatter.Build(Seed, id, o.Lx, o.Ly, o.Lz, o.Surface, hv, fo); double ms = sw0.Elapsed.TotalMilliseconds; mean += ms; max = Math.Max(max, ms);
+        var b = WhatIf.PlanetViewer.PlanetScatter.Build(Seed, id, o.Lx, o.Ly, o.Lz, o.Surface, hv, fo);
+        if (WhatIf.PlanetViewer.PlanetScatter.Hash(a) != WhatIf.PlanetViewer.PlanetScatter.Hash(b) || a.Count != b.Count) diffHash++;
         var routes = wk.LinksNear(id.Region).Select(l => wk.Route(l)).Where(r => r != null).ToList();
         foreach (var it in a)
         {

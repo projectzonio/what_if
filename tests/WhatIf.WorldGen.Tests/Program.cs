@@ -1,6 +1,6 @@
-using NightRacer.WorldGen;
+using WhatIf.WorldGen;
 
-// Dependency-free tests for NightRacer.WorldGen (RG-110): exit 0 = ALL PASSED, 1 = a check failed. No Unity, no OSM data, no world-rules.json:
+// Dependency-free tests for WhatIf.WorldGen (RG-110): exit 0 = ALL PASSED, 1 = a check failed. No Unity, no OSM data, no world-rules.json:
 // every rule is synthetic (WorldRules.Synthetic). Each validator has a crafted bad graph that must fail and a good control that must pass.
 var failures = 0;
 void Check(string name, bool ok, string detail = "")
@@ -731,7 +731,7 @@ GNode N(RoadGraph g, double x, double z, string kind = NodeKind.Joint) => g.AddN
     Check("RG-177 SolveVerticalProfile: pinned ends kept, grade cap and bounds honoured, count = VerticalCurveViolations", y[0] == 0 && y[m - 1] == 20 && maxG <= 0.9 * 0.129 + 1e-9 && inBounds && infeasible == 0 && beyond == Generator.VerticalCurveViolations(s, y, RoadClass.Secondary, 1.0), $"ends {y[0]} / {y[m - 1]}, max grade {maxG:F4}, bounds {inBounds}, infeasible {infeasible}, beyond {beyond}");
 }
 
-// RG-205: NightRacer.WorldGen against global-tuned rules (tighter radii, steeper grades, non-provisional motorway/spans)
+// RG-205: WhatIf.WorldGen against global-tuned rules (tighter radii, steeper grades, non-provisional motorway/spans)
 {
     var gt = new WorldRules { Sha256 = "global-tuned-inline" };
     void AddGt(string c, double minR, double grade, double r50, double s05, double s50, double s95, double c05, double c50, double c95, double sp, double br05, double tu05, int legN = 100, double leg05 = 12.2)

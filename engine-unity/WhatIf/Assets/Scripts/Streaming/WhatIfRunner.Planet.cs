@@ -5,7 +5,7 @@ using System.Diagnostics;
 using System.Globalization;
 using System.IO;
 using NightRacer.Game;
-using NightRacer.PlanetViewer;
+using WhatIf.PlanetViewer;
 using NightRacer.Physics;
 using UnityEngine;
 using Debug = UnityEngine.Debug;
@@ -376,8 +376,8 @@ namespace NightRacer.Kn5Test
             rig.Attach(car.transform);
             var hud = gameObject.AddComponent<PlanetHud>();
             NightRacer.Kn5Test.CspLights.CspHeadlights carHeadlights = null;
-            NightRacer.Flight.PlanetGlobeMap carGlobeMap = null;
-            NightRacer.Flight.FlightNavHud carNavHud = null;
+            WhatIf.Flight.PlanetGlobeMap carGlobeMap = null;
+            WhatIf.Flight.FlightNavHud carNavHud = null;
             HudController carHud = null;
             PlanetEnvHud carEnvHud = null;
             if (isAgent) PlanetAgentInit(rig);
@@ -393,7 +393,7 @@ namespace NightRacer.Kn5Test
                 carHeadlights.Init(car.transform);
                 carHeadlights.gameObject.SetActive(planetLightsOn);
 
-                carGlobeMap = gameObject.AddComponent<NightRacer.Flight.PlanetGlobeMap>();
+                carGlobeMap = gameObject.AddComponent<WhatIf.Flight.PlanetGlobeMap>();
                 carGlobeMap.PrepareCarMap = SI("--planet-map-prewarm", 1) != 0;
                 carGlobeMap.ConfigureRoadCache(Arg("--planet-map-cache", ""), Arg("--planet-map-bundle", ""));
                 carGlobeMap.InitCar(pview, pSeed, cam, true,
@@ -406,7 +406,7 @@ namespace NightRacer.Kn5Test
                         return (float)WhatIf.Planet.Surface.PlanetNavigation.TrueNorthHeadingDeg(d, pview.Frame.DirFromUnity(f.normalized));
                     });
 
-                carNavHud = gameObject.AddComponent<NightRacer.Flight.FlightNavHud>();
+                carNavHud = gameObject.AddComponent<WhatIf.Flight.FlightNavHud>();
                 carNavHud.CarNavMode = true;
                 carNavHud.PView = pview;
                 carNavHud.GlobeMap = carGlobeMap;
@@ -570,7 +570,7 @@ namespace NightRacer.Kn5Test
             });
         }
 
-        IEnumerator PlanetDriveJump(PVec3 target, NightRacer.Flight.PlanetGlobeMap map, InputController ctl, CameraRig rig, Action<bool> done,
+        IEnumerator PlanetDriveJump(PVec3 target, WhatIf.Flight.PlanetGlobeMap map, InputController ctl, CameraRig rig, Action<bool> done,
             PlanetSpawn? demoTarget = null, bool demoOrbit = false)
         {
             // The terrain streamer reports distance to sector centres, up to ~230 m from a corner.
@@ -673,7 +673,7 @@ namespace NightRacer.Kn5Test
             done(landed);
         }
 
-        IEnumerator PlanetCarNavCheck(NightRacer.Flight.PlanetGlobeMap map, HudController hud)
+        IEnumerator PlanetCarNavCheck(WhatIf.Flight.PlanetGlobeMap map, HudController hud)
         {
             yield return null;
             yield return null;
@@ -727,7 +727,7 @@ namespace NightRacer.Kn5Test
             walkDone = true;
         }
 
-        IEnumerator CheckLocalStreetMap(NightRacer.Flight.PlanetGlobeMap map, string shot)
+        IEnumerator CheckLocalStreetMap(WhatIf.Flight.PlanetGlobeMap map, string shot)
         {
             float deadline = Time.unscaledTime + 40f;
             while (!map.StreetCoverageReady && Time.unscaledTime < deadline) yield return null;
@@ -737,7 +737,7 @@ namespace NightRacer.Kn5Test
             yield return CaptureFullFrameShot(Path.Combine(reportDir, shot));
         }
 
-        IEnumerator PlanetCarMapCheck(NightRacer.Flight.PlanetGlobeMap map, HudController hud)
+        IEnumerator PlanetCarMapCheck(WhatIf.Flight.PlanetGlobeMap map, HudController hud)
         {
             yield return CheckLocalStreetMap(map, "car-map-hud.jpg");
             Check("car-map: driving HUD includes tachometer", hud.Shown.Dial && hud.RenderReady && hud.Repaints > 0, "local map and wide radar");
@@ -762,7 +762,7 @@ namespace NightRacer.Kn5Test
             walkDone = true;
         }
 
-        IEnumerator PlanetCarBridgeCheck(NightRacer.Flight.PlanetGlobeMap map)
+        IEnumerator PlanetCarBridgeCheck(WhatIf.Flight.PlanetGlobeMap map)
         {
             bool found = pview.OverpassSpot(new RegionId(2, 10, 605, 684), out PVec3 start, out PVec3 heading);
             if (!found)
@@ -811,7 +811,7 @@ namespace NightRacer.Kn5Test
             return height;
         }
 
-        IEnumerator CheckFormerRoadMapGap(NightRacer.Flight.PlanetGlobeMap map, PVec3 focus)
+        IEnumerator CheckFormerRoadMapGap(WhatIf.Flight.PlanetGlobeMap map, PVec3 focus)
         {
             // West of the P2road focus, the before picture loses this approach to a corridor junction.
             var offset = new Vector2(-2060f, 350f);
@@ -834,7 +834,7 @@ namespace NightRacer.Kn5Test
             yield return CaptureFullFrameShot(Path.Combine(reportDir, "car-nav-former-gap-landing.jpg"));
         }
 
-        IEnumerator CheckTerrainJump(NightRacer.Flight.PlanetGlobeMap map, PVec3 road)
+        IEnumerator CheckTerrainJump(WhatIf.Flight.PlanetGlobeMap map, PVec3 road)
         {
             var terrain = PlanetColors.Surface(pSeed, pProfile);
             PlanetFrame local = new PlanetFrame(road);

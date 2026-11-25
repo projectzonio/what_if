@@ -1,7 +1,7 @@
 using System;
 using System.Diagnostics;
 
-namespace NightRacer.WorldGen
+namespace WhatIf.WorldGen
 {
     /// <summary>
     /// RG-173: optional profiling hook. Hook (stage, milliseconds, bytes allocated by the calling thread) is null by default: a Scope then costs two field reads and

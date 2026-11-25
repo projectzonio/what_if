@@ -15,7 +15,7 @@ using System.Text.Json;
 using WhatIf.Planet;
 using WhatIf.Planet.Anchors;
 using WhatIf.Planet.WorldGen;
-using NightRacer.PlanetViewer;
+using WhatIf.PlanetViewer;
 using NightRacer.StreamingRuntime;
 using UnityEngine;
 using PSectorId = WhatIf.Planet.SectorId;

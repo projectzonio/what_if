@@ -1,10 +1,10 @@
 using System;
 using System.Collections;
 using System.IO;
-using NightRacer.Flight;
+using WhatIf.Flight;
 using NightRacer.Game;
 using NightRacer.Physics;
-using NightRacer.PlanetViewer;
+using WhatIf.PlanetViewer;
 using UnityEngine;
 using WhatIf.Planet;
 using PVec3 = WhatIf.Planet.Vec3;

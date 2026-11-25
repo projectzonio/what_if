@@ -2,7 +2,7 @@ using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Rendering;
 
-namespace NightRacer.Flight
+namespace WhatIf.Flight
 {
     /// <summary>
     /// RG-190 procedural low-poly delta-wing spaceplane mesh (~2k tris):

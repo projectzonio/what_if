@@ -8,7 +8,7 @@ using System.Text;
 using NightRacer.Streaming;
 using UnityEngine;
 using Debug = UnityEngine.Debug;
-using WG = NightRacer.WorldGen;
+using WG = WhatIf.WorldGen;
 
 namespace NightRacer.StreamingRuntime
 {

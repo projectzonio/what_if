@@ -1,7 +1,7 @@
 using UnityEngine;
 using UPhysics = UnityEngine.Physics;
 
-namespace NightRacer.Flight
+namespace WhatIf.Flight
 {
     /// <summary>
     /// 3-leg raycast spring-damper landing gear (steerable nose, braked mains) with longitudinal &amp; lateral tire friction.

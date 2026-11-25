@@ -22,7 +22,7 @@ namespace WhatIf.Planet
         public override string ToString() => $"({X:R}, {Y:R}, {Z:R})";
     }
 
-    /// <summary>SplitMix64 (same stream as NightRacer.WorldGen.Rng). System.Random differs across runtimes.</summary>
+    /// <summary>SplitMix64 (same stream as WhatIf.WorldGen.Rng). System.Random differs across runtimes.</summary>
     public static class SplitMix64
     {
         public static ulong Mix(ulong z)

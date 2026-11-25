@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
-using NightRacer.WorldGen;
+using WhatIf.WorldGen;
 using WhatIf.Planet;
 using WhatIf.Planet.Surface;
 using WhatIf.Planet.WorldGen;

@@ -1,7 +1,7 @@
 using System;
 using System.Globalization;
 using UnityEngine;
-using NightRacer.PlanetViewer;
+using WhatIf.PlanetViewer;
 using NightRacer.StreamingRuntime;
 
 namespace NightRacer.Kn5Test
@@ -36,10 +36,10 @@ namespace NightRacer.Kn5Test
             Shader.EnableKeyword("_PLANET_RECV");
             bool shadowsOn = sun != null && sun.shadows != LightShadows.None && sun.enabled;
             WorldGenScatter.CastShadows = shadowsOn;
-            NightRacer.PlanetViewer.PlanetRoadLook.Material();   // load the textures now, not at the first road sector
+            WhatIf.PlanetViewer.PlanetRoadLook.Material();   // load the textures now, not at the first road sector
             bool startNight = Array.IndexOf(args, "--kn5-night") >= 0;
             PlanetDayNightInit(startNight);
-            rep.notes.Add("RG-192 planet look: sky " + (planetHasSky ? "preset gradient" : "solid colour") + ", ambient " + (tri ? "trilight SH" : "flat") + ", shadows " + (shadowsOn ? sun.shadows.ToString() : "off") + ", night " + startNight + ", " + NightRacer.PlanetViewer.PlanetRoadLook.Note);
+            rep.notes.Add("RG-192 planet look: sky " + (planetHasSky ? "preset gradient" : "solid colour") + ", ambient " + (tri ? "trilight SH" : "flat") + ", shadows " + (shadowsOn ? sun.shadows.ToString() : "off") + ", night " + startNight + ", " + WhatIf.PlanetViewer.PlanetRoadLook.Note);
             PlanetSkyAdapt(pAlt);
         }
 
@@ -157,7 +157,7 @@ namespace NightRacer.Kn5Test
         internal sealed class PlanetEnvHud : MonoBehaviour
         {
             public Kn5TestRunner Runner;
-            public NightRacer.Flight.PlanetGlobeMap GlobeMap;
+            public WhatIf.Flight.PlanetGlobeMap GlobeMap;
             public bool IsFlightMode;
             public bool VegOpen;
             public Func<bool> GetLightsOn;
@@ -179,7 +179,7 @@ namespace NightRacer.Kn5Test
 
                 float w = 296f;
                 float x = Screen.width - w - 14f;
-                float y = (GlobeMap != null && GlobeMap.Mode == NightRacer.Flight.PlanetGlobeMap.MapMode.Radar) ? 282f : 14f;
+                float y = (GlobeMap != null && GlobeMap.Mode == WhatIf.Flight.PlanetGlobeMap.MapMode.Radar) ? 282f : 14f;
 
                 // Compact Time & Night bar
                 string hdr = IsFlightMode && GlobeMap != null

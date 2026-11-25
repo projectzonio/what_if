@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using UnityEngine;
 
-namespace NightRacer.PlanetViewer
+namespace WhatIf.PlanetViewer
 {
     /// <summary>
     /// RG-194: deterministic procedural Central-European house generator (12 variants, LOD0 <= 1500 tris, LOD1 <= 200 tris).

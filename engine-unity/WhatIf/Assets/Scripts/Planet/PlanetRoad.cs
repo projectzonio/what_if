@@ -13,9 +13,9 @@ using WhatIf.Planet.WorldGen;
 using GSectorId = NightRacer.Streaming.SectorId;
 using PSurfaceKind = WhatIf.Planet.Surface.SurfaceKind;
 using PVec3 = WhatIf.Planet.Vec3;
-using WG = NightRacer.WorldGen;
+using WG = WhatIf.WorldGen;
 
-namespace NightRacer.PlanetViewer
+namespace WhatIf.PlanetViewer
 {
     /// <summary>Triangle soup of one road part of a sector in the sector's own axes (x east, y up, z north, origin = the sector centre), three vertices per triangle.</summary>
     public sealed class RoadBuf

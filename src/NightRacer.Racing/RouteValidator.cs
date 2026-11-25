@@ -95,7 +95,7 @@ namespace NightRacer.Racing
                 double h = Math.Atan2(dz, dx);
                 if (!double.IsNaN(lastH))
                 {
-                    double diff = Math.Abs(WorldGen.V2.AngDiff(h, lastH)) * 180.0 / Math.PI;
+                    double diff = Math.Abs(WhatIf.WorldGen.V2.AngDiff(h, lastH)) * 180.0 / Math.PI;
                     if (diff > o.MaxHeadingFlipDeg) res.Add(Find(RouteCode.WrongDirection, "heading flips by " + F(diff) + " deg between samples", p[lastI].S, p[lastI].X, p[lastI].Z));
                 }
                 lastH = h; lastI = i;

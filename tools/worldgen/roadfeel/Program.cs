@@ -10,7 +10,7 @@ using System.Text;
 using NightRacer.Streaming;
 using NightRacer.StreamingRuntime;
 using UnityEngine;
-using WG = NightRacer.WorldGen;
+using WG = WhatIf.WorldGen;
 
 static class Program
 {

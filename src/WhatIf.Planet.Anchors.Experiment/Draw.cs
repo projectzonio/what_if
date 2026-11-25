@@ -53,9 +53,9 @@ namespace WhatIf.Planet.Anchors.Experiment
             void Road(List<Vec3> line, string cls, int side)
             {
                 byte r = 255, g = 255, b = 255; int t = 1;
-                if (cls == NightRacer.WorldGen.RoadClass.Motorway) { r = 220; g = 30; b = 30; t = 3; }
-                else if (cls == NightRacer.WorldGen.RoadClass.Primary || cls == NightRacer.WorldGen.RoadClass.Link) { r = 255; g = 140; b = 0; t = 2; }
-                else if (cls == NightRacer.WorldGen.RoadClass.Secondary) { r = 255; g = 230; b = 60; t = 2; }
+                if (cls == WhatIf.WorldGen.RoadClass.Motorway) { r = 220; g = 30; b = 30; t = 3; }
+                else if (cls == WhatIf.WorldGen.RoadClass.Primary || cls == WhatIf.WorldGen.RoadClass.Link) { r = 255; g = 140; b = 0; t = 2; }
+                else if (cls == WhatIf.WorldGen.RoadClass.Secondary) { r = 255; g = 230; b = 60; t = 2; }
                 for (int i = 0; i + 1 < line.Count; i += Math.Max(1, line.Count / 400)) Line(line[i], line[Math.Min(line.Count - 1, i + Math.Max(1, line.Count / 400))], side, r, g, b, t);
             }
             foreach (var id in a.Regions)

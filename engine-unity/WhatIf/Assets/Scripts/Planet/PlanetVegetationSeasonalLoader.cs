@@ -3,7 +3,7 @@ using System.IO;
 using System.Threading.Tasks;
 using UnityEngine;
 
-namespace NightRacer.PlanetViewer
+namespace WhatIf.PlanetViewer
 {
     /// <summary>
     /// RG-202: seasonal vegetation loader.

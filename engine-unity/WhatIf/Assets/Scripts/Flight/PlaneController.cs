@@ -1,13 +1,13 @@
 using System;
 using NightRacer.Game;
-using NightRacer.PlanetViewer;
+using WhatIf.PlanetViewer;
 using UnityEngine;
 using WhatIf.Planet;
 using WhatIf.Planet.Surface;
 using PVec3 = WhatIf.Planet.Vec3;
 using UPhysics = UnityEngine.Physics;
 
-namespace NightRacer.Flight
+namespace WhatIf.Flight
 {
     /// <summary>
     /// Unity Rigidbody flight controller (RG-195).

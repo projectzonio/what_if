@@ -2,7 +2,7 @@ using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Rendering;
 
-namespace NightRacer.Flight
+namespace WhatIf.Flight
 {
     /// <summary>
     /// Procedural light jet trainer mesh (~1.7k tris): fuselage with nose cone &amp; canopy,

@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using WhatIf.Planet;
 using WhatIf.Planet.Surface;
 using WhatIf.Planet.WorldGen;
-using TerrainModel = NightRacer.WorldGen.TerrainModel;
+using TerrainModel = WhatIf.WorldGen.TerrainModel;
 
 namespace WhatIf.Planet.Anchors
 {

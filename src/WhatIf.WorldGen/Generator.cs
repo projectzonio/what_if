@@ -4,7 +4,7 @@ using System.Diagnostics;
 using System.Globalization;
 using System.Linq;
 
-namespace NightRacer.WorldGen
+namespace WhatIf.WorldGen
 {
     /// <summary>Read-only view of a placed settlement (RG-151): used by the Scatter stage. Does not enter the road dataset or its hash.</summary>
     public sealed class SettlementInfo
@@ -909,7 +909,7 @@ namespace NightRacer.WorldGen
             return endNode;
         }
 
-        // ---- test hooks (internal, visible to NightRacer.WorldGen.Tests only) ----
+        // ---- test hooks (internal, visible to WhatIf.WorldGen.Tests only) ----
 
         internal static Generator ForTest(WorldSpec spec, WorldRules rules) { return new Generator(spec, rules, null); }
 

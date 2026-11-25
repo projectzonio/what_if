@@ -1,6 +1,6 @@
 using System;
 
-namespace NightRacer.Flight
+namespace WhatIf.Flight
 {
     /// <summary>
     /// Unity-free 3D vector for flight dynamics (body frame: +X right, +Y up, +Z forward).

@@ -4,7 +4,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.Globalization;
 using System.IO;
-using NightRacer.PlanetViewer;
+using WhatIf.PlanetViewer;
 using UnityEngine;
 using PVec3 = WhatIf.Planet.Vec3;
 using WhatIf.Planet;

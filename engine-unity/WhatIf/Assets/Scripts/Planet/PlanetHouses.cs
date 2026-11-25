@@ -7,7 +7,7 @@ using UnityEngine;
 using UnityEngine.Rendering;
 using WhatIf.Planet;
 
-namespace NightRacer.PlanetViewer
+namespace WhatIf.PlanetViewer
 {
     /// <summary>
     /// RG-194: GPU-instanced procedural house drawer for the planet viewer.

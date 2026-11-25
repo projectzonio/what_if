@@ -2,7 +2,7 @@ using System;
 using System.IO;
 using UnityEngine;
 
-namespace NightRacer.PlanetViewer
+namespace WhatIf.PlanetViewer
 {
     public enum GrassLevel { Low = 0, Medium = 1, High = 2, Ultra = 3 }
 

@@ -13,7 +13,7 @@ using WhatIf.Planet.WorldGen;
 using NightRacer.StreamingRuntime;
 using PVec3 = WhatIf.Planet.Vec3;
 
-namespace NightRacer.PlanetViewer
+namespace WhatIf.PlanetViewer
 {
     /// <summary>Per-category cost samples (ms), kept as lists for median / P95 / max.</summary>
     public sealed class CostLog
@@ -326,8 +326,8 @@ namespace NightRacer.PlanetViewer
                                 if (corr.ConnA == st.OwnerId && SettlementField.Gc(corr.EntranceDirA, stDir) < 35.0) isEntranceZone = true;
                                 if (corr.ConnB == st.OwnerId && SettlementField.Gc(corr.EntranceDirB, stDir) < 35.0) isEntranceZone = true;
                             }
-                            var poly = NightRacer.WorldGen.Validators.ClipConvexQuads(qa, b.Quad());
-                            if (NightRacer.WorldGen.Validators.PolygonArea(poly, out double px, out double pz) < NightRacer.WorldGen.Validators.FootprintMinAreaM2) continue;
+                            var poly = WhatIf.WorldGen.Validators.ClipConvexQuads(qa, b.Quad());
+                            if (WhatIf.WorldGen.Validators.PolygonArea(poly, out double px, out double pz) < WhatIf.WorldGen.Validators.FootprintMinAreaM2) continue;
                             double minDy = double.MaxValue, maxDy = 0;
                             foreach (var pt in poly)
                             {
@@ -377,7 +377,7 @@ namespace NightRacer.PlanetViewer
                         if (tri.MaxX < Math.Min(b.Ax, b.Bx) - b.HalfTotal || tri.MinX > Math.Max(b.Ax, b.Bx) + b.HalfTotal) continue;
                         if (tri.MaxZ < Math.Min(b.Az, b.Bz) - b.HalfTotal || tri.MinZ > Math.Max(b.Az, b.Bz) + b.HalfTotal) continue;
                         var poly = WorldGenMap.ClipConvexPolys(qb, tri.Poly());
-                        if (NightRacer.WorldGen.Validators.PolygonArea(poly, out double px, out double pz) < 0.10) continue;
+                        if (WhatIf.WorldGen.Validators.PolygonArea(poly, out double px, out double pz) < 0.10) continue;
                         double minDy = double.MaxValue, maxDy = 0, maxPosDy = double.NegativeInfinity;
                         for (int k = 0; k < poly.Count; k++)
                         {
@@ -406,7 +406,7 @@ namespace NightRacer.PlanetViewer
                         {
                             if (ta.MaxX < tb.MinX || tb.MaxX < ta.MinX || ta.MaxZ < tb.MinZ || tb.MaxZ < ta.MinZ) continue;
                             var poly = WorldGenMap.ClipConvexPolys(paPoly, tb.Poly());
-                            if (NightRacer.WorldGen.Validators.PolygonArea(poly, out double px, out double pz) < 0.10) continue;
+                            if (WhatIf.WorldGen.Validators.PolygonArea(poly, out double px, out double pz) < 0.10) continue;
                             double maxDy = 0;
                             for (int k = 0; k < poly.Count; k++)
                             {
@@ -451,7 +451,7 @@ namespace NightRacer.PlanetViewer
             if (!loaded.Contains(SectorId.At(endDir))) return 0;
             var sw = w.World(s); if (!sw.Ok || sw.Roads == null) return 0;
             sw.Chart.ToLocal(endDir, out double sx, out double sz);
-            NightRacer.WorldGen.GNode bestNode = null; double bestD = double.MaxValue;
+            WhatIf.WorldGen.GNode bestNode = null; double bestD = double.MaxValue;
             foreach (var n in sw.Roads.Nodes)
             {
                 double d = Math.Sqrt((n.P.X - sx) * (n.P.X - sx) + (n.P.Z - sz) * (n.P.Z - sz));

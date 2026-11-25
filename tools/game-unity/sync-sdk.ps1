@@ -6,7 +6,7 @@
 $dst = Join-Path $script:Project 'Assets/Plugins'
 New-Item -ItemType Directory -Force $dst | Out-Null
 # RG-022: remove stale compile-time plugin copies of older builds (git-ignored), so two identities of one plugin assembly never coexist in a player
-Get-ChildItem $dst -Filter 'NightRacer.Physics.Plugins.*' -ErrorAction SilentlyContinue | ForEach-Object { Remove-Item $_.FullName -Force; "removed stale $($_.Name)" }
+foreach ($stale in @('NightRacer.Physics.Plugins.*', 'NightRacer.WorldGen.dll')) { Get-ChildItem $dst -Filter $stale -ErrorAction SilentlyContinue | ForEach-Object { Remove-Item $_.FullName -Force; "removed stale $($_.Name)" } }
 $out = Join-Path $script:Art 'sdk'
 & dotnet build (Join-Path $script:Root 'src/NightRacer.Physics.PluginHost/NightRacer.Physics.PluginHost.csproj') -c Release -o $out --nologo -v q
 if ($LASTEXITCODE -ne 0) { throw "dotnet build failed ($LASTEXITCODE)" }
@@ -22,10 +22,10 @@ Copy-IfChanged (Join-Path $kn5Out 'NightRacer.Kn5.dll') $dst
 # RG-034: Assets/Scripts/Input/NitroDrive references NightRacer.Nitro (integration fix: the game build relied on a copy left by the KN5 sync).
 # RG-035: Assets/Scripts/Audio references NightRacer.Audio (FSB5 reader, sample mixer, procedural fallback).
 # RG-081: Assets/Scripts/Kn5/CspLights references NightRacer.CspConfig (a fresh worktree failed with CS0234 until the KN5 sync ran, RG-028 follow-up).
-# RG-115: Assets/Scripts/Streaming/WorldGenSectorSource references NightRacer.WorldGen (road-graph generator, W4 Unity adapter).
+# RG-115/237: Assets/Scripts/Streaming/WorldGenSectorSource references WhatIf.WorldGen (road-graph generator, W4 Unity adapter).
 # RG-061: Assets/Scripts/Racing (AiDriver, bootstrap) references NightRacer.Racing (route model, RouteDriver).
 # RG-179: Assets/Scripts/Planet (What If planet viewer) references WhatIf.Planet + .Surface + .FarLayer + .WorldGen + .Runtime + .Anchors (a clean build failed CS0234 three times when one sync script missed an assembly).
-foreach ($name in 'NightRacer.Streaming', 'NightRacer.Mods', 'NightRacer.Nitro', 'NightRacer.Audio', 'NightRacer.CspConfig', 'NightRacer.WorldGen', 'NightRacer.Racing', 'WhatIf.Planet', 'WhatIf.Planet.Surface', 'WhatIf.Planet.FarLayer', 'WhatIf.Planet.WorldGen', 'WhatIf.Planet.Runtime', 'WhatIf.Planet.Anchors') {
+foreach ($name in 'NightRacer.Streaming', 'NightRacer.Mods', 'NightRacer.Nitro', 'NightRacer.Audio', 'NightRacer.CspConfig', 'WhatIf.WorldGen', 'NightRacer.Racing', 'WhatIf.Planet', 'WhatIf.Planet.Surface', 'WhatIf.Planet.FarLayer', 'WhatIf.Planet.WorldGen', 'WhatIf.Planet.Runtime', 'WhatIf.Planet.Anchors') {
     $o = Join-Path $script:Art "plugins/$name"
     & dotnet build (Join-Path $script:Root "src/$name/$name.csproj") -c Release -o $o --nologo -v q
     if ($LASTEXITCODE -ne 0) { throw "dotnet build failed for $name ($LASTEXITCODE)" }

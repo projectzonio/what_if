@@ -1,6 +1,6 @@
 using System;
 
-namespace NightRacer.Flight
+namespace WhatIf.Flight
 {
     /// <summary>Unity-free double-precision 3D vector for orbital and hypersonic reentry integration (RG-190).</summary>
     public struct DVec3

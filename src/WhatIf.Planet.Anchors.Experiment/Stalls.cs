@@ -7,7 +7,7 @@ using WhatIf.Planet;
 using WhatIf.Planet.Anchors;
 using WhatIf.Planet.Surface;
 using static WhatIf.Planet.Anchors.Experiment.Program;
-using WorldRules = NightRacer.WorldGen.WorldRules;
+using WorldRules = WhatIf.WorldGen.WorldRules;
 
 namespace WhatIf.Planet.Anchors.Experiment
 {

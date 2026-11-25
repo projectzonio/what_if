@@ -10,7 +10,7 @@ using WhatIf.Planet.Surface;
 using WhatIf.Planet.WorldGen;
 using PVec3 = WhatIf.Planet.Vec3;
 
-namespace NightRacer.PlanetViewer
+namespace WhatIf.PlanetViewer
 {
     // RG-179: What If planet viewer v0. Planet side = double Vec3 (planet fixed, metres); Unity side = float, relative to a floating origin.
 

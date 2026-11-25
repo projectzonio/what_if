@@ -4,7 +4,7 @@ using System.IO;
 using System.Threading.Tasks;
 using UnityEngine;
 
-namespace NightRacer.PlanetViewer
+namespace WhatIf.PlanetViewer
 {
     /// <summary>
     /// RG-193: reader for nightracer.mesh.v1 (.nrm), species sidecar JSON and PNG textures from assets/thirdparty/polyhaven-*/files/derivatives/.

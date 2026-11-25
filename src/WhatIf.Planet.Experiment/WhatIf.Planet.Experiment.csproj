@@ -1,5 +1,5 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <!-- RG-161: console that runs the WI-ADR-001 checks (a)-(d). Height source: WhatIf.Planet.PlanetNoise (NightRacer.WorldGen only through WhatIf.Planet.WorldGen, RG-165). -->
+  <!-- RG-161: console that runs the WI-ADR-001 checks (a)-(d). Height source: WhatIf.Planet.PlanetNoise (WhatIf.WorldGen only through WhatIf.Planet.WorldGen, RG-165). -->
   <PropertyGroup>
     <OutputType>Exe</OutputType>
     <Nullable>disable</Nullable>

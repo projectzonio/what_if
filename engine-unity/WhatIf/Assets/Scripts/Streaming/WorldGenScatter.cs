@@ -4,7 +4,7 @@ using System.Diagnostics;
 using NightRacer.Streaming;
 using UnityEngine;
 using UnityEngine.Rendering;
-using WG = NightRacer.WorldGen;
+using WG = WhatIf.WorldGen;
 
 namespace NightRacer.StreamingRuntime
 {

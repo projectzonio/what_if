@@ -1,6 +1,6 @@
 using System;
 
-namespace NightRacer.Flight
+namespace WhatIf.Flight
 {
     /// <summary>
     /// Unity-free aerodynamic &amp; propulsion model for a light jet trainer (~4.5 t, 19 m^2 wing,

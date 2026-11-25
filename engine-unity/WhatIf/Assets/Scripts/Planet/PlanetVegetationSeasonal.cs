@@ -10,7 +10,7 @@ using WhatIf.Planet;
 using WhatIf.Planet.Surface;
 using PVec3 = WhatIf.Planet.Vec3;
 
-namespace NightRacer.PlanetViewer
+namespace WhatIf.PlanetViewer
 {
     /// <summary>
     /// RG-202: shared runtime configuration and interactive preview state for seasonal vegetation.

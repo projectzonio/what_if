@@ -22,7 +22,7 @@
   <ItemGroup>
     <Reference Include="check"><HintPath>$(CheckDir)\out\check.dll</HintPath><Private>true</Private></Reference>
     <Reference Include="NightRacer.Streaming"><HintPath>$(CheckDir)\plug\NightRacer.Streaming.dll</HintPath><Private>true</Private></Reference>
-    <Reference Include="NightRacer.WorldGen"><HintPath>$(CheckDir)\plug\NightRacer.WorldGen.dll</HintPath><Private>true</Private></Reference>
+    <Reference Include="WhatIf.WorldGen"><HintPath>$(CheckDir)\plug\WhatIf.WorldGen.dll</HintPath><Private>true</Private></Reference>
     <Reference Include="WhatIf.Planet"><HintPath>$(CheckDir)\plug\WhatIf.Planet.dll</HintPath><Private>true</Private></Reference>
     <Reference Include="WhatIf.Planet.Surface"><HintPath>$(CheckDir)\plug\WhatIf.Planet.Surface.dll</HintPath><Private>true</Private></Reference>
     <Reference Include="WhatIf.Planet.Anchors"><HintPath>$(CheckDir)\plug\WhatIf.Planet.Anchors.dll</HintPath><Private>true</Private></Reference>

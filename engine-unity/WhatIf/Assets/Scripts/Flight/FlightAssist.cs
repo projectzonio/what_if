@@ -1,6 +1,6 @@
 using System;
 
-namespace NightRacer.Flight
+namespace WhatIf.Flight
 {
     /// <summary>
     /// Unity-free flight assist &amp; autopilot controllers with dynamic-pressure gain scheduling.

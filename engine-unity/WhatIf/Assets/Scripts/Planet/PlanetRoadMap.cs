@@ -35,15 +35,15 @@ namespace NightRacer.StreamingRuntime
                 }
                 return h;
             }
-            public NightRacer.WorldGen.V2[] Quad()
+            public WhatIf.WorldGen.V2[] Quad()
             {
                 double wx = Nx * HalfTotal, wz = Nz * HalfTotal;
                 return new[]
                 {
-                    new NightRacer.WorldGen.V2(Ax - wx, Az - wz),
-                    new NightRacer.WorldGen.V2(Bx - wx, Bz - wz),
-                    new NightRacer.WorldGen.V2(Bx + wx, Bz + wz),
-                    new NightRacer.WorldGen.V2(Ax + wx, Az + wz)
+                    new WhatIf.WorldGen.V2(Ax - wx, Az - wz),
+                    new WhatIf.WorldGen.V2(Bx - wx, Bz - wz),
+                    new WhatIf.WorldGen.V2(Bx + wx, Bz + wz),
+                    new WhatIf.WorldGen.V2(Ax + wx, Az + wz)
                 };
             }
         }
@@ -68,7 +68,7 @@ namespace NightRacer.StreamingRuntime
                 double v = (d11 * d20 - d01 * d21) / den, w = (d00 * d21 - d01 * d20) / den;
                 return (1.0 - v - w) * Ay + v * By + w * Cy;
             }
-            public NightRacer.WorldGen.V2[] Poly() => new[] { new NightRacer.WorldGen.V2(Ax, Az), new NightRacer.WorldGen.V2(Bx, Bz), new NightRacer.WorldGen.V2(Cx, Cz) };
+            public WhatIf.WorldGen.V2[] Poly() => new[] { new WhatIf.WorldGen.V2(Ax, Az), new WhatIf.WorldGen.V2(Bx, Bz), new WhatIf.WorldGen.V2(Cx, Cz) };
         }
 
         public sealed class StarPatchModel
@@ -82,28 +82,28 @@ namespace NightRacer.StreamingRuntime
             public List<string> CutSteps = new List<string>();
         }
 
-        public static List<NightRacer.WorldGen.V2> ClipConvexPolys(NightRacer.WorldGen.V2[] subj, NightRacer.WorldGen.V2[] clip)
+        public static List<WhatIf.WorldGen.V2> ClipConvexPolys(WhatIf.WorldGen.V2[] subj, WhatIf.WorldGen.V2[] clip)
         {
             double sa = 0;
             for (int i = 0; i < clip.Length; i++) { var p0 = clip[i]; var p1 = clip[(i + 1) % clip.Length]; sa += p0.X * p1.Z - p1.X * p0.Z; }
             bool ccw = sa >= 0;
-            var poly = new List<NightRacer.WorldGen.V2>(subj);
+            var poly = new List<WhatIf.WorldGen.V2>(subj);
             for (int i = 0; i < clip.Length && poly.Count > 0; i++)
             {
                 var a = clip[i]; var b = clip[(i + 1) % clip.Length];
                 if (!ccw) { var tmp = a; a = b; b = tmp; }
                 double ex = b.X - a.X, ez = b.Z - a.Z;
-                var input = poly; poly = new List<NightRacer.WorldGen.V2>();
+                var input = poly; poly = new List<WhatIf.WorldGen.V2>();
                 var s = input[input.Count - 1]; double sVal = ex * (s.Z - a.Z) - ez * (s.X - a.X);
                 for (int j = 0; j < input.Count; j++)
                 {
                     var e = input[j]; double eVal = ex * (e.Z - a.Z) - ez * (e.X - a.X);
                     if (eVal >= -1e-9)
                     {
-                        if (sVal < -1e-9) { double t = sVal / (sVal - eVal); poly.Add(new NightRacer.WorldGen.V2(s.X + (e.X - s.X) * t, s.Z + (e.Z - s.Z) * t)); }
+                        if (sVal < -1e-9) { double t = sVal / (sVal - eVal); poly.Add(new WhatIf.WorldGen.V2(s.X + (e.X - s.X) * t, s.Z + (e.Z - s.Z) * t)); }
                         poly.Add(e);
                     }
-                    else if (sVal >= -1e-9) { double t = sVal / (sVal - eVal); poly.Add(new NightRacer.WorldGen.V2(s.X + (e.X - s.X) * t, s.Z + (e.Z - s.Z) * t)); }
+                    else if (sVal >= -1e-9) { double t = sVal / (sVal - eVal); poly.Add(new WhatIf.WorldGen.V2(s.X + (e.X - s.X) * t, s.Z + (e.Z - s.Z) * t)); }
                     s = e; sVal = eVal;
                 }
             }
@@ -370,7 +370,7 @@ namespace NightRacer.StreamingRuntime
                             bool ground = false; double half = 0;   // as CollectFlat: a node where a bridge meets a ground road is benched too
                             foreach (int ei in incident[node]) { if (Graph.Edges[ei].Span == "ground") ground = true; half = Math.Max(half, Graph.Edges[ei].WidthM * 0.5); }
                             if (!ground) continue;
-                            NightRacer.WorldGen.GNode gn = Graph.Nodes[node];
+                            WhatIf.WorldGen.GNode gn = Graph.Nodes[node];
                             band.Add(new BandSeg { Ax = (float)gn.P.X, Az = (float)gn.P.Z, Bx = (float)gn.P.X, Bz = (float)gn.P.Z, Ya = (float)gn.Y, Yb = (float)gn.Y, R = (float)half + 2f + ShoulderM, Node = true, Grp = -1 - node });
                             // the drawn patch itself: on a sloped junction its legs fall away from the node height of the disc (measured 0.4 m inside the disc, RG-223)
                             float[] pp = PatchPieces(node);
@@ -644,7 +644,7 @@ namespace NightRacer.StreamingRuntime
         }
 
         /// <summary>RG-192 rework 2: candidate grass -> road edge crossing stations in the loaded sectors around the origin of frame (within maxDistM). Pass 0 picks at most one station per road leg (edge).</summary>
-        public void EdgeCrossings(string mapName, WhatIf.Planet.Anchors.Chart ch, NightRacer.PlanetViewer.PlanetFrame frame, float maxDistM, List<EdgeCross> res)
+        public void EdgeCrossings(string mapName, WhatIf.Planet.Anchors.Chart ch, WhatIf.PlanetViewer.PlanetFrame frame, float maxDistM, List<EdgeCross> res)
         {
             int mask = ~(1 << NightRacer.Game.VehiclePhysicsAdapter.CarLayer);
             for (int pass = 0; pass < 2; pass++)

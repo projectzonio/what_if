@@ -7,14 +7,14 @@ using System.Threading;
 using System.Threading.Tasks;
 using NightRacer.StreamingRuntime;
 using ChartCell = NightRacer.Streaming.SectorId;
-using NightRacer.PlanetViewer;
+using WhatIf.PlanetViewer;
 using UnityEngine;
 using WhatIf.Planet;
 using WhatIf.Planet.Anchors;
 using WhatIf.Planet.Surface;
 using PVec3 = WhatIf.Planet.Vec3;
 
-namespace NightRacer.Flight
+namespace WhatIf.Flight
 {
     /// <summary>
     /// RG-197 Two-Layer Split planetary map (RG-196 Option C):

@@ -1,5 +1,5 @@
 using NightRacer.Racing;
-using NightRacer.WorldGen;
+using WhatIf.WorldGen;
 
 // Dependency-free tests for NightRacer.Racing (RG-060): exit 0 = ALL PASSED, 1 = a check failed. No Unity, no world-rules.json (WorldRules.Synthetic).
 // Every validator code has a crafted bad route that must fail with that code and a good control that must pass.

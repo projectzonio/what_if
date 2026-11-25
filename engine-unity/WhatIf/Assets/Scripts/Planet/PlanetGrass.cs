@@ -7,7 +7,7 @@ using UnityEngine.Rendering;
 using WhatIf.Planet;
 using WhatIf.Planet.Surface;
 
-namespace NightRacer.PlanetViewer
+namespace WhatIf.PlanetViewer
 {
     /// <summary>
     /// RG-187 / RG-193 / RG-215: GPU-instanced grass tufts within ~82 m of the camera, on natural ground only
