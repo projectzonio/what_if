@@ -1114,8 +1114,8 @@
         "status": "complete",
         "created_at": "2026-11-25T06:24:30Z",
         "started_at": "2026-11-25T07:03:12Z",
-        "reworked_at": "2026-11-25T09:51:38Z",
-        "completed_at": "2026-11-25T10:08:28Z"
+        "reworked_at": "2026-11-25T10:16:51Z",
+        "completed_at": "2026-11-25T10:34:43Z"
       },
       "history": [
         {
@@ -1129,6 +1129,24 @@
             "created_at": "2026-11-25T06:24:30Z",
             "started_at": "2026-11-25T07:03:12Z",
             "completed_at": "2026-11-25T09:33:40Z"
+          },
+          "evidence": [
+            "agent_pool/agents/claude/outbox/20261125T062430830293Z_WI-022.md"
+          ],
+          "rework": true
+        },
+        {
+          "at": "2026-11-25T10:16:51Z",
+          "reason": "Kolo 2: implementace prijata; opravit pad run_ab.py --check-only (CP852) a spustit mereni podle briefu Rework 2",
+          "dispatch": {
+            "job_id": "20261125T062430830293Z_WI-022",
+            "agent": "claude",
+            "model": "sonnet",
+            "status": "complete",
+            "created_at": "2026-11-25T06:24:30Z",
+            "started_at": "2026-11-25T07:03:12Z",
+            "reworked_at": "2026-11-25T09:51:38Z",
+            "completed_at": "2026-11-25T10:08:28Z"
           },
           "evidence": [
             "agent_pool/agents/claude/outbox/20261125T062430830293Z_WI-022.md"

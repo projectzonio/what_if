@@ -229,6 +229,15 @@
       "expectedAny": [
         "wiki/concept/agent-harness-traps.md"
       ]
+    },
+    {
+      "id": "wi-ab-interleave-trap",
+      "query": "A/A kontrola neprošla drift teplota prokládané procesy ABBA měření Rust C#",
+      "top": 5,
+      "expectedAny": [
+        "wiki/entity/whatif-core-rust.md",
+        "agent_pool/shared/reviews/WI-022.md"
+      ]
     }
   ]
 }
