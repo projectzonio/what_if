@@ -268,12 +268,12 @@ internal static class Program
             SiteElementDef b = second[i];
             if (!string.Equals(a.plotId, b.plotId, StringComparison.Ordinal)
                 || !string.Equals(a.kind, b.kind, StringComparison.Ordinal)
-                || Math.Abs(a.x - b.x) > Eps
-                || Math.Abs(a.y - b.y) > Eps
-                || Math.Abs(a.z - b.z) > Eps
-                || Math.Abs(a.width - b.width) > Eps
-                || Math.Abs(a.height - b.height) > Eps
-                || Math.Abs(a.depth - b.depth) > Eps)
+                || a.x != b.x
+                || a.y != b.y
+                || a.z != b.z
+                || a.width != b.width
+                || a.height != b.height
+                || a.depth != b.depth)
             {
                 deterministic = false;
             }
@@ -387,6 +387,68 @@ internal static class Program
         Check("Z-major range-300 places firing-line and target-line 300 m apart along Z",
             zFiring != null && zTarget != null && Math.Abs(zDist - 300.0) < Eps,
             $"zDist={zDist}");
+
+        // Dimension sweep: every integer (width, depth) must either throw ArgumentException or produce valid non-overlapping elements
+        CheckPlotDimensionSweep("substation", PlotKinds.Substation, 20, 60, 30, 80);
+        CheckPlotDimensionSweep("generator-yard", PlotKinds.GeneratorYard, 5, 80, 5, 80);
+        CheckPlotDimensionSweep("range-300 X-major", SiteLayoutGenerator.Range300PlotKind, 300, 340, 3, 40);
+        CheckPlotDimensionSweep("range-300 Z-major", SiteLayoutGenerator.Range300PlotKind, 3, 40, 300, 340);
+    }
+
+    private static void CheckPlotDimensionSweep(string label, string plotKind, int minW, int maxW, int minD, int maxD)
+    {
+        int accepted = 0;
+        string firstFailure = "";
+
+        for (int w = minW; w <= maxW && firstFailure.Length == 0; w++)
+        {
+            for (int d = minD; d <= maxD && firstFailure.Length == 0; d++)
+            {
+                var site = new SiteDef
+                {
+                    id = "sweep",
+                    plots = new[]
+                    {
+                        new PlotDef { id = "p", kind = plotKind, x = 0, z = 0, width = w, depth = d }
+                    }
+                };
+
+                SiteElementDef[] els;
+                try
+                {
+                    els = SiteLayoutGenerator.Generate(site);
+                }
+                catch (ArgumentException)
+                {
+                    continue;
+                }
+
+                accepted++;
+                for (int i = 0; i < els.Length && firstFailure.Length == 0; i++)
+                {
+                    SiteElementDef el = els[i];
+                    if (el.width <= 0 || el.height <= 0 || el.depth <= 0 || el.y < -Eps
+                        || !RectInside(el.x, el.z, el.width, el.depth, 0.0, 0.0, w, d))
+                    {
+                        firstFailure = $"{w}x{d}: {el.kind} ({el.x},{el.y},{el.z} {el.width}x{el.height}x{el.depth}) outside";
+                        break;
+                    }
+                    for (int j = 0; j < i; j++)
+                    {
+                        SiteElementDef prev = els[j];
+                        if (RectsOverlap(el.x, el.z, el.width, el.depth, prev.x, prev.z, prev.width, prev.depth))
+                        {
+                            firstFailure = $"{w}x{d}: {prev.kind} overlaps {el.kind}";
+                            break;
+                        }
+                    }
+                }
+            }
+        }
+
+        Check($"{label} sweep ({minW}-{maxW} x {minD}-{maxD}) has >= 1 valid size and no invalid/overlapping layouts",
+            accepted > 0 && firstFailure.Length == 0,
+            firstFailure.Length > 0 ? firstFailure : $"accepted={accepted}");
     }
 
     private static async Task TestLiveServerEndpointsWebSocketPersistenceAndModuleSwapAsync(string repoRoot)

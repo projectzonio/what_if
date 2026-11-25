@@ -58,6 +58,7 @@ namespace WhatIf.Workshop
         private const double RangeBackstopHeightMeters = 6.0; // návrh, nezměřeno
         private const double RangeSideBermThicknessMeters = 2.0; // návrh, nezměřeno
         private const double RangeSideBermHeightMeters = 3.5; // návrh, nezměřeno
+        private const double RangeMinInnerSpanMeters = 1.0; // návrh, nezměřeno
 
         // --- Substation dimensions ---
         private const int SubstationTransformerCount = 4; // WI-016 ř. 1.14 (4 x 40 MVA, odhad)
@@ -68,6 +69,9 @@ namespace WhatIf.Workshop
         private const double ControlHouseDepthMeters = 8.0; // návrh, nezměřeno
         private const double ControlHouseHeightMeters = 4.0; // návrh, nezměřeno
         private const double SubstationMarginMeters = 4.0; // návrh, nezměřeno
+        private const double SubstationTransformerInsetMeters = 2.0; // návrh, nezměřeno
+        private const double SubstationControlToTransformerGapMeters = 6.0; // návrh, nezměřeno
+        private const double SubstationTransformerGapMeters = 2.0; // návrh, nezměřeno
 
         // --- Generator yard dimensions ---
         private const int MaxGeneratorContainers = 27; // WI-016 ř. 1.15 (27 x 3,5 MW, odhad)
@@ -144,7 +148,7 @@ namespace WhatIf.Workshop
             double span = xMajor ? plot.depth : plot.width;
 
             double minRequiredLength = RangeFiringMarginMeters + RangeDistanceMeters + RangeLineThicknessMeters + RangeBackstopDepthMeters;
-            double minRequiredSpan = 2.0 * RangeSideBermThicknessMeters + 1.0;
+            double minRequiredSpan = 2.0 * RangeSideBermThicknessMeters + RangeMinInnerSpanMeters;
             if (length < minRequiredLength || span < minRequiredSpan)
             {
                 throw new ArgumentException(
@@ -174,8 +178,22 @@ namespace WhatIf.Workshop
         private static void GenerateSubstation(PlotDef plot, List<SiteElementDef> elements)
         {
             string plotId = plot.id ?? "";
-            double minW = 2.0 * SubstationMarginMeters + 2.0 * TransformerWidthMeters + 2.0;
-            double minD = 2.0 * SubstationMarginMeters + ControlHouseDepthMeters + 2.0 * TransformerDepthMeters + 4.0;
+            double minTransformersW = 2.0 * (SubstationMarginMeters + SubstationTransformerInsetMeters)
+                + 2.0 * TransformerWidthMeters
+                + SubstationTransformerGapMeters;
+            double minControlHouseW = 2.0 * SubstationMarginMeters + ControlHouseWidthMeters;
+            double minW = Math.Max(minTransformersW, minControlHouseW);
+
+            double minTransformersD = SubstationMarginMeters
+                + ControlHouseDepthMeters
+                + SubstationControlToTransformerGapMeters
+                + 2.0 * TransformerDepthMeters
+                + SubstationTransformerGapMeters
+                + SubstationTransformerInsetMeters
+                + SubstationMarginMeters;
+            double minControlHouseD = 2.0 * SubstationMarginMeters + ControlHouseDepthMeters;
+            double minD = Math.Max(minTransformersD, minControlHouseD);
+
             if (plot.width < minW || plot.depth < minD)
             {
                 throw new ArgumentException(
@@ -186,23 +204,15 @@ namespace WhatIf.Workshop
             AddPerimeterFence(elements, plotId, plot.width, plot.depth);
 
             // Control house near the south edge.
-            elements.Add(new SiteElementDef
-            {
-                plotId = plotId,
-                kind = SiteElementKinds.ControlHouse,
-                x = SubstationMarginMeters,
-                y = 0.0,
-                z = SubstationMarginMeters,
-                width = ControlHouseWidthMeters,
-                height = ControlHouseHeightMeters,
-                depth = ControlHouseDepthMeters
-            });
+            AddBox(elements, plotId, SiteElementKinds.ControlHouse,
+                SubstationMarginMeters, 0.0, SubstationMarginMeters,
+                ControlHouseWidthMeters, ControlHouseHeightMeters, ControlHouseDepthMeters);
 
             // 2x2 grid of 4 transformers in the northern part of the yard.
-            double x0 = SubstationMarginMeters + 2.0;
-            double x1 = plot.width - SubstationMarginMeters - 2.0 - TransformerWidthMeters;
-            double zStart = SubstationMarginMeters + ControlHouseDepthMeters + 6.0;
-            double zEnd = plot.depth - SubstationMarginMeters - 2.0 - TransformerDepthMeters;
+            double x0 = SubstationMarginMeters + SubstationTransformerInsetMeters;
+            double x1 = plot.width - SubstationMarginMeters - SubstationTransformerInsetMeters - TransformerWidthMeters;
+            double zStart = SubstationMarginMeters + ControlHouseDepthMeters + SubstationControlToTransformerGapMeters;
+            double zEnd = plot.depth - SubstationMarginMeters - SubstationTransformerInsetMeters - TransformerDepthMeters;
             double[] xs = { x0, x1 };
             double[] zs = { zStart, zEnd };
 
@@ -211,17 +221,9 @@ namespace WhatIf.Workshop
             {
                 for (int col = 0; col < xs.Length && placed < SubstationTransformerCount; col++)
                 {
-                    elements.Add(new SiteElementDef
-                    {
-                        plotId = plotId,
-                        kind = SiteElementKinds.Transformer,
-                        x = xs[col],
-                        y = 0.0,
-                        z = zs[row],
-                        width = TransformerWidthMeters,
-                        height = TransformerHeightMeters,
-                        depth = TransformerDepthMeters
-                    });
+                    AddBox(elements, plotId, SiteElementKinds.Transformer,
+                        xs[col], 0.0, zs[row],
+                        TransformerWidthMeters, TransformerHeightMeters, TransformerDepthMeters);
                     placed++;
                 }
             }
@@ -253,17 +255,9 @@ namespace WhatIf.Workshop
                 for (int c = 0; c < cols && placed < MaxGeneratorContainers; c++)
                 {
                     double x = GeneratorYardSideMarginMeters + c * (GeneratorContainerWidthMeters + GeneratorColGapMeters);
-                    elements.Add(new SiteElementDef
-                    {
-                        plotId = plotId,
-                        kind = SiteElementKinds.GeneratorContainer,
-                        x = x,
-                        y = 0.0,
-                        z = z,
-                        width = GeneratorContainerWidthMeters,
-                        height = GeneratorContainerHeightMeters,
-                        depth = GeneratorContainerDepthMeters
-                    });
+                    AddBox(elements, plotId, SiteElementKinds.GeneratorContainer,
+                        x, 0.0, z,
+                        GeneratorContainerWidthMeters, GeneratorContainerHeightMeters, GeneratorContainerDepthMeters);
                     placed++;
                 }
             }
@@ -272,53 +266,13 @@ namespace WhatIf.Workshop
         private static void AddPerimeterFence(List<SiteElementDef> elements, string plotId, double width, double depth)
         {
             // Four non-overlapping segments along the plot boundary.
-            elements.Add(new SiteElementDef
-            {
-                plotId = plotId,
-                kind = SiteElementKinds.Fence,
-                x = 0.0,
-                y = 0.0,
-                z = 0.0,
-                width = width,
-                height = FenceHeightMeters,
-                depth = FenceThicknessMeters
-            });
-            elements.Add(new SiteElementDef
-            {
-                plotId = plotId,
-                kind = SiteElementKinds.Fence,
-                x = 0.0,
-                y = 0.0,
-                z = depth - FenceThicknessMeters,
-                width = width,
-                height = FenceHeightMeters,
-                depth = FenceThicknessMeters
-            });
+            AddBox(elements, plotId, SiteElementKinds.Fence, 0.0, 0.0, 0.0, width, FenceHeightMeters, FenceThicknessMeters);
+            AddBox(elements, plotId, SiteElementKinds.Fence, 0.0, 0.0, depth - FenceThicknessMeters, width, FenceHeightMeters, FenceThicknessMeters);
             double sideDepth = depth - 2.0 * FenceThicknessMeters;
             if (sideDepth > 0.0)
             {
-                elements.Add(new SiteElementDef
-                {
-                    plotId = plotId,
-                    kind = SiteElementKinds.Fence,
-                    x = 0.0,
-                    y = 0.0,
-                    z = FenceThicknessMeters,
-                    width = FenceThicknessMeters,
-                    height = FenceHeightMeters,
-                    depth = sideDepth
-                });
-                elements.Add(new SiteElementDef
-                {
-                    plotId = plotId,
-                    kind = SiteElementKinds.Fence,
-                    x = width - FenceThicknessMeters,
-                    y = 0.0,
-                    z = FenceThicknessMeters,
-                    width = FenceThicknessMeters,
-                    height = FenceHeightMeters,
-                    depth = sideDepth
-                });
+                AddBox(elements, plotId, SiteElementKinds.Fence, 0.0, 0.0, FenceThicknessMeters, FenceThicknessMeters, FenceHeightMeters, sideDepth);
+                AddBox(elements, plotId, SiteElementKinds.Fence, width - FenceThicknessMeters, 0.0, FenceThicknessMeters, FenceThicknessMeters, FenceHeightMeters, sideDepth);
             }
         }
 
@@ -333,16 +287,36 @@ namespace WhatIf.Workshop
             double acrossSize,
             double height)
         {
+            AddBox(elements, plotId, kind,
+                xMajor ? along : across,
+                0.0,
+                xMajor ? across : along,
+                xMajor ? alongSize : acrossSize,
+                height,
+                xMajor ? acrossSize : alongSize);
+        }
+
+        private static void AddBox(
+            List<SiteElementDef> elements,
+            string plotId,
+            string kind,
+            double x,
+            double y,
+            double z,
+            double width,
+            double height,
+            double depth)
+        {
             elements.Add(new SiteElementDef
             {
                 plotId = plotId,
                 kind = kind,
-                x = xMajor ? along : across,
-                y = 0.0,
-                z = xMajor ? across : along,
-                width = xMajor ? alongSize : acrossSize,
+                x = x,
+                y = y,
+                z = z,
+                width = width,
                 height = height,
-                depth = xMajor ? acrossSize : alongSize
+                depth = depth
             });
         }
     }
