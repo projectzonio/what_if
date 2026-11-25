@@ -3,28 +3,29 @@
 Přepisuje se (ne připisuje) na konci každé relace orchestrátora. Nástroj: `python -X utf8 -I tools/review/trim-handover.py` (limit 12 kB).
 
 ## Resume here
-**2026-11-25 (orchestrátor pod supervizorem, dávka po 11:49): WI-025 schválen a mergován, WI-022 běží jako Rework 4 = měření.**
-- **WI-025** `done` (`reviews/WI-025.md` kolo 2): výstup pro `site.v0.json` shodný se starou verzí, sonda rozsahu bez překryvu. Wiki `workshop`, RAG případ `wi-site-layout`.
-- **WI-022** `in_progress`, Rework 4 (`reviews/WI-022.md` kolo 4). Runner z Reworku 3 přijat. Worker přidá jeden řádek (průběžný zápis do `artifacts/tmp/ab_partial.json`, ať se při exit 2 neztratí data) a pustí plné měření. Sonda: 12 procesů obou ramen `sys_busy_pct` 12,87–14,16 % (mez 18 % je volná), odhad běhu ~17 min. `SPUŠTĚNÍ:` sonnet, `--gpu yes` (GPU zámek drží notebook pro sebe). Jazyk nerozhodnut.
-- **WI-017** technicky OK, v `review` (čeká na jízdu uživatele, nemergováno). RG tickety `blocked`.
-- Nic dalšího není připravené (`pool.py next`: no ready ticket). `main` sloučen do větve WI-022. Bez pushe na GitHub (uživatel).
+**2026-11-25 (orchestrátor pod supervizorem, dávka po 12:50): WI-022 schválen a mergován, jazyk jádra zůstává Rust (D-032). Pipeline je prázdná.**
+- **WI-022** `done` (`reviews/WI-022.md` kolo 5). Platný běh: „režie NE“, S1a r = 1,0073, S1b r = 0,9969, S2 r = 0,4288, A/A nejvýš 0,53 %. Přepočet orchestrátora ze surových dat sedí. První pokus skončil exit 2 (cizí zátěž), opakování povoloval brief, zahozený běh je v `results/invalid_run4.json`.
+- Zapsáno: D-032, ADR-016 část 1 (podmínka A/B splněna), `AGENTS.md`, README, wiki `whatif-core-rust`, RAG případ `wi-ab-result`. Lint 0 fatal, RAG 29/29, hygiena exit 0. `check.ps1` proběhl jen ve worktree před mergem (17/17), na main po mergi ne: merge přidal jen `experiments/`, worker memory a outbox.
+- **WI-017** technicky OK, v `review` (čeká na jízdu uživatele, nemergováno). WI-008 `blocked` (bez předmětu). RG tickety `blocked`.
+- Žádný `todo` ticket neexistuje, v této dávce nebylo co předat. Bez pushe na GitHub (uživatel).
 
 ## Decisions inbox (user)
-- **Pro dohled (měření WI-022 běží teď):** běh potřebuje klidný notebook ~17 min (odhad ze sondy jednoho bloku, nezměřeno), jinak exit 2. Při měření nespouštět selftesty supervizoru ani další agenty. Ve sondě 2026-11-25 kolem 11:39 běžela 70 s neznámá zátěž 27–53 % (viníka neznám).
+- **Odblokuje další práci (doporučení orchestrátora):**
+  1. **Přijmout kontrakt `architecture/contracts/PLANET_SECTOR.md`** (WI-024, Proposed) a k němu OQ-32: hash sektoru (gpt07:990) jako bitová shoda pod `runtime_profile` (doporučeno), nebo geometrická tolerance? WI-022 už nebrání, platí větev Rust.
+  2. **RG-237** (sjednocení generátoru what_if s novější verzí z race_game: RG-187/192/206, profil V2) je `blocked` vaším pokynem. Stojí na něm tickety 1a -> 1b -> 1c -> 2 z `PLANET_SECTOR` §9. Doporučení: nekopírovat bez historie (ADR-042), odblokovat jako první.
+  3. **Vektory V1 pro čas** (podmínka ADR-001 a D-021) potřebují rozhodnout zdroj dat a licence astronomických převodů (ADR-002 Proposed, OQ-33, USER-001). Bez toho ticket nezakládat.
+- **ADR-016 část 1:** podmínka vašeho přijetí (D-031) je splněná, zapsáno „Accepted, podmínka A/B splněna“. Jen pro informaci.
 - **Pokyn uživatele 2026-11-25:** „po uvolnění ticketů se má orchestrátor vypnout, po dokončení workerů znovu zavolat -> review -> rework/release ticketů -> vypnout“. Supervizor volá orchestrátora jednou za dávku; na workery ani měření nečekej s otevřeným oknem.
 - **Pokyn uživatele 2026-11-25 (přes dohled):** „Pak potřebuji zablokovat RG tickety a nechat k práci pouze WI“ a „Budeš moje spojka s PC, jsem v práci a tato session je na /remote-control. Zapni supervizor.“ Výklad dohledu:
   - RG tickety jsou `blocked`, pracuje se jen na WI. Běží supervizor, workery dostává přednostně agy (ke každému handoffu/reworku `launch-line`).
   - Uživatel není u PC, jízdu WI-017 teď neudělá (sonda hotová, jízda je v Pending manual tests). Nekonči kvůli jízdě `WAIT_USER`.
-- **Z WI-024 (není blokující, doporučení orchestrátora):**
-  - Sjednocení generátoru what_if s novější verzí z race_game (RG-187/192/206, profil V2) patří k RG-237, a ten je `blocked` vaším pokynem. Headless podloží silnic na něm stojí. Doporučení: nekopírovat bez historie (ADR-042), RG-237 odblokovat jako první, až RG znovu poběží.
-  - Hash sektoru (gpt07:990, OQ-32): bitová shoda pod `runtime_profile` (doporučeno), nebo geometrická tolerance? WI-024 je hotový, odpověď stačí po WI-022. Spolu s ní přijetí `PLANET_SECTOR`.
-- **Jazyk jádra rozhodne A/B test WI-022 Rust vs C# (D-031):** „uděláme ab test, pokud rust přidá režie, tak zustaneme u c++“, upřesněno „nemyslel jsem c++ doslova“ (výklad orchestrátora: C#). Neptat se a nediskutovat, změřit. Do výsledku Rust (D-018). C# kód rozhodnut D-030.
 - **Z WI-021, nerozhodnuto (doporučení orchestrátora):**
   - RZ-04 klient je jen původce příkazů, autorita stavu i účinku je server: potvrdit.
   - RZ-06 / USER-008: potvrdit Physics jako jediného skladatele gravitace.
   - Datová páteř (zonio:261) a CC0 pro data: odložit na F4.
 - Realita 1 (Zonio lab): reality jsou rozhodnuté (D-029), chybí jen rozsah interaktivity a fyziky. Doptat se až při zakládání ticketu na zobrazovač.
 - **`audit/`**: jen rejstřík ID, nebo také zakázaný?
+- **WI-008** (poznámky do smazaných W01–W09): zrušit? Doporučení: ano.
 - Dílna: katalog `PROVISIONAL`/`CALIBRATED` v realitě 2; platí CC0-only i pro data?
 
 ## Pending manual tests
@@ -34,8 +35,8 @@ Přepisuje se (ne připisuje) na konci každé relace orchestrátora. Nástroj: 
 - Push do `projectzonio/what_if`: uživatel 2026-11-24 řekl ne, vše zůstává lokálně.
 
 ## Next step
-1. **Review výsledku měření WI-022 (Rework 4):** diff proti `d04bf9f` v `experiments/` jen jeden řádek `run_ab.py`, `results/`, `RESULTS.md`. Exit 0: r, MAD, pravidlo a A/A (6 hodnot ≤ 2 %) přepočítat ze surových `raw_procs`; `chk`, zátěž, ≥ 500 ms, celek ≤ 1 800 s, `excluded_fraction` 0, 16 opakování na štítek, rušené procesy. Verdikt zapsat jako D-xxx (D-018, D-031, ADR-016 část 1, `AGENTS.md`, wiki `whatif-core-rust`; ADR přijímá uživatel), merge, approve.
-2. **Exit 3 (A/A neprošlo podruhé)** = mechanismus vyčerpán, nezkoušet dál: sepsat uživateli volby (delší měření s víc procesy, nebo rozhodnout bez měření), jinak `WAIT_USER`. **Exit 2** dvakrát = najít zdroj cizí zátěže (vypsané procesy v outboxu), vydat jen nové měření beze změny kódu. Exit 1 = neshoda dat, diagnostikovat.
-3. **Po verdiktu jízdy WI-017:** OK -> merge obou větví (`--no-ff`), ověřit, že `workshop-v1` (`d962464`) je předkem what_if main, `pool.py approve WI-017 --evidence agent_pool/shared/reviews/WI-017.md`, wiki `workshop` (`KartTrack.cs`, `sync-car.ps1` + `package-plugins.ps1`, pravidlo platnosti měření), RAG případ. FAIL -> `## Rework 2`, změnit mechanismus, ne záplatovat.
-4. Tickety z `PLANET_SECTOR` §9 založit až po přijetí kontraktu uživatelem a výsledku WI-022; 1a stojí na RG-237 (`blocked`). Drobnosti pro ticket 2 a konstanta `range-300` (WI-025) jsou ve `follow-ups.md`.
-5. RG tickety jsou `blocked` (pokyn uživatele). RG-224 (GPU) neběží souběžně s měřením WI-022.
+1. **Po přijetí `PLANET_SECTOR` uživatelem:** zapsat D-033, doplnit do kontraktu výsledek WI-022 (`:3`, `:149`, větev C# v témže procesu bezpředmětná) a OQ-32, založit tickety z §9. Ticket 1a čeká na RG-237; drobnosti pro ticket 2 jsou ve `follow-ups.md`.
+2. **Po verdiktu jízdy WI-017:** OK -> merge obou větví (`--no-ff`), ověřit, že `workshop-v1` (`d962464`) je předkem what_if main, `pool.py approve WI-017 --evidence agent_pool/shared/reviews/WI-017.md`, wiki `workshop` (`KartTrack.cs`, `sync-car.ps1` + `package-plugins.ps1`, pravidlo platnosti měření), RAG případ. FAIL -> `## Rework 2`, změnit mechanismus, ne záplatovat.
+3. Po odpovědích na RZ-04 a RZ-06: zapsat do `DECISION_LOG.md` a `USER_DECISIONS.md`, ADR-003 a ADR-011 podle nich.
+4. Bez rozhodnutí uživatele nové tickety nezakládat (nezávislé položky ve `follow-ups.md` jsou drobnosti dokumentů a patří k ticketu, který ty soubory stejně otevře).
+5. RG tickety jsou `blocked` (pokyn uživatele). RG-224 (GPU) neběží souběžně s jiným měřením.

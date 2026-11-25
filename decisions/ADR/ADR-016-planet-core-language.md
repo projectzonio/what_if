@@ -1,15 +1,15 @@
 # ADR-016: Jazyk autoritativního jádra a osud C# planetárního enginu / WorldGen
 
-- **Stav:** **Část 1 (jazyk jádra): Accepted (conditional)** (`D-018`, `D-031`, `WI-022`) · **Část 2 (osud C# kódu `src/WhatIf.Planet*`, `src/WhatIf.WorldGen`): Accepted pro první etapu** (`D-030`) · `DECISION_LOG` (`decisions/DECISION_LOG.md`): D-017 (nahrazeno), D-018, D-030, D-031, RZ-01 (uzavřen)
-- **Datum:** 2026-11-24 (WI-012), 2026-11-25 (Rework 1: D-030, D-031)
+- **Stav:** **Část 1 (jazyk jádra): Accepted, podmínka A/B splněna** (`D-018`, `D-031`, `D-032`, `WI-022`) · **Část 2 (osud C# kódu `src/WhatIf.Planet*`, `src/WhatIf.WorldGen`): Accepted pro první etapu** (`D-030`) · `DECISION_LOG` (`decisions/DECISION_LOG.md`): D-017 (nahrazeno), D-018, D-030, D-031, D-032, RZ-01 (uzavřen)
+- **Datum:** 2026-11-24 (WI-012), 2026-11-25 (Rework 1: D-030, D-031; výsledek WI-022: D-032)
 - **PE:** PE-007, PE-009, PE-010 (`decisions/PE_REGISTER.md`), ADR-005, ADR-015
 - **Rozpory:** RZ-01 (`decisions/DECISION_LOG.md`, C++ vs Rust — uzavřen D-018, upřesněn D-031); INT-04 determinismus po doménách (`architecture/MASTER_BASELINE.md:230`)
 - **Validace:** V5 Determinismus a obnova, V8 Klient (MB §9); C ABI `WorldInstant` interop (WI-011); A/B test WI-022 (Rust vs C#)
 - **Podklad:** `research/gpt/final_for_orchestrator.md:68`, `:522-526`, `:999`, `research/gpt/gpt07.md:677`, `:1283-1287`, MB §3.6, §6 (INT-04), `D:/workspace/race_game/.planning/race-game/docs/decisions.md` (ADR-042 body 6–7)
 
-## Část 1 — Jazyk autoritativního jádra (Accepted (conditional))
+## Část 1 — Jazyk autoritativního jádra (Accepted, podmínka A/B splněna)
 
-1. **Autoritativní simulační runtime je v Rustu podmíněně do výsledku A/B testu `WI-022` (Rust vs C#)** (`D-018`, `D-031` v `decisions/DECISION_LOG.md`; shoda s `research/gpt/final_for_orchestrator.md:68`). Pokud Rust v `WI-022` přidá režii, zůstává autoritativní jádro v C# (`D-031`). Původní zmínka C++ (`D-017`) je nahrazena (`RZ-01` uzavřen; uživatel v `D-031` upřesnil, že „c++“ nemyslel doslova).
+1. **Autoritativní simulační runtime je v Rustu; podmínka A/B testu `WI-022` (Rust vs C#) je vyhodnocená, „režie NE“ (`D-032`, `experiments/core-lang-ab/RESULTS.md`)** (`D-018`, `D-031` v `decisions/DECISION_LOG.md`; shoda s `research/gpt/final_for_orchestrator.md:68`). Při režii by podle `D-031` zůstalo jádro v C#; to nenastalo. Původní zmínka C++ (`D-017`) je nahrazena (`RZ-01` uzavřen; uživatel v `D-031` upřesnil, že „c++“ nemyslel doslova).
 2. **Unity zůstává jen prezentační klient**, nikdy autorita (`research/gpt/final_for_orchestrator.md:87`, `:522-526`, `:889`). Napojení Unity Mono na Rust jádro probíhá přes `cdylib` C ABI + P/Invoke (`decisions/USER_DECISIONS.md:9`), ověřeno pro `WorldInstant` (`i128` přes `i64 hi, u64 lo`, WI-011).
 3. **ECS je interní implementační strategie uvnitř jádra**, nikoli vnější kontrakt identity ani perzistence (ADR-005:19-21, `:38`).
 
@@ -34,7 +34,7 @@ Produkční knihovny jsou `netstandard2.1` bez NuGet balíčků a bez Unity refe
 ### Rozhodnutí: varianta (a′) C# generátor na straně serveru na vyžádání (`D-030`)
 
 - **Rozhodnuto (`D-030`, `decisions/DECISION_LOG.md`):** V první etapě se C# planeta ani `WhatIf.WorldGen` neportují. Jediný generátor zůstává v C# a běží na straně serveru na vyžádání; Rust jádro přebírá hotové sektory s verzí a hashem. Port do Rustu připadá v úvahu až jako celek při změřeném důvodu (`D-030`).
-- **Vazba na `D-031` (`WI-022`):** Zůstane-li autoritativní jádro podle výsledku `WI-022` v C#, hranice „C# generátor → Rust“ z `D-030` odpadá a generátor běží v procesu autority; kontrakt sektoru (verze, hash) platí v obou případech.
+- **Vazba na `D-031` (`WI-022`):** Jádro zůstává v Rustu (`D-032`), hranice „C# generátor → Rust“ z `D-030` tedy platí. Kdyby zůstalo v C#, odpadla by a generátor by běžel v procesu autority; kontrakt sektoru (verze, hash) platí v obou případech.
 
 ### Zvážené a zamítnuté varianty (náklady jsou *návrh, nezměřeno*)
 
@@ -46,7 +46,7 @@ Produkční knihovny jsou `netstandard2.1` bez NuGet balíčků a bez Unity refe
 ### Důsledky
 
 - **Determinismus (ADR-015, D1–D3):** Zůstává jediná implementace procedurálního terénu (žádné dvě implementace D3). D3 profil je vázán na konkrétní .NET runtime a platformu (`research/gpt/gpt07.md:677`); stejný profil musí dávat shodné kanonické hashe geometrie a odlišná verze generátoru musí nést rozlišitelnou identitu verze (`research/gpt/gpt07.md:1283-1287`).
-- **Architektonické napětí (Final:999):** Samostatný .NET proces generátoru vedle Rustu vytváří napětí s požadavkem „one Rust process“ (`research/gpt/final_for_orchestrator.md:999`), autorita však zůstává v Rustu (dokud `WI-022` / `D-031` nerozhodne jinak).
+- **Architektonické napětí (Final:999):** Samostatný .NET proces generátoru vedle Rustu vytváří napětí s požadavkem „one Rust process“ (`research/gpt/final_for_orchestrator.md:999`), autorita však zůstává v Rustu (`D-031`, `D-032`).
 - **Unity a `race_game` (ADR-042 body 6–7):** Nulový zásah — `race_game` dál odebírá `WhatIf.*.dll` (`netstandard2.1`) a UPM balíček beze změny.
 
 ## Otevřené (bez rozhodování v tomto ADR)

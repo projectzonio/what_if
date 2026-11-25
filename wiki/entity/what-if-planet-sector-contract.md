@@ -23,7 +23,7 @@ aliases:
 
 # Kontrakt sektoru planety (WI-024)
 
-`architecture/contracts/PLANET_SECTOR.md`, stav **Proposed**. Popisuje, co C# generátor (D-030) předá autoritě, jak se sektor pozná a kdy ho autorita odmítne. Platí pro Rust i C# autoritu (D-031, výsledek WI-022 nepředjímá).
+`architecture/contracts/PLANET_SECTOR.md`, stav **Proposed**. Popisuje, co C# generátor (D-030) předá autoritě, jak se sektor pozná a kdy ho autorita odmítne. Psaný pro Rust i C# autoritu před výsledkem WI-022; platí větev Rust (D-032, [[whatif-core-rust]]).
 
 ## Co kontrakt určuje
 - Identita: `SectorKey` + `GeneratorIdentity` (verze knihoven, `terrain_profile` V1/V2, `data_revision` ze skutečně načtených bajtů, seed, `runtime_profile`).

@@ -1084,7 +1084,7 @@
       "title": "A/B test jazyka jádra: Rust vs C# — režie celé cesty (generátor -> autorita -> Unity) a kernely",
       "phase": "M3",
       "priority": "P1",
-      "status": "review",
+      "status": "done",
       "dependencies": [
         "WI-011"
       ],
@@ -1191,9 +1191,11 @@
         }
       ],
       "evidence": [
-        "agent_pool/agents/claude/outbox/20261125T062430830293Z_WI-022.md"
+        "agent_pool/agents/claude/outbox/20261125T062430830293Z_WI-022.md",
+        "agent_pool/shared/reviews/WI-022.md"
       ],
-      "evidence_branch": "agent/claude/WI-022"
+      "reviewer": "claude-opus-orchestrator",
+      "reviewed_at": "2026-11-25T11:53:17Z"
     },
     {
       "id": "WI-023",

@@ -247,6 +247,16 @@
         "wiki/entity/workshop.md",
         "agent_pool/shared/reviews/WI-025.md"
       ]
+    },
+    {
+      "id": "wi-ab-result",
+      "query": "výsledek A/B testu jazyka jádra Rust vs C# režie NE D-032",
+      "top": 5,
+      "expectedAny": [
+        "wiki/entity/whatif-core-rust.md",
+        "decisions/DECISION_LOG.md",
+        "agent_pool/shared/reviews/WI-022.md"
+      ]
     }
   ]
 }
