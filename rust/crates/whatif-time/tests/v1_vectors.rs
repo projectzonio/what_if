@@ -121,8 +121,10 @@ fn utc_jd_pair_to_utc(d1: &str, d2: &str, table: &LeapTable) -> Utc {
     let g_f = gcd(frac_num, mjd_den);
     let red_frac_num = frac_num / g_f;
     let red_frac_den = mjd_den / g_f;
-    let quanta_of_day =
-        round_half_away_from_zero(red_frac_num.checked_mul(day_len_quanta).unwrap(), red_frac_den);
+    let quanta_of_day = round_half_away_from_zero(
+        red_frac_num.checked_mul(day_len_quanta).unwrap(),
+        red_frac_den,
+    );
     Utc { mjd, quanta_of_day }
 }
 
@@ -139,7 +141,10 @@ fn erfa_v1_vectors_match_to_exact_quantum() {
     let table = LeapTable::bundled();
     let mut lines = VECTORS_CSV.lines();
     let header = lines.next().expect("CSV header");
-    assert_eq!(header, "func,case_id,in_d1,in_d2,in_extra,exp_d1,exp_d2,exp_extra");
+    assert_eq!(
+        header,
+        "func,case_id,in_d1,in_d2,in_extra,exp_d1,exp_d2,exp_extra"
+    );
 
     let mut count = 0usize;
     for line in lines {
@@ -154,12 +159,16 @@ fn erfa_v1_vectors_match_to_exact_quantum() {
 
         match func {
             "eraTaitt" => {
-                let actual = Tai::from_quanta(jd_pair_to_quanta(in_d1, in_d2)).to_tt().unwrap();
+                let actual = Tai::from_quanta(jd_pair_to_quanta(in_d1, in_d2))
+                    .to_tt()
+                    .unwrap();
                 let expected = Tt::from_quanta(jd_pair_to_quanta(exp_d1, exp_d2));
                 assert_eq!(actual, expected, "{func} {case_id}");
             }
             "eraTttai" => {
-                let actual = Tt::from_quanta(jd_pair_to_quanta(in_d1, in_d2)).to_tai().unwrap();
+                let actual = Tt::from_quanta(jd_pair_to_quanta(in_d1, in_d2))
+                    .to_tai()
+                    .unwrap();
                 let expected = Tai::from_quanta(jd_pair_to_quanta(exp_d1, exp_d2));
                 assert_eq!(actual, expected, "{func} {case_id}");
             }
@@ -183,49 +192,69 @@ fn erfa_v1_vectors_match_to_exact_quantum() {
                 let (dtai, val) = table.dtai_at_mjd(mjd).unwrap();
                 assert_eq!(val, LeapValidity::Known);
                 let expected_q = seconds_str_to_quanta(exp_extra);
-                assert_eq!((dtai as i128) * QUANTUM_PER_SECOND, expected_q, "{func} {case_id}");
+                assert_eq!(
+                    (dtai as i128) * QUANTUM_PER_SECOND,
+                    expected_q,
+                    "{func} {case_id}"
+                );
             }
             "eraTttcg" => {
-                let actual = Tt::from_quanta(jd_pair_to_quanta(in_d1, in_d2)).to_tcg().unwrap();
+                let actual = Tt::from_quanta(jd_pair_to_quanta(in_d1, in_d2))
+                    .to_tcg()
+                    .unwrap();
                 let expected = Tcg::from_quanta(jd_pair_to_quanta(exp_d1, exp_d2));
                 assert_eq!(actual, expected, "{func} {case_id}");
             }
             "eraTcgtt" => {
-                let actual = Tcg::from_quanta(jd_pair_to_quanta(in_d1, in_d2)).to_tt().unwrap();
+                let actual = Tcg::from_quanta(jd_pair_to_quanta(in_d1, in_d2))
+                    .to_tt()
+                    .unwrap();
                 let expected = Tt::from_quanta(jd_pair_to_quanta(exp_d1, exp_d2));
                 assert_eq!(actual, expected, "{func} {case_id}");
             }
             "eraTdbtcb" => {
-                let actual = Tdb::from_quanta(jd_pair_to_quanta(in_d1, in_d2)).to_tcb().unwrap();
+                let actual = Tdb::from_quanta(jd_pair_to_quanta(in_d1, in_d2))
+                    .to_tcb()
+                    .unwrap();
                 let expected = Tcb::from_quanta(jd_pair_to_quanta(exp_d1, exp_d2));
                 assert_eq!(actual, expected, "{func} {case_id}");
             }
             "eraTcbtdb" => {
-                let actual = Tcb::from_quanta(jd_pair_to_quanta(in_d1, in_d2)).to_tdb().unwrap();
+                let actual = Tcb::from_quanta(jd_pair_to_quanta(in_d1, in_d2))
+                    .to_tdb()
+                    .unwrap();
                 let expected = Tdb::from_quanta(jd_pair_to_quanta(exp_d1, exp_d2));
                 assert_eq!(actual, expected, "{func} {case_id}");
             }
             "eraTttdb" => {
                 let dtr = WorldDuration::from_quanta(seconds_str_to_quanta(in_extra));
-                let actual = Tt::from_quanta(jd_pair_to_quanta(in_d1, in_d2)).to_tdb(dtr).unwrap();
+                let actual = Tt::from_quanta(jd_pair_to_quanta(in_d1, in_d2))
+                    .to_tdb(dtr)
+                    .unwrap();
                 let expected = Tdb::from_quanta(jd_pair_to_quanta(exp_d1, exp_d2));
                 assert_eq!(actual, expected, "{func} {case_id}");
             }
             "eraTdbtt" => {
                 let dtr = WorldDuration::from_quanta(seconds_str_to_quanta(in_extra));
-                let actual = Tdb::from_quanta(jd_pair_to_quanta(in_d1, in_d2)).to_tt(dtr).unwrap();
+                let actual = Tdb::from_quanta(jd_pair_to_quanta(in_d1, in_d2))
+                    .to_tt(dtr)
+                    .unwrap();
                 let expected = Tt::from_quanta(jd_pair_to_quanta(exp_d1, exp_d2));
                 assert_eq!(actual, expected, "{func} {case_id}");
             }
             "eraTaiut1" => {
                 let dta = WorldDuration::from_quanta(seconds_str_to_quanta(in_extra));
-                let actual = Tai::from_quanta(jd_pair_to_quanta(in_d1, in_d2)).to_ut1(dta).unwrap();
+                let actual = Tai::from_quanta(jd_pair_to_quanta(in_d1, in_d2))
+                    .to_ut1(dta)
+                    .unwrap();
                 let expected = Ut1::from_quanta(jd_pair_to_quanta(exp_d1, exp_d2));
                 assert_eq!(actual, expected, "{func} {case_id}");
             }
             "eraUt1tai" => {
                 let dta = WorldDuration::from_quanta(seconds_str_to_quanta(in_extra));
-                let actual = Ut1::from_quanta(jd_pair_to_quanta(in_d1, in_d2)).to_tai(dta).unwrap();
+                let actual = Ut1::from_quanta(jd_pair_to_quanta(in_d1, in_d2))
+                    .to_tai(dta)
+                    .unwrap();
                 let expected = Tai::from_quanta(jd_pair_to_quanta(exp_d1, exp_d2));
                 assert_eq!(actual, expected, "{func} {case_id}");
             }
@@ -248,13 +277,17 @@ fn erfa_v1_vectors_match_to_exact_quantum() {
             }
             "eraTtut1" => {
                 let dt = WorldDuration::from_quanta(seconds_str_to_quanta(in_extra));
-                let actual = Tt::from_quanta(jd_pair_to_quanta(in_d1, in_d2)).to_ut1(dt).unwrap();
+                let actual = Tt::from_quanta(jd_pair_to_quanta(in_d1, in_d2))
+                    .to_ut1(dt)
+                    .unwrap();
                 let expected = Ut1::from_quanta(jd_pair_to_quanta(exp_d1, exp_d2));
                 assert_eq!(actual, expected, "{func} {case_id}");
             }
             "eraUt1tt" => {
                 let dt = WorldDuration::from_quanta(seconds_str_to_quanta(in_extra));
-                let actual = Ut1::from_quanta(jd_pair_to_quanta(in_d1, in_d2)).to_tt(dt).unwrap();
+                let actual = Ut1::from_quanta(jd_pair_to_quanta(in_d1, in_d2))
+                    .to_tt(dt)
+                    .unwrap();
                 let expected = Tt::from_quanta(jd_pair_to_quanta(exp_d1, exp_d2));
                 assert_eq!(actual, expected, "{func} {case_id}");
             }
@@ -262,17 +295,34 @@ fn erfa_v1_vectors_match_to_exact_quantum() {
                 let actual = utc_jd_pair_to_utc(in_d1, in_d2, table);
                 let exp_mjd: i64 = exp_d1.parse().unwrap();
                 let exp_q = seconds_str_to_quanta(exp_d2);
-                assert_eq!(actual, Utc { mjd: exp_mjd, quanta_of_day: exp_q }, "{func} {case_id}");
+                assert_eq!(
+                    actual,
+                    Utc {
+                        mjd: exp_mjd,
+                        quanta_of_day: exp_q
+                    },
+                    "{func} {case_id}"
+                );
             }
             "eraDtf2d" => {
                 let in_mjd: i64 = in_d1.parse().unwrap();
                 let in_q = seconds_str_to_quanta(in_d2);
-                let (tai, val) = Utc::new(in_mjd, in_q, table).unwrap().0.to_tai(table).unwrap();
+                let (tai, val) = Utc::new(in_mjd, in_q, table)
+                    .unwrap()
+                    .0
+                    .to_tai(table)
+                    .unwrap();
                 assert_eq!(val, LeapValidity::Known);
                 // Re-verify UTC -> TAI -> UTC preserves the 23:59:60.13599 leap second,
                 // and that the UTC day fraction (in_q / 86401s) matches ERFA's JD.
                 let (rt_utc, _) = tai.to_utc(table).unwrap();
-                assert_eq!(rt_utc, Utc { mjd: in_mjd, quanta_of_day: in_q });
+                assert_eq!(
+                    rt_utc,
+                    Utc {
+                        mjd: in_mjd,
+                        quanta_of_day: in_q
+                    }
+                );
                 let reconstructed = utc_jd_pair_to_utc(exp_d1, exp_d2, table);
                 assert_eq!(reconstructed, rt_utc, "{func} {case_id}");
             }
@@ -302,7 +352,12 @@ fn all_27_leap_second_transitions_are_continuous_and_invertible() {
         let last_q_before = 86_401_i128 * QUANTUM_PER_SECOND - 1;
 
         let mut tai_samples = Vec::new();
-        for q_of_day in [leap_sec_start - 1, leap_sec_start, leap_sec_mid, last_q_before] {
+        for q_of_day in [
+            leap_sec_start - 1,
+            leap_sec_start,
+            leap_sec_mid,
+            last_q_before,
+        ] {
             let (utc, val) = Utc::new(leap_day_mjd, q_of_day, table).unwrap();
             assert_eq!(val, LeapValidity::Known);
             let (tai, val2) = utc.to_tai(table).unwrap();
@@ -355,22 +410,40 @@ fn pseudorandom_round_trips_over_100k_instants() {
         // TT <-> TCG (<= 1 q)
         let tcg = tt.to_tcg().unwrap();
         let tt_from_tcg = tcg.to_tt().unwrap();
-        assert!((tt_from_tcg.quanta() - tt.quanta()).abs() <= 1, "TT<->TCG iter {i}");
+        assert!(
+            (tt_from_tcg.quanta() - tt.quanta()).abs() <= 1,
+            "TT<->TCG iter {i}"
+        );
 
         // TDB <-> TCB (<= 1 q)
         let tdb = Tdb::from_quanta(q);
         let tcb = tdb.to_tcb().unwrap();
         let tdb_from_tcb = tcb.to_tdb().unwrap();
-        assert!((tdb_from_tcb.quanta() - tdb.quanta()).abs() <= 1, "TDB<->TCB iter {i}");
+        assert!(
+            (tdb_from_tcb.quanta() - tdb.quanta()).abs() <= 1,
+            "TDB<->TCB iter {i}"
+        );
 
         // TT <-> TDB (exact)
         let dtr = WorldDuration::from_quanta((raw % 3_000_000) - 1_500_000);
-        assert_eq!(tt.to_tdb(dtr).unwrap().to_tt(dtr).unwrap(), tt, "TT<->TDB iter {i}");
+        assert_eq!(
+            tt.to_tdb(dtr).unwrap().to_tt(dtr).unwrap(),
+            tt,
+            "TT<->TDB iter {i}"
+        );
 
         // UT1 identity (TAI <-> UT1, TT <-> UT1)
         let dta = WorldDuration::from_quanta(-50_000_000_000 + (raw % 100_000_000));
-        assert_eq!(tai.to_ut1(dta).unwrap().to_tai(dta).unwrap(), tai, "TAI<->UT1 iter {i}");
-        assert_eq!(tt.to_ut1(dta).unwrap().to_tt(dta).unwrap(), tt, "TT<->UT1 iter {i}");
+        assert_eq!(
+            tai.to_ut1(dta).unwrap().to_tai(dta).unwrap(),
+            tai,
+            "TAI<->UT1 iter {i}"
+        );
+        assert_eq!(
+            tt.to_ut1(dta).unwrap().to_tt(dta).unwrap(),
+            tt,
+            "TT<->UT1 iter {i}"
+        );
 
         // AstroMapping round-trip
         let inst = WorldInstant::from_quanta(q);
@@ -378,7 +451,9 @@ fn pseudorandom_round_trips_over_100k_instants() {
             tt_at_epoch: Tt::from_quanta(123_456_789),
         };
         assert_eq!(
-            AstroMapping::J2000_TT.from_tt(AstroMapping::J2000_TT.to_tt(inst).unwrap()).unwrap(),
+            AstroMapping::J2000_TT
+                .from_tt(AstroMapping::J2000_TT.to_tt(inst).unwrap())
+                .unwrap(),
             inst
         );
         assert_eq!(
@@ -406,41 +481,113 @@ fn overflow_before_1972_invalid_utc_and_expiry_flags() {
     let d_neg = WorldDuration::from_quanta(-1);
 
     // Overflow on i128::MAX / MIN for every conversion
-    assert_eq!(Tai::from_quanta(i128::MAX).to_tt(), Err(AstroError::Overflow));
-    assert_eq!(Tt::from_quanta(i128::MIN).to_tai(), Err(AstroError::Overflow));
-    assert_eq!(Tt::from_quanta(i128::MAX).to_tcg(), Err(AstroError::Overflow));
-    assert_eq!(Tt::from_quanta(i128::MIN).to_tcg(), Err(AstroError::Overflow));
-    assert_eq!(Tcg::from_quanta(i128::MAX).to_tt(), Err(AstroError::Overflow));
-    assert_eq!(Tcg::from_quanta(i128::MIN).to_tt(), Err(AstroError::Overflow));
-    assert_eq!(Tdb::from_quanta(i128::MAX).to_tcb(), Err(AstroError::Overflow));
-    assert_eq!(Tdb::from_quanta(i128::MIN).to_tcb(), Err(AstroError::Overflow));
-    assert_eq!(Tcb::from_quanta(i128::MAX).to_tdb(), Err(AstroError::Overflow));
-    assert_eq!(Tcb::from_quanta(i128::MIN).to_tdb(), Err(AstroError::Overflow));
-    assert_eq!(Tt::from_quanta(i128::MAX).to_tdb(d_pos), Err(AstroError::Overflow));
-    assert_eq!(Tdb::from_quanta(i128::MIN).to_tt(d_pos), Err(AstroError::Overflow));
-    assert_eq!(Tai::from_quanta(i128::MAX).to_ut1(d_pos), Err(AstroError::Overflow));
-    assert_eq!(Ut1::from_quanta(i128::MIN).to_tai(d_pos), Err(AstroError::Overflow));
-    assert_eq!(Tt::from_quanta(i128::MIN).to_ut1(d_pos), Err(AstroError::Overflow));
-    assert_eq!(Ut1::from_quanta(i128::MAX).to_tt(d_pos), Err(AstroError::Overflow));
+    assert_eq!(
+        Tai::from_quanta(i128::MAX).to_tt(),
+        Err(AstroError::Overflow)
+    );
+    assert_eq!(
+        Tt::from_quanta(i128::MIN).to_tai(),
+        Err(AstroError::Overflow)
+    );
+    assert_eq!(
+        Tt::from_quanta(i128::MAX).to_tcg(),
+        Err(AstroError::Overflow)
+    );
+    assert_eq!(
+        Tt::from_quanta(i128::MIN).to_tcg(),
+        Err(AstroError::Overflow)
+    );
+    assert_eq!(
+        Tcg::from_quanta(i128::MAX).to_tt(),
+        Err(AstroError::Overflow)
+    );
+    assert_eq!(
+        Tcg::from_quanta(i128::MIN).to_tt(),
+        Err(AstroError::Overflow)
+    );
+    assert_eq!(
+        Tdb::from_quanta(i128::MAX).to_tcb(),
+        Err(AstroError::Overflow)
+    );
+    assert_eq!(
+        Tdb::from_quanta(i128::MIN).to_tcb(),
+        Err(AstroError::Overflow)
+    );
+    assert_eq!(
+        Tcb::from_quanta(i128::MAX).to_tdb(),
+        Err(AstroError::Overflow)
+    );
+    assert_eq!(
+        Tcb::from_quanta(i128::MIN).to_tdb(),
+        Err(AstroError::Overflow)
+    );
+    assert_eq!(
+        Tt::from_quanta(i128::MAX).to_tdb(d_pos),
+        Err(AstroError::Overflow)
+    );
+    assert_eq!(
+        Tdb::from_quanta(i128::MIN).to_tt(d_pos),
+        Err(AstroError::Overflow)
+    );
+    assert_eq!(
+        Tai::from_quanta(i128::MAX).to_ut1(d_pos),
+        Err(AstroError::Overflow)
+    );
+    assert_eq!(
+        Ut1::from_quanta(i128::MIN).to_tai(d_pos),
+        Err(AstroError::Overflow)
+    );
+    assert_eq!(
+        Tt::from_quanta(i128::MIN).to_ut1(d_pos),
+        Err(AstroError::Overflow)
+    );
+    assert_eq!(
+        Ut1::from_quanta(i128::MAX).to_tt(d_pos),
+        Err(AstroError::Overflow)
+    );
     let offset_map = AstroMapping {
         tt_at_epoch: Tt::from_quanta(10),
     };
-    assert_eq!(offset_map.to_tt(WorldInstant::from_quanta(i128::MAX)), Err(AstroError::Overflow));
-    assert_eq!(offset_map.from_tt(Tt::from_quanta(i128::MIN)), Err(AstroError::Overflow));
-    assert_eq!(Tt::from_quanta(i128::MAX).checked_add(d_pos), Err(AstroError::Overflow));
-    assert_eq!(Tt::from_quanta(i128::MIN).checked_sub(d_pos), Err(AstroError::Overflow));
-    assert_eq!(Tt::from_quanta(i128::MAX).checked_duration_since(Tt::from_quanta(-1)), Err(AstroError::Overflow));
-    assert_eq!(Tt::from_quanta(i128::MIN).checked_duration_since(Tt::from_quanta(1)), Err(AstroError::Overflow));
+    assert_eq!(
+        offset_map.to_tt(WorldInstant::from_quanta(i128::MAX)),
+        Err(AstroError::Overflow)
+    );
+    assert_eq!(
+        offset_map.from_tt(Tt::from_quanta(i128::MIN)),
+        Err(AstroError::Overflow)
+    );
+    assert_eq!(
+        Tt::from_quanta(i128::MAX).checked_add(d_pos),
+        Err(AstroError::Overflow)
+    );
+    assert_eq!(
+        Tt::from_quanta(i128::MIN).checked_sub(d_pos),
+        Err(AstroError::Overflow)
+    );
+    assert_eq!(
+        Tt::from_quanta(i128::MAX).checked_duration_since(Tt::from_quanta(-1)),
+        Err(AstroError::Overflow)
+    );
+    assert_eq!(
+        Tt::from_quanta(i128::MIN).checked_duration_since(Tt::from_quanta(1)),
+        Err(AstroError::Overflow)
+    );
     let _ = d_neg;
 
     // Before 1972-01-01
-    assert_eq!(table.dtai_at_mjd(FIRST_LEAP_MJD - 1), Err(LeapError::Before1972));
+    assert_eq!(
+        table.dtai_at_mjd(FIRST_LEAP_MJD - 1),
+        Err(LeapError::Before1972)
+    );
     assert_eq!(
         Utc::new(FIRST_LEAP_MJD - 1, 0, table),
         Err(AstroError::Leap(LeapError::Before1972))
     );
     let tai_before_1972 = Tai::from_quanta(table.entries()[0].tai_start_quanta - 1);
-    assert_eq!(tai_before_1972.to_utc(table), Err(AstroError::Leap(LeapError::Before1972)));
+    assert_eq!(
+        tai_before_1972.to_utc(table),
+        Err(AstroError::Leap(LeapError::Before1972))
+    );
 
     // Invalid UTC seconds
     assert_eq!(
@@ -465,7 +612,10 @@ fn overflow_before_1972_invalid_utc_and_expiry_flags() {
     assert_eq!(val_at, LeapValidity::BeyondExpiry);
 
     // Additional overflow / extreme-value checks for Tai::to_utc, Utc::to_tai, Utc::to_ut1, Ut1::to_utc
-    assert_eq!(Tai::from_quanta(i128::MAX).to_utc(table), Err(AstroError::Overflow));
+    assert_eq!(
+        Tai::from_quanta(i128::MAX).to_utc(table),
+        Err(AstroError::Overflow)
+    );
     assert_eq!(
         Tai::from_quanta(i128::MIN).to_utc(table),
         Err(AstroError::Leap(LeapError::Before1972))
@@ -603,7 +753,10 @@ fn exact_fraction_sensitivity_for_lg_and_lb() {
         EXPECTED_TDB0_QUANTA + EXPECTED_T77_QUANTA + (EXPECTED_LB_DEN - EXPECTED_LB_NUM),
     );
     let tcb = tdb.to_tcb().unwrap();
-    assert_eq!(tcb.quanta(), (tdb.quanta() - EXPECTED_TDB0_QUANTA) + EXPECTED_LB_NUM);
+    assert_eq!(
+        tcb.quanta(),
+        (tdb.quanta() - EXPECTED_TDB0_QUANTA) + EXPECTED_LB_NUM
+    );
 }
 
 #[test]
@@ -700,7 +853,8 @@ fn ut1_to_utc_ambiguity_and_boundary_identities() {
                 } else {
                     next.dtai_seconds
                 };
-                let dta = WorldDuration::from_quanta(dut1_q - (day_dtai as i128) * QUANTUM_PER_SECOND);
+                let dta =
+                    WorldDuration::from_quanta(dut1_q - (day_dtai as i128) * QUANTUM_PER_SECOND);
                 let (tai, _) = utc.to_tai(table).unwrap();
                 let ut1_via_tai = tai.to_ut1(dta).unwrap();
                 assert_eq!(ut1_via_tai, ut1);
@@ -722,7 +876,8 @@ fn ut1_to_utc_ambiguity_and_boundary_identities() {
                 } else {
                     next.dtai_seconds
                 };
-                let dta = WorldDuration::from_quanta(dut1_q - (day_dtai as i128) * QUANTUM_PER_SECOND);
+                let dta =
+                    WorldDuration::from_quanta(dut1_q - (day_dtai as i128) * QUANTUM_PER_SECOND);
                 let (tai, _) = utc.to_tai(table).unwrap();
                 let ut1_via_tai = tai.to_ut1(dta).unwrap();
                 assert_eq!(ut1_via_tai, ut1);
@@ -749,7 +904,9 @@ fn leap_table_parse_rejects_malformed_inputs() {
 
     // NonMonotonic: reverse order, duplicate, or non-whole-day NTP timestamp
     assert_eq!(
-        LeapTable::parse("#$ 3992312697\n#@ 4023129600\n2272060800 10\n2303424000 12\n2287785600 11\n"),
+        LeapTable::parse(
+            "#$ 3992312697\n#@ 4023129600\n2272060800 10\n2303424000 12\n2287785600 11\n"
+        ),
         Err(LeapError::NonMonotonic)
     );
     assert_eq!(

@@ -86,7 +86,10 @@ macro_rules! define_scale {
                     .ok_or(AstroError::Overflow)
             }
 
-            pub fn checked_duration_since(self, earlier: Self) -> Result<WorldDuration, AstroError> {
+            pub fn checked_duration_since(
+                self,
+                earlier: Self,
+            ) -> Result<WorldDuration, AstroError> {
                 self.0
                     .checked_sub(earlier.0)
                     .map(WorldDuration::from_quanta)
@@ -97,10 +100,22 @@ macro_rules! define_scale {
 }
 
 define_scale!(Tt, "Terrestrial Time (TT), quanta from JD 2451545.0 TT.");
-define_scale!(Tai, "International Atomic Time (TAI), quanta from JD 2451545.0 TAI.");
-define_scale!(Tcg, "Geocentric Coordinate Time (TCG), quanta from JD 2451545.0 TCG.");
-define_scale!(Tcb, "Barycentric Coordinate Time (TCB), quanta from JD 2451545.0 TCB.");
-define_scale!(Tdb, "Barycentric Dynamical Time (TDB), quanta from JD 2451545.0 TDB.");
+define_scale!(
+    Tai,
+    "International Atomic Time (TAI), quanta from JD 2451545.0 TAI."
+);
+define_scale!(
+    Tcg,
+    "Geocentric Coordinate Time (TCG), quanta from JD 2451545.0 TCG."
+);
+define_scale!(
+    Tcb,
+    "Barycentric Coordinate Time (TCB), quanta from JD 2451545.0 TCB."
+);
+define_scale!(
+    Tdb,
+    "Barycentric Dynamical Time (TDB), quanta from JD 2451545.0 TDB."
+);
 define_scale!(Ut1, "Universal Time 1 (UT1), quanta from JD 2451545.0 UT1.");
 
 /// Civil UTC instant represented as Modified Julian Day and quanta within that UTC day.
@@ -208,7 +223,10 @@ impl Tcg {
 impl Tdb {
     /// Converts TDB to TCB: `TCB = (TDB - TDB0) + (L_B / (1 - L_B)) * (TDB - TDB0 - T77)`, rounded once (`HalfAwayFromZero`).
     pub fn to_tcb(self) -> Result<Tcb, AstroError> {
-        let base = self.0.checked_sub(TDB0_QUANTA).ok_or(AstroError::Overflow)?;
+        let base = self
+            .0
+            .checked_sub(TDB0_QUANTA)
+            .ok_or(AstroError::Overflow)?;
         let dt = base.checked_sub(T77_QUANTA).ok_or(AstroError::Overflow)?;
         let num = dt.checked_mul(L_B_NUM).ok_or(AstroError::Overflow)?;
         let den = L_B_DEN - L_B_NUM;
@@ -227,7 +245,10 @@ impl Tdb {
 impl Tcb {
     /// Converts TCB to TDB: `TDB = TCB - L_B * (TCB - T77) + TDB0`, rounded once (`HalfAwayFromZero`).
     pub fn to_tdb(self) -> Result<Tdb, AstroError> {
-        let base = self.0.checked_add(TDB0_QUANTA).ok_or(AstroError::Overflow)?;
+        let base = self
+            .0
+            .checked_add(TDB0_QUANTA)
+            .ok_or(AstroError::Overflow)?;
         let dt = self.0.checked_sub(T77_QUANTA).ok_or(AstroError::Overflow)?;
         let num = dt
             .checked_mul(L_B_NUM)
@@ -240,7 +261,11 @@ impl Tcb {
 
 impl Utc {
     /// Validates and constructs a `Utc` instant against `table`.
-    pub fn new(mjd: i64, quanta_of_day: i128, table: &LeapTable) -> Result<(Self, LeapValidity), AstroError> {
+    pub fn new(
+        mjd: i64,
+        quanta_of_day: i128,
+        table: &LeapTable,
+    ) -> Result<(Self, LeapValidity), AstroError> {
         let day_len_sec = table.day_length_seconds(mjd)?;
         let day_len_quanta = (day_len_sec as i128)
             .checked_mul(QUANTUM_PER_SECOND)
@@ -258,7 +283,11 @@ impl Utc {
     }
 
     /// Converts UTC to UT1 given `dut1 = UT1 - UTC` (matches ERFA `eraUtcut1`).
-    pub fn to_ut1(self, dut1: WorldDuration, table: &LeapTable) -> Result<(Ut1, LeapValidity), AstroError> {
+    pub fn to_ut1(
+        self,
+        dut1: WorldDuration,
+        table: &LeapTable,
+    ) -> Result<(Ut1, LeapValidity), AstroError> {
         let (dtai_sec, validity) = table.dtai_at_mjd(self.mjd)?;
         let (tai, _) = self.to_tai(table)?;
         let dtai_quanta = (dtai_sec as i128)
@@ -297,8 +326,15 @@ impl Ut1 {
     /// second after insertion (`00:00:00.x` of the next day) map to the same `UT1` for a given
     /// `dut1` and are indistinguishable; this method returns `Err(AstroError::AmbiguousUt1)`.
     /// The unambiguous path is [`Ut1::to_tai`] with `dta = UT1 - TAI` followed by [`Tai::to_utc`].
-    pub fn to_utc(self, dut1: WorldDuration, table: &LeapTable) -> Result<(Utc, LeapValidity), AstroError> {
-        let approx_utc_q = self.0.checked_sub(dut1.quanta()).ok_or(AstroError::Overflow)?;
+    pub fn to_utc(
+        self,
+        dut1: WorldDuration,
+        table: &LeapTable,
+    ) -> Result<(Utc, LeapValidity), AstroError> {
+        let approx_utc_q = self
+            .0
+            .checked_sub(dut1.quanta())
+            .ok_or(AstroError::Overflow)?;
         let approx_since_j2000_midnight = approx_utc_q
             .checked_add(crate::leap::HALF_DAY_QUANTA)
             .ok_or(AstroError::Overflow)?;

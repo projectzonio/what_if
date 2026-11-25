@@ -92,12 +92,18 @@ impl LeapTable {
                 continue;
             }
             if let Some(rest) = line.strip_prefix("#$") {
-                let val = rest.trim().parse::<u64>().map_err(|_| LeapError::InvalidFormat)?;
+                let val = rest
+                    .trim()
+                    .parse::<u64>()
+                    .map_err(|_| LeapError::InvalidFormat)?;
                 last_update_ntp = Some(val);
                 continue;
             }
             if let Some(rest) = line.strip_prefix("#@") {
-                let val = rest.trim().parse::<u64>().map_err(|_| LeapError::InvalidFormat)?;
+                let val = rest
+                    .trim()
+                    .parse::<u64>()
+                    .map_err(|_| LeapError::InvalidFormat)?;
                 expiry_ntp = Some(val);
                 continue;
             }
@@ -113,8 +119,12 @@ impl LeapTable {
                 return Err(LeapError::InvalidFormat);
             }
 
-            let ntp = ntp_str.parse::<u64>().map_err(|_| LeapError::InvalidFormat)?;
-            let dtai_seconds = dtai_str.parse::<i64>().map_err(|_| LeapError::InvalidFormat)?;
+            let ntp = ntp_str
+                .parse::<u64>()
+                .map_err(|_| LeapError::InvalidFormat)?;
+            let dtai_seconds = dtai_str
+                .parse::<i64>()
+                .map_err(|_| LeapError::InvalidFormat)?;
 
             if ntp % (SECONDS_PER_DAY as u64) != 0 {
                 return Err(LeapError::NonMonotonic);
@@ -183,7 +193,9 @@ impl LeapTable {
                 .dtai_seconds
                 .checked_sub(self.entries[idx].dtai_seconds)
                 .ok_or(LeapError::Overflow)?;
-            return SECONDS_PER_DAY.checked_add(delta).ok_or(LeapError::Overflow);
+            return SECONDS_PER_DAY
+                .checked_add(delta)
+                .ok_or(LeapError::Overflow);
         }
         Ok(SECONDS_PER_DAY)
     }
@@ -210,7 +222,10 @@ impl LeapTable {
     }
 
     /// Converts `tai_quanta` (from J2000.0 TAI) to `(mjd, quanta_of_day, validity)` in UTC.
-    pub fn tai_to_utc_parts(&self, tai_quanta: i128) -> Result<(i64, i128, LeapValidity), LeapError> {
+    pub fn tai_to_utc_parts(
+        &self,
+        tai_quanta: i128,
+    ) -> Result<(i64, i128, LeapValidity), LeapError> {
         if tai_quanta < self.entries[0].tai_start_quanta {
             return Err(LeapError::Before1972);
         }
@@ -285,5 +300,7 @@ fn mjd_utc_midnight_to_tai_quanta(mjd: i64, dtai_seconds: i64) -> Result<i128, L
     let dtai_quanta = (dtai_seconds as i128)
         .checked_mul(QUANTUM_PER_SECOND)
         .ok_or(LeapError::Overflow)?;
-    utc_quanta.checked_add(dtai_quanta).ok_or(LeapError::Overflow)
+    utc_quanta
+        .checked_add(dtai_quanta)
+        .ok_or(LeapError::Overflow)
 }
