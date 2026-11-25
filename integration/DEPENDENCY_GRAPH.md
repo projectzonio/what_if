@@ -1,4 +1,4 @@
-# Graf závislostí Planetary Engine
+# Graf závislostí Planetary Engine (zastaralé: jen rejstřík ID, zdroje zakázané)
 
 Stav: **návrh v0.1** (2026-11-16), konsolidace W10 §3 a §7.
 

@@ -1,0 +1,11 @@
+{
+  "id": "20261125T062430830293Z_WI-022",
+  "status": "complete",
+  "agent": "claude",
+  "kind": "task",
+  "task": "WI-022",
+  "title": "A/B test jazyka jádra: Rust vs C# — režie celé cesty (generátor -> autorita -> Unity) a kernely",
+  "created_at": "2026-11-25T06:24:30Z",
+  "timeout_minutes": 120,
+  "model": "sonnet"
+}

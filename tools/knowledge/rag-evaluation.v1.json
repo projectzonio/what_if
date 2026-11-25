@@ -168,6 +168,15 @@
       ]
     },
     {
+      "id": "wi-master-baseline",
+      "query": "MASTER_BASELINE stav rozhodnutí D-xxx otevřené USER R8 kdo skládá gravitaci StreamKey HistoryKey",
+      "top": 5,
+      "expectedAny": [
+        "architecture/MASTER_BASELINE.md",
+        "wiki/concept/planetary-engine-research.md"
+      ]
+    },
+    {
       "id": "wi-core-rust",
       "query": "RevisionVector chybějící složka neprokázané pokrytí Rust crate",
       "top": 5,
@@ -193,6 +202,15 @@
       "expectedAny": [
         "wiki/entity/workshop.md",
         "research/claude/wi016-megatower-sizing.md"
+      ]
+    },
+    {
+      "id": "wi-planet-sector-contract",
+      "query": "kontrakt sektoru planety hash generator identity failed_sources SectorPayload",
+      "top": 3,
+      "expectedAny": [
+        "architecture/contracts/PLANET_SECTOR.md",
+        "wiki/entity/what-if-planet-sector-contract.md"
       ]
     }
   ]

@@ -19,6 +19,7 @@ Stav ticketů sem nepatří: `task_pool.json` (main checkout) / `rag-query.js --
 - [entity] what-if-planet-surface — povrch planety What If (RG-168): čistá funkce (seed, směr) — kontinenty s hladinou moře z kvantilu, oceán/šelf/pláž, jezera v buňkách 8 km bez úniku, les z teploty a vlhkosti; API `PlanetSurface.Height/Sample`, `SurfaceSector`, rozpočet sektoru
 - [entity] what-if-planet-viewer — prohlížeč planety What If v0 (RG-179): `--stream-map planet` v KN5 playeru, kotvové sektory + far vrstva + floating origin, run-viewer.ps1, řádky v1-v6 na UHD, jízda OK (placeholder vzhled, chybí silnice a orbit)
 - [entity] what-if-project — přehled projektu: kde je výzkum, pool, planetární engine, generátor, wiki a skilly
+- [entity] what-if-planet-sector-contract — kontrakt sektoru planety (WI-024, Proposed): identita generátoru, rozpis hashe po bajtech, failed_sources, švy podloží, dvě verze generátoru what_if/race_game
 - [entity] whatif-core-rust — Rust jádro `rust/` (WI-011): WorldInstant, SpatialState, EntityId, RevisionVector, C ABI + interop test; podmíněno A/B testem WI-022
 - [entity] workshop — Dílna W1: mrakodrap s holými patry (pásy, haly bez sloupů), výtah-teleport, moduly, localhost server; velikost WI-016 160 × 120 m / 108 pater / ≈ 415 m, limity landmark za 760 m a velkoměsto vs 3 ms
 - [entity] worldgen-sweep — test deštěm a záplavou `--stream-run sweep` (RG-122): blokový fyzikální sweep, typy vad, injecty, pravidlo před jízdou
