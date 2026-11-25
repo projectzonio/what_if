@@ -66,3 +66,6 @@
 - Cizí zátěž notebooku (asi minuta na 20–50 % systému, pozorováno kolem 11:39 a 12:10), viník neznámý. Příští měřicí runner má při rušeném procesu vypsat nejvytíženější procesy hned, ne až po scénáři.
 - Kernel K2 (`normalize`): Rust 1,84× pomalejší než C# (157,5 proti 85,7 ms). Příčina nezkoumána; podívat se před prvním použitím `whatif-spatial` v horké smyčce.
 - [x] (D-033) `architecture/contracts/PLANET_SECTOR.md:3`, `:149`: po přijetí kontraktu uživatelem doplnit výsledek WI-022 (Rust, D-032); větev „C# v témže procesu“ je bezpředmětná.
+
+## Z review WI-026, kolo 2 (2026-11-25)
+- `rust/crates/whatif-time/src/leap.rs` `LeapTable::parse` přijme skok DTAI jiný než +1 (i záporný); `Ut1::to_utc` pak v mezeře záporné přestupné sekundy vrátí zavádějící `Before1972`. Při příští změně souboru odmítnout jako chybu formátu, nebo záporný skok podporovat s vlastním testem.
