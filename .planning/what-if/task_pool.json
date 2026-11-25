@@ -42,9 +42,8 @@
     {
       "id": "M2",
       "name": "Propagace do W01–W09 a ADR",
-      "gate": "Integrační poznámky k W01–W09 a úplná ADR.",
+      "gate": "Úplná ADR.",
       "required_tasks": [
-        "WI-008",
         "WI-010"
       ]
     },
@@ -417,7 +416,15 @@
       "preferred_model": "sonnet",
       "write_scope": "research/worker-0*/w0*-integration-note.md",
       "risks": "Velký rozsah; lze rozdělit na Critical a High dávky.",
-      "block_reason": "User 2026-11-24: research/worker-0N (W01-W09) je jen nastrel, smazan a zakazan; WI-008 psal integracni poznamky do research/worker-0N -> bez predmetu, preformulovat nebo zrusit."
+      "history": [
+        {
+          "at": "2026-11-25T12:03:47Z",
+          "reason": "Krok zruseni: uzivatel 2026-11-25 (4. Ano); pool nema stav cancelled, nasleduje block",
+          "dispatch": {},
+          "evidence": []
+        }
+      ],
+      "block_reason": "ZRUŠENO uživatelem 2026-11-25 („4. Ano“): W01–W09 jsou smazané a zakázané, ticket je bez předmětu. Neobnovovat (pool nemá stav zrušeno)."
     },
     {
       "id": "WI-009",

@@ -16,7 +16,7 @@ Každé ADR má oddíly Kontext / Rozhodnutí (u Proposed „Rozhodnutí (navrho
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | [ADR-001](ADR-001-kanonicka-reprezentace-casu.md) | Kanonická reprezentace času | `i128 WorldInstant`, J2000 TT, q = 1/(1,44 × 10⁹) s | PE-001, PE-002 | C-02 čas; INT-01 | – | V1 | Accepted (conditional) — OQ-04 | V1 testovací vektory; přetečení a wire kód otevřené |
 | [ADR-002](ADR-002-astronomicke-casove-konverze.md) | Astronomické časové konverze | Světový čas autoritativní, astronomický čas mapováním u konzumenta | PE-002, PE-004 | C-02 čas | – | V1, V2 | Proposed | USER-001, OQ-33 (OQ-04 uzavřen) |
-| [ADR-003](ADR-003-gravity-composition.md) | Gravity composition | Specializovaní provideři, Physics skládá a aplikuje právě jednou | PE-005 | C-07 neinerciální zrychlení | – | V2 | Proposed | USER-008 |
+| [ADR-003](ADR-003-gravity-composition.md) | Gravity composition | Specializovaní provideři, Physics skládá a aplikuje právě jednou | PE-005 | C-07 neinerciální zrychlení | – | V2 | Proposed (bod 2 rozhodnut D-035) | USER-008 (výběr těles) |
 | [ADR-004](ADR-004-physics-backend.md) | Physics backend | Vlastnictví nezávislé na backendu; volba backendu po měření | PE-006, PE-012 | INT-11 | B1 | V3, V5 | Proposed | OQ-19; backend po měření (jazyk = Rust, UD 2026-11-24) |
 | [ADR-005](ADR-005-ecs.md) | ECS | Kanonická obálka entity; ECS jen interně | PE-007, PE-008 | INT-06 | B4 | V5, V8 | Proposed (conditional) | — (jazyk = Rust; ECS knihovna otevřená) |
 | [ADR-006](ADR-006-region-boundary-physics.md) | Fyzika na hranicích regionů | Grant ostrova oddělený od regionu; halo + swept; protokol B1 | PE-006, PE-017 | C-01 epochy, C-06 kolize; INT-02, INT-08 | B1 | V3 | Proposed | OQ-06, OQ-19 |
@@ -28,12 +28,12 @@ Každé ADR má oddíly Kontext / Rozhodnutí (u Proposed „Rozhodnutí (navrho
 | [ADR-012](ADR-012-wire-format.md) | Wire format | Verzované schéma; relativní kód času se stejnou sémantikou | PE-002, PE-015 | C-02 čas | B1, B2, B3 | V5, V8 | Proposed | USER-010 (OQ-04 uzavřen) |
 | [ADR-013](ADR-013-world-mutation.md) | Mutace světa | Commit → konvergence → aktivace; `RevisionVector` | PE-011 | C-04 revize; INT-03 | B3 | V4 | Accepted — USER-005, USER-004 (kontrakt B3 Proposed) | V4 |
 | [ADR-014](ADR-014-environment-fidelity.md) | Fidelity a mezidoménové přechody | Přechod s bilancí a jedním rozhodnutím; transakce/sága | PE-014, PE-016, PE-018 | C-08 fidelity; INT-05, INT-09, INT-12 | B4 | V6, V7 | Proposed | OQ-18, USER-006, USER-007 |
-| [ADR-015](ADR-015-cross-platform-determinism.md) | Determinismus | D1–D3 po doménách | PE-010 | INT-04 | B2 | V5 | Proposed | OQ-32, OQ-24 |
+| [ADR-015](ADR-015-cross-platform-determinism.md) | Determinismus | D1–D3 po doménách | PE-010 | INT-04 | B2 | V5 | Proposed (bázový sektor rozhodnut D-033) | zbytek OQ-32, OQ-24 |
 | [ADR-016](ADR-016-planet-core-language.md) | Jazyk jádra a C# generátor | Rust (A/B test WI-022 proti C#: režie NE, D-032); C# generátor na serveru na vyžádání | PE-007, PE-009, PE-010 | INT-04 | – | V5, V8 | Část 1 Accepted, podmínka A/B splněna — D-018, D-031, D-032; část 2 Accepted pro první etapu — D-030 | — |
 
 ## Poznámky
 
 - **Pojmenování** podle MB §7: `HistoryKey = (WorldId, BranchId)`, `StreamKey = (HistoryKey, AuthorityKind, AuthorityId, Generation)`, generace ostrova `island_generation` (K1–K3). C-ID se uvádí vždy s tématem, protože GPT dokumenty používají C-0N jako vlastní čísla (MB §8 R5).
-- **Rozpory uvnitř `research/gpt`** zachycené v ADR: R1 kvantum času (ADR-001), R2 čas ostrova (ADR-010), R3 autorita fyzikálního stavu (ADR-006), R4 `WorldRevision` (ADR-013), R6 skalární pole plánovače (ADR-014), R7 pořadí fencingu (ADR-009). Nový: kdo skládá gravitaci, Final:172 proti Final:113 a `:475` (ADR-003). V DECISION_LOG jako D-028 / RZ-06 (R8); přijetí čeká na USER-008.
+- **Rozpory uvnitř `research/gpt`** zachycené v ADR: R1 kvantum času (ADR-001), R2 čas ostrova (ADR-010), R3 autorita fyzikálního stavu (ADR-006), R4 `WorldRevision` (ADR-013), R6 skalární pole plánovače (ADR-014), R7 pořadí fencingu (ADR-009). Nový: kdo skládá gravitaci, Final:172 proti Final:113 a `:475` (ADR-003). V DECISION_LOG jako D-028 / RZ-06 (R8); uzavřeno D-035 (skládá jen Physics).
 - **Jazyk jádra** je Rust, podmínka A/B testu WI-022 je splněná (D-018, D-031, D-032; ADR-016 část 1). ADR-004, ADR-005 a ADR-015 na něj odkazují; backend, ECS knihovna a determinismus zůstávají Proposed. DECISION_LOG: D-018 (Rust), D-017 (C++) nahrazeno, RZ-01 uzavřen.
 - **Mezery:** PE-019 (větvení) a PE-020 (přetížení) nemají vlastní ADR (`decisions/PE_REGISTER.md`).

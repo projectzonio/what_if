@@ -1,8 +1,8 @@
 # Kontrakt sektoru planety (`PLANET_SECTOR`)
 
-- **Stav:** **Proposed** (`WI-024`, 2026-11-25) — čeká na přijetí uživatelem a výsledek `WI-022` (`D-031`)
+- **Stav:** **Accepted** (`D-033`, uživatel 2026-11-25; text `WI-024`) — hash bázového sektoru = varianta A (bitová shoda, §4); `WI-022` rozhodl Rust (`D-032`), větev „C# autorita“ je bezpředmětná; hodnoty označené `návrh` zůstávají nezměřené
 - **Podklad:** `D-030`, `D-031` (`decisions/DECISION_LOG.md`), `ADR-016` (část 2 Accepted pro 1. etapu), `ADR-015`, `ADR-002`, `B3` (`architecture/blockers/B3-mutation-activation.md`), `Final:522-526`, `gpt07:68, :324, :335, :677, :988-990, :1264-1287`
-- **Nezávislost na jazyku jádra:** Kontrakt nesmí předjímat A/B test `WI-022` (`D-031`); každá část uvádí pravidlo pro **Rust** (hranice procesu dle `D-030`) i **C#** (tentýž proces dle `ADR-016:37`). Měřicí pomůcky `WI-022` nejsou zdrojem kontraktu.
+- **Nezávislost na jazyku jádra** (stav před `D-032`, platí jen řádky pro Rust): Kontrakt nesmí předjímat A/B test `WI-022` (`D-031`); každá část uvádí pravidlo pro **Rust** (hranice procesu dle `D-030`) i **C#** (tentýž proces dle `ADR-016:37`). Měřicí pomůcky `WI-022` nejsou zdrojem kontraktu.
 
 ## 1. Inventura dnešního kódu (stav před kontraktem)
 
@@ -120,7 +120,7 @@ Kanonický formát je little-endian IEEE-754 s normalizací `-0.0 → +0.0`; `Na
 | `road_normals`, `uv0`, `water_color` | `[f32; 3][]`, `[f32; 2][]`, `[u8; 4][]` | Normály stínování, `uv0` a `WaterCol` (`Lake`) jen pro prezentaci (`rg:PlanetRoad.cs:295-296, :302`) |
 | `terrain_collision`, `road_collision_parts` | odvozeno | Interní BVH/cooking nad `vertices_world` a kolizními `road_parts[]` (`gpt07:92`) |
 
-- **Otevřená otázka pro uživatele (`gpt07:990` / `ADR-015` / `OQ-32`):** *Varianta A — Bitová shoda (D3 pod `runtime_profile`):* SHA-256 přes přesné IEEE-754 bajty (`SectorHash.cs:7`, `gpt07:675-677, :1285`); náklad = nutnost fixovat `runtime_profile` a měnit verzi při změně .NET/OS/CPU (`ADR-015:39`, `gpt07:1423-1437`). *Varianta B — Geometrická ekvivalence v toleranci:* hash po kvantizaci (např. `2^-10 m`, `wiki/concept/what-if-planet-engine.md:154`) nebo geometrické porovnání; náklad = dražší kanonizace a **riziko** rozdílného zaokrouhlení na hranicích (`V2`, `V4`). *Doporučení:* **Varianta A** pro bázové sektory a cache (`D-030`, `gpt07:1285`), tolerance ponechat až v D2 fyzice (`ADR-015:18`).
+- **Rozhodnuto uživatelem `D-033`: varianta A** (`gpt07:990` / `ADR-015` / `OQ-32`). *Varianta A — Bitová shoda (D3 pod `runtime_profile`):* SHA-256 přes přesné IEEE-754 bajty (`SectorHash.cs:7`, `gpt07:675-677, :1285`); náklad = nutnost fixovat `runtime_profile` a měnit verzi při změně .NET/OS/CPU (`ADR-015:39`, `gpt07:1423-1437`). *Varianta B — Geometrická ekvivalence v toleranci:* hash po kvantizaci (např. `2^-10 m`, `wiki/concept/what-if-planet-engine.md:154`) nebo geometrické porovnání; náklad = dražší kanonizace a **riziko** rozdílného zaokrouhlení na hranicích (`V2`, `V4`). *Doporučení:* **Varianta A** pro bázové sektory a cache (`D-030`, `gpt07:1285`), tolerance ponechat až v D2 fyzice (`ADR-015:18`).
 
 ## 5. Životní cyklus, chyby a hranice procesu
 
@@ -145,8 +145,8 @@ Requested ──▶ Generated ──▶ Verified (Identity + SHA-256) ──▶ 
 - **Aktivace na hranici `T` (`B3:27-29, :36`):** Pro `t < T` platí starý pohled, od `t = T` nová projekce (při výpadku krok čeká, `W < T`). Mutace jedné větve nemění `base_sector_hash` jiné větve.
 - **Rozpory v `research/gpt`:**
   - `R4` (`MB §8:263`): `WorldRevision` (`gpt04:992-1030`, `gpt05:744-758`) vs `RevisionVector` (`Final:494-505`, `gpt05:630-702`) → kontrakt používá `RevisionVector` (`B3:22`).
-  - Bitová shoda D3 (`gpt07:675-677, :1285`) vs geometrická tolerance (`gpt07:990`) → čeká na uživatele (`ADR-015` / `OQ-32`).
-  - „One Rust process“ (`Final:999`) vs samostatný C# generátor (`D-030`) → dočasné řešení 1. etapy (`ADR-016:49`), rozhodne `WI-022` (`D-031`).
+  - Bitová shoda D3 (`gpt07:675-677, :1285`) vs geometrická tolerance (`gpt07:990`) → bázový sektor: bitová shoda (`D-033`); ostatní domény `ADR-015` / `OQ-32` otevřené.
+  - „One Rust process“ (`Final:999`) vs samostatný C# generátor (`D-030`) → řešení 1. etapy (`ADR-016:49`); autorita je Rust (`D-032`), generátor zůstává samostatný C# proces (`D-030`).
 
 ## 7. Co dostane Unity (`Final:522-526`)
 
@@ -180,7 +180,7 @@ Unity je čistě prezentační klient (`Final:522-526`, `ADR-016:13`): dostává
 | **4. Napojení vrstvy mutací B3 na sektory** | M | `rust/crates/` / `src/WhatIf.Planet.Runtime/` | `B3`, `3` | Vrstva `RevisionVector` nad `base_sector_hash`, atomická aktivace v `T` (`T4`, `V4`). |
 | **5. Unity prezentační odběratel sektorů** | M | `rg:engine-unity/.../PlanetRoad.cs`, `PlanetView.cs` | `1c`, `3` | Odstranit `PlanetRoad.Bake` z klienta, přijímat hotová/replikovaná data ze serveru (`V8`). |
 
-- **Otázky pro uživatele (nerozhodováno zde):**
-  1. `gpt07:990` / `ADR-015` / `OQ-32`: Vyžadovat pro bázové sektory **bitovou shodu** pod `runtime_profile`, nebo **geometrickou ekvivalenci v toleranci**? *Doporučení:* bitová shoda pro bázový sektor a cache (`Varianta A`), tolerance pro D2 fyziku.
+- **Otázky pro uživatele** (1 a 3 rozhodnuty `D-033`, 2 otevřená; `RG-237` zůstává `blocked`, uživatel 2026-11-25):
+  1. **Rozhodnuto `D-033`: bitová shoda.** `gpt07:990` / `ADR-015` / `OQ-32`: Vyžadovat pro bázové sektory **bitovou shodu** pod `runtime_profile`, nebo **geometrickou ekvivalenci v toleranci**? *Doporučení:* bitová shoda pro bázový sektor a cache (`Varianta A`), tolerance pro D2 fyziku.
   2. `OQ-33` + `USER-001`: Schválení případných externích datových/DEM revizí a sady těles (`BodyId`) pro `data_revision`. *Doporučení:* začít procedurální bází (`D-030`) a `BodyId` evidovat v identitě od prvního kontraktu (`UD:99`).
-  3. Přijetí `PLANET_SECTOR` a navazujících změn v `ADR-015` / `ADR-016` po skončení `WI-022`.
+  3. **Přijato `D-033`.** Přijetí `PLANET_SECTOR` a navazujících změn v `ADR-015` / `ADR-016` po skončení `WI-022`.

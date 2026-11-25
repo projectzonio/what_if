@@ -30,3 +30,4 @@
 - [[whatif-core-rust]]: past A/B měření po jednom procesu na stranu, prokládané bloky ABBA (review WI-022 kolo 3); RAG případ `wi-ab-interleave-trap`.
 - [[workshop]]: obsah venkovních parcel `SiteLayout.cs` (WI-025), past minima parcely psaného zvlášť; RAG případ `wi-site-layout`.
 - [[whatif-core-rust]], [[planetary-engine-research]]: výsledek A/B testu WI-022 (režie NE, D-032, zůstává Rust); RAG případ `wi-ab-result`.
+- [[what-if-planet-sector-contract]], [[planetary-engine-research]]: D-033 (PLANET_SECTOR přijat, bitová shoda), D-034 (RZ-04), D-035 (RZ-06); RAG případ `wi-decisions-033-035`.

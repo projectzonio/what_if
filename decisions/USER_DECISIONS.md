@@ -101,7 +101,7 @@ Uživatel (doslova): „Jazyk jádra jsme v researche rozhodli na c++ kvůli kom
 - **Bez odpovědi se zablokuje.** Závazný rozsah nabídky světů a výběr referenčních dat pro první ověření (PE-004, PE-019).
 - **Zdroje.** `research/gpt/final_for_orchestrator.md:415–425,432–446,739–752,831` · `research/gpt/gpt01.md:1248–1266`.
 
-### USER-008 · OQ-14 — Která tělesa potřebují detailní gravitační model?
+### USER-008 · OQ-14 — Která tělesa potřebují detailní gravitační model? — část „kdo skládá“ rozhodnuta -> D-035; výběr těles otevřený
 
 - **Doporučení.** Detailní Země, volitelně Měsíc a Mars. Pro ostatní tělesa začít se zjednodušenými modely a deklarovat oblast jejich platnosti.
 - **Dopad na architekturu.** Výběr těles určí poskytovatele, referenční data a validační scénáře v rámci kontraktu pro skládání gravitačních příspěvků.
@@ -143,7 +143,7 @@ Uživatel (doslova): „Jazyk jádra jsme v researche rozhodli na c++ kvůli kom
 - **Bez odpovědi se zablokuje.** Retenční pravidla a garance replaye mimo okno okamžité obnovy (PE-010, PE-013).
 - **Zdroje.** `research/gpt/gpt01.md:1395–1403` · `research/gpt/gpt07.md:1423–1437` · `research/gpt/final_for_orchestrator.md:345–353`. OQ-24 odpovídá části o retenci historie.
 
-### OQ-32 — Kde stačí numerická tolerance a kde je nutný bitový replay?
+### OQ-32 — Kde stačí numerická tolerance a kde je nutný bitový replay? — hash bázového sektoru rozhodnut -> D-033; zbytek otevřený
 
 - **Doporučení.** U fyzikálních a vědeckých výsledků začít tolerancemi podle domény. U vybraných diskrétních systémů určit, zda je bitově shodný replay skutečným požadavkem.
 - **Dopad na architekturu.** Rozdělení určí, které vstupy a verze modelů uchovat a jak porovnávat výsledky, včetně chaotických systémů.
@@ -250,3 +250,14 @@ Tyto tři otázky mají vlastní zdroj v podkladu k Dílně a do limitu WI-006 s
 - **Znění.** Samostatné rozhodnutí o kompatibilitě verzí modelů před implementací perzistence (`research/gpt/gpt04.md:1524`).
 - **Doporučení.** Stanovit pravidla dopředné/zpětné kompatibility schémat komponent, `modelRef` a migračních adaptérů při načítání starších snapshotů a replayi (nejblíže OQ-24 a ADR-015).
 - **Dopad na architekturu.** Určuje, zda starší checkpointy po změně verze modelu používají původní profil běhu, explicitní migraci, nebo přibližnou rekonstrukci.
+
+## Odpovědi uživatele 2026-11-25 (13:00, přes dohled)
+
+Doslova: „1. Ano / 2. Ne / 3. Ano / 4. Ano / 5. Vyřešíme večer, potřebuji podrobnosti nebo návrh / 6. Nejsem u pc“. Čísla jsou body „Pro uživatele“ z konce relace s review WI-022.
+
+- **1 Ano:** kontrakt `PLANET_SECTOR` přijat, hash bázového sektoru = bitová shoda pod `runtime_profile`. Rozhodnuto -> D-033.
+- **2 Ne:** RG-237 zůstává `blocked`. Neobchází se, generátor se nekopíruje bez historie.
+- **3 Ano:** RZ-04 -> D-034, RZ-06 -> D-035.
+- **4 Ano:** WI-008 zrušen (pool nemá stav „zrušeno“, proto `blocked` s důvodem; vyřazen z brány M2).
+- **5 Večer:** zdroj dat a licence pro vektory V1 (OQ-33, USER-001) zůstává otevřený. Návrh: `agent_pool/shared/navrh-V1-casova-data.md`.
+- **6:** jízda WI-017 dnes zatím ne.

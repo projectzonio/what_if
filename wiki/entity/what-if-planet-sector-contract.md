@@ -23,7 +23,7 @@ aliases:
 
 # Kontrakt sektoru planety (WI-024)
 
-`architecture/contracts/PLANET_SECTOR.md`, stav **Proposed**. Popisuje, co C# generátor (D-030) předá autoritě, jak se sektor pozná a kdy ho autorita odmítne. Psaný pro Rust i C# autoritu před výsledkem WI-022; platí větev Rust (D-032, [[whatif-core-rust]]).
+`architecture/contracts/PLANET_SECTOR.md`, stav **Accepted** (D-033, uživatel 2026-11-25). Popisuje, co C# generátor (D-030) předá autoritě, jak se sektor pozná a kdy ho autorita odmítne. Psaný pro Rust i C# autoritu před výsledkem WI-022; platí větev Rust (D-032, [[whatif-core-rust]]).
 
 ## Co kontrakt určuje
 - Identita: `SectorKey` + `GeneratorIdentity` (verze knihoven, `terrain_profile` V1/V2, `data_revision` ze skutečně načtených bajtů, seed, `runtime_profile`).
@@ -39,7 +39,8 @@ aliases:
 - `LoadV2Rules` v race_game při chybějícím souboru tiše vrátí `Synthetic()`; kontrakt to zakazuje (T8).
 
 ## Otevřené
-- Bitová shoda, nebo geometrická tolerance (gpt07:990, OQ-32): rozhodne uživatel; doporučení je bitová shoda pod `runtime_profile`.
+- Rozhodnuto D-033: hash bázového sektoru = bitová shoda pod `runtime_profile`. Ostatní domény OQ-32 a externí data (`data_revision`, OQ-33, USER-001) otevřené.
+- Implementace (tickety 1a–5 z §9) stojí tranzitivně celá na RG-237, který je `blocked` (uživatel 2026-11-25: „2. Ne“).
 - Drobnosti pro ticket 2: `reviews/WI-024.md`, kolo 3.
 
 ## Historie

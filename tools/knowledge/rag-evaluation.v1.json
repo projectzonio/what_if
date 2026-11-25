@@ -257,6 +257,16 @@
         "decisions/DECISION_LOG.md",
         "agent_pool/shared/reviews/WI-022.md"
       ]
+    },
+    {
+      "id": "wi-decisions-033-035",
+      "query": "D-033 přijetí PLANET_SECTOR bitová shoda hash bázového sektoru runtime_profile",
+      "top": 5,
+      "expectedAny": [
+        "wiki/entity/what-if-planet-sector-contract.md",
+        "decisions/DECISION_LOG.md",
+        "architecture/contracts/PLANET_SECTOR.md"
+      ]
     }
   ]
 }

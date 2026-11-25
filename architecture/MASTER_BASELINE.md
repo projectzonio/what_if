@@ -227,7 +227,7 @@ Význam C-ID odpovídá registru, který Final §4 přebírá (`research/gpt/fin
 | INT-01 | Critical | Ostrov = posloupnost kroků na ose větve; synchronizují se jen kauzálně závislé ostrovy | Rozhodnuto (podmíněně); rychlost větve a strop = 1× (D-016, USER-002); chování ostrova, který 1× nestíhá, je otevřené (PE-020) | Final `:597`, `:153-162`; B1:9, B1:60 |
 | INT-02 | Critical | Grant ostrova oddělený od regionálního `owner_epoch`; regionální vlastník nemůže potvrdit fyzikální účinek za ostrov | Kandidát B1; hranice region/ostrov je rozpor R3 | Final `:598`; B1:23 |
 | INT-03 | Critical | Commit → příprava → aktivace na `T`, bariéra podle závislostí operace | Kandidát B3, validace V4 | Final `:599`, `:610-631`; B3:24-37 |
-| INT-04 | High | D1/D2/D3 po doménách; závazné diskrétní výstupy ze záznamu | Rozhodnuto (podmíněně); rozdělení domén **čeká na uživatele (OQ-32)** | Final `:600`, `:333-351`; B2:28 |
+| INT-04 | High | D1/D2/D3 po doménách; závazné diskrétní výstupy ze záznamu | Rozhodnuto (podmíněně); rozdělení domén **čeká na uživatele (OQ-32)**, bázový sektor D3 rozhodnut (D-033) | Final `:600`, `:333-351`; B2:28 |
 | INT-05 | High | Adaptér s bilancí, reziduem a mezí; překročení zamítne kandidáta | Kandidát B4, validace V6; seznam veličin OQ-18 | Final `:601`; B4:26-28 |
 | INT-06 | High | `StateKey` na komponentu, `WriteAuthority` na rozsah | Kandidát B4; rozpor R3 (GPT-04 §J3) | Final `:602`, `:241-256`; B4:17-19 |
 | INT-07 | High | Obnova pokračuje ve stejné historii, fork z ověřeného řezu rodiče, `ForkRecord` (§3.10) | Kandidát B2/B4; merge a povýšení otevřené | Final `:603`; B2:54-56; B4:65-70 |
@@ -309,7 +309,7 @@ Stav podle `decisions/DECISION_LOG.md`: rozhodnuto je jen to, co má `D-xxx` (D-
 | OQ-06 | Autorita kontaktu dvou ostrovů | Otevřené: jedna autorita interakce, jeden výsledek s účinným časem | PE-006, PE-017 | UD:32-37 |
 | USER-003 / OQ-03 | Strop zrychlení | **Rozhodnuto (D-016, D-029):** strop = 1× (1:1 s reálným časem, bez manipulace i v kampani) | Uzavřeno | UD:10, :90-95, :220-225 |
 | USER-001 / OQ-01 | Reálné a fiktivní světy | Otevřené: obojí, s evidencí původu | PE-004, PE-019 | UD:97-102 |
-| USER-008 / OQ-14 | Detailní gravitace | Otevřené: Země, volitelně Měsíc a Mars (a RZ-06: kdo skládá gravitaci) | PE-005 | UD:104-109 |
+| USER-008 / OQ-14 | Detailní gravitace | Otevřené: Země, volitelně Měsíc a Mars (kdo skládá: rozhodnuto D-035, Physics) | PE-005 | UD:104-109 |
 | USER-006 / OQ-12 | Věrnost meteorologie | Otevřené: výslovný cíl | PE-016 | UD:111-116 |
 | USER-007 / OQ-13 | Entity mění atmosféru | Otevřené: začít jednosměrně | PE-016, INT-09 | UD:118-123 |
 | USER-010 / OQ-16 | WebGL a mobil | Otevřené: rozhodnout cílové platformy | PE-015 | UD:125-130 |
@@ -336,4 +336,4 @@ Provedeno ve WI-006 (příkazy a výsledky jsou v outboxu `agent_pool/agents/cla
 
 | # | Rozpor | Citace A | Citace B | Stav |
 | --- | --- | --- | --- | --- |
-| R8 | Kdo skládá gravitaci: Gravity Service vs Physics Runtime | Final §2.2 tabulka, `research/gpt/final_for_orchestrator.md:172` („Gravity composition — Gravity Service“) | Final §1.3 (`:113`), §3.3 (`:475`, „Physics composes and applies“); GPT-02 (`research/gpt/gpt02.md:60`, `:650`, `:754`): W02 (fyzikální runtime, `gpt02:16`) skládá | Nerozhodnuto (USER-008); baseline drží Physics (MB §1.1, MB:38; ADR-003 Proposed; `decisions/DECISION_LOG.md` D-028, RZ-06) |
+| R8 | Kdo skládá gravitaci: Gravity Service vs Physics Runtime | Final §2.2 tabulka, `research/gpt/final_for_orchestrator.md:172` („Gravity composition — Gravity Service“) | Final §1.3 (`:113`), §3.3 (`:475`, „Physics composes and applies“); GPT-02 (`research/gpt/gpt02.md:60`, `:650`, `:754`): W02 (fyzikální runtime, `gpt02:16`) skládá | Uzavřeno D-035 (2026-11-25): skládá jen Physics (MB §1.1, MB:38; ADR-003 bod 2; `decisions/DECISION_LOG.md` D-028, RZ-06) |

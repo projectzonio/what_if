@@ -1,6 +1,6 @@
 # ADR-003: Gravity composition — specializovaní provideři, jednotné skládání
 
-- **Stav:** Proposed — čeká na uživatele: USER-008 detailní gravitace (`decisions/USER_DECISIONS.md:104-109`) · DECISION_LOG (`decisions/DECISION_LOG.md`): D-028, rozpor RZ-06 (R8, kdo skládá gravitaci); USER-008 bez D
+- **Stav:** Proposed, bod 2 (skládá jen Physics) rozhodnut uživatelem (D-035) — čeká na uživatele: USER-008 detailní gravitace (`decisions/USER_DECISIONS.md:104-109`) · DECISION_LOG (`decisions/DECISION_LOG.md`): D-028, D-035 (RZ-06 / R8 uzavřen); USER-008 (výběr těles) bez D
 - **Datum:** 2026-11-16 (šablona), 2026-11-24 (doplněno ve WI-010)
 - **PE:** PE-005 (`decisions/PE_REGISTER.md`)
 - **Rozpory:** C-07 vlastnictví neinerciálních zrychlení (`research/gpt/final_for_orchestrator.md:580-585`)
@@ -41,7 +41,7 @@ Kdo skládá gravitaci:
 - Final §2.2, tabulka odpovědností: „Gravity composition — Gravity Service“ (`research/gpt/final_for_orchestrator.md:172`).
 - Final §1.3: „Gravity composition and application — Physics Runtime“ (`research/gpt/final_for_orchestrator.md:113`). Final §3.3: „Physics composes and applies the resulting accelerations exactly once“ (`:475`). GPT-02 přiřazuje univerzální skládání fyzikálnímu runtime (`research/gpt/gpt02.md:60`, `:650`, `:754`).
 
-MB §1.1 a §3.3 drží Physics Runtime. ADR to přebírá. Gravity Service vlastní providery a podle Final:166 sdílený kontrakt vyhodnocení a skládání, ne samotné skládání. Rozpor potvrdí orchestrátor nebo uživatel.
+MB §1.1 a §3.3 drží Physics Runtime. ADR to přebírá. Gravity Service vlastní providery a podle Final:166 sdílený kontrakt vyhodnocení a skládání, ne samotné skládání. Uživatel potvrdil 2026-11-25 (D-035): skládá jen Physics.
 
 ## Zdroje
 

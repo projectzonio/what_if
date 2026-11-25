@@ -1,6 +1,6 @@
 # ADR-015: Determinismus po doménách (D1–D3)
 
-- **Stav:** Proposed — čeká na uživatele: OQ-32 rozdělení D2/D3 (`decisions/USER_DECISIONS.md:146-151`), OQ-24 retence historie (`:139-144`) · DECISION_LOG (`decisions/DECISION_LOG.md`): D-018 (jazyk Rust); OQ-32, OQ-24 bez D
+- **Stav:** Proposed — čeká na uživatele: OQ-32 rozdělení D2/D3 (`decisions/USER_DECISIONS.md:146-151`), OQ-24 retence historie (`:139-144`) · DECISION_LOG (`decisions/DECISION_LOG.md`): D-018 (jazyk Rust), D-033 (bázový sektor planety D3, bitová shoda pod `runtime_profile`); zbytek OQ-32 a OQ-24 bez D
 - **Datum:** 2026-11-16 (šablona), 2026-11-24 (doplněno ve WI-010)
 - **PE:** PE-010 (`decisions/PE_REGISTER.md`)
 - **Rozpory:** INT-04 determinismus po doménách (`research/gpt/final_for_orchestrator.md:600`)
