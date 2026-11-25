@@ -56,6 +56,10 @@ fn main() {
         let c_args: Vec<CString> = args[3..].iter().map(|s| CString::new(s.as_str()).unwrap()).collect();
         let mut ptrs: Vec<*mut c_char> = c_args.iter().map(|s| s.as_ptr() as *mut c_char).collect();
         let rc = mono_jit_exec(domain, assembly, ptrs.len() as c_int, ptrs.as_mut_ptr());
+        if args.get(4).map(|s| s.as_str()) != Some("checksum") {
+            let (aff, prio, peak) = ab_core::ffi::handle_proc_info(None);
+            println!("{{\"host_affinity\":{aff},\"host_priority\":{prio},\"host_peak_ws_bytes\":{peak}}}");
+        }
         mono_jit_cleanup(domain);
         std::process::exit(rc);
     }

@@ -99,6 +99,12 @@ pub struct SnapshotState {
     pub rw: f32,
 }
 
+pub struct WorkloadStats {
+    pub max_cell_occupancy: usize,
+    pub out_of_sector: usize,
+    pub collision_pairs: usize,
+}
+
 pub struct SimWorld {
     pub px: Vec<f64>,
     pub py: Vec<f64>,
@@ -109,6 +115,9 @@ pub struct SimWorld {
     pub cell_x: Vec<i64>,
     pub cell_y: Vec<i64>,
     pub cell_z: Vec<i64>,
+    pub local_x: Vec<f64>,
+    pub local_y: Vec<f64>,
+    pub local_z: Vec<f64>,
     pub rx: Vec<f64>,
     pub ry: Vec<f64>,
     pub rz: Vec<f64>,
@@ -174,6 +183,9 @@ impl SimWorld {
             cell_x: vec![0; SPHERE_COUNT],
             cell_y: vec![0; SPHERE_COUNT],
             cell_z: vec![0; SPHERE_COUNT],
+            local_x: vec![0.0; SPHERE_COUNT],
+            local_y: vec![0.0; SPHERE_COUNT],
+            local_z: vec![0.0; SPHERE_COUNT],
             rx: vec![0.0; SPHERE_COUNT],
             ry: vec![0.0; SPHERE_COUNT],
             rz: vec![0.0; SPHERE_COUNT],
@@ -290,16 +302,16 @@ impl SimWorld {
             let mut st = SpatialState {
                 frame_id: FrameId(1),
                 anchor_id: AnchorId(1),
-                cell: [self.cell_x[i], self.cell_y[i], self.cell_z[i]],
+                cell: [0, 0, 0],
                 local: [self.px[i], self.py[i], self.pz[i]],
             };
             st.normalize(DEFAULT_CELL_SIZE_METERS).unwrap();
             self.cell_x[i] = st.cell[0];
             self.cell_y[i] = st.cell[1];
             self.cell_z[i] = st.cell[2];
-            self.px[i] = st.local[0];
-            self.py[i] = st.local[1];
-            self.pz[i] = st.local[2];
+            self.local_x[i] = st.local[0];
+            self.local_y[i] = st.local[1];
+            self.local_z[i] = st.local[2];
 
             self.snapshot[i] = SnapshotState {
                 px: self.px[i] as f32,
@@ -316,26 +328,53 @@ impl SimWorld {
         self.revision.advance(self.stream, self.tick);
     }
 
-    pub fn checksum(&self) -> u64 {
-        let mut h: u64 = 0xcbf29ce484222325;
+    pub fn workload_stats(&mut self, sector: &SectorData) -> WorkloadStats {
+        let (span_x, span_z) = (64.0 / sector.inv_dx, 64.0 / sector.inv_dz);
+        let (cell_inv_x, cell_inv_z) = (sector.inv_dx * (GRID_DIM as f64 / 64.0), sector.inv_dz * (GRID_DIM as f64 / 64.0));
+        self.grid_head.fill(-1);
+        let (mut counts, mut out_of_sector, mut collision_pairs) = (vec![0_usize; GRID_CELLS], 0_usize, 0_usize);
         for i in 0..SPHERE_COUNT {
-            for v in [self.px[i], self.py[i], self.pz[i], self.vx[i], self.vy[i], self.vz[i]] {
-                for b in v.to_bits().to_le_bytes() {
-                    h ^= b as u64;
-                    h = h.wrapping_mul(0x100000001b3);
+            if self.px[i] < sector.x0 || self.px[i] > sector.x0 + span_x || self.pz[i] < sector.z0 || self.pz[i] > sector.z0 + span_z {
+                out_of_sector += 1;
+            }
+            let cx = ((self.px[i] - sector.x0) * cell_inv_x).clamp(0.0, (GRID_DIM - 1) as f64) as usize;
+            let cz = ((self.pz[i] - sector.z0) * cell_inv_z).clamp(0.0, (GRID_DIM - 1) as f64) as usize;
+            let cell = cz * GRID_DIM + cx;
+            counts[cell] += 1;
+            self.grid_next[i] = self.grid_head[cell];
+            self.grid_head[cell] = i as i32;
+        }
+        let max_cell_occupancy = counts.into_iter().max().unwrap_or(0);
+        for i in 0..SPHERE_COUNT {
+            let cx = ((self.px[i] - sector.x0) * cell_inv_x).clamp(0.0, (GRID_DIM - 1) as f64) as isize;
+            let cz = ((self.pz[i] - sector.z0) * cell_inv_z).clamp(0.0, (GRID_DIM - 1) as f64) as isize;
+            for nz in (cz - 1).max(0) as usize..=(cz + 1).min(GRID_DIM as isize - 1) as usize {
+                for nx in (cx - 1).max(0) as usize..=(cx + 1).min(GRID_DIM as isize - 1) as usize {
+                    let mut j_idx = self.grid_head[nz * GRID_DIM + nx];
+                    while j_idx >= 0 {
+                        let j = j_idx as usize;
+                        j_idx = self.grid_next[j];
+                        if j <= i { continue; }
+                        let (dx, dy, dz, min_d) = (self.px[j] - self.px[i], self.py[j] - self.py[i], self.pz[j] - self.pz[i], self.radius[i] + self.radius[j]);
+                        if dx * dx + dy * dy + dz * dz < min_d * min_d { collision_pairs += 1; }
+                    }
                 }
             }
         }
+        WorkloadStats { max_cell_occupancy, out_of_sector, collision_pairs }
+    }
+
+    pub fn checksum(&self) -> u64 {
+        let mut h: u64 = 0xcbf29ce484222325;
+        let mut mix = |bits: u64| { for b in bits.to_le_bytes() { h = (h ^ b as u64).wrapping_mul(0x100000001b3); } };
+        for i in 0..SPHERE_COUNT {
+            for v in [self.px[i], self.py[i], self.pz[i], self.vx[i], self.vy[i], self.vz[i], self.local_x[i], self.local_y[i], self.local_z[i]] { mix(v.to_bits()); }
+            for c in [self.cell_x[i], self.cell_y[i], self.cell_z[i]] { mix(c as u64); }
+            let s = self.snapshot[i];
+            for v in [s.px, s.py, s.pz, s.rx, s.ry, s.rz, s.rw] { mix((v as f64).to_bits()); }
+        }
         let (hi, lo) = self.instant.to_hi_lo();
-        for b in hi.to_le_bytes() {
-            h ^= b as u64;
-            h = h.wrapping_mul(0x100000001b3);
-        }
-        for b in lo.to_le_bytes() {
-            h ^= b as u64;
-            h = h.wrapping_mul(0x100000001b3);
-        }
-        h ^= self.revision.get(&self.stream).unwrap_or(0);
-        h.wrapping_mul(0x100000001b3)
+        mix(hi as u64); mix(lo);
+        (h ^ self.revision.get(&self.stream).unwrap_or(0)).wrapping_mul(0x100000001b3)
     }
 }

@@ -15,14 +15,39 @@ unsafe extern "system" {
     ) -> *const c_void;
     fn UnmapViewOfFile(lpBaseAddress: *const c_void) -> i32;
     fn CloseHandle(hObject: *mut c_void) -> i32;
+    fn GetCurrentProcess() -> *mut c_void;
+    fn GetProcessAffinityMask(hProcess: *mut c_void, lpProcessAffinityMask: *mut usize, lpSystemAffinityMask: *mut usize) -> i32;
+    fn GetPriorityClass(hProcess: *mut c_void) -> u32;
+    fn K32GetProcessMemoryInfo(process: *mut c_void, ppsmemCounters: *mut ProcessMemoryCounters, cb: u32) -> i32;
+}
+
+#[repr(C)]
+#[derive(Default)]
+struct ProcessMemoryCounters {
+    cb: u32, page_fault_count: u32, peak_working_set_size: usize, working_set_size: usize,
+    quota_peak_paged: usize, quota_paged: usize, quota_peak_nonpaged: usize, quota_nonpaged: usize,
+    pagefile: usize, peak_pagefile: usize,
 }
 
 const FILE_MAP_READ: u32 = 0x0004;
-pub const SHM_BYTES: usize = 48 + SECTOR_COUNT * 8;
+pub const SHM_BYTES: usize = 64 + SECTOR_COUNT * 8;
+
+pub fn handle_proc_info(raw_handle: Option<usize>) -> (usize, u32, u64) {
+    unsafe {
+        let h = raw_handle.map_or_else(|| GetCurrentProcess(), |v| v as *mut c_void);
+        let (mut proc_mask, mut sys_mask) = (0usize, 0usize);
+        GetProcessAffinityMask(h, &mut proc_mask, &mut sys_mask);
+        let mut pmc = ProcessMemoryCounters { cb: std::mem::size_of::<ProcessMemoryCounters>() as u32, ..Default::default() };
+        K32GetProcessMemoryInfo(h, &mut pmc, pmc.cb);
+        (proc_mask, GetPriorityClass(h), pmc.peak_working_set_size as u64)
+    }
+}
 
 pub struct ShmSectorReader {
     handle: *mut c_void,
     ptr: *const u8,
+    pub gen_affinity: usize,
+    pub gen_priority: u32,
 }
 
 impl ShmSectorReader {
@@ -38,7 +63,10 @@ impl ShmSectorReader {
                 CloseHandle(handle);
                 return Err(format!("MapViewOfFile failed for {name}"));
             }
-            Ok(Self { handle, ptr })
+            let off = 48 + SECTOR_COUNT * 8;
+            let gen_affinity = ptr::read_unaligned(ptr.add(off) as *const i64) as usize;
+            let gen_priority = ptr::read_unaligned(ptr.add(off + 8) as *const u32);
+            Ok(Self { handle, ptr, gen_affinity, gen_priority })
         }
     }
 

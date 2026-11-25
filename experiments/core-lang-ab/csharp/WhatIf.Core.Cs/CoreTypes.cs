@@ -257,6 +257,13 @@ namespace WhatIf.Core.Cs
         public float Px, Py, Pz, Rx, Ry, Rz, Rw;
     }
 
+    public struct WorkloadStats
+    {
+        public int MaxCellOccupancy;
+        public int OutOfSector;
+        public int CollisionPairs;
+    }
+
     public sealed class SimWorld
     {
         public const int SphereCount = 4096;
@@ -273,6 +280,9 @@ namespace WhatIf.Core.Cs
         public readonly long[] CellX = new long[SphereCount];
         public readonly long[] CellY = new long[SphereCount];
         public readonly long[] CellZ = new long[SphereCount];
+        public readonly double[] LocalX = new double[SphereCount];
+        public readonly double[] LocalY = new double[SphereCount];
+        public readonly double[] LocalZ = new double[SphereCount];
         public readonly double[] Rx = new double[SphereCount];
         public readonly double[] Ry = new double[SphereCount];
         public readonly double[] Rz = new double[SphereCount];
@@ -421,9 +431,9 @@ namespace WhatIf.Core.Cs
                 {
                     FrameId = 1,
                     AnchorId = 1,
-                    Cell0 = CellX[i],
-                    Cell1 = CellY[i],
-                    Cell2 = CellZ[i],
+                    Cell0 = 0,
+                    Cell1 = 0,
+                    Cell2 = 0,
                     Local0 = Px[i],
                     Local1 = Py[i],
                     Local2 = Pz[i],
@@ -432,9 +442,9 @@ namespace WhatIf.Core.Cs
                 CellX[i] = st.Cell0;
                 CellY[i] = st.Cell1;
                 CellZ[i] = st.Cell2;
-                Px[i] = st.Local0;
-                Py[i] = st.Local1;
-                Pz[i] = st.Local2;
+                LocalX[i] = st.Local0;
+                LocalY[i] = st.Local1;
+                LocalZ[i] = st.Local2;
 
                 Snapshot[i] = new SnapshotState
                 {
@@ -452,22 +462,54 @@ namespace WhatIf.Core.Cs
             Revision.Advance(Stream, Tick);
         }
 
+        public WorkloadStats ComputeWorkloadStats(SectorData sector)
+        {
+            double spanX = 64.0 / sector.InvDx, spanZ = 64.0 / sector.InvDz;
+            double cellInvX = sector.InvDx * ((double)GridDim / 64.0), cellInvZ = sector.InvDz * ((double)GridDim / 64.0);
+            Array.Fill(GridHead, -1);
+            var counts = new int[GridCells];
+            int outOfSector = 0, maxOcc = 0, pairs = 0;
+            for (int i = 0; i < SphereCount; i++)
+            {
+                if (Px[i] < sector.X0 || Px[i] > sector.X0 + spanX || Pz[i] < sector.Z0 || Pz[i] > sector.Z0 + spanZ) outOfSector++;
+                int cx = (int)SectorData.Clamp((Px[i] - sector.X0) * cellInvX, 0.0, GridDim - 1);
+                int cz = (int)SectorData.Clamp((Pz[i] - sector.Z0) * cellInvZ, 0.0, GridDim - 1);
+                int cell = cz * GridDim + cx;
+                if (++counts[cell] > maxOcc) maxOcc = counts[cell];
+                GridNext[i] = GridHead[cell];
+                GridHead[cell] = i;
+            }
+            for (int i = 0; i < SphereCount; i++)
+            {
+                int cx = (int)SectorData.Clamp((Px[i] - sector.X0) * cellInvX, 0.0, GridDim - 1);
+                int cz = (int)SectorData.Clamp((Pz[i] - sector.Z0) * cellInvZ, 0.0, GridDim - 1);
+                for (int nz = cz > 0 ? cz - 1 : 0; nz <= (cz < GridDim - 1 ? cz + 1 : GridDim - 1); nz++)
+                    for (int nx = cx > 0 ? cx - 1 : 0; nx <= (cx < GridDim - 1 ? cx + 1 : GridDim - 1); nx++)
+                        for (int j = GridHead[nz * GridDim + nx]; j >= 0; j = GridNext[j])
+                            if (j > i)
+                            {
+                                double dx = Px[j] - Px[i], dy = Py[j] - Py[i], dz = Pz[j] - Pz[i], minD = Radius[i] + Radius[j];
+                                if (dx * dx + dy * dy + dz * dz < minD * minD) pairs++;
+                            }
+            }
+            return new WorkloadStats { MaxCellOccupancy = maxOcc, OutOfSector = outOfSector, CollisionPairs = pairs };
+        }
+
         public ulong Checksum()
         {
             ulong h = 0xcbf29ce484222325UL;
             for (int i = 0; i < SphereCount; i++)
             {
-                h = MixDouble(h, Px[i]);
-                h = MixDouble(h, Py[i]);
-                h = MixDouble(h, Pz[i]);
-                h = MixDouble(h, Vx[i]);
-                h = MixDouble(h, Vy[i]);
-                h = MixDouble(h, Vz[i]);
+                h = MixDouble(h, Px[i]); h = MixDouble(h, Py[i]); h = MixDouble(h, Pz[i]);
+                h = MixDouble(h, Vx[i]); h = MixDouble(h, Vy[i]); h = MixDouble(h, Vz[i]);
+                h = MixDouble(h, LocalX[i]); h = MixDouble(h, LocalY[i]); h = MixDouble(h, LocalZ[i]);
+                h = MixU64(h, (ulong)CellX[i]); h = MixU64(h, (ulong)CellY[i]); h = MixU64(h, (ulong)CellZ[i]);
+                var s = Snapshot[i];
+                h = MixDouble(h, s.Px); h = MixDouble(h, s.Py); h = MixDouble(h, s.Pz);
+                h = MixDouble(h, s.Rx); h = MixDouble(h, s.Ry); h = MixDouble(h, s.Rz); h = MixDouble(h, s.Rw);
             }
-            h = MixU64(h, (ulong)Instant.Hi);
-            h = MixU64(h, Instant.Lo);
-            h ^= Revision.Get(Stream) ?? 0UL;
-            return h * 0x100000001b3UL;
+            h = MixU64(h, (ulong)Instant.Hi); h = MixU64(h, Instant.Lo);
+            return (h ^ (Revision.Get(Stream) ?? 0UL)) * 0x100000001b3UL;
         }
 
         private static ulong MixDouble(ulong h, double v) => MixU64(h, (ulong)BitConverter.DoubleToInt64Bits(v));

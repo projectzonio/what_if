@@ -1,4 +1,5 @@
 using System;
+using System.Diagnostics;
 using System.IO;
 using System.IO.MemoryMappedFiles;
 using WhatIf.Core.Cs;
@@ -40,10 +41,14 @@ internal static class Program
         if (args.Length < 1) return 2;
         string shmName = args[0];
         SectorData sector = BuildAdaptedSector();
-        int shmBytes = 48 + SectorData.Count * 8;
+        int shmBytes = 64 + SectorData.Count * 8;
 
         using var mmf = MemoryMappedFile.CreateOrOpen(shmName, shmBytes);
         using var acc = mmf.CreateViewAccessor(0, shmBytes);
+
+        var proc = Process.GetCurrentProcess();
+        acc.Write(48 + SectorData.Count * 8, proc.ProcessorAffinity.ToInt64());
+        acc.Write(56 + SectorData.Count * 8, (int)proc.PriorityClass);
 
         void WriteSector()
         {

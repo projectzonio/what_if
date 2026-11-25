@@ -13,7 +13,7 @@ pub fn kernel_k1_time() -> u64 {
     let mut t = WorldInstant::EPOCH;
     let dt = WorldDuration::from_hz_step(60).unwrap();
     for _ in 0..10_000_000 {
-        t = t.checked_add(dt).unwrap();
+        t = t.checked_add(std::hint::black_box(dt)).unwrap();
     }
     let (hi, lo) = t.to_hi_lo();
     (hi as u64) ^ lo
