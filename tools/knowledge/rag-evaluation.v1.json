@@ -212,6 +212,15 @@
         "architecture/contracts/PLANET_SECTOR.md",
         "wiki/entity/what-if-planet-sector-contract.md"
       ]
+    },
+    {
+      "id": "wi-normalize-feedback-trap",
+      "query": "normalize local vrácené do lokální fyziky sektoru koule v jedné buňce WI-022",
+      "top": 5,
+      "expectedAny": [
+        "wiki/entity/whatif-core-rust.md",
+        "agent_pool/shared/reviews/WI-022.md"
+      ]
     }
   ]
 }

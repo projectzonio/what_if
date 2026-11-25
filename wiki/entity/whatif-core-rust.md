@@ -43,5 +43,8 @@ Cargo workspace `rust/`, jen `std`, bez sítě, bez externích crates, `publish 
 ## Ověřeno (review 2026-11-25)
 Unit testy 13/13. Nezávislá sonda: čas 10^6 × 4 zaokrouhlení, `normalize` 2 × 10^6 a 504 hranic přetečení, `RevisionVector` 3 × 10^5 dvojic s chybějícími složkami, vždy 0 chyb. Neměřeno: výkon (WI-022), V1 vektory času.
 
+## Past: `normalize` a lokální fyzika (review WI-022, 2026-11-25)
+`normalize` drží `local` v `[0, 32 768)`. Fyzika sektoru počítá v rovině sektoru kolem nuly (x, z ± 152,87 m, výšky −60 až −51 m), takže výsledek `normalize` se do ní **nesmí vracet bez buňky**: záporná souřadnice by skočila o 32 768 m. V harnessu WI-022 tak po prvním tiku leželo 1 018 ze 4 096 koulí v jedné buňce mřížky. Shodný checksum obou jazyků to neodhalil (stejná chyba v obou); odhalilo to srovnání S1 (20–25 ms) s kernelem K4 téhož kroku (3,5 ms). Z běhů 1 a 2 se o jazyku nic neuzavírá, detail `agent_pool/shared/reviews/WI-022.md`.
+
 ## Vazby
 Kontrakty a ID: [[planetary-engine-research]]. C# generátor, který jádro odebírá po sektorech (D-030): [[what-if-planet-engine]], [[worldgen]]. Projekt: [[what-if-project]].
