@@ -1425,7 +1425,7 @@
       "title": "Časové škály TT/TAI/UTC/TCG/TCB/TDB/UT1 a testovací vektory V1 (ERFA + přestupné sekundy)",
       "phase": "M3",
       "priority": "P1",
-      "status": "in_progress",
+      "status": "review",
       "dependencies": [
         "WI-011"
       ],
@@ -1452,10 +1452,11 @@
         "job_id": "20261125T124700195976Z_WI-026",
         "agent": "claude",
         "model": "sonnet",
-        "status": "running",
+        "status": "complete",
         "created_at": "2026-11-25T12:47:00Z",
         "started_at": "2026-11-25T12:47:56Z",
-        "reworked_at": "2026-11-25T13:41:57Z"
+        "reworked_at": "2026-11-25T13:41:57Z",
+        "completed_at": "2026-11-25T13:45:15Z"
       },
       "history": [
         {
@@ -1493,7 +1494,11 @@
           ],
           "rework": true
         }
-      ]
+      ],
+      "evidence": [
+        "agent_pool/agents/claude/outbox/WI-026.md"
+      ],
+      "evidence_branch": "agent/claude/WI-026"
     }
   ],
   "pool_path": "agent_pool",
