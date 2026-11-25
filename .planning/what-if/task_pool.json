@@ -1121,7 +1121,7 @@
       "title": "Úklid architektury: MASTER_BASELINE §5/§8/§10 a blokátory B1–B4 podle DECISION_LOG",
       "phase": "M1",
       "priority": "P1",
-      "status": "todo",
+      "status": "in_progress",
       "dependencies": [
         "WI-021",
         "WI-012"
@@ -1152,16 +1152,37 @@
         "job_id": "20261125T085045484980Z_WI-023",
         "agent": "claude",
         "model": "sonnet",
-        "status": "pending",
-        "created_at": "2026-11-25T08:50:45Z"
-      }
+        "status": "running",
+        "created_at": "2026-11-25T08:50:45Z",
+        "started_at": "2026-11-25T08:52:08Z",
+        "reworked_at": "2026-11-25T08:58:30Z"
+      },
+      "history": [
+        {
+          "at": "2026-11-25T08:58:30Z",
+          "reason": "Rework 1: MB po prejmenovani odporuje B3/B4, rozhodnute USER-* vedene jako otevrene (brief, oddil Rework 1)",
+          "dispatch": {
+            "job_id": "20261125T085045484980Z_WI-023",
+            "agent": "claude",
+            "model": "sonnet",
+            "status": "complete",
+            "created_at": "2026-11-25T08:50:45Z",
+            "started_at": "2026-11-25T08:52:08Z",
+            "completed_at": "2026-11-25T08:56:01Z"
+          },
+          "evidence": [
+            "agent_pool/agents/claude/outbox/20261125T085045484980Z_WI-023.md"
+          ],
+          "rework": true
+        }
+      ]
     },
     {
       "id": "WI-024",
       "title": "Kontrakt sektoru planety: verze generátoru, hash, kolizní obsah (C# generátor na serveru -> autorita)",
       "phase": "M3",
       "priority": "P1",
-      "status": "todo",
+      "status": "review",
       "dependencies": [
         "WI-012"
       ],
@@ -1190,9 +1211,15 @@
         "job_id": "20261125T085046981578Z_WI-024",
         "agent": "claude",
         "model": "opus",
-        "status": "pending",
-        "created_at": "2026-11-25T08:50:46Z"
-      }
+        "status": "complete",
+        "created_at": "2026-11-25T08:50:46Z",
+        "started_at": "2026-11-25T08:52:15Z",
+        "completed_at": "2026-11-25T08:57:41Z"
+      },
+      "evidence": [
+        "agent_pool/agents/claude/outbox/20261125T085046981578Z_WI-024.md"
+      ],
+      "evidence_branch": "agent/claude/WI-024"
     },
     {
       "id": "WI-025",
