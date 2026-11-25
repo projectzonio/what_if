@@ -201,13 +201,13 @@ namespace WhatIf.PlanetViewer
                 if (PhysicsPluginSource.LastHandlingNote.Length > 0) rep.notes.Add(PhysicsPluginSource.LastHandlingNote);
                 if (plugin == null) { rep.error = "no usable physics plugin: " + choice.Selection.Notice; Check("physics plugin created", false, choice.Selection.Notice); return false; }
                 if (choice.Selection.Notice.Length > 0) Debug.LogWarning("[WhatIf] " + choice.Selection.Notice);
+                CarSpawned?.Invoke(car, adapter);   // interactive drives only, like the car visual of the previous host: a measured drive keeps the placeholder body
             }
             else
             {
                 try { adapter.Configure(profile.Spec, plugin); }
                 catch (Exception e) { rep.error = "plugin rejected the vehicle: " + e.Message; Check("plugin accepted the vehicle", false, e.Message); return false; }
             }
-            CarSpawned?.Invoke(car, adapter);
             adapter.StepObserver = s => { LastStep = s; };
             return true;
         }
@@ -222,9 +222,9 @@ namespace WhatIf.PlanetViewer
             }
             var lab = NightRacer.GraphicsLab.GraphicsLabSession.Attach(gameObject, new NightRacer.GraphicsLab.GraphicsLabContext
             {
-                Args = args, Cam = cam, Sun = sun, TrackRoot = planetRoot != null ? planetRoot.gameObject : null,
+                Args = args, Cam = cam, Sun = sun, TrackRoot = null,   // null on the planet: the lab must not walk the planet renderers (it changes texture anisotropy)
                 Car = car, Adapter = adapter, World = new PlanetLabWorld(),
-                ReportDir = reportDir, Series = series, TrackTextureProfile = "", CarTextureProfile = "", AddCheck = AddCheck
+                ReportDir = reportDir, Series = series, TrackTextureProfile = "baseline", CarTextureProfile = "", AddCheck = AddCheck
             });
             yield return lab.Run();
             if (lab.Refused != null) { Refuse(lab.Refused); yield break; }
