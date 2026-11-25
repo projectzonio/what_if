@@ -18,7 +18,7 @@ Přepisuje se (ne připisuje) na konci každé relace orchestrátora. Nástroj: 
 - **Pokyn uživatele 2026-11-25:** „po uvolnění ticketů se má orchestrátor vypnout, po dokončení workerů znovu zavolat -> review -> rework/release ticketů -> vypnout“. Na workery ani měření nečekej s otevřeným oknem.
 - **Pokyn uživatele 2026-11-25 (přes dohled):** „Pak potřebuji zablokovat RG tickety a nechat k práci pouze WI“ a „Budeš moje spojka s PC, jsem v práci a tato session je na /remote-control. Zapni supervizor.“ Výklad dohledu: RG tickety `blocked`, jen WI; workery dostává přednostně agy (`launch-line` ke každému handoffu/reworku); uživatel není u PC, jízdu WI-017 teď neudělá („6. Nejsem u pc“), nekonči kvůli ní `WAIT_USER`.
 - Datová páteř (zonio:261) a CC0 pro data Dílny: doporučení odložit na F4; D-036 se týká jen dat s licencí BSD a public domain, ne CC-BY / ShareAlike ani herního obsahu.
-- Realita 1 (Zonio lab): reality jsou rozhodnuté (D-029, D-038), chybí jen rozsah interaktivity a fyziky. Doptat se až při zakládání ticketu na zobrazovač.
+- Realita 1 (Zonio lab): reality jsou rozhodnuté (D-029, D-038) a fyzika také (D-043), chybí jen rozsah interaktivity. Doptat se až při zakládání ticketu na zobrazovač.
 - **`audit/`**: jen rejstřík ID, nebo také zakázaný?
 - Dílna: katalog `PROVISIONAL`/`CALIBRATED` v realitě 2.
 
