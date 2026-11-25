@@ -1,4 +1,5 @@
 import argparse, ctypes, json, math, os, shutil, statistics, struct, subprocess, sys, time
+from array import array
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -127,16 +128,92 @@ def run_arm_s2(arm: str, warmup_ms: int, frames: int, reps: int, tag: str) -> tu
     return d, busy, list(struct.unpack(f"<{len(raw_bytes) // 8}d", raw_bytes))
 
 
-def aa_block(warmup_ms: int, ticks: int, frames: int, reps: int, worlds: int) -> tuple[dict, bool]:
-    res = {}
-    for name, fn in [("s1a", lambda t: run_arm_s1("B", "s1a", warmup_ms, ticks, reps, worlds, f"aa1a_{t}")), ("s1b", lambda t: run_arm_s1("B", "s1b", warmup_ms, ticks, reps, worlds, f"aa1b_{t}")), ("s2", lambda t: run_arm_s2("B", warmup_ms, frames, reps, f"aa2_{t}"))]:
-        o1, o2 = fn("1"), fn("2")
-        d1, b1, d2, b2 = o1[0], o1[1], o2[0], o2[1]
-        r1, r2 = d1["batch_ms" if name == "s2" else "ms_per_tick"], d2["batch_ms" if name == "s2" else "ms_per_tick"]
-        m1, m2 = statistics.median(r1), statistics.median(r2)
-        diff_pct = abs(m1 - m2) / max(min(m1, m2), 1e-12) * 100.0
-        res[name] = {"m1": m1, "m2": m2, "diff_pct": diff_pct, "pass": diff_pct <= 2.0, "raw_1": r1, "raw_2": r2, "sys_busy_pct": [b1, b2], "chk": [d1["chk"], d2["chk"]]}
-    return res, all(v["pass"] for v in res.values())
+CYCLE = [("A1", "B1", "B2", "A2"), ("B2", "A2", "A1", "B1"), ("A2", "B2", "B1", "A1"), ("B1", "A1", "A2", "B2")]
+LABELS = ("A1", "A2", "B1", "B2")
+DISTURBED_PCT = 18.0
+
+
+def block_order(blocks: int) -> list[tuple[str, str, str, str]]:
+    return [CYCLE[i % 4] for i in range(blocks)]
+
+
+def analyze_scenario(scenario: str, procs: list[dict], ticks_a: array, ticks_b: array) -> dict:
+    if len({p["chk"] for p in procs}) != 1:
+        raise ValueError(f"{scenario}: chk mismatch across processes")
+    if scenario != "s2":
+        if len({p["ticks_per_rep"] for p in procs}) != 1:
+            raise ValueError(f"{scenario}: ticks_per_rep mismatch")
+        if len({json.dumps(p["workload_start"], sort_keys=True) for p in procs}) != 1 or len({json.dumps(p["workload_end"], sort_keys=True) for p in procs}) != 1:
+            raise ValueError(f"{scenario}: workload mismatch")
+    disturbed = {l: sum(1 for p in procs if p["label"] == l and p["sys_busy_pct"] > DISTURBED_PCT) for l in LABELS}
+    by_lbl = {l: [x for p in procs if p["label"] == l for x in p["reps"]] for l in LABELS}
+    aa_pct = lambda xs, ys: abs(statistics.median(xs) - statistics.median(ys)) / max(min(statistics.median(xs), statistics.median(ys)), 1e-12) * 100.0
+    aa_a, aa_b = aa_pct(by_lbl["A1"], by_lbl["A2"]), aa_pct(by_lbl["B1"], by_lbl["B2"])
+    sa, sb = stats(by_lbl["A1"] + by_lbl["A2"]), stats(by_lbl["B1"] + by_lbl["B2"])
+    n_blocks = max(p["block"] for p in procs) + 1
+    blk_rs = [statistics.median([x for p in procs if p["block"] == b and p["label"][0] == "A" for x in p["reps"]]) / statistics.median([x for p in procs if p["block"] == b and p["label"][0] == "B" for x in p["reps"]]) for b in range(n_blocks)]
+    out = {
+        "A": sa, "B": sb, "r": sa["median"] / sb["median"], "r_parovy": statistics.median(blk_rs), "r_parovy_range": [min(blk_rs), max(blk_rs)],
+        "aa_A": aa_a, "aa_B": aa_b, "aa_noise": max(aa_a, aa_b), "aa_pass": aa_a <= 2.0 and aa_b <= 2.0,
+        "disturbed": disturbed, "disturbed_fail": any(c > 2 for c in disturbed.values()), "chk": procs[0]["chk"],
+        "tick_stats_A": tick_stats(ticks_a), "tick_stats_B": tick_stats(ticks_b),
+        "peak_ws_bytes": {"A": max(p["peak_ws_bytes"] for p in procs if p["label"][0] == "A"), "B": max(p["peak_ws_bytes"] for p in procs if p["label"][0] == "B")},
+    }
+    if scenario != "s2":
+        out.update({"workload_start": procs[0]["workload_start"], "workload_end": procs[0]["workload_end"], "rep_total_ms_min": min(x for p in procs for x in p["rep_total_ms"])})
+    else:
+        out.update({"diff_ms": sa["median"] - sb["median"], "per_entity_A": stats([x for p in procs if p["label"][0] == "A" for x in p["per_entity_ms"]]), "per_entity_B": stats([x for p in procs if p["label"][0] == "B" for x in p["per_entity_ms"]])})
+    return out
+
+
+def interleaved(scenario: str, blocks: int, warmup_ms: int, ticks: int, worlds: int, frames: int, reps: int, t_meas: float) -> tuple[dict, list[dict]]:
+    procs, ticks_a, ticks_b = [], array("d"), array("d")
+    for b_idx, order in enumerate(block_order(blocks)):
+        for pos, label in enumerate(order):
+            arm, tag, off = ("A" if label[0] == "A" else "B"), f"{scenario}_b{b_idx}_p{pos}_{label}", round(time.monotonic() - t_meas, 2)
+            if scenario != "s2":
+                d, busy = run_arm_s1(arm, scenario, warmup_ms, ticks, reps, worlds, tag)
+                (ticks_a if arm == "A" else ticks_b).extend(d["tick_ms"])
+                procs.append({"label": label, "block": b_idx, "pos": pos, "offset_s": off, "sys_busy_pct": busy, "reps": d["ms_per_tick"], "chk": d["chk"], "ticks_per_rep": d["ticks_per_rep"], "workload_start": d["workload_start"], "workload_end": d["workload_end"], "rep_total_ms": d["rep_total_ms"], "peak_ws_bytes": d["peak_ws_bytes"]})
+            else:
+                d, busy, fa = run_arm_s2(arm, warmup_ms, frames, reps, tag)
+                (ticks_a if arm == "A" else ticks_b).extend(fa)
+                procs.append({"label": label, "block": b_idx, "pos": pos, "offset_s": off, "sys_busy_pct": busy, "reps": d["batch_ms"], "chk": d["chk"], "frames_per_rep": frames, "per_entity_ms": d["per_entity_ms"], "peak_ws_bytes": d["peak_ws_bytes"]})
+    return analyze_scenario(scenario, procs, ticks_a, ticks_b), procs
+
+
+def evaluate_exit(scenarios: dict[str, dict]) -> int:
+    if any(s["disturbed_fail"] for s in scenarios.values()):
+        return 2
+    if not all(s["aa_pass"] for s in scenarios.values()):
+        return 3
+    return 0
+
+
+def run_selftest() -> int:
+    sched = block_order(8)
+    assert len(sched) == 8 and all(set(b) == set(LABELS) and b[0][0] == b[3][0] and b[1][0] == b[2][0] and b[0][0] != b[1][0] for b in sched)
+    for pos in range(4):
+        counts = {l: sum(1 for b in sched if b[pos] == l) for l in LABELS}
+        assert all(v == 2 for v in counts.values()), f"Position {pos} counts: {counts}"
+    def mk_procs(a2_val: float, busy_a1: int = 0) -> list[dict]:
+        ps = []
+        for b_idx, order in enumerate(sched):
+            for pos, lbl in enumerate(order):
+                val = a2_val if lbl == "A2" else (10.0 if lbl[0] == "A" else 11.0)
+                busy = 19.0 if (lbl == "A1" and b_idx < busy_a1) else 13.0
+                ps.append({"label": lbl, "block": b_idx, "pos": pos, "offset_s": 0.0, "sys_busy_pct": busy, "reps": [val, val], "chk": 42, "ticks_per_rep": 120, "workload_start": {"x": 1}, "workload_end": {"x": 2}, "rep_total_ms": [500.0], "peak_ws_bytes": 100})
+        return ps
+    r_ok = analyze_scenario("s1a", mk_procs(10.2), array("d", [10.0]), array("d", [11.0]))
+    assert abs(r_ok["aa_A"] - 2.0) < 1e-9 and r_ok["aa_pass"] and evaluate_exit({"s1a": r_ok}) == 0
+    r_fail = analyze_scenario("s1a", mk_procs(10.201), array("d", [10.0]), array("d", [11.0]))
+    assert not r_fail["aa_pass"] and evaluate_exit({"s1a": r_fail}) == 3
+    r_d2 = analyze_scenario("s1a", mk_procs(10.0, busy_a1=2), array("d", [10.0]), array("d", [11.0]))
+    assert not r_d2["disturbed_fail"] and evaluate_exit({"s1a": r_d2}) == 0
+    r_d3 = analyze_scenario("s1a", mk_procs(10.0, busy_a1=3), array("d", [10.0]), array("d", [11.0]))
+    assert r_d3["disturbed_fail"] and evaluate_exit({"s1a": r_d3}) == 2
+    print("SELFTEST PASS: schedule, A/A 2.0% boundary, disturbed > 2 (exit 2), A/A fail (exit 3).")
+    return 0
 
 
 def count_lines(path: Path) -> int:
@@ -185,22 +262,26 @@ def measure_build() -> dict:
 
 
 def write_summary(out: dict) -> None:
-    md = ["# WI-022: Souhrn běhu A/B testu (generováno runnerem)", "", f"**Verdikt:** `{out['verdict']}`" if out.get("verdict") else "**Verdikt:** NEPLATNÝ BĚH (A/A kontrola neprošla ani po 3 pokusech).", "", f"- Trvání běhu: {out['elapsed_s']:.1f} s (limit 1800 s), vyloučený podíl: 0 %", "", "## A/A pokusy"]
-    for idx, att in enumerate(out["aa_attempts"], 1):
-        md += [f"### Pokus {idx} ({'PASS' if att['pass'] else 'FAIL'})", "| Scénář | M1 (ms) | M2 (ms) | Rozdíl % | Stav |", "| --- | ---: | ---: | ---: | --- |"]
+    v = out.get("verdict")
+    md = ["# WI-022: Souhrn běhu A/B testu (generováno runnerem)", "", f"**Verdikt:** `{v}`" if v else "**Verdikt:** NEPLATNÝ BĚH (A/A kontrola neprošla, exit 3).", "", f"- Trvání běhu: {out['elapsed_s']:.1f} s (limit 1800 s), vyloučený podíl: 0 %", "", "## A/A kontrola (prokládaná, práh ≤ 2,00 %) a rušené procesy (> 18 %)"]
+    md += ["| Scénář | aa_A (%) | aa_B (%) | Šum (%) | Stav | Rušené (A1/A2/B1/B2) |", "| --- | ---: | ---: | ---: | --- | --- |"]
+    for k in ("s1a", "s1b", "s2"):
+        d = out[k]
+        dc = "/".join(str(d["disturbed"][l]) for l in LABELS)
+        md.append(f"| {k.upper()} | {d['aa_A']:.2f}% | {d['aa_B']:.2f}% | {d['aa_noise']:.2f}% | {'PASS' if d['aa_pass'] else 'FAIL'} | {dc} |")
+    if v:
+        md += ["", "## Hlavní výsledky (prokládané bloky)", "| Scénář | Rust med (ms) | Rust MAD | Rust tik P99 / P99.9 / max | C# med (ms) | C# MAD | C# tik P99 / P99.9 / max | r = Rust/C# | r_parovy (rozpětí) |", "| --- | ---: | ---: | --- | ---: | ---: | --- | ---: | --- |"]
         for k in ("s1a", "s1b", "s2"):
-            d = att["scenarios"][k]
-            md.append(f"| {k.upper()} | {d['m1']:.4f} | {d['m2']:.4f} | {d['diff_pct']:.2f}% | {'PASS' if d['pass'] else 'FAIL'} |")
-    if out.get("verdict"):
-        md += ["", "## Hlavní výsledky (A-B-B-A)", "| Scénář | Rust med (ms) | Rust MAD | Rust tik P99 / P99.9 / max | C# med (ms) | C# MAD | C# tik P99 / P99.9 / max | r = Rust/C# |", "| --- | ---: | ---: | --- | ---: | ---: | --- | ---: |"]
-        for label, key in [("S1a", "s1a"), ("S1b", "s1b"), ("S2", "s2")]:
-            d = out[key]
-            a, b, ta, tb = d["A"], d["B"], d["tick_stats_A"], d["tick_stats_B"]
-            md.append(f"| {label} | {a['median']:.4f} | {a['mad']:.4f} | {ta['p99']:.4f} / {ta['p999']:.4f} / {ta['max']:.4f} | {b['median']:.4f} | {b['mad']:.4f} | {tb['p99']:.4f} / {tb['p999']:.4f} / {tb['max']:.4f} | **{d['r']:.4f}** |")
-        md += ["", "## Kernely (informativně)", "| Kernel | Rust med (ms) | C# med (ms) | r = Rust/C# |", "| --- | ---: | ---: | ---: |"]
-        for k in ("k1", "k2", "k3", "k4", "k6"):
-            ka, kb = out["kernels"][k]["A"]["median"], out["kernels"][k]["B"]["median"]
-            md.append(f"| {k.upper()} | {ka:.4f} | {kb:.4f} | {ka/kb:.4f} |")
+            d = out[k]
+            a, b, ta, tb, rp = d["A"], d["B"], d["tick_stats_A"], d["tick_stats_B"], d["r_parovy_range"]
+            md.append(f"| {k.upper()} | {a['median']:.4f} | {a['mad']:.4f} | {ta['p99']:.4f} / {ta['p999']:.4f} / {ta['max']:.4f} | {b['median']:.4f} | {b['mad']:.4f} | {tb['p99']:.4f} / {tb['p999']:.4f} / {tb['max']:.4f} | **{d['r']:.4f}** | {d['r_parovy']:.4f} ({rp[0]:.4f}–{rp[1]:.4f}) |")
+        if isinstance(out.get("kernels"), dict):
+            md += ["", "## Kernely (informativně)", "| Kernel | Rust med (ms) | C# med (ms) | r = Rust/C# |", "| --- | ---: | ---: | ---: |"]
+            for k in ("k1", "k2", "k3", "k4", "k6"):
+                ka, kb = out["kernels"][k]["A"]["median"], out["kernels"][k]["B"]["median"]
+                md.append(f"| {k.upper()} | {ka:.4f} | {kb:.4f} | {ka/kb:.4f} |")
+        else:
+            md += ["", "## Kernely (informativně)", "- nezměřeno (zbývající čas < 240 s)."]
     (RESULTS_DIR / "summary.md").write_text("\n".join(md) + "\n", encoding="utf-8")
 
 
@@ -209,15 +290,22 @@ def main() -> int:
     ap.add_argument("--check-only", action="store_true")
     ap.add_argument("--smoke", action="store_true")
     ap.add_argument("--measure-build", action="store_true")
+    ap.add_argument("--selftest", action="store_true")
     ap.add_argument("--warmup-ms", type=int, default=5000)
     ap.add_argument("--ticks-per-rep", type=int, default=120)
     ap.add_argument("--worlds-per-rep", type=int, default=2)
     ap.add_argument("--frames-per-rep", type=int, default=100000)
-    ap.add_argument("--reps", type=int, default=15)
+    ap.add_argument("--reps", type=int, default=2)
+    ap.add_argument("--blocks", type=int, default=8)
     args = ap.parse_args()
+    if args.selftest:
+        return run_selftest()
     if args.measure_build:
         print(json.dumps(measure_build(), indent=2))
         return 0
+    if not args.smoke and (args.blocks < 4 or args.blocks % 4 != 0):
+        print(f"Invalid --blocks={args.blocks}: must be a positive multiple of 4.")
+        return 1
     pin_self()
     t_start = time.monotonic()
 
@@ -230,19 +318,10 @@ def main() -> int:
     print("Checksums MATCH bit-for-bit:", chk_a, chk_s2)
 
     if args.smoke:
-        for mode in ("s1a", "s1b"):
-            da, _ = run_arm_s1("A", mode, 1000, args.ticks_per_rep, 2, args.worlds_per_rep, f"smk_{mode}")
-            db, _ = run_arm_s1("B", mode, 1000, args.ticks_per_rep, 2, args.worlds_per_rep, f"smk_{mode}")
-            if da["chk"] != db["chk"] or da["workload_start"] != db["workload_start"] or da["workload_end"] != db["workload_end"]:
-                print("SMOKE MISMATCH:", mode, da["chk"], db["chk"], da["workload_start"], db["workload_start"], da["workload_end"], db["workload_end"])
-                return 1
-            print(f"SMOKE {mode}: A_med={statistics.median(da['ms_per_tick']):.4f}ms B_med={statistics.median(db['ms_per_tick']):.4f}ms wl_start={da['workload_start']} wl_end={da['workload_end']}")
-        s2a, _, _ = run_arm_s2("A", 1000, args.frames_per_rep, 2, "smka")
-        s2b, _, _ = run_arm_s2("B", 1000, args.frames_per_rep, 2, "smkb")
-        if s2a["chk"] != s2b["chk"]:
-            print("SMOKE S2 MISMATCH:", s2a["chk"], s2b["chk"])
-            return 1
-        print(f"SMOKE s2: A_med={statistics.median(s2a['batch_ms']):.4f}ms B_med={statistics.median(s2b['batch_ms']):.4f}ms peak_ws_A={s2a['peak_ws_bytes']} peak_ws_B={s2b['peak_ws_bytes']}")
+        for mode in ("s1a", "s1b", "s2"):
+            res, _ = interleaved(mode, 1, 1000, args.ticks_per_rep, args.worlds_per_rep, args.frames_per_rep, 2, t_start)
+            extra = f"wl_start={res['workload_start']} wl_end={res['workload_end']}" if mode != "s2" else f"peak_ws_A={res['peak_ws_bytes']['A']} peak_ws_B={res['peak_ws_bytes']['B']}"
+            print(f"SMOKE {mode}: A_med={res['A']['median']:.4f}ms B_med={res['B']['median']:.4f}ms {extra}")
         ka, _ = run_child([str(AB_SERVER_RS), str(AB_GEN_CS), "WhatIfAbShmSmkK", "kernels", "500", "250", "2"])
         kb, _ = run_child([str(AB_SERVER_CS), "kernels", "500", "250", "2"])
         print("SMOKE kernels K1(ms): A=", ka["k1"]["ms"], "B=", kb["k1"]["ms"])
@@ -263,50 +342,44 @@ def main() -> int:
         return 2
 
     ph_t0, ph_log, ph_step = time.monotonic(), [], 0
-    while time.monotonic() - ph_t0 < 60.0:
+    while time.monotonic() - ph_t0 < 180.0:
         arm = "A" if ph_step % 2 == 0 else "B"
         d, b = run_arm_s1(arm, "s1a", 500, 120, 2, 1, f"ph{ph_step}")
         ph_log.append({"arm": arm, "med_ms": statistics.median(d["ms_per_tick"]), "sys_busy_pct": b}); ph_step += 1
 
-    aa_attempts, aa_pass = [], False
-    for attempt in range(1, 4):
-        scen, ok = aa_block(args.warmup_ms, args.ticks_per_rep, args.frames_per_rep, args.reps, args.worlds_per_rep)
-        aa_attempts.append({"attempt": attempt, "pass": ok, "scenarios": scen})
-        if ok: aa_pass = True; break
-        if attempt < 3: time.sleep(120)
+    t_meas, scenarios, raw_procs = time.monotonic(), {}, {}
+    for mode in ("s1a", "s1b", "s2"):
+        try:
+            res, procs = interleaved(mode, args.blocks, args.warmup_ms, args.ticks_per_rep, args.worlds_per_rep, args.frames_per_rep, args.reps, t_meas)
+        except ValueError as e:
+            print(f"CONSISTENCY ERROR: {e}"); return 1
+        scenarios[mode], raw_procs[mode] = res, procs
+        if res["disturbed_fail"]:
+            print(f"Too many disturbed processes (>2 per label, >18% busy) in {mode}: {res['disturbed']}. Top 5:\n" + "\n".join(f" - {p}" for p in top5_busy_processes()))
+            return 2
 
-    out = {"checksums": {"server_a": chk_a, "server_b": chk_b, "s2": chk_s2}, "idle_busy_pct": round(idle_busy, 2), "preheat": ph_log, "aa_attempts": aa_attempts, "aa_valid": aa_pass, "excluded_fraction": 0.0, "ticks_per_rep": args.ticks_per_rep, "worlds_per_rep": args.worlds_per_rep, "frames_per_rep": args.frames_per_rep, "meta": collect_meta()}
-    if not aa_pass:
+    out = {"checksums": {"server_a": chk_a, "server_b": chk_b, "s2": chk_s2}, "idle_busy_pct": round(idle_busy, 2), "preheat": ph_log, "blocks": args.blocks, "aa_valid": evaluate_exit(scenarios) == 0, "excluded_fraction": 0.0, "ticks_per_rep": args.ticks_per_rep, "worlds_per_rep": args.worlds_per_rep, "frames_per_rep": args.frames_per_rep, "reps_per_proc": args.reps, "raw_procs": raw_procs, "meta": collect_meta(), **scenarios}
+    if not out["aa_valid"]:
         out.update({"elapsed_s": round(time.monotonic() - t_start, 2), "verdict": None})
         (RESULTS_DIR / "ab_results.json").write_text(json.dumps(out, indent=2), encoding="utf-8")
-        write_summary(out); print("A/A FAILED after 3 attempts; exiting 3."); return 3
+        write_summary(out); print("A/A FAILED (>2%); exiting 3."); return 3
 
-    def abba_s1(mode: str) -> dict:
-        (a1, ba1), (b1, bb1), (b2, bb2), (a2, ba2) = [run_arm_s1(arm, mode, args.warmup_ms, args.ticks_per_rep, args.reps, args.worlds_per_rep, f"{mode}_{i}") for i, arm in enumerate(["A", "B", "B", "A"])]
-        for d in (b1, b2, a2):
-            if d["chk"] != a1["chk"] or d["ticks_per_rep"] != a1["ticks_per_rep"] or d["workload_start"] != a1["workload_start"] or d["workload_end"] != a1["workload_end"]:
-                raise RuntimeError(f"Mismatch in {mode} A-B-B-A")
-        sa, sb = stats(a1["ms_per_tick"] + a2["ms_per_tick"]), stats(b1["ms_per_tick"] + b2["ms_per_tick"])
-        return {"A": sa, "B": sb, "r": sa["median"] / sb["median"], "chk": a1["chk"], "tick_stats_A": tick_stats(a1["tick_ms"] + a2["tick_ms"]), "tick_stats_B": tick_stats(b1["tick_ms"] + b2["tick_ms"]), "workload_start": a1["workload_start"], "workload_end": a1["workload_end"], "drift_a_ms": abs(statistics.median(a1["ms_per_tick"]) - statistics.median(a2["ms_per_tick"])), "drift_b_ms": abs(statistics.median(b1["ms_per_tick"]) - statistics.median(b2["ms_per_tick"])), "peak_ws_bytes": {"A": max(a1["peak_ws_bytes"], a2["peak_ws_bytes"]), "B": max(b1["peak_ws_bytes"], b2["peak_ws_bytes"])}, "sys_busy_pct": {"A1": ba1, "B1": bb1, "B2": bb2, "A2": ba2}, "rep_total_ms_min": min(a1["rep_total_ms"] + a2["rep_total_ms"] + b1["rep_total_ms"] + b2["rep_total_ms"])}
-
-    s1a, s1b = abba_s1("s1a"), abba_s1("s1b")
-    (s2a1, bs2a1, fa1), (s2b1, bs2b1, fb1), (s2b2, bs2b2, fb2), (s2a2, bs2a2, fa2) = [run_arm_s2(arm, args.warmup_ms, args.frames_per_rep, args.reps, f"{arm}_{i}") for i, arm in enumerate(["A", "B", "B", "A"])]
-    if len({s2a1["chk"], s2b1["chk"], s2b2["chk"], s2a2["chk"]}) != 1: raise RuntimeError("S2 checksum mismatch")
-    s2a, s2b = stats(s2a1["batch_ms"] + s2a2["batch_ms"]), stats(s2b1["batch_ms"] + s2b2["batch_ms"])
-    r_s1a, r_s1b, r_s2, d_s2 = s1a["r"], s1b["r"], s2a["median"] / s2b["median"], s2a["median"] - s2b["median"]
-    s2 = {"A": s2a, "B": s2b, "r": r_s2, "diff_ms": d_s2, "chk": s2a1["chk"], "tick_stats_A": tick_stats(fa1 + fa2), "tick_stats_B": tick_stats(fb1 + fb2), "drift_a_ms": abs(statistics.median(s2a1["batch_ms"]) - statistics.median(s2a2["batch_ms"])), "drift_b_ms": abs(statistics.median(s2b1["batch_ms"]) - statistics.median(s2b2["batch_ms"])), "per_entity_A": stats(s2a1["per_entity_ms"] + s2a2["per_entity_ms"]), "per_entity_B": stats(s2b1["per_entity_ms"] + s2b2["per_entity_ms"]), "peak_ws_bytes": {"A": max(s2a1["peak_ws_bytes"], s2a2["peak_ws_bytes"]), "B": max(s2b1["peak_ws_bytes"], s2b2["peak_ws_bytes"])}, "sys_busy_pct": {"A1": bs2a1, "B1": bs2b1, "B2": bs2b2, "A2": bs2a2}}
-
-    ka, bka = run_child([str(AB_SERVER_RS), str(AB_GEN_CS), "WhatIfAbShmK", "kernels", str(args.warmup_ms), "550", str(args.reps)])
-    kb, bkb = run_child([str(AB_SERVER_CS), "kernels", str(args.warmup_ms), "550", str(args.reps)])
-    kernels = {k: {"A": stats(ka[k]["ms"]), "B": stats(kb[k]["ms"])} for k in ("k1", "k2", "k3", "k4", "k6")}
-
-    aa_last, reasons = aa_attempts[-1]["scenarios"], []
-    if r_s1b > 1.05 and abs(r_s1b - 1.0) * 100.0 > aa_last["s1b"]["diff_pct"]: reasons.append(f"S1b r={r_s1b:.4f} > 1.05")
-    if r_s1a > 1.20 and abs(r_s1a - 1.0) * 100.0 > aa_last["s1a"]["diff_pct"]: reasons.append(f"S1a r={r_s1a:.4f} > 1.20")
-    if r_s2 > 1.10 and d_s2 > 0.1 and abs(r_s2 - 1.0) * 100.0 > aa_last["s2"]["diff_pct"]: reasons.append(f"S2 r={r_s2:.4f} > 1.10 a rozdíl {d_s2:.4f} ms > 0.1 ms")
+    s1a, s1b, s2 = scenarios["s1a"], scenarios["s1b"], scenarios["s2"]
+    r_s1a, r_s1b, r_s2, d_s2 = s1a["r"], s1b["r"], s2["r"], s2["diff_ms"]
+    reasons = []
+    if r_s1b > 1.05 and abs(r_s1b - 1.0) * 100.0 > s1b["aa_noise"]: reasons.append(f"S1b r={r_s1b:.4f} > 1.05")
+    if r_s1a > 1.20 and abs(r_s1a - 1.0) * 100.0 > s1a["aa_noise"]: reasons.append(f"S1a r={r_s1a:.4f} > 1.20")
+    if r_s2 > 1.10 and d_s2 > 0.1 and abs(r_s2 - 1.0) * 100.0 > s2["aa_noise"]: reasons.append(f"S2 r={r_s2:.4f} > 1.10 a rozdíl {d_s2:.4f} ms > 0.1 ms")
     verdict = f"pravidlo: režie ANO, kvůli {', '.join(reasons)}." if reasons else f"pravidlo: režie NE, kvůli S1b r={r_s1b:.4f} <= 1.05, S1a r={r_s1a:.4f} <= 1.20, S2 r={r_s2:.4f} (rozdíl {d_s2:.4f} ms)."
 
-    out.update({"s1a": s1a, "s1b": s1b, "s2": s2, "kernels": kernels, "kernels_sys_busy_pct": {"A": bka, "B": bkb}, "verdict": verdict, "elapsed_s": round(time.monotonic() - t_start, 2)})
+    if 1800.0 - (time.monotonic() - t_start) >= 240.0:
+        ka, bka = run_child([str(AB_SERVER_RS), str(AB_GEN_CS), "WhatIfAbShmK", "kernels", str(args.warmup_ms), "550", "15"])
+        kb, bkb = run_child([str(AB_SERVER_CS), "kernels", str(args.warmup_ms), "550", "15"])
+        kernels, k_busy = {k: {"A": stats(ka[k]["ms"]), "B": stats(kb[k]["ms"])} for k in ("k1", "k2", "k3", "k4", "k6")}, {"A": bka, "B": bkb}
+    else:
+        kernels, k_busy = "nezměřeno", None
+
+    out.update({"kernels": kernels, "kernels_sys_busy_pct": k_busy, "verdict": verdict, "elapsed_s": round(time.monotonic() - t_start, 2)})
     (RESULTS_DIR / "ab_results.json").write_text(json.dumps(out, indent=2), encoding="utf-8")
     write_summary(out); print(verdict); return 0
 

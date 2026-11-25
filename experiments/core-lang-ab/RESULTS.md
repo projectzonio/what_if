@@ -1,11 +1,11 @@
 # WI-022: A/B test jádra — Rust vs C#
 
-> **Upozornění:** běhy 1 a 2 neplatné (degenerovaná zátěž S1, A/A) — viz `agent_pool/shared/reviews/WI-022.md` kolo 1; archivovány jako `results/invalid_run1.json` a `results/invalid_run2.json`. Starý verdikt byl z tohoto dokumentu odstraněn.
+> **Upozornění:** běhy 1–3 neplatné — běhy 1 a 2 (degenerovaná zátěž S1, A/A; archivovány jako `results/invalid_run1.json` a `results/invalid_run2.json`), běh 3 (A/A, drift stroje; archivován jako [`results/invalid_run3.json`](results/invalid_run3.json) a [`results/invalid_run3_summary.md`](results/invalid_run3_summary.md)) — viz `agent_pool/shared/reviews/WI-022.md` kola 1 a 3. Starý verdikt byl z tohoto dokumentu odstraněn.
 
-## Stav po rework 2 (ostré měření — neplatný běh, exit 3)
+## Historie: běh 3 (rework 2, ostré měření — neplatný běh, exit 3)
 
 - **Výsledek pravidla:** **NEPLATNÝ BĚH / NEZMĚŘENO** — A/A kontrola neprošla ani po 3 pokusech (`aa_valid: false`, `verdict: null`, exit 3 dle protokolu). A-B-B-A fáze (S1a, S1b, S2, K1–K4, K6) se nespustila; jazyk se nevybírá ani nedoporučuje.
-- **Surová data:** [`results/ab_results.json`](results/ab_results.json) (14 456 B ≤ 1 MB) a [`results/summary.md`](results/summary.md).
+- **Surová data (archiv):** [`results/invalid_run3.json`](results/invalid_run3.json) (14 456 B ≤ 1 MB) a [`results/invalid_run3_summary.md`](results/invalid_run3_summary.md).
 - **Trvání běhu:** 729,83 s (≤ 1 800 s), vyloučený podíl: 0 %, klid před startem (`idle_busy_pct`): 3,0 %.
 
 ## A/A pokusy (rameno B proti sobě, 15 opakování, práh ≤ 2,00 %)
