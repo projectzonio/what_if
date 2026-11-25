@@ -1084,7 +1084,7 @@
       "title": "A/B test jazyka jádra: Rust vs C# — režie celé cesty (generátor -> autorita -> Unity) a kernely",
       "phase": "M3",
       "priority": "P1",
-      "status": "review",
+      "status": "in_progress",
       "dependencies": [
         "WI-011"
       ],
@@ -1111,15 +1111,30 @@
         "job_id": "20261125T062430830293Z_WI-022",
         "agent": "claude",
         "model": "sonnet",
-        "status": "complete",
+        "status": "running",
         "created_at": "2026-11-25T06:24:30Z",
         "started_at": "2026-11-25T07:03:12Z",
-        "completed_at": "2026-11-25T09:33:40Z"
+        "reworked_at": "2026-11-25T09:51:38Z"
       },
-      "evidence": [
-        "agent_pool/agents/claude/outbox/20261125T062430830293Z_WI-022.md"
-      ],
-      "evidence_branch": "agent/claude/WI-022"
+      "history": [
+        {
+          "at": "2026-11-25T09:51:38Z",
+          "reason": "Review kolo 1: S1 mereni degenerovane (normalizace vracena do fyziky), A/A S1a 6,90 % a 7,01 % > 2 %; oprava bez mereni, viz Rework 1 v briefu",
+          "dispatch": {
+            "job_id": "20261125T062430830293Z_WI-022",
+            "agent": "claude",
+            "model": "sonnet",
+            "status": "complete",
+            "created_at": "2026-11-25T06:24:30Z",
+            "started_at": "2026-11-25T07:03:12Z",
+            "completed_at": "2026-11-25T09:33:40Z"
+          },
+          "evidence": [
+            "agent_pool/agents/claude/outbox/20261125T062430830293Z_WI-022.md"
+          ],
+          "rework": true
+        }
+      ]
     },
     {
       "id": "WI-023",
@@ -1300,7 +1315,14 @@
       "preferred_agent": "claude",
       "preferred_model": "sonnet",
       "write_scope": "src/WhatIf.Workshop/SiteLayout.cs, tests/WhatIf.Workshop.Server.Tests/**",
-      "risks": "Nesmí běžet souběžně s měřením WI-022 (check.ps1 zatíží CPU)."
+      "risks": "Nesmí běžet souběžně s měřením WI-022 (check.ps1 zatíží CPU).",
+      "dispatch": {
+        "job_id": "20261125T095139379217Z_WI-025",
+        "agent": "claude",
+        "model": "sonnet",
+        "status": "pending",
+        "created_at": "2026-11-25T09:51:39Z"
+      }
     }
   ],
   "pool_path": "agent_pool",
