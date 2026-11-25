@@ -79,7 +79,7 @@ Doporučení čekají na potvrzení uživatelem. OQ ID slouží k dohledání t�
 | USER-009 / OQ-15 · Ztráta při obnově | Stanovit odděleně pro transakce a spojitou simulaci. |
 | USER-010 / OQ-16 · Platformy klienta | Rozhodnout o požadavcích na WebGL a mobilní klienty. |
 
-Pro B1 doporučujeme u OQ-06, OQ-19, OQ-22 a OQ-31 potvrdit rozdělení autority a schopnosti rozhraní solveru podle výsledků V3. U OQ-23–25 a OQ-29–30 ověřit kauzální bariéry, obnovu a chování při výpadku dříve, než se zvolí režim spekulace, politika retence a limity průtahu. (Final C-01, C-05, C-06, §3.6 a §8, `research/gpt/final_for_orchestrator.md:506-520`, `research/gpt/final_for_orchestrator.md:539-545`, `research/gpt/final_for_orchestrator.md:563-577`, `research/gpt/final_for_orchestrator.md:848-876`.)
+Pro B1 doporučujeme u OQ-06, OQ-19 a validačních parametrů rozdělení autority koordinace a schopností rozhraní solveru (vypuštěné OQ podle UD:211) potvrdit volbu podle výsledků V3. U OQ-24, USER-003 a validačních parametrů kauzálních bariér, obnovy při ztrátě žurnálu a spekulativního plánování ověřit chování při výpadku dříve, než se zvolí režim spekulace, politika retence a limity průtahu. (Final C-01, C-05, C-06, §3.6 a §8, `research/gpt/final_for_orchestrator.md:506-520`, `research/gpt/final_for_orchestrator.md:539-545`, `research/gpt/final_for_orchestrator.md:563-577`, `research/gpt/final_for_orchestrator.md:848-876`.)
 
 ## Validační kritéria V1–V8
 

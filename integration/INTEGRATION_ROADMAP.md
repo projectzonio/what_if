@@ -1,4 +1,4 @@
-# Integrační roadmapa
+# Integrační roadmapa (zastaralé: jen rejstřík ID, zdroje zakázané)
 
 Stav: **návrh v0.1** (2026-11-16). Vychází z W10 §8 (stages), §9 (validace), §12 (pořadí) a z doplňků kola 1.
 

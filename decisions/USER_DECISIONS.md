@@ -236,3 +236,17 @@ Tyto tři otázky mají vlastní zdroj v podkladu k Dílně a do limitu WI-006 s
 - Oprava staršího tvrzení: MSVC na notebooku je (VS 18 Community 14.51.36231 a Build Tools 2022, Windows SDK 10.0.22621.0). 2026-11-24 se hlásilo jako chybějící; ověřeno překladem a spuštěním 128bitového součtu 2026-11-25. Pro test WI-022 se nic neinstaluje.
 - **Upřesnění uživatele týž den, doslova:** „nemyslel jsem c++ doslova“. Výklad orchestrátora: myšleno C# (dnešní jazyk kódu a Unity, tedy to, u čeho lze „zůstat“). Test WI-022 je Rust vs C#.
 - Stejně lze číst i výrok z 2026-11-24 „Jazyk jádra jsme v researche rozhodli na c++ kvůli kompatibilitě s unity“ (D-017): výzkum C++ pro jádro nikde nenavrhuje a s Unity je kompatibilní C#. Uživatel to výslovně nepotvrdil, proto se D-017 nepřepisuje.
+
+## Doplněno z DECISION_LOG (otevřené, WI-023)
+
+### Datová páteř a licence datových zdrojů (`zonio:261`, bod 4) — otevřené
+
+- **Znění.** Schválit datovou páteř WDI + Eurostat + OECD + ČSÚ + ČNB ARAD + GDELT; V-Dem jen s oddělenými daty (ShareAlike); IMF, ACLED a FRED s copyrightem vyloučit (`research/claude/zonio-whatif-integration-20261123.md:261`).
+- **Doporučení.** Potvrdit navrženou páteř (WDI, Eurostat, OECD, ČSÚ, ČNB ARAD, GDELT), držet V-Dem odděleně kvůli ShareAlike a vyloučit zdroje s omezujícím copyrightem (IMF, ACLED, FRED), pokud pro ně není výslovná licence.
+- **Dopad na architekturu.** Určuje povolené zdroje dat pro vědeckou a ekonomickou vrstvu a licenční oddělení datových sad (souvisí s OQ-33 a politikou CC0 v Dílně).
+
+### Kompatibilita verzí modelů před implementací perzistence (`gpt04:1524`) — otevřené
+
+- **Znění.** Samostatné rozhodnutí o kompatibilitě verzí modelů před implementací perzistence (`research/gpt/gpt04.md:1524`).
+- **Doporučení.** Stanovit pravidla dopředné/zpětné kompatibility schémat komponent, `modelRef` a migračních adaptérů při načítání starších snapshotů a replayi (nejblíže OQ-24 a ADR-015).
+- **Dopad na architekturu.** Určuje, zda starší checkpointy po změně verze modelu používají původní profil běhu, explicitní migraci, nebo přibližnou rekonstrukci.
