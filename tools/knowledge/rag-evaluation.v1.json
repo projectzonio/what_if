@@ -203,6 +203,15 @@
         "wiki/entity/workshop.md",
         "research/claude/wi016-megatower-sizing.md"
       ]
+    },
+    {
+      "id": "wi-planet-sector-contract",
+      "query": "kontrakt sektoru planety hash generator identity failed_sources SectorPayload",
+      "top": 3,
+      "expectedAny": [
+        "architecture/contracts/PLANET_SECTOR.md",
+        "wiki/entity/what-if-planet-sector-contract.md"
+      ]
     }
   ]
 }

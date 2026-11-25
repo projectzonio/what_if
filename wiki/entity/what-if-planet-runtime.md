@@ -70,4 +70,4 @@ Unity-free knihovna `src/WhatIf.Planet.Runtime`, která drží dlaždice před j
 - Silniční portály přes hranice regionů (`Portal` RG-162/163) do `RegionWorld` — potřeba před jízdou mezi regiony.
 - Viewer: upload meshe mimo t1; teleport (Update max 18 ms) za načítací obrazovku; zrušený `RegionEntry` u čekajícího jobu znovu vyhledat (při menší spodní mezi prefetch by sektor visel).
 
-Souvisí: [[what-if-planet-engine]], [[what-if-planet-far-layer]], [[what-if-planet-surface]], `streaming-sectors` (race_game), `unity-notebook-runs` (race_game).
+Souvisí: [[what-if-planet-sector-contract]] (`SectorHash.Of` nehashuje `Surface` ani silnice, kontrakt WI-024), [[what-if-planet-engine]], [[what-if-planet-far-layer]], [[what-if-planet-surface]], `streaming-sectors` (race_game), `unity-notebook-runs` (race_game).

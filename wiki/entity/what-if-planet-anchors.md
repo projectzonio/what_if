@@ -108,4 +108,4 @@ c1/c2 srovnávají nestejný obsah (A celý svět, B jen kostru). Determinismus 
 - (vyřešeno RG-181) String pulling na mřížce 200 m narovnal skoro všechny koridory do tětivy; připnutý sklon vjezdu 0 + stall 300 dával studený dotek 2,6 s.
 - Runner `run-anchors.ps1` počítá nečinný helper Unity Hubu jako běžící Unity (oprava v RG-178).
 
-Souvisí: [[what-if-planet-engine]], [[what-if-planet-runtime]], [[what-if-planet-surface]], [[worldgen]].
+Souvisí: [[what-if-planet-sector-contract]] (kontrakt sektoru, dvě verze generátoru, vazba na `PlanetRoad`/`WorldGenMap` v race_game), [[what-if-planet-engine]], [[what-if-planet-runtime]], [[what-if-planet-surface]], [[worldgen]].

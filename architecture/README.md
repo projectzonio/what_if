@@ -11,6 +11,7 @@ Složka drží sjednocenou architekturu Planetary Engine postavenou výhradně n
 | `blockers/B2-causal-recovery.md` | B2: Kauzálně konzistentní obnova více regionů (PE-013) | Kandidátní kontrakt (WI-004) |
 | `blockers/B3-mutation-activation.md` | B3: Aktivace mutací a závislých fyzikálních reprezentací (PE-011) | Kandidátní kontrakt (WI-019) |
 | `blockers/B4-cross-domain-transitions.md` | B4: Přechody mezi doménami, transakce a větvení (PE-014, PE-018, PE-019) | Kandidátní kontrakt (WI-005) |
+| `contracts/PLANET_SECTOR.md` | Kontrakt sektoru planety: identita generátoru, obsah, hash po bajtech, životní cyklus, testy T1–T8, navazující tickety | Proposed (WI-024) |
 | `workshop/PROTOCOL-v0.md` | Protokol Dílny v0 | Návrh pro Dílnu |
 
 ## Doporučené pořadí čtení

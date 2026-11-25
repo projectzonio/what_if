@@ -54,3 +54,7 @@
 - race_game `PlanetRoad.LakeFix` (`PlanetRoad.cs:321-323`): předčasný konec na mřížce po 4 vrcholech může na hraně sektorů snížit sdílený vrchol jen v jednom. Neměřeno; ticket 1c z `PLANET_SECTOR`.
 - race_game `BenchPoints` (`PlanetRoadMap.cs:561`): nestabilní řazení podle `Grp`, vstup závisí na výřezu sektoru. Neměřeno; ticket 1c.
 - race_game `AnchorWorld.LoadV2Rules` (`AnchorWorld.cs:131-164`): chybějící soubor pravidel V2 tiše nahradí `WorldRules.Synthetic()`. Při sjednocení generátoru (RG-237) změnit na chybu.
+
+## Z review WI-024, kolo 3 (2026-11-25)
+- Ticket 2 z `PLANET_SECTOR` (kanonický payload): doplnit pět drobností z `reviews/WI-024.md` kolo 3 (dvojí `N_rp`, prázdné části silnic, množina `settlements[]`, rozsah `failed_sources[]` + tabulka `reason_code`, verze formátu v hashi).
+- [x] (WI-024) Wiki stránka pro `architecture/contracts/`: `what-if-planet-sector-contract`.
