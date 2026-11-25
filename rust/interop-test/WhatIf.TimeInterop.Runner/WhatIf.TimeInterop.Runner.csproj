@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\WhatIf.TimeInterop\WhatIf.TimeInterop.csproj" />
+    <Content Include="..\..\target\release\whatif_ffi.dll" Link="whatif_ffi.dll" CopyToOutputDirectory="PreserveNewest" Condition="Exists('..\..\target\release\whatif_ffi.dll')" />
+  </ItemGroup>
+</Project>
