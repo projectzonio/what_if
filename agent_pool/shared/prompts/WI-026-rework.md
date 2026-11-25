@@ -1,3 +1,4 @@
+SPUŠTĚNÍ: model=sonnet effort=medium runner=auto | claude --model sonnet --effort medium | agy --model gemini-4-hydrogen-medium
 Rework WI-026 podle agent_pool/shared/briefs/WI-026.md (sekce "Prepared handoff" a případný oddíl rework / review nálezů). Worktree D:/workspace/what_if-worktrees/claude-WI-026. Ticket je už vrácený do in_progress (`pool.py rework`) na stejném jobu; queue ani claim nespouštěj. Orchestrátor do větve sloučil main, takže brief s novým oddílem máš ve worktree.
 Postup a pasti: skill `wi-worker`. Zdroje čti odzadu (`research/gpt/final_for_orchestrator.md` první), každé tvrzení se zdrojem, čísla jsou "návrh, nezměřeno".
 
