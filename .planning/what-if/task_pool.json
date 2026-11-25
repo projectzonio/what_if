@@ -1189,7 +1189,7 @@
       "title": "Kontrakt sektoru planety: verze generátoru, hash, kolizní obsah (C# generátor na serveru -> autorita)",
       "phase": "M3",
       "priority": "P1",
-      "status": "in_progress",
+      "status": "review",
       "dependencies": [
         "WI-012"
       ],
@@ -1218,10 +1218,11 @@
         "job_id": "20261125T085046981578Z_WI-024",
         "agent": "claude",
         "model": "opus",
-        "status": "running",
+        "status": "complete",
         "created_at": "2026-11-25T08:50:46Z",
         "started_at": "2026-11-25T08:52:15Z",
-        "reworked_at": "2026-11-25T09:04:08Z"
+        "reworked_at": "2026-11-25T09:04:08Z",
+        "completed_at": "2026-11-25T09:09:55Z"
       },
       "history": [
         {
@@ -1241,7 +1242,11 @@
           ],
           "rework": true
         }
-      ]
+      ],
+      "evidence": [
+        "agent_pool/agents/claude/outbox/20261125T085046981578Z_WI-024.md"
+      ],
+      "evidence_branch": "agent/claude/WI-024"
     },
     {
       "id": "WI-025",

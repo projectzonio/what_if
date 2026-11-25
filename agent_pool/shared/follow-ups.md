@@ -49,3 +49,8 @@
 ## Z review WI-023 (2026-11-25)
 - MB:167 „Přijetí ADR čeká na uživatele“: ADR-001, 008, 010, 013 a 016 už přijaté jsou. Opravit uvnitř řádku při příštím zásahu do MB.
 - `architecture/workshop/PROTOCOL-v0.md:5` „dílna jako 1× real-time bublina“: po D-029 neplatí (kopie Dílny ve What If jede na čase serveru). Vlastník `architecture/workshop/**` při příštím ticketu Dílny.
+
+## Z review WI-024, kolo 2 (2026-11-25)
+- race_game `PlanetRoad.LakeFix` (`PlanetRoad.cs:321-323`): předčasný konec na mřížce po 4 vrcholech může na hraně sektorů snížit sdílený vrchol jen v jednom. Neměřeno; ticket 1c z `PLANET_SECTOR`.
+- race_game `BenchPoints` (`PlanetRoadMap.cs:561`): nestabilní řazení podle `Grp`, vstup závisí na výřezu sektoru. Neměřeno; ticket 1c.
+- race_game `AnchorWorld.LoadV2Rules` (`AnchorWorld.cs:131-164`): chybějící soubor pravidel V2 tiše nahradí `WorldRules.Synthetic()`. Při sjednocení generátoru (RG-237) změnit na chybu.
