@@ -14,12 +14,12 @@ $Output = [IO.Path]::GetFullPath($Output)
 if (Test-Path -LiteralPath $Output) { throw "Choose a new output directory: $Output" }
 New-Item -ItemType Directory -Path $Output | Out-Null
 
-foreach ($entry in @('NightRacerKn5.exe', 'UnityCrashHandler64.exe', 'UnityPlayer.dll', 'D3D12', 'MonoBleedingEdge')) {
+foreach ($entry in @('WhatIf.exe', 'UnityCrashHandler64.exe', 'UnityPlayer.dll', 'D3D12', 'MonoBleedingEdge')) {
     Copy-Item -LiteralPath (Join-Path $Build $entry) -Destination $Output -Recurse
 }
-$data = Join-Path $Output 'NightRacerKn5_Data'
+$data = Join-Path $Output 'WhatIf_Data'
 New-Item -ItemType Directory -Path $data | Out-Null
-Get-ChildItem -LiteralPath (Join-Path $Build 'NightRacerKn5_Data') |
+Get-ChildItem -LiteralPath (Join-Path $Build 'WhatIf_Data') |
     Where-Object Name -ne 'StreamingAssets' |
     Copy-Item -Destination $data -Recurse
 $streaming = Join-Path $data 'StreamingAssets'
@@ -27,9 +27,9 @@ $cars = Join-Path $streaming 'Cars'
 $plugins = Join-Path $Output 'Plugins/Physics'
 $presets = Join-Path $Output 'presets'
 New-Item -ItemType Directory -Path @($cars, $plugins, $presets) -Force | Out-Null
-Copy-Item -LiteralPath (Join-Path $Build 'NightRacerKn5_Data/StreamingAssets/Cars/nr-placeholder-car') -Destination $cars -Recurse
+Copy-Item -LiteralPath (Join-Path $Build 'WhatIf_Data/StreamingAssets/Cars/nr-placeholder-car') -Destination $cars -Recurse
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot '../../assets/original/nr-placeholder-car/PROVENANCE.json') -Destination (Join-Path $cars 'nr-placeholder-car')
-Copy-Item -LiteralPath (Join-Path $Build 'NightRacerKn5_Data/StreamingAssets/Settings') -Destination $streaming -Recurse
+Copy-Item -LiteralPath (Join-Path $Build 'WhatIf_Data/StreamingAssets/Settings') -Destination $streaming -Recurse
 Copy-Item -LiteralPath (Join-Path $Build 'Plugins/Physics/arcade-u2') -Destination $plugins -Recurse
 Copy-Item -LiteralPath $Bundle -Destination (Join-Path $Output 'RoadMapBundle') -Recurse
 if (-not (Get-ChildItem -LiteralPath (Join-Path $Output 'RoadMapBundle') -File -Recurse | Select-Object -First 1)) {

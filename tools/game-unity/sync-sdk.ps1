@@ -14,10 +14,13 @@ foreach ($name in 'NightRacer.Physics.Sdk', 'NightRacer.Physics.PluginManifest',
     Copy-IfChanged (Join-Path $out "$name.dll") $dst
 }
 # RG-041: Assets/Scripts/Kn5 (KN5 test player) compiles in the same game assembly and references NightRacer.Kn5, so the game build needs that DLL too.
-$kn5Out = Join-Path $script:Art 'kn5'
-& dotnet build (Join-Path $script:Root 'src/NightRacer.Kn5/NightRacer.Kn5.csproj') -c Release -o $kn5Out --nologo -v q
-if ($LASTEXITCODE -ne 0) { throw "dotnet build failed for NightRacer.Kn5 ($LASTEXITCODE)" }
-Copy-IfChanged (Join-Path $kn5Out 'NightRacer.Kn5.dll') $dst
+# RG-237: a library whose src/<name> is not in this repository (the KN5 ones in what_if, ADR-042) is skipped with a line.
+if (Test-Path (Join-Path $script:Root 'src/NightRacer.Kn5')) {
+    $kn5Out = Join-Path $script:Art 'kn5'
+    & dotnet build (Join-Path $script:Root 'src/NightRacer.Kn5/NightRacer.Kn5.csproj') -c Release -o $kn5Out --nologo -v q
+    if ($LASTEXITCODE -ne 0) { throw "dotnet build failed for NightRacer.Kn5 ($LASTEXITCODE)" }
+    Copy-IfChanged (Join-Path $kn5Out 'NightRacer.Kn5.dll') $dst
+} else { 'skipped NightRacer.Kn5 (not in this repository)' }
 # RG-027: since RG-044/RG-045 the same game assembly also compiles Assets/Scripts/Streaming and the Kn5 map tools, which reference NightRacer.Streaming and NightRacer.Mods;
 # RG-034: Assets/Scripts/Input/NitroDrive references NightRacer.Nitro (integration fix: the game build relied on a copy left by the KN5 sync).
 # RG-035: Assets/Scripts/Audio references NightRacer.Audio (FSB5 reader, sample mixer, procedural fallback).
@@ -26,6 +29,7 @@ Copy-IfChanged (Join-Path $kn5Out 'NightRacer.Kn5.dll') $dst
 # RG-061: Assets/Scripts/Racing (AiDriver, bootstrap) references NightRacer.Racing (route model, RouteDriver).
 # RG-179: Assets/Scripts/Planet (What If planet viewer) references WhatIf.Planet + .Surface + .FarLayer + .WorldGen + .Runtime + .Anchors (a clean build failed CS0234 three times when one sync script missed an assembly).
 foreach ($name in 'NightRacer.Streaming', 'NightRacer.Mods', 'NightRacer.Nitro', 'NightRacer.Audio', 'NightRacer.CspConfig', 'WhatIf.WorldGen', 'NightRacer.Racing', 'WhatIf.Planet', 'WhatIf.Planet.Surface', 'WhatIf.Planet.FarLayer', 'WhatIf.Planet.WorldGen', 'WhatIf.Planet.Runtime', 'WhatIf.Planet.Anchors') {
+    if (-not (Test-Path (Join-Path $script:Root "src/$name"))) { "skipped $name (not in this repository)"; continue }
     $o = Join-Path $script:Art "plugins/$name"
     & dotnet build (Join-Path $script:Root "src/$name/$name.csproj") -c Release -o $o --nologo -v q
     if ($LASTEXITCODE -ne 0) { throw "dotnet build failed for $name ($LASTEXITCODE)" }

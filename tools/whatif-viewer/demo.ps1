@@ -1,7 +1,7 @@
 # Run from the portable package. -Check drives the same tour and captures six frames.
 param([switch]$Check)
 $ErrorActionPreference = 'Stop'
-$exe = Join-Path $PSScriptRoot 'NightRacerKn5.exe'
+$exe = Join-Path $PSScriptRoot 'WhatIf.exe'
 $preset = Join-Path $PSScriptRoot 'presets/planet-demo.json'
 $textures = Join-Path $PSScriptRoot 'Content/CC0'
 $seasonal = Join-Path $PSScriptRoot 'Content/Seasonal'
