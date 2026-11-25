@@ -35,3 +35,8 @@
 ## Z D-030 / review WI-012 (2026-11-25)
 - Založit ticket: kontrakt sektoru planety (verze generátoru, hash, kolizní obsah) pro C# generátor na serveru -> Rust autorita. Po approve WI-012.
 - Založit ticket: podloží a kolize silnic z race_game `PlanetRoad.cs` přesunout z Unity do knihovny volatelné na serveru (souvisí s RG-237).
+
+## Z review WI-017, po Rework 1 (2026-11-25)
+- Měření snímků bez uživatele u PC: `PrintWindow` vrací bílé okno a `CopyFromScreen` přehrávač nezachytí, i když je v popředí. Není jisté, že se snímky prezentují, P95 pak vychází nízko (1,7–2,7 ms proti 4,3 ms prázdného patra ve WI-015). Příčina neurčená; před dalším měřením rozpočtu scény ověřit za přítomnosti uživatele.
+- Hook supervizoru odmítá v relaci orchestrátora odpojené spouštění procesů i úloh na pozadí z PowerShellu. Sondu se serverem a přehrávačem skládat ze dvou nástrojových běhů (server přes `run_in_background`, přehrávač v popředí).
+- Obsah venkovních parcel ve WI-025 je jen model; vykreslení v Unity nemá ticket (po merge WI-017).
