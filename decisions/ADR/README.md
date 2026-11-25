@@ -29,10 +29,11 @@ Každé ADR má oddíly Kontext / Rozhodnutí (u Proposed „Rozhodnutí (navrho
 | [ADR-013](ADR-013-world-mutation.md) | Mutace světa | Commit → konvergence → aktivace; `RevisionVector` | PE-011 | C-04 revize; INT-03 | B3 | V4 | Accepted — USER-005, USER-004 (kontrakt B3 Proposed) | V4 |
 | [ADR-014](ADR-014-environment-fidelity.md) | Fidelity a mezidoménové přechody | Přechod s bilancí a jedním rozhodnutím; transakce/sága | PE-014, PE-016, PE-018 | C-08 fidelity; INT-05, INT-09, INT-12 | B4 | V6, V7 | Proposed | OQ-18, USER-006, USER-007 |
 | [ADR-015](ADR-015-cross-platform-determinism.md) | Determinismus | D1–D3 po doménách | PE-010 | INT-04 | B2 | V5 | Proposed | OQ-32, OQ-24 |
+| [ADR-016](ADR-016-planet-core-language.md) | Jazyk jádra a C# generátor | Rust do výsledku A/B testu WI-022 (Rust vs C#); C# generátor na serveru na vyžádání | PE-007, PE-009, PE-010 | INT-04 | – | V5, V8 | Část 1 Accepted (conditional) — D-018, D-031; část 2 Accepted pro první etapu — D-030 | WI-022 |
 
 ## Poznámky
 
 - **Pojmenování** podle MB §7: `HistoryKey = (WorldId, BranchId)`, `StreamKey = (HistoryKey, AuthorityKind, AuthorityId, Generation)`, generace ostrova `island_generation` (K1–K3). C-ID se uvádí vždy s tématem, protože GPT dokumenty používají C-0N jako vlastní čísla (MB §8 R5).
 - **Rozpory uvnitř `research/gpt`** zachycené v ADR: R1 kvantum času (ADR-001), R2 čas ostrova (ADR-010), R3 autorita fyzikálního stavu (ADR-006), R4 `WorldRevision` (ADR-013), R6 skalární pole plánovače (ADR-014), R7 pořadí fencingu (ADR-009). Nový: kdo skládá gravitaci, Final:172 proti Final:113 a `:475` (ADR-003). V DECISION_LOG jako D-028 / RZ-06 (R8); přijetí čeká na USER-008.
-- **Jazyk jádra** je Rust (`decisions/USER_DECISIONS.md:9`); ADR-016 zapíše WI-012, do tohoto souboru nepatří. ADR-004, ADR-005 a ADR-015 na něj odkazují; backend, ECS knihovna a determinismus zůstávají Proposed. DECISION_LOG: D-018 (Rust), D-017 (C++) nahrazeno, RZ-01 uzavřen.
+- **Jazyk jádra** je Rust podmíněně A/B testem WI-022 (D-018, D-031; ADR-016 část 1). ADR-004, ADR-005 a ADR-015 na něj odkazují; backend, ECS knihovna a determinismus zůstávají Proposed. DECISION_LOG: D-018 (Rust), D-017 (C++) nahrazeno, RZ-01 uzavřen.
 - **Mezery:** PE-019 (větvení) a PE-020 (přetížení) nemají vlastní ADR (`decisions/PE_REGISTER.md`).

@@ -93,7 +93,7 @@ Procesní rozhodnutí PD-001..006 (autonomie, pořadí zdrojů, převzetí race_
 | ADR-013 | Accepted | D-023, D-024 |
 | ADR-014 | Proposed | D-023, D-024; OQ-18, USER-006, USER-007 otevřené |
 | ADR-015 | Proposed | D-018 (jazyk); OQ-32, OQ-24 otevřené |
-| ADR-016 | WI-012 (rework) | D-018 + D-031 (jazyk, podmíněně A/B), D-030 (C# kód v první etapě neportovat) |
+| ADR-016 | část 1 Accepted (conditional); část 2 Accepted pro první etapu (WI-012, 2026-11-25) | D-018 + D-031 (jazyk, podmíněně A/B), D-030 (C# kód v první etapě neportovat) |
 
 ## Otevřené (nejsou rozhodnutí)
 

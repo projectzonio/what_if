@@ -168,6 +168,15 @@
       ]
     },
     {
+      "id": "wi-core-rust",
+      "query": "RevisionVector chybějící složka neprokázané pokrytí Rust crate",
+      "top": 5,
+      "expectedAny": [
+        "wiki/entity/whatif-core-rust.md",
+        "rust/crates/whatif-revision/src/lib.rs"
+      ]
+    },
+    {
       "id": "wi-skill-orchestrator",
       "query": "převezmi orchestraci what if, uvolni tickety, review ticketu",
       "top": 3,

@@ -34,6 +34,7 @@ Repo `projectzonio/what_if` (lokálně `D:\workspace\what_if`). Cíl: perzistent
 | architektura, kontrakty, ADR | `architecture/`, `integration/`, `decisions/` |
 | backlog a pool (WI-001..) | `.planning/what-if/task_pool.json`, `agent_pool/`, [[workflow-tools]] |
 | planetární engine (C#) | `src/WhatIf.Planet*`, [[what-if-planet-engine]] |
+| Rust jádro, kontrakty (WI-011) | `rust/`, [[whatif-core-rust]] |
 | world generator (C# + Python) | `src/WhatIf.WorldGen`, `tools/worldgen`, [[worldgen]] |
 | druhý mozek, GraphRAG-lite | `wiki/`, `tools/knowledge`, [[rag-knowledge-tools]] |
 | skilly | `.claude/skills/wi-*`, [[agent-skills]] |
