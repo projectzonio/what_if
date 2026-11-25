@@ -1,6 +1,11 @@
 //! Canonical world time contracts (`PE-001`, `PE-002`, `PE-003`, `INT-01`, `D-021`, `ADR-001`).
 //!
 //! Reference: `architecture/MASTER_BASELINE.md` §3.1 (MB:84-92), `decisions/DECISION_LOG.md` D-021.
+//! Astronomical time scales and V1 ERFA + leap-second verification (`D-036`, `ADR-002`, `WI-026`)
+//! live in [`leap`] and [`astro`].
+
+pub mod astro;
+pub mod leap;
 
 /// Canonical time quantum denominator: `q = 1 / (1.44 * 10^9) s` (`PE-002`, `D-021`, `ADR-001`).
 ///
