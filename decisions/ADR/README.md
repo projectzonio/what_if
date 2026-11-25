@@ -2,7 +2,7 @@
 
 ADR-001..015 rozepisují schválený návrh baseline `architecture/MASTER_BASELINE.md` (MB) do jednotlivých rozhodnutí. Nejsou novým výzkumem. Citují jen `research/gpt/**`, blokátory `architecture/blockers/B1..B4`, MB a `decisions/USER_DECISIONS.md` (UD). Registr PE-001..020: `decisions/PE_REGISTER.md`.
 
-Přijetí dělá jen uživatel (`AGENTS.md`, Sources). Rozhodnutí z 2026-11-24 (`decisions/USER_DECISIONS.md:5-19`) přijímají jen tyto body: ADR-001 Accepted (conditional, OQ-04), ADR-008 (USER-009), ADR-010 (USER-002, USER-003) a ADR-013 (USER-005, USER-004). Smíšená ADR rozepisují v oddílu `## Stav`, co je Accepted a co Proposed. Stavy: Úplný rejstřík rozhodnutí a rozporů včetně vazby ADR → D: `decisions/DECISION_LOG.md` (WI-021).
+Přijetí dělá jen uživatel (`AGENTS.md`, Sources). Rozhodnutí z 2026-11-24 (`decisions/USER_DECISIONS.md:5-19`) přijímají jen tyto body: ADR-001 (OQ-04, od 2026-11-25 bez podmínky vektorů, D-042), ADR-008 (USER-009), ADR-010 (USER-002, USER-003) a ADR-013 (USER-005, USER-004). Smíšená ADR rozepisují v oddílu `## Stav`, co je Accepted a co Proposed. Stavy: Úplný rejstřík rozhodnutí a rozporů včetně vazby ADR → D: `decisions/DECISION_LOG.md` (WI-021).
 
 - **Accepted** — bod rozhodl uživatel nebo orchestrátor z jeho delegace; odkaz na USER-xxx v hlavičce.
 - **Accepted (conditional)** — rozhodnuto, ale znovu se otevře, když neprojde uvedená validace.
@@ -14,8 +14,8 @@ Každé ADR má oddíly Kontext / Rozhodnutí (u Proposed „Rozhodnutí (navrho
 
 | ADR | Rozhodnutí | Navrhovaný směr | PE | C / INT | Blokátor | Validace | Stav | Čeká na |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| [ADR-001](ADR-001-kanonicka-reprezentace-casu.md) | Kanonická reprezentace času | `i128 WorldInstant`, J2000 TT, q = 1/(1,44 × 10⁹) s | PE-001, PE-002 | C-02 čas; INT-01 | – | V1 | Accepted (conditional) — OQ-04 | V1 testovací vektory (WI-026); přetečení a wire kód otevřené |
-| [ADR-002](ADR-002-astronomicke-casove-konverze.md) | Astronomické časové konverze | Světový čas autoritativní, astronomický čas mapováním u konzumenta | PE-002, PE-004 | C-02 čas | – | V1, V2 | Proposed | WI-026 a přijetí uživatelem; IERS (OQ-33 po D-036 a D-039) otevřené (OQ-04 a USER-001 uzavřeny) |
+| [ADR-001](ADR-001-kanonicka-reprezentace-casu.md) | Kanonická reprezentace času | `i128 WorldInstant`, J2000 TT, q = 1/(1,44 × 10⁹) s | PE-001, PE-002 | C-02 čas; INT-01 | – | V1 | Accepted — OQ-04, D-042 (vektory WI-026 splněny) | přetečení a wire kód; body 3–6 V1 |
+| [ADR-002](ADR-002-astronomicke-casove-konverze.md) | Astronomické časové konverze | Světový čas autoritativní, astronomický čas mapováním u konzumenta | PE-002, PE-004 | C-02 čas | – | V1, V2 | Accepted — D-042 (vektory WI-026 splněny) | IERS (OQ-33 po D-036 a D-039), relativistická konvence, umístění převodů; SPICE/JPL odloženo D-039 |
 | [ADR-003](ADR-003-gravity-composition.md) | Gravity composition | Specializovaní provideři, Physics skládá a aplikuje právě jednou | PE-005 | C-07 neinerciální zrychlení | – | V2 | Proposed (bod 2 rozhodnut D-035) | USER-008 (výběr těles) |
 | [ADR-004](ADR-004-physics-backend.md) | Physics backend | Vlastnictví nezávislé na backendu; volba backendu po měření | PE-006, PE-012 | INT-11 | B1 | V3, V5 | Proposed | OQ-19; backend po měření (jazyk = Rust, UD 2026-11-24) |
 | [ADR-005](ADR-005-ecs.md) | ECS | Kanonická obálka entity; ECS jen interně | PE-007, PE-008 | INT-06 | B4 | V5, V8 | Proposed (conditional) | — (jazyk = Rust; ECS knihovna otevřená) |

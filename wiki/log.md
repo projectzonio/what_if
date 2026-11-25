@@ -34,3 +34,4 @@
 - [[workshop]], [[planetary-engine-research]], [[whatif-core-rust]], [[what-if-planet-sector-contract]]: D-036 (data pro vektory času), D-037 (USER-001 obojí), D-038 (Dílna ve dvou realitách, časová kapsle); RAG případ `wi-decisions-036-038`.
 - [[workshop]], [[planetary-engine-research]], [[whatif-core-rust]]: D-039 (V1 varianta A, SPICE/JPL odloženo), D-040 (bez časové kapsle a bubliny); RAG případ `wi-decisions-039-040`.
 - [[workshop]], [[planetary-engine-research]], [[agent-harness-traps]]: D-041 (rustfmt na D:), D-042 (ADR-001/002 po schválení WI-026), D-043 (fyzika reality 1 mimo server), PD-007 (disk C: nezapisovat ani nemazat); RAG případ `wi-decisions-041-043`.
+- [[whatif-core-rust]], [[planetary-engine-research]]: WI-026 schválen (časové škály, vektory ERFA na kvantum, past UT1 v přestupné sekundě), D-042 účinné (ADR-001 bez podmínky, ADR-002 Accepted); RAG případy `wi-time-scales-v1`, `wi-ut1-leap-trap`.

@@ -1425,7 +1425,7 @@
       "title": "Časové škály TT/TAI/UTC/TCG/TCB/TDB/UT1 a testovací vektory V1 (ERFA + přestupné sekundy)",
       "phase": "M3",
       "priority": "P1",
-      "status": "review",
+      "status": "done",
       "dependencies": [
         "WI-011"
       ],
@@ -1496,9 +1496,11 @@
         }
       ],
       "evidence": [
-        "agent_pool/agents/claude/outbox/WI-026.md"
+        "agent_pool/agents/claude/outbox/WI-026.md",
+        "agent_pool/shared/reviews/WI-026.md"
       ],
-      "evidence_branch": "agent/claude/WI-026"
+      "reviewer": "claude-opus-orchestrator",
+      "reviewed_at": "2026-11-25T13:49:41Z"
     }
   ],
   "pool_path": "agent_pool",

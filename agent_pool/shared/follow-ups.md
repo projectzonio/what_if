@@ -47,7 +47,7 @@
 - Po approve WI-024: wiki stránka pro `architecture/contracts/`, do `what-if-planet-anchors` a `what-if-planet-runtime` vynechaná pole `SectorHash` a vazba na `PlanetRoad`/`WorldGenMap`.
 
 ## Z review WI-023 (2026-11-25)
-- MB:167 „Přijetí ADR čeká na uživatele“: ADR-001, 008, 010, 013 a 016 už přijaté jsou. Opravit uvnitř řádku při příštím zásahu do MB.
+- [x] (D-042) MB:167 „Přijetí ADR čeká na uživatele“: ADR-001, 008, 010, 013 a 016 už přijaté jsou. Opravit uvnitř řádku při příštím zásahu do MB.
 - `architecture/workshop/PROTOCOL-v0.md:5` „dílna jako 1× real-time bublina“: po D-029 neplatí (kopie Dílny ve What If jede na čase serveru). Vlastník `architecture/workshop/**` při příštím ticketu Dílny.
 
 ## Z review WI-024, kolo 2 (2026-11-25)

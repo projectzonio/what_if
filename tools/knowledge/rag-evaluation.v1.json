@@ -297,6 +297,26 @@
         "decisions/USER_DECISIONS.md",
         "wiki/entity/workshop.md"
       ]
+    },
+    {
+      "id": "wi-time-scales-v1",
+      "query": "časové škály TT TAI UTC TCG TCB TDB vektory V1 ERFA rovnost na kvantum WI-026",
+      "top": 5,
+      "expectedAny": [
+        "wiki/entity/whatif-core-rust.md",
+        "rust/crates/whatif-time/src/astro.rs",
+        "agent_pool/shared/reviews/WI-026.md"
+      ]
+    },
+    {
+      "id": "wi-ut1-leap-trap",
+      "query": "AmbiguousUt1 přestupná sekunda dut1 Ut1::to_utc nejednoznačnost",
+      "top": 5,
+      "expectedAny": [
+        "wiki/entity/whatif-core-rust.md",
+        "rust/crates/whatif-time/src/astro.rs",
+        "agent_pool/shared/reviews/WI-026.md"
+      ]
     }
   ]
 }

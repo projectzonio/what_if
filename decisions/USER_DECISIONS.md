@@ -13,7 +13,7 @@ Uživatel (doslova): „Jazyk jádra jsme v researche rozhodli na c++ kvůli kom
   - *What If:* kopie Dílny jako základna hráče, řízená časem serveru. -> D-019; bublina v mrakodrapu: rozpor RZ-03. Uzavřeno -> D-029 (bublina v realitě What If není).
   - Detailní specifikaci dodá uživatel (2026-11-24 „po 5“). Do té doby nové tickety Dílny jen tam, kde se varianty neliší (model budovy, patra, hala). -> D-020.
 - **Rozhodnuto orchestrátorem z research (delegace uživatele):** -> D-021..D-024.
-  - **OQ-04 / PE-002:** `i128` `WorldInstant`, epocha J2000 TT, kvantum q = 1/(1,44 × 10⁹) s (`final_for_orchestrator.md:427-429`). Důvod: 1,44 × 10⁹ = 2¹¹·3²·5⁷, takže kroky 50, 60, 90, 120, 144, 240 Hz i 1 ms jsou celé počty kvant; nanosekundy (`gpt01.md:691`) nedělí 1/60 s ani 1/90 s beze zbytku. Rozsah i128 při q ≈ 1,2 × 10²⁹ s. Podmínka: testovací vektory astronomických převodů (MB §9); selžou-li, rozhodnutí se znovu otevře. Rozhodnuto -> D-021.
+  - **OQ-04 / PE-002:** `i128` `WorldInstant`, epocha J2000 TT, kvantum q = 1/(1,44 × 10⁹) s (`final_for_orchestrator.md:427-429`). Důvod: 1,44 × 10⁹ = 2¹¹·3²·5⁷, takže kroky 50, 60, 90, 120, 144, 240 Hz i 1 ms jsou celé počty kvant; nanosekundy (`gpt01.md:691`) nedělí 1/60 s ani 1/90 s beze zbytku. Rozsah i128 při q ≈ 1,2 × 10²⁹ s. Podmínka: testovací vektory astronomických převodů (MB §9); selžou-li, rozhodnutí se znovu otevře. Rozhodnuto -> D-021. Podmínka splněna (WI-026) -> D-042.
   - **USER-009:** potvrzené transakce (ekonomika, stavba, inventář) = nulová ztráta po potvrzení trvanlivého zápisu; průběžný fyzikální stav se smí vrátit na poslední konzistentní kauzální řez + přehrání vstupů (B2). Velikost okna určí měření B2 V5, číslo zatím žádné. Rozhodnuto -> D-022.
   - **USER-004:** ekonomická transakce se potvrzuje v regionálním žurnálu; samostatná služba v první verzi není (sága s kompenzací až při potřebě). Rozhodnuto -> D-023.
   - **USER-005:** první verze jen stavby v jednom regionu; víceregionální až s obnovitelným transakčním protokolem (PE-018). Rozhodnuto -> D-024.
@@ -78,7 +78,7 @@ Uživatel (doslova): „Jazyk jádra jsme v researche rozhodli na c++ kvůli kom
 - **Bez odpovědi se zablokuje.** Výběr autority a kontrakt ekonomické části mezidoménových transakcí v B4 (PE-018).
 - **Zdroje.** `research/gpt/final_for_orchestrator.md:713–725,834,953–955` · `research/gpt/gpt05.md:1121–1129`.
 
-### OQ-04 — Jaká epocha a kvantum patří do kanonického času? — rozhodnuto -> D-021
+### OQ-04 — Jaká epocha a kvantum patří do kanonického času? — rozhodnuto -> D-021; podmínka vektorů splněna (WI-026) -> D-042
 
 - **Doporučení.** Pro návrh kontraktu vyjít z `i128`. Ověřit návrh J2000 TT a kvanta z integrovaného výzkumu proti požadavkům astronomických převodů, plánování a replaye. Rozměr kvanta a epocha zůstávají návrhy bez doloženého měření.
 - **Dopad na architekturu.** Jednotka a epocha určují význam časových razítek v žurnálu, přenosech a checkpointu. Síť smí čas kódovat relativně se stejnou sémantikou.
@@ -284,5 +284,5 @@ Doslova: „Varianta A, beru doporučení. Časovou bublinu/kapsli vynecháme- u
 Doslova: „1. Rust na disk D, disk C čeká fyzická výměna (kondice 85%, je na konci životnosti- proto je zákaz zápisu. Mazání z disku C je ještě horší, než zápis) / 2. Ano / 3. Ano“
 
 - **1 rustfmt na D:** -> D-041 (varianta B). Zákaz zápisu a mazání na disku C: -> PD-007 (`.planning/what-if/docs/decisions.md`).
-- **2 Ano:** -> D-042. Po schválení WI-026 ADR-001 bez podmínky vektorů a ADR-002 `Accepted`; relativistická konvence a IERS otevřené.
+- **2 Ano:** -> D-042. Po schválení WI-026 ADR-001 bez podmínky vektorů a ADR-002 `Accepted`; relativistická konvence a IERS otevřené. WI-026 schválen 2026-11-25, obě změny provedeny.
 - **3 Ano:** -> D-043. Potvrzený návrh dohledu na otázku uživatele „fyziku přesouváme na server, takže jak vyřešíme běh pro zonio sim? Při zrychleném běhu bude spousta zrychlených dotazů (kolize, gravitace....) nebo si pro zonio vezmeme fixní pravidla a serveru se ta realita nedotkne?“. Podrobnosti v D-043 jsou slova dohledu, uživatel odpověděl jen „Ano“.

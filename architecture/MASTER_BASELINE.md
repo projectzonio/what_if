@@ -85,7 +85,7 @@ Kontrola: všechny čtyři řádky používají tutéž historii, tentýž čas 
 
 - Pojmy: `WorldId`, `BranchId`, `WorldInstant`, `WorldDuration`, `RegionWatermark`, `IslandStep`, `WallClock`, `DomainTick` (Final §3.1, `research/gpt/final_for_orchestrator.md:415-425`).
 - Jedna logická časová osa na větev. Regiony mají nezávislé potvrzené watermarky. Ostrov má vlastní posloupnost kroků na sdílené ose, ne vlastní hodiny (Final §2.1, `research/gpt/final_for_orchestrator.md:143-162`; §2.3, `:213-217`).
-- Reprezentace `i128 WorldInstant` (Final §3.1, `research/gpt/final_for_orchestrator.md:427`). Epocha J2000 TT a kvantum `q = 1/(1,44 × 10⁹) s` jsou rozhodnuty podmíněně (D-021, testovací vektory V1); čísla zůstávají návrh, nezměřeno (`:429`). Rozpor s nanosekundami v GPT-01 je v §8 (R1, uzavřeno podmíněně D-021; UD:16, :81-86).
+- Reprezentace `i128 WorldInstant` (Final §3.1, `research/gpt/final_for_orchestrator.md:427`). Epocha J2000 TT a kvantum `q = 1/(1,44 × 10⁹) s` jsou rozhodnuty (D-021; testovací vektory ERFA splněny WI-026, D-042); výkon nezměřen (`:429`). Rozpor s nanosekundami v GPT-01 je v §8 (R1, uzavřeno D-021; UD:16, :81-86).
 - Wire protokol smí kódovat čas kompaktně relativně, se stejnou sémantikou (`research/gpt/final_for_orchestrator.md:431`).
 - **Watermark [WI-006, přebráno z B3]:** `W` je poslední plně uzavřený kanonický okamžik regionu včetně událostí v tomto okamžiku. Nová účinnost vyžaduje `T > W`. Posun strukturální sekvence sám `W` nezvyšuje (B3:16). Obnova watermark nesnižuje (B2:25, B2:39; Final §3.6, `research/gpt/final_for_orchestrator.md:520`). B1 drží watermark na pokryté hranici, dokud není kontakt uzavřený (B1:24, B1:42).
 - **Hranice účinnosti [WI-006]:** změna s okamžikem `T` platí pro výpočet stavu od `t = T`, starý pohled pro `t < T` (B3:28). Na jednom `WorldInstant` může existovat víc verzí stavu, seřazených kauzálním pořadím a pozicí v proudu. Příkladem jsou přednárazový stav a výsledek dopadu (B1:24). Před hranicí publikuje zdroj, od hranice cíl (B4:36).
@@ -164,12 +164,12 @@ Kontrola: všechny čtyři řádky používají tutéž historii, tentýž čas 
 
 ## 4. Registr PE-001..020
 
-Stavy: **Accepted-conditional** = Final §7 „Conditional“, tedy směr přijatý jako základ za podmínek ve sloupci. Přijetí ADR čeká na uživatele (Final §2, `research/gpt/final_for_orchestrator.md:142`; §10, `:960-961`). **Needs research** = kontrakt chybí nebo existuje jen jako neověřený kandidát. **Rejected** žádné PE nemá. Zamítnuté varianty jsou v §4.1. Zdroj stavu: Final §7, `research/gpt/final_for_orchestrator.md:802-826`.
+Stavy: **Accepted-conditional** = Final §7 „Conditional“, tedy směr přijatý jako základ za podmínek ve sloupci. Přijetí ostatních ADR čeká na uživatele (přijaté: 001, 002, 008, 010, 013, 016; rozsah v DECISION_LOG) (Final §2, `research/gpt/final_for_orchestrator.md:142`; §10, `:960-961`). **Needs research** = kontrakt chybí nebo existuje jen jako neověřený kandidát. **Rejected** žádné PE nemá. Zamítnuté varianty jsou v §4.1. Zdroj stavu: Final §7, `research/gpt/final_for_orchestrator.md:802-826`.
 
 | PE | Rozhodnutí | Doporučení (Final §7) | Stav | Podmínka / kandidátní kontrakt | Zdroj |
 | --- | --- | --- | --- | --- | --- |
 | PE-001 | Kanonická časová osa | Jedna logická osa na větev | Accepted-conditional | USER-002 rozhodnuto D-015, D-016 (rychlost na větev 1×) | Final:807, §2.1 `:143-162`; §3.1 zde |
-| PE-002 | Reprezentace času | `i128 WorldInstant` | Accepted-conditional | OQ-04 a R1 rozhodnuty podmíněně D-021 (testovací vektory V1) | Final:808, `:427-431`; UD:16, :81-86 |
+| PE-002 | Reprezentace času | `i128 WorldInstant` | Accepted-conditional | OQ-04 a R1 rozhodnuty D-021 (vektory ERFA splněny WI-026, D-042); zbývá přetečení a wire kód | Final:808, `:427-431`; UD:16, :81-86 |
 | PE-003 | Regionální postup | Nezávislé potvrzené watermarky | Accepted-conditional | Definice `W` podle B3:16, monotonie podle B2:25 | Final:809, `:148-151` |
 | PE-004 | Prostorové souřadnice | Hierarchie frame/cell/local | Accepted-conditional | OQ-05 velikost buňky (validační parametr) | Final:810, `:432-446`; UD:210 |
 | PE-005 | Gravitace | Specializovaní provideři, jednotné skládání | Accepted-conditional | USER-008; znaménkové konvence C-07 | Final:811, `:165-189`, `:579-585` |
@@ -211,7 +211,7 @@ Význam C-ID odpovídá registru, který Final §4 přebírá (`research/gpt/fin
 | ID | Téma | Rozhodnutí v baseline | Zbývá | Zdroj |
 | --- | --- | --- | --- | --- |
 | C-01 | Epochy vlastnictví | **Rozhodnuto (podmíněně):** regionální `owner_epoch`, grant ostrova jako jednotka převodu, `entity_generation`, každé samostatné pole (§2.1 bod 3) | Validace tokenů a atomický převod; ověřit B1 V3 + B2 V5 | Final `:539-545`; B1:15; B4:19 |
-| C-02 | Reprezentace kanonického času | **Rozhodnuto (podmíněně, D-021):** `i128 WorldInstant`, epocha J2000 TT, kvantum `q = 1/(1,44 × 10⁹) s`, kompaktní relativní kód na drátě | Testovací vektory astronomických převodů (V1; při selhání se D-021 znovu otevře) | Final `:547-553`; UD:16, :81-86 |
+| C-02 | Reprezentace kanonického času | **Rozhodnuto (D-021, D-042):** `i128 WorldInstant`, epocha J2000 TT, kvantum `q = 1/(1,44 × 10⁹) s`, kompaktní relativní kód na drátě | Vektory ERFA + přestupné sekundy splněny (WI-026); zbývá přetečení a wire kód, SPICE/JPL odloženo (D-039) | Final `:547-553`; UD:16, :81-86 |
 | C-03 | Pravidla rychlosti času (téma podle rejstříku; Final §4 jej neuvádí) | **Rozhodnuto (D-015, D-016, D-029):** čas serveru 1:1, jedna rychlost na větev (strop = 1×, bez manipulace a bublin ve What If), domény deklarují limit, plánovač vynucuje | Otevřené: reakce na přetížení při 1× (PE-020); Zonio lab realita 1 mimo What If | Final `:318-325`, `:606`, `:832-833`; UD:10, :23-30, :90-95, :220-225 |
 | C-04 | Sémantika revizí | **Rozhodnuto (podmíněně):** regionální prefixy + revize subsystémů, `RevisionVector`, žádný globální skalár; výklad `WorldRevision` podle B3:22 | Formální protokol kompatibility revizí: kandidát B3, validace V4 | Final `:555-561`, `:494-505`; B3:14, B3:22 |
 | C-05 | Sémantika migrace | **Rozhodnuto (podmíněně):** tři protokoly `RegionHandoff`, `EntityTransfer`, `DomainHandoff` | Atomický přenos ostrova a závislého stavu přes regiony (B1:40, B4:89) | Final `:563-569`, `:482-489`; B1:45 |
@@ -305,7 +305,7 @@ Stav podle `decisions/DECISION_LOG.md`: rozhodnuto je jen to, co má `D-xxx` (D-
 | USER-009 / OQ-15 | Přijatelná ztráta při obnově | **Rozhodnuto (D-022):** nulová ztráta potvrzených transakcí; fyzika na kauzální řez + replay | Uzavřeno; okno změří B2 V5 | UD:17, :46-51; B2:90 |
 | USER-005 / OQ-08 | Stavby přes hranice regionů | **Rozhodnuto (D-024):** první verze jen stavby v jednom regionu | Uzavřeno pro v1 (víceregionální až s PE-018) | UD:19, :60-65 |
 | USER-004 / OQ-07 | Kde se potvrzuje ekonomická transakce | **Rozhodnuto (D-023):** regionální žurnál; samostatná služba v1 není | Uzavřeno pro v1 (sága až při potřebě) | UD:18, :74-79; B4:106 |
-| OQ-04 | Epocha a kvantum času | **Rozhodnuto (podmíněně, D-021):** `i128 WorldInstant`, J2000 TT, `q = 1/(1,44 × 10⁹) s` | Podmínka: testovací vektory V1 | UD:16, :81-86 |
+| OQ-04 | Epocha a kvantum času | **Rozhodnuto (D-021):** `i128 WorldInstant`, J2000 TT, `q = 1/(1,44 × 10⁹) s` | Podmínka splněna (WI-026), zrušena D-042 | UD:16, :81-86 |
 | OQ-06 | Autorita kontaktu dvou ostrovů | Otevřené: jedna autorita interakce, jeden výsledek s účinným časem | PE-006, PE-017 | UD:32-37 |
 | USER-003 / OQ-03 | Strop zrychlení | **Rozhodnuto (D-016, D-029):** strop = 1× (1:1 s reálným časem, bez manipulace i v kampani) | Uzavřeno | UD:10, :90-95, :220-225 |
 | USER-001 / OQ-01 | Reálné a fiktivní světy | **Rozhodnuto (D-037):** obojí, s evidencí původu | PE-004, PE-019 | UD:97-102 |

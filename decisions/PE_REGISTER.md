@@ -2,7 +2,7 @@
 
 Registr architektonických rozhodnutí baseline. Stav a doporučení pocházejí z Final §7 (`research/gpt/final_for_orchestrator.md:802-826`) a z `architecture/MASTER_BASELINE.md` (MB) §4. Final uvádí, že ID PE nenahrazují původní identifikátory rozhodnutí v GPT dokumentech (`research/gpt/final_for_orchestrator.md:805`).
 
-- **Accepted-conditional** = Final „Conditional“: směr je přijatý jako základ za podmínek ve sloupci „Podmínka“. Formální přijetí ADR dělá jen uživatel (MB §4; `AGENTS.md`). Stav PE se tu nemění; rozhodnutí z 2026-11-24 (UD:5-19) se promítají do stavu ADR: ADR-001 Accepted (conditional), ADR-008, ADR-010, ADR-013 Accepted pro rozhodnuté body.
+- **Accepted-conditional** = Final „Conditional“: směr je přijatý jako základ za podmínek ve sloupci „Podmínka“. Formální přijetí ADR dělá jen uživatel (MB §4; `AGENTS.md`). Stav PE se tu nemění; rozhodnutí z 2026-11-24 (UD:5-19) se promítají do stavu ADR: ADR-001 Accepted (D-042), ADR-002 Accepted (D-042), ADR-008, ADR-010, ADR-013 Accepted pro rozhodnuté body.
 - **Needs research** = kontrakt chybí nebo existuje jen jako neověřený kandidát blokátoru.
 - **Rejected** žádné PE nemá. Zamítnuté varianty jsou v MB §4.1.
 - Validace V1–V8 podle MB §9 a Final §8 (`research/gpt/final_for_orchestrator.md:844-892`). Žádný scénář zatím neproběhl. Všechna čísla v podkladech jsou návrh, nezměřeno.
@@ -11,7 +11,7 @@ Registr architektonických rozhodnutí baseline. Stav a doporučení pocházejí
 | PE | Název | Doporučení (Final §7) | Stav | ADR | Blokátor | Validace | Otevřené rozhodnutí uživatele | Podmínka | Zdroj |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | PE-001 | Kanonická časová osa | Jedna logická osa na větev | Accepted-conditional | ADR-001, ADR-010 | – | V1 | – (USER-002/003 rozhodnuty, UD:10, UD:25; ADR-010 Accepted) | Čas serveru 1:1, jedna rychlost na sdílenou větev (Accepted); bez bublin, i v kampani (D-029) | Final:807; `:143-162` |
-| PE-002 | Reprezentace času | `i128 WorldInstant` | Accepted-conditional | ADR-001, ADR-002, ADR-012 | – | V1 | – (OQ-04 rozhodnut, UD:16; ADR-001 Accepted (conditional)) | `i128`, J2000 TT, q = 1/(1,44 × 10⁹) s; R1 uzavřen; testovací vektory V1 | Final:808; `:427-431` |
+| PE-002 | Reprezentace času | `i128 WorldInstant` | Accepted-conditional | ADR-001, ADR-002, ADR-012 | – | V1 | – (OQ-04 rozhodnut, UD:16; ADR-001 a ADR-002 Accepted, D-042) | `i128`, J2000 TT, q = 1/(1,44 × 10⁹) s; R1 uzavřen; vektory ERFA splněny (WI-026); přetečení a wire kód otevřené | Final:808; `:427-431` |
 | PE-003 | Regionální postup | Nezávislé potvrzené watermarky | Accepted-conditional | ADR-010 | B3 (definice `W`, B3:16), B2 (monotonie, B2:25) | V1 | – | Definice `W` a monotonie při obnově | Final:809; `:148-151` |
 | PE-004 | Prostorové souřadnice | Hierarchie frame/cell/local | Accepted-conditional | ADR-007, ADR-002 | – | V2 | – (USER-001 rozhodnut D-037: obojí); OQ-05 jako validační parametr (UD:210) | Velikost buňky `2^15 m` je návrh, nezměřeno | Final:810; `:432-446` |
 | PE-005 | Gravitace | Specializovaní provideři, jednotné skládání | Accepted-conditional | ADR-003 | – | V2 | USER-008 (UD:104-109) | Znaménkové konvence C-07; vlastník skládání rozhodnut D-035 (Physics) | Final:811; `:165-189`, `:580-585` |

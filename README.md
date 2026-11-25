@@ -26,7 +26,7 @@ research/gpt/             jediný platný výzkum (final_for_orchestrator.md, gp
 research/gpt/             GPT-01..08 a final_for_orchestrator.md (integrované hodnocení, nejvyšší vrstva)
 architecture/             konsolidovaná architektura (po druhém auditu W10)
 integration/              graf závislostí, kontrakty rozhraní, integrační roadmapa
-decisions/ADR/            rozhodnutí ADR-001..015 (zatím Proposed)
+decisions/ADR/            rozhodnutí ADR-001..016 (stavy: decisions/ADR/README.md)
 audit/                    audit W10, rejstřík rozporů, otevřené otázky, zdroje, zadání doplňků
 src/ tests/ tools/        planetární engine a world generator (C#), experimenty, nástroje
 .planning/what-if/        backlog (task_pool.json), procesní rozhodnutí, historie z race_game

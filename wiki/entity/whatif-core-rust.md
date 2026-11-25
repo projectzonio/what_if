@@ -3,6 +3,11 @@ type: entity
 sources:
   - rust/Cargo.toml
   - rust/crates/whatif-time/src/lib.rs
+  - rust/crates/whatif-time/src/astro.rs
+  - rust/crates/whatif-time/src/leap.rs
+  - rust/crates/whatif-time/tests/v1_vectors.rs
+  - rust/crates/whatif-time/tools/gen_v1_vectors.py
+  - rust/crates/whatif-time/data/README.md
   - rust/crates/whatif-spatial/src/lib.rs
   - rust/crates/whatif-identity/src/lib.rs
   - rust/crates/whatif-revision/src/lib.rs
@@ -22,6 +27,12 @@ aliases:
   - Rust jádro
   - rust core
   - WorldInstant
+  - časové škály
+  - přestupné sekundy
+  - LeapTable
+  - vektory V1
+  - ERFA
+  - UT1
   - SpatialState
   - RevisionVector
   - EntityId
@@ -37,11 +48,13 @@ aliases:
 
 # Rust jádro: kontraktní crates (WI-011)
 
-Cargo workspace `rust/`, jen `std`, bez sítě, bez externích crates, `publish = false`. Jazyk jádra je Rust: A/B test WI-022 proti C# režii neukázal (D-032, ADR-016 část 1). `provisional`, protože výkon crates a V1 vektory času nejsou změřené.
+Cargo workspace `rust/`, jen `std`, bez sítě, bez externích crates, `publish = false`. Jazyk jádra je Rust: A/B test WI-022 proti C# režii neukázal (D-032, ADR-016 část 1). `provisional`, protože výkon crates není změřený.
 
 | crate | co nese | pravidlo |
 | --- | --- | --- |
-| `whatif-time` | `WorldInstant`, `WorldDuration` (`i128`, q = 1/(1,44 × 10⁹) s, J2000 TT) | přetečení = `Err`, nikdy wrap; nanosekundy jen s explicitním `RoundingMode`; TT/TAI/UTC tu nejsou (ADR-002), doplní je WI-026 s vektory ERFA (D-036, rozsah D-039) |
+| `whatif-time` | `WorldInstant`, `WorldDuration` (`i128`, q = 1/(1,44 × 10⁹) s, J2000 TT) | přetečení = `Err`, nikdy wrap; nanosekundy jen s explicitním `RoundingMode`; `WorldInstant` sám žádný převod na UTC nemá (fiktivní svět, D-037), jen přes `AstroMapping` |
+| `whatif-time::astro` | `Tt`, `Tai`, `Tcg`, `Tcb`, `Tdb`, `Ut1` (kvanta od J2000 v téže škále), `Utc` (MJD + kvanta dne, přestupný den 86 401 s), `AstroMapping` `WorldInstant` <-> `Tt` | škály nejde zaměnit; bez `f64`; TDB−TT a UT1 jsou vstup (`dtdb` ani IERS tu nejsou); L_G, L_B zlomkem, zaokrouhlení jednou `HalfAwayFromZero` |
+| `whatif-time::leap` | `LeapTable` z `data/leap-seconds.list` (public domain, expirace 2027-06-28) | po expiraci hodnota s `BeyondExpiry`, před 1972 chyba |
 | `whatif-spatial` | `SpatialState` (rámec, kotva, buňka `[i64;3]`, lokál `[f64;3]`), buňka 2^15 m = návrh | `normalize` je atomický, buňka se sčítá přes `i128`, mimo `i64` vrací `CellOverflow` |
 | `whatif-identity` | `EntityId(u128)`, generace a epochy s `checked_next` | šířky ID jsou návrh (B4:60) |
 | `whatif-revision` | `HistoryKey`, `StreamKey`, `RevisionVector` | **chybějící složka = neprokázané pokrytí, ne 0** (B3:14); `covers` / `compare` = částečné uspořádání; žádný globální `WorldRevision` |
@@ -52,7 +65,14 @@ Cargo workspace `rust/`, jen `std`, bez sítě, bez externích crates, `publish 
 - Interop: `cargo build --release` v `rust/`, pak `dotnet run --project rust/interop-test/WhatIf.TimeInterop.Runner/WhatIf.TimeInterop.Runner.csproj`.
 
 ## Ověřeno (review 2026-11-25)
-Unit testy 13/13. Nezávislá sonda: čas 10^6 × 4 zaokrouhlení, `normalize` 2 × 10^6 a 504 hranic přetečení, `RevisionVector` 3 × 10^5 dvojic s chybějícími složkami, vždy 0 chyb. Neměřeno: výkon samotných crates (WI-022 měřil kernely experimentu), V1 vektory času.
+Unit testy 13/13. Nezávislá sonda: čas 10^6 × 4 zaokrouhlení, `normalize` 2 × 10^6 a 504 hranic přetečení, `RevisionVector` 3 × 10^5 dvojic s chybějícími složkami, vždy 0 chyb. Neměřeno: výkon samotných crates (WI-022 měřil kernely experimentu).
+
+## Časové škály a vektory V1 (WI-026, 2026-11-25)
+Všech 21 vektorů ERFA v2.0.1 (BSD-3) se rovná na kvantum, tolerance ERFA se nepoužívá. Nezávisle: 16 převodů přesnými zlomky, 200 000 lineárních převodů, 702 000 a 413 660 převodů UT1 a UTC bez neshody, 11 mutací chyceno (`agent_pool/shared/reviews/WI-026.md`). Tím je splněná podmínka D-021 (D-042: ADR-001 bez podmínky, ADR-002 Accepted). Neporovnáno: SPICE, JPL (odloženo D-039), IERS, ECEF/ECI. Data a licence: `rust/crates/whatif-time/data/README.md`; kontrola `gen_v1_vectors.py --check` potřebuje zdroj v git-ignorovaném `artifacts/tmp/v1-src/`.
+
+**Past UT1:** s `dut1 = UT1 − UTC` mají 23:59:60.x a 00:00:00.x dalšího dne stejné UT1, vstup rozhodnutí nenese. `Ut1::to_utc` proto v obou sekundách vrací `AmbiguousUt1` (první verze tiše vracela čas o 1 s vedle). Jednoznačná cesta: `Ut1::to_tai(dta)` a `Tai::to_utc`.
+
+**Formátování:** `cargo fmt --check -p whatif-time` končí exit 1 jen kvůli starému `lib.rs` (12 rozdílů). Samostatné soubory formátuj `rustfmt --edition 2024 <soubor>`, ne `cargo fmt` (přepsal by i `lib.rs`).
 
 ## Past: `normalize` a lokální fyzika (review WI-022, 2026-11-25)
 `normalize` drží `local` v `[0, 32 768)`. Fyzika sektoru počítá v rovině sektoru kolem nuly (x, z ± 152,87 m, výšky −60 až −51 m), takže výsledek `normalize` se do ní **nesmí vracet bez buňky**: záporná souřadnice by skočila o 32 768 m. V harnessu WI-022 tak po prvním tiku leželo 1 018 ze 4 096 koulí v jedné buňce mřížky. Shodný checksum obou jazyků to neodhalil (stejná chyba v obou); odhalilo to srovnání S1 (20–25 ms) s kernelem K4 téhož kroku (3,5 ms). Z běhů 1 a 2 se o jazyku nic neuzavírá, detail `agent_pool/shared/reviews/WI-022.md`.
