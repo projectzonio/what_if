@@ -40,6 +40,7 @@ Rules: `AGENTS.md`, `.planning/what-if/docs/decisions.md` (PD-001..), `agent_poo
 2. In the brief commit `### Exact write ownership` (paths from the acceptance — never trimmed so that `next` says START) and `## Prepared handoff — <date>`; fill `### Knowledge pointers` with `python -X utf8 tools/knowledge/brief-graph-check.py WI-0xx`.
 3. `pool.py handoff WI-0xx` (queue + worktree + `make-prompt.py start`; launches nothing).
 4. Final message: for every released ticket the folder to open and the prompt text in a code block. A prompt file alone is not a handover.
+   **Model and effort with every prompt (user, 2026-11-25):** right after `pool.py handoff` / `rework` (handoff rewrites the prompt file) run `node D:/workspace/zonio_app/tools/agents/pool-supervisor.js launch-line --project D:/workspace/what_if <ticket> --model sonnet|opus [--effort low|medium|high|xhigh|max]` and repeat its output next to the prompt. It writes the `SPUŠTĚNÍ:` line into the prompt and prints both commands: sonnet = `agy --model gemini-4-hydrogen-medium`, opus = `agy --model gemini-4-hydrogen-high` (agy works under pool agent `claude`, same worktree). The supervisor picks Claude or agy by quota; `--runner claude` only with a reason in the brief. Use `--gpu yes` for a measurement that needs the notebook free but starts no Unity (the GPU lock across projects reads Unity build/player from the brief).
 5. Worker launch stays with the user (AGENTS.md); under pool-supervisor the supervisor launches (`pool-supervisor`, skill `watch-the-watcher`).
 
 ## 3. Rework
