@@ -1084,7 +1084,7 @@
       "title": "A/B test jazyka jádra: Rust vs C# — režie celé cesty (generátor -> autorita -> Unity) a kernely",
       "phase": "M3",
       "priority": "P1",
-      "status": "in_progress",
+      "status": "review",
       "dependencies": [
         "WI-011"
       ],
@@ -1111,10 +1111,11 @@
         "job_id": "20261125T062430830293Z_WI-022",
         "agent": "claude",
         "model": "sonnet",
-        "status": "running",
+        "status": "complete",
         "created_at": "2026-11-25T06:24:30Z",
         "started_at": "2026-11-25T07:03:12Z",
-        "reworked_at": "2026-11-25T10:46:35Z"
+        "reworked_at": "2026-11-25T10:46:35Z",
+        "completed_at": "2026-11-25T10:53:10Z"
       },
       "history": [
         {
@@ -1170,7 +1171,11 @@
           ],
           "rework": true
         }
-      ]
+      ],
+      "evidence": [
+        "agent_pool/agents/claude/outbox/20261125T062430830293Z_WI-022.md"
+      ],
+      "evidence_branch": "agent/claude/WI-022"
     },
     {
       "id": "WI-023",
@@ -1329,7 +1334,7 @@
       "title": "Dílna: obsah venkovních parcel jako data (střelnice 300 m, trafostanice, generátory)",
       "phase": "W1",
       "priority": "P2",
-      "status": "in_progress",
+      "status": "review",
       "dependencies": [
         "WI-014"
       ],
@@ -1356,10 +1361,11 @@
         "job_id": "20261125T095139379217Z_WI-025",
         "agent": "claude",
         "model": "sonnet",
-        "status": "running",
+        "status": "complete",
         "created_at": "2026-11-25T09:51:39Z",
         "started_at": "2026-11-25T09:52:37Z",
-        "reworked_at": "2026-11-25T10:46:35Z"
+        "reworked_at": "2026-11-25T10:46:35Z",
+        "completed_at": "2026-11-25T10:51:43Z"
       },
       "history": [
         {
@@ -1379,7 +1385,11 @@
           ],
           "rework": true
         }
-      ]
+      ],
+      "evidence": [
+        "agent_pool/agents/claude/outbox/20261125T095139379217Z_WI-025.md"
+      ],
+      "evidence_branch": "agent/claude/WI-025"
     }
   ],
   "pool_path": "agent_pool",
