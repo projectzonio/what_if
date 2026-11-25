@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Text;
-using NightRacer.Kn5Test;
 using NightRacer.Streaming;
 using UnityEngine;
 using UPhysics = UnityEngine.Physics;
@@ -17,6 +16,15 @@ namespace NightRacer.StreamingRuntime
     //   - every sector-cell boundary crossing is logged with the state of the neighbourhood -> Crossings, CrossingLog
     public sealed class StreamCheck
     {
+        public static int GroundMask
+        {
+            get
+            {
+                int carLayer = NightRacer.Game.VehiclePhysicsAdapter.CarLayer;
+                return carLayer >= 0 ? ~(1 << carLayer) : ~0;
+            }
+        }
+
         public const int RecentSteps = 12, MaxLogLines = 4000;
         readonly ISectorSource src;
         readonly SectorStreamer streamer;
@@ -45,7 +53,7 @@ namespace NightRacer.StreamingRuntime
             SectorId cell = grid.CellOf(p.x, p.z);
             bool crossed = haveCell && cell != lastCell;
             RaycastHit hit;
-            bool got = UPhysics.Raycast(p + Vector3.up * 2f, Vector3.down, out hit, 10f, Kn5Track.GroundMask, QueryTriggerInteraction.Ignore);
+            bool got = UPhysics.Raycast(p + Vector3.up * 2f, Vector3.down, out hit, 10f, GroundMask, QueryTriggerInteraction.Ignore);
             bool road = false; SectorId hitSector = default(SectorId); bool managed = false;
             if (!got) { NoCollider++; Problem("step " + Steps + ": no collider under (" + p.x.ToString("F1", CultureInfo.InvariantCulture) + ", " + p.z.ToString("F1", CultureInfo.InvariantCulture) + ") y " + p.y.ToString("F1", CultureInfo.InvariantCulture)); }
             else
@@ -78,7 +86,7 @@ namespace NightRacer.StreamingRuntime
     }
 
     // Runs a delegate in every physics step (the bot decision and the checks must be in step with the physics, not with the render frames).
-    public sealed class Kn5StreamProbe : MonoBehaviour
+    public sealed class StreamProbe : MonoBehaviour
     {
         public Action Step;
         void FixedUpdate() { if (Step != null) Step(); }

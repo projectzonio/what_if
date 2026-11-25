@@ -2,7 +2,7 @@ using System;
 using System.Globalization;
 using UnityEngine;
 
-namespace NightRacer.Kn5Test
+namespace WhatIf.PlanetViewer
 {
     public sealed class PlanetDemoHud : MonoBehaviour
     {

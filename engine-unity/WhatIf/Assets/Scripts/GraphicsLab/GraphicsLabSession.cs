@@ -8,8 +8,6 @@ using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using System.Text;
 using NightRacer.Game;
-using NightRacer.Kn5Test;
-using NightRacer.Kn5Test.Atmosphere;
 using UnityEngine;
 using UnityEngine.Experimental.Rendering;
 using UnityEngine.Rendering;
@@ -18,7 +16,7 @@ using Debug = UnityEngine.Debug;
 
 namespace NightRacer.GraphicsLab
 {
-    // What the KN5 runner hands to the lab (one RG-076 block in Kn5TestRunner.RunDrive, after the drive scene is complete).
+    // What the host runner hands to the lab after the scene is built.
     public sealed class GraphicsLabContext
     {
         public string[] Args;
@@ -26,7 +24,7 @@ namespace NightRacer.GraphicsLab
         public Light Sun;
         public GameObject TrackRoot, Car;
         public VehiclePhysicsAdapter Adapter;
-        public Kn5Route Route;
+        public ILabWorld World;
         public string ReportDir, Series, TrackTextureProfile, CarTextureProfile;
         public Action<string, bool, string> AddCheck;
     }
@@ -62,7 +60,6 @@ namespace NightRacer.GraphicsLab
             public int vsync, cap;
             public AnisotropicFiltering aniso;
             public readonly Dictionary<Texture, int> anisoLevels = new Dictionary<Texture, int>();
-            public string reflMode; public int reflRes, reflInterval;   // RG-082 (null mode = no Kn5Reflections in this run)
             public GraphicsLabState state;
         }
 
@@ -172,10 +169,7 @@ namespace NightRacer.GraphicsLab
             if (ctx.Sun != null) { o.sunEnabled = ctx.Sun.enabled; o.sunIntensity = ctx.Sun.intensity; o.sunShadows = ctx.Sun.shadows; }
             o.vsync = QualitySettings.vSyncCount; o.cap = Application.targetFrameRate; o.aniso = QualitySettings.anisotropicFiltering;
             trackTextures = Textures(ctx.TrackRoot); carTextures = Textures(ctx.Car);
-            // RG-082: material switches do not change after load; counted once here (a renderer walk during the measured part would be a hitch)
-            matTrack = Kn5FidelityReport.Count("track", ctx.TrackRoot != null ? ctx.TrackRoot.transform : null);
-            matCar = Kn5FidelityReport.Count("car", ctx.Car != null ? ctx.Car.transform : null);
-            if (Kn5Reflections.Instance != null) { o.reflMode = Kn5Reflections.Instance.Mode; o.reflRes = Kn5Reflections.Instance.Resolution; o.reflInterval = Kn5Reflections.Instance.Interval; }
+            if (ctx.World != null) ctx.World.CaptureOriginal(ctx.TrackRoot != null ? ctx.TrackRoot.transform : null, ctx.Car != null ? ctx.Car.transform : null);
             foreach (Texture t in trackTextures) o.anisoLevels[t] = t.anisoLevel;
             foreach (Texture t in carTextures) o.anisoLevels[t] = t.anisoLevel;
             o.state = ReadState();
@@ -206,13 +200,6 @@ namespace NightRacer.GraphicsLab
                 else if (cfg.shadows == "soft") ctx.Sun.shadows = LightShadows.Soft;   // RG-083: the project URP asset supports soft shadows now (variants kept)
             }
             else if (cfg.light == true || cfg.lightIntensity.HasValue || cfg.shadows != null) return "graphics lab: the scene has no sun light";
-            // RG-083: day atmosphere (sky / sun direction + colour / ambient / fog), restored by Kn5Atmosphere.OnDestroy
-            if (cfg.HasAtmosphere)
-            {
-                atmosphere = gameObject.AddComponent<Kn5Atmosphere>();
-                string aw = atmosphere.Apply(ctx.Sun, ctx.Cam, cfg.sky, cfg.sunPitch, cfg.sunHeading, cfg.sunColor, cfg.ambient, cfg.fog, cfg.fogDistance, cfg.clouds);
-                if (aw != null) return "graphics lab: " + aw;
-            }
             if (cfg.postProcessing == "on") GraphicsLabPostVolume.Create(ctx.Cam);   // RG-192 (ADR-039)
             if (cfg.anisoTrack.HasValue || cfg.anisoCar.HasValue)
             {
@@ -223,16 +210,14 @@ namespace NightRacer.GraphicsLab
             }
             if (cfg.vsync.HasValue) QualitySettings.vSyncCount = cfg.vsync.Value;
             if (cfg.frameCap.HasValue) Application.targetFrameRate = cfg.frameCap.Value;
-            // RG-082: reflection source at run time (the materials' reflection inputs are load-time: --kn5-materials ...,refl)
-            if (cfg.reflections != null)
+            if (ctx.World != null)
             {
-                Kn5Reflections r = Kn5Reflections.Instance;
-                if (r == null) { if (cfg.reflections != "off") return "graphics lab: reflections '" + cfg.reflections + "' need the RG-082 materials (pass --kn5-materials ...,refl)"; }
-                else
-                {
-                    string why = r.Apply(cfg.reflections, cfg.reflectionResolution ?? r.Resolution, cfg.reflectionInterval ?? r.Interval);
-                    if (why != null) return "graphics lab: " + why;
-                }
+                string werr = ctx.World.Apply(cfg, ctx.Sun, ctx.Cam);
+                if (werr != null) return werr;
+            }
+            else if (cfg.HasAtmosphere || (cfg.reflections != null && cfg.reflections != "off"))
+            {
+                return "graphics lab: scene has no world adapter";
             }
             return null;
         }
@@ -288,30 +273,22 @@ namespace NightRacer.GraphicsLab
             Group(carTextures, out s.texturesCar, out s.anisoCarMin, out s.anisoCarMax, out s.texturesCarWithoutMips, out s.textureCarMaxSide, out s.textureCarMiB);
             s.textureTrack = ctx.TrackTextureProfile ?? ""; s.textureCar = ctx.CarTextureProfile ?? "";
             s.vsync = QualitySettings.vSyncCount; s.frameCap = Application.targetFrameRate;
-            // RG-082 (counts cached in CaptureOriginal; the first call, from CaptureOriginal itself, sees them null and counts 0)
-            s.materials = Kn5MaterialFeatures.Effective();
-            s.materialNormal = Kn5MaterialFeatures.Normal; s.materialSpecular = Kn5MaterialFeatures.Spec; s.materialDetail = Kn5MaterialFeatures.Detail;
-            if (matTrack != null && matCar != null)
+            if (ctx.World != null)
             {
-                s.materialsNormal = matTrack.normal + matCar.normal; s.materialsSpecular = matTrack.spec + matCar.spec; s.materialsDetail = matTrack.detail + matCar.detail;
-                s.materialsReflection = matTrack.refl + matCar.refl; s.materialsReflectionProbe = matTrack.reflProbe + matCar.reflProbe;
+                ctx.World.ReadState(s, ctx.Sun, ctx.Cam);
             }
-            if (atmosphere != null) atmosphere.ReadBack(out s.sky, out s.sunPitch, out s.sunHeading, out s.sunColor, out s.ambient, out s.fog, out s.fogDistance, out s.clouds);   // RG-083
             else
             {
                 s.sky = ctx.Cam.clearFlags == CameraClearFlags.Skybox && RenderSettings.skybox != null ? "other" : "off";
                 s.ambient = RenderSettings.ambientMode == AmbientMode.Trilight ? "sky" : "flat";
                 s.fog = RenderSettings.fog ? RenderSettings.fogMode.ToString() : "off";
-                if (ctx.Sun != null) { s.sunPitch = Kn5Atmosphere.Wrap180(ctx.Sun.transform.eulerAngles.x); s.sunHeading = ctx.Sun.transform.eulerAngles.y; s.sunColor = Kn5Atmosphere.Hex(ctx.Sun.color); }
+                if (ctx.Sun != null) { s.sunPitch = Wrap180(ctx.Sun.transform.eulerAngles.x); s.sunHeading = ctx.Sun.transform.eulerAngles.y; s.sunColor = Hex(ctx.Sun.color); }
+                s.reflections = "unavailable";
             }
-            Kn5Reflections rf = Kn5Reflections.Instance;
-            s.reflections = rf != null ? rf.Mode : "unavailable";
-            s.reflectionResolution = rf != null ? rf.Resolution : 0; s.reflectionInterval = rf != null ? rf.Interval : 0;
-            s.cullDistance = Kn5DistanceCull.Instance != null ? Kn5DistanceCull.Instance.DistanceM : 0; s.mergedMeshes = Kn5Optimize.MergedMeshes;   // RG-090
             return s;
         }
-        Kn5FidelityReport.Group matTrack, matCar;   // RG-082
-        Kn5Atmosphere atmosphere;   // RG-083
+        static float Wrap180(float a) { a %= 360f; if (a > 180f) a -= 360f; if (a < -180f) a += 360f; return a; }
+        static string Hex(Color c) { Color32 b = c; return b.r.ToString("X2", CultureInfo.InvariantCulture) + b.g.ToString("X2", CultureInfo.InvariantCulture) + b.b.ToString("X2", CultureInfo.InvariantCulture); }
 
         // effective anisotropic level of a texture: Disable -> 1; Enable -> its level; ForceEnable -> at least 9 (Unity default limits, the lab never changes them)
         static int EffectiveAniso(Texture t)
@@ -379,10 +356,9 @@ namespace NightRacer.GraphicsLab
             QualitySettings.renderPipeline = original.pipeline;
             if (clone != null) { Destroy(clone); clone = null; }
             if (ctx.Sun != null) { ctx.Sun.enabled = original.sunEnabled; ctx.Sun.intensity = original.sunIntensity; ctx.Sun.shadows = original.sunShadows; }
-            if (atmosphere != null) atmosphere.Restore();   // RG-083
             QualitySettings.vSyncCount = original.vsync; Application.targetFrameRate = original.cap; QualitySettings.anisotropicFiltering = original.aniso;
             foreach (KeyValuePair<Texture, int> kv in original.anisoLevels) if (kv.Key != null) kv.Key.anisoLevel = kv.Value;
-            if (original.reflMode != null && Kn5Reflections.Instance != null) Kn5Reflections.Instance.Apply(original.reflMode, original.reflRes, original.reflInterval);   // RG-082
+            if (ctx.World != null) ctx.World.Restore(diff);
             if (GraphicsSettings.currentRenderPipeline != (original.pipeline ?? GraphicsSettings.defaultRenderPipeline)) diff.Add("active pipeline is not the original asset");
             string fp = Fingerprint(original.source);
             if (fp != original.sourceFingerprint) diff.Add("project URP asset changed: " + original.sourceFingerprint + " -> " + fp);

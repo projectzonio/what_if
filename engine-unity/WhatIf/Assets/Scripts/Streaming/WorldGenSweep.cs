@@ -167,7 +167,7 @@ namespace NightRacer.StreamingRuntime
             ids.Sort((a, b) => a.Z != b.Z ? a.Z.CompareTo(b.Z) : ((a.Z & 1) == 0 ? a.X.CompareTo(b.X) : b.X.CompareTo(a.X)));
             Rep.walkedSectors = ids.Count;
 
-            var ctx = new SweepCtx { World = world, Graph = world.Graph, Src = u.Src, Roads = new SweepRoads(world), Sink = new SweepSink(), Mask = NightRacer.Kn5Test.Kn5Track.GroundMask };
+            var ctx = new SweepCtx { World = world, Graph = world.Graph, Src = u.Src, Roads = new SweepRoads(world), Sink = new SweepSink(), Mask = StreamCheck.GroundMask };
             var rain = new WorldGenSweepRain();
             var flood = new WorldGenSweepFlood();
             WorldGenSweepInject inject = null;
@@ -397,7 +397,8 @@ namespace NightRacer.StreamingRuntime
             var tex = new Texture2D(1280, 720, TextureFormat.RGB24, false);
             var marker = GameObject.CreatePrimitive(PrimitiveType.Sphere);
             UnityEngine.Object.DestroyImmediate(marker.GetComponent<Collider>());
-            var mat = new Material(Resources.Load<Material>("Kn5/Kn5_Opaque")) { color = new Color(1f, 0.05f, 0.05f) };
+            var mat = WhatIf.PlanetViewer.WhatIfMaterial.Opaque();
+            mat.color = new Color(1f, 0.05f, 0.05f);
             marker.GetComponent<MeshRenderer>().sharedMaterial = mat;
             marker.transform.localScale = Vector3.one * 0.8f;
             u.Cam.farClipPlane = Mathf.Max(u.Cam.farClipPlane, 1500f);

@@ -86,6 +86,7 @@ namespace NightRacer.StreamingRuntime
             Material src = Resources.Load<Material>("WorldGenScatterMat");
             if (src == null) throw new InvalidOperationException("WorldGenScatterMat missing (Resources/WorldGenScatterMat.mat)");
             mat = new Material(src) { name = "worldgen scatter", enableInstancing = true };
+            WhatIf.PlanetViewer.WhatIfFogSync.Ensure();
             mesh[BTree1] = WorldGenScatterMeshes.TreeLod1(); mesh[BTree2] = WorldGenScatterMeshes.TreeLod2(); mesh[BBush] = WorldGenScatterMeshes.Bush(); mesh[BHouse] = WorldGenScatterMeshes.House();
             for (int v = 0; v < 3; v++) mesh[BRock0 + v] = WorldGenScatterMeshes.Rock(v);
             for (int i = 0; i < Buckets; i++) { arr[i] = new Matrix4x4[Chunk]; tri[i] = (int)(mesh[i].GetIndexCount(0) / 3); mpb[i] = new MaterialPropertyBlock(); }

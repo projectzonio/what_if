@@ -13,9 +13,9 @@ using PVec3 = WhatIf.Planet.Vec3;
 using UPhysics = UnityEngine.Physics;
 using WhatIf.Planet;
 
-namespace NightRacer.Kn5Test
+namespace WhatIf.PlanetViewer
 {
-    // RG-179: What If planet viewer v0 (docs/what-if-planet-viewer.md). Dispatched from RunStreamKn5 (--stream-map planet).
+    // RG-179: What If planet viewer v0 (docs/what-if-planet-viewer.md). Dispatched from runner (--stream-map planet).
     //   --stream-run fly      camera along a great circle at --planet-altitude (default 50 m; 1000 m for p3) at --stream-speed (default 120 m/s): frame CSV + summary
     //   --stream-run drive    the bot drives the real car along the same great circle (--stream-speed default 30 m/s)
     //   --stream-run manual   keyboard / gamepad drive, R = last rolling checkpoint, Esc exits
@@ -26,7 +26,7 @@ namespace NightRacer.Kn5Test
     //   --planet-spawn p1|p1c|p2|p2e|p3|p3k|fc|orbit   --planet-heading <deg east=0 ccw>   --planet-emit own|shared   --planet-bake thread|main (default thread since RG-183)   --planet-upload-ms 1.5
     //   --planet-rebase-m 1000   --planet-collider-m 200   --planet-far 0|1   --planet-empty 1 (baseline: no planet objects)   --planet-magenta 1 (clear colour magenta)
     //   --planet-colliders 0|1 (default: on for drive/manual)   --warmup / --duration (seconds)   --resolution WxH
-    public sealed partial class Kn5TestRunner
+    public sealed partial class WhatIfRunner
     {
         [Serializable]
         public sealed class PlanetReport
@@ -375,7 +375,7 @@ namespace NightRacer.Kn5Test
             }
             rig.Attach(car.transform);
             var hud = gameObject.AddComponent<PlanetHud>();
-            NightRacer.Kn5Test.CspLights.CspHeadlights carHeadlights = null;
+            PlanetHeadlights carHeadlights = null;
             WhatIf.Flight.PlanetGlobeMap carGlobeMap = null;
             WhatIf.Flight.FlightNavHud carNavHud = null;
             HudController carHud = null;
@@ -389,7 +389,7 @@ namespace NightRacer.Kn5Test
                 else if (sc == "chase") StartCoroutine(PlanetChaseScript());
                 else if (sc == "jshot") StartCoroutine(PlanetJunctionShotScript());
 
-                carHeadlights = new GameObject("PlanetCarHeadlights").AddComponent<NightRacer.Kn5Test.CspLights.CspHeadlights>();
+                carHeadlights = new GameObject("PlanetCarHeadlights").AddComponent<PlanetHeadlights>();
                 carHeadlights.Init(car.transform);
                 carHeadlights.gameObject.SetActive(planetLightsOn);
 

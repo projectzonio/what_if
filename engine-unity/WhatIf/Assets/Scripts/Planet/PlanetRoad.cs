@@ -386,7 +386,7 @@ namespace WhatIf.PlanetViewer
         static Material roadMat, tunnelMat, bridgeMat, lampMat;
         static Material Make(Color col)
         {
-            var t = Resources.Load<Material>("Kn5/Kn5_Opaque"); var m = new Material(t) { name = "worldgen road" }; m.color = col; return m;
+            var m = WhatIfMaterial.Opaque("worldgen road"); m.color = col; return m;
         }
         static void Materials()
         {

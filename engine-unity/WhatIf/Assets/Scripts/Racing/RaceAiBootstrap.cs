@@ -7,7 +7,6 @@ using System.IO;
 using System.Text;
 using NightRacer.AgentPort;
 using NightRacer.Game;
-using NightRacer.Kn5Test;
 using NightRacer.Racing;
 using UnityEngine;
 
@@ -122,8 +121,11 @@ namespace NightRacer.RacingRuntime
             // 1) wait for the runner: car spawned, WorldGen world built
             while (true)
             {
-                var runner = FindFirstObjectByType<Kn5TestRunner>();
-                _host = runner as IAgentHost;
+                _host = null;
+                foreach (var mb in FindObjectsByType<MonoBehaviour>(FindObjectsSortMode.None))
+                {
+                    if (mb is IAgentHost h) { _host = h; break; }
+                }
                 if (_host != null && _host.Car != null && _host.Adapter != null && _host.World != null) break;
                 if (Time.realtimeSinceStartup - t0 > 900f) { Fail("timeout waiting for the runner (needs --stream-run agent --agent-port --stream-map worldgen)"); yield break; }
                 yield return null;

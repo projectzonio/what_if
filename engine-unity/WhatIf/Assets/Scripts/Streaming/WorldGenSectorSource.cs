@@ -1289,8 +1289,7 @@ namespace NightRacer.StreamingRuntime
 
         static Material Make(Color col)
         {
-            Material t = Resources.Load<Material>("Kn5/Kn5_Opaque");
-            var m = new Material(t) { name = "worldgen" };
+            var m = WhatIf.PlanetViewer.WhatIfMaterial.Opaque("worldgen");
             m.color = col;
             return m;
         }

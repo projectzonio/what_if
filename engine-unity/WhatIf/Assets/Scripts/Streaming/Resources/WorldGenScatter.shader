@@ -1,5 +1,5 @@
 // RG-154 (V2 of worldgen-vegetation-buildings.md): procedural scatter (trees, bushes, houses). Pattern: Kn5Grass.shader (instanced through Graphics.RenderMeshInstanced).
-// albedo = vertex colour (trunk/crown, wall/roof) x a tint from a hash of the instance origin, so the colour variants cost no extra draw call. Main light Lambert + SH ambient + Kn5 fog.
+// albedo = vertex colour (trunk/crown, wall/roof) x a tint from a hash of the instance origin, so the colour variants cost no extra draw call. Main light Lambert + SH ambient + WhatIf fog.
 // Opaque. RG-192: ShadowCaster pass (only drawn when the caller asks for shadowCastingMode On: the planet viewer; NightRacer keeps Off) and shadow receiving behind the global keyword
 // _PLANET_RECV (set by the planet viewer only; without it the forward pass is unchanged).
 Shader "NightRacer/WorldGenScatter"
@@ -28,7 +28,7 @@ Shader "NightRacer/WorldGenScatter"
             #pragma multi_compile_fragment _ _SHADOWS_SOFT
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
-            #include "Assets/Kn5/Shaders/Kn5Fog.hlsl"
+            #include "Assets/Scripts/Planet/Resources/Planet/WhatIfFog.hlsl"
 
             CBUFFER_START(UnityPerMaterial)
                 float _Variation;
@@ -74,7 +74,7 @@ Shader "NightRacer/WorldGenScatter"
                 half3 n = normalize(i.normalWS);
                 half ndl = saturate(dot(n, l.direction));
                 half3 col = i.albedo * (SampleSH(n) + l.color * (ndl * l.shadowAttenuation));
-                col = Kn5MixFog(col, i.positionWS, unity_FogColor.rgb);
+                col = WiMixFog(col, i.positionWS, unity_FogColor.rgb);
                 return half4(col, 1);
             }
             ENDHLSL

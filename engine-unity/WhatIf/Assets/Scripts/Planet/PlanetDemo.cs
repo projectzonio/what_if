@@ -11,9 +11,9 @@ using PVec3 = WhatIf.Planet.Vec3;
 using SurfaceKind = WhatIf.Planet.Surface.SurfaceKind;
 using UPhysics = UnityEngine.Physics;
 
-namespace NightRacer.Kn5Test
+namespace WhatIf.PlanetViewer
 {
-    public sealed partial class Kn5TestRunner
+    public sealed partial class WhatIfRunner
     {
         static readonly string[] demoSpawns = { "p1", "p1c", "p2", "p2road" };
         static readonly string[] demoPlaces = { "City", "Coast", "Forest", "Forest road · tile border" };

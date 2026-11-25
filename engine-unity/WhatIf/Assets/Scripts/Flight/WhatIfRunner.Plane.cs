@@ -16,13 +16,13 @@ using Debug = UnityEngine.Debug;
 using PVec3 = WhatIf.Planet.Vec3;
 using UPhysics = UnityEngine.Physics;
 
-namespace NightRacer.Kn5Test
+namespace WhatIf.PlanetViewer
 {
     // RG-195 / RG-197: What If demo 10/11 — aeroplane over the planet (--stream-run fly-plane).
     //   --plane-start air|road (default air)   --plane-alt-m <m> (default 800 AGL)   --plane-speed <m/s> (default 95)
     //   --plane-god 0|1 (default 1 in manual, 0 in scripted)   --planet-spawn ...|mountain
     //   --plane-script trim|cruise|low|takeoff|land|shots|nav|mountain (empty = interactive flight)
-    public sealed partial class Kn5TestRunner
+    public sealed partial class WhatIfRunner
     {
         struct StraightRoadLeg
         {

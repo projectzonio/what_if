@@ -13,12 +13,12 @@ using Debug = UnityEngine.Debug;
 using PVec3 = WhatIf.Planet.Vec3;
 using UPhysics = UnityEngine.Physics;
 
-namespace NightRacer.Kn5Test
+namespace WhatIf.PlanetViewer
 {
     // RG-192 rework 1: scripted chase-camera shots with the car (the KN5 car when --car-kn5 is given) for the side-by-side with Gunsai.
     //   --stream-run manual --planet-spawn p2road --planet-script chase [--planet-shot-w 1920]: the car stands on the spawn, shot "c1-rest"; 2.5 s of gentle throttle, shot "c2-roll"; the run then ends.
     // RG-192 rework 2: agent-port diagnostics (collider/wheel/clearance log, grass -> road crossing stations, collision contact logger) and non-seed-1 spawn lookup.
-    public sealed partial class Kn5TestRunner
+    public sealed partial class WhatIfRunner
     {
         IEnumerator PlanetChaseScript()
         {
@@ -31,7 +31,7 @@ namespace NightRacer.Kn5Test
             float t = 0; while (t < 2.5f && !AgentQuitRequested) { adapter.Input = new DriverInput { Throttle = 0.6f }; yield return null; t += Time.unscaledDeltaTime; }
             adapter.Input = default(DriverInput);
             yield return PlanetWalkShot(dir, "c2-roll-" + sp);
-            prep.rows.Add("chase shots at " + sp + " in " + dir + ", car visual " + (car != null && car.GetComponent<Kn5CarVisual>() != null ? "present" : "absent"));
+            prep.rows.Add("chase shots at " + sp + " in " + dir + ", renderers " + (car != null ? car.GetComponentsInChildren<Renderer>(true).Length : 0));
             walkDone = true;
         }
 
@@ -172,9 +172,9 @@ namespace NightRacer.Kn5Test
             car = c; adapter = ad; rb = r; pview = pv;
             var ic = CultureInfo.InvariantCulture;
             var cols = car.GetComponentsInChildren<Collider>(true);
-            var kv = car.GetComponent<Kn5CarVisual>();
-            Debug.Log(string.Format(ic, "[planet-diag] car=\"{0}\" visual={1} colliders={2} mass={3:F1} com={4}",
-                car.name, kv != null ? kv.Report.status : "none", cols.Length, rb.mass, rb.centerOfMass));
+            var rends = car.GetComponentsInChildren<Renderer>(true);
+            Debug.Log(string.Format(ic, "[planet-diag] car=\"{0}\" renderers={1} colliders={2} mass={3:F1} com={4}",
+                car.name, rends.Length, cols.Length, rb.mass, rb.centerOfMass));
             foreach (var col in cols)
             {
                 var mc = col as MeshCollider;

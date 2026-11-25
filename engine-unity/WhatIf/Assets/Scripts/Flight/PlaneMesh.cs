@@ -21,17 +21,7 @@ namespace WhatIf.Flight
 
         static Material MakeMat(string name, Color col)
         {
-            Material tmpl = Resources.Load<Material>("Kn5/Kn5_Opaque");
-            Material m;
-            if (tmpl != null)
-            {
-                m = new Material(tmpl) { name = name };
-            }
-            else
-            {
-                Shader sh = Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Sprites/Default");
-                m = new Material(sh) { name = name };
-            }
+            Material m = WhatIf.PlanetViewer.WhatIfMaterial.Opaque(name);
             m.color = col;
             if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", col);
             if (m.HasProperty("_Smoothness")) m.SetFloat("_Smoothness", 0.55f);

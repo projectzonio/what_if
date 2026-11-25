@@ -912,9 +912,6 @@ namespace WhatIf.Flight
             globeRoot.transform.position = new Vector3(0f, -25000f, 0f);
             globeRoot.layer = GlobeLayer;
 
-            Material baseMat = Resources.Load<Material>("Kn5/Kn5_Opaque");
-            Shader fallbackSh = Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Sprites/Default");
-
             for (int f = 0; f < 6; f++)
             {
                 cubeTex[f] = new Texture2D(CubeSize, CubeSize, TextureFormat.RGBA32, false)
@@ -923,8 +920,7 @@ namespace WhatIf.Flight
                     wrapMode = TextureWrapMode.Clamp,
                     filterMode = FilterMode.Bilinear
                 };
-                var mat = baseMat != null ? new Material(baseMat) : new Material(fallbackSh);
-                mat.name = "GlobeFaceMat_" + f;
+                var mat = WhatIf.PlanetViewer.WhatIfMaterial.Opaque("GlobeFaceMat_" + f);
                 mat.color = Color.white;
                 if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", Color.white);
                 if (mat.HasProperty("_Smoothness")) mat.SetFloat("_Smoothness", 0.08f);

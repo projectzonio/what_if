@@ -18,6 +18,9 @@ namespace NightRacer.Game
             return null;
         }
 
+        /// <summary>Optional external callback returning a car folder override when --car-kn5 is omitted.</summary>
+        public static Func<string> ExternalCarFolder;
+
         /// <summary>The car folder name (the car id), or "" when no KN5 car is selected.</summary>
         public static string CarId { get; private set; } = "";
 
@@ -29,11 +32,7 @@ namespace NightRacer.Game
             {
                 string explicitBank = Arg("--audio-bank");
                 string selection = Arg("--car-kn5");
-                if (selection == null)
-                {
-                    string settings = Path.Combine(Path.GetDirectoryName(Application.dataPath) ?? ".", "UserData", "kn5car.json");
-                    if (File.Exists(settings) && new FileInfo(settings).Length <= 8192) selection = JsonUtility.FromJson<Kn5CarSettings>(File.ReadAllText(settings))?.folder;
-                }
+                if (selection == null && ExternalCarFolder != null) selection = ExternalCarFolder();
                 string folder = null;
                 if (!string.IsNullOrWhiteSpace(selection))
                 {
