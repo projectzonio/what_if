@@ -3,12 +3,12 @@
 Přepisuje se (ne připisuje) na konci každé relace orchestrátora. Nástroj: `python -X utf8 -I tools/review/trim-handover.py` (limit 12 kB).
 
 ## Resume here
-**2026-11-25 10:10 (orchestrátor pod supervizorem): review WI-023 kolo 2 -> schváleno, mergováno.**
-- **WI-023** `done` (`reviews/WI-023.md`): MB, B1–B4, README a UD srovnané s `DECISION_LOG.md`, RZ-07 uzavřen, wiki `planetary-engine-research`, RAG 23/23. `check.ps1` 17/17 na `051f463`.
-- **WI-024** v `in_progress`: agy worker dělá Rework 1 (od 10:04, opus/high).
-- **WI-022** pool vede jako `in_progress`, ale **nemá živého workera** (v 10:10: žádný proces, worktree čistý na `72af070`, v `experiments/core-lang-ab/results` nic, `nightracer-slot.lock` neexistuje, log supervizoru ho od startu v 9:36 nezmiňuje). Drží 3 jednotky kapacity, proto stojí WI-025. Supervizor ho sám nepřevezme (hlídá jen živé runy); převzetí = `resume` od dohledu (pokyn v inboxu), dohled to má oznámené. Kickni ho až po skončení workera WI-024, měření potřebuje klidný notebook.
+**2026-11-25 10:25 (orchestrátor pod supervizorem): review WI-024 kolo 2 -> rework 2.**
+- **WI-024** `in_progress` (Rework 2, opus/high; větev po merge main `b458d48`). Kolo 1 je zapracované, hash ale nebyl jednoznačný: `NoWater` = -9999 a ne NaN, `failed_sources`, pořadí jen slovy; dále šev `LakeFix`, pravidla V2. Mechanismus změněn: §4 = rozpis po bajtech. Detail `reviews/WI-024.md` kolo 2, seznam ověřených citací tamtéž.
+- **WI-022** převzal supervizor v 10:09 (agy, pid 9260, gpu=yes), měření tedy může běžet. `check.ps1`, `dotnet`, `cargo` a Unity pouštět jen po jeho skončení.
 - **WI-017** technicky OK, zůstává v `review` (čeká jen na jízdu uživatele, nemergováno; `reviews/WI-017.md`).
-- **WI-025** má hotový brief, stav `todo`; `pool.py next` WAIT (kapacita 4/6). Předat až po měření WI-022.
+- **WI-025** má hotový brief, stav `todo`; `pool.py next` WAIT (kapacita 4/6: WI-022 = 3, WI-024 = 1). Předat až po měření WI-022, i kdyby `next` hlásil START.
+- `check.ps1` v tomto kole nespuštěn (diff WI-024 je jen `.md`, zelený na `e9824c7`).
 - Bez pushe na GitHub (uživatel).
 
 ## Decisions inbox (user)
@@ -37,7 +37,6 @@ Přepisuje se (ne připisuje) na konci každé relace orchestrátora. Nástroj: 
 ## Next step
 1. **Po verdiktu jízdy WI-017:** OK -> merge obou větví (`--no-ff`), ověřit, že `workshop-v1` (`d962464`) je předkem what_if main, `pool.py approve WI-017 --evidence agent_pool/shared/reviews/WI-017.md`, wiki `workshop` (`KartTrack.cs`, `sync-car.ps1` + `package-plugins.ps1`, pravidlo platnosti měření), RAG případ. FAIL -> `## Rework 2`, změnit mechanismus, ne záplatovat.
 2. **Review WI-022 (A/B Rust vs C#):** shoda checksumů, A/A ≤ 2 %, vyloučený podíl 0, přepočítat r ze surových `results/*.json`, pravidlo z briefu beze změny prahů, výsledek jako nový D-xxx (D-018, D-031, ADR-016 část 1, `AGENTS.md`, wiki `whatif-core-rust`).
-3. **Review WI-024 po Rework 1:** acceptance z oddílu Rework 1 (každé pole §3 v tabulce hashe, §7 jen pole z §3, grep ADR-00x:5 = 0), otevřít nové citace `path:line` (10+), ostatní citace jsou ověřené v `reviews/WI-024.md`. Je to jen `.md`: `check.ps1` už prošel na `e9824c7`, znovu stačí hygiene. Pozor: main se po startu reworku posunul o WI-023 (jen `.md`, cesty se nekříží). Po approve wiki stránka pro `architecture/contracts/` a řádek v `architecture/README.md` (WI-023 je v main, README tabulka „Obsah složky“), RAG případ.
-   `check.ps1` pustit jen tehdy, kdy měření WI-022 neběží.
+3. **Review WI-024 po Rework 2:** acceptance z oddílu Rework 2 (každý skalár §3 v rozpisu §4 nebo v tabulce mimo hash, NaN jen jako zákaz, `road_indices` = 0, každá citace race_game má `rg:`); zkontrolovat projitím rozpisu po bajtech, jestli z něj jde hash spočítat bez dotazu. Citace ověřené v `reviews/WI-024.md` (kolo 1 a 2) znovu neotvírat, jen změněné. Další kolo nevracet kvůli drobnostem: kontrakt je Proposed a ticket 2 ho stejně upřesní, zbytek dát do follow-ups. `check.ps1` jen když WI-022 neměří. Po approve wiki stránka pro `architecture/contracts/` a řádek v `architecture/README.md`, vazby v `what-if-planet-anchors`/`what-if-planet-runtime`, RAG případ.
 4. Po skončení měření WI-022 `pool.py handoff WI-025` + `launch-line WI-025 --model sonnet --effort medium`.
 5. RG tickety jsou `blocked` (pokyn uživatele). RG-224 (GPU) neběží souběžně s měřením WI-022.

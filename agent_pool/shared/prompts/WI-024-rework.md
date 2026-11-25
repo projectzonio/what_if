@@ -10,4 +10,4 @@ Zeptej se mě jen na to, co AGENTS.md nechává uživateli: architektonická roz
 
 pool.py review spusť až na úplném konci.
 
-Závazný je oddíl `## Rework 1` v briefu (mění i tabulky, ne jen text). `D:/workspace/race_game` jen čti. Pozor: na notebooku může běžet měření WI-022. Nespouštěj `check.ps1`, `dotnet`, `cargo` ani Unity; spusť jen `verify-hygiene.ps1`, `branch-scope.py` a grepy. `branch-scope.py` pouštěj bez `--base`.
+Závazný je oddíl `## Rework 2` v briefu (mění i tabulky §4, ne jen text). `D:/workspace/race_game` jen čti. Pozor: na notebooku běží měření WI-022. Nespouštěj `check.ps1`, `dotnet`, `cargo` ani Unity; spusť jen `verify-hygiene.ps1`, `branch-scope.py` a grepy. `branch-scope.py` pouštěj bez `--base`.
