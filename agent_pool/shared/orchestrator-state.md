@@ -5,7 +5,7 @@ Přepisuje se (ne připisuje) na konci každé relace orchestrátora. Nástroj: 
 ## Resume here
 **2026-11-25 (orchestrátor pod supervizorem, dávka po 12:50): WI-022 schválen a mergován, jazyk jádra zůstává Rust (D-032). Pipeline je prázdná.**
 - **WI-022** `done` (`reviews/WI-022.md` kolo 5). Platný běh: „režie NE“, S1a r = 1,0073, S1b r = 0,9969, S2 r = 0,4288, A/A nejvýš 0,53 %. Přepočet orchestrátora ze surových dat sedí. První pokus skončil exit 2 (cizí zátěž), opakování povoloval brief, zahozený běh je v `results/invalid_run4.json`.
-- Zapsáno: D-032, ADR-016 část 1 (podmínka A/B splněna), `AGENTS.md`, README, wiki `whatif-core-rust`, RAG případ `wi-ab-result`. Lint 0 fatal, RAG 29/29, hygiena exit 0. `check.ps1` proběhl jen ve worktree před mergem (17/17), na main po mergi ne: merge přidal jen `experiments/`, worker memory a outbox.
+- Zapsáno: D-032, ADR-016 část 1 (podmínka A/B splněna), `AGENTS.md`, README, wiki `whatif-core-rust`, RAG případ `wi-ab-result`. Lint 0 fatal, RAG 29/29, hygiena exit 0. `check.ps1` na main po mergi exit 0 (17/17).
 - **WI-017** technicky OK, v `review` (čeká na jízdu uživatele, nemergováno). WI-008 `blocked` (bez předmětu). RG tickety `blocked`.
 - Žádný `todo` ticket neexistuje, v této dávce nebylo co předat. Bez pushe na GitHub (uživatel).
 
