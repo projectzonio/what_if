@@ -75,19 +75,19 @@ Obnova pokračuje ve stejné historii a respektuje její dosavadní závazky. Na
 
 ### Rozhodnutí uživatele
 
-Všech deset položek z registru zůstává otevřených. OQ jsou rejstříkové odkazy k příslušným tématům. Přímo do recovery vstupují zejména závazky za hranicí regionu a politika ztráty dat. [final §5.5](../../research/gpt/final_for_orchestrator.md#L713-L725), [§7.1](../../research/gpt/final_for_orchestrator.md#L828-L842)
+Rozhodnuté položky nesou D-xxx (USER-002, 003, 004, 005, 009); otevřené zůstávají USER-001, 006, 007, 008, 010. OQ jsou rejstříkové odkazy k příslušným tématům. Přímo do recovery vstupují zejména závazky za hranicí regionu a politika ztráty dat. [final §5.5](../../research/gpt/final_for_orchestrator.md#L713-L725), [§7.1](../../research/gpt/final_for_orchestrator.md#L828-L842)
 
 | ID | Doporučení k rozhodnutí |
 | --- | --- |
 | USER-001 / OQ-01 | Podporovat reálné i fiktivní světy. [final §7.1](../../research/gpt/final_for_orchestrator.md#L828-L832) |
-| USER-002 / OQ-02 | Jedna společná multiplayerová rychlost v rámci historie. [final §7.1](../../research/gpt/final_for_orchestrator.md#L828-L833), [GPT-01 §F.9](../../research/gpt/gpt01.md#L976-L1019) |
-| USER-003 / OQ-03 | Maximum warp stanovit po síťových testech. [final §7.1](../../research/gpt/final_for_orchestrator.md#L828-L833) |
-| USER-004 / OQ-07 | Vyhodnotit regionální žurnál i externí službu se sagou podle evidence rozhodnutí a možnosti bezpečného retry. [final §5.5](../../research/gpt/final_for_orchestrator.md#L713-L725), [§7.1](../../research/gpt/final_for_orchestrator.md#L830-L839) |
-| USER-005 / OQ-08 | Zpočátku omezit přeshraniční stavby. [final §7.1](../../research/gpt/final_for_orchestrator.md#L830-L839) |
+| USER-002 / OQ-02 | **Rozhodnuto (D-015, D-016):** čas serveru 1:1, jedna rychlost. Původní doporučení: Jedna společná multiplayerová rychlost v rámci historie. [final §7.1](../../research/gpt/final_for_orchestrator.md#L828-L833), [GPT-01 §F.9](../../research/gpt/gpt01.md#L976-L1019) |
+| USER-003 / OQ-03 | **Rozhodnuto (D-016):** strop 1×. Původní doporučení: Maximum warp stanovit po síťových testech. [final §7.1](../../research/gpt/final_for_orchestrator.md#L828-L833) |
+| USER-004 / OQ-07 | **Rozhodnuto (D-023):** regionální žurnál. Původní doporučení: Vyhodnotit regionální žurnál i externí službu se sagou podle evidence rozhodnutí a možnosti bezpečného retry. [final §5.5](../../research/gpt/final_for_orchestrator.md#L713-L725), [§7.1](../../research/gpt/final_for_orchestrator.md#L830-L839) |
+| USER-005 / OQ-08 | **Rozhodnuto (D-024):** v1 jen stavby v jednom regionu. Původní doporučení: Zpočátku omezit přeshraniční stavby. [final §7.1](../../research/gpt/final_for_orchestrator.md#L830-L839) |
 | USER-006 / OQ-12 | Stanovit výslovný cíl meteorologické fidelity. [final §7.1](../../research/gpt/final_for_orchestrator.md#L830-L839) |
 | USER-007 / OQ-13 | Začít jednosměrnou atmosférickou vazbou. [final §7.1](../../research/gpt/final_for_orchestrator.md#L830-L839) |
 | USER-008 / OQ-14 | Detailní gravitace pro Zemi, volitelně pro Měsíc a Mars. U dalších těles zjednodušený model. [final §7.1](../../research/gpt/final_for_orchestrator.md#L830-L839) |
-| USER-009 / OQ-15 | Stanovit přijatelnou ztrátu odděleně pro transakce a spojitý stav. Pro zveřejněné transakční účinky doporučit zachování historie, pro spojitý stav potvrdit hranici mezi zveřejněným a lokálním pokrokem a změřit dosažitelnou obnovu. [final §3.6](../../research/gpt/final_for_orchestrator.md#L506-L520), [§7.1](../../research/gpt/final_for_orchestrator.md#L833-L842), [§8](../../research/gpt/final_for_orchestrator.md#L894-L905) |
+| USER-009 / OQ-15 | **Rozhodnuto (D-022):** potvrzené transakce bez ztráty, fyzika na kauzální řez + replay. Původní doporučení: Stanovit přijatelnou ztrátu odděleně pro transakce a spojitý stav. Pro zveřejněné transakční účinky doporučit zachování historie, pro spojitý stav potvrdit hranici mezi zveřejněným a lokálním pokrokem a změřit dosažitelnou obnovu. [final §3.6](../../research/gpt/final_for_orchestrator.md#L506-L520), [§7.1](../../research/gpt/final_for_orchestrator.md#L833-L842), [§8](../../research/gpt/final_for_orchestrator.md#L894-L905) |
 | USER-010 / OQ-16 | Výslovně určit požadavky na WebGL a mobilní klienty. [final §7.1](../../research/gpt/final_for_orchestrator.md#L833-L842) |
 
 Další položky mají dopad hlavně na scénáře a vstupy (validační parametry podle UD:211, ne otázky pro uživatele): pro referenční scénář přestupu letadlo–raketa ověřit kontrakt přechodů a při pravidlech nástupu postavy ověřit vazbu, změnu autority a bilanci hybnosti. Pro OQ-33 doporučuji vybrat dataset až s cílem meteorologické fidelity a před použitím doložit původ, verzi a licenci. [final §5.3](../../research/gpt/final_for_orchestrator.md#L680-L697), [GPT-04 §J2](../../research/gpt/gpt04.md#L1432-L1448), [final §5.7](../../research/gpt/final_for_orchestrator.md#L739-L752), [§7.1](../../research/gpt/final_for_orchestrator.md#L833-L842)

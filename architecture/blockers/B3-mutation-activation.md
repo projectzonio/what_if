@@ -60,19 +60,19 @@ Final §3.5 a C-04 spolu s GPT-05 §F6 vyžadují regionální revize a revize s
 
 ### Rozhodnutí pro uživatele
 
-Položky čekají na rozhodnutí. Doporučení vycházejí z Final §7.1. [Final §7.1](../../research/gpt/final_for_orchestrator.md#L828-L842)
+Rozhodnuté položky nesou D-xxx (USER-002, 003, 004, 005, 009); otevřené zůstávají USER-001, 006, 007, 008, 010. Doporučení vycházejí z Final §7.1. [Final §7.1](../../research/gpt/final_for_orchestrator.md#L828-L842)
 
 | ID | Otázka | Doporučení |
 | --- | --- | --- |
 | USER-001 / OQ-01 | Reálné a fiktivní světy | Podporovat obojí. |
-| USER-002 / OQ-02 | Multiplayerový čas | Jedna globální rychlost. |
-| USER-003 / OQ-03 | Maximální multiplayerový warp | Stanovit cíl po síťovém testu. |
-| USER-004 / OQ-07 | Vlastník ekonomické transakce | Posoudit regionální journal nebo externí službu se ságou. |
-| USER-005 / OQ-08 | Přeshraniční stavby | Zpočátku omezit. Rozšíření podmínit validací společného rozhodnutí a bariéry. [GPT-05 §F11](../../research/gpt/gpt05.md#L779-L809) |
+| USER-002 / OQ-02 | Multiplayerový čas | **Rozhodnuto (D-015, D-016):** čas serveru 1:1, jedna rychlost. Původní doporučení: Jedna globální rychlost. |
+| USER-003 / OQ-03 | Maximální multiplayerový warp | **Rozhodnuto (D-016):** strop 1×. Původní doporučení: Stanovit cíl po síťovém testu. |
+| USER-004 / OQ-07 | Vlastník ekonomické transakce | **Rozhodnuto (D-023):** regionální žurnál. Původní doporučení: Posoudit regionální journal nebo externí službu se ságou. |
+| USER-005 / OQ-08 | Přeshraniční stavby | **Rozhodnuto (D-024):** v1 jen stavby v jednom regionu. Původní doporučení: Zpočátku omezit. Rozšíření podmínit validací společného rozhodnutí a bariéry. [GPT-05 §F11](../../research/gpt/gpt05.md#L779-L809) |
 | USER-006 / OQ-12 | Věrnost meteorologie | Výslovně stanovit cílovou věrnost. |
 | USER-007 / OQ-13 | Změna atmosféry entitami | Začít jednosměrnou vazbou. |
 | USER-008 / OQ-14 | Detailní gravitace | Země, volitelně Měsíc a Mars, zjednodušeně zbývající tělesa. |
-| USER-009 / OQ-15 | Přijatelná ztráta při obnově | Určit zvlášť pro transakce a spojitou simulaci. |
+| USER-009 / OQ-15 | Přijatelná ztráta při obnově | **Rozhodnuto (D-022):** potvrzené transakce bez ztráty, fyzika na kauzální řez + replay. Původní doporučení: Určit zvlášť pro transakce a spojitou simulaci. |
 | USER-010 / OQ-16 | Klientské platformy | Rozhodnout o požadavcích na WebGL a mobil. |
 
 ## Validační kritéria V1–V8

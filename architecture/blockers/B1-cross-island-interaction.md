@@ -57,29 +57,29 @@ Ostrov má vlastní posloupnost kroků a potvrzený postup na společné časov�
 
 ## Co zůstává otevřené
 
-- **Časová formulace.** GPT-03 připouští ostrovní committed timeline a otevírá politiku rozdílných time scales. Final výslovně vyžaduje společnou časovou souřadnici. Návrh používá nezávislé kroky na společné ose a blokuje spojení, dokud nejsou vstupy k témuž okamžiku. Vyjednání time scale zůstává otevřené. (GPT-03 §A a §J.4, `research/gpt/gpt03.md:54-61`, `research/gpt/gpt03.md:903-914`. Final §2.1, `research/gpt/final_for_orchestrator.md:143-162`.)
+- **Časová formulace.** GPT-03 připouští ostrovní committed timeline a otevírá politiku rozdílných time scales. Final výslovně vyžaduje společnou časovou souřadnici. Návrh používá nezávislé kroky na společné ose a blokuje spojení, dokud nejsou vstupy k témuž okamžiku. Vyjednání time scale: rychlost větve je 1× (D-016); co s ostrovem, který ji nestíhá, zůstává otevřené (PE-020). (GPT-03 §A a §J.4, `research/gpt/gpt03.md:54-61`, `research/gpt/gpt03.md:903-914`. Final §2.1, `research/gpt/final_for_orchestrator.md:143-162`.)
 - **Rozsah merge.** GPT-03 popisuje převod při vzniku spojeného systému a výběr podle faktorů nasazení. Final požaduje explicitní interakční autoritu a konzistenci výsledku při změně umístění. První návrh používá merge i pro krátký potvrzený náraz a kanonickou volbu solveru. Samostatný rychlý `ImpactEvent` mezi nadále nezávislými ostrovy, jeho atomické započtení, heuristiky délky kontaktu, cooldown a hystereze splitu nemají dost podkladů pro tento kontrakt. (GPT-03 §F.8–F.9, `research/gpt/gpt03.md:559-598`. Final §5.1 a V3, `research/gpt/final_for_orchestrator.md:638-659`, `research/gpt/final_for_orchestrator.md:859-864`.)
 - **Přenositelnost solveru.** Final vyžaduje kompletní stav a současně stav nezávislý na backendu. GPT-03 nechává serializaci i zachování warm-startu otevřené. Kanonické schéma s adaptéry je návrh, jehož proveditelnost závisí na porovnání kontinuity běhu. Seznam nezbytných interních údajů a možnost přechodu mezi různými backendy vyžadují měření. (Final §3.4, INT-11 a V3, `research/gpt/final_for_orchestrator.md:482-493`, `research/gpt/final_for_orchestrator.md:604-607`, `research/gpt/final_for_orchestrator.md:859-864`. GPT-03 §J.1, `research/gpt/gpt03.md:874-882`.)
 - **Implementace a limity.** Zůstává ověřit pokrytí při měnících se trajektoriích, atomický zápis rozhodnutí a odkazu na stav, férovost retry při překryvech, chování při dlouhém zablokování, časovou kvantizaci, limity chyby, velikost halo, lookahead a výkon CCD. Aplikace pozdního impulzu s posunutým časem a pevné prahy zpoždění nejsou součástí návrhu. (Final C-06, §5.8 a §8, `research/gpt/final_for_orchestrator.md:571-577`, `research/gpt/final_for_orchestrator.md:753-763`, `research/gpt/final_for_orchestrator.md:893-905`. GPT-03 §J.5, `research/gpt/gpt03.md:915-920`.)
 
 ### Rozhodnutí uživatele
 
-Doporučení čekají na potvrzení uživatelem. OQ ID slouží k dohledání tématu v rejstříku. (Final §7.1, `research/gpt/final_for_orchestrator.md:828-842`.)
+Rozhodnuté položky nesou D-xxx (USER-002, 003, 004, 005, 009); otevřené zůstávají USER-001, 006, 007, 008, 010. OQ ID slouží k dohledání tématu v rejstříku. (Final §7.1, `research/gpt/final_for_orchestrator.md:828-842`.)
 
 | Rozhodnutí | Doporučení |
 | --- | --- |
 | USER-001 / OQ-01 · Reálné a fiktivní světy | Podporovat obojí. |
-| USER-002 / OQ-02 · Rychlost multiplayerového času | Použít jednu globální rychlost. |
-| USER-003 / OQ-03 · Maximum time warp | Určit až po síťovém testu. |
-| USER-004 / OQ-07 · Ekonomické transakce | Zvážit regionální journal nebo transakční službu se sagou podle rozsahu operace. |
-| USER-005 / OQ-08 · Přeshraniční výstavba | Zpočátku ji omezit. |
+| USER-002 / OQ-02 · Rychlost multiplayerového času | **Rozhodnuto (D-015, D-016):** čas serveru 1:1, jedna rychlost. Původní doporučení: Použít jednu globální rychlost. |
+| USER-003 / OQ-03 · Maximum time warp | **Rozhodnuto (D-016):** strop 1×. Původní doporučení: Určit až po síťovém testu. |
+| USER-004 / OQ-07 · Ekonomické transakce | **Rozhodnuto (D-023):** regionální žurnál. Původní doporučení: Zvážit regionální journal nebo transakční službu se sagou podle rozsahu operace. |
+| USER-005 / OQ-08 · Přeshraniční výstavba | **Rozhodnuto (D-024):** v1 jen stavby v jednom regionu. Původní doporučení: Zpočátku ji omezit. |
 | USER-006 / OQ-12 · Meteorologická věrnost | Stanovit výslovný cílový profil. |
 | USER-007 / OQ-13 · Zásahy entit do atmosféry | Začít jednosměrnou vazbou. |
 | USER-008 / OQ-14 · Detail gravitace | Zemi modelovat detailně, Měsíc a Mars volitelně, ostatní tělesa zjednodušeně. |
-| USER-009 / OQ-15 · Ztráta při obnově | Stanovit odděleně pro transakce a spojitou simulaci. |
+| USER-009 / OQ-15 · Ztráta při obnově | **Rozhodnuto (D-022):** potvrzené transakce bez ztráty, fyzika na kauzální řez + replay. Původní doporučení: Stanovit odděleně pro transakce a spojitou simulaci. |
 | USER-010 / OQ-16 · Platformy klienta | Rozhodnout o požadavcích na WebGL a mobilní klienty. |
 
-Pro B1 doporučujeme u OQ-06, OQ-19 a validačních parametrů rozdělení autority koordinace a schopností rozhraní solveru (vypuštěné OQ podle UD:211) potvrdit volbu podle výsledků V3. U OQ-24, USER-003 a validačních parametrů kauzálních bariér, obnovy při ztrátě žurnálu a spekulativního plánování ověřit chování při výpadku dříve, než se zvolí režim spekulace, politika retence a limity průtahu. (Final C-01, C-05, C-06, §3.6 a §8, `research/gpt/final_for_orchestrator.md:506-520`, `research/gpt/final_for_orchestrator.md:539-545`, `research/gpt/final_for_orchestrator.md:563-577`, `research/gpt/final_for_orchestrator.md:848-876`.)
+Pro B1 doporučujeme u OQ-06, OQ-19 a validačních parametrů rozdělení autority koordinace a schopností rozhraní solveru (vypuštěné OQ podle UD:211) potvrdit volbu podle výsledků V3. U OQ-24, validačních parametrů meze kroku domény (OQ-30, UD:209; k USER-003 viz D-016), kauzálních bariér, obnovy při ztrátě žurnálu a spekulativního plánování ověřit chování při výpadku dříve, než se zvolí režim spekulace, politika retence a limity průtahu. (Final C-01, C-05, C-06, §3.6 a §8, `research/gpt/final_for_orchestrator.md:506-520`, `research/gpt/final_for_orchestrator.md:539-545`, `research/gpt/final_for_orchestrator.md:563-577`, `research/gpt/final_for_orchestrator.md:848-876`.)
 
 ## Validační kritéria V1–V8
 
