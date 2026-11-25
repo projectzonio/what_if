@@ -3,29 +3,23 @@
 Přepisuje se (ne připisuje) na konci každé relace orchestrátora. Nástroj: `python -X utf8 -I tools/review/trim-handover.py` (limit 12 kB).
 
 ## Resume here
-**2026-11-25 (orchestrátor pod supervizorem, po odpovědích uživatele ve 13:00): odpovědi zapsané, pipeline je prázdná, nic nepředáno.**
-- **Zapsáno:** D-033 (`PLANET_SECTOR` přijat, hash bázového sektoru = bitová shoda pod `runtime_profile`), D-034 (RZ-04), D-035 (RZ-06). Kontrakt, ADR-003, ADR-011, ADR-015, MB, PE_REGISTER, wiki a RAG případ `wi-decisions-033-035` jsou srovnané. Ostatní části těch otázek rozhodnuté nejsou: zbytek OQ-32, výběr těles USER-008, OQ-33, USER-001. ADR-003, 011 a 015 zůstávají `Proposed`.
-- **WI-008 zrušen.** Pool nemá stav „zrušeno“: je `blocked` s důvodem ZRUŠENO (přes `retry` + `block`) a vyřazen z brány M2.
-- **§9 kontraktu ověřeno:** 1a čeká na RG-237, 1b na 1a, 1c na 1b, 2 na 1c, 3 na 2 (a WI-022, hotovo), 4 na 3 (a B3), 5 na 1c a 3. Na RG-237 tedy stojí tranzitivně všech sedm, nic k předání. RG-237 zůstává `blocked` („2. Ne“).
-- **Bod 5:** návrh `agent_pool/shared/navrh-V1-casova-data.md` (tři varianty, doporučení A = ERFA + `leap-seconds.list`). Licence ověřené ze stránek zdrojů, IERS neověřeno. Nic nestaženo, ticket V1 nezaložen.
-- Z dřívější dávky: **WI-022** `done` (jazyk jádra Rust, D-032). **WI-017** technicky OK, v `review` (čeká na jízdu, nemergováno). Bez pushe na GitHub (uživatel).
+**2026-11-25 (orchestrátor pod supervizorem, po odpovědích uživatele ve 13:40): odpovědi zapsané, WI-026 předán.**
+- **Zapsáno:** D-036 (data s licencí BSD a public domain v repu s licenčním záznamem, stažení na D:; část OQ-33), D-037 (USER-001: reálná i fiktivní tělesa), D-038 (Dílna ve dvou realitách, časová kapsle). ADR-001, ADR-002, README ADR, PE_REGISTER, MB, B1–B4, PLANET_SECTOR, wiki a RAG případ `wi-decisions-036-038` jsou srovnané. ADR-002 zůstává `Proposed`, ADR-001 `Accepted (conditional)`.
+- **Časová kapsle:** odvozeno, ne slova uživatele: kapsle = oddělený čas reality 1 (frontend zonio); v realitě 2 bublina neplyne, RZ-03 zůstává uzavřený. Zdůvodnění v UD „Odpovědi uživatele 2026-11-25 (13:40)“. Otázka uživateli z toho není; opraví-li výklad, mění se D-029.
+- **WI-026 předán** (`queued`, model sonnet): časové škály a vektory V1 v `rust/crates/whatif-time/`. Vstupy stažené a zkopírované do worktree `artifacts/tmp/v1-src/`, SHA-256 jsou v briefu. Mechanismus je předem ověřený sondou `artifacts/tmp/v1_oracle.py` (v main checkoutu, mimo git): 16 převodů ERFA přesnými zlomky, 12 v celých kvantech, 4 lineární po zaokrouhlení nejvýš 0,163 q; SHA-1 tabulky přestupných sekund sedí.
+- Stažen byl i `erfa-dtdb.c` (jen v main `artifacts/tmp/v1-src/`), do WI-026 nepatří: model TDB−TT se neportuje, rozdíl je vstup.
+- Bránu V1 z MB §9 (kauzalita, watermarky, lease) WI-026 neřeší; jsou to jen „vektory V1“ z podmínky D-021. Ani schválením WI-026 se D-021 nestane nepodmíněným, dokud uživatel neodpoví na otázku níže.
+- **WI-017** technicky OK, v `review` (čeká na jízdu, nemergováno). **WI-008** `blocked` = zrušen. Bez pushe na GitHub (uživatel).
 
 ## Decisions inbox (user)
-- **Odpovědi uživatele 2026-11-25 13:40 k `navrh-V1-casova-data.md` (přes dohled), doslova:** „Ohledně otázek- upřesním znovu: / 1. Dílna musí existovat ve dvou realitách, jedna realita je frontend pro zonio, musí umožnit manipulaci s časem. Druhá (herní varianta) reflektuje herní čas serveru. Proto má mít dílna časovou kapsli. Pokud pro manipulaci času stačí 1 realita (zrychlené běhy chytají longterm bugy)- tak stačí 1 realita. / 2. Obojí / 3. Ano / 4. Ano“. Výklad dohledu (nezaměňovat s výrokem):
-  - **1:** odpovídá D-029 (realita 1 = frontend zonio simulací se zrychleným časem, realita 2 = čas serveru bez manipulace). „Stačí 1 realita“ dohled čte tak, že manipulace času stačí v realitě 1; je to výklad. **Časová kapsle** nikde v rozhodnutích není; porovnej s bublinou (D-015, D-029, RZ-03) a zapiš, co z výroku plyne. Nejde-li to odvodit, polož uživateli jednu konkrétní otázku.
-  - **Varianta A/B/C v odpovědi výslovně není.** A je podmnožina B i C, takže společná část (ERFA + přestupné sekundy) se smí zadat. Zúžení V1 (odklad porovnání se SPICE/JPL) NENÍ schválené, zeptej se jednou otázkou a ticket tím nezdržuj.
-  - **2 (USER-001):** reálná i fiktivní tělesa. **3:** stáhnout na D: ano. **4:** data s licencí BSD a public domain v repu ano, s licenčním záznamem u každé sady.
-  - RG-237 dál „ne“. Konec `DONE`; otázky zapiš sem, dohled je předá.
-- **Otevřené, uživatel řeší večer 2026-11-25:** návrh `navrh-V1-casova-data.md`, čtyři otázky na jeho konci: varianta A/B/C (a s ní zúžení V1), USER-001, stažení na D:, licence BSD / public domain v repu.
+- **Otevřená otázka (jediná nová):** Stačí pro podmínku formátu času vektory ERFA + přestupné sekundy a porovnání se SPICE a JPL (`gpt01.md:1260`) odložit k nebeské mechanice (varianta A, doporučeno), nebo se má CSPICE + `de440s.bsp` (31 MB) přidat hned (varianta B)? WI-026 na odpovědi nezávisí.
 - **RG-237 („2. Ne“, 2026-11-25):** zůstává `blocked`, neobcházet (nekopírovat generátor bez historie), race_game pipeline zůstává OFF. Znovu se neptat, dokud se uživatel neozve.
-- **Pokyn uživatele 2026-11-25:** „po uvolnění ticketů se má orchestrátor vypnout, po dokončení workerů znovu zavolat -> review -> rework/release ticketů -> vypnout“. Supervizor volá orchestrátora jednou za dávku; na workery ani měření nečekej s otevřeným oknem.
-- **Pokyn uživatele 2026-11-25 (přes dohled):** „Pak potřebuji zablokovat RG tickety a nechat k práci pouze WI“ a „Budeš moje spojka s PC, jsem v práci a tato session je na /remote-control. Zapni supervizor.“ Výklad dohledu:
-  - RG tickety jsou `blocked`, pracuje se jen na WI. Běží supervizor, workery dostává přednostně agy (ke každému handoffu/reworku `launch-line`).
-  - Uživatel není u PC, jízdu WI-017 teď neudělá („6. Nejsem u pc“). Nekonči kvůli jízdě `WAIT_USER`.
-- Datová páteř (zonio:261) a CC0 pro data: doporučení odložit na F4; otázka 4 návrhu V1 se týká jen časových dat.
-- Realita 1 (Zonio lab): reality jsou rozhodnuté (D-029), chybí jen rozsah interaktivity a fyziky. Doptat se až při zakládání ticketu na zobrazovač.
+- **Pokyn uživatele 2026-11-25:** „po uvolnění ticketů se má orchestrátor vypnout, po dokončení workerů znovu zavolat -> review -> rework/release ticketů -> vypnout“. Na workery ani měření nečekej s otevřeným oknem.
+- **Pokyn uživatele 2026-11-25 (přes dohled):** „Pak potřebuji zablokovat RG tickety a nechat k práci pouze WI“ a „Budeš moje spojka s PC, jsem v práci a tato session je na /remote-control. Zapni supervizor.“ Výklad dohledu: RG tickety `blocked`, jen WI; workery dostává přednostně agy (`launch-line` ke každému handoffu/reworku); uživatel není u PC, jízdu WI-017 teď neudělá („6. Nejsem u pc“), nekonči kvůli ní `WAIT_USER`.
+- Datová páteř (zonio:261) a CC0 pro data Dílny: doporučení odložit na F4; D-036 se týká jen dat s licencí BSD a public domain, ne CC-BY / ShareAlike ani herního obsahu.
+- Realita 1 (Zonio lab): reality jsou rozhodnuté (D-029, D-038), chybí jen rozsah interaktivity a fyziky. Doptat se až při zakládání ticketu na zobrazovač.
 - **`audit/`**: jen rejstřík ID, nebo také zakázaný?
-- Dílna: katalog `PROVISIONAL`/`CALIBRATED` v realitě 2; platí CC0-only i pro data?
+- Dílna: katalog `PROVISIONAL`/`CALIBRATED` v realitě 2.
 
 ## Pending manual tests
 - **WI-017 jízda v motokárové hale** (neblokuje žádný ticket): v `D:/workspace/race_game-worktrees/claude-WI-017` spustit `powershell -NoProfile -ExecutionPolicy Bypass -File tools/whatif-workshop/run-manual.ps1 -Kart`. Otázky: vyjede auto z boxů a dá se objet kolo? Drží bariéry? Nejsou zatáčky R = 5 m moc ostré? Běží obraz plynule?
@@ -34,7 +28,8 @@ Přepisuje se (ne připisuje) na konci každé relace orchestrátora. Nástroj: 
 - Push do `projectzonio/what_if`: uživatel 2026-11-24 řekl ne, vše zůstává lokálně.
 
 ## Next step
-1. **Po odpovědi na návrh V1:** zapsat D-036 (OQ-33 a USER-001 v rozsahu odpovědi), upravit ADR-001, ADR-002 a UD podle ní, pak teprve založit ticket V1 (vlastněné cesty v `rust/crates/whatif-time/` a testovací data s licenčním záznamem). Licence opsat doslova z originálu, stahovat jen po souhlasu a na D:.
-2. **Po verdiktu jízdy WI-017:** OK -> merge obou větví (`--no-ff`), ověřit, že `workshop-v1` (`d962464`) je předkem what_if main, `pool.py approve WI-017 --evidence agent_pool/shared/reviews/WI-017.md`, wiki `workshop` (`KartTrack.cs`, `sync-car.ps1` + `package-plugins.ps1`, pravidlo platnosti měření), RAG případ. FAIL -> `## Rework 2`, změnit mechanismus, ne záplatovat.
-3. **Až uživatel odblokuje RG-237:** založit tickety 1a–5 z `PLANET_SECTOR` §9 v tom pořadí; drobnosti pro ticket 2 jsou ve `follow-ups.md`. Dřív ne.
-4. Bez rozhodnutí uživatele nové tickety nezakládat (položky ve `follow-ups.md` jsou drobnosti dokumentů a patří k ticketu, který ty soubory stejně otevře).
+1. **Review WI-026** (až doběhne): branch-scope, check, hygiene; nezávisle přepočítat CSV proti `artifacts/tmp/v1-src/erfa-t_erfa_c.c` a výsledky přes `v1_oracle.py`; SHA-256 dat z gitu (`git show <větev>:… | sha256sum`); vlastní sonda 27 hranic přestupných sekund a přetečení; kontrola, že v crate není `f64` a že kritérium je rovnost, ne tolerance. OK -> merge `--no-ff`, approve, wiki `whatif-core-rust` (moduly `astro`, `leap`, data a licence, do `sources:`), RAG případ. Vektor neprojde kvůli formátu (ne chybě kódu) -> D-021 se znovu otevírá, předložit uživateli.
+2. **Po odpovědi na variantu A/B:** zapsat D-039, upravit ADR-001/ADR-002 (po A a schváleném WI-026 je podmínka vektorů splněná; změnu stavu ADR potvrzuje uživatel odpovědí). B -> nový ticket (CSPICE a `de440s.bsp` mimo git, manifest s hashem a licencí NAIF).
+3. **Po verdiktu jízdy WI-017:** OK -> merge obou větví (`--no-ff`), ověřit, že `workshop-v1` (`d962464`) je předkem what_if main, `pool.py approve WI-017 --evidence agent_pool/shared/reviews/WI-017.md`, wiki `workshop` (`KartTrack.cs`, `sync-car.ps1` + `package-plugins.ps1`, pravidlo platnosti měření), RAG případ. FAIL -> `## Rework 2`, změnit mechanismus, ne záplatovat.
+4. **Až uživatel odblokuje RG-237:** založit tickety 1a–5 z `PLANET_SECTOR` §9 v tom pořadí; drobnosti pro ticket 2 jsou ve `follow-ups.md`. Dřív ne.
+5. Bez rozhodnutí uživatele nové tickety nezakládat (položky ve `follow-ups.md` jsou drobnosti dokumentů a patří k ticketu, který ty soubory stejně otevře).

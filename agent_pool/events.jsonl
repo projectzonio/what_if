@@ -121,3 +121,4 @@
 {"ts": "2026-11-25T11:53:17Z", "task": "WI-022", "from": "review", "to": "done", "agent": "claude", "job_id": "20261125T062430830293Z_WI-022", "cmd": "approve"}
 {"ts": "2026-11-25T12:03:47Z", "task": "WI-008", "from": "blocked", "to": "todo", "agent": null, "job_id": null, "cmd": "retry"}
 {"ts": "2026-11-25T12:03:47Z", "task": "WI-008", "from": "todo", "to": "blocked", "agent": null, "job_id": null, "cmd": "block"}
+{"ts": "2026-11-25T12:47:00Z", "task": "WI-026", "from": "todo", "to": "queued", "agent": "claude", "job_id": "20261125T124700195976Z_WI-026", "cmd": "handoff"}
