@@ -1,7 +1,7 @@
 using System.Diagnostics;
 using System.Globalization;
 using System.Text;
-using NightRacer.WorldGen;
+using WhatIf.WorldGen;
 
 // RG-151: --scatter-dump <file> [--window x0,z0,size,step]. Writes the CSV and scatter-hash.txt (same folder), prints checks (a)-(d). The step is ignored (the grid is the 256 m sector).
 static class ScatterReport

@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.Globalization;
 using UnityEngine;
-using WG = NightRacer.WorldGen;
+using WG = WhatIf.WorldGen;
 
 namespace NightRacer.StreamingRuntime
 {

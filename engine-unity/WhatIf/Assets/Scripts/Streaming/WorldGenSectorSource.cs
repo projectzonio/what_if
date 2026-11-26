@@ -8,11 +8,11 @@ using NightRacer.Streaming;
 using UnityEngine;
 using UnityEngine.Profiling;
 using UnityEngine.Rendering;
-using WG = NightRacer.WorldGen;
+using WG = WhatIf.WorldGen;
 
 namespace NightRacer.StreamingRuntime
 {
-    // RG-115 (W4): the third sector source next to kn5 and long. NightRacer.WorldGen road graph -> road ribbon + junction patches + bridge decks
+    // RG-115 (W4): the third sector source next to kn5 and long. WhatIf.WorldGen road graph -> road ribbon + junction patches + bridge decks
     // as one mesh/MeshCollider per sector (asphalt), a flat ground quad + MeshCollider per sector (grass). Pure data first (WorldGenMap), Unity objects second.
     // Ownership: every edge sample belongs to the sector of its position (the segment sample k -> k+1 is built by the sector of k), every junction patch
     // to the sector of its node. Junction rule: each ribbon incident to a node of degree >= 3 is cut back by R = widest half width + 2 m; the patch is the
@@ -1289,8 +1289,7 @@ namespace NightRacer.StreamingRuntime
 
         static Material Make(Color col)
         {
-            Material t = Resources.Load<Material>("Kn5/Kn5_Opaque");
-            var m = new Material(t) { name = "worldgen" };
+            var m = WhatIf.PlanetViewer.WhatIfMaterial.Opaque("worldgen");
             m.color = col;
             return m;
         }

@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 
-namespace NightRacer.WorldGen
+namespace WhatIf.WorldGen
 {
     /// <summary>W5a (RG-118): road vertical profiles, tunnels and viaducts. Runs only when the spec has a terrain block with relief; otherwise the W3.1 flat assembly is used unchanged.</summary>
     public sealed partial class Generator

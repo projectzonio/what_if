@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 
-namespace NightRacer.WorldGen
+namespace WhatIf.WorldGen
 {
     /// <summary>Dense centreline (spacing at most DenseStepM) with analytic curvature and station; edges are cut from it at the final resample.</summary>
     public sealed class Centreline

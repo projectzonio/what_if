@@ -12,9 +12,9 @@ dotnet artifacts/bin/pitcheck/release/pitcheck.dll --at -2670,-3787
 dotnet artifacts/bin/pitcheck/release/pitcheck.dll --portals --seed 2 [--max-list 10]
 ```
 
-References: the game scripts as `check.dll`, `NightRacer.Streaming.dll`, `NightRacer.WorldGen.dll` from `D:/workspace/dev-cache/compile-check/<worktree>/` and the
+References: the game scripts as `check.dll`, `NightRacer.Streaming.dll`, `WhatIf.WorldGen.dll` from `D:/workspace/dev-cache/compile-check/<worktree>/` and the
 Unity 6000.3.26f1 `UnityEngine.CoreModule.dll` stub. If `check.dll` is missing the build runs `tools/game-unity/compile-check.ps1` first (it needs a
-`Library/ScriptAssemblies` of any worktree, see that script). After changing `src/NightRacer.WorldGen` or `Assets/Scripts` rerun
+`Library/ScriptAssemblies` of any worktree, see that script). After changing `src/WhatIf.WorldGen` or `Assets/Scripts` rerun
 `compile-check.ps1` (the csproj reuses an existing `check.dll`, it does not rebuild it). No Unity process, no notebook slot.
 
 | Argument | Meaning |

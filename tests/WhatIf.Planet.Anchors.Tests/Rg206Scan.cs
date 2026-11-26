@@ -6,7 +6,7 @@ using System.Linq;
 using WhatIf.Planet;
 using WhatIf.Planet.Anchors;
 using WhatIf.Planet.Surface;
-using WG = NightRacer.WorldGen;
+using WG = WhatIf.WorldGen;
 
 public static class Rg206Scan
 {

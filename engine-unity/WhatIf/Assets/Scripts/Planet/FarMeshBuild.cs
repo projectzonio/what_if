@@ -5,7 +5,7 @@ using WhatIf.Planet;
 using WhatIf.Planet.FarLayer;
 using PVec3 = WhatIf.Planet.Vec3;
 
-namespace NightRacer.PlanetViewer
+namespace WhatIf.PlanetViewer
 {
     /// <summary>One far-layer node as a Unity mesh (RG-179 scope 1): 17 x 17 grid in the axes of the frame it was built in, relative to the node origin, hole mask as missing quads,
     /// skirt along the node border and along every hole border. No morph (the CDLOD vertex morph of the library is not applied in v0: v5 reports the visible pop and the holes).</summary>

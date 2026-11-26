@@ -5,19 +5,19 @@ using System.Diagnostics;
 using System.Globalization;
 using System.IO;
 using System.Text;
-using NightRacer.PlanetViewer;
+using WhatIf.PlanetViewer;
 using UnityEngine;
 using PVec3 = WhatIf.Planet.Vec3;
 using WhatIf.Planet;
 
-namespace NightRacer.Kn5Test
+namespace WhatIf.PlanetViewer
 {
     // RG-230 vegetation lab (wiki/concept/veg-lab.md):
     //   --planet-veg-lab [lab.json]      any planet car run (agent / manual / drive): the planet scatter is replaced by the lab layout of tools/veg-lab/lab.json,
     //                                    the car spawns at the lab spawn pose (road strip at the meadow edge, heading into the dense forest). veg.* agent port commands.
     //   --planet-veg-lab-bench [lab.json] (= --stream-run veg-lab-bench): fixed poses x layer configurations (+ a per-species pass), CSV + JSON in the report dir,
     //                                    one 1080p JPG per pose (configuration "all") in shots-<series>/. Exclusive fullscreen like the other measured planet runs.
-    public sealed partial class Kn5TestRunner
+    public sealed partial class WhatIfRunner
     {
         bool vegLab; VegLabConfig vegLabCfg; PVec3 vegLabAnchor; string vegLabPath, vegLabNote; PlanetVegLab vegLabComp; double vegLabStartS;
 

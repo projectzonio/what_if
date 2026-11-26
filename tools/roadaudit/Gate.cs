@@ -15,7 +15,7 @@ using System.Text.Json;
 using WhatIf.Planet;
 using WhatIf.Planet.Anchors;
 using WhatIf.Planet.WorldGen;
-using NightRacer.PlanetViewer;
+using WhatIf.PlanetViewer;
 using NightRacer.StreamingRuntime;
 using UnityEngine;
 using PSectorId = WhatIf.Planet.SectorId;
@@ -63,7 +63,7 @@ static partial class Program
         var clock = Stopwatch.StartNew(); var proc = Process.GetCurrentProcess();
         var regions = explicitRegions.Count > 0 ? explicitRegions : GateRegions(); var cover = new HashSet<RegionId>(regions);
         Console.WriteLine("GATE seed " + seed + ", reach " + reach.ToString("F1", CI) + " m, tolerance " + (GateTol * 100).ToString("F0", CI) + " cm, regions " + regions.Count + ": " + string.Join(" ", regions.Select(r => "F" + r.Face + ".r" + r.Row + ".c" + r.Col)));
-        if (Process.GetProcessesByName("NightRacerKn5").Length > 0) Console.WriteLine("NOTE: NightRacerKn5.exe is running; it holds ~3.3 GB. If this run dies with out of memory, close the player or wait for the notebook.");
+        foreach (string player in new[] { "NightRacerKn5", "WhatIf" }) if (Process.GetProcessesByName(player).Length > 0) Console.WriteLine("NOTE: " + player + ".exe is running; it holds ~3.3 GB. If this run dies with out of memory, close the player or wait for the notebook.");
         var cov = new Cov(); var seenS = new HashSet<ulong>(); var seenL = new HashSet<ulong>(); var uniS = new List<Settlement>(); var uniL = new List<Link>(); var entList = new List<(string name, PVec3 dir)>();
         var measuredSecs = new HashSet<PSectorId>(); var hA = new Hist(); var hV = new Hist(); var hT = new Hist(); var hB = new Hist(); var vDist = new long[2]; var vDistBad = new long[2]; string[] dn = { "0-2 m", "2-" + reach.ToString("F1", CI) + " m" };
         long extraSecs = 0, touchNoRef = 0, touchNoRefExtra = 0, touchExtra = 0, refForeign = 0, sectorsMeasured = 0, sectorsNoRoad = 0, roadTris = 0, upTris = 0, tunnelTris = 0, bridgeTris = 0, noTerr = 0, samples = 0, vertsInReach = 0, rowsN = 0, rowsBridge = 0, rowsNoTerr = 0;
@@ -238,7 +238,7 @@ static partial class Program
             }
             catch (OutOfMemoryException)
             {
-                Console.WriteLine("ABORT: out of memory in batch " + rn + " (peak working set " + (Process.GetCurrentProcess().PeakWorkingSet64 >> 20) + " MB). The notebook has too little free RAM (a running NightRacerKn5.exe holds ~3.3 GB): close it or wait, then rerun. No verdict.");
+                Console.WriteLine("ABORT: out of memory in batch " + rn + " (peak working set " + (Process.GetCurrentProcess().PeakWorkingSet64 >> 20) + " MB). The notebook has too little free RAM (a running NightRacerKn5.exe / WhatIf.exe holds ~3.3 GB): close it or wait, then rerun. No verdict.");
                 return 3;
             }
             cache.Clear(); GC.Collect(); GC.WaitForPendingFinalizers(); GC.Collect();

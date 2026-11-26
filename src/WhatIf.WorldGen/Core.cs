@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Text;
 
-namespace NightRacer.WorldGen
+namespace WhatIf.WorldGen
 {
     /// <summary>SplitMix64. Never System.Random: its sequence differs across runtimes. One stream per stage, derived from seed + stage name.</summary>
     public sealed class Rng

@@ -1,6 +1,6 @@
 using System.Diagnostics;
 using System.Globalization;
-using NightRacer.WorldGen;
+using WhatIf.WorldGen;
 
 // RG-118: terrain summary (terrain-stats.json), tile benchmark and raw height dump for the preview renderer.
 static class Report

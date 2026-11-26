@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 
-namespace NightRacer.WorldGen
+namespace WhatIf.WorldGen
 {
     /// <summary>Spec block "terrain" (RG-118, W5a). All fields optional; relief_m = 0 means flat and the generator output is bit-identical to W3.1.</summary>
     public sealed class TerrainSpec

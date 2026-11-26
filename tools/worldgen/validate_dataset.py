@@ -81,7 +81,7 @@ def _provenance_osm(prov, err):
 
 
 def _provenance_generator(prov, err):
-    """RG-115: a dataset exported by src/NightRacer.WorldGen (W3). No OSM geometry is inside, so no source tiles are required; what is required is the
+    """RG-115: a dataset exported by src/WhatIf.WorldGen (W3). No OSM geometry is inside, so no source tiles are required; what is required is the
     reproducibility block (seed, spec, sha256 of the rules) and the licence / credit texts of the open data the rules were learned from (ODbL, Copernicus).
     When the source provenance was supplied (--source-provenance), its sources are checked like an OSM dataset."""
     for k in ("adr", "extractor", "date", "purpose", "window", "parameters", "osm", "dem", "sources", "generator"):

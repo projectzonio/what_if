@@ -50,7 +50,7 @@ namespace WhatIf.Planet.Anchors.Experiment
                 var ro = so.Corridors.Where(c => c.Routed).ToList(); var rn = sn.Corridors.Where(c => c.Routed).ToList();
                 notes.Add($"area {a.Name}: before {so.Corridors.Count} links, {ro.Count} routed (wall {bo.Wall:F1} s); after {sn.Corridors.Count} links, {rn.Count} routed (wall {bn.Wall:F1} s)");
                 foreach (var c in so.Corridors.Where(c => !c.Routed).Select(c => (c, "before")).Concat(sn.Corridors.Where(c => !c.Routed).Select(c => (c, "after")))) notes.Add($"area {a.Name} {c.Item2}: unroutable {Cls(c.c)} {c.c.Link.A} - {c.c.Link.B}: {c.c.Why}");
-                var classes = rn.Concat(ro).Select(Cls).Distinct().OrderBy(x => Array.IndexOf(NightRacer.WorldGen.RoadClass.All, x)).ToList();
+                var classes = rn.Concat(ro).Select(Cls).Distinct().OrderBy(x => Array.IndexOf(WhatIf.WorldGen.RoadClass.All, x)).ToList();
                 // r1
                 string Ratio(List<Corridor> l, string cls) { var v = l.Where(c => Cls(c) == cls).Select(c => c.LengthM / c.Link.GcM).ToList(); return v.Count == 0 ? "-" : $"{F(Stats.Q(v, 0.5), "F3")} / {F(Stats.Q(v, 0.95), "F3")} (n {v.Count})"; }
                 foreach (var cls in classes) Row("r1", a.Name, $"{cls}: route length / great-circle length, median / P95", Ratio(ro, cls), Ratio(rn, cls), "report", "report");
@@ -156,9 +156,9 @@ namespace WhatIf.Planet.Anchors.Experiment
                 foreach (var c in s.Corridors.Where(x => x.Routed))
                 {
                     string cls = Cls(c); byte r = 255, g = 255, b = 255; int t = zoom ? 2 : 1;
-                    if (cls == NightRacer.WorldGen.RoadClass.Motorway) { r = 220; g = 30; b = 30; t = zoom ? 3 : 3; }
-                    else if (cls == NightRacer.WorldGen.RoadClass.Primary || cls == NightRacer.WorldGen.RoadClass.Link) { r = 255; g = 140; b = 0; t = 2; }
-                    else if (cls == NightRacer.WorldGen.RoadClass.Secondary) { r = 255; g = 230; b = 60; t = 2; }
+                    if (cls == WhatIf.WorldGen.RoadClass.Motorway) { r = 220; g = 30; b = 30; t = zoom ? 3 : 3; }
+                    else if (cls == WhatIf.WorldGen.RoadClass.Primary || cls == WhatIf.WorldGen.RoadClass.Link) { r = 255; g = 140; b = 0; t = 2; }
+                    else if (cls == WhatIf.WorldGen.RoadClass.Secondary) { r = 255; g = 230; b = 60; t = 2; }
                     for (int i = 0; i + 3 < c.X.Length; i += 3) Line(c.Chart.ToDir(c.X[i], c.Z[i]), c.Chart.ToDir(c.X[i + 3], c.Z[i + 3]), side, r, g, b, t);
                 }
                 foreach (var st in s.Settlements) if (Px(st.Dir, side, out int x, out int y)) Dot(x, y, 230, 0, 230, st.Class == SettlementClass.City ? 9 : st.Class == SettlementClass.Town ? 7 : 5);

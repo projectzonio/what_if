@@ -1,6 +1,6 @@
 using System;
 using System.Collections.Generic;
-using NightRacer.WorldGen;
+using WhatIf.WorldGen;
 
 namespace NightRacer.Racing
 {

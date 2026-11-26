@@ -4,19 +4,19 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.Globalization;
 using System.IO;
-using NightRacer.PlanetViewer;
+using WhatIf.PlanetViewer;
 using UnityEngine;
 using PVec3 = WhatIf.Planet.Vec3;
 using WhatIf.Planet;
 
-namespace NightRacer.Kn5Test
+namespace WhatIf.PlanetViewer
 {
     // RG-225 rework 1: --stream-run grass-shots. The same three poses for each grass level (1920x1080, preset max, camera 1.2 m):
     //   meadow  = the densest grass spot within 300 m of p1 (probed on a grid, level high), pitch 6 deg down
     //   verge   = spawn p2road, along the road, verge in view
     //   forest  = a forest point with grass within 300 m of p2road (not the cube vertex of p2)
-    // Files: <level>-<pose>.jpg in shots-<series>/. PlaceAt / PlanetStable / RenderShot / SaveShot come from Kn5TestRunner.PlanetShots.cs.
-    public sealed partial class Kn5TestRunner
+    // Files: <level>-<pose>.jpg in shots-<series>/. PlaceAt / PlanetStable / RenderShot / SaveShot come from WhatIfRunner.PlanetShots.cs.
+    public sealed partial class WhatIfRunner
     {
         const double GrassProbeRangeM = 240.0, GrassProbeStepM = 60.0;
 

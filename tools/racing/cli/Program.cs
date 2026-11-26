@@ -2,7 +2,7 @@ using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
 using NightRacer.Racing;
-using NightRacer.WorldGen;
+using WhatIf.WorldGen;
 
 // RG-060 CLI. Exit 0 = ok / route valid, 1 = the route is invalid, 2 = usage or input error.
 //   build     --spec <spec.json> (--rules <world-rules.json> | --synthetic) [--seed N] --type sprint|circuit [--from <sel>] [--to <sel>]

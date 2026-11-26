@@ -4,7 +4,7 @@ using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
 
-namespace NightRacer.WorldGen
+namespace WhatIf.WorldGen
 {
     /// <summary>One placed object (RG-151, V1). Yaw is the heading of the object's width axis in radians (V2.Heading convention, atan2(z, x)).</summary>
     public struct Instance

@@ -2,7 +2,7 @@ using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Rendering;
 
-namespace NightRacer.Flight
+namespace WhatIf.Flight
 {
     /// <summary>
     /// RG-190 reentry &amp; flight visual effects driven by Sutton-Graves heat flux q and air density rho:

@@ -1,8 +1,8 @@
 using System;
 using WhatIf.Planet;
-using TerrainModel = NightRacer.WorldGen.TerrainModel;
-using TerrainSpec = NightRacer.WorldGen.TerrainSpec;
-using WorldSpec = NightRacer.WorldGen.WorldSpec;
+using TerrainModel = WhatIf.WorldGen.TerrainModel;
+using TerrainSpec = WhatIf.WorldGen.TerrainSpec;
+using WorldSpec = WhatIf.WorldGen.WorldSpec;
 
 namespace WhatIf.Planet.WorldGen
 {

@@ -8,5 +8,6 @@ Assert-NoMeasureLock   # no build/test/sync while a measurement series runs
 $script:UnityExe = 'D:/Program Files/Unity/Hub/Editor/6000.3.26f1/Editor/Unity.exe'
 $script:Root = (Resolve-Path "$PSScriptRoot/../..").Path
 $script:Project = Join-Path $script:Root 'engine-unity/NightRacer'
+if (-not (Test-Path $script:Project)) { $script:Project = Join-Path $script:Root 'engine-unity/WhatIf' }   # RG-237: the project folder after the what_if import (ADR-042)
 $script:Art = Join-Path $script:Root 'artifacts/rg030'
 New-Item -ItemType Directory -Force "$script:Art/logs" | Out-Null

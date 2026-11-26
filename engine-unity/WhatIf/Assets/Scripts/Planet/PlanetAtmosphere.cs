@@ -1,14 +1,14 @@
 using System;
 using System.Globalization;
 using UnityEngine;
-using NightRacer.PlanetViewer;
+using WhatIf.PlanetViewer;
 using NightRacer.StreamingRuntime;
 
-namespace NightRacer.Kn5Test
+namespace WhatIf.PlanetViewer
 {
     // RG-192 (ADR-039): the planet look on top of the graphics-lab atmosphere.
     // RG-208: integrated day/night cycle (--kn5-night + runtime Day/Night + Time-of-Day/Season speed + _PlanetNightGlow) and shared Vegetation/Time HUD.
-    public sealed partial class Kn5TestRunner
+    public sealed partial class WhatIfRunner
     {
         static readonly Color SpaceCol = new Color(0.02f, 0.03f, 0.08f), BlueCol = new Color(0.55f, 0.72f, 0.92f);
         static readonly Color NightSkyZenith = new Color(0.015f, 0.022f, 0.055f), NightSkyHorizon = new Color(0.03f, 0.045f, 0.095f), NightSkyGround = new Color(0.01f, 0.015f, 0.03f);
@@ -30,16 +30,16 @@ namespace NightRacer.Kn5Test
                 skyZenith = planetSky.GetColor("_Zenith"); skyHorizon = planetSky.GetColor("_Horizon"); skyGround = planetSky.GetColor("_Ground"); skySun = planetSky.GetColor("_SunColor");
                 skyCover = planetSky.HasProperty("_CloudCover") ? planetSky.GetFloat("_CloudCover") : 0.75f;
             }
-            NightRacer.Kn5Test.Kn5FogSync.Ensure();
+            WhatIfFogSync.Ensure();
             bool tri = RenderSettings.ambientMode == UnityEngine.Rendering.AmbientMode.Trilight;
             Shader.SetGlobalFloat("_PlanetAmbient", tri ? 1f : 0f);
             Shader.EnableKeyword("_PLANET_RECV");
             bool shadowsOn = sun != null && sun.shadows != LightShadows.None && sun.enabled;
             WorldGenScatter.CastShadows = shadowsOn;
-            NightRacer.PlanetViewer.PlanetRoadLook.Material();   // load the textures now, not at the first road sector
+            WhatIf.PlanetViewer.PlanetRoadLook.Material();   // load the textures now, not at the first road sector
             bool startNight = Array.IndexOf(args, "--kn5-night") >= 0;
             PlanetDayNightInit(startNight);
-            rep.notes.Add("RG-192 planet look: sky " + (planetHasSky ? "preset gradient" : "solid colour") + ", ambient " + (tri ? "trilight SH" : "flat") + ", shadows " + (shadowsOn ? sun.shadows.ToString() : "off") + ", night " + startNight + ", " + NightRacer.PlanetViewer.PlanetRoadLook.Note);
+            rep.notes.Add("RG-192 planet look: sky " + (planetHasSky ? "preset gradient" : "solid colour") + ", ambient " + (tri ? "trilight SH" : "flat") + ", shadows " + (shadowsOn ? sun.shadows.ToString() : "off") + ", night " + startNight + ", " + WhatIf.PlanetViewer.PlanetRoadLook.Note);
             PlanetSkyAdapt(pAlt);
         }
 
@@ -156,8 +156,8 @@ namespace NightRacer.Kn5Test
         // RG-208: shared Time-of-Day / Day-Night / Lights / Seasonal Vegetation HUD across Car, Plane, and Spaceplane
         internal sealed class PlanetEnvHud : MonoBehaviour
         {
-            public Kn5TestRunner Runner;
-            public NightRacer.Flight.PlanetGlobeMap GlobeMap;
+            public WhatIfRunner Runner;
+            public WhatIf.Flight.PlanetGlobeMap GlobeMap;
             public bool IsFlightMode;
             public bool VegOpen;
             public Func<bool> GetLightsOn;
@@ -179,7 +179,7 @@ namespace NightRacer.Kn5Test
 
                 float w = 296f;
                 float x = Screen.width - w - 14f;
-                float y = (GlobeMap != null && GlobeMap.Mode == NightRacer.Flight.PlanetGlobeMap.MapMode.Radar) ? 282f : 14f;
+                float y = (GlobeMap != null && GlobeMap.Mode == WhatIf.Flight.PlanetGlobeMap.MapMode.Radar) ? 282f : 14f;
 
                 // Compact Time & Night bar
                 string hdr = IsFlightMode && GlobeMap != null

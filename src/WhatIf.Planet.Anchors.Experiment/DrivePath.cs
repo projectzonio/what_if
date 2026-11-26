@@ -78,8 +78,8 @@ namespace WhatIf.Planet.Anchors.Experiment
             lenM = 0; if (w.Gen == null) return null; var g = w.Gen.Graph;
             int Near(double x, double z) { int bi = -1; double bd = double.MaxValue; foreach (var n in g.Nodes) { double d = (n.P.X - x) * (n.P.X - x) + (n.P.Z - z) * (n.P.Z - z); if (d < bd) { bd = d; bi = n.Id; } } return bi; }
             int s = Near(x0, z0), t = Near(x1, z1); if (s < 0 || t < 0) return null;
-            var adj = new List<NightRacer.WorldGen.GEdge>[g.Nodes.Count]; foreach (var e in g.Edges) { (adj[e.A] ?? (adj[e.A] = new List<NightRacer.WorldGen.GEdge>())).Add(e); (adj[e.B] ?? (adj[e.B] = new List<NightRacer.WorldGen.GEdge>())).Add(e); }
-            var dist = new double[g.Nodes.Count]; var via = new NightRacer.WorldGen.GEdge[g.Nodes.Count]; for (int i = 0; i < dist.Length; i++) dist[i] = double.PositiveInfinity;
+            var adj = new List<WhatIf.WorldGen.GEdge>[g.Nodes.Count]; foreach (var e in g.Edges) { (adj[e.A] ?? (adj[e.A] = new List<WhatIf.WorldGen.GEdge>())).Add(e); (adj[e.B] ?? (adj[e.B] = new List<WhatIf.WorldGen.GEdge>())).Add(e); }
+            var dist = new double[g.Nodes.Count]; var via = new WhatIf.WorldGen.GEdge[g.Nodes.Count]; for (int i = 0; i < dist.Length; i++) dist[i] = double.PositiveInfinity;
             var q = new SortedSet<(double, int)> { (0, s) }; dist[s] = 0;
             while (q.Count > 0)
             {
@@ -88,7 +88,7 @@ namespace WhatIf.Planet.Anchors.Experiment
                 foreach (var e in adj[u]) { int v = e.A == u ? e.B : e.A; double nd = d + e.LengthM; if (nd < dist[v]) { dist[v] = nd; via[v] = e; q.Add((nd, v)); } }
             }
             if (double.IsInfinity(dist[t])) return null;
-            var pts = new List<Vec3>(); var rev = new List<(NightRacer.WorldGen.GEdge e, bool fwd)>();
+            var pts = new List<Vec3>(); var rev = new List<(WhatIf.WorldGen.GEdge e, bool fwd)>();
             for (int v = t; v != s;) { var e = via[v]; int u = e.A == v ? e.B : e.A; rev.Add((e, e.A == u)); v = u; }
             rev.Reverse(); lenM = dist[t];
             foreach (var (e, fwd) in rev) for (int k = 0; k < e.Pts.Length; k++) { var p = e.Pts[fwd ? k : e.Pts.Length - 1 - k]; pts.Add(w.Chart.ToDir(p.X, p.Z)); }

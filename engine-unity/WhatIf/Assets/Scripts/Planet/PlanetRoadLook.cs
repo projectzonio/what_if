@@ -2,7 +2,7 @@ using System;
 using System.IO;
 using UnityEngine;
 
-namespace NightRacer.PlanetViewer
+namespace WhatIf.PlanetViewer
 {
     /// <summary>RG-192 rework 1: PBR asphalt + verge material of the planet road ribbon (shader NightRacer/PlanetRoad). Sets (CC0, assets/thirdparty, PlanetGround.LoadSet): ambientcg-asphalt033 (2048: albedo, normal,
     /// ao, roughness) and polyhaven-gravel_floor_04 (1024) for the verge. --planet-road-look 0 keeps the flat Kn5_Opaque colour. Null return = the caller keeps the flat colour.</summary>

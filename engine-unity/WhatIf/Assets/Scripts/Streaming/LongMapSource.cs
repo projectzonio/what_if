@@ -55,8 +55,7 @@ namespace NightRacer.StreamingRuntime
 
         static Material Make(Color c, bool instanced)
         {
-            Material t = Resources.Load<Material>("Kn5/Kn5_Opaque");
-            var m = new Material(t) { name = "longmap" };
+            var m = WhatIf.PlanetViewer.WhatIfMaterial.Opaque("longmap");
             m.color = c;
             m.enableInstancing = instanced;
             return m;

@@ -2,7 +2,7 @@ using System;
 using UnityEngine;
 using UPhysics = UnityEngine.Physics;
 
-namespace NightRacer.Flight
+namespace WhatIf.Flight
 {
     /// <summary>
     /// Chase camera with spring boom (g/accel lag without jitter), mouse orbit, and terrain clearance.

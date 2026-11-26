@@ -78,7 +78,7 @@ namespace WhatIf.Planet.Anchors.Experiment
                 Row("n2", a.Name, "settlements in the largest connected component", "-", Pct(lb.InLargest, lb.Total), "report", "report");
                 var pb = Nets.Pairs(nb, 0x177B);
                 Row("n3", a.Name, "seeded settlement pairs 5-40 km apart: reachable; route / great circle median, P95", "-", $"{Pct(pb.Reached, pb.Pairs)}; {F(pb.Med, "F2")}, {F(pb.P95, "F2")}", "report", "report");
-                foreach (var cls in nb.Classes.Keys.OrderBy(x => Array.IndexOf(NightRacer.WorldGen.RoadClass.All, x)))
+                foreach (var cls in nb.Classes.Keys.OrderBy(x => Array.IndexOf(WhatIf.WorldGen.RoadClass.All, x)))
                 {
                     var r = rules.Of(cls);
                     string Fx(Net n) { if (!n.Classes.TryGetValue(cls, out var f) || f.Km == 0) return "-"; return $"{f.Km:F1} km; grade {f.MaxGrade * 100:F1} %; R min {F(f.MinRadius, "F0")} m; beyond {f.Beyond / f.Km:F2} /km; water {f.WaterM:F0} m"; }

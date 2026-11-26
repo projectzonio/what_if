@@ -5,11 +5,11 @@ using System.Linq;
 using System.Threading;
 using WhatIf.Planet;
 using WhatIf.Planet.Surface;
-using Generator = NightRacer.WorldGen.Generator;
-using WorldRules = NightRacer.WorldGen.WorldRules;
-using WorldSpec = NightRacer.WorldGen.WorldSpec;
-using TerrainSpec = NightRacer.WorldGen.TerrainSpec;
-using TerrainModel = NightRacer.WorldGen.TerrainModel;
+using Generator = WhatIf.WorldGen.Generator;
+using WorldRules = WhatIf.WorldGen.WorldRules;
+using WorldSpec = WhatIf.WorldGen.WorldSpec;
+using TerrainSpec = WhatIf.WorldGen.TerrainSpec;
+using TerrainModel = WhatIf.WorldGen.TerrainModel;
 
 namespace WhatIf.Planet.Anchors
 {
@@ -23,7 +23,7 @@ namespace WhatIf.Planet.Anchors
         public object ViewCache;
         public RoutedLink(Corridor c, AnchorWorld world = null)
         {
-            C = c; World = world; HalfWidthM = 0.5 * NightRacer.WorldGen.RoadClass.Width(c.Link.RoadClass);
+            C = c; World = world; HalfWidthM = 0.5 * WhatIf.WorldGen.RoadClass.Width(c.Link.RoadClass);
             segs = new Segment[c.Joints.Length - 1];
             MinX = MinZ = double.MaxValue; MaxX = MaxZ = double.MinValue;
             for (int i = 0; i < c.X.Length; i++) { MinX = Math.Min(MinX, c.X[i]); MaxX = Math.Max(MaxX, c.X[i]); MinZ = Math.Min(MinZ, c.Z[i]); MaxZ = Math.Max(MaxZ, c.Z[i]); }
@@ -51,7 +51,7 @@ namespace WhatIf.Planet.Anchors
     {
         public const int Stride = 7;
         public readonly float[] D; public int Count => D.Length / Stride;
-        public StreetSet(NightRacer.WorldGen.RoadGraph g)
+        public StreetSet(WhatIf.WorldGen.RoadGraph g)
         {
             int n = 0; foreach (var e in g.Edges) if (e.Span == "ground" && e.Pts != null) n += Math.Max(0, e.Pts.Length - 1);
             D = new float[n * Stride]; int o = 0;
@@ -73,25 +73,25 @@ namespace WhatIf.Planet.Anchors
     public sealed class SettlementWorld
     {
         public readonly Settlement S; public readonly Chart Chart; public readonly double ReachM;
-        public NightRacer.WorldGen.GenResult Gen; public double Seconds; public string Failed;
+        public WhatIf.WorldGen.GenResult Gen; public double Seconds; public string Failed;
         public TerrainModel Terrain; public StreetSet Streets; public int GraphNodes; public double StreetKm;
         /// <summary>RG-187 (keepRoads): the road graph + spec of the settlement world, for a viewer that builds the WorldGen road meshes (ribbon, junction patches, bridges, tunnels) from it. Null by default.</summary>
-        public NightRacer.WorldGen.RoadGraph Roads; public NightRacer.WorldGen.WorldSpec Spec; public object ViewCache;
+        public WhatIf.WorldGen.RoadGraph Roads; public WhatIf.WorldGen.WorldSpec Spec; public object ViewCache;
         public bool Ok => Terrain != null;
         public readonly object Gate = new object();
         public double EntranceSeconds; public int EntranceCount;
-        public List<NightRacer.WorldGen.Entrance> Ents = new List<NightRacer.WorldGen.Entrance>();
+        public List<WhatIf.WorldGen.Entrance> Ents = new List<WhatIf.WorldGen.Entrance>();
         /// <param name="before">the RG-181 world (village street budget for every class, no entrances) for the before columns of the RG-182 measurement</param>
         /// <param name="keepGraph">keep the full GenResult (graph, samples, log) after the build; the sectors do not need it</param>
         public SettlementWorld(AnchorWorld w, Settlement s, bool before = false, bool keepGraph = false, bool keepRoads = false)
         {
             S = s; Chart = new Chart(s.Dir); ReachM = s.RadiusM + AnchorParams.BlendM; ulong seed = w.Seed;
             var sw = System.Diagnostics.Stopwatch.StartNew();
-            var ents = before ? new List<NightRacer.WorldGen.Entrance>() : w.EntrancesOf(s, Chart); Ents = ents; EntranceSeconds = sw.Elapsed.TotalSeconds; EntranceCount = ents.Count; sw.Restart();
+            var ents = before ? new List<WhatIf.WorldGen.Entrance>() : w.EntrancesOf(s, Chart); Ents = ents; EntranceSeconds = sw.Elapsed.TotalSeconds; EntranceCount = ents.Count; sw.Restart();
             var spec = new WorldSpec { Seed = (long)SplitMix64.Mix(seed ^ s.Id), VcStallOuter = 300, Motorway = false, Villages = 0, CentreIsCity = before ? (bool?)null : s.Class != SettlementClass.Village, Entrances = ents };
             spec.Terrain = new TerrainSpec { ReliefM = 60, BaseWavelengthM = 1400, Octaves = 5 };
             spec.SizeKm = Math.Ceiling(2 * (s.RadiusM + AnchorParams.BlendM + 300) / 100.0) / 10.0;
-            spec.City = new NightRacer.WorldGen.V2(0, 0); spec.CityRadiusM = s.RadiusM;
+            spec.City = new WhatIf.WorldGen.V2(0, 0); spec.CityRadiusM = s.RadiusM;
             try
             {
                 Gen = Generator.Run(spec, w.Rules, (x, z) => AnchorWorld.ThreadSurface(seed, w.Profile).Height(Chart.ToDir(x, z)), (x, z) => { var k = AnchorWorld.ThreadSurface(seed, w.Profile).Kind(Chart.ToDir(x, z)); return k == SurfaceKind.Ocean || k == SurfaceKind.Sea || k == SurfaceKind.Lake; });
@@ -223,17 +223,17 @@ namespace WhatIf.Planet.Anchors
             return routed.GetOrAdd(l.Key, r);
         }
 
-        static NightRacer.WorldGen.V2[] MakeQuad(double x0, double z0, double x1, double z1, double hw)
+        static WhatIf.WorldGen.V2[] MakeQuad(double x0, double z0, double x1, double z1, double hw)
         {
             double dx = x1 - x0, dz = z1 - z0, len = Math.Sqrt(dx * dx + dz * dz);
             if (len < 1e-4) return null;
             double nx = -dz / len * hw, nz = dx / len * hw;
             return new[]
             {
-                new NightRacer.WorldGen.V2(x0 - nx, z0 - nz),
-                new NightRacer.WorldGen.V2(x1 - nx, z1 - nz),
-                new NightRacer.WorldGen.V2(x1 + nx, z1 + nz),
-                new NightRacer.WorldGen.V2(x0 + nx, z0 + nz)
+                new WhatIf.WorldGen.V2(x0 - nx, z0 - nz),
+                new WhatIf.WorldGen.V2(x1 - nx, z1 - nz),
+                new WhatIf.WorldGen.V2(x1 + nx, z1 + nz),
+                new WhatIf.WorldGen.V2(x0 + nx, z0 + nz)
             };
         }
 
@@ -250,7 +250,7 @@ namespace WhatIf.Planet.Anchors
         void TrimSharedEntranceCrossings(Corridor c, Link l)
         {
             int ns = c.X.Length; if (ns < 30) return;
-            double hwA = 0.5 * NightRacer.WorldGen.RoadClass.Width(l.RoadClass) + NightRacer.WorldGen.Validators.ShoulderM;
+            double hwA = 0.5 * WhatIf.WorldGen.RoadClass.Width(l.RoadClass) + WhatIf.WorldGen.Validators.ShoulderM;
             int addStart = 0, addEnd = 0;
             for (int end = 0; end < 2; end++)
             {
@@ -277,7 +277,7 @@ namespace WhatIf.Planet.Anchors
                         int mi = majAtA ? q : (mns - 1 - mCheck + q);
                         c.Chart.ToLocal(mc.Chart.ToDir(mc.X[mi], mc.Z[mi]), out mx[q], out mz[q]);
                     }
-                    double hwB = major.HalfWidthM + NightRacer.WorldGen.Validators.ShoulderM;
+                    double hwB = major.HalfWidthM + WhatIf.WorldGen.Validators.ShoulderM;
                     int cCheck = Math.Min(18, ns - 1);
                     bool overlaps = false;
                     for (int p = 0; p < cCheck && !overlaps; p++)
@@ -289,8 +289,8 @@ namespace WhatIf.Planet.Anchors
                         {
                             var qb = MakeQuad(mx[q], mz[q], mx[q + 1], mz[q + 1], hwB);
                             if (qb == null) continue;
-                            var poly = NightRacer.WorldGen.Validators.ClipConvexQuads(qa, qb);
-                            if (NightRacer.WorldGen.Validators.PolygonArea(poly, out _, out _) >= NightRacer.WorldGen.Validators.FootprintMinAreaM2) { overlaps = true; break; }
+                            var poly = WhatIf.WorldGen.Validators.ClipConvexQuads(qa, qb);
+                            if (WhatIf.WorldGen.Validators.PolygonArea(poly, out _, out _) >= WhatIf.WorldGen.Validators.FootprintMinAreaM2) { overlaps = true; break; }
                         }
                     }
                     if (!overlaps) continue;
@@ -327,7 +327,7 @@ namespace WhatIf.Planet.Anchors
             }
             if (candLinks.Count == 0) return CorridorBuilder.Profile(c, k);
 
-            double hwA = rl.HalfWidthM + NightRacer.WorldGen.Validators.ShoulderM;
+            double hwA = rl.HalfWidthM + WhatIf.WorldGen.Validators.ShoulderM;
             double[] overY = null;
             List<double[]> underSegs = null;
 
@@ -335,7 +335,7 @@ namespace WhatIf.Planet.Anchors
             {
                 var major = Route(other); if (major == null) continue;
                 var mc = major.C; int mns = mc.X.Length;
-                double hwB = major.HalfWidthM + NightRacer.WorldGen.Validators.ShoulderM, pad = hwA + hwB + 25.0, coarsePad = pad + 160.0;
+                double hwB = major.HalfWidthM + WhatIf.WorldGen.Validators.ShoulderM, pad = hwA + hwB + 25.0, coarsePad = pad + 160.0;
                 int hLo = -1, hHi = -1;
                 for (int h = 0; h < mns; h += 10)
                 {
@@ -374,8 +374,8 @@ namespace WhatIf.Planet.Anchors
                         if (Math.Abs(c.Z[i] - bz0) > pad && Math.Abs(c.Z[i + 1] - bz0) > pad) continue;
                         var qa = MakeQuad(c.X[i], c.Z[i], c.X[i + 1], c.Z[i + 1], hwA);
                         if (qa == null) continue;
-                        var poly = NightRacer.WorldGen.Validators.ClipConvexQuads(qa, qb);
-                        if (NightRacer.WorldGen.Validators.PolygonArea(poly, out _, out _) < NightRacer.WorldGen.Validators.FootprintMinAreaM2) continue;
+                        var poly = WhatIf.WorldGen.Validators.ClipConvexQuads(qa, qb);
+                        if (WhatIf.WorldGen.Validators.PolygonArea(poly, out _, out _) < WhatIf.WorldGen.Validators.FootprintMinAreaM2) continue;
 
                         if (overY == null) { overY = new double[m]; for (int z = 0; z < m; z++) overY[z] = double.NegativeInfinity; underSegs = new List<double[]>(); }
                         var majSeg = major.Seg(major.SegOf(h));
@@ -474,16 +474,16 @@ namespace WhatIf.Planet.Anchors
         }
 
         /// <summary>RG-182: the pinned entrances of a settlement: for every routed link that ends here, the corridor's end station in the settlement chart, the inward direction and the pinned height.</summary>
-        public List<NightRacer.WorldGen.Entrance> EntrancesOf(Settlement s, Chart ch)
+        public List<WhatIf.WorldGen.Entrance> EntrancesOf(Settlement s, Chart ch)
         {
-            var res = new List<NightRacer.WorldGen.Entrance>();
+            var res = new List<WhatIf.WorldGen.Entrance>();
             foreach (var l in Field.LinksOf(s))
             {
                 var rl = Route(l); if (rl == null) continue;
                 var c = rl.C; int n = c.X.Length; bool atA = l.A.Id == s.Id; int i = atA ? 0 : n - 1, j = atA ? 1 : n - 2;
                 ch.ToLocal(c.Chart.ToDir(c.X[i], c.Z[i]), out double x0, out double z0); ch.ToLocal(c.Chart.ToDir(c.X[j], c.Z[j]), out double x1, out double z1);
-                var d = new NightRacer.WorldGen.V2(x0 - x1, z0 - z1).Unit;
-                res.Add(new NightRacer.WorldGen.Entrance { Point = new NightRacer.WorldGen.V2(x0, z0), Dir = d, Y = atA ? c.PinH[0] : c.PinH[c.PinH.Length - 1], Class = l.RoadClass });
+                var d = new WhatIf.WorldGen.V2(x0 - x1, z0 - z1).Unit;
+                res.Add(new WhatIf.WorldGen.Entrance { Point = new WhatIf.WorldGen.V2(x0, z0), Dir = d, Y = atA ? c.PinH[0] : c.PinH[c.PinH.Length - 1], Class = l.RoadClass });
             }
             return res;
         }

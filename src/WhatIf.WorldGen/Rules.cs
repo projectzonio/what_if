@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 
-namespace NightRacer.WorldGen
+namespace WhatIf.WorldGen
 {
     public static class RoadClass
     {

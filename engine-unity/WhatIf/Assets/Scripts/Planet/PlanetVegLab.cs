@@ -8,7 +8,7 @@ using WhatIf.Planet;
 using WhatIf.Planet.Surface;
 using PVec3 = WhatIf.Planet.Vec3;
 
-namespace NightRacer.PlanetViewer
+namespace WhatIf.PlanetViewer
 {
     /// <summary>
     /// RG-230 vegetation lab: a 1 x 1 km window of the planet (tools/veg-lab/lab.json) whose vegetation is the lab layout instead of the planet scatter.

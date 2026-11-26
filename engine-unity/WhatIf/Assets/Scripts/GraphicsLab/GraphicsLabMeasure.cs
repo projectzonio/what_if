@@ -6,7 +6,6 @@ using System.Globalization;
 using System.IO;
 using System.Text;
 using NightRacer.Game;
-using NightRacer.Kn5Test;
 using Unity.Profiling;
 using UnityEngine;
 using UnityEngine.Profiling;
@@ -14,22 +13,22 @@ using Debug = UnityEngine.Debug;
 
 namespace NightRacer.GraphicsLab
 {
-    // Scripted, repeatable "drive" for measurements: the car is placed on the generated Kn5Route every physics step at a fixed speed (the RG-045 route
+    // Scripted, repeatable "drive" for measurements: the car is placed on the route every physics step at a fixed speed (the RG-045 route
     // walk principle: the car is moved, not driven). Physics plugin, car visual, HUD, minimap and the chase camera all keep running as in the manual drive.
     public sealed class GraphicsLabWalk : MonoBehaviour
     {
         public VehiclePhysicsAdapter Adapter;
-        public Kn5Route Route;
-        public float S, Speed = Kn5Route.SpeedMs;
+        public ILabWorld World;
+        public float S, Speed = 25f;
         public bool Hold;
         public const float LiftM = 0.35f;
 
         void FixedUpdate()
         {
-            if (Adapter == null || Route == null) return;
+            if (Adapter == null || World == null || !World.HasRoute) return;
             if (!Hold) S += Speed * Time.fixedDeltaTime;
             Vector3 p, d;
-            Route.Sample(S, out p, out d);
+            World.SampleRoute(S, out p, out d);
             Adapter.RequestTeleport(p + Vector3.up * LiftM, Quaternion.LookRotation(d, Vector3.up), Hold ? Vector3.zero : d * Speed, Vector3.zero);
         }
     }
@@ -45,18 +44,18 @@ namespace NightRacer.GraphicsLab
             double warmup, duration;
             if (p.Length != 2 || !double.TryParse(p[0], NumberStyles.Float, CultureInfo.InvariantCulture, out warmup) || !double.TryParse(p[1], NumberStyles.Float, CultureInfo.InvariantCulture, out duration)
                 || warmup < 0 || warmup > 900 || duration < 5 || duration > 1800) { Refuse("--graphics-lab-measure <warmupS>,<durationS> (0..900, 5..1800), got '" + Arg("--graphics-lab-measure") + "'"); yield break; }
-            if (ctx.Route == null || ctx.Route.LengthM < 500f) { Refuse("graphics lab: no usable route for the walk (" + (ctx.Route != null ? ctx.Route.LengthM.ToString("F0", CultureInfo.InvariantCulture) + " m" : "none") + ")"); yield break; }
+            if (ctx.World == null || !ctx.World.HasRoute || ctx.World.RouteLengthM < 500f) { Refuse("graphics lab: no usable route for the walk (" + (ctx.World != null && ctx.World.HasRoute ? ctx.World.RouteLengthM.ToString("F0", CultureInfo.InvariantCulture) + " m" : "none") + ")"); yield break; }
 
-            var m = new MeasureReport { kind = "route-walk", warmupS = warmup, durationS = duration, walkSpeedMs = Kn5Route.SpeedMs, routeLengthM = ctx.Route.LengthM, routeClosed = ctx.Route.Closed };
+            var m = new MeasureReport { kind = "route-walk", warmupS = warmup, durationS = duration, walkSpeedMs = ctx.World.WalkSpeedMs, routeLengthM = ctx.World.RouteLengthM, routeClosed = ctx.World.RouteClosed };
             report.measure = m;
             var walk = ctx.Car.AddComponent<GraphicsLabWalk>();
-            walk.Adapter = ctx.Adapter; walk.Route = ctx.Route;
+            walk.Adapter = ctx.Adapter; walk.World = ctx.World; walk.Speed = ctx.World.WalkSpeedMs;
             bool diag = PauseResetDiagnostics(true);
 
             ProfilerRecorder cpuRec = ProfilerRecorder.StartNew(ProfilerCategory.Internal, "CPU Main Thread Frame Time");
             ProfilerRecorder gpuRec = ProfilerRecorder.StartNew(ProfilerCategory.Render, "GPU Frame Time");
             m.frameTimingManagerEnabled = FrameTimingManager.IsFeatureEnabled();
-            var counters = new Kn5RenderCounters(ctx.TrackRoot != null ? ctx.TrackRoot.transform : null, (int)(duration * 300));   // RG-090
+            ctx.World.StartCounters(ctx.TrackRoot != null ? ctx.TrackRoot.transform : null, (int)(duration * 300));   // RG-090
             int rendererSamples = 0;
 
             var clock = Stopwatch.StartNew();
@@ -78,8 +77,8 @@ namespace NightRacer.GraphicsLab
                 if (now >= duration) break;
                 frames.Add((now - prev) * 1000.0); prev = now;
                 cpu.Add(cpuRec.Valid ? cpuRec.LastValue / 1e6 : -1); gpu.Add(gpuRec.Valid ? gpuRec.LastValue / 1e6 : -1);
-                counters.Sample();
-                if (rendererSamples < 4 && now >= duration * (rendererSamples + 1) / 5.0) { counters.SampleRenderers((float)now); rendererSamples++; }   // RG-090
+                ctx.World.SampleCounters();
+                if (rendererSamples < 4 && now >= duration * (rendererSamples + 1) / 5.0) { ctx.World.SampleCounterRenderers((float)now); rendererSamples++; }   // RG-090
                 if (now >= nextSample)
                 {
                     nextSample = now + 1;
@@ -99,7 +98,7 @@ namespace NightRacer.GraphicsLab
             m.cpuMainThread = RecorderVerdict(cpuRec, cpu, out m.cpuMainP50Ms, out m.cpuMainP95Ms);
             m.gpuFrameTime = RecorderVerdict(gpuRec, gpu, out m.gpuP50Ms, out m.gpuP95Ms);
             cpuRec.Dispose(); gpuRec.Dispose();
-            m.counters = counters.Finish();   // RG-090
+            m.counters = ctx.World.FinishCounters();   // RG-090
             Destroy(walk);
             if (diag) PauseResetDiagnostics(false);
             m.instrumentation = "Stopwatch between coroutine resumes (same as the KN5 bench), one List<double> append per frame, 1 Hz process memory sample; external 2 s perf-counter sampler of run-lab.ps1";
@@ -181,9 +180,9 @@ namespace NightRacer.GraphicsLab
                 metres.Add(v);
             }
             if (metres.Count == 0 || metres.Count > 12) { Refuse("--graphics-lab-shots takes 1..12 positions"); yield break; }
-            if (ctx.Route == null) { Refuse("graphics lab: no route for the shots"); yield break; }
+            if (ctx.World == null || !ctx.World.HasRoute) { Refuse("graphics lab: no route for the shots"); yield break; }
             var walk = ctx.Car.AddComponent<GraphicsLabWalk>();
-            walk.Adapter = ctx.Adapter; walk.Route = ctx.Route; walk.Hold = true;
+            walk.Adapter = ctx.Adapter; walk.World = ctx.World; walk.Speed = ctx.World.WalkSpeedMs; walk.Hold = true;
             bool diag = PauseResetDiagnostics(true);
             foreach (float s in metres)
             {

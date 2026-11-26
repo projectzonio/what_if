@@ -2,7 +2,7 @@ using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Rendering;
 
-namespace NightRacer.Flight
+namespace WhatIf.Flight
 {
     /// <summary>
     /// RG-190 procedural low-poly delta-wing spaceplane mesh (~2k tris):
@@ -14,17 +14,7 @@ namespace NightRacer.Flight
     {
         static Material MakeMat(string name, Color col, float smoothness = 0.50f, float metallic = 0.10f)
         {
-            Material tmpl = Resources.Load<Material>("Kn5/Kn5_Opaque");
-            Material m;
-            if (tmpl != null)
-            {
-                m = new Material(tmpl) { name = name };
-            }
-            else
-            {
-                Shader sh = Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Sprites/Default");
-                m = new Material(sh) { name = name };
-            }
+            Material m = WhatIf.PlanetViewer.WhatIfMaterial.Opaque(name);
             m.color = col;
             if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", col);
             if (m.HasProperty("_Smoothness")) m.SetFloat("_Smoothness", smoothness);

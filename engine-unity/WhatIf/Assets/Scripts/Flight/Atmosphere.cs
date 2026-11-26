@@ -1,6 +1,6 @@
 using System;
 
-namespace NightRacer.Flight
+namespace WhatIf.Flight
 {
     /// <summary>
     /// Unity-free US-1976 / ISA standard atmosphere up to 86 km geometric/geopotential altitude,

@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 
-namespace NightRacer.WorldGen
+namespace WhatIf.WorldGen
 {
     public static class NodeKind
     {

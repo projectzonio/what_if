@@ -1,7 +1,7 @@
 using System.Diagnostics;
 using System.Security.Cryptography;
 using System.Text;
-using NightRacer.WorldGen;
+using WhatIf.WorldGen;
 
 // RG-110 CLI. Exit 0 = generated and every validator passed, 1 = a validator failed, 2 = usage / input error.
 // --seed overrides the seed of the spec; --source-provenance carries the OSM/DEM licence and sources of the rules into provenance.json.

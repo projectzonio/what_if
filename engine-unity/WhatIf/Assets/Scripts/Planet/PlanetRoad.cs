@@ -13,9 +13,9 @@ using WhatIf.Planet.WorldGen;
 using GSectorId = NightRacer.Streaming.SectorId;
 using PSurfaceKind = WhatIf.Planet.Surface.SurfaceKind;
 using PVec3 = WhatIf.Planet.Vec3;
-using WG = NightRacer.WorldGen;
+using WG = WhatIf.WorldGen;
 
-namespace NightRacer.PlanetViewer
+namespace WhatIf.PlanetViewer
 {
     /// <summary>Triangle soup of one road part of a sector in the sector's own axes (x east, y up, z north, origin = the sector centre), three vertices per triangle.</summary>
     public sealed class RoadBuf
@@ -386,7 +386,7 @@ namespace NightRacer.PlanetViewer
         static Material roadMat, tunnelMat, bridgeMat, lampMat;
         static Material Make(Color col)
         {
-            var t = Resources.Load<Material>("Kn5/Kn5_Opaque"); var m = new Material(t) { name = "worldgen road" }; m.color = col; return m;
+            var m = WhatIfMaterial.Opaque("worldgen road"); m.color = col; return m;
         }
         static void Materials()
         {

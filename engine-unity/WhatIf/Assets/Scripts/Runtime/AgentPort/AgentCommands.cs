@@ -12,7 +12,7 @@ using NightRacer.Streaming;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using UPhysics = UnityEngine.Physics;
-using WG = NightRacer.WorldGen;
+using WG = WhatIf.WorldGen;
 
 namespace NightRacer.AgentPort
 {
@@ -429,9 +429,9 @@ namespace NightRacer.AgentPort
         }
 
         // ------------------------------------------------------------------------------------------------ RG-230 veg lab
-        static NightRacer.PlanetViewer.PlanetVegLab Lab(AgentCall c)
+        static WhatIf.PlanetViewer.PlanetVegLab Lab(AgentCall c)
         {
-            var lab = NightRacer.PlanetViewer.PlanetVegLab.Active;
+            var lab = WhatIf.PlanetViewer.PlanetVegLab.Active;
             if (lab == null || lab.Veg == null) c.Error = "no veg lab (start the planet run with --planet-veg-lab)";
             return lab;
         }
@@ -454,7 +454,7 @@ namespace NightRacer.AgentPort
         {
             var lab = Lab(c); if (lab == null) yield break;
             string layer = c.Pos(0), v = c.Pos(1);
-            bool known = layer == "grass" || Array.IndexOf(NightRacer.PlanetViewer.PlanetVegetationSeasonal.LayerNames, layer) >= 0;
+            bool known = layer == "grass" || Array.IndexOf(WhatIf.PlanetViewer.PlanetVegetationSeasonal.LayerNames, layer) >= 0;
             if (!known || (v != "on" && v != "off")) { c.Error = "usage: veg.layer <bark|leaves|impostor|shrub|grass|shadow> on|off"; yield break; }
             lab.SetLayer(layer, v == "on"); lab.Veg.MarkDirty();
             c.Out.KS("layer", layer).KB("on", lab.LayerOn(layer));
@@ -472,7 +472,7 @@ namespace NightRacer.AgentPort
             var lab = Lab(c); if (lab == null) yield break;
             string err = lab.SetQuality(c.Pos(0) ?? "");
             if (err != null) { c.Error = err; yield break; }
-            c.Out.KS("grass_level", NightRacer.PlanetViewer.PlanetGrassQuality.Current.Name);
+            c.Out.KS("grass_level", WhatIf.PlanetViewer.PlanetGrassQuality.Current.Name);
         }
 
         static IEnumerator VegDensity(AgentCall c)
@@ -532,12 +532,12 @@ namespace NightRacer.AgentPort
              .KI("veg_draw_calls", veg.DrawCallsLast).KI("veg_instances", veg.InstancesLast).KI("veg_tris", veg.TrianglesLast)
              .KI("grass_instances", grass ? view.Grass.Instances : 0).KI("grass_tris", grass ? view.Grass.Triangles : 0)
              .KI("planet_draws", view.Draws).KI("planet_tris", view.Triangles).KI("lab_instances", lab.InstanceCount).KI("tiles_pending", lab.TilesPending)
-             .KB("veg_ready", veg.IsReady).KS("grass_level", NightRacer.PlanetViewer.PlanetGrassQuality.Current.Name).KB("impostors_only", veg.ForceImpostor)
+             .KB("veg_ready", veg.IsReady).KS("grass_level", WhatIf.PlanetViewer.PlanetGrassQuality.Current.Name).KB("impostors_only", veg.ForceImpostor)
              .KN("overdraw_leaf", veg.OverdrawLeafPx / scr).KN("overdraw_leaf_covered", veg.OverdrawLeafCoveredPx / scr).KN("overdraw_bark", veg.OverdrawBarkPx / scr).KN("overdraw_impostor", veg.OverdrawImpPx / scr)
              .KN("last_reload_ms", lab.LastReloadMs, 0);
             w.K("layers").Obj();
-            for (int i = 0; i < NightRacer.PlanetViewer.PlanetVegetationSeasonal.LayerCount; i++)
-                w.K(NightRacer.PlanetViewer.PlanetVegetationSeasonal.LayerNames[i]).Obj().KB("on", (veg.Layers & (1 << i)) != 0).KI("calls", veg.LayerCalls[i]).KI("instances", veg.LayerInstances[i]).KI("tris", veg.LayerTris[i]).EndObj();
+            for (int i = 0; i < WhatIf.PlanetViewer.PlanetVegetationSeasonal.LayerCount; i++)
+                w.K(WhatIf.PlanetViewer.PlanetVegetationSeasonal.LayerNames[i]).Obj().KB("on", (veg.Layers & (1 << i)) != 0).KI("calls", veg.LayerCalls[i]).KI("instances", veg.LayerInstances[i]).KI("tris", veg.LayerTris[i]).EndObj();
             w.K("grass").Obj().KB("on", lab.GrassOn).EndObj().EndObj();
             w.K("species").Arr();
             for (int s = 0; s < lab.Species.Length; s++)

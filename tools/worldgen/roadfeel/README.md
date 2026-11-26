@@ -18,7 +18,7 @@ dotnet artifacts/bin/roadfeel/release/roadfeel.dll --seed 1 [--spec tools/worldg
 python -X utf8 tools/worldgen/roadfeel/census.py artifacts/tmp/rf1.csv      # per-metre census from the CSV: ground above design, lips by size, worst edge each
 ```
 
-Same references and traps as `tools/worldgen/pitcheck`: the build copies `check.dll`, `NightRacer.Streaming.dll`, `NightRacer.WorldGen.dll` from
+Same references and traps as `tools/worldgen/pitcheck`: the build copies `check.dll`, `NightRacer.Streaming.dll`, `WhatIf.WorldGen.dll` from
 `D:/workspace/dev-cache/compile-check/<worktree>/`. After a source change run `tools/game-unity/compile-check.ps1` **and rebuild roadfeel**, otherwise it measures the old copy
 in `artifacts/bin/roadfeel/release/` (RG-128: the numbers did not move for that reason). Needs `artifacts/worldgen/world-rules.json` (git-ignored).
 

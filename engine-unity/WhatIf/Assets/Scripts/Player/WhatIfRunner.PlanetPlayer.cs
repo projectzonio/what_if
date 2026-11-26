@@ -8,12 +8,12 @@ using UnityEngine;
 using PVec3 = WhatIf.Planet.Vec3;
 using UPhysics = UnityEngine.Physics;
 
-namespace NightRacer.Kn5Test
+namespace WhatIf.PlanetViewer
 {
     // RG-188 (What If demo 3): the player on foot in the planet viewer's manual run (--stream-run manual).
     //   F = exit the car (beside the driver door, handbrake on, car frozen) / enter it again within 4 m;  R on foot = back to the last road checkpoint of the car.
     //   --planet-script walk   scripted check: exit, walk 100 m, back, enter, drive 200 m, exit, long walk (--planet-walk-s, default 300) across sector borders + rebases; JPG per step in <report>/shots-<series>/
-    public sealed partial class Kn5TestRunner
+    public sealed partial class WhatIfRunner
     {
         PlanetPlayer pplayer; bool onFoot, walkDone; InputController pctl; CameraRig prig; float carMass; Vector3 carCom, carInertia; Quaternion carInertiaRot;
         const float EnterRangeM = 4f;

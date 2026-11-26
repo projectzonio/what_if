@@ -7,7 +7,7 @@ using UnityEngine;
 using UnityEngine.Rendering;
 using WhatIf.Planet;
 
-namespace NightRacer.PlanetViewer
+namespace WhatIf.PlanetViewer
 {
     /// <summary>
     /// RG-193: GPU-instanced real Poly Haven vegetation drawer (trees, saplings, shrubs, ferns) for the planet viewer.

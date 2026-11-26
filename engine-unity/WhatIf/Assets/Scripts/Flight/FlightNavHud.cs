@@ -1,12 +1,12 @@
 using System;
 using System.Globalization;
-using NightRacer.PlanetViewer;
+using WhatIf.PlanetViewer;
 using UnityEngine;
 using WhatIf.Planet;
 using WhatIf.Planet.Surface;
 using PVec3 = WhatIf.Planet.Vec3;
 
-namespace NightRacer.Flight
+namespace WhatIf.Flight
 {
     /// <summary>
     /// RG-197 allocation-free OnGUI cockpit avionics HUD:

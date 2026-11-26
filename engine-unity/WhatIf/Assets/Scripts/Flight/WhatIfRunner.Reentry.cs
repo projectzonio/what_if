@@ -4,9 +4,9 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Text;
-using NightRacer.Flight;
+using WhatIf.Flight;
 using NightRacer.Game;
-using NightRacer.PlanetViewer;
+using WhatIf.PlanetViewer;
 using UnityEngine;
 using WhatIf.Planet;
 using WhatIf.Planet.Surface;
@@ -14,11 +14,11 @@ using Debug = UnityEngine.Debug;
 using PVec3 = WhatIf.Planet.Vec3;
 using UPhysics = UnityEngine.Physics;
 
-namespace NightRacer.Kn5Test
+namespace WhatIf.PlanetViewer
 {
     // RG-190: What If demo 5 — spaceplane orbital reentry, plasma heating, handoff to flight, road landing, and player exit.
     //   --stream-run reentry [--reentry-script check] [--plane-god 0|1]
-    public sealed partial class Kn5TestRunner
+    public sealed partial class WhatIfRunner
     {
         static DVec3 ToDVec3(PVec3 v) => new DVec3(v.X, v.Y, v.Z);
         static PVec3 ToPVec3(DVec3 v) => new PVec3(v.X, v.Y, v.Z);

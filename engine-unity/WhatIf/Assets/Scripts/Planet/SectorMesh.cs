@@ -5,7 +5,7 @@ using WhatIf.Planet;
 using WhatIf.Planet.WorldGen;
 using PVec3 = WhatIf.Planet.Vec3;
 
-namespace NightRacer.PlanetViewer
+namespace WhatIf.PlanetViewer
 {
     public enum EmitMode { Own, Shared }
 

@@ -4,6 +4,6 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\src\NightRacer.Racing\NightRacer.Racing.csproj" />
-    <ProjectReference Include="..\..\src\NightRacer.WorldGen\NightRacer.WorldGen.csproj" />
+    <ProjectReference Include="..\..\src\WhatIf.WorldGen\WhatIf.WorldGen.csproj" />
   </ItemGroup>
 </Project>

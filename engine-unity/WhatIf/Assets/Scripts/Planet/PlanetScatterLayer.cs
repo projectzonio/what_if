@@ -8,7 +8,7 @@ using WhatIf.Planet;
 using WhatIf.Planet.Surface;
 using WhatIf.Planet.WorldGen;
 
-namespace NightRacer.PlanetViewer
+namespace WhatIf.PlanetViewer
 {
     /// <summary>
     /// RG-186 / RG-193 / RG-194: the Unity side of the planet scatter. Worker thread (PlanetView.OnBuilt): PlanetScatter.Build per sector + quantized forest density per instance.

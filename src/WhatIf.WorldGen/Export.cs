@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.Security.Cryptography;
 using System.Text;
 
-namespace NightRacer.WorldGen
+namespace WhatIf.WorldGen
 {
     /// <summary>Exports the graph as nightracer.worldgen.road-dataset.v1 (RG-107 schema): provenance, nodes, edges, profiles, junctions, spans.
     /// The canonical export is the six files joined in a fixed order; hash.txt is its SHA-256. No clock, no paths, numbers rounded (1 mm, 1e-6 1/m).</summary>

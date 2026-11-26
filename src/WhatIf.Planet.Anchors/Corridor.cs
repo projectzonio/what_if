@@ -3,8 +3,8 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using WhatIf.Planet;
 using WhatIf.Planet.Surface;
-using Generator = NightRacer.WorldGen.Generator;
-using WorldRules = NightRacer.WorldGen.WorldRules;
+using Generator = WhatIf.WorldGen.Generator;
+using WorldRules = WhatIf.WorldGen.WorldRules;
 
 namespace WhatIf.Planet.Anchors
 {

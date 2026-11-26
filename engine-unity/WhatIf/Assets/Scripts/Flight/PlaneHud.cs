@@ -1,7 +1,7 @@
 using System.Globalization;
 using UnityEngine;
 
-namespace NightRacer.Flight
+namespace WhatIf.Flight
 {
     /// <summary>
     /// Flight HUD (RG-195): speed (km/h), altitude MSL &amp; AGL (m), vertical speed,

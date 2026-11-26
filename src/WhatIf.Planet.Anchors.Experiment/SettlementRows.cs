@@ -9,9 +9,9 @@ using WhatIf.Planet.Experiment;
 using WhatIf.Planet.Surface;
 using WhatIf.Planet.WorldGen;
 using static WhatIf.Planet.Anchors.Experiment.Program;
-using GNode = NightRacer.WorldGen.GNode;
-using GEdge = NightRacer.WorldGen.GEdge;
-using V2 = NightRacer.WorldGen.V2;
+using GNode = WhatIf.WorldGen.GNode;
+using GEdge = WhatIf.WorldGen.GEdge;
+using V2 = WhatIf.WorldGen.V2;
 
 namespace WhatIf.Planet.Anchors.Experiment
 {
@@ -158,7 +158,7 @@ namespace WhatIf.Planet.Anchors.Experiment
                 foreach (var e in w.Gen.Graph.Edges)
                 {
                     byte r = 235, g = 235, b = 235; int t = 1;
-                    if (e.Class == NightRacer.WorldGen.RoadClass.Motorway) { r = 220; g = 30; b = 30; t = 3; } else if (e.Class == NightRacer.WorldGen.RoadClass.Primary) { r = 255; g = 140; b = 0; t = 2; } else if (e.Class == NightRacer.WorldGen.RoadClass.Secondary) { r = 255; g = 230; b = 60; t = 2; }
+                    if (e.Class == WhatIf.WorldGen.RoadClass.Motorway) { r = 220; g = 30; b = 30; t = 3; } else if (e.Class == WhatIf.WorldGen.RoadClass.Primary) { r = 255; g = 140; b = 0; t = 2; } else if (e.Class == WhatIf.WorldGen.RoadClass.Secondary) { r = 255; g = 230; b = 60; t = 2; }
                     for (int i = 0; i + 1 < e.Pts.Length; i += 4) { int j = Math.Min(e.Pts.Length - 1, i + 4); Line(e.Pts[i].X, e.Pts[i].Z, e.Pts[j].X, e.Pts[j].Z, side, r, g, b, t); }
                 }
                 foreach (var en in after.Ents)

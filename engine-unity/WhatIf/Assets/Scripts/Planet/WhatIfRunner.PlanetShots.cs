@@ -4,16 +4,16 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.Globalization;
 using System.IO;
-using NightRacer.PlanetViewer;
+using WhatIf.PlanetViewer;
 using UnityEngine;
 using PVec3 = WhatIf.Planet.Vec3;
 using WhatIf.Planet;
 
-namespace NightRacer.Kn5Test
+namespace WhatIf.PlanetViewer
 {
     // RG-179: scripted shots of the planet viewer: v4 seam dropouts (magenta clear colour, both emit modes) and v5 far layer shots at P3 (+ P1 / P2 shots for the repo).
     //   --stream-run shots|agent  [--planet-do seams|shots|all (default all)]  [--planet-seam-sites fc,p2,p2e]  [--planet-seam-alts 5,120,600]  [--planet-shot-w 960]
-    public sealed partial class Kn5TestRunner
+    public sealed partial class WhatIfRunner
     {
         RenderTexture shotRt; Texture2D shotTex; int shotW = 960, shotH = 540;
 
