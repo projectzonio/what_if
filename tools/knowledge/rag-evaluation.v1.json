@@ -365,6 +365,18 @@
         "wiki/entity/workshop.md",
         "agent_pool/shared/reviews/WI-031.md"
       ]
+    },
+    {
+      "id": "wi-zonio-unity-reality1-https",
+      "query": "ZonioHudPanel ZonioDesk3D ZonioLabBeacon HTTPS-only dashboardUrl UpstreamPathPrefix interaktivní viewer",
+      "top": 5,
+      "expectedAny": [
+        "engine-unity/WhatIf/Assets/Scripts/Workshop/ZonioHudPanel.cs",
+        "src/WhatIf.Workshop.Server/ZonioReadObserver.cs",
+        "wiki/entity/workshop.md",
+        "agent_pool/shared/reviews/WI-032.md",
+        "agent_pool/shared/reviews/WI-033.md"
+      ]
     }
   ]
 }
