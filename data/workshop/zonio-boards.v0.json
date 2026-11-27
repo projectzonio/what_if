@@ -1,0 +1,428 @@
+{
+  "protocol": "v0",
+  "catalogVersion": "zonio-boards.v0",
+  "notes": "Estimated physical dimensions and colors are provisional (navrh, nezmereno).",
+  "boards": [
+    {
+      "boardId": "esp32-c6-devkitc-1-v1.2",
+      "socId": "esp32c6",
+      "identityStatus": "provisional-board-match",
+      "usbKind": "usb-c",
+      "widthMm": 28.0,
+      "lengthMm": 55.0,
+      "thicknessMm": 1.6,
+      "pinPitchMm": 2.54,
+      "dimensionsProvisional": true,
+      "pcbColorHex": "#1B5E20",
+      "statusLedGpio": 8,
+      "bootButtonGpio": 9,
+      "notes": "Official Espressif board record; provisional-board-match for hatchery_c6 (navrh, nezmereno).",
+      "pins": [
+        { "pinId": "3v3", "label": "3V3", "poleRole": "V+", "direction": "out", "nominalVoltageV": 3.3, "localXMm": -11.43, "localYMm": 1.6, "localZMm": -20.32, "gender": "M" },
+        { "pinId": "5v", "label": "5V", "poleRole": "V+", "direction": "in", "nominalVoltageV": 5.0, "localXMm": 11.43, "localYMm": 1.6, "localZMm": -20.32, "gender": "M" },
+        { "pinId": "gnd", "label": "GND", "poleRole": "GND", "direction": "bidir", "nominalVoltageV": 0.0, "localXMm": -11.43, "localYMm": 1.6, "localZMm": -17.78, "gender": "M" },
+        { "pinId": "gpio_2", "label": "IO2/1WIRE", "poleRole": "SIG_D", "direction": "bidir", "nominalVoltageV": 3.3, "localXMm": -11.43, "localYMm": 1.6, "localZMm": -12.7, "gender": "M" },
+        { "pinId": "gpio_3", "label": "IO3/SLOT2", "poleRole": "PWM", "direction": "out", "nominalVoltageV": 3.3, "localXMm": -11.43, "localYMm": 1.6, "localZMm": -10.16, "gender": "M" },
+        { "pinId": "gpio_6", "label": "IO6/PWM_SDA", "poleRole": "PWM", "direction": "bidir", "nominalVoltageV": 3.3, "localXMm": -11.43, "localYMm": 1.6, "localZMm": -5.08, "gender": "M" },
+        { "pinId": "gpio_7", "label": "IO7/TACHO_SCL", "poleRole": "SIG_D", "direction": "bidir", "nominalVoltageV": 3.3, "localXMm": -11.43, "localYMm": 1.6, "localZMm": -2.54, "gender": "M" },
+        { "pinId": "gpio_8", "label": "IO8/RGB", "poleRole": "SIG_D", "direction": "out", "nominalVoltageV": 3.3, "localXMm": -11.43, "localYMm": 1.6, "localZMm": 0.0, "gender": "M" },
+        { "pinId": "gpio_9", "label": "IO9/BOOT", "poleRole": "SIG_D", "direction": "in", "nominalVoltageV": 3.3, "localXMm": -11.43, "localYMm": 1.6, "localZMm": 2.54, "gender": "M" },
+        { "pinId": "gpio_10", "label": "IO10/SLOT0", "poleRole": "PWM", "direction": "out", "nominalVoltageV": 3.3, "localXMm": -11.43, "localYMm": 1.6, "localZMm": 5.08, "gender": "M" },
+        { "pinId": "gpio_11", "label": "IO11/SLOT1", "poleRole": "PWM", "direction": "out", "nominalVoltageV": 3.3, "localXMm": -11.43, "localYMm": 1.6, "localZMm": 7.62, "gender": "M" },
+        { "pinId": "gpio_15", "label": "IO15/FIND", "poleRole": "SIG_D", "direction": "in", "nominalVoltageV": 3.3, "localXMm": 11.43, "localYMm": 1.6, "localZMm": -12.7, "gender": "M" },
+        { "pinId": "gpio_18", "label": "IO18/SLOT3", "poleRole": "PWM", "direction": "out", "nominalVoltageV": 3.3, "localXMm": 11.43, "localYMm": 1.6, "localZMm": -5.08, "gender": "M" },
+        { "pinId": "gpio_19", "label": "IO19/SLOT4", "poleRole": "PWM", "direction": "out", "nominalVoltageV": 3.3, "localXMm": 11.43, "localYMm": 1.6, "localZMm": -2.54, "gender": "M" },
+        { "pinId": "gpio_20", "label": "IO20/SLOT5", "poleRole": "PWM", "direction": "out", "nominalVoltageV": 3.3, "localXMm": 11.43, "localYMm": 1.6, "localZMm": 0.0, "gender": "M" },
+        { "pinId": "gpio_21", "label": "IO21/SLOT6", "poleRole": "SIG_D", "direction": "out", "nominalVoltageV": 3.3, "localXMm": 11.43, "localYMm": 1.6, "localZMm": 2.54, "gender": "M" }
+      ]
+    },
+    {
+      "boardId": "lolin-s2-mini-project-profile",
+      "socId": "esp32s2",
+      "identityStatus": "firmware-evidence",
+      "usbKind": "usb-c",
+      "widthMm": 25.4,
+      "lengthMm": 34.3,
+      "thicknessMm": 1.6,
+      "pinPitchMm": 2.54,
+      "dimensionsProvisional": true,
+      "pcbColorHex": "#4A148C",
+      "statusLedGpio": 15,
+      "bootButtonGpio": 0,
+      "notes": "Third-party project profile (ESP32-S2FNR2; GPIO26-32 occupied by flash/PSRAM). Dimensions provisional (navrh, nezmereno).",
+      "pins": [
+        { "pinId": "3v3", "label": "3V3", "poleRole": "V+", "direction": "out", "nominalVoltageV": 3.3, "localXMm": -10.16, "localYMm": 1.6, "localZMm": -12.7, "gender": "M" },
+        { "pinId": "vbus", "label": "VBUS", "poleRole": "V+", "direction": "in", "nominalVoltageV": 5.0, "localXMm": 10.16, "localYMm": 1.6, "localZMm": -12.7, "gender": "M" },
+        { "pinId": "gnd", "label": "GND", "poleRole": "GND", "direction": "bidir", "nominalVoltageV": 0.0, "localXMm": -10.16, "localYMm": 1.6, "localZMm": -10.16, "gender": "M" },
+        { "pinId": "gpio_0", "label": "IO0/BOOT", "poleRole": "SIG_D", "direction": "in", "nominalVoltageV": 3.3, "localXMm": -10.16, "localYMm": 1.6, "localZMm": -7.62, "gender": "M" },
+        { "pinId": "gpio_1", "label": "IO1/SLOT0", "poleRole": "ADC", "direction": "in", "nominalVoltageV": 3.3, "localXMm": -10.16, "localYMm": 1.6, "localZMm": -5.08, "gender": "M" },
+        { "pinId": "gpio_2", "label": "IO2/SLOT1", "poleRole": "SIG_D", "direction": "bidir", "nominalVoltageV": 3.3, "localXMm": -10.16, "localYMm": 1.6, "localZMm": -2.54, "gender": "M" },
+        { "pinId": "gpio_3", "label": "IO3/SLOT2", "poleRole": "SIG_D", "direction": "bidir", "nominalVoltageV": 3.3, "localXMm": -10.16, "localYMm": 1.6, "localZMm": 0.0, "gender": "M" },
+        { "pinId": "gpio_4", "label": "IO4/SLOT3", "poleRole": "SIG_D", "direction": "bidir", "nominalVoltageV": 3.3, "localXMm": -10.16, "localYMm": 1.6, "localZMm": 2.54, "gender": "M" },
+        { "pinId": "gpio_5", "label": "IO5/SLOT4", "poleRole": "SIG_D", "direction": "bidir", "nominalVoltageV": 3.3, "localXMm": -10.16, "localYMm": 1.6, "localZMm": 5.08, "gender": "M" },
+        { "pinId": "gpio_6", "label": "IO6/SLOT5", "poleRole": "SIG_D", "direction": "bidir", "nominalVoltageV": 3.3, "localXMm": -10.16, "localYMm": 1.6, "localZMm": 7.62, "gender": "M" },
+        { "pinId": "gpio_7", "label": "IO7/HEAT_S6", "poleRole": "SIG_D", "direction": "bidir", "nominalVoltageV": 3.3, "localXMm": -10.16, "localYMm": 1.6, "localZMm": 10.16, "gender": "M" },
+        { "pinId": "gpio_9", "label": "IO9/COOL", "poleRole": "SIG_D", "direction": "out", "nominalVoltageV": 3.3, "localXMm": 10.16, "localYMm": 1.6, "localZMm": -7.62, "gender": "M" },
+        { "pinId": "gpio_11", "label": "IO11/FAN_PWM", "poleRole": "PWM", "direction": "out", "nominalVoltageV": 3.3, "localXMm": 10.16, "localYMm": 1.6, "localZMm": -5.08, "gender": "M" },
+        { "pinId": "gpio_12", "label": "IO12/FREEZE", "poleRole": "SIG_D", "direction": "in", "nominalVoltageV": 3.3, "localXMm": 10.16, "localYMm": 1.6, "localZMm": -2.54, "gender": "M" },
+        { "pinId": "gpio_13", "label": "IO13/COND", "poleRole": "SIG_D", "direction": "in", "nominalVoltageV": 3.3, "localXMm": 10.16, "localYMm": 1.6, "localZMm": 0.0, "gender": "M" },
+        { "pinId": "gpio_15", "label": "IO15/LED", "poleRole": "SIG_D", "direction": "out", "nominalVoltageV": 3.3, "localXMm": 10.16, "localYMm": 1.6, "localZMm": 2.54, "gender": "M" },
+        { "pinId": "gpio_37", "label": "IO37/RX", "poleRole": "SIG_D", "direction": "in", "nominalVoltageV": 3.3, "localXMm": 10.16, "localYMm": 1.6, "localZMm": 7.62, "gender": "M" },
+        { "pinId": "gpio_39", "label": "IO39/TX", "poleRole": "SIG_D", "direction": "out", "nominalVoltageV": 3.3, "localXMm": 10.16, "localYMm": 1.6, "localZMm": 10.16, "gender": "M" }
+      ]
+    },
+    {
+      "boardId": "esp32-c3-super-mini-project-profile",
+      "socId": "esp32c3",
+      "identityStatus": "firmware-evidence",
+      "usbKind": "usb-c",
+      "widthMm": 18.0,
+      "lengthMm": 22.5,
+      "thicknessMm": 1.6,
+      "pinPitchMm": 2.54,
+      "dimensionsProvisional": true,
+      "pcbColorHex": "#0D47A1",
+      "statusLedGpio": 8,
+      "bootButtonGpio": 9,
+      "notes": "Third-party generic profile (firmware-evidence on COM11; availableHeaderGpios omitted intentionally). Dimensions provisional (navrh, nezmereno).",
+      "pins": [
+        { "pinId": "3v3", "label": "3V3", "poleRole": "V+", "direction": "out", "nominalVoltageV": 3.3, "localXMm": -7.62, "localYMm": 1.6, "localZMm": -7.62, "gender": "M" },
+        { "pinId": "5v", "label": "5V", "poleRole": "V+", "direction": "in", "nominalVoltageV": 5.0, "localXMm": 7.62, "localYMm": 1.6, "localZMm": -7.62, "gender": "M" },
+        { "pinId": "gnd", "label": "GND", "poleRole": "GND", "direction": "bidir", "nominalVoltageV": 0.0, "localXMm": -7.62, "localYMm": 1.6, "localZMm": -5.08, "gender": "M" },
+        { "pinId": "gpio_2", "label": "IO2/LED", "poleRole": "SIG_D", "direction": "out", "nominalVoltageV": 3.3, "localXMm": -7.62, "localYMm": 1.6, "localZMm": -2.54, "gender": "M" },
+        { "pinId": "gpio_4", "label": "IO4/REED_OLED_SDA", "poleRole": "SIG_D", "direction": "bidir", "nominalVoltageV": 3.3, "localXMm": -7.62, "localYMm": 1.6, "localZMm": 0.0, "gender": "M" },
+        { "pinId": "gpio_5", "label": "IO5/OLED_SCL", "poleRole": "SIG_D", "direction": "bidir", "nominalVoltageV": 3.3, "localXMm": -7.62, "localYMm": 1.6, "localZMm": 2.54, "gender": "M" },
+        { "pinId": "gpio_8", "label": "IO8/SDA_LED", "poleRole": "SIG_D", "direction": "bidir", "nominalVoltageV": 3.3, "localXMm": 7.62, "localYMm": 1.6, "localZMm": -2.54, "gender": "M" },
+        { "pinId": "gpio_9", "label": "IO9/SCL_BOOT", "poleRole": "SIG_D", "direction": "bidir", "nominalVoltageV": 3.3, "localXMm": 7.62, "localYMm": 1.6, "localZMm": 0.0, "gender": "M" }
+      ]
+    },
+    {
+      "boardId": "wemos-d1-mini",
+      "socId": "esp8266",
+      "identityStatus": "provisional",
+      "usbKind": "micro-usb",
+      "widthMm": 25.6,
+      "lengthMm": 34.2,
+      "thicknessMm": 1.6,
+      "pinPitchMm": 2.54,
+      "dimensionsProvisional": true,
+      "pcbColorHex": "#1565C0",
+      "statusLedGpio": 2,
+      "bootButtonGpio": 0,
+      "notes": "Fallback profile without capability DB board record; D1=GPIO5, D2=GPIO4, D6=GPIO12. Dimensions provisional (navrh, nezmereno).",
+      "pins": [
+        { "pinId": "3v3", "label": "3V3", "poleRole": "V+", "direction": "out", "nominalVoltageV": 3.3, "localXMm": -10.16, "localYMm": 1.6, "localZMm": -12.7, "gender": "M" },
+        { "pinId": "5v", "label": "5V", "poleRole": "V+", "direction": "in", "nominalVoltageV": 5.0, "localXMm": 10.16, "localYMm": 1.6, "localZMm": -12.7, "gender": "M" },
+        { "pinId": "gnd", "label": "GND", "poleRole": "GND", "direction": "bidir", "nominalVoltageV": 0.0, "localXMm": -10.16, "localYMm": 1.6, "localZMm": -10.16, "gender": "M" },
+        { "pinId": "gpio_0", "label": "D3/IO0", "poleRole": "SIG_D", "direction": "bidir", "nominalVoltageV": 3.3, "localXMm": -10.16, "localYMm": 1.6, "localZMm": -5.08, "gender": "M" },
+        { "pinId": "gpio_2", "label": "D4/LED", "poleRole": "SIG_D", "direction": "out", "nominalVoltageV": 3.3, "localXMm": -10.16, "localYMm": 1.6, "localZMm": -2.54, "gender": "M" },
+        { "pinId": "gpio_4", "label": "D2/SDA_BTN", "poleRole": "SIG_D", "direction": "bidir", "nominalVoltageV": 3.3, "localXMm": 10.16, "localYMm": 1.6, "localZMm": -5.08, "gender": "M" },
+        { "pinId": "gpio_5", "label": "D1/SCL_RELAY", "poleRole": "SIG_D", "direction": "bidir", "nominalVoltageV": 3.3, "localXMm": 10.16, "localYMm": 1.6, "localZMm": -2.54, "gender": "M" },
+        { "pinId": "gpio_12", "label": "D6/FIND_GATE", "poleRole": "SIG_D", "direction": "in", "nominalVoltageV": 3.3, "localXMm": 10.16, "localYMm": 1.6, "localZMm": 2.54, "gender": "M" }
+      ]
+    },
+    {
+      "boardId": "esp32-wroom-devkit",
+      "socId": "esp32",
+      "identityStatus": "provisional",
+      "usbKind": "micro-usb",
+      "widthMm": 28.0,
+      "lengthMm": 55.0,
+      "thicknessMm": 1.6,
+      "pinPitchMm": 2.54,
+      "dimensionsProvisional": true,
+      "pcbColorHex": "#212121",
+      "statusLedGpio": 2,
+      "bootButtonGpio": 0,
+      "notes": "Provisional classic ESP32 DevKit profile (no boards[] record in capability DB). Dimensions provisional (navrh, nezmereno).",
+      "pins": [
+        { "pinId": "3v3", "label": "3V3", "poleRole": "V+", "direction": "out", "nominalVoltageV": 3.3, "localXMm": -11.43, "localYMm": 1.6, "localZMm": -20.32, "gender": "M" },
+        { "pinId": "vin", "label": "VIN", "poleRole": "V+", "direction": "in", "nominalVoltageV": 5.0, "localXMm": 11.43, "localYMm": 1.6, "localZMm": -20.32, "gender": "M" },
+        { "pinId": "gnd", "label": "GND", "poleRole": "GND", "direction": "bidir", "nominalVoltageV": 0.0, "localXMm": -11.43, "localYMm": 1.6, "localZMm": -17.78, "gender": "M" },
+        { "pinId": "gpio_0", "label": "IO0/BOOT", "poleRole": "SIG_D", "direction": "in", "nominalVoltageV": 3.3, "localXMm": -11.43, "localYMm": 1.6, "localZMm": -12.7, "gender": "M" },
+        { "pinId": "gpio_2", "label": "IO2/LED", "poleRole": "SIG_D", "direction": "out", "nominalVoltageV": 3.3, "localXMm": -11.43, "localYMm": 1.6, "localZMm": -10.16, "gender": "M" },
+        { "pinId": "gpio_16", "label": "IO16/PWM0", "poleRole": "PWM", "direction": "out", "nominalVoltageV": 3.3, "localXMm": 11.43, "localYMm": 1.6, "localZMm": -12.7, "gender": "M" },
+        { "pinId": "gpio_17", "label": "IO17/PWM1", "poleRole": "PWM", "direction": "out", "nominalVoltageV": 3.3, "localXMm": 11.43, "localYMm": 1.6, "localZMm": -10.16, "gender": "M" },
+        { "pinId": "gpio_18", "label": "IO18/RLY_EN", "poleRole": "SIG_D", "direction": "out", "nominalVoltageV": 3.3, "localXMm": 11.43, "localYMm": 1.6, "localZMm": -7.62, "gender": "M" },
+        { "pinId": "gpio_19", "label": "IO19/RLY_HEAT", "poleRole": "SIG_D", "direction": "out", "nominalVoltageV": 3.3, "localXMm": 11.43, "localYMm": 1.6, "localZMm": -5.08, "gender": "M" },
+        { "pinId": "gpio_21", "label": "IO21/RLY_COOL", "poleRole": "SIG_D", "direction": "out", "nominalVoltageV": 3.3, "localXMm": 11.43, "localYMm": 1.6, "localZMm": -2.54, "gender": "M" },
+        { "pinId": "gpio_25", "label": "IO25/PWM_DE", "poleRole": "PWM", "direction": "out", "nominalVoltageV": 3.3, "localXMm": -11.43, "localYMm": 1.6, "localZMm": 0.0, "gender": "M" },
+        { "pinId": "gpio_26", "label": "IO26/RS485_RX", "poleRole": "SIG_D", "direction": "in", "nominalVoltageV": 3.3, "localXMm": -11.43, "localYMm": 1.6, "localZMm": 2.54, "gender": "M" },
+        { "pinId": "gpio_27", "label": "IO27/RS485_TX", "poleRole": "SIG_D", "direction": "out", "nominalVoltageV": 3.3, "localXMm": -11.43, "localYMm": 1.6, "localZMm": 5.08, "gender": "M" },
+        { "pinId": "gpio_32", "label": "IO32/FREEZE", "poleRole": "SIG_D", "direction": "in", "nominalVoltageV": 3.3, "localXMm": -11.43, "localYMm": 1.6, "localZMm": 7.62, "gender": "M" },
+        { "pinId": "gpio_33", "label": "IO33/COND", "poleRole": "SIG_D", "direction": "in", "nominalVoltageV": 3.3, "localXMm": -11.43, "localYMm": 1.6, "localZMm": 10.16, "gender": "M" },
+        { "pinId": "gpio_34", "label": "IO34/DEFROST", "poleRole": "SIG_D", "direction": "in", "nominalVoltageV": 3.3, "localXMm": -11.43, "localYMm": 1.6, "localZMm": 12.7, "gender": "M" }
+      ]
+    },
+    {
+      "boardId": "esp32-s3-devkit",
+      "socId": "esp32s3",
+      "identityStatus": "provisional",
+      "usbKind": "usb-c",
+      "widthMm": 28.0,
+      "lengthMm": 55.0,
+      "thicknessMm": 1.6,
+      "pinPitchMm": 2.54,
+      "dimensionsProvisional": true,
+      "pcbColorHex": "#1B5E20",
+      "statusLedGpio": 2,
+      "bootButtonGpio": 0,
+      "notes": "Provisional ESP32-S3 DevKit profile (no boards[] record in capability DB). Dimensions provisional (navrh, nezmereno).",
+      "pins": [
+        { "pinId": "3v3", "label": "3V3", "poleRole": "V+", "direction": "out", "nominalVoltageV": 3.3, "localXMm": -11.43, "localYMm": 1.6, "localZMm": -20.32, "gender": "M" },
+        { "pinId": "5v", "label": "5V", "poleRole": "V+", "direction": "in", "nominalVoltageV": 5.0, "localXMm": 11.43, "localYMm": 1.6, "localZMm": -20.32, "gender": "M" },
+        { "pinId": "gnd", "label": "GND", "poleRole": "GND", "direction": "bidir", "nominalVoltageV": 0.0, "localXMm": -11.43, "localYMm": 1.6, "localZMm": -17.78, "gender": "M" },
+        { "pinId": "gpio_0", "label": "IO0/BOOT", "poleRole": "SIG_D", "direction": "in", "nominalVoltageV": 3.3, "localXMm": -11.43, "localYMm": 1.6, "localZMm": -12.7, "gender": "M" },
+        { "pinId": "gpio_2", "label": "IO2/LED", "poleRole": "SIG_D", "direction": "out", "nominalVoltageV": 3.3, "localXMm": -11.43, "localYMm": 1.6, "localZMm": -10.16, "gender": "M" },
+        { "pinId": "gpio_3", "label": "IO3/RLY_DN", "poleRole": "SIG_D", "direction": "out", "nominalVoltageV": 3.3, "localXMm": -11.43, "localYMm": 1.6, "localZMm": -7.62, "gender": "M" },
+        { "pinId": "gpio_4", "label": "IO4/PWM_UP", "poleRole": "PWM", "direction": "out", "nominalVoltageV": 3.3, "localXMm": -11.43, "localYMm": 1.6, "localZMm": -5.08, "gender": "M" },
+        { "pinId": "gpio_5", "label": "IO5/PWM_BTN", "poleRole": "PWM", "direction": "bidir", "nominalVoltageV": 3.3, "localXMm": -11.43, "localYMm": 1.6, "localZMm": -2.54, "gender": "M" },
+        { "pinId": "gpio_6", "label": "IO6/TACHO_SUP", "poleRole": "SIG_D", "direction": "in", "nominalVoltageV": 3.3, "localXMm": -11.43, "localYMm": 1.6, "localZMm": 0.0, "gender": "M" },
+        { "pinId": "gpio_7", "label": "IO7/TACHO_EXT", "poleRole": "SIG_D", "direction": "in", "nominalVoltageV": 3.3, "localXMm": -11.43, "localYMm": 1.6, "localZMm": 2.54, "gender": "M" },
+        { "pinId": "gpio_15", "label": "IO15/BYPASS", "poleRole": "SIG_D", "direction": "out", "nominalVoltageV": 3.3, "localXMm": 11.43, "localYMm": 1.6, "localZMm": -7.62, "gender": "M" }
+      ]
+    }
+  ],
+  "modules": [
+    {
+      "moduleId": "bme280-i2c",
+      "category": "sensor-i2c",
+      "widthMm": 11.5,
+      "lengthMm": 15.0,
+      "heightMm": 3.0,
+      "dimensionsProvisional": true,
+      "notes": "I2C temp/humidity/pressure breakout (navrh, nezmereno).",
+      "pins": [
+        { "pinId": "vcc", "label": "VCC", "poleRole": "V+", "direction": "in", "nominalVoltageV": 3.3, "localXMm": -3.81, "localYMm": 1.6, "localZMm": -5.08, "gender": "M" },
+        { "pinId": "gnd", "label": "GND", "poleRole": "GND", "direction": "in", "nominalVoltageV": 0.0, "localXMm": -1.27, "localYMm": 1.6, "localZMm": -5.08, "gender": "M" },
+        { "pinId": "scl", "label": "SCL", "poleRole": "SIG_D", "direction": "in", "nominalVoltageV": 3.3, "localXMm": 1.27, "localYMm": 1.6, "localZMm": -5.08, "gender": "M" },
+        { "pinId": "sda", "label": "SDA", "poleRole": "SIG_D", "direction": "bidir", "nominalVoltageV": 3.3, "localXMm": 3.81, "localYMm": 1.6, "localZMm": -5.08, "gender": "M" }
+      ]
+    },
+    {
+      "moduleId": "veml7700-i2c",
+      "category": "sensor-i2c",
+      "widthMm": 16.5,
+      "lengthMm": 16.5,
+      "heightMm": 3.0,
+      "dimensionsProvisional": true,
+      "notes": "I2C ambient lux breakout (navrh, nezmereno).",
+      "pins": [
+        { "pinId": "vcc", "label": "VCC", "poleRole": "V+", "direction": "in", "nominalVoltageV": 3.3, "localXMm": -3.81, "localYMm": 1.6, "localZMm": -5.08, "gender": "M" },
+        { "pinId": "gnd", "label": "GND", "poleRole": "GND", "direction": "in", "nominalVoltageV": 0.0, "localXMm": -1.27, "localYMm": 1.6, "localZMm": -5.08, "gender": "M" },
+        { "pinId": "scl", "label": "SCL", "poleRole": "SIG_D", "direction": "in", "nominalVoltageV": 3.3, "localXMm": 1.27, "localYMm": 1.6, "localZMm": -5.08, "gender": "M" },
+        { "pinId": "sda", "label": "SDA", "poleRole": "SIG_D", "direction": "bidir", "nominalVoltageV": 3.3, "localXMm": 3.81, "localYMm": 1.6, "localZMm": -5.08, "gender": "M" }
+      ]
+    },
+    {
+      "moduleId": "ssd1306-oled",
+      "category": "display",
+      "widthMm": 38.0,
+      "lengthMm": 19.0,
+      "heightMm": 4.0,
+      "dimensionsProvisional": true,
+      "notes": "128x32 I2C OLED display (navrh, nezmereno).",
+      "pins": [
+        { "pinId": "gnd", "label": "GND", "poleRole": "GND", "direction": "in", "nominalVoltageV": 0.0, "localXMm": -3.81, "localYMm": 1.6, "localZMm": -7.62, "gender": "M" },
+        { "pinId": "vcc", "label": "VCC", "poleRole": "V+", "direction": "in", "nominalVoltageV": 3.3, "localXMm": -1.27, "localYMm": 1.6, "localZMm": -7.62, "gender": "M" },
+        { "pinId": "scl", "label": "SCL", "poleRole": "SIG_D", "direction": "in", "nominalVoltageV": 3.3, "localXMm": 1.27, "localYMm": 1.6, "localZMm": -7.62, "gender": "M" },
+        { "pinId": "sda", "label": "SDA", "poleRole": "SIG_D", "direction": "bidir", "nominalVoltageV": 3.3, "localXMm": 3.81, "localYMm": 1.6, "localZMm": -7.62, "gender": "M" }
+      ]
+    },
+    {
+      "moduleId": "st7735-tft",
+      "category": "display",
+      "widthMm": 35.0,
+      "lengthMm": 56.0,
+      "heightMm": 6.0,
+      "dimensionsProvisional": true,
+      "notes": "1.8-inch 160x128 SPI TFT display (navrh, nezmereno).",
+      "pins": [
+        { "pinId": "vcc", "label": "VCC", "poleRole": "V+", "direction": "in", "nominalVoltageV": 3.3, "localXMm": -8.89, "localYMm": 1.6, "localZMm": -25.4, "gender": "M" },
+        { "pinId": "gnd", "label": "GND", "poleRole": "GND", "direction": "in", "nominalVoltageV": 0.0, "localXMm": -6.35, "localYMm": 1.6, "localZMm": -25.4, "gender": "M" },
+        { "pinId": "cs", "label": "CS", "poleRole": "SIG_D", "direction": "in", "nominalVoltageV": 3.3, "localXMm": -3.81, "localYMm": 1.6, "localZMm": -25.4, "gender": "M" },
+        { "pinId": "rst", "label": "RST", "poleRole": "SIG_D", "direction": "in", "nominalVoltageV": 3.3, "localXMm": -1.27, "localYMm": 1.6, "localZMm": -25.4, "gender": "M" },
+        { "pinId": "dc", "label": "DC", "poleRole": "SIG_D", "direction": "in", "nominalVoltageV": 3.3, "localXMm": 1.27, "localYMm": 1.6, "localZMm": -25.4, "gender": "M" },
+        { "pinId": "mosi", "label": "MOSI", "poleRole": "SIG_D", "direction": "in", "nominalVoltageV": 3.3, "localXMm": 3.81, "localYMm": 1.6, "localZMm": -25.4, "gender": "M" },
+        { "pinId": "sclk", "label": "SCLK", "poleRole": "SIG_D", "direction": "in", "nominalVoltageV": 3.3, "localXMm": 6.35, "localYMm": 1.6, "localZMm": -25.4, "gender": "M" },
+        { "pinId": "bl", "label": "BL", "poleRole": "SIG_D", "direction": "in", "nominalVoltageV": 3.3, "localXMm": 8.89, "localYMm": 1.6, "localZMm": -25.4, "gender": "M" }
+      ]
+    },
+    {
+      "moduleId": "ld2402-radar",
+      "category": "sensor-radar",
+      "widthMm": 20.0,
+      "lengthMm": 20.0,
+      "heightMm": 4.5,
+      "dimensionsProvisional": true,
+      "notes": "24 GHz mmWave radar UART+IO module (navrh, nezmereno).",
+      "pins": [
+        { "pinId": "vcc", "label": "VCC", "poleRole": "V+", "direction": "in", "nominalVoltageV": 3.3, "localXMm": -5.08, "localYMm": 1.6, "localZMm": -7.62, "gender": "M" },
+        { "pinId": "gnd", "label": "GND", "poleRole": "GND", "direction": "in", "nominalVoltageV": 0.0, "localXMm": -2.54, "localYMm": 1.6, "localZMm": -7.62, "gender": "M" },
+        { "pinId": "tx", "label": "TX", "poleRole": "SIG_D", "direction": "out", "nominalVoltageV": 3.3, "localXMm": 0.0, "localYMm": 1.6, "localZMm": -7.62, "gender": "M" },
+        { "pinId": "rx", "label": "RX", "poleRole": "SIG_D", "direction": "in", "nominalVoltageV": 3.3, "localXMm": 2.54, "localYMm": 1.6, "localZMm": -7.62, "gender": "M" },
+        { "pinId": "io", "label": "OUT", "poleRole": "SIG_D", "direction": "out", "nominalVoltageV": 3.3, "localXMm": 5.08, "localYMm": 1.6, "localZMm": -7.62, "gender": "M" }
+      ]
+    },
+    {
+      "moduleId": "reed-switch",
+      "category": "sensor-reed",
+      "widthMm": 14.0,
+      "lengthMm": 32.0,
+      "heightMm": 6.0,
+      "dimensionsProvisional": true,
+      "notes": "Dry contact reed switch sensor (navrh, nezmereno).",
+      "pins": [
+        { "pinId": "sig", "label": "SIG", "poleRole": "SIG_D", "direction": "out", "nominalVoltageV": 3.3, "localXMm": -1.27, "localYMm": 1.6, "localZMm": -12.7, "gender": "M" },
+        { "pinId": "gnd", "label": "GND", "poleRole": "GND", "direction": "bidir", "nominalVoltageV": 0.0, "localXMm": 1.27, "localYMm": 1.6, "localZMm": -12.7, "gender": "M" }
+      ]
+    },
+    {
+      "moduleId": "relay-1ch",
+      "category": "relay",
+      "widthMm": 26.0,
+      "lengthMm": 43.0,
+      "heightMm": 18.0,
+      "dimensionsProvisional": true,
+      "notes": "1-channel relay module (navrh, nezmereno).",
+      "pins": [
+        { "pinId": "vcc", "label": "VCC", "poleRole": "V+", "direction": "in", "nominalVoltageV": 5.0, "localXMm": -2.54, "localYMm": 1.6, "localZMm": -17.78, "gender": "M" },
+        { "pinId": "gnd", "label": "GND", "poleRole": "GND", "direction": "in", "nominalVoltageV": 0.0, "localXMm": 0.0, "localYMm": 1.6, "localZMm": -17.78, "gender": "M" },
+        { "pinId": "in1", "label": "IN1", "poleRole": "SIG_D", "direction": "in", "nominalVoltageV": 3.3, "localXMm": 2.54, "localYMm": 1.6, "localZMm": -17.78, "gender": "M" }
+      ]
+    },
+    {
+      "moduleId": "relay-2ch",
+      "category": "relay",
+      "widthMm": 39.0,
+      "lengthMm": 51.0,
+      "heightMm": 18.5,
+      "dimensionsProvisional": true,
+      "notes": "2-channel relay module (navrh, nezmereno).",
+      "pins": [
+        { "pinId": "vcc", "label": "VCC", "poleRole": "V+", "direction": "in", "nominalVoltageV": 5.0, "localXMm": -3.81, "localYMm": 1.6, "localZMm": -20.32, "gender": "M" },
+        { "pinId": "gnd", "label": "GND", "poleRole": "GND", "direction": "in", "nominalVoltageV": 0.0, "localXMm": -1.27, "localYMm": 1.6, "localZMm": -20.32, "gender": "M" },
+        { "pinId": "in1", "label": "IN1", "poleRole": "SIG_D", "direction": "in", "nominalVoltageV": 3.3, "localXMm": 1.27, "localYMm": 1.6, "localZMm": -20.32, "gender": "M" },
+        { "pinId": "in2", "label": "IN2", "poleRole": "SIG_D", "direction": "in", "nominalVoltageV": 3.3, "localXMm": 3.81, "localYMm": 1.6, "localZMm": -20.32, "gender": "M" }
+      ]
+    },
+    {
+      "moduleId": "relay-3ch",
+      "category": "relay",
+      "widthMm": 55.0,
+      "lengthMm": 55.0,
+      "heightMm": 18.5,
+      "dimensionsProvisional": true,
+      "notes": "3-channel relay module (navrh, nezmereno).",
+      "pins": [
+        { "pinId": "vcc", "label": "VCC", "poleRole": "V+", "direction": "in", "nominalVoltageV": 5.0, "localXMm": -5.08, "localYMm": 1.6, "localZMm": -22.86, "gender": "M" },
+        { "pinId": "gnd", "label": "GND", "poleRole": "GND", "direction": "in", "nominalVoltageV": 0.0, "localXMm": -2.54, "localYMm": 1.6, "localZMm": -22.86, "gender": "M" },
+        { "pinId": "in1", "label": "IN1", "poleRole": "SIG_D", "direction": "in", "nominalVoltageV": 3.3, "localXMm": 0.0, "localYMm": 1.6, "localZMm": -22.86, "gender": "M" },
+        { "pinId": "in2", "label": "IN2", "poleRole": "SIG_D", "direction": "in", "nominalVoltageV": 3.3, "localXMm": 2.54, "localYMm": 1.6, "localZMm": -22.86, "gender": "M" },
+        { "pinId": "in3", "label": "IN3", "poleRole": "SIG_D", "direction": "in", "nominalVoltageV": 3.3, "localXMm": 5.08, "localYMm": 1.6, "localZMm": -22.86, "gender": "M" }
+      ]
+    },
+    {
+      "moduleId": "pwm-010v",
+      "category": "pwm-driver",
+      "widthMm": 24.0,
+      "lengthMm": 33.0,
+      "heightMm": 10.0,
+      "dimensionsProvisional": true,
+      "notes": "0-10V PWM converter/driver module (navrh, nezmereno).",
+      "pins": [
+        { "pinId": "vcc", "label": "VCC", "poleRole": "V+", "direction": "in", "nominalVoltageV": 12.0, "localXMm": -3.81, "localYMm": 1.6, "localZMm": -12.7, "gender": "M" },
+        { "pinId": "gnd", "label": "GND", "poleRole": "GND", "direction": "in", "nominalVoltageV": 0.0, "localXMm": -1.27, "localYMm": 1.6, "localZMm": -12.7, "gender": "M" },
+        { "pinId": "pwm_in", "label": "PWM", "poleRole": "PWM", "direction": "in", "nominalVoltageV": 3.3, "localXMm": 1.27, "localYMm": 1.6, "localZMm": -12.7, "gender": "M" },
+        { "pinId": "v_out", "label": "0-10V", "poleRole": "SIG_A", "direction": "out", "nominalVoltageV": 10.0, "localXMm": 3.81, "localYMm": 1.6, "localZMm": -12.7, "gender": "F" }
+      ]
+    },
+    {
+      "moduleId": "rs485-uart",
+      "category": "rs485",
+      "widthMm": 22.0,
+      "lengthMm": 44.0,
+      "heightMm": 12.0,
+      "dimensionsProvisional": true,
+      "notes": "UART to RS-485 transceiver module (navrh, nezmereno).",
+      "pins": [
+        { "pinId": "vcc", "label": "VCC", "poleRole": "V+", "direction": "in", "nominalVoltageV": 3.3, "localXMm": -5.08, "localYMm": 1.6, "localZMm": -17.78, "gender": "M" },
+        { "pinId": "gnd", "label": "GND", "poleRole": "GND", "direction": "in", "nominalVoltageV": 0.0, "localXMm": -2.54, "localYMm": 1.6, "localZMm": -17.78, "gender": "M" },
+        { "pinId": "rx", "label": "RO", "poleRole": "SIG_D", "direction": "out", "nominalVoltageV": 3.3, "localXMm": 0.0, "localYMm": 1.6, "localZMm": -17.78, "gender": "M" },
+        { "pinId": "tx", "label": "DI", "poleRole": "SIG_D", "direction": "in", "nominalVoltageV": 3.3, "localXMm": 2.54, "localYMm": 1.6, "localZMm": -17.78, "gender": "M" },
+        { "pinId": "de", "label": "DE_RE", "poleRole": "SIG_D", "direction": "in", "nominalVoltageV": 3.3, "localXMm": 5.08, "localYMm": 1.6, "localZMm": -17.78, "gender": "M" }
+      ]
+    },
+    {
+      "moduleId": "tacho-input",
+      "category": "probe-tacho-input",
+      "widthMm": 18.0,
+      "lengthMm": 22.0,
+      "heightMm": 8.0,
+      "dimensionsProvisional": true,
+      "notes": "Open-collector EC fan tachometer input interface (navrh, nezmereno).",
+      "pins": [
+        { "pinId": "tacho", "label": "TACHO", "poleRole": "SIG_D", "direction": "out", "nominalVoltageV": 3.3, "localXMm": -1.27, "localYMm": 1.6, "localZMm": -7.62, "gender": "M" },
+        { "pinId": "gnd", "label": "GND", "poleRole": "GND", "direction": "bidir", "nominalVoltageV": 0.0, "localXMm": 1.27, "localYMm": 1.6, "localZMm": -7.62, "gender": "M" }
+      ]
+    }
+  ],
+  "protoBoards": [
+    {
+      "protoId": "breadboard-400",
+      "kind": "breadboard",
+      "cols": 10,
+      "rows": 30,
+      "pinPitchMm": 2.54,
+      "hasPowerRails": true,
+      "dimensionsProvisional": true,
+      "notes": "400-point solderless breadboard; 30 rows x 10 cols + power rails (navrh, nezmereno).",
+      "holes": [
+        { "pinId": "rail_top_pos", "label": "+3V3/5V", "poleRole": "V+", "direction": "bidir", "nominalVoltageV": 3.3, "localXMm": -25.4, "localYMm": 8.5, "localZMm": -38.1, "gender": "F" },
+        { "pinId": "rail_top_neg", "label": "GND", "poleRole": "GND", "direction": "bidir", "nominalVoltageV": 0.0, "localXMm": -22.86, "localYMm": 8.5, "localZMm": -38.1, "gender": "F" },
+        { "pinId": "a1", "label": "A1", "poleRole": "SIG_D", "direction": "bidir", "nominalVoltageV": 3.3, "localXMm": -12.7, "localYMm": 8.5, "localZMm": -35.56, "gender": "F" },
+        { "pinId": "e1", "label": "E1", "poleRole": "SIG_D", "direction": "bidir", "nominalVoltageV": 3.3, "localXMm": -2.54, "localYMm": 8.5, "localZMm": -35.56, "gender": "F" },
+        { "pinId": "f1", "label": "F1", "poleRole": "SIG_D", "direction": "bidir", "nominalVoltageV": 3.3, "localXMm": 2.54, "localYMm": 8.5, "localZMm": -35.56, "gender": "F" },
+        { "pinId": "j1", "label": "J1", "poleRole": "SIG_D", "direction": "bidir", "nominalVoltageV": 3.3, "localXMm": 12.7, "localYMm": 8.5, "localZMm": -35.56, "gender": "F" },
+        { "pinId": "rail_bot_pos", "label": "+3V3/5V", "poleRole": "V+", "direction": "bidir", "nominalVoltageV": 3.3, "localXMm": 22.86, "localYMm": 8.5, "localZMm": -38.1, "gender": "F" },
+        { "pinId": "rail_bot_neg", "label": "GND", "poleRole": "GND", "direction": "bidir", "nominalVoltageV": 0.0, "localXMm": 25.4, "localYMm": 8.5, "localZMm": -38.1, "gender": "F" }
+      ]
+    },
+    {
+      "protoId": "perfboard-50x70",
+      "kind": "perfboard",
+      "cols": 18,
+      "rows": 24,
+      "pinPitchMm": 2.54,
+      "hasPowerRails": false,
+      "dimensionsProvisional": true,
+      "notes": "50x70 mm prototyping perfboard (18x24 pads, 2.54 mm pitch; navrh, nezmereno).",
+      "holes": [
+        { "pinId": "p_0_0", "label": "P0,0", "poleRole": "SIG_D", "direction": "bidir", "nominalVoltageV": 3.3, "localXMm": -21.59, "localYMm": 1.6, "localZMm": -29.21, "gender": "F" },
+        { "pinId": "p_17_0", "label": "P17,0", "poleRole": "SIG_D", "direction": "bidir", "nominalVoltageV": 3.3, "localXMm": 21.59, "localYMm": 1.6, "localZMm": -29.21, "gender": "F" },
+        { "pinId": "p_0_23", "label": "P0,23", "poleRole": "SIG_D", "direction": "bidir", "nominalVoltageV": 3.3, "localXMm": -21.59, "localYMm": 1.6, "localZMm": 29.21, "gender": "F" },
+        { "pinId": "p_17_23", "label": "P17,23", "poleRole": "SIG_D", "direction": "bidir", "nominalVoltageV": 3.3, "localXMm": 21.59, "localYMm": 1.6, "localZMm": 29.21, "gender": "F" }
+      ]
+    }
+  ],
+  "familyBindings": [
+    { "familyId": "weather", "socId": "esp8266", "boardId": "wemos-d1-mini", "moduleIds": ["bme280-i2c", "veml7700-i2c"], "protoId": "breadboard-400" },
+    { "familyId": "weather_c3", "socId": "esp32c3", "boardId": "esp32-c3-super-mini-project-profile", "moduleIds": ["bme280-i2c", "veml7700-i2c", "ssd1306-oled"], "protoId": "breadboard-400" },
+    { "familyId": "grow_led", "socId": "esp32", "boardId": "esp32-wroom-devkit", "moduleIds": ["pwm-010v"], "protoId": "" },
+    { "familyId": "ambient_light", "socId": "esp32", "boardId": "esp32-wroom-devkit", "moduleIds": ["pwm-010v"], "protoId": "" },
+    { "familyId": "heatpump_aa", "socId": "esp32", "boardId": "esp32-wroom-devkit", "moduleIds": ["pwm-010v", "relay-3ch", "rs485-uart"], "protoId": "perfboard-50x70" },
+    { "familyId": "hatchery_c6", "socId": "esp32c6", "boardId": "esp32-c6-devkitc-1-v1.2", "moduleIds": ["pwm-010v"], "protoId": "breadboard-400" },
+    { "familyId": "pwm_tester_s2", "socId": "esp32s2", "boardId": "lolin-s2-mini-project-profile", "moduleIds": [], "protoId": "breadboard-400" },
+    { "familyId": "radar", "socId": "esp32s2", "boardId": "lolin-s2-mini-project-profile", "moduleIds": ["ld2402-radar"], "protoId": "" },
+    { "familyId": "light", "socId": "esp8266", "boardId": "wemos-d1-mini", "moduleIds": ["relay-1ch"], "protoId": "" },
+    { "familyId": "simple_button", "socId": "esp8266", "boardId": "wemos-d1-mini", "moduleIds": ["relay-1ch"], "protoId": "" },
+    { "familyId": "blind", "socId": "esp32s3", "boardId": "esp32-s3-devkit", "moduleIds": ["relay-2ch"], "protoId": "" },
+    { "familyId": "hrv_s3", "socId": "esp32s3", "boardId": "esp32-s3-devkit", "moduleIds": ["pwm-010v", "tacho-input", "relay-1ch"], "protoId": "perfboard-50x70" },
+    { "familyId": "contact_c3", "socId": "esp32c3", "boardId": "esp32-c3-super-mini-project-profile", "moduleIds": ["reed-switch"], "protoId": "" },
+    { "familyId": "solax_bridge", "socId": "esp32c3", "boardId": "esp32-c3-super-mini-project-profile", "moduleIds": [], "protoId": "" },
+    { "familyId": "configgate", "socId": "esp32c6", "boardId": "esp32-c6-devkitc-1-v1.2", "moduleIds": [], "protoId": "" },
+    { "familyId": "greenhouse_vent_c6", "socId": "esp32c6", "boardId": "esp32-c6-devkitc-1-v1.2", "moduleIds": ["pwm-010v", "tacho-input"], "protoId": "" },
+    { "familyId": "boiler_s2", "socId": "esp32s2", "boardId": "lolin-s2-mini-project-profile", "moduleIds": [], "protoId": "" },
+    { "familyId": "hvac_s2", "socId": "esp32s2", "boardId": "lolin-s2-mini-project-profile", "moduleIds": ["relay-2ch", "pwm-010v"], "protoId": "perfboard-50x70" }
+  ]
+}
