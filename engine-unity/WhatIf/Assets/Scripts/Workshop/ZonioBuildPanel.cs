@@ -45,6 +45,7 @@ namespace WhatIf.Workshop.Client
         int _linkIdx;
 
         int _lastUnitsVersion = -1;
+        int _lastCatalogVersion = -1;
         int _lastRequestsVersion = -1;
         int _lastFloorIndex = int.MinValue;
 
@@ -61,12 +62,13 @@ namespace WhatIf.Workshop.Client
             if (!show) return;
 
             int floorIdx = Boot.CurrentIndex;
-            bool dirtyUnits = Zonio.UnitsVersion != _lastUnitsVersion || floorIdx != _lastFloorIndex;
+            bool dirtyUnits = Zonio.UnitsVersion != _lastUnitsVersion || Zonio.BoardCatalogVersion != _lastCatalogVersion || floorIdx != _lastFloorIndex;
             bool dirtyReq = Zonio.RequestsVersion != _lastRequestsVersion;
 
             if (dirtyUnits)
             {
                 _lastUnitsVersion = Zonio.UnitsVersion;
+                _lastCatalogVersion = Zonio.BoardCatalogVersion;
                 _lastFloorIndex = floorIdx;
                 RefreshModelLists();
                 RefreshUi();
@@ -133,6 +135,7 @@ namespace WhatIf.Workshop.Client
 
         void RefreshUi()
         {
+            int wireCount = Boot != null && Boot.UnitAssembler != null ? Boot.UnitAssembler.ActiveDupontWireCount : 0;
             bool canAssemble = Zonio.Capabilities != null && Zonio.Capabilities.canAssemble;
             if (!canAssemble)
             {
@@ -140,12 +143,12 @@ namespace WhatIf.Workshop.Client
                     ? Zonio.Capabilities.rejectReason
                     : "upstream-readonly";
                 _capText.color = new Color(1.0f, 0.55f, 0.35f);
-                _capText.text = "READ-ONLY (" + reason + ") | Units: " + _activeUnits.Count + " | Links: " + Zonio.Links.Count;
+                _capText.text = "READ-ONLY (" + reason + ") | Units: " + _activeUnits.Count + " | Links: " + Zonio.Links.Count + " | Wires: " + wireCount;
             }
             else
             {
                 _capText.color = new Color(0.55f, 0.95f, 0.65f);
-                _capText.text = "ASSEMBLY READY | Units: " + _activeUnits.Count + " | Links: " + Zonio.Links.Count + " | Rev: " + Zonio.CatalogRevision;
+                _capText.text = "ASSEMBLY READY | Units: " + _activeUnits.Count + " | Links: " + Zonio.Links.Count + " | Wires: " + wireCount + " | Rev: " + Zonio.CatalogRevision;
             }
 
             var fams = Zonio.Families;

@@ -18,9 +18,11 @@ namespace WhatIf.Workshop.Client
 
         public int ActiveUnitVisualCount { get; private set; }
         public int ActiveLinkVisualCount { get; private set; }
+        public int ActiveDupontWireCount { get; private set; }
 
         GameObject _root;
         ZonioBoardMeshBuilder _builder;
+        ZonioDupontWireRenderer _wireRenderer;
         Material _matRemoved;
         Material _matLinkOk;
         Material _matLinkErr;
@@ -48,6 +50,7 @@ namespace WhatIf.Workshop.Client
         {
             Shader s = LitShader != null ? LitShader : Shader.Find("Universal Render Pipeline/Lit");
             _builder = new ZonioBoardMeshBuilder(s);
+            _wireRenderer = new ZonioDupontWireRenderer(s);
             _matRemoved = MakeMat(s, new Color(0.38f, 0.40f, 0.44f));
             _matLinkOk = MakeMat(s, new Color(0.25f, 0.78f, 0.98f));
             _matLinkErr = MakeMat(s, new Color(0.95f, 0.35f, 0.20f));
@@ -61,6 +64,8 @@ namespace WhatIf.Workshop.Client
         void OnDestroy()
         {
             ClearVisuals();
+            _wireRenderer?.Dispose();
+            _wireRenderer = null;
             _builder?.Dispose();
             _builder = null;
             DestroyMat(_matRemoved);
@@ -95,6 +100,7 @@ namespace WhatIf.Workshop.Client
             _terminalPositions.Clear();
             ActiveUnitVisualCount = 0;
             ActiveLinkVisualCount = 0;
+            ActiveDupontWireCount = 0;
         }
 
         void Rebuild(int floorIndex)
@@ -174,6 +180,11 @@ namespace WhatIf.Workshop.Client
                 if (col != null) Destroy(col);
                 _spawned.Add(linkGo);
                 ActiveLinkVisualCount++;
+            }
+
+            if (_wireRenderer != null)
+            {
+                ActiveDupontWireCount = _wireRenderer.BuildWiresForFloor(units, links, Zonio.BoardCatalog, floorIndex, this, _root.transform, _spawned);
             }
         }
 
