@@ -545,6 +545,17 @@
         "wiki/entity/workshop.md",
         "agent_pool/shared/reviews/WI-050.md"
       ]
+    },
+    {
+      "id": "wi-zonio-board-catalog",
+      "query": "ZonioBoardCatalog zonio-boards.v0.json board-catalog FormatTerminalUid TerminalPinSpec",
+      "top": 5,
+      "expectedAny": [
+        "data/workshop/zonio-boards.v0.json",
+        "src/WhatIf.Workshop.Server/ZonioBoardCatalog.cs",
+        "wiki/entity/workshop.md",
+        "agent_pool/shared/reviews/WI-051.md"
+      ]
     }
   ]
 }

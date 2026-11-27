@@ -1,6 +1,6 @@
 # What If — task index
 
-50 ticketů. Stavy a dependencies: `task_pool.json`; tento index i tickety generuje `python agent_pool/scripts/pool.py render`.
+53 ticketů. Stavy a dependencies: `task_pool.json`; tento index i tickety generuje `python agent_pool/scripts/pool.py render`.
 
 | Ticket | Stav | P | Fáze | Agent/model | Dependencies | Název |
 |---|---|---|---|---|---|---|
@@ -52,5 +52,8 @@
 | [WI-046](tasks/WI-046.md) | done | P0 | W2 | claude/sonnet | WI-044 | Zonio Lab (Realita 1): oprava živého E2E (configgate retry, link_bridge HTTP a WorkshopAutomation) |
 | [WI-047](tasks/WI-047.md) | done | P2 | W1 | claude/sonnet | WI-025 | Dílna: přesun PlotKinds.Range300 do SiteModel.cs a rozšíření testů SiteLayout v WhatIf.Workshop.Server.Tests |
 | [WI-048](tasks/WI-048.md) | done | P2 | M3 | claude/sonnet | WI-022 | whatif-spatial: diagnostika a optimalizace Kernel K2 (normalize) proti C# |
-| [WI-049](tasks/WI-049.md) | todo | P1 | W2 | claude/sonnet | WI-046 | Zonio Lab (Realita 1): link.remove a matchPlain/outputPlain v WhatIf.Workshop.Server a Unity klientu |
-| [WI-050](tasks/WI-050.md) | todo | P1 | W2 | claude/sonnet | WI-040 | Zonio Lab (Realita 1): inventář ESP desek a periferií ze zrfw + Zonio wiki a návrh parametrické 3D knihovny (research) |
+| [WI-049](tasks/WI-049.md) | done | P1 | W2 | claude/sonnet | WI-046 | Zonio Lab (Realita 1): link.remove a matchPlain/outputPlain v WhatIf.Workshop.Server a Unity klientu |
+| [WI-050](tasks/WI-050.md) | done | P1 | W2 | claude/sonnet | WI-040 | Zonio Lab (Realita 1): inventář ESP desek a periferií ze zrfw + Zonio wiki a návrh parametrické 3D knihovny (research) |
+| [WI-051](tasks/WI-051.md) | done | P1 | W2 | claude/sonnet | WI-050 | Zonio Lab (Realita 1): katalog desek/periferií a DTO (ZonioBoardCatalog) |
+| [WI-052](tasks/WI-052.md) | todo | P1 | W2 | claude/sonnet | WI-051 | Zonio Lab (Realita 1): procedurální 3D generátor desek, modulů a protoboardů v Unity |
+| [WI-053](tasks/WI-053.md) | todo | P1 | W2 | claude/sonnet | WI-052 | Zonio Lab (Realita 1): Dupont vodiče a napojení na lokální zapojení a ZonioUnitLinkDef |

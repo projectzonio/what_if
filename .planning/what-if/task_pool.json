@@ -2505,7 +2505,7 @@
       "title": "Zonio Lab (Realita 1): link.remove a matchPlain/outputPlain v WhatIf.Workshop.Server a Unity klientu",
       "phase": "W2",
       "priority": "P1",
-      "status": "todo",
+      "status": "done",
       "dependencies": [
         "WI-046"
       ],
@@ -2526,14 +2526,29 @@
       "preferred_agent": "claude",
       "preferred_model": "sonnet",
       "write_scope": "src/WhatIf.Workshop.Server/ProtocolModels.cs, src/WhatIf.Workshop.Server/ZonioRequestStore.cs, src/WhatIf.Workshop.Server/ZonioUnitRegistry.cs, src/WhatIf.Workshop.Server/ZonioControlClient.cs, tests/WhatIf.Workshop.Server.Tests/ZonioUnitBridgeTests.cs, engine-unity/WhatIf/Assets/Scripts/Workshop/ZonioModels.cs, engine-unity/WhatIf/Assets/Scripts/Workshop/ZonioWorkshopClient.cs, engine-unity/WhatIf/Assets/Scripts/Workshop/ZonioBuildPanel.cs",
-      "risks": "Nesmí zasahovat do src/WhatIf.Workshop/** ani zonio_app/**; Unity compile-check nesmí zanechat soubory mimo artifacts/."
+      "risks": "Nesmí zasahovat do src/WhatIf.Workshop/** ani zonio_app/**; Unity compile-check nesmí zanechat soubory mimo artifacts/.",
+      "dispatch": {
+        "job_id": "20261127T173806239770Z_WI-049",
+        "agent": "claude",
+        "model": "sonnet",
+        "status": "complete",
+        "created_at": "2026-11-27T17:38:06Z",
+        "started_at": "2026-11-27T17:39:34Z",
+        "completed_at": "2026-11-27T17:46:38Z"
+      },
+      "evidence": [
+        "agent_pool/agents/claude/outbox/WI-049.md",
+        "agent_pool/shared/reviews/WI-049.md"
+      ],
+      "reviewer": "gemini-4-hydrogen-high-orchestrator",
+      "reviewed_at": "2026-11-27T17:57:43Z"
     },
     {
       "id": "WI-050",
       "title": "Zonio Lab (Realita 1): inventář ESP desek a periferií ze zrfw + Zonio wiki a návrh parametrické 3D knihovny (research)",
       "phase": "W2",
       "priority": "P1",
-      "status": "todo",
+      "status": "done",
       "dependencies": [
         "WI-040"
       ],
@@ -2554,7 +2569,119 @@
       "preferred_agent": "claude",
       "preferred_model": "sonnet",
       "write_scope": "architecture/workshop/ZONIO-3D-BOARDS-PERIPHERALS.md",
-      "risks": "zonio_app/** je přísně read-only; žádné stažené 3D modely ani necitované odhady desek."
+      "risks": "zonio_app/** je přísně read-only; žádné stažené 3D modely ani necitované odhady desek.",
+      "dispatch": {
+        "job_id": "20261127T173808539513Z_WI-050",
+        "agent": "claude",
+        "model": "sonnet",
+        "status": "complete",
+        "created_at": "2026-11-27T17:38:08Z",
+        "started_at": "2026-11-27T17:39:30Z",
+        "completed_at": "2026-11-27T17:42:23Z"
+      },
+      "evidence": [
+        "agent_pool/agents/claude/outbox/20261127T173808539513Z_WI-050.md",
+        "agent_pool/shared/reviews/WI-050.md"
+      ],
+      "reviewer": "gemini-4-hydrogen-high-orchestrator",
+      "reviewed_at": "2026-11-27T17:57:43Z"
+    },
+    {
+      "id": "WI-051",
+      "title": "Zonio Lab (Realita 1): katalog desek/periferií a DTO (ZonioBoardCatalog)",
+      "phase": "W2",
+      "priority": "P1",
+      "status": "done",
+      "dependencies": [
+        "WI-050"
+      ],
+      "role": "Implementation",
+      "effort": "S",
+      "goal": "Implementovat datový katalog a JsonUtility-kompatibilní DTO podle WI-050 (ZONIO-3D-BOARDS-PERIPHERALS.md §4–§5): data/workshop/zonio-boards.v0.json pro všech 6 SoC rodin z zonio_app/fw/zrfw, ZonioBoardCatalog.cs + GET /v0/zonio/board-catalog v WhatIf.Workshop.Server (v Realitě 2 vrací 404 zonio-observer-disabled), zrcadlení DTO v Unity ZonioModels.cs a jednotkové testy v ZonioBoardCatalogTests.cs.",
+      "scope": [
+        "data/workshop/zonio-boards.v0.json (nový), src/WhatIf.Workshop.Server/{ZonioBoardCatalog.cs,ProtocolModels.cs,WorkshopServerHost.cs}, engine-unity/WhatIf/Assets/Scripts/Workshop/ZonioModels.cs, tests/WhatIf.Workshop.Server.Tests/{ZonioBoardCatalogTests.cs,Program.cs}."
+      ],
+      "acceptance": [
+        "data/workshop/zonio-boards.v0.json pokrývá všech 6 SoC (esp32, esp32c3, esp32c6, esp32s3, esp8266, esp32s2), aktivní zrfw rodiny, profily desek (vč. identityStatus), breakout moduly a protoboardy (breadboard-400, perfboard-50x70) s piny a poznámkou provisional/návrh, nezměřeno u odhadnutých rozměrů.",
+        "ZonioBoardCatalog načítá a validuje katalog (unikátní boardId/moduleId/protoId a pinId, formát svorky <unitId>:pin:<pinId>), GET /v0/zonio/board-catalog vrací 200 v Realitě 1 a 404 zonio-observer-disabled v Realitě 2.",
+        "ZonioModels.cs zrcadlí DTO pro JsonUtility (bez Dictionary); ZonioBoardCatalogTests.cs, compile-check.ps1, check.ps1, verify-hygiene.ps1 a branch-scope.py exit 0."
+      ],
+      "verification": [
+        "Orchestrátor: ZonioBoardCatalogTests, compile-check.ps1, check.ps1, verify-hygiene.ps1 a shoda DTO s ZONIO-3D-BOARDS-PERIPHERALS.md §4.2."
+      ],
+      "preferred_agent": "claude",
+      "preferred_model": "sonnet",
+      "write_scope": "data/workshop/zonio-boards.v0.json, src/WhatIf.Workshop.Server/ZonioBoardCatalog.cs, src/WhatIf.Workshop.Server/ProtocolModels.cs, src/WhatIf.Workshop.Server/WorkshopServerHost.cs, engine-unity/WhatIf/Assets/Scripts/Workshop/ZonioModels.cs, tests/WhatIf.Workshop.Server.Tests/ZonioBoardCatalogTests.cs, tests/WhatIf.Workshop.Server.Tests/Program.cs",
+      "risks": "Preserve JsonUtility compatibility (no Dictionary); Reality 2 must return 404 zonio-observer-disabled; do not touch src/WhatIf.Workshop/** or zonio_app/**.",
+      "dispatch": {
+        "job_id": "20261127T180038141005Z_WI-051",
+        "agent": "claude",
+        "model": "sonnet",
+        "status": "complete",
+        "created_at": "2026-11-27T18:00:38Z",
+        "started_at": "2026-11-27T18:01:36Z",
+        "completed_at": "2026-11-27T18:10:47Z"
+      },
+      "evidence": [
+        "agent_pool/agents/claude/outbox/20261127T180038141005Z_WI-051.md",
+        "agent_pool/shared/reviews/WI-051.md"
+      ],
+      "reviewer": "gemini-4-hydrogen-high-orchestrator",
+      "reviewed_at": "2026-11-27T18:16:10Z"
+    },
+    {
+      "id": "WI-052",
+      "title": "Zonio Lab (Realita 1): procedurální 3D generátor desek, modulů a protoboardů v Unity",
+      "phase": "W2",
+      "priority": "P1",
+      "status": "todo",
+      "dependencies": [
+        "WI-051"
+      ],
+      "role": "Implementation",
+      "effort": "M",
+      "goal": "Nahradit zástupné kvádry/válce/koule v ZonioUnitAssembler.cs procedurálními 3D modely dev boardů (DPS, USB, Wi-Fi/RF modul, lišty 2,54 mm, stavová LED), breakout modulů a protoboardů podle katalogu z GET /v0/zonio/board-catalog a ZONIO-3D-BOARDS-PERIPHERALS.md §3 a změřit 1080p P95 / PeakWorkingSet64.",
+      "scope": [
+        "engine-unity/WhatIf/Assets/Scripts/Workshop/{ZonioBoardMeshBuilder.cs,ZonioUnitAssembler.cs,ZonioWorkshopClient.cs,ZonioDesk3D.cs}."
+      ],
+      "acceptance": [
+        "ZonioWorkshopClient stahuje /v0/zonio/board-catalog v Realitě 1; ZonioBoardMeshBuilder + ZonioUnitAssembler vykreslují parametrické 3D modely se sdílenými materiály/meshemi a svorkami.",
+        "Měření přes measure-reality1-assembly.ps1 (1080p P95 a PeakWorkingSet64) bez regrese oproti WI-040; compile-check.ps1, check.ps1, verify-hygiene.ps1 exit 0."
+      ],
+      "verification": [
+        "Orchestrátor: snímky/čísla z measure-reality1-assembly.ps1, compile-check.ps1, check.ps1, verify-hygiene.ps1."
+      ],
+      "preferred_agent": "claude",
+      "preferred_model": "sonnet",
+      "write_scope": "engine-unity/WhatIf/Assets/Scripts/Workshop/ZonioBoardMeshBuilder.cs, engine-unity/WhatIf/Assets/Scripts/Workshop/ZonioUnitAssembler.cs, engine-unity/WhatIf/Assets/Scripts/Workshop/ZonioWorkshopClient.cs, engine-unity/WhatIf/Assets/Scripts/Workshop/ZonioDesk3D.cs",
+      "risks": "Unity build/měření vyžaduje volné GPU/notebook a pozor na přepis Workshop.unity při build-client.ps1."
+    },
+    {
+      "id": "WI-053",
+      "title": "Zonio Lab (Realita 1): Dupont vodiče a napojení na lokální zapojení a ZonioUnitLinkDef",
+      "phase": "W2",
+      "priority": "P1",
+      "status": "todo",
+      "dependencies": [
+        "WI-052"
+      ],
+      "role": "Implementation",
+      "effort": "M",
+      "goal": "Implementovat ZonioDupontWireRenderer.cs pro vykreslení DupontWireSpec mezi unikátními ID svorek (<unitId>:pin:<pinId>) vč. hatchery -> pwm_tester a I2C/relé breakoutů, zachovat logické vazby ZonioUnitLinkDef a ověřit 1080p P95 / PeakWorkingSet64.",
+      "scope": [
+        "engine-unity/WhatIf/Assets/Scripts/Workshop/{ZonioDupontWireRenderer.cs,ZonioUnitAssembler.cs,ZonioBuildPanel.cs}, tools/whatif-workshop/measure-reality1-assembly.ps1."
+      ],
+      "acceptance": [
+        "Dupont vodiče s M/F koncovkami a barevným kódováním spojují konkrétní terminalUid mezi deskou, moduly a protoboardy při zachování ZonioUnitLinkDef.",
+        "measure-reality1-assembly.ps1, compile-check.ps1, check.ps1 a verify-hygiene.ps1 exit 0."
+      ],
+      "verification": [
+        "Orchestrátor: measure-reality1-assembly.ps1, compile-check.ps1, check.ps1, verify-hygiene.ps1."
+      ],
+      "preferred_agent": "claude",
+      "preferred_model": "sonnet",
+      "write_scope": "engine-unity/WhatIf/Assets/Scripts/Workshop/ZonioDupontWireRenderer.cs, engine-unity/WhatIf/Assets/Scripts/Workshop/ZonioUnitAssembler.cs, engine-unity/WhatIf/Assets/Scripts/Workshop/ZonioBuildPanel.cs, tools/whatif-workshop/measure-reality1-assembly.ps1",
+      "risks": "Sdílené meshe/materiály pro oblouky vodičů kvůli frame-time rozpočtu."
     }
   ],
   "pool_path": "agent_pool",
