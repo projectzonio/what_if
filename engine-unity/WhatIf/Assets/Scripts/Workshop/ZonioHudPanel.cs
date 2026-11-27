@@ -15,7 +15,9 @@ namespace WhatIf.Workshop.Client
     {
         public ZonioWorkshopClient Zonio;
         public bool AutomationMode;
+        public string DashboardUrlOverride;
 
+        public const string DefaultDashboardUrl = "https://localhost:3000/home.html";
         const int ChartW = 396;
         const int ChartH = 160;
 
@@ -31,7 +33,13 @@ namespace WhatIf.Workshop.Client
         readonly StringBuilder _sb = new StringBuilder(512);
         int _lastStateVersion = -1;
         int _lastSeriesVersion = -1;
-        string _dashboardUrl = "http://127.0.0.1:4173";
+        string _dashboardUrl = DefaultDashboardUrl;
+        bool _cliOverrideValid;
+        bool _cliOverrideInvalid;
+        string _lastRejectedUrl = "";
+
+        public string ActiveDashboardUrl => (_cliOverrideInvalid || !IsHttpsUrl(_dashboardUrl)) ? "" : _dashboardUrl;
+        public string LastRejectedDashboardUrl => _lastRejectedUrl;
 
         static readonly Color32 ColBg = new Color32(16, 20, 28, 235);
         static readonly Color32 ColGrid = new Color32(42, 50, 66, 255);
@@ -43,6 +51,7 @@ namespace WhatIf.Workshop.Client
         void Start()
         {
             BuildUi();
+            ApplyCliDashboardOverride();
             if (_canvas != null) _canvas.enabled = false;
         }
 
@@ -147,16 +156,66 @@ namespace WhatIf.Workshop.Client
             _btnText.alignment = TextAnchor.MiddleCenter;
         }
 
+        static bool IsHttpsUrl(string url)
+        {
+            return !string.IsNullOrWhiteSpace(url)
+                && Uri.TryCreate(url, UriKind.Absolute, out var uri)
+                && string.Equals(uri.Scheme, Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase);
+        }
+
+        void ApplyCliDashboardOverride()
+        {
+            if (string.IsNullOrEmpty(DashboardUrlOverride)) return;
+            if (IsHttpsUrl(DashboardUrlOverride))
+            {
+                _dashboardUrl = DashboardUrlOverride;
+                _cliOverrideValid = true;
+            }
+            else
+            {
+                _cliOverrideInvalid = true;
+                RejectDashboardUrl(DashboardUrlOverride);
+            }
+            UpdateButtonInteractable();
+        }
+
+        void RejectDashboardUrl(string url)
+        {
+            if (!string.Equals(_lastRejectedUrl, url, StringComparison.Ordinal))
+            {
+                _lastRejectedUrl = url;
+                Debug.Log("WORKSHOP zonio dashboardUrl rejected (https-only): " + url);
+            }
+        }
+
+        void UpdateButtonInteractable()
+        {
+            if (_openBtn != null)
+                _openBtn.interactable = !_cliOverrideInvalid && IsHttpsUrl(_dashboardUrl);
+        }
+
         void OnOpenDashboardClicked()
         {
             if (AutomationMode) return;
-            if (string.IsNullOrEmpty(_dashboardUrl)) return;
+            if (_cliOverrideInvalid || !IsHttpsUrl(_dashboardUrl)) return;
             Application.OpenURL(_dashboardUrl);
         }
 
         void UpdateStateText(ZonioStateResponse s)
         {
-            if (!string.IsNullOrEmpty(s.dashboardUrl)) _dashboardUrl = s.dashboardUrl;
+            if (!string.IsNullOrEmpty(s.dashboardUrl))
+            {
+                if (IsHttpsUrl(s.dashboardUrl))
+                {
+                    if (!_cliOverrideValid && !_cliOverrideInvalid)
+                        _dashboardUrl = s.dashboardUrl;
+                }
+                else
+                {
+                    RejectDashboardUrl(s.dashboardUrl);
+                }
+            }
+            UpdateButtonInteractable();
 
             _sb.Length = 0;
             _sb.Append("Conn: ").Append(s.connectionState).Append("   Sync: ").Append(s.syncMode).Append('\n');

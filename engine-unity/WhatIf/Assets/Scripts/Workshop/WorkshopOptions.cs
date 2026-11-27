@@ -23,6 +23,7 @@ namespace WhatIf.Workshop.Client
         public float MeasureSeconds = 60f;
         public string ShotDir;
         public string Reality1TestDir;
+        public string ZonioDashboardUrl;
 
         public static WorkshopOptions Parse(string[] args)
         {
@@ -40,6 +41,7 @@ namespace WhatIf.Workshop.Client
                     case "--workshop-measure-seconds": if (next != null && float.TryParse(next, NumberStyles.Float, CultureInfo.InvariantCulture, out float s)) o.MeasureSeconds = s; break;
                     case "--workshop-shot": o.ShotDir = next; break;
                     case "--workshop-reality1-test": o.Reality1TestDir = next; break;
+                    case "--zonio-dashboard-url": o.ZonioDashboardUrl = next; break;
                 }
             }
             return o;

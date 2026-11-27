@@ -96,7 +96,10 @@ try {
     if (-not $recJson.enabled -or $recJson.runId -ne 'run_002' -or $recJson.gapCount -lt 1 -or $recJson.seriesCount -le 0) {
         throw "Recovery JSON validation failed: $(Get-Content (Join-Path $recDir 'reality1-test.json') -Raw)"
     }
-    "Recovery verified: runId=$($recJson.runId) gapCount=$($recJson.gapCount) seriesCount=$($recJson.seriesCount)"
+    if ($recJson.dashboardUrl -ne 'https://localhost:3000/home.html' -or [string]::IsNullOrEmpty($recJson.dashboardUrlRejected)) {
+        throw "HTTPS-only dashboardUrl check failed: $(Get-Content (Join-Path $recDir 'reality1-test.json') -Raw)"
+    }
+    "Recovery verified: runId=$($recJson.runId) gapCount=$($recJson.gapCount) seriesCount=$($recJson.seriesCount) dashboardUrl=$($recJson.dashboardUrl) rejected=$($recJson.dashboardUrlRejected)"
 
     # 4. 1080p steady-state measurement (>= 30 s)
     Set-MockPhase 'stream'

@@ -19,6 +19,7 @@ namespace WhatIf.Workshop.Client
         public WorkshopOptions Options;
         public WorkshopClient Client;
         public ZonioWorkshopClient Zonio;
+        public ZonioHudPanel ZonioHud;
         public WorkshopWalker Walker;
         public ElevatorPanel Panel;
         public BuildingDef Header;      // header only: floors[] without columns / slots
@@ -55,7 +56,10 @@ namespace WhatIf.Workshop.Client
 
             bool isAuto = Options.DemoDir != null || Options.MeasureDir != null || Options.ShotDir != null || Options.Reality1TestDir != null;
             Zonio = gameObject.AddComponent<ZonioWorkshopClient>();
-            var zHud = gameObject.AddComponent<ZonioHudPanel>(); zHud.Zonio = Zonio; zHud.AutomationMode = isAuto;
+            ZonioHud = gameObject.AddComponent<ZonioHudPanel>();
+            ZonioHud.Zonio = Zonio;
+            ZonioHud.AutomationMode = isAuto;
+            ZonioHud.DashboardUrlOverride = Options.ZonioDashboardUrl;
             var zDesk = gameObject.AddComponent<ZonioDesk3D>(); zDesk.Boot = this; zDesk.Zonio = Zonio; zDesk.LitShader = LitShader;
             var zBeacon = gameObject.AddComponent<ZonioLabBeacon>(); zBeacon.Boot = this; zBeacon.Zonio = Zonio; zBeacon.LitShader = LitShader;
 

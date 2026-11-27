@@ -113,6 +113,8 @@ namespace WhatIf.Workshop.Client
 
             var s = Boot.Zonio.LatestState ?? new ZonioStateResponse();
             var ci = CultureInfo.InvariantCulture;
+            string dashUrl = Boot.ZonioHud != null ? Boot.ZonioHud.ActiveDashboardUrl : "";
+            string dashRejected = Boot.ZonioHud != null ? Boot.ZonioHud.LastRejectedDashboardUrl : "";
             var json = "{\n"
                 + "  \"enabled\": true,\n"
                 + "  \"runId\": \"" + Esc(s.runId) + "\",\n"
@@ -121,6 +123,8 @@ namespace WhatIf.Workshop.Client
                 + "  \"gapCount\": " + s.gapCount + ",\n"
                 + "  \"resyncRequired\": " + (s.resyncRequired ? "true" : "false") + ",\n"
                 + "  \"labActivityState\": \"" + Esc(s.labActivityState) + "\",\n"
+                + "  \"dashboardUrl\": \"" + Esc(dashUrl) + "\",\n"
+                + "  \"dashboardUrlRejected\": \"" + Esc(dashRejected) + "\",\n"
                 + "  \"seriesCount\": " + Boot.Zonio.Series.Count + ",\n"
                 + "  \"lastDisplayLatencyMs\": " + Boot.Zonio.LastDisplayLatencyMs.ToString("F3", ci) + "\n"
                 + "}\n";
