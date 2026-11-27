@@ -15,11 +15,17 @@ namespace WhatIf.Workshop.Client
 
         GameObject _root;
         Light _spot;
+        Material _frameMat;
+        Material _topMat;
         Material _lampMat;
         Material _zoneMat;
+        Material _assemblyPadMat;
+        Material _dockAccentMat;
         int _lastStateVersion = -1;
 
         public static readonly Vector3 DeskPosition = new Vector3(67.8f, 0f, 48.8f);
+        // návrh, nezměřeno: top surface Y of Tabletop (0.78 + 0.08/2) for Reality 1 assembly mat.
+        public const float DeskSurfaceY = 0.82f;
 
         void Start()
         {
@@ -29,8 +35,12 @@ namespace WhatIf.Workshop.Client
 
         void OnDestroy()
         {
+            if (_frameMat != null) Destroy(_frameMat);
+            if (_topMat != null) Destroy(_topMat);
             if (_lampMat != null) Destroy(_lampMat);
             if (_zoneMat != null) Destroy(_zoneMat);
+            if (_assemblyPadMat != null) Destroy(_assemblyPadMat);
+            if (_dockAccentMat != null) Destroy(_dockAccentMat);
         }
 
         void Update()
@@ -49,24 +59,31 @@ namespace WhatIf.Workshop.Client
         void BuildDesk()
         {
             Shader s = LitShader != null ? LitShader : Shader.Find("Universal Render Pipeline/Lit");
-            var frameMat = MakeMat(s, new Color(0.24f, 0.26f, 0.30f));
-            var topMat = MakeMat(s, new Color(0.42f, 0.44f, 0.48f));
+            _frameMat = MakeMat(s, new Color(0.24f, 0.26f, 0.30f));
+            _topMat = MakeMat(s, new Color(0.42f, 0.44f, 0.48f));
             _lampMat = MakeMat(s, new Color(0.3f, 0.8f, 1.0f));
             _zoneMat = MakeMat(s, new Color(0.3f, 0.8f, 1.0f));
+            _assemblyPadMat = MakeMat(s, new Color(0.14f, 0.22f, 0.28f));
+            _dockAccentMat = MakeMat(s, new Color(0.22f, 0.52f, 0.68f));
 
             _root = new GameObject("ZonioDesk3D");
             _root.transform.SetParent(transform, false);
             _root.transform.position = DeskPosition;
 
-            Box("Tabletop", new Vector3(0f, 0.78f, 0f), new Vector3(1.6f, 0.08f, 0.9f), topMat);
-            Box("LegFL", new Vector3(-0.72f, 0.37f, -0.37f), new Vector3(0.08f, 0.74f, 0.08f), frameMat);
-            Box("LegFR", new Vector3(0.72f, 0.37f, -0.37f), new Vector3(0.08f, 0.74f, 0.08f), frameMat);
-            Box("LegBL", new Vector3(-0.72f, 0.37f, 0.37f), new Vector3(0.08f, 0.74f, 0.08f), frameMat);
-            Box("LegBR", new Vector3(0.72f, 0.37f, 0.37f), new Vector3(0.08f, 0.74f, 0.08f), frameMat);
+            Box("Tabletop", new Vector3(0f, 0.78f, 0f), new Vector3(1.6f, 0.08f, 0.9f), _topMat);
+            // Reality 1 assembly pad & docking zone on Tabletop (návrh, nezměřeno).
+            Box("AssemblyPad", new Vector3(0f, DeskSurfaceY + 0.002f, 0.02f), new Vector3(1.12f, 0.004f, 0.62f), _assemblyPadMat);
+            Box("DockZoneFront", new Vector3(0f, DeskSurfaceY + 0.0045f, -0.28f), new Vector3(1.12f, 0.002f, 0.015f), _dockAccentMat);
+            Box("DockZoneBack", new Vector3(0f, DeskSurfaceY + 0.0045f, 0.32f), new Vector3(1.12f, 0.002f, 0.015f), _dockAccentMat);
 
-            Box("MastL", new Vector3(-0.65f, 1.40f, 0.35f), new Vector3(0.07f, 1.24f, 0.07f), frameMat);
-            Box("MastR", new Vector3(0.65f, 1.40f, 0.35f), new Vector3(0.07f, 1.24f, 0.07f), frameMat);
-            Box("Arm", new Vector3(0f, 1.98f, 0.15f), new Vector3(1.36f, 0.06f, 0.46f), frameMat);
+            Box("LegFL", new Vector3(-0.72f, 0.37f, -0.37f), new Vector3(0.08f, 0.74f, 0.08f), _frameMat);
+            Box("LegFR", new Vector3(0.72f, 0.37f, -0.37f), new Vector3(0.08f, 0.74f, 0.08f), _frameMat);
+            Box("LegBL", new Vector3(-0.72f, 0.37f, 0.37f), new Vector3(0.08f, 0.74f, 0.08f), _frameMat);
+            Box("LegBR", new Vector3(0.72f, 0.37f, 0.37f), new Vector3(0.08f, 0.74f, 0.08f), _frameMat);
+
+            Box("MastL", new Vector3(-0.65f, 1.40f, 0.35f), new Vector3(0.07f, 1.24f, 0.07f), _frameMat);
+            Box("MastR", new Vector3(0.65f, 1.40f, 0.35f), new Vector3(0.07f, 1.24f, 0.07f), _frameMat);
+            Box("Arm", new Vector3(0f, 1.98f, 0.15f), new Vector3(1.36f, 0.06f, 0.46f), _frameMat);
 
             Box("LampBar", new Vector3(0f, 1.93f, 0f), new Vector3(1.20f, 0.05f, 0.14f), _lampMat);
             Box("ZoneStrip", new Vector3(0f, 0.78f, -0.46f), new Vector3(1.40f, 0.07f, 0.04f), _zoneMat);
