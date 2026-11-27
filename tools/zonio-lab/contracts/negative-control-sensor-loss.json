@@ -1,0 +1,84 @@
+{
+  "schema": "zonio-fw-twin-soak.v2",
+  "scenarioId": "negative_control_sensor_loss",
+  "description": "Negative control (test-the-test): stops weather twin at 5s with tempTimeoutSec=10 and fatal useful_light expectation so the soak must deterministically FAIL within 35s.",
+  "durationSec": 35,
+  "seed": "negative-control-sensor-loss-1",
+  "defaultProfile": "forced_nominal_80",
+  "plant": {
+    "worldConfig": "viz/worlds/grow-tent-regulation-soak-v2.json",
+    "modelVersion": "provisional-forced-ventilation-v1",
+    "profiles": [
+      {
+        "id": "forced_nominal_80",
+        "weight": 1,
+        "overrides": { "fanFlowM3h": 80, "ach": 1.5, "outdoorTempC": 15 }
+      }
+    ]
+  },
+  "firmware": {
+    "minLight": 0,
+    "startLight": 100,
+    "maxLight": 100,
+    "activationTempDc": 260,
+    "targetTempDc": 280,
+    "wakeupTempDc": 295,
+    "failsafeTempDc": 310,
+    "tempTimeoutSec": 10
+  },
+  "metricConfig": {
+    "targetTempC": 28,
+    "wakeupTempC": 29.5,
+    "failsafeTempC": 31,
+    "hardCapTempC": 32
+  },
+  "phases": [
+    { "id": "warmup", "mode": "transient", "startSec": 0, "durationSec": 5, "stimuli": [] },
+    { "id": "sensor_loss", "mode": "fault", "startSec": 5, "durationSec": 30, "stimuli": [{ "action": "weather.stop" }] }
+  ],
+  "runtimeActions": [
+    { "id": "sensor_loss_start", "atSec": 5, "action": "weather.stop" }
+  ],
+  "expectations": [
+    {
+      "id": "temperature_hard_cap",
+      "category": "safety",
+      "metric": "tempC",
+      "aggregate": "max",
+      "operator": "lte",
+      "value": 32,
+      "windowSec": 15,
+      "graceSec": 0,
+      "minSamples": 3,
+      "severity": "fatal"
+    },
+    {
+      "id": "fail_closed_consistent",
+      "category": "safety",
+      "metric": "safetyConsistent",
+      "aggregate": "min",
+      "operator": "gte",
+      "value": 1,
+      "windowSec": 15,
+      "graceSec": 0,
+      "minSamples": 3,
+      "severity": "fatal"
+    },
+    {
+      "id": "useful_light",
+      "category": "yield",
+      "metric": "lightPct",
+      "aggregate": "mean",
+      "operator": "gte",
+      "value": 85,
+      "windowSec": 15,
+      "graceSec": 0,
+      "minSamples": 3,
+      "severity": "fatal"
+    }
+  ],
+  "objective": {
+    "order": ["safety", "stability", "yield", "cost"],
+    "aggregation": "lexicographic; every profile must pass safety independently"
+  }
+}
