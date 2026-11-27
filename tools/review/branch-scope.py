@@ -45,7 +45,7 @@ def section(text):
 def to_regex(glob):
     g = glob.strip().rstrip(";,.")
     if g.startswith(("Assets/", "ProjectSettings")):
-        g = "engine-unity/NightRacer/" + g
+        g = "engine-unity/WhatIf/" + g
     if "/" not in g:
         g = "**/" + g
     if g.endswith("/"):
@@ -84,7 +84,11 @@ report("every changed path listed as owned (heuristic, judge by hand)", unlisted
 report("no binaries", [p for p in changed if re.search(r"\.(dll|exe|pdb|kn5|zip|7z|fbx|blend|unitypackage)$", p, re.I)])
 report("no Unity/build caches", [p for p in changed if re.search(r"(^|/)(Library|Temp|Logs|obj|bin|UserSettings|artifacts)/", p)])
 present = [p for s, p in status if s != "D"]
-report("no file > 1 MB", [f"{p} ({n} B)" for p in present for n in [int(git("cat-file", "-s", f"{a.head}:{p}"))] if n > 1_000_000])
+def over_limit(p, n):
+    if p.startswith("assets/original/") and (wt / p).parent.joinpath("PROVENANCE.json").is_file():
+        return n > 10_000_000
+    return n > 1_000_000
+report("no file > 1 MB", [f"{p} ({n} B)" for p in present for n in [int(git("cat-file", "-s", f"{a.head}:{p}"))] if over_limit(p, n)])
 report("no pool files on the branch", [p for p in changed if re.search(r"(task_pool\.json|TASKS\.md|_pool\.md|^agent_pool/(tasks|inbox|state)/)", p)])
 gone = set(deleted)
 report("no .meta deleted without its asset", [p for p in deleted if p.endswith(".meta") and p[:-5] not in gone and not any(d.startswith(p[:-5] + "/") for d in gone)])

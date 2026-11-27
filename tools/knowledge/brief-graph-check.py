@@ -94,7 +94,7 @@ def parse_ownership(path, include_ro):
 def norm(p, tracked):
     p = p.replace("\\", "/")
     if p.startswith("Assets/") or p.startswith("ProjectSettings/"):
-        p = "engine-unity/What If/" + p
+        p = "engine-unity/WhatIf/" + p
     p = re.sub(r"\*\*?$", "", p).replace("*", "").rstrip("/")
     if "/" not in p:  # bare file name: any directory
         hits = [t for t in tracked if t.endswith("/" + p) or t == p]

@@ -65,6 +65,26 @@
         "WI-014",
         "WI-015"
       ]
+    },
+    {
+      "id": "M4",
+      "name": "Import z race_game (RG-237) a sjednocení Unity/knihoven",
+      "gate": "Unity projekt WhatIf, sjednocené C# knihovny a nástroje jsou v repu what_if se zelenými branami check/hygiene/compile-check.",
+      "required_tasks": [
+        "WI-027"
+      ]
+    },
+    {
+      "id": "W2",
+      "name": "Zonio Lab — Realita 1 Dílny",
+      "gate": "Stejný Grow LED + weather twin experiment spuštěný v npm bez Unity, pozorovaný v .js zobrazovači i v Unity Dílně, s rozhodnutím z evidence v poolu.",
+      "required_tasks": [
+        "WI-028",
+        "WI-029",
+        "WI-030",
+        "WI-031",
+        "WI-032"
+      ]
     }
   ],
   "tasks": [
@@ -1501,6 +1521,182 @@
       ],
       "reviewer": "claude-opus-orchestrator",
       "reviewed_at": "2026-11-25T13:49:41Z"
+    },
+    {
+      "id": "WI-027",
+      "title": "Import výstupu RG-237 z race_game do what_if (Unity WhatIf, WhatIf.WorldGen, NightRacer.Vehicle*, nástroje)",
+      "phase": "M4",
+      "priority": "P0",
+      "status": "todo",
+      "dependencies": [],
+      "role": "Implementation",
+      "effort": "L",
+      "goal": "Převzít s historií filtrovaný výstup RG-237 (D:/workspace/race_game, whitelist tools/whatif-split/paths.txt) do what_if, vyčistit AC/KN5 zbytky a orphan .meta, zapojit importované projekty do WhatIf.sln + scripts/test.ps1 + scripts/verify-hygiene.ps1 + tools/whatif-workshop/ + tools/game-unity/compile-check.ps1 a ověřit zelené brány.",
+      "scope": [
+        "Klon D:/workspace/race_game do artifacts/tmp/rg237-import, git filter-repo podle D:/workspace/race_game/tools/whatif-split/paths.txt (vše na D:), merge --allow-unrelated-histories do větvě ticketu.",
+        "Vyřešit 25 add/add kolizí ve prospěch filtrované větve race_game (zkontrolovat komentář Export.cs); odstranit 5 AC/KN5 probe souborů v tools/worldgen/ a orphan engine-unity/WhatIf/Assets/Resources/scene.meta.",
+        "Přidat importované src/* a tests/* do WhatIf.sln; v scripts/test.ps1 zachovat rust/, tools/knowledge, agent_pool/scripts a WhatIf.Workshop*, označit NightRacer.Physics.PluginHost.Tests jako Outside a přidat tools/assets/test_*.py bez -I.",
+        "Upravit scripts/verify-hygiene.ps1 (povolit assets/original/** s platným PROVENANCE.json nad 1 MB do 10 MB pro nrv6.bank); opravit cesty engine-unity/NightRacer -> engine-unity/WhatIf v tools/game-unity/compile-check.ps1, tools/camera-unity/env.ps1, tools/whatif-workshop/env.ps1 a sync-workshop-dll.ps1 (build lokálního src/WhatIf.Workshop)."
+      ],
+      "acceptance": [
+        "0 cest kn5|Kn5|ac_|car-profile v HEAD ani importované historii (mimo povolené fallback CLI příznaky dle whatif-split-boundary.md §5).",
+        "5 AC/KN5 souborů v tools/worldgen/ a orphan engine-unity/WhatIf/Assets/Resources/scene.meta odstraněné.",
+        "scripts/check.ps1, scripts/verify-hygiene.ps1 a tools/review/branch-scope.py exit 0.",
+        "tools/game-unity/compile-check.ps1 (4 varianty: plná, -Retail, -Exclude, -Exclude -Retail proti Library/ScriptAssemblies z race_game) exit 0, 0 error(s)."
+      ],
+      "verification": [
+        "Orchestrátor: check.ps1, verify-hygiene.ps1, branch-scope.py, compile-check.ps1 4x a kontrola WhatIf.sln + git log historie."
+      ],
+      "preferred_agent": "claude",
+      "preferred_model": "sonnet",
+      "write_scope": "engine-unity/WhatIf/**, src/WhatIf.Planet/**, src/WhatIf.Planet.*/**, src/WhatIf.WorldGen/**, src/NightRacer.*/**, tests/WhatIf.Planet.*/**, tests/WhatIf.WorldGen.Tests/**, tests/NightRacer.*/**, schemas/**, assets/**, tools/worldgen/**, tools/whatif-anchors/**, tools/whatif-farlayer/**, tools/whatif-planet/**, tools/whatif-runtime/**, tools/whatif-surface/**, tools/whatif-viewer/**, tools/whatif-workshop/**, tools/game-unity/**, tools/benchmark-unity/**, tools/camera-unity/**, tools/agent-port/**, tools/assets/**, tools/car-asset/**, tools/physics-harness/**, tools/plugin-manifest/**, tools/sound-gen/**, tools/graphics-lab/**, tools/roadaudit/**, tools/racing/**, tools/veg-lab/**, WhatIf.sln, scripts/test.ps1, scripts/verify-hygiene.ps1",
+      "risks": "C: nesmí dostat žádný zápis ani mazání (PD-007): TEMP/TMP/TMPDIR a cache na D:. Merge historie nesmí přepsat novější what_if soubory mimo 25 snapshot kolizí (WhatIf.Workshop*, rust/, experiments/, research/, agent_pool/, .planning/, wiki/, scripts/check.ps1)."
+    },
+    {
+      "id": "WI-028",
+      "title": "Zonio Lab (Realita 1): lokální baseline, zdroje pravdy a čtecí kontrakt ZonioReadObserver (/v0/zonio/*)",
+      "phase": "W2",
+      "priority": "P0",
+      "status": "todo",
+      "dependencies": [],
+      "role": "Research",
+      "effort": "M",
+      "goal": "Ověřit skutečný lokální stav D:/workspace/zonio_app (větve, SHA, čtecí porty :4174/:4173/:5204/:3000, zonio-stack.js vs pool-supervisor.js) a napsat přesný read-only kontrakt pro WhatIf.Workshop.Server (ZonioReadObserver, /v0/zonio/*, WS /v0/events, /viewer/) v Realitě 1 (D-019, D-043).",
+      "scope": [
+        "Read-only průzkum D:/workspace/zonio_app: větve/HEAD SHA všech tří rep (zonio_app, what_if, race_game), zonio-stack.js vs pool-supervisor.js, bridge-read-api.mjs, event-bus.mjs, ai-routes.mjs, run-grow-led-soak.mjs, vanilla_v1.11/src/server/ai-bridge-routes.js.",
+        "Ověřit živou nebo reprodukovanou cestu run-grow-led-soak.mjs -> :4174 -> JSONL stopa -> pool.py review/alarms.jsonl (kde je claim, heartbeat, výsledek, WAIT_USER).",
+        "Výstup architecture/workshop/ZONIO-REALITY1-BASELINE.md: tabulka zdrojů pravdy s path:line, přesné DTO /v0/zonio/{state,series,runs}, stavový automat obnovy (CONTIGUOUS, CURSOR_EVICTED, NEW_RUN, FINISHED_ARCHIVE, UPSTREAM_OFFLINE) a otevřené volby pro uživatele (s doporučením)."
+      ],
+      "acceptance": [
+        "Každá cesta, port, endpoint, pole JSON a zámek má ověřený zdroj (path:line v zonio_app nebo what_if) nebo výslovnou značku „návrh, nezměřeno“.",
+        "zonio_app se neupravuje (0 změn mimo what_if worktree); žádné povely skutečnému HW.",
+        "Pokrývá detekci propadlého kurzoru eventsSince (CURSOR_EVICTED) a read-only mapování task_pool.json/alarms.jsonl na labActivityState.",
+        "verify-hygiene.ps1 a branch-scope.py exit 0."
+      ],
+      "verification": [
+        "Orchestrátor: otevřít aspoň 5 citací path:line v zonio_app a ověřit DTO proti ProtocolModels.cs (JsonUtility)."
+      ],
+      "preferred_agent": "claude",
+      "preferred_model": "sonnet",
+      "write_scope": "architecture/workshop/ZONIO-REALITY1-BASELINE.md",
+      "risks": "Nezaměnit 6 simulačních vrstev v zonio_app (Solax House Sim a Legacy JS twin jsou AI pasti); neopravovat zonio_app, jen číst a hlásit případné mezery."
+    },
+    {
+      "id": "WI-029",
+      "title": "Zonio Lab (Realita 1): protokol opakovatelného A/B experimentu (Grow LED + weather) a evidence pro pool",
+      "phase": "W2",
+      "priority": "P0",
+      "status": "todo",
+      "dependencies": [],
+      "role": "Research",
+      "effort": "M",
+      "goal": "Ověřit existující Grow LED + weather soak runner v D:/workspace/zonio_app a navrhnout protokol opakovatelného A/B experimentu v tools/zonio-lab/ (volání zonio_app na místě bez jeho změn): deterministický manifest vstupů, izolace souběhu, A/A a diskriminační brány (test-the-test) a formát evidence pro pool.py review.",
+      "scope": [
+        "Read-only průzkum D:/workspace/zonio_app/simulace/fw_twin_cpp/viz/{run-grow-led-soak.mjs,soak/*,scenarios/soak/grow-led-v4-feasible.json,build/*} a twin spouštění.",
+        "Zmapovat existující CLI parametry, provenance binárek (sha256), výstupní adresáře, izolaci MQTT prefixu / FWTWIN_CHIP_ID / NVS / portů :4174+ a co případně chybí pro A/B porovnání dvou buildů bez zásahu do zonio_app.",
+        "Výstup architecture/workshop/ZONIO-AB-EXPERIMENT-PROTOCOL.md: manifest běhu, A/B diff a návrh tolerancí (lux, °C, PWM % — „návrh, nezměřeno“), negativní kontrola (FAIL/INCONCLUSIVE), idempotentní formát evidence pro pool outbox/review a případný seznam návrhů změn v zonio_app pro uživatele."
+      ],
+      "acceptance": [
+        "Každé tvrzení o run-grow-led-soak.mjs a binary/soak rozhraní cituje path:line v zonio_app; všechna navržená čísla tolerancí mají značku „návrh, nezměřeno“.",
+        "zonio_app se neupravuje; wrapper návrh je jen v what_if (tools/zonio-lab/) podle pravidla external-tools-zonio.md.",
+        "Pokrývá A/A shodu, test-the-test negativní kontrolu, izolaci dvou souběžných běhů a rozlišení PASS/FAIL/INCONCLUSIVE v pool review.",
+        "verify-hygiene.ps1 a branch-scope.py exit 0."
+      ],
+      "verification": [
+        "Orchestrátor: ověřit 5 citací v run-grow-led-soak.mjs a soak/* proti zdroji."
+      ],
+      "preferred_agent": "claude",
+      "preferred_model": "sonnet",
+      "write_scope": "architecture/workshop/ZONIO-AB-EXPERIMENT-PROTOCOL.md",
+      "risks": "FW twiny běží wall-clock (pokud scénář používá FWTWIN_TIME_SCALE, ověřit v kódu, zda a jak funguje s grow-led-v4-feasible.json); žádný odhad doby běhu bez zdroje."
+    },
+    {
+      "id": "WI-030",
+      "title": "WhatIf.Workshop.Server: read-only ZonioReadObserver, /v0/zonio/* a lehký .js zobrazovač /viewer/",
+      "phase": "W2",
+      "priority": "P0",
+      "status": "todo",
+      "dependencies": [
+        "WI-028"
+      ],
+      "role": "Implementation",
+      "effort": "M",
+      "goal": "Implementovat v WhatIf.Workshop.Server modul ZonioReadObserver (čistě HTTP GET + read-only soubory, žádný zápis do Zonia dle D-019/D-043), endpointy /v0/zonio/{state,series,runs}, zprávy WS /v0/events a statický lehký .js zobrazovač /viewer/ včetně testů stavového automatu obnovy.",
+      "scope": [
+        "src/WhatIf.Workshop.Server/: ZonioReadObserver (registrace přes ModuleRegistry jen v profilu Reality 1), stavový automat CONTIGUOUS / CURSOR_EVICTED / NEW_RUN / FINISHED_ARCHIVE / UPSTREAM_OFFLINE, DTO v ProtocolModels.cs a statický /viewer/ (HTML + ES modul bez npm závislostí).",
+        "tests/WhatIf.Workshop.Server.Tests/: unit + mock HTTP testy všech 5 přechodů obnovy, detekce propadlého kurzoru a nulového zápisu (pouze GET)."
+      ],
+      "acceptance": [
+        "4 testy stavového automatu obnovy (CONTIGUOUS, CURSOR_EVICTED s vynuceným snapshotem a gap značkou, NEW_RUN, FINISHED_ARCHIVE) + UPSTREAM_OFFLINE projdou.",
+        "/viewer/ běží z http://127.0.0.1:<port>/viewer/ bez npm/build kroku a kreslí stav, křivky s gap úseky a odkaz na Zonio dashboard.",
+        "check.ps1, verify-hygiene.ps1 a branch-scope.py exit 0."
+      ],
+      "verification": [
+        "Orchestrátor: dotnet testy a kouřový test /viewer/ proti mock Zonio endpointu."
+      ],
+      "preferred_agent": "claude",
+      "preferred_model": "sonnet",
+      "write_scope": "src/WhatIf.Workshop.Server/**, tests/WhatIf.Workshop.Server.Tests/**, data/workshop/**",
+      "risks": "Čeká na WI-028 (přesné DTO a schémata z ZONIO-REALITY1-BASELINE.md)."
+    },
+    {
+      "id": "WI-031",
+      "title": "Zonio Lab: opakovatelný A/B runner nad run-grow-led-soak.mjs (A/A, negativní kontrola, evidence pro pool)",
+      "phase": "W2",
+      "priority": "P0",
+      "status": "todo",
+      "dependencies": [
+        "WI-029"
+      ],
+      "role": "Implementation",
+      "effort": "M",
+      "goal": "Implementovat v tools/zonio-lab/ wrapper a A/B vyhodnocení nad existujícím run-grow-led-soak.mjs v D:/workspace/zonio_app (volaný na místě bez úprav zonio_app), včetně manifestu vstupů/SHA binárek, izolace souběhu, A/A brány a negativní kontroly (test-the-test).",
+      "scope": [
+        "tools/zonio-lab/: runner a A/B comparator podle architecture/workshop/ZONIO-AB-EXPERIMENT-PROTOCOL.md + unit/smoke testy.",
+        "Ověření reálným během A/A a vyvolanou negativní kontrolou (FAIL/INCONCLUSIVE) na lokálním twin běhu."
+      ],
+      "acceptance": [
+        "A/A běh a negativní kontrola (test-the-test) prokážou diskriminaci PASS vs FAIL/INCONCLUSIVE.",
+        "Kompaktní výsledkový JSON nese runId, SHA binárek, hash scénáře/konfigurace, metriky a cestu k JSONL stopě.",
+        "zonio_app zůstává čisté (0 git změn); check.ps1, verify-hygiene.ps1 a branch-scope.py exit 0."
+      ],
+      "verification": [
+        "Orchestrátor: zkontrolovat logy běhu a git status v D:/workspace/zonio_app."
+      ],
+      "preferred_agent": "claude",
+      "preferred_model": "sonnet",
+      "write_scope": "tools/zonio-lab/**",
+      "risks": "Čeká na WI-029 (protokol a případné rozhodnutí o tolerancích/zonio_app změnách)."
+    },
+    {
+      "id": "WI-032",
+      "title": "Unity Dílna (Realita 1): nativní uGUI čtecí panel, 3D pracovní stůl a 5stavový NPC automat",
+      "phase": "W2",
+      "priority": "P0",
+      "status": "todo",
+      "dependencies": [
+        "WI-027",
+        "WI-030"
+      ],
+      "role": "Implementation",
+      "effort": "M",
+      "goal": "Do importované Unity Dílny v engine-unity/WhatIf doplnit read-only pohled Reality 1 nad /v0/zonio/* a WS /v0/events: nativní uGUI panel s grafem bez GC alokací a odkazem na Zonio dashboard, 3D pracovní stůl (kužel světla a barva zóny) a 5stavový automat postavy/majáku, se změřením P95 frametime na i3-1215U.",
+      "scope": [
+        "engine-unity/WhatIf/Assets/Scripts/Workshop/**, Workshop.unity, WorkshopBuilder.cs, tools/whatif-workshop/**.",
+        "Žádný WebView, žádný zápis do Zonio simulace (D-019, D-043); lokální kolize/gravitace jen pro pohyb pozorovatele při 1×."
+      ],
+      "acceptance": [
+        "Start/zavření/kill Unity neovlivní Zonio simulaci; po znovupřipojení obnoví stav včetně gap a nového runId.",
+        "P95 frametime, peak RAM a latence událost->zobrazení změřeny na i3-1215U (1080p); 0 neomezeně rostoucích GC alokací.",
+        "check.ps1, compile-check.ps1, verify-hygiene.ps1 a branch-scope.py exit 0."
+      ],
+      "verification": [
+        "Orchestrátor: compile-check, měřicí logy a snímky scény."
+      ],
+      "preferred_agent": "claude",
+      "preferred_model": "sonnet",
+      "write_scope": "engine-unity/WhatIf/Assets/Scripts/Workshop/**, engine-unity/WhatIf/Assets/Scenes/Workshop.unity, engine-unity/WhatIf/Assets/Scenes/Workshop.unity.meta, engine-unity/WhatIf/Assets/Editor/WorkshopBuilder.cs, engine-unity/WhatIf/Assets/Editor/WorkshopBuilder.cs.meta, tools/whatif-workshop/**",
+      "risks": "GPU-bound (Unity build + měření na notebooku); čeká na WI-027 (import) a WI-030 (server /v0/zonio/*)."
     }
   ],
   "pool_path": "agent_pool",

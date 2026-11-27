@@ -1,6 +1,6 @@
 # What If — task index
 
-26 ticketů. Stavy a dependencies: `task_pool.json`; tento index i tickety generuje `python agent_pool/scripts/pool.py render`.
+32 ticketů. Stavy a dependencies: `task_pool.json`; tento index i tickety generuje `python agent_pool/scripts/pool.py render`.
 
 | Ticket | Stav | P | Fáze | Agent/model | Dependencies | Název |
 |---|---|---|---|---|---|---|
@@ -30,3 +30,9 @@
 | [WI-024](tasks/WI-024.md) | done | P1 | M3 | claude/opus | WI-012 | Kontrakt sektoru planety: verze generátoru, hash, kolizní obsah (C# generátor na serveru -> autorita) |
 | [WI-025](tasks/WI-025.md) | done | P2 | W1 | claude/sonnet | WI-014 | Dílna: obsah venkovních parcel jako data (střelnice 300 m, trafostanice, generátory) |
 | [WI-026](tasks/WI-026.md) | done | P1 | M3 | claude/sonnet | WI-011 | Časové škály TT/TAI/UTC/TCG/TCB/TDB/UT1 a testovací vektory V1 (ERFA + přestupné sekundy) |
+| [WI-027](tasks/WI-027.md) | todo | P0 | M4 | claude/sonnet | — | Import výstupu RG-237 z race_game do what_if (Unity WhatIf, WhatIf.WorldGen, NightRacer.Vehicle*, nástroje) |
+| [WI-028](tasks/WI-028.md) | todo | P0 | W2 | claude/sonnet | — | Zonio Lab (Realita 1): lokální baseline, zdroje pravdy a čtecí kontrakt ZonioReadObserver (/v0/zonio/*) |
+| [WI-029](tasks/WI-029.md) | todo | P0 | W2 | claude/sonnet | — | Zonio Lab (Realita 1): protokol opakovatelného A/B experimentu (Grow LED + weather) a evidence pro pool |
+| [WI-030](tasks/WI-030.md) | todo | P0 | W2 | claude/sonnet | WI-028 | WhatIf.Workshop.Server: read-only ZonioReadObserver, /v0/zonio/* a lehký .js zobrazovač /viewer/ |
+| [WI-031](tasks/WI-031.md) | todo | P0 | W2 | claude/sonnet | WI-029 | Zonio Lab: opakovatelný A/B runner nad run-grow-led-soak.mjs (A/A, negativní kontrola, evidence pro pool) |
+| [WI-032](tasks/WI-032.md) | todo | P0 | W2 | claude/sonnet | WI-027, WI-030 | Unity Dílna (Realita 1): nativní uGUI čtecí panel, 3D pracovní stůl a 5stavový NPC automat |
