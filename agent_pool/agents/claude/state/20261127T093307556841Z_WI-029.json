@@ -1,0 +1,11 @@
+{
+  "id": "20261127T093307556841Z_WI-029",
+  "status": "pending",
+  "agent": "claude",
+  "kind": "task",
+  "task": "WI-029",
+  "title": "Zonio Lab (Realita 1): protokol opakovatelného A/B experimentu (Grow LED + weather) a evidence pro pool",
+  "created_at": "2026-11-27T09:33:07Z",
+  "timeout_minutes": 120,
+  "model": "sonnet"
+}

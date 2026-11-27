@@ -3,24 +3,25 @@
 Přepisuje se (ne připisuje) na konci každé relace orchestrátora. Nástroj: `python -X utf8 -I tools/review/trim-handover.py` (limit 12 kB).
 
 ## Resume here
-**2026-11-25 odpoledne (orchestrátor pod supervizorem): WI-026 schválen a mergnutý, D-042 provedeno. Nic neběží a žádný ticket není připravený.**
-- **WI-026 `done`** (`agent_pool/shared/reviews/WI-026.md` kolo 3): rework 2 = čisté `rustfmt` (přeformátované `743bf65` je bajtově shodné s větví), brány zelené ve worktree i na main po merge (17/17, hygiene 688 souborů, lint 0 fatal, RAG 35/35).
-- **D-042 účinné:** ADR-001 `Accepted` bez podmínky vektorů (otevřené: přetečení, wire kód, body 3–6 V1), ADR-002 `Accepted` (otevřené: IERS, relativistická konvence, umístění převodů; SPICE/JPL odloženo D-039). Srovnané: ADR, README ADR, DECISION_LOG, MB ř. 88, 167, 172, 214, 308, PE_REGISTER, UD, wiki `whatif-core-rust` a `planetary-engine-research`. Stav PE-002 zůstává `Accepted-conditional` (tak ho má Final §7).
-- **RG-237 uvolněn uživatelem** (inbox níže, 14:50). Tady se teď nic nezakládá: RG-237 je ticket race_game (příprava, do what_if nezapisuje).
-- **WI-017** technicky OK, v `review` (čeká na jízdu, nemergováno). **WI-008** `blocked` = zrušen. Bez pushe na GitHub (uživatel).
-- **Disk C: (PD-007):** nezapisovat a nemazat. Postup, který se osvědčil: Bash bez heredoců, soubory přes Write do `artifacts/tmp`, `TEMP`/`TMP`/`TMPDIR` jednoho procesu na `D:/workspace/what_if/artifacts/tmp/temp`. Tato relace sama na C: vědomě nic nezapsala ani nesmazala; neměřeno, co píše harness a dotnet.
+**2026-11-27 (orchestrátor pod supervizorem): RG-237 je v `race_game` schválený (`82e6df00`), v `what_if` přidány tickety `WI-027..WI-032` a předána první dávka `WI-027`, `WI-028`, `WI-029` do plné kapacity (5/6 jednotek).**
+- **Předaná dávka (čeká na doběhnutí workerů pod supervizorem):**
+  - `WI-027` (`Implementation`, 3 j., `sonnet/medium`, `--gpu no`, worktree `D:/workspace/what_if-worktrees/claude-WI-027`): import výstupu RG-237 z `race_game` (`engine-unity/WhatIf`, `WhatIf.WorldGen`, `NightRacer.*`, nástroje, `WhatIf.sln`, `scripts/test.ps1`, `verify-hygiene.ps1`, `compile-check.ps1`).
+  - `WI-028` (`Research`, 1 j., `sonnet/medium`, `--gpu no`, worktree `D:/workspace/what_if-worktrees/claude-WI-028`): Zonio Lab Realita 1 — lokální baseline, tabulka zdrojů pravdy a čtecí kontrakt `ZonioReadObserver` + `/v0/zonio/*` (`architecture/workshop/ZONIO-REALITY1-BASELINE.md`).
+  - `WI-029` (`Research`, 1 j., `sonnet/medium`, `--gpu no`, worktree `D:/workspace/what_if-worktrees/claude-WI-029`): Zonio Lab Realita 1 — protokol opakovatelného A/B experimentu `Grow LED + weather` a evidence pro pool (`architecture/workshop/ZONIO-AB-EXPERIMENT-PROTOCOL.md`).
+- **Navazující fronta v `task_pool.json` (`todo`, čekají na závislosti):** `WI-030` (`WhatIf.Workshop.Server` `ZonioReadObserver` + `/v0/zonio/*` + `/viewer/`, závisí na `WI-028`), `WI-031` (`tools/zonio-lab/` A/B runner, závisí na `WI-029`), `WI-032` (Unity Dílna Realita 1 uGUI panel + 3D stůl + 5stavový automat, závisí na `WI-027`, `WI-030`).
+- **Stav ostatních ticketů:** `WI-017` v `review` (čeká na ruční jízdu uživatele v `race_game`, neblokuje); `WI-008` `blocked` (zrušen). `codex-AL-07` worktree (`codex/al-07-registry-validation`) nedotčen.
+- **Nástroje orchestrátora upravené na `main` (`f2d9c47`):** `tools/review/branch-scope.py` (`engine-unity/WhatIf/`, výjimka `assets/original/` s `PROVENANCE.json` do 10 MB) a `tools/knowledge/brief-graph-check.py` (`engine-unity/WhatIf/`).
+- **Disk C: (PD-007):** nezapisovat a nemazat. `TEMP`/`TMP`/`TMPDIR` vždy jen pro daný proces na `<worktree>/artifacts/tmp/temp`. Tato relace sama na C: vědomě nic nezapsala ani nesmazala (kromě systémových logů samotného harnessu).
 
 ## Decisions inbox (user)
-- **2026-11-25 14:50 (přes dohled), doslova:** „Ok, tg-237 můžeš uvolnit“. RG-237 je v race_game od teď `todo` (nahrazuje „2. Ne“); brief chybí a pipeline race_game je OFF. Pozor: RG-237 je jen příprava (whitelist, dry-run filter-repo), do what_if nezapisuje. Import je samostatný WI ticket a teprve po něm může 1a (`PLANET_SECTOR` §9). Nic nezakládat předem, po schválení RG-237 zadat import.
-- **Odpovědi uživatele 2026-11-25 po 14:13 (přes dohled), doslova:** „1. Rust na disk D, disk C čeká fyzická výměna (kondice 85%, je na konci životnosti- proto je zákaz zápisu. Mazání z disku C je ještě horší, než zápis) / 2. Ano / 3. Ano“. Výklad dohledu:
-  - Zpracováno 2026-11-25: 1 -> D-041 a PD-007, 2 -> D-042, 3 -> D-043. Znovu se neptat.
-- **Nové otázky (z minulé relace, 2026-11-25, zatím bez odpovědi, nic neblokují):** (1) `AGENTS.md` ř. 16 dřív zakazoval měnit `$env:TEMP`. To by zápis na C: vynucovalo (`check.ps1` a testy tam soubory tvoří a mažou), proto je nově povolené jen pro jeden proces a jen do `<worktree>/artifacts/tmp/temp`. Souhlas? (2) Má se přesměrování TEMP vložit přímo do `scripts/_common.ps1` (check, build, test, hygiene pak na C: do TEMP nesáhnou bez ohledu na to, kdo je spustí)? Doporučeno ano, malý ticket. (3) Mimo What If: transcripty a snapshoty Claude Code (`C:/Users/Lukas/.claude`, TEMP) a cache dotnet/NuGet se zapisují na C: i dál; přesun (např. `CLAUDE_CONFIG_DIR`, `NUGET_PACKAGES`) je změna prostředí uživatele.
-- **Pokyn uživatele 2026-11-25:** „po uvolnění ticketů se má orchestrátor vypnout, po dokončení workerů znovu zavolat -> review -> rework/release ticketů -> vypnout“. Na workery ani měření nečekej s otevřeným oknem.
-- **Pokyn uživatele 2026-11-25 (přes dohled):** „Pak potřebuji zablokovat RG tickety a nechat k práci pouze WI“ a „Budeš moje spojka s PC, jsem v práci a tato session je na /remote-control. Zapni supervizor.“ Výklad dohledu: RG tickety `blocked`, jen WI; workery dostává přednostně agy (`launch-line` ke každému handoffu/reworku); uživatel není u PC, jízdu WI-017 teď neudělá („6. Nejsem u pc“), nekonči kvůli ní `WAIT_USER`.
-- Datová páteř (zonio:261) a CC0 pro data Dílny: doporučení odložit na F4; D-036 se týká jen dat s licencí BSD a public domain, ne CC-BY / ShareAlike ani herního obsahu.
-- Realita 1 (Zonio lab): reality jsou rozhodnuté (D-029, D-038) a fyzika také (D-043), chybí jen rozsah interaktivity. Doptat se až při zakládání ticketu na zobrazovač.
-- **`audit/`**: jen rejstřík ID, nebo také zakázaný?
-- Dílna: katalog `PROVISIONAL`/`CALIBRATED` v realitě 2.
+- **2026-11-26 (research/gemini/zonio-lab-reality1-20261126.md, `0cbbcbe`):** podklad k Realitě 1 Zonio Labu (simulace v `npm`, backend `what_if` jen čte, Unity + `.js` zobrazovač, bez WebView). Není zdroj pravdy; po review `WI-028` a `WI-029` předložit uživateli jen ty volby, které skutečně potřebují jeho slovo (čtecí cesta `:4174` vs `:3000` proxy, tolerance A/A, případné změny v `zonio_app`, brána k fyzickému HW testu).
+- **2026-11-25 ~17:10 (přes dohled), doslova:** „Pipeline nightracer zapni, pouze ticket RG-237, který blokuje WI tickety. Po merge 237 stop RG pipeline a pokračuj ve WI. Ve WI chci nasadit zonio sim- tímto směrem vydávat tickety. Orchestrátor mulže aktivovat zonio agenta pro info o sim ( v případě potřeby).“
+  - **Hlavní směr:** nasazení Zonio sim (Realita 1 Dílny, D-019, D-029, D-038, D-043) do What If + import RG-237. Tickety `1a–5` z `PLANET_SECTOR.md` §9 počkají, pokud je směr nepotřebuje.
+  - **Zonio agent / čtení `zonio_app`:** jen čtení, `zonio_app` neměnit, žádný build, žádné povely simulaci ani skutečným jednotkám. Změny v `zonio_app` jen navrhnout uživateli.
+- **Nezodpovězené otázky z 2026-11-25 (neblokují):**
+  - `TEMP` v `scripts/_common.ps1` přímo (odpověď ano -> malý ticket `sonnet/low`).
+  - Rozsah interaktivity zobrazovače v Realitě 1 (D-043) — doptat se při zakládání dalších interaktivních kroků po `WI-030`/`WI-032`.
+  - Datová páteř (`zonio:261`), CC0 pro data Dílny (doporučení odložit na F4), katalog `PROVISIONAL`/`CALIBRATED` pro realitu 2, zda `audit/` je jen rejstřík ID.
 
 ## Pending manual tests
 - **WI-017 jízda v motokárové hale** (neblokuje žádný ticket): v `D:/workspace/race_game-worktrees/claude-WI-017` spustit `powershell -NoProfile -ExecutionPolicy Bypass -File tools/whatif-workshop/run-manual.ps1 -Kart`. Otázky: vyjede auto z boxů a dá se objet kolo? Drží bariéry? Nejsou zatáčky R = 5 m moc ostré? Běží obraz plynule?
@@ -29,7 +30,10 @@ Přepisuje se (ne připisuje) na konci každé relace orchestrátora. Nástroj: 
 - Push do `projectzonio/what_if`: uživatel 2026-11-24 řekl ne, vše zůstává lokálně.
 
 ## Next step
-1. **Po verdiktu jízdy WI-017:** OK -> merge obou větví (`--no-ff`), ověřit, že `workshop-v1` (`d962464`) je předkem what_if main, `pool.py approve WI-017 --evidence agent_pool/shared/reviews/WI-017.md`, wiki `workshop` (`KartTrack.cs`, `sync-car.ps1` + `package-plugins.ps1`, pravidlo platnosti měření), RAG případ. FAIL -> `## Rework 2`, změnit mechanismus, ne záplatovat.
-2. **Až bude RG-237 schválený v race_game** (pipeline race_game je OFF, brief tam chybí, do té doby nic): založit WI ticket na import sjednoceného generátoru podle jeho výstupu; po něm teprve 1a–5 z `PLANET_SECTOR` §9 v tom pořadí. Drobnosti pro ticket 2 jsou ve `follow-ups.md`.
-3. **Po odpovědi na otázku 2 v inboxu** (TEMP v `scripts/_common.ps1`): ano -> malý ticket (sonnet low).
-4. Bez rozhodnutí uživatele nové tickety nezakládat (položky ve `follow-ups.md` jsou drobnosti a patří k ticketu, který ty soubory stejně otevře).
+1. **Zrevidovat doběhnutou dávku `WI-027`, `WI-028`, `WI-029`:**
+   - **`WI-027`:** zkontrolovat čistotu historie (0 `kn5|ac_|car-profile`), odstranění 5 probe souborů a `scene.meta`, `scripts/check.ps1`, `scripts/verify-hygiene.ps1`, `branch-scope.py`, `WhatIf.sln`, 4× `compile-check.ps1`. Po approve aktualizovat wiki (`what-if-project`, `workshop`, nová stránka pro importovaný Unity/Vehicle základ) + `lint-wiki.js` + `build-rag-index.js` + `evaluate_rag.py`.
+   - **`WI-028`:** ověřit ≥ 5 citací `path:line` v `zonio_app` a soulad DTO s `ProtocolModels.cs` (`JsonUtility`). Po approve propsat do `wiki/entity/workshop.md`, sepsat brief a uvolnit `WI-030` (`WhatIf.Workshop.Server` `ZonioReadObserver` + `/v0/zonio/*` + `/viewer/`).
+   - **`WI-029`:** ověřit ≥ 5 citací v `run-grow-led-soak.mjs` a `soak/*`. Pokud protokol ukáže mezeru vyžadující úpravu `zonio_app`, předložit ji uživateli (`WAIT_USER` jen pokud bez ní `WI-031` nemůže běžet); jinak sepsat brief a uvolnit `WI-031` (`tools/zonio-lab/` A/B runner).
+2. **Po approve `WI-027` a `WI-030`:** sepsat brief a uvolnit `WI-032` (Unity Dílna Realita 1 uGUI panel + 3D pracovní stůl + 5stavový NPC automat, `--gpu yes`).
+3. **Po verdiktu jízdy `WI-017`:** OK -> přenést/mergnout `KartTrack.cs` + `WorkshopKart` do `what_if`, `pool.py approve WI-017`, aktualizovat wiki `workshop` (`KartTrack.cs`, pravidlo platnosti měření); FAIL -> `## Rework 2` v `race_game`/`what_if`.
+4. **Po odpovědi uživatele na `TEMP` v `scripts/_common.ps1`:** ano -> malý ticket (`sonnet/low`).

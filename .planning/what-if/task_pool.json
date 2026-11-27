@@ -1550,7 +1550,14 @@
       "preferred_agent": "claude",
       "preferred_model": "sonnet",
       "write_scope": "engine-unity/WhatIf/**, src/WhatIf.Planet/**, src/WhatIf.Planet.*/**, src/WhatIf.WorldGen/**, src/NightRacer.*/**, tests/WhatIf.Planet.*/**, tests/WhatIf.WorldGen.Tests/**, tests/NightRacer.*/**, schemas/**, assets/**, tools/worldgen/**, tools/whatif-anchors/**, tools/whatif-farlayer/**, tools/whatif-planet/**, tools/whatif-runtime/**, tools/whatif-surface/**, tools/whatif-viewer/**, tools/whatif-workshop/**, tools/game-unity/**, tools/benchmark-unity/**, tools/camera-unity/**, tools/agent-port/**, tools/assets/**, tools/car-asset/**, tools/physics-harness/**, tools/plugin-manifest/**, tools/sound-gen/**, tools/graphics-lab/**, tools/roadaudit/**, tools/racing/**, tools/veg-lab/**, WhatIf.sln, scripts/test.ps1, scripts/verify-hygiene.ps1",
-      "risks": "C: nesmí dostat žádný zápis ani mazání (PD-007): TEMP/TMP/TMPDIR a cache na D:. Merge historie nesmí přepsat novější what_if soubory mimo 25 snapshot kolizí (WhatIf.Workshop*, rust/, experiments/, research/, agent_pool/, .planning/, wiki/, scripts/check.ps1)."
+      "risks": "C: nesmí dostat žádný zápis ani mazání (PD-007): TEMP/TMP/TMPDIR a cache na D:. Merge historie nesmí přepsat novější what_if soubory mimo 25 snapshot kolizí (WhatIf.Workshop*, rust/, experiments/, research/, agent_pool/, .planning/, wiki/, scripts/check.ps1).",
+      "dispatch": {
+        "job_id": "20261127T093305060577Z_WI-027",
+        "agent": "claude",
+        "model": "sonnet",
+        "status": "pending",
+        "created_at": "2026-11-27T09:33:05Z"
+      }
     },
     {
       "id": "WI-028",
@@ -1579,7 +1586,14 @@
       "preferred_agent": "claude",
       "preferred_model": "sonnet",
       "write_scope": "architecture/workshop/ZONIO-REALITY1-BASELINE.md",
-      "risks": "Nezaměnit 6 simulačních vrstev v zonio_app (Solax House Sim a Legacy JS twin jsou AI pasti); neopravovat zonio_app, jen číst a hlásit případné mezery."
+      "risks": "Nezaměnit 6 simulačních vrstev v zonio_app (Solax House Sim a Legacy JS twin jsou AI pasti); neopravovat zonio_app, jen číst a hlásit případné mezery.",
+      "dispatch": {
+        "job_id": "20261127T093306550910Z_WI-028",
+        "agent": "claude",
+        "model": "sonnet",
+        "status": "pending",
+        "created_at": "2026-11-27T09:33:06Z"
+      }
     },
     {
       "id": "WI-029",
@@ -1608,7 +1622,14 @@
       "preferred_agent": "claude",
       "preferred_model": "sonnet",
       "write_scope": "architecture/workshop/ZONIO-AB-EXPERIMENT-PROTOCOL.md",
-      "risks": "FW twiny běží wall-clock (pokud scénář používá FWTWIN_TIME_SCALE, ověřit v kódu, zda a jak funguje s grow-led-v4-feasible.json); žádný odhad doby běhu bez zdroje."
+      "risks": "FW twiny běží wall-clock (pokud scénář používá FWTWIN_TIME_SCALE, ověřit v kódu, zda a jak funguje s grow-led-v4-feasible.json); žádný odhad doby běhu bez zdroje.",
+      "dispatch": {
+        "job_id": "20261127T093307556841Z_WI-029",
+        "agent": "claude",
+        "model": "sonnet",
+        "status": "pending",
+        "created_at": "2026-11-27T09:33:07Z"
+      }
     },
     {
       "id": "WI-030",
