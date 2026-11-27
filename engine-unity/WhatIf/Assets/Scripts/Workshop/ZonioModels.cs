@@ -142,6 +142,8 @@ namespace WhatIf.Workshop.Client
         public string configKey = "";
         public string state = "";
         public string reason = "";
+        public string matchPlain = "";
+        public string outputPlain = "";
     }
 
     [Serializable]
@@ -230,6 +232,9 @@ namespace WhatIf.Workshop.Client
         public string targetSuffix = "";
         public string configKey = "";
         public string homeUnitId = "";
+        public string matchPlain = "";
+        public string outputPlain = "";
+        public string linkId = "";
     }
 
     [Serializable]

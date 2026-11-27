@@ -596,7 +596,9 @@ public sealed class ZonioRequestStore
         targetSuffix = l.targetSuffix ?? "",
         configKey = l.configKey ?? "",
         state = l.state ?? "",
-        reason = l.reason ?? ""
+        reason = l.reason ?? "",
+        matchPlain = l.matchPlain ?? "",
+        outputPlain = l.outputPlain ?? ""
     };
 
     internal static ZonioAssemblyRequestResponse CloneResponse(ZonioAssemblyRequestResponse r) => new()

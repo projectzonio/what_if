@@ -15,6 +15,7 @@ internal static class ZonioUnitBridgeTests
         await TestDirectionASimToUnityAndResyncAsync(repoRoot, check);
         await TestDirectionBCreateSeededProvisionRemoveIdempotencyAndConflictsAsync(repoRoot, check);
         await TestLinkBridgeCreateAndCapabilitiesAsync(repoRoot, check);
+        await TestLinkBridgePlainAndRemoveAsync(repoRoot, check);
         await TestConfigGateSelfConfigRetryAsync(repoRoot, check);
         await TestSecurityRejections403Async(repoRoot, check);
         await TestKillRestartRecoveryAsync(repoRoot, check);
@@ -667,6 +668,195 @@ internal static class ZonioUnitBridgeTests
         }
     }
 
+    private static async Task TestLinkBridgePlainAndRemoveAsync(
+        string repoRoot,
+        Action<string, bool, string> check)
+    {
+        string tempStateDir = Path.Combine(repoRoot, "artifacts", "tmp", "wi049-link-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(tempStateDir);
+
+        int mockPort = GetFreeTcpPort();
+        await using var mock = new MockZonioAssemblyUpstream(mockPort, readOnly: false);
+        mock.SetRun("run_link_plain_1");
+        mock.AddSimInstance("i1", "weather", provision: false, baseTopic: "zonio/sim/fw_twin/weather/1");
+        mock.AddSimInstance("i2", "grow_led", provision: false, baseTopic: "zonio/sim/fw_twin/grow_led/1");
+        mock.SetEvents(MakeTelemetryEvent("evt_1", 1.0));
+        mock.Start();
+
+        try
+        {
+            await using WorkshopServerHost host = WorkshopServerHost.Build(new WorkshopServerOptions
+            {
+                Port = 0,
+                DataDir = Path.Combine(repoRoot, "data", "workshop"),
+                StateDir = tempStateDir,
+                ModulesFilePath = Path.Combine(repoRoot, "data", "workshop", "modules.reality1.v0.json"),
+                ZonioUpstreamUrl = mock.BaseUrl,
+                ZonioPollIntervalMs = 40,
+                SuppressConsoleLogging = true
+            });
+            await host.StartAsync();
+
+            using var http = new HttpClient();
+            string baseUrl = host.BaseUri.GetLeftPart(UriPartial.Authority);
+
+            await WaitForAsync(
+                () => GetJsonAsync<ZonioUnitsResponse>(http, baseUrl + "/v0/zonio/units"),
+                u => u.capabilities.canAssemble && u.capabilities.canLinkHttp && u.units.Length >= 2,
+                5000);
+
+            (HttpStatusCode badOpCode, string badOpBody) = await PostJsonRawAsync(http, baseUrl + "/v0/zonio/links", new
+            {
+                idempotencyKey = "wi049-bad-op-1",
+                operation = "bogus",
+                kind = "link_bridge",
+                sourceUnitId = "sim:i1",
+                targetUnitId = "sim:i2"
+            });
+            check("POST /v0/zonio/links rejects unsupported operation with 422 unsupported-link-operation",
+                HasError(badOpCode, badOpBody, HttpStatusCode.UnprocessableEntity, "unsupported-link-operation"),
+                $"{badOpCode}: {badOpBody}");
+
+            (HttpStatusCode tooLongCode, string tooLongBody) = await PostJsonRawAsync(http, baseUrl + "/v0/zonio/links", new
+            {
+                idempotencyKey = "wi049-long-plain-1",
+                operation = "create",
+                kind = "link_bridge",
+                sourceUnitId = "sim:i1",
+                targetUnitId = "sim:i2",
+                trigger = "presence",
+                matchPlain = "1",
+                outputPlain = new string('x', 97)
+            });
+            check("POST /v0/zonio/links rejects outputPlain > 96 chars with 400 invalid-output-plain",
+                HasError(tooLongCode, tooLongBody, HttpStatusCode.BadRequest, "invalid-output-plain"),
+                $"{tooLongCode}: {tooLongBody}");
+
+            (HttpStatusCode cCode, string cBody) = await PostJsonRawAsync(http, baseUrl + "/v0/zonio/links", new
+            {
+                idempotencyKey = "wi049-plain-create-1",
+                operation = "create",
+                kind = "link_bridge",
+                sourceUnitId = "sim:i1",
+                targetUnitId = "sim:i2",
+                trigger = "presence",
+                matchPlain = "1",
+                outputPlain = "on"
+            });
+            ZonioAssemblyRequestResponse? cAcc = JsonSerializer.Deserialize<ZonioAssemblyRequestResponse>(cBody, WorkshopProtocol.JsonOptions);
+            ZonioAssemblyRequestResponse? cTerm = cAcc != null
+                ? await WaitForAsync(
+                    () => GetJsonAsync<ZonioAssemblyRequestResponse>(http, baseUrl + $"/v0/zonio/requests/{cAcc.requestId}"),
+                    r => r.status == "confirmed" || r.status == "rejected",
+                    5000)
+                : null;
+
+            ZonioUnitsResponse afterCreate = await GetJsonAsync<ZonioUnitsResponse>(http, baseUrl + "/v0/zonio/units");
+            ZonioUnitLinkDef? createdLink = afterCreate.links.FirstOrDefault(l =>
+                l.kind == "link_bridge"
+                && l.sourceUnitId == "sim:i1"
+                && l.targetUnitId == "sim:i2");
+
+            bool payloadObserved = mock.ObservedLinkCreatePayloads.Any(p => p.MatchPlain == "1" && p.OutputPlain == "on");
+            check("POST /v0/zonio/links forwards matchPlain/outputPlain to link.create and stores them in ZonioUnitLinkDef",
+                cCode == HttpStatusCode.Accepted
+                && cTerm != null
+                && cTerm.status == "confirmed"
+                && payloadObserved
+                && createdLink != null
+                && createdLink.matchPlain == "1"
+                && createdLink.outputPlain == "on",
+                $"code={cCode}, status={cTerm?.status}, payloadObserved={payloadObserved}, match={createdLink?.matchPlain}, out={createdLink?.outputPlain}");
+
+            (HttpStatusCode missCode, string missBody) = await PostJsonRawAsync(http, baseUrl + "/v0/zonio/links", new
+            {
+                idempotencyKey = "wi049-rm-missing-1",
+                operation = "remove",
+                kind = "link_bridge",
+                linkId = "link_does_not_exist"
+            });
+            check("POST /v0/zonio/links (operation=remove) returns 404 link-not-found for unknown linkId",
+                HasError(missCode, missBody, HttpStatusCode.NotFound, "link-not-found"),
+                $"{missCode}: {missBody}");
+
+            string targetLinkId = createdLink?.linkId ?? "";
+            using var ws = new ClientWebSocket();
+            var wsUri = new Uri(baseUrl.Replace("http://", "ws://", StringComparison.Ordinal) + "/v0/events");
+            await ws.ConnectAsync(wsUri, CancellationToken.None);
+
+            (HttpStatusCode rCode, string rBody) = await PostJsonRawAsync(http, baseUrl + "/v0/zonio/links", new
+            {
+                idempotencyKey = "wi049-rm-ok-1",
+                operation = "remove",
+                kind = "link_bridge",
+                linkId = targetLinkId
+            });
+            ZonioAssemblyRequestResponse? rAcc = JsonSerializer.Deserialize<ZonioAssemblyRequestResponse>(rBody, WorkshopProtocol.JsonOptions);
+            ZonioAssemblyRequestResponse? rTerm = rAcc != null
+                ? await WaitForAsync(
+                    () => GetJsonAsync<ZonioAssemblyRequestResponse>(http, baseUrl + $"/v0/zonio/requests/{rAcc.requestId}"),
+                    r => r.status == "confirmed" || r.status == "rejected",
+                    5000)
+                : null;
+
+            bool wsSawRemovedLink = false;
+            using (var wsCts = new CancellationTokenSource(3000))
+            {
+                byte[] buf = new byte[16384];
+                while (!wsCts.IsCancellationRequested && !wsSawRemovedLink)
+                {
+                    try
+                    {
+                        WebSocketReceiveResult res = await ws.ReceiveAsync(buf, wsCts.Token);
+                        if (res.MessageType == WebSocketMessageType.Close)
+                        {
+                            break;
+                        }
+                        string msgText = Encoding.UTF8.GetString(buf, 0, res.Count);
+                        using JsonDocument msgDoc = JsonDocument.Parse(msgText);
+                        if (msgDoc.RootElement.TryGetProperty("type", out JsonElement tEl)
+                            && tEl.GetString() == "zonio-units-delta"
+                            && msgDoc.RootElement.TryGetProperty("removedLinkIds", out JsonElement remEl)
+                            && remEl.ValueKind == JsonValueKind.Array)
+                        {
+                            foreach (JsonElement item in remEl.EnumerateArray())
+                            {
+                                if (item.GetString() == targetLinkId)
+                                {
+                                    wsSawRemovedLink = true;
+                                    break;
+                                }
+                            }
+                        }
+                    }
+                    catch (OperationCanceledException)
+                    {
+                        break;
+                    }
+                }
+            }
+
+            ZonioUnitsResponse afterRemove = await GetJsonAsync<ZonioUnitsResponse>(http, baseUrl + "/v0/zonio/units");
+            bool linkStillPresent = afterRemove.links.Any(l => l.linkId == targetLinkId);
+            check("POST /v0/zonio/links (operation=remove) returns 202 -> confirmed, calls link.remove, emits WS removedLinkIds, and removes link from /v0/zonio/units",
+                rCode == HttpStatusCode.Accepted
+                && rTerm != null
+                && rTerm.status == "confirmed"
+                && mock.ObservedActions.Contains("link.remove")
+                && mock.ObservedRemovedLinkIds.Contains(targetLinkId)
+                && wsSawRemovedLink
+                && !linkStillPresent,
+                $"code={rCode}, status={rTerm?.status}, wsRemoved={wsSawRemovedLink}, stillPresent={linkStillPresent}");
+
+            await host.StopAsync();
+        }
+        finally
+        {
+            await mock.DisposeAsync();
+            TryDeleteDir(tempStateDir);
+        }
+    }
+
     private static async Task TestConfigGateSelfConfigRetryAsync(
         string repoRoot,
         Action<string, bool, string> check)
@@ -897,6 +1087,8 @@ internal static class ZonioUnitBridgeTests
         public int MountCount { get; private set; }
         public int GateSelfConfigFailuresRemaining { get; set; }
         public ConcurrentBag<string> ObservedActions { get; } = new();
+        public ConcurrentBag<(string? MatchPlain, string? OutputPlain)> ObservedLinkCreatePayloads { get; } = new();
+        public ConcurrentBag<string> ObservedRemovedLinkIds { get; } = new();
 
         public MockZonioAssemblyUpstream(int port, bool readOnly)
         {
@@ -1144,8 +1336,23 @@ internal static class ZonioUnitBridgeTests
                             }
                             else if (action == "link.create")
                             {
+                                string? matchPlain = bodyDoc.RootElement.TryGetProperty("matchPlain", out JsonElement mp) && mp.ValueKind == JsonValueKind.String
+                                    ? mp.GetString()
+                                    : null;
+                                string? outputPlain = bodyDoc.RootElement.TryGetProperty("outputPlain", out JsonElement op) && op.ValueKind == JsonValueKind.String
+                                    ? op.GetString()
+                                    : null;
+                                ObservedLinkCreatePayloads.Add((matchPlain, outputPlain));
                                 string linkId = $"link{_nextLinkNum++}";
                                 json = JsonSerializer.Serialize(new { ok = true, link = new { linkId } });
+                            }
+                            else if (action == "link.remove")
+                            {
+                                string linkId = bodyDoc.RootElement.TryGetProperty("linkId", out JsonElement lid) && lid.ValueKind == JsonValueKind.String
+                                    ? (lid.GetString() ?? "")
+                                    : "";
+                                ObservedRemovedLinkIds.Add(linkId);
+                                json = JsonSerializer.Serialize(new { ok = true, removed = true });
                             }
                             else if (action == "gate.configcmd")
                             {
