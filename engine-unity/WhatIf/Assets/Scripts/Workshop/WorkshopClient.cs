@@ -1,12 +1,14 @@
 using System;
 using System.Collections;
 using System.Collections.Concurrent;
+using System.Diagnostics;
 using System.Net.WebSockets;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using UnityEngine;
 using UnityEngine.Networking;
+using Debug = UnityEngine.Debug;
 
 namespace WhatIf.Workshop.Client
 {
@@ -39,8 +41,12 @@ namespace WhatIf.Workshop.Client
         public int HttpCalls { get; private set; }
         public bool WebSocketConnected { get; private set; }
         public string LastClockUtc { get; private set; } = "";
+        public event Action<ZonioStateResponse, long> OnZonioState;
 
         readonly ConcurrentQueue<EventFrame> _frames = new ConcurrentQueue<EventFrame>();
+        readonly object _zonioLock = new object();
+        string _pendingZonioJson;
+        long _pendingZonioRecvTicks;
         volatile bool _wsUp;
         CancellationTokenSource _cts;
 
@@ -118,7 +124,19 @@ namespace WhatIf.Workshop.Client
                             sb.Append(Encoding.UTF8.GetString(buf, 0, res.Count));
                             if (!res.EndOfMessage) continue;
                             string text = sb.ToString(); sb.Length = 0;
-                            _frames.Enqueue(new EventFrame { type = Field(text, "type"), utc = Field(text, "utc"), source = Field(text, "source") });
+                            string type = Field(text, "type");
+                            if (type == "zonio-state")
+                            {
+                                lock (_zonioLock)
+                                {
+                                    _pendingZonioJson = text;
+                                    _pendingZonioRecvTicks = Stopwatch.GetTimestamp();
+                                }
+                            }
+                            else
+                            {
+                                _frames.Enqueue(new EventFrame { type = type, utc = Field(text, "utc"), source = Field(text, "source") });
+                            }
                         }
                     }
                 }
@@ -149,6 +167,27 @@ namespace WhatIf.Workshop.Client
             {
                 if (f.type == "clock") LastClockUtc = f.utc;
                 else Debug.Log("WORKSHOP ws event " + f.type);
+            }
+
+            string zJson = null;
+            long zTicks = 0;
+            lock (_zonioLock)
+            {
+                if (_pendingZonioJson != null)
+                {
+                    zJson = _pendingZonioJson;
+                    zTicks = _pendingZonioRecvTicks;
+                    _pendingZonioJson = null;
+                }
+            }
+            if (zJson != null)
+            {
+                try
+                {
+                    var msg = JsonUtility.FromJson<ZonioStateEventMessage>(zJson);
+                    if (msg != null && msg.state != null) OnZonioState?.Invoke(msg.state, zTicks);
+                }
+                catch (Exception e) { Debug.LogWarning("WORKSHOP zonio-state parse: " + e.Message); }
             }
         }
 

@@ -1,7 +1,9 @@
 {
     "name": "WhatIf.Workshop.Client",
     "rootNamespace": "WhatIf.Workshop.Client",
-    "references": [],
+    "references": [
+        "UnityEngine.UI"
+    ],
     "includePlatforms": [],
     "excludePlatforms": [],
     "allowUnsafeCode": false,
