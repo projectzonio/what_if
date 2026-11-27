@@ -42,7 +42,7 @@ namespace WhatIf.Workshop
     /// </summary>
     public static class SiteLayoutGenerator
     {
-        public const string Range300PlotKind = "range-300";
+        public const string Range300PlotKind = PlotKinds.Range300;
 
         // --- Shared perimeter fence dimensions (návrh, nezměřeno) ---
         private const double FenceThicknessMeters = 0.3; // návrh, nezměřeno
@@ -104,7 +104,7 @@ namespace WhatIf.Workshop
                 }
 
                 string kind = plot.kind ?? "";
-                if (string.Equals(kind, Range300PlotKind, StringComparison.Ordinal))
+                if (string.Equals(kind, PlotKinds.Range300, StringComparison.Ordinal))
                 {
                     ValidatePlotDimensions(plot);
                     GenerateRange300(plot, elements);

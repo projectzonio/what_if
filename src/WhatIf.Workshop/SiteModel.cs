@@ -12,6 +12,7 @@ namespace WhatIf.Workshop
         public const string GeneratorYard = "generator-yard";
         public const string Street = "street";
         public const string Empty = "empty";
+        public const string Range300 = "range-300";
     }
 
     /// <summary>
