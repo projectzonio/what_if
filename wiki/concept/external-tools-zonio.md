@@ -8,6 +8,9 @@ sources:
   - tools/zonio-lab/lib.mjs
   - tools/zonio-lab/test.mjs
   - agent_pool/shared/reviews/WI-034.md
+  - experiments/zonio-lab-ab/RESULTS.md
+  - experiments/zonio-lab-ab/summary.json
+  - agent_pool/shared/reviews/WI-036.md
 updated: 2026-11-27
 last_verified: 2026-10-19
 status: implemented
@@ -59,5 +62,5 @@ Cesty jsou Windows absolutní; `Z` = `D:\workspace\zonio_app\tools`.
   ticketů („test, který na kódu před opravou selže").
 - **Katalog úkonů** (Zonio `agent-capabilities`): tahle stránka je jeho
   race_game obdoba — formulace úkonem a co nástroj odmítá.
-- **Zonio Lab (Realita 1) v Dílně:** čtecí kontrakt, `/v0/zonio/*`, `/viewer/` a A/B wrapper `tools/zonio-lab/` (`run-aa`, `run-ab`, `run-negative`, `compare` nad `run-grow-led-soak.mjs`; od `WI-034` po schválení uživatelem se zpětně kompatibilními `--grow-led-exe`/`--weather-exe`/`--out-dir`/`--seed` v lokálním commitu `zonio_app/simulace` bez pushe) viz [[workshop]].
+- **Zonio Lab (Realita 1) v Dílně:** čtecí kontrakt, `/v0/zonio/*`, `/viewer/` a A/B wrapper `tools/zonio-lab/` (`run-aa`, `run-ab`, `run-negative`, `compare` nad `run-grow-led-soak.mjs`; od `WI-034` po schválení uživatelem se zpětně kompatibilními `--grow-led-exe`/`--weather-exe`/`--out-dir`/`--seed` v lokálním commitu `zonio_app/simulace` bez pushe; v `WI-036` přebuilděny `*_candidate.exe` s lokální opravou `build_grow_led_v4.ps1` a živý běh `ab_wi036_live` `30 s` prošel `PASS` s `observations = 15` na obou větvích) viz [[workshop]].
 - **Obsidian konvence** wiki: [[obsidian-wiki-conventions]].

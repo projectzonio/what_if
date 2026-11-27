@@ -409,6 +409,31 @@
         "wiki/entity/workshop.md",
         "agent_pool/shared/reviews/WI-037.md"
       ]
+    },
+    {
+      "id": "wi-zonio-ab-live-candidate",
+      "query": "ab_wi036_live fw_twin_grow_led_v4_candidate.exe experiments/zonio-lab-ab RESULTS.md",
+      "top": 5,
+      "expectedAny": [
+        "experiments/zonio-lab-ab/RESULTS.md",
+        "experiments/zonio-lab-ab/summary.json",
+        "wiki/entity/workshop.md",
+        "wiki/concept/external-tools-zonio.md",
+        "agent_pool/shared/reviews/WI-036.md"
+      ]
+    },
+    {
+      "id": "wi-zonio-unit-bridge-server",
+      "query": "ZonioUnitRegistry ZonioControlClient ZonioRequestStore zonio-unit-bridge ZonioUnitBridgeTests",
+      "top": 5,
+      "expectedAny": [
+        "src/WhatIf.Workshop.Server/ZonioUnitRegistry.cs",
+        "src/WhatIf.Workshop.Server/ZonioControlClient.cs",
+        "src/WhatIf.Workshop.Server/ZonioRequestStore.cs",
+        "tests/WhatIf.Workshop.Server.Tests/ZonioUnitBridgeTests.cs",
+        "wiki/entity/workshop.md",
+        "agent_pool/shared/reviews/WI-038.md"
+      ]
     }
   ]
 }

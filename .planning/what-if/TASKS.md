@@ -39,8 +39,8 @@
 | [WI-033](tasks/WI-033.md) | done | P0 | W2 | claude/sonnet | WI-030 | WhatIf.Workshop.Server (Realita 1): konfigurovatelný upstream, HTTPS dashboardUrl a interaktivní /viewer/ |
 | [WI-034](tasks/WI-034.md) | done | P0 | W2 | claude/sonnet | WI-031 | Zonio Lab: CLI/env přepínače v run-grow-led-soak.mjs a plné A/B s *_candidate.exe |
 | [WI-035](tasks/WI-035.md) | done | P2 | W2 | claude/sonnet | WI-032 | Úklid: přidat Unity Library/ a UserSettings/ do engine-unity/WhatIf/.gitignore |
-| [WI-036](tasks/WI-036.md) | blocked | P0 | W2 | claude/sonnet | WI-034 | Zonio Lab: rebuild *_candidate.exe v zonio_app a živé A/B měření |
+| [WI-036](tasks/WI-036.md) | done | P0 | W2 | claude/sonnet | WI-034 | Zonio Lab: rebuild *_candidate.exe v zonio_app a živé A/B měření |
 | [WI-037](tasks/WI-037.md) | done | P0 | W2 | claude/opus | WI-033 | Dílna Realita 1: kontrakt obousměrného sestavování jednotek (D-044) |
-| [WI-038](tasks/WI-038.md) | todo | P0 | W2 | claude/sonnet | WI-037 | WhatIf.Workshop.Server (Realita 1): zápisový a synchronizační klient pro sestavování jednotek (D-044) |
+| [WI-038](tasks/WI-038.md) | done | P0 | W2 | claude/sonnet | WI-037 | WhatIf.Workshop.Server (Realita 1): zápisový a synchronizační klient pro sestavování jednotek (D-044) |
 | [WI-039](tasks/WI-039.md) | todo | P1 | W2 | claude/sonnet | WI-037 | Zonio Lab (zonio_app): HTTP link.create/link.remove/fw.close a /ai/v1/families pro plné vazby |
 | [WI-040](tasks/WI-040.md) | todo | P0 | W2 | claude/sonnet | WI-038 | Unity Dílna (Realita 1): ZonioUnitAssembler, UI stavby jednotek a 1080p integrační měření |

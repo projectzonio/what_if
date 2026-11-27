@@ -1944,7 +1944,7 @@
       "title": "Zonio Lab: rebuild *_candidate.exe v zonio_app a živé A/B měření",
       "phase": "W2",
       "priority": "P0",
-      "status": "blocked",
+      "status": "done",
       "dependencies": [
         "WI-034"
       ],
@@ -1967,14 +1967,35 @@
       "write_scope": "experiments/zonio-lab-ab/**",
       "risks": "build.ps1 nenastavuje TEMP sám (nutno nastavit na <worktree>/artifacts/tmp/temp před spuštěním); v zonio_app nikdy nepushovat.",
       "dispatch": {
-        "job_id": "20261127T120643256028Z_WI-036",
+        "job_id": "20261127T122342302270Z_WI-036",
         "agent": "claude",
         "model": "sonnet",
-        "status": "blocked",
-        "created_at": "2026-11-27T12:06:43Z",
-        "started_at": "2026-11-27T12:08:59Z"
+        "status": "complete",
+        "created_at": "2026-11-27T12:23:42Z",
+        "started_at": "2026-11-27T12:27:16Z",
+        "completed_at": "2026-11-27T12:32:55Z"
       },
-      "block_reason": "build_grow_led_v4.ps1 (tracked in zonio_app/simulace) is missing arduino_shim\\src\\Preferences.cpp (LNK2019); see agent_pool/agents/claude/outbox/20261127T120643256028Z_WI-036.md"
+      "history": [
+        {
+          "at": "2026-11-27T12:23:41Z",
+          "reason": "Orchestrator authorized adding arduino_shim\\src\\Preferences.cpp to build_grow_led_v4.ps1 (local commit in zonio_app/simulace, no push) per D-044 bod 1",
+          "dispatch": {
+            "job_id": "20261127T120643256028Z_WI-036",
+            "agent": "claude",
+            "model": "sonnet",
+            "status": "cancelled",
+            "created_at": "2026-11-27T12:06:43Z",
+            "started_at": "2026-11-27T12:08:59Z"
+          },
+          "evidence": []
+        }
+      ],
+      "evidence": [
+        "agent_pool/agents/claude/outbox/20261127T122342302270Z_WI-036.md",
+        "agent_pool/shared/reviews/WI-036.md"
+      ],
+      "reviewer": "claude-opus-orchestrator",
+      "reviewed_at": "2026-11-27T12:46:38Z"
     },
     {
       "id": "WI-037",
@@ -2024,7 +2045,7 @@
       "title": "WhatIf.Workshop.Server (Realita 1): zápisový a synchronizační klient pro sestavování jednotek (D-044)",
       "phase": "W2",
       "priority": "P0",
-      "status": "todo",
+      "status": "done",
       "dependencies": [
         "WI-037"
       ],
@@ -2045,7 +2066,22 @@
       "preferred_agent": "claude",
       "preferred_model": "sonnet",
       "write_scope": "src/WhatIf.Workshop.Server/**, data/workshop/modules.reality1.v0.json, architecture/workshop/PROTOCOL-v0.md, tests/WhatIf.Workshop.Server.Tests/**",
-      "risks": "Disjunktní s WI-036 (experiments/zonio-lab-ab/** a zonio_app); nezměřené prahy v PROTOCOL-v0.md označit návrh, nezměřeno."
+      "risks": "Disjunktní s WI-036 (experiments/zonio-lab-ab/** a zonio_app); nezměřené prahy v PROTOCOL-v0.md označit návrh, nezměřeno.",
+      "dispatch": {
+        "job_id": "20261127T122343098710Z_WI-038",
+        "agent": "claude",
+        "model": "sonnet",
+        "status": "complete",
+        "created_at": "2026-11-27T12:23:43Z",
+        "started_at": "2026-11-27T12:26:46Z",
+        "completed_at": "2026-11-27T12:38:07Z"
+      },
+      "evidence": [
+        "agent_pool/agents/claude/outbox/20261127T122343098710Z_WI-038.md",
+        "agent_pool/shared/reviews/WI-038.md"
+      ],
+      "reviewer": "claude-opus-orchestrator",
+      "reviewed_at": "2026-11-27T12:46:38Z"
     },
     {
       "id": "WI-039",
