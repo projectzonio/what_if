@@ -55,4 +55,5 @@ Cesty jsou Windows absolutní; `Z` = `D:\workspace\zonio_app\tools`.
   ticketů („test, který na kódu před opravou selže").
 - **Katalog úkonů** (Zonio `agent-capabilities`): tahle stránka je jeho
   race_game obdoba — formulace úkonem a co nástroj odmítá.
+- **Zonio Lab (Realita 1) v Dílně:** čtecí kontrakt a A/B protokol nad `run-grow-led-soak.mjs` viz [[workshop]].
 - **Obsidian konvence** wiki: [[obsidian-wiki-conventions]].

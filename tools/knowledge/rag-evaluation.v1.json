@@ -317,6 +317,33 @@
         "rust/crates/whatif-time/src/astro.rs",
         "agent_pool/shared/reviews/WI-026.md"
       ]
+    },
+    {
+      "id": "wi-unity-vehicle-base",
+      "query": "engine-unity WhatIf NightRacer.Physics.Sdk compile-check RG-237 import",
+      "top": 5,
+      "expectedAny": [
+        "wiki/entity/what-if-unity-vehicle-base.md",
+        "agent_pool/shared/reviews/WI-027.md"
+      ]
+    },
+    {
+      "id": "wi-zonio-reality1-baseline",
+      "query": "ZonioReadObserver CURSOR_EVICTED eventsSince bufferMax 20000 /v0/zonio/state",
+      "top": 5,
+      "expectedAny": [
+        "architecture/workshop/ZONIO-REALITY1-BASELINE.md",
+        "wiki/entity/workshop.md"
+      ]
+    },
+    {
+      "id": "wi-zonio-ab-protocol",
+      "query": "run-grow-led-soak tools/zonio-lab A/B protokol test-the-test hardcoded exe",
+      "top": 5,
+      "expectedAny": [
+        "architecture/workshop/ZONIO-AB-EXPERIMENT-PROTOCOL.md",
+        "wiki/entity/workshop.md"
+      ]
     }
   ]
 }

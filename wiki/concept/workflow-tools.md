@@ -12,8 +12,7 @@ sources:
   - tools/review/trim-handover.py
   - agent_pool/shared/prompts/worker-start.md
   - tools/knowledge/export-sessions.js
-  - tools/worldgen/geometry_probe.py
-updated: 2026-11-16
+updated: 2026-11-27
 status: implemented
 aliases:
   - katalog úkonů
@@ -55,7 +54,7 @@ Hledání: [[rag-knowledge-tools]]. Postupy: [[orchestration-workflow]].
 | úkon | nástroj |
 | --- | --- |
 | experimenty planetárního enginu | `tools/whatif-planet`, `whatif-surface`, `whatif-farlayer`, `whatif-anchors`, `whatif-runtime` (`run-*.ps1`), viz [[what-if-planet-engine]] |
-| generátor silnic a terénu, extraktory dat | `tools/worldgen/` (`cli`, `geometry_probe.py`), viz [[worldgen]] |
+| generátor silnic a terénu | `tools/worldgen/` (`cli`), viz [[worldgen]] |
 
 ## Znalosti a transcripty
 

@@ -13,7 +13,8 @@ sources:
   - architecture/blockers/B1-cross-island-interaction.md
   - architecture/blockers/B3-mutation-activation.md
   - decisions/USER_DECISIONS.md
-updated: 2026-11-24
+  - agent_pool/shared/reviews/WI-027.md
+updated: 2026-11-27
 status: implemented
 aliases:
   - what if
@@ -36,6 +37,7 @@ Repo `projectzonio/what_if` (lokálně `D:\workspace\what_if`). Cíl: perzistent
 | planetární engine (C#) | `src/WhatIf.Planet*`, [[what-if-planet-engine]] |
 | Rust jádro, kontrakty (WI-011) | `rust/`, [[whatif-core-rust]] |
 | world generator (C# + Python) | `src/WhatIf.WorldGen`, `tools/worldgen`, [[worldgen]] |
+| Unity projekt a vozidlový základ | `engine-unity/WhatIf`, `src/NightRacer.*`, [[what-if-unity-vehicle-base]], [[workshop]] |
 | druhý mozek, GraphRAG-lite | `wiki/`, `tools/knowledge`, [[rag-knowledge-tools]] |
 | skilly | `.claude/skills/wi-*`, [[agent-skills]] |
 

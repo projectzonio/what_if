@@ -31,8 +31,12 @@ sources:
   - agent_pool/shared/reviews/WI-015.md
   - agent_pool/shared/reviews/WI-025.md
   - agent_pool/shared/briefs/WI-025.md
+  - architecture/workshop/ZONIO-REALITY1-BASELINE.md
+  - architecture/workshop/ZONIO-AB-EXPERIMENT-PROTOCOL.md
+  - agent_pool/shared/reviews/WI-028.md
+  - agent_pool/shared/reviews/WI-029.md
   - decisions/USER_DECISIONS.md
-updated: 2026-11-25
+updated: 2026-11-27
 status: provisional
 aliases:
   - dílna
@@ -55,7 +59,7 @@ Fáze W1. Uživatel 2026-11-23: „Mrakodrap ve městě, trafostanice + generát
 ## Architektura (rozhodnuto 2026-11-23)
 - Model `src/WhatIf.Workshop` (`netstandard2.1`, bez balíčků a Unity typů) sdílí server i Unity jako DLL, stejně jako knihovny [[what-if-planet-runtime]].
 - I single-player = localhost server (WI-014, HTTP + WebSocket, protokol v0) + klient; autoritu má server.
-- Unity scéna se staví zatím v race_game na whitelistu splitu (ADR-042 v race_game). Viz [[what-if-project]].
+- Unity scéna se staví v `engine-unity/WhatIf` (importováno z `race_game` v `WI-027`, [[what-if-unity-vehicle-base]]). Viz [[what-if-project]].
 - Budova = `BuildingSpec` → `BuildingGenerator` → holá patra (deska, sloupy, jádro, sloty). Pásy pater (`bands[]`) mají vlastní výšku a rastr sloupů. `columnSpacing = 0` znamená halu bez vnitřních sloupů (motokára, střelnice).
 - Výtah je teleport (`TeleportElevator`), proto se kreslí jen aktuální patro.
 - Moduly se vyměňují přes `ModuleRegistry` a `ModuleSelection` (role → implementace). Hodiny bere z PC (`SystemClock`).
@@ -122,6 +126,10 @@ Rozhodnutí: `decisions/USER_DECISIONS.md` „Rozhodnutí 2026-11-24“.
 ## Měření a navazující práce
 - Plán m1..m9 (≤ 1 h): landmark z 10 / 50 / 100 km, cold worst stavby sektoru velkoměsta ≤ 3 ms, P95 v hale ≤ 16,7 ms, far plane, noční okna, kolize letadla. Detail je v research §6.
 - Navržené tickety: velkoměsto, umístění věže + landmark, hala v Unity, měřicí běh, venkovní střelnice a parcela trafostanice/generátorů. Založí se po potvrzení velikosti uživatelem.
+
+## Zonio Lab (Realita 1) — baseline a A/B protokol (WI-028, WI-029)
+- **Čtecí kontrakt (`architecture/workshop/ZONIO-REALITY1-BASELINE.md`):** `WhatIf.Workshop.Server` v Realitě 1 pouze čte (`HTTP GET` + read-only soubory stop), nikdy nepíše `POST /ai/v1/control`. Aktivní lokální zdroje pravdy v `D:/workspace/zonio_app`: Node backend `:3000` (proxy `/api/ai-bridge/v1/*` s autentizací), `fw_twin_cpp/viz/server.mjs` (`:4173`), `soak/read-only-bridge.mjs` (`:4174` jen `GET`). Pozor na past `event-bus.mjs`: `bufferMax = 20000`, neznámý kurzor v `eventsSince` tiše vrátí události od `0`; proto `ZonioReadObserver` parsuje `evt_(\d+)` a drží 5stavový automat (`CONTIGUOUS`, `CURSOR_EVICTED`, `NEW_RUN`, `FINISHED_ARCHIVE`, `UPSTREAM_OFFLINE`). Návrh role `zonio-observer` (`http-read-v1`), DTO pro `/v0/zonio/{state,series,runs}`, `WS /v0/events` (`zonio-state`) a mapování `labActivityState` z `task_pool.json` + `alarms.jsonl` jsou „návrh, nezměřeno“.
+- **Opakovatelný A/B protokol (`architecture/workshop/ZONIO-AB-EXPERIMENT-PROTOCOL.md`, [[external-tools-zonio]]):** `run-grow-led-soak.mjs` v `zonio_app` izoluje `runId`, NVS (`--empty-nvs`), porty a MQTT prefix (`zonio/sim/v4/<last16>`), měří wall-clock (`time.speed = 1`), ale má natvrdo cesty k `.exe` (`fw_twin_grow_led_v4.exe`, `fw_twin_weather.exe`) i `DEFAULT_TEMP_ROOT` a nemá `--seed` v CLI (návrh minimální úpravy `zonio_app` pro uživatele). Wrapper `tools/zonio-lab/` vytváří manifest + `summary.json` s idempotencí `(baselineRunId, candidateRunId)` a povinnou negativní kontrolou (`test-the-test`); všechny numerické prahy A/A a A/B jsou „návrh, nezměřeno“.
 
 ## Mezery
 - Hodnoty near/far/shadow v Unity `Planet/**` (race_game) nejsou zdokumentované.

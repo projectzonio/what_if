@@ -1527,7 +1527,7 @@
       "title": "Import výstupu RG-237 z race_game do what_if (Unity WhatIf, WhatIf.WorldGen, NightRacer.Vehicle*, nástroje)",
       "phase": "M4",
       "priority": "P0",
-      "status": "todo",
+      "status": "done",
       "dependencies": [],
       "role": "Implementation",
       "effort": "L",
@@ -1555,16 +1555,24 @@
         "job_id": "20261127T093305060577Z_WI-027",
         "agent": "claude",
         "model": "sonnet",
-        "status": "pending",
-        "created_at": "2026-11-27T09:33:05Z"
-      }
+        "status": "complete",
+        "created_at": "2026-11-27T09:33:05Z",
+        "started_at": "2026-11-27T09:34:30Z",
+        "completed_at": "2026-11-27T09:54:17Z"
+      },
+      "evidence": [
+        "agent_pool/agents/claude/outbox/20261127T093305060577Z_WI-027.md",
+        "agent_pool/shared/reviews/WI-027.md"
+      ],
+      "reviewer": "gemini-4-hydrogen-orchestrator",
+      "reviewed_at": "2026-11-27T09:59:47Z"
     },
     {
       "id": "WI-028",
       "title": "Zonio Lab (Realita 1): lokální baseline, zdroje pravdy a čtecí kontrakt ZonioReadObserver (/v0/zonio/*)",
       "phase": "W2",
       "priority": "P0",
-      "status": "todo",
+      "status": "done",
       "dependencies": [],
       "role": "Research",
       "effort": "M",
@@ -1591,16 +1599,24 @@
         "job_id": "20261127T093306550910Z_WI-028",
         "agent": "claude",
         "model": "sonnet",
-        "status": "pending",
-        "created_at": "2026-11-27T09:33:06Z"
-      }
+        "status": "complete",
+        "created_at": "2026-11-27T09:33:06Z",
+        "started_at": "2026-11-27T09:34:28Z",
+        "completed_at": "2026-11-27T09:37:17Z"
+      },
+      "evidence": [
+        "agent_pool/agents/claude/outbox/20261127T093306550910Z_WI-028.md",
+        "agent_pool/shared/reviews/WI-028.md"
+      ],
+      "reviewer": "gemini-4-hydrogen-orchestrator",
+      "reviewed_at": "2026-11-27T09:57:31Z"
     },
     {
       "id": "WI-029",
       "title": "Zonio Lab (Realita 1): protokol opakovatelného A/B experimentu (Grow LED + weather) a evidence pro pool",
       "phase": "W2",
       "priority": "P0",
-      "status": "todo",
+      "status": "done",
       "dependencies": [],
       "role": "Research",
       "effort": "M",
@@ -1627,9 +1643,17 @@
         "job_id": "20261127T093307556841Z_WI-029",
         "agent": "claude",
         "model": "sonnet",
-        "status": "pending",
-        "created_at": "2026-11-27T09:33:07Z"
-      }
+        "status": "complete",
+        "created_at": "2026-11-27T09:33:07Z",
+        "started_at": "2026-11-27T09:37:40Z",
+        "completed_at": "2026-11-27T09:40:20Z"
+      },
+      "evidence": [
+        "agent_pool/agents/claude/outbox/20261127T093307556841Z_WI-029.md",
+        "agent_pool/shared/reviews/WI-029.md"
+      ],
+      "reviewer": "gemini-4-hydrogen-orchestrator",
+      "reviewed_at": "2026-11-27T09:57:32Z"
     },
     {
       "id": "WI-030",
