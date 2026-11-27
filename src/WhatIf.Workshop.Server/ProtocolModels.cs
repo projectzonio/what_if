@@ -177,7 +177,7 @@ public sealed class ZonioStateResponse
     public int gapCount;
     public string updatedUtc = "";
     public string staleSinceUtc = "";
-    public string dashboardUrl = "http://127.0.0.1:4173";
+    public string dashboardUrl = "https://localhost:3000/home.html";
     public string runId = "";
     public string mode = "";
     public string runtimeVersion = "";

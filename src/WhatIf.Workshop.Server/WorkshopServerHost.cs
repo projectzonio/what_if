@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Net;
 using System.Text;
 using System.Text.Json;
@@ -22,6 +23,9 @@ public sealed class WorkshopServerOptions
     public Action<ModuleRegistry>? ConfigureRegistry { get; set; }
     public bool SuppressConsoleLogging { get; set; } = true;
     public string? ZonioUpstreamUrl { get; set; }
+    public string? ZonioUpstreamPathPrefix { get; set; }
+    public string? ZonioUpstreamTokenEnv { get; set; }
+    public string? ZonioUpstreamBearerToken { get; set; }
     public string? ZonioRunsRoot { get; set; }
     public int ZonioPollIntervalMs { get; set; } = ZonioObserverOptions.DefaultPollIntervalMs;
     public string? ZonioPoolStatusPath { get; set; }
@@ -95,6 +99,32 @@ public sealed class WorkshopServerHost : IAsyncDisposable
             throw new FileNotFoundException($"Workshop site file not found: '{sitePath}'.", sitePath);
         }
 
+        string resolvedDashboardUrl = ResolveDashboardUrl(effective.ZonioDashboardUrl, Environment.GetEnvironmentVariable);
+        string resolvedUpstreamUrl = !string.IsNullOrWhiteSpace(effective.ZonioUpstreamUrl)
+            ? effective.ZonioUpstreamUrl!.Trim()
+            : (Environment.GetEnvironmentVariable("ZONIO_UPSTREAM_URL")?.Trim() is { Length: > 0 } envUp
+                ? envUp
+                : ZonioObserverOptions.DefaultUpstreamUrl);
+        string resolvedUpstreamPrefix = effective.ZonioUpstreamPathPrefix != null
+            ? ZonioReadObserver.NormalizePathPrefix(effective.ZonioUpstreamPathPrefix)
+            : (Environment.GetEnvironmentVariable("ZONIO_UPSTREAM_PREFIX") is string envPrefix
+                ? ZonioReadObserver.NormalizePathPrefix(envPrefix)
+                : ZonioObserverOptions.DefaultUpstreamPathPrefix);
+        string? resolvedBearerToken = !string.IsNullOrWhiteSpace(effective.ZonioUpstreamBearerToken)
+            ? effective.ZonioUpstreamBearerToken
+            : ReadOptionalTokenFromEnv(effective.ZonioUpstreamTokenEnv, Environment.GetEnvironmentVariable);
+        string? resolvedRunsRoot = !string.IsNullOrWhiteSpace(effective.ZonioRunsRoot)
+            ? effective.ZonioRunsRoot
+            : (Environment.GetEnvironmentVariable("ZONIO_RUNS_ROOT")?.Trim() is { Length: > 0 } envRuns
+                ? envRuns
+                : null);
+        int resolvedPollMs = effective.ZonioPollIntervalMs;
+        if (resolvedPollMs == ZonioObserverOptions.DefaultPollIntervalMs
+            && Environment.GetEnvironmentVariable("ZONIO_POLL_MS")?.Trim() is { Length: > 0 } envPollRaw)
+        {
+            resolvedPollMs = ParsePositiveInt(envPollRaw, "ZONIO_POLL_MS");
+        }
+
         var moduleContext = new ModuleContext();
         ModuleRegistry registry = WorkshopDefaults.CreateRegistry(moduleContext);
         registry.Register<IZonioObserver>(
@@ -104,11 +134,11 @@ public sealed class WorkshopServerHost : IAsyncDisposable
             {
                 var zonioOpts = new ZonioObserverOptions
                 {
-                    UpstreamUrl = string.IsNullOrWhiteSpace(effective.ZonioUpstreamUrl)
-                        ? ZonioObserverOptions.DefaultUpstreamUrl
-                        : effective.ZonioUpstreamUrl!,
-                    RunsRoot = effective.ZonioRunsRoot,
-                    PollIntervalMs = effective.ZonioPollIntervalMs,
+                    UpstreamUrl = resolvedUpstreamUrl,
+                    UpstreamPathPrefix = resolvedUpstreamPrefix,
+                    UpstreamBearerToken = resolvedBearerToken,
+                    RunsRoot = resolvedRunsRoot,
+                    PollIntervalMs = resolvedPollMs,
                     PoolStatusPath = ResolveOptionalExistingPath(
                         effective.ZonioPoolStatusPath,
                         Path.Combine(repoRoot, ".planning", "what-if", "task_pool.json")),
@@ -118,9 +148,7 @@ public sealed class WorkshopServerHost : IAsyncDisposable
                     SupervisorStatePath = ResolveOptionalExistingPath(
                         effective.ZonioSupervisorStatePath,
                         Path.Combine(repoRoot, "artifacts", "pool-supervisor", "state.json")),
-                    DashboardUrl = string.IsNullOrWhiteSpace(effective.ZonioDashboardUrl)
-                        ? ZonioObserverOptions.DefaultDashboardUrl
-                        : effective.ZonioDashboardUrl!
+                    DashboardUrl = resolvedDashboardUrl
                 };
                 return new ZonioReadObserver(zonioOpts);
             });
@@ -675,6 +703,162 @@ public sealed class WorkshopServerHost : IAsyncDisposable
         ctx.Response.ContentType = contentType;
         string content = await File.ReadAllTextAsync(filePath, Encoding.UTF8, ctx.RequestAborted);
         await ctx.Response.WriteAsync(content, Encoding.UTF8, ctx.RequestAborted);
+    }
+
+    public static WorkshopServerOptions ParseCliArgs(string[] args, Func<string, string?>? getEnv = null)
+    {
+        Func<string, string?> env = getEnv ?? Environment.GetEnvironmentVariable;
+        var options = new WorkshopServerOptions
+        {
+            SuppressConsoleLogging = true
+        };
+
+        bool sawUpstreamUrl = false;
+        bool sawUpstreamPrefix = false;
+        bool sawTokenEnv = false;
+        bool sawDashboardUrl = false;
+        bool sawPollMs = false;
+        bool sawRunsRoot = false;
+
+        for (int i = 0; i < args.Length; i++)
+        {
+            string arg = args[i];
+            string NextValue()
+            {
+                if (i + 1 >= args.Length)
+                {
+                    throw new ArgumentException($"Missing value after '{arg}'.");
+                }
+                return args[++i];
+            }
+
+            switch (arg)
+            {
+                case "--port":
+                    options.Port = int.Parse(NextValue(), CultureInfo.InvariantCulture);
+                    break;
+                case "--state-dir":
+                    options.StateDir = NextValue();
+                    break;
+                case "--data-dir":
+                    options.DataDir = NextValue();
+                    break;
+                case "--modules-file":
+                    options.ModulesFilePath = NextValue();
+                    break;
+                case "--zonio-upstream-url":
+                    options.ZonioUpstreamUrl = NextValue();
+                    sawUpstreamUrl = true;
+                    break;
+                case "--zonio-upstream-prefix":
+                    options.ZonioUpstreamPathPrefix = ZonioReadObserver.NormalizePathPrefix(NextValue());
+                    sawUpstreamPrefix = true;
+                    break;
+                case "--zonio-upstream-token-env":
+                    options.ZonioUpstreamTokenEnv = NextValue();
+                    sawTokenEnv = true;
+                    break;
+                case "--zonio-dashboard-url":
+                    options.ZonioDashboardUrl = ZonioReadObserver.ValidateDashboardUrl(NextValue());
+                    sawDashboardUrl = true;
+                    break;
+                case "--zonio-poll-ms":
+                    options.ZonioPollIntervalMs = ParsePositiveInt(NextValue(), "--zonio-poll-ms");
+                    sawPollMs = true;
+                    break;
+                case "--zonio-runs-root":
+                    options.ZonioRunsRoot = NextValue();
+                    sawRunsRoot = true;
+                    break;
+                case "--nologo":
+                    break;
+                default:
+                    throw new ArgumentException($"Unknown argument '{arg}'.");
+            }
+        }
+
+        if (!sawUpstreamUrl)
+        {
+            string? envUrl = env("ZONIO_UPSTREAM_URL");
+            if (!string.IsNullOrWhiteSpace(envUrl))
+            {
+                options.ZonioUpstreamUrl = envUrl.Trim();
+            }
+        }
+
+        if (!sawUpstreamPrefix)
+        {
+            string? envPrefix = env("ZONIO_UPSTREAM_PREFIX");
+            if (envPrefix != null)
+            {
+                options.ZonioUpstreamPathPrefix = ZonioReadObserver.NormalizePathPrefix(envPrefix);
+            }
+        }
+
+        if (!sawTokenEnv)
+        {
+            options.ZonioUpstreamTokenEnv = ZonioObserverOptions.DefaultUpstreamTokenEnvName;
+        }
+        options.ZonioUpstreamBearerToken = ReadOptionalTokenFromEnv(options.ZonioUpstreamTokenEnv, env);
+
+        if (!sawDashboardUrl)
+        {
+            options.ZonioDashboardUrl = ResolveDashboardUrl(null, env);
+        }
+
+        if (!sawPollMs)
+        {
+            string? envPoll = env("ZONIO_POLL_MS");
+            if (!string.IsNullOrWhiteSpace(envPoll))
+            {
+                options.ZonioPollIntervalMs = ParsePositiveInt(envPoll, "ZONIO_POLL_MS");
+            }
+        }
+
+        if (!sawRunsRoot)
+        {
+            string? envRuns = env("ZONIO_RUNS_ROOT");
+            if (!string.IsNullOrWhiteSpace(envRuns))
+            {
+                options.ZonioRunsRoot = envRuns.Trim();
+            }
+        }
+
+        return options;
+    }
+
+    private static string ResolveDashboardUrl(string? explicitUrl, Func<string, string?> getEnv)
+    {
+        if (!string.IsNullOrWhiteSpace(explicitUrl))
+        {
+            return ZonioReadObserver.ValidateDashboardUrl(explicitUrl);
+        }
+
+        string? envDash = getEnv("ZONIO_DASHBOARD_URL");
+        if (!string.IsNullOrWhiteSpace(envDash))
+        {
+            return ZonioReadObserver.ValidateDashboardUrl(envDash);
+        }
+
+        return ZonioObserverOptions.DefaultDashboardUrl;
+    }
+
+    private static string? ReadOptionalTokenFromEnv(string? envVarName, Func<string, string?> getEnv)
+    {
+        string name = string.IsNullOrWhiteSpace(envVarName)
+            ? ZonioObserverOptions.DefaultUpstreamTokenEnvName
+            : envVarName.Trim();
+        string? value = getEnv(name);
+        return string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+    }
+
+    private static int ParsePositiveInt(string raw, string sourceName)
+    {
+        if (!int.TryParse(raw.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out int value) || value <= 0)
+        {
+            throw new ArgumentException($"{sourceName} must be a positive integer (got '{raw}').", sourceName);
+        }
+        return value;
     }
 
     public static string FindRepoRoot()
