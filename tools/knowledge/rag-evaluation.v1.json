@@ -556,6 +556,17 @@
         "wiki/entity/workshop.md",
         "agent_pool/shared/reviews/WI-051.md"
       ]
+    },
+    {
+      "id": "wi-zonio-3d-board-mesh-builder",
+      "query": "ZonioBoardMeshBuilder TryGetTerminalPosition FetchBoardCatalogRoutine AssemblyPad VisualScale",
+      "top": 5,
+      "expectedAny": [
+        "engine-unity/WhatIf/Assets/Scripts/Workshop/ZonioBoardMeshBuilder.cs",
+        "engine-unity/WhatIf/Assets/Scripts/Workshop/ZonioUnitAssembler.cs",
+        "wiki/entity/workshop.md",
+        "agent_pool/shared/reviews/WI-052.md"
+      ]
     }
   ]
 }
