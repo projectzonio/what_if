@@ -1682,7 +1682,14 @@
       "preferred_agent": "claude",
       "preferred_model": "sonnet",
       "write_scope": "src/WhatIf.Workshop.Server/**, tests/WhatIf.Workshop.Server.Tests/**, data/workshop/**",
-      "risks": "Čeká na WI-028 (přesné DTO a schémata z ZONIO-REALITY1-BASELINE.md)."
+      "risks": "Čeká na WI-028 (přesné DTO a schémata z ZONIO-REALITY1-BASELINE.md).",
+      "dispatch": {
+        "job_id": "20261127T100110139547Z_WI-030",
+        "agent": "claude",
+        "model": "sonnet",
+        "status": "pending",
+        "created_at": "2026-11-27T10:01:10Z"
+      }
     },
     {
       "id": "WI-031",
@@ -1711,7 +1718,14 @@
       "preferred_agent": "claude",
       "preferred_model": "sonnet",
       "write_scope": "tools/zonio-lab/**",
-      "risks": "Čeká na WI-029 (protokol a případné rozhodnutí o tolerancích/zonio_app změnách)."
+      "risks": "Čeká na WI-029 (protokol a případné rozhodnutí o tolerancích/zonio_app změnách).",
+      "dispatch": {
+        "job_id": "20261127T100111942459Z_WI-031",
+        "agent": "claude",
+        "model": "sonnet",
+        "status": "pending",
+        "created_at": "2026-11-27T10:01:11Z"
+      }
     },
     {
       "id": "WI-032",

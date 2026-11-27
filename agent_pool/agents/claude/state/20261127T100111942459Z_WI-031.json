@@ -1,0 +1,11 @@
+{
+  "id": "20261127T100111942459Z_WI-031",
+  "status": "pending",
+  "agent": "claude",
+  "kind": "task",
+  "task": "WI-031",
+  "title": "Zonio Lab: opakovatelný A/B runner nad run-grow-led-soak.mjs (A/A, negativní kontrola, evidence pro pool)",
+  "created_at": "2026-11-27T10:01:11Z",
+  "timeout_minutes": 120,
+  "model": "sonnet"
+}

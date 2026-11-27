@@ -3,24 +3,23 @@
 Přepisuje se (ne připisuje) na konci každé relace orchestrátora. Nástroj: `python -X utf8 -I tools/review/trim-handover.py` (limit 12 kB).
 
 ## Resume here
-**2026-11-27 (orchestrátor pod supervizorem): RG-237 je v `race_game` schválený (`82e6df00`), v `what_if` přidány tickety `WI-027..WI-032` a předána první dávka `WI-027`, `WI-028`, `WI-029` do plné kapacity (5/6 jednotek).**
+**2026-11-27 (orchestrátor pod supervizorem): Schváleny a mergnuty `WI-027` (`deccaa6` merge), `WI-028` (`f4a393b`->merge) a `WI-029` (`merge`). Aktualizována wiki (`what-if-unity-vehicle-base`, `what-if-project`, `workshop`, `external-tools-zonio`, `workflow-tools`, `lint-wiki` 0 fatal, RAG `38/38`). Předány `WI-030` a `WI-031` do plné kapacity (2 workery, 6/6 j.).**
 - **Předaná dávka (čeká na doběhnutí workerů pod supervizorem):**
-  - `WI-027` (`Implementation`, 3 j., `sonnet/medium`, `--gpu no`, worktree `D:/workspace/what_if-worktrees/claude-WI-027`): import výstupu RG-237 z `race_game` (`engine-unity/WhatIf`, `WhatIf.WorldGen`, `NightRacer.*`, nástroje, `WhatIf.sln`, `scripts/test.ps1`, `verify-hygiene.ps1`, `compile-check.ps1`).
-  - `WI-028` (`Research`, 1 j., `sonnet/medium`, `--gpu no`, worktree `D:/workspace/what_if-worktrees/claude-WI-028`): Zonio Lab Realita 1 — lokální baseline, tabulka zdrojů pravdy a čtecí kontrakt `ZonioReadObserver` + `/v0/zonio/*` (`architecture/workshop/ZONIO-REALITY1-BASELINE.md`).
-  - `WI-029` (`Research`, 1 j., `sonnet/medium`, `--gpu no`, worktree `D:/workspace/what_if-worktrees/claude-WI-029`): Zonio Lab Realita 1 — protokol opakovatelného A/B experimentu `Grow LED + weather` a evidence pro pool (`architecture/workshop/ZONIO-AB-EXPERIMENT-PROTOCOL.md`).
-- **Navazující fronta v `task_pool.json` (`todo`, čekají na závislosti):** `WI-030` (`WhatIf.Workshop.Server` `ZonioReadObserver` + `/v0/zonio/*` + `/viewer/`, závisí na `WI-028`), `WI-031` (`tools/zonio-lab/` A/B runner, závisí na `WI-029`), `WI-032` (Unity Dílna Realita 1 uGUI panel + 3D stůl + 5stavový automat, závisí na `WI-027`, `WI-030`).
-- **Stav ostatních ticketů:** `WI-017` v `review` (čeká na ruční jízdu uživatele v `race_game`, neblokuje); `WI-008` `blocked` (zrušen). `codex-AL-07` worktree (`codex/al-07-registry-validation`) nedotčen.
-- **Nástroje orchestrátora upravené na `main` (`f2d9c47`):** `tools/review/branch-scope.py` (`engine-unity/WhatIf/`, výjimka `assets/original/` s `PROVENANCE.json` do 10 MB) a `tools/knowledge/brief-graph-check.py` (`engine-unity/WhatIf/`).
+  - `WI-030` (`Implementation`, 3 j., `sonnet/medium`, `--gpu no`, worktree `D:/workspace/what_if-worktrees/claude-WI-030`): `WhatIf.Workshop.Server` `ZonioReadObserver` + `/v0/zonio/{state,series,runs}` + `WS /v0/events` + statický `/viewer/` + `data/workshop/modules.reality1.v0.json`.
+  - `WI-031` (`Implementation`, 3 j., `sonnet/medium`, `--gpu no`, worktree `D:/workspace/what_if-worktrees/claude-WI-031`): `tools/zonio-lab/` wrapper nad `run-grow-led-soak.mjs` (manifest, izolace, A/A běh, negativní kontrola `test-the-test` v `contracts/negative-control-sensor-loss.json`, kompaktní `summary.json`). `D:/workspace/zonio_app` musí zůstat čisté.
+- **Navazující fronta v `task_pool.json` (`todo`):** `WI-032` (Unity Dílna Realita 1 uGUI panel + 3D stůl + 5stavový automat, `--gpu yes`, čeká na `WI-030`; `WI-027` je již `done`).
+- **Stav ostatních ticketů:** `WI-017` v `review` (čeká na ruční jízdu uživatele v `race_game`, neblokuje); `WI-008` `blocked` (zrušen).
 - **Disk C: (PD-007):** nezapisovat a nemazat. `TEMP`/`TMP`/`TMPDIR` vždy jen pro daný proces na `<worktree>/artifacts/tmp/temp`. Tato relace sama na C: vědomě nic nezapsala ani nesmazala (kromě systémových logů samotného harnessu).
 
 ## Decisions inbox (user)
-- **2026-11-26 (research/gemini/zonio-lab-reality1-20261126.md, `0cbbcbe`):** podklad k Realitě 1 Zonio Labu (simulace v `npm`, backend `what_if` jen čte, Unity + `.js` zobrazovač, bez WebView). Není zdroj pravdy; po review `WI-028` a `WI-029` předložit uživateli jen ty volby, které skutečně potřebují jeho slovo (čtecí cesta `:4174` vs `:3000` proxy, tolerance A/A, případné změny v `zonio_app`, brána k fyzickému HW testu).
-- **2026-11-25 ~17:10 (přes dohled), doslova:** „Pipeline nightracer zapni, pouze ticket RG-237, který blokuje WI tickety. Po merge 237 stop RG pipeline a pokračuj ve WI. Ve WI chci nasadit zonio sim- tímto směrem vydávat tickety. Orchestrátor mulže aktivovat zonio agenta pro info o sim ( v případě potřeby).“
-  - **Hlavní směr:** nasazení Zonio sim (Realita 1 Dílny, D-019, D-029, D-038, D-043) do What If + import RG-237. Tickety `1a–5` z `PLANET_SECTOR.md` §9 počkají, pokud je směr nepotřebuje.
-  - **Zonio agent / čtení `zonio_app`:** jen čtení, `zonio_app` neměnit, žádný build, žádné povely simulaci ani skutečným jednotkám. Změny v `zonio_app` jen navrhnout uživateli.
+- **Z `WI-028` (neblokuje `WI-030`, výchozí nastavení zvoleno s doporučením `http://127.0.0.1:4174` / `http://127.0.0.1:4173`):**
+  1. Upstream cesta `ZonioReadObserver`: přímý loopback `:4174`/`:4173` (doporučeno) vs autentizovaný `/api/ai-bridge/v1/*` přes `:3000`.
+  2. Výchozí `dashboardUrl` v Dílně: `http://127.0.0.1:4173` (doporučeno pro `fw_twin_cpp`) vs `https://localhost:3000/home.html`.
+- **Z `WI-029` (pro plné A/B nad kandidátní binárkou po `WI-031`):**
+  - V `D:/workspace/zonio_app/simulace/fw_twin_cpp/viz/run-grow-led-soak.mjs:406-407` jsou natvrdo `fw_twin_grow_led_v4.exe` a `fw_twin_weather.exe` (`:36,386` `DEFAULT_TEMP_ROOT`, chybí `--seed`), ačkoliv v `build/` už existují `*_candidate.exe`. Povolit v `zonio_app` doplnění zpětně kompatibilních `--grow-led-exe` (`SOAK_GROW_LED_EXE`), `--weather-exe` (`SOAK_WEATHER_EXE`), `--out-dir` (`SOAK_TEMP_ROOT`) a `--seed`? (Neblokuje `WI-031` — A/A i negativní kontrola přes `--contract` fungují bez úprav `zonio_app`.)
 - **Nezodpovězené otázky z 2026-11-25 (neblokují):**
   - `TEMP` v `scripts/_common.ps1` přímo (odpověď ano -> malý ticket `sonnet/low`).
-  - Rozsah interaktivity zobrazovače v Realitě 1 (D-043) — doptat se při zakládání dalších interaktivních kroků po `WI-030`/`WI-032`.
+  - Rozsah interaktivity zobrazovače v Realitě 1 (D-043) — doptat se po `WI-030`/`WI-032`.
   - Datová páteř (`zonio:261`), CC0 pro data Dílny (doporučení odložit na F4), katalog `PROVISIONAL`/`CALIBRATED` pro realitu 2, zda `audit/` je jen rejstřík ID.
 
 ## Pending manual tests
@@ -30,10 +29,10 @@ Přepisuje se (ne připisuje) na konci každé relace orchestrátora. Nástroj: 
 - Push do `projectzonio/what_if`: uživatel 2026-11-24 řekl ne, vše zůstává lokálně.
 
 ## Next step
-1. **Zrevidovat doběhnutou dávku `WI-027`, `WI-028`, `WI-029`:**
-   - **`WI-027`:** zkontrolovat čistotu historie (0 `kn5|ac_|car-profile`), odstranění 5 probe souborů a `scene.meta`, `scripts/check.ps1`, `scripts/verify-hygiene.ps1`, `branch-scope.py`, `WhatIf.sln`, 4× `compile-check.ps1`. Po approve aktualizovat wiki (`what-if-project`, `workshop`, nová stránka pro importovaný Unity/Vehicle základ) + `lint-wiki.js` + `build-rag-index.js` + `evaluate_rag.py`.
-   - **`WI-028`:** ověřit ≥ 5 citací `path:line` v `zonio_app` a soulad DTO s `ProtocolModels.cs` (`JsonUtility`). Po approve propsat do `wiki/entity/workshop.md`, sepsat brief a uvolnit `WI-030` (`WhatIf.Workshop.Server` `ZonioReadObserver` + `/v0/zonio/*` + `/viewer/`).
-   - **`WI-029`:** ověřit ≥ 5 citací v `run-grow-led-soak.mjs` a `soak/*`. Pokud protokol ukáže mezeru vyžadující úpravu `zonio_app`, předložit ji uživateli (`WAIT_USER` jen pokud bez ní `WI-031` nemůže běžet); jinak sepsat brief a uvolnit `WI-031` (`tools/zonio-lab/` A/B runner).
-2. **Po approve `WI-027` a `WI-030`:** sepsat brief a uvolnit `WI-032` (Unity Dílna Realita 1 uGUI panel + 3D pracovní stůl + 5stavový NPC automat, `--gpu yes`).
-3. **Po verdiktu jízdy `WI-017`:** OK -> přenést/mergnout `KartTrack.cs` + `WorkshopKart` do `what_if`, `pool.py approve WI-017`, aktualizovat wiki `workshop` (`KartTrack.cs`, pravidlo platnosti měření); FAIL -> `## Rework 2` v `race_game`/`what_if`.
-4. **Po odpovědi uživatele na `TEMP` v `scripts/_common.ps1`:** ano -> malý ticket (`sonnet/low`).
+1. **Zrevidovat doběhnutou dávku `WI-030` a `WI-031`:**
+   - **`WI-030`:** ověřit `branch-scope.py`, `scripts/check.ps1`, `scripts/verify-hygiene.ps1`, testy všech 5 stavů obnovy (`CONTIGUOUS`, `CURSOR_EVICTED`, `NEW_RUN`, `FINISHED_ARCHIVE`, `UPSTREAM_OFFLINE`), 0 zápisů (`GET` only), `modules.v0.json` nenačítá observer, funkční `/viewer/` bez npm. Po approve aktualizovat `wiki/entity/workshop.md` (ze stavu `provisional` na částečně implementované endpointy `/v0/zonio/*` + `sources:`) + `lint-wiki.js` + `build-rag-index.js` + `evaluate_rag.py`.
+   - **`WI-031`:** ověřit `branch-scope.py`, `scripts/check.ps1`, `scripts/verify-hygiene.ps1`, `git -C D:/workspace/zonio_app status --short` (0 změn), reálné logy A/A běhu a negativní kontroly (`FAIL`/`INCONCLUSIVE`), `summary.json` pole. Po approve přidat `tools/zonio-lab/` do `wiki/entity/workshop.md` (`sources:`) + `lint-wiki.js` + `build-rag-index.js` + `evaluate_rag.py`.
+2. **Po approve `WI-030`:** sepsat brief (s `### Exact write ownership` + `brief-graph-check.py` + `Prepared handoff`), commitnout a uvolnit `WI-032` (Unity Dílna Realita 1 uGUI panel + 3D stůl + 5stavový automat, `--gpu yes`).
+3. **Pokud uživatel schválí úpravu `run-grow-led-soak.mjs` v `zonio_app`:** navázat malým ticketem / úpravou pro plné A/B s `fw_twin_grow_led_v4_candidate.exe`.
+4. **Po verdiktu jízdy `WI-017`:** OK -> přenést/mergnout `KartTrack.cs` + `WorkshopKart` do `what_if`, `pool.py approve WI-017`, aktualizovat wiki `workshop`; FAIL -> `## Rework 2` v `race_game`/`what_if`.
+5. **Po odpovědi uživatele na `TEMP` v `scripts/_common.ps1`:** ano -> malý ticket (`sonnet/low`).
