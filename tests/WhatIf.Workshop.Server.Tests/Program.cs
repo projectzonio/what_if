@@ -257,6 +257,13 @@ internal static class Program
 
     private static void TestSiteLayoutGenerator(string repoRoot)
     {
+        Check("PlotKinds.Range300 is \"range-300\"",
+            string.Equals(PlotKinds.Range300, "range-300", StringComparison.Ordinal),
+            PlotKinds.Range300);
+        Check("SiteLayoutGenerator.Range300PlotKind aliases PlotKinds.Range300",
+            string.Equals(SiteLayoutGenerator.Range300PlotKind, PlotKinds.Range300, StringComparison.Ordinal),
+            SiteLayoutGenerator.Range300PlotKind);
+
         string siteJson = File.ReadAllText(Path.Combine(repoRoot, "data", "workshop", "site.v0.json"), Encoding.UTF8);
         SiteDef site = JsonSerializer.Deserialize<SiteDef>(siteJson, WorkshopProtocol.JsonOptions)!;
 
@@ -378,7 +385,7 @@ internal static class Program
         var zRangeSite = new SiteDef
         {
             id = "z-range",
-            plots = new[] { new PlotDef { id = "r-z", kind = SiteLayoutGenerator.Range300PlotKind, x = 0, z = 0, width = 30, depth = 320 } }
+            plots = new[] { new PlotDef { id = "r-z", kind = PlotKinds.Range300, x = 0, z = 0, width = 30, depth = 320 } }
         };
         SiteElementDef[] zRangeEls = SiteLayoutGenerator.Generate(zRangeSite);
         SiteElementDef? zFiring = Array.Find(zRangeEls, e => e.kind == SiteElementKinds.FiringLine);
@@ -393,8 +400,8 @@ internal static class Program
         // Dimension sweep: every integer (width, depth) must either throw ArgumentException or produce valid non-overlapping elements
         CheckPlotDimensionSweep("substation", PlotKinds.Substation, 20, 60, 30, 80);
         CheckPlotDimensionSweep("generator-yard", PlotKinds.GeneratorYard, 5, 80, 5, 80);
-        CheckPlotDimensionSweep("range-300 X-major", SiteLayoutGenerator.Range300PlotKind, 300, 340, 3, 40);
-        CheckPlotDimensionSweep("range-300 Z-major", SiteLayoutGenerator.Range300PlotKind, 3, 40, 300, 340);
+        CheckPlotDimensionSweep("range-300 X-major", PlotKinds.Range300, 300, 340, 3, 40);
+        CheckPlotDimensionSweep("range-300 Z-major", PlotKinds.Range300, 3, 40, 300, 340);
     }
 
     private static void CheckPlotDimensionSweep(string label, string plotKind, int minW, int maxW, int minD, int maxD)
