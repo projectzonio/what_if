@@ -37,7 +37,9 @@ namespace WhatIf.Workshop.Client
         public int StateVersion { get; private set; }
         public int SeriesVersion { get; private set; }
         public int UnitsVersion { get; private set; }
+        public int BoardCatalogVersion { get; private set; }
         public int RequestsVersion { get; private set; }
+        public ZonioBoardCatalogResponse BoardCatalog { get; private set; }
         public long LastSampleRecvTicks { get; private set; }
         public double LastDisplayLatencyMs { get; private set; }
 
@@ -417,6 +419,7 @@ namespace WhatIf.Workshop.Client
             ApplyState(init, Stopwatch.GetTimestamp());
             Debug.Log("WORKSHOP reality1 enabled runId=" + init.runId + " conn=" + init.connectionState);
 
+            yield return FetchBoardCatalogRoutine();
             yield return FetchUnitsRoutine();
 
             float nextRunsPoll = 0f;
@@ -471,6 +474,28 @@ namespace WhatIf.Workshop.Client
                 UnitsVersion++;
             }
             _unitsRefreshInFlight = false;
+        }
+
+        IEnumerator FetchBoardCatalogRoutine()
+        {
+            ZonioBoardCatalogResponse resp = null;
+            long status = 0;
+            string err = null;
+            yield return Client.Get<ZonioBoardCatalogResponse>("/v0/zonio/board-catalog", r =>
+            {
+                status = r.Status;
+                err = r.Error;
+                if (r.Ok) resp = r.Body;
+            });
+            if (resp != null)
+            {
+                BoardCatalog = resp;
+                BoardCatalogVersion++;
+            }
+            else
+            {
+                Debug.Log("WORKSHOP board-catalog unavailable (status=" + status + " err=" + (err ?? "null") + "), using fallback visuals");
+            }
         }
 
         void ApplyUnitsResponse(ZonioUnitsResponse resp)
