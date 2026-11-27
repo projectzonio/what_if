@@ -2108,7 +2108,14 @@
       "preferred_agent": "claude",
       "preferred_model": "sonnet",
       "write_scope": "",
-      "risks": "Sdílí D:/workspace/zonio_app/simulace s WI-036; uvolnit až po dokončení WI-036."
+      "risks": "Sdílí D:/workspace/zonio_app/simulace s WI-036; uvolnit až po dokončení WI-036.",
+      "dispatch": {
+        "job_id": "20261127T124928001016Z_WI-039",
+        "agent": "claude",
+        "model": "sonnet",
+        "status": "pending",
+        "created_at": "2026-11-27T12:49:28Z"
+      }
     },
     {
       "id": "WI-040",
@@ -2135,7 +2142,14 @@
       "preferred_agent": "claude",
       "preferred_model": "sonnet",
       "write_scope": "engine-unity/WhatIf/Assets/Scripts/Workshop/**, tools/whatif-workshop/mock-zonio-upstream.mjs, tools/whatif-workshop/measure-reality1*.ps1",
-      "risks": "GPU-bound (Unity build + měření na notebooku); čeká na WI-038."
+      "risks": "GPU-bound (Unity build + měření na notebooku); čeká na WI-038.",
+      "dispatch": {
+        "job_id": "20261127T124926830213Z_WI-040",
+        "agent": "claude",
+        "model": "sonnet",
+        "status": "pending",
+        "created_at": "2026-11-27T12:49:26Z"
+      }
     }
   ],
   "pool_path": "agent_pool",
