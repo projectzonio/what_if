@@ -513,6 +513,17 @@
         "wiki/entity/workshop.md",
         "agent_pool/shared/reviews/WI-046.md"
       ]
+    },
+    {
+      "id": "wi-spatial-k2-normalize",
+      "query": "K2-NORMALIZE-DIAGNOSIS normalize_slow SpatialState::normalize 63944309435621255",
+      "top": 5,
+      "expectedAny": [
+        "experiments/core-lang-ab/K2-NORMALIZE-DIAGNOSIS.md",
+        "rust/crates/whatif-spatial/src/lib.rs",
+        "wiki/entity/whatif-core-rust.md",
+        "agent_pool/shared/reviews/WI-048.md"
+      ]
     }
   ]
 }

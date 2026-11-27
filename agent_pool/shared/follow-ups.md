@@ -64,7 +64,7 @@
 
 ## Z review WI-022, kolo 5 (2026-11-25)
 - Cizí zátěž notebooku (asi minuta na 20–50 % systému, pozorováno kolem 11:39 a 12:10), viník neznámý. Příští měřicí runner má při rušeném procesu vypsat nejvytíženější procesy hned, ne až po scénáři.
-- Kernel K2 (`normalize`): Rust 1,84× pomalejší než C# (157,5 proti 85,7 ms). Příčina nezkoumána; podívat se před prvním použitím `whatif-spatial` v horké smyčce.
+- [x] (WI-048) Kernel K2 (`normalize`): Rust 1,84× pomalejší než C# (157,5 proti 85,7 ms). Příčina diagnostikována (`K2-NORMALIZE-DIAGNOSIS.md`) a horká cesta optimalizována v `whatif-spatial` (`161,90 -> 102,72 ms`, `r = 1,2050`, bitově shodné `chk`).
 - [x] (D-033) `architecture/contracts/PLANET_SECTOR.md:3`, `:149`: po přijetí kontraktu uživatelem doplnit výsledek WI-022 (Rust, D-032); větev „C# v témže procesu“ je bezpředmětná.
 
 ## Z review WI-026, kolo 2 (2026-11-25)
