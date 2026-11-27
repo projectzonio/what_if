@@ -300,6 +300,8 @@ public sealed class ZonioUnitLinkDef
     public string configKey = "";
     public string state = "";
     public string reason = "";
+    public string matchPlain = "";
+    public string outputPlain = "";
 }
 
 [Serializable]
@@ -388,6 +390,9 @@ public sealed class ZonioLinkRequest
     public string targetSuffix = "";
     public string configKey = "";
     public string homeUnitId = "";
+    public string matchPlain = "";
+    public string outputPlain = "";
+    public string linkId = "";
 }
 
 [Serializable]

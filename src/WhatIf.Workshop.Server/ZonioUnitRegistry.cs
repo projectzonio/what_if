@@ -133,6 +133,19 @@ public sealed class ZonioUnitRegistry : IAsyncDisposable
         }
     }
 
+    public ZonioUnitLinkDef? FindLink(string linkId)
+    {
+        if (string.IsNullOrWhiteSpace(linkId))
+        {
+            return null;
+        }
+
+        lock (_gate)
+        {
+            return _links.TryGetValue(linkId, out ZonioUnitLinkDef? l) ? ZonioRequestStore.CloneLink(l) : null;
+        }
+    }
+
     public void RegisterUnityUnitReservation(
         string unitId,
         string simInstanceId,
@@ -224,6 +237,32 @@ public sealed class ZonioUnitRegistry : IAsyncDisposable
                 removedUnitIds: Array.Empty<string>(),
                 upsertedLinks: new[] { ZonioRequestStore.CloneLink(stored) },
                 removedLinkIds: Array.Empty<string>(),
+                forceImmediate: true);
+        }
+    }
+
+    public void RemoveLink(string linkId, string utc)
+    {
+        if (string.IsNullOrWhiteSpace(linkId))
+        {
+            return;
+        }
+
+        lock (_gate)
+        {
+            if (!_links.Remove(linkId))
+            {
+                return;
+            }
+            _catalogRevision++;
+            _store.SaveUnitsAndLinks(_units.Values, _links.Values, utc);
+
+            EmitDeltaLocked(
+                resetRequired: false,
+                upsertedUnits: Array.Empty<ZonioUnitDescriptor>(),
+                removedUnitIds: Array.Empty<string>(),
+                upsertedLinks: Array.Empty<ZonioUnitLinkDef>(),
+                removedLinkIds: new[] { linkId },
                 forceImmediate: true);
         }
     }
@@ -904,7 +943,9 @@ public sealed class ZonioUnitRegistry : IAsyncDisposable
     private static bool LinkEquals(ZonioUnitLinkDef a, ZonioUnitLinkDef b) =>
         string.Equals(a.linkId, b.linkId, StringComparison.Ordinal)
         && string.Equals(a.state, b.state, StringComparison.Ordinal)
-        && string.Equals(a.reason, b.reason, StringComparison.Ordinal);
+        && string.Equals(a.reason, b.reason, StringComparison.Ordinal)
+        && string.Equals(a.matchPlain, b.matchPlain, StringComparison.Ordinal)
+        && string.Equals(a.outputPlain, b.outputPlain, StringComparison.Ordinal);
 
     private static ZonioCapabilities CloneCapabilities(ZonioCapabilities c) => new()
     {

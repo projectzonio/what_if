@@ -24,14 +24,17 @@ namespace WhatIf.Workshop.Client
         Text _slotText;
         Text _unitText;
         Text _targetText;
+        Text _linkText;
         Text _requestText;
 
         Button _createBtn;
         Button _removeBtn;
         Button _linkBtn;
+        Button _unlinkBtn;
 
         readonly List<SlotDef> _freeSlots = new List<SlotDef>();
         readonly List<ZonioUnitDescriptor> _activeUnits = new List<ZonioUnitDescriptor>();
+        readonly List<ZonioUnitLinkDef> _activeLinks = new List<ZonioUnitLinkDef>();
         readonly HashSet<string> _occupiedSlotIds = new HashSet<string>(StringComparer.Ordinal);
         readonly StringBuilder _sb = new StringBuilder(512);
 
@@ -39,6 +42,7 @@ namespace WhatIf.Workshop.Client
         int _slotIdx;
         int _unitIdx;
         int _targetIdx;
+        int _linkIdx;
 
         int _lastUnitsVersion = -1;
         int _lastRequestsVersion = -1;
@@ -110,6 +114,21 @@ namespace WhatIf.Workshop.Client
             _slotIdx = _freeSlots.Count > 0 ? Mathf.Clamp(_slotIdx, 0, _freeSlots.Count - 1) : 0;
             _unitIdx = _activeUnits.Count > 0 ? Mathf.Clamp(_unitIdx, 0, _activeUnits.Count - 1) : 0;
             _targetIdx = _activeUnits.Count > 0 ? Mathf.Clamp(_targetIdx, 0, _activeUnits.Count - 1) : 0;
+
+            _activeLinks.Clear();
+            var links = Zonio.Links;
+            if (links != null)
+            {
+                for (int i = 0; i < links.Count; i++)
+                {
+                    var l = links[i];
+                    if (l == null || string.IsNullOrEmpty(l.linkId)) continue;
+                    if (!string.Equals(l.kind, "link_bridge", StringComparison.Ordinal)) continue;
+                    if (string.Equals(l.state, "removed", StringComparison.OrdinalIgnoreCase)) continue;
+                    _activeLinks.Add(l);
+                }
+            }
+            _linkIdx = _activeLinks.Count > 0 ? Mathf.Clamp(_linkIdx, 0, _activeLinks.Count - 1) : 0;
         }
 
         void RefreshUi()
@@ -164,15 +183,28 @@ namespace WhatIf.Workshop.Client
                 _targetText.text = "Target: (none)";
             }
 
+            if (_activeLinks.Count > 0)
+            {
+                var l = _activeLinks[_linkIdx];
+                _linkText.text = "Link: " + l.linkId + " (" + l.sourceUnitId + " -> " + l.targetUnitId + ") (" + (_linkIdx + 1) + "/" + _activeLinks.Count + ")";
+            }
+            else
+            {
+                _linkText.text = "Link: (none)";
+            }
+
             bool hasFam = fams != null && fams.Length > 0;
             bool hasSlot = _freeSlots.Count > 0;
             bool hasUnit = _activeUnits.Count > 0;
             bool canLink = canAssemble && _activeUnits.Count >= 2 && Zonio.Capabilities != null
                 && (Zonio.Capabilities.canLinkHttp || Zonio.Capabilities.canLinkHome);
+            bool canUnlink = canAssemble && _activeLinks.Count > 0 && Zonio.Capabilities != null
+                && Zonio.Capabilities.canLinkHttp;
 
             if (_createBtn != null) _createBtn.interactable = canAssemble && hasFam && hasSlot;
             if (_removeBtn != null) _removeBtn.interactable = canAssemble && hasUnit;
             if (_linkBtn != null) _linkBtn.interactable = canLink;
+            if (_unlinkBtn != null) _unlinkBtn.interactable = canUnlink;
         }
 
         void RefreshRequestStatus()
@@ -205,6 +237,8 @@ namespace WhatIf.Workshop.Client
         void OnNextUnit() { Cycle(ref _unitIdx, _activeUnits.Count, 1); }
         void OnPrevTarget() { Cycle(ref _targetIdx, _activeUnits.Count, -1); }
         void OnNextTarget() { Cycle(ref _targetIdx, _activeUnits.Count, 1); }
+        void OnPrevLink() { Cycle(ref _linkIdx, _activeLinks.Count, -1); }
+        void OnNextLink() { Cycle(ref _linkIdx, _activeLinks.Count, 1); }
 
         void Cycle(ref int idx, int count, int delta)
         {
@@ -242,6 +276,14 @@ namespace WhatIf.Workshop.Client
             Zonio.CreateLink(src.unitId, dst.unitId, kind);
         }
 
+        void OnUnlinkClicked()
+        {
+            if (Zonio == null || Zonio.Capabilities == null || !Zonio.Capabilities.canAssemble || !Zonio.Capabilities.canLinkHttp) return;
+            if (_activeLinks.Count == 0) return;
+            var l = _activeLinks[_linkIdx];
+            Zonio.RemoveLink(l.linkId);
+        }
+
         void BuildUi()
         {
             var font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
@@ -264,7 +306,7 @@ namespace WhatIf.Workshop.Client
             scaler.matchWidthOrHeight = 0.5f;
             canvasGo.AddComponent<GraphicRaycaster>();
 
-            var panel = CreatePanel("BuildPanel", canvasGo.transform, new Vector2(420f, 440f), new Vector2(-20f, -552f), new Color(0.06f, 0.08f, 0.11f, 0.90f));
+            var panel = CreatePanel("BuildPanel", canvasGo.transform, new Vector2(420f, 520f), new Vector2(-20f, -520f), new Color(0.06f, 0.08f, 0.11f, 0.90f));
             _headerText = CreateText("Header", panel.transform, font, 18, FontStyle.Bold, new Color(0.95f, 0.78f, 0.30f),
                 new Vector2(12f, -10f), new Vector2(396f, 24f), "REALITY 1 — UNIT ASSEMBLY (Tab = cursor)");
 
@@ -284,8 +326,12 @@ namespace WhatIf.Workshop.Client
             _linkBtn = CreateActionButton(panel.transform, font, new Vector2(216f, -270f), new Vector2(192f, 32f),
                 new Color(0.20f, 0.42f, 0.68f, 1f), "Link Unit -> Target", OnLinkClicked);
 
+            _linkText = CreateSelectorRow(panel.transform, font, -312f, "Link: -", OnPrevLink, OnNextLink);
+            _unlinkBtn = CreateActionButton(panel.transform, font, new Vector2(12f, -350f), new Vector2(396f, 30f),
+                new Color(0.58f, 0.32f, 0.18f, 1f), "Unlink Selected", OnUnlinkClicked);
+
             _requestText = CreateText("RequestStatus", panel.transform, font, 14, FontStyle.Normal, new Color(0.85f, 0.92f, 1.0f),
-                new Vector2(12f, -314f), new Vector2(396f, 114f), "No assembly requests yet.");
+                new Vector2(12f, -390f), new Vector2(396f, 118f), "No assembly requests yet.");
         }
 
         static Text CreateSelectorRow(Transform parent, Font font, float y, string initial, UnityEngine.Events.UnityAction onPrev, UnityEngine.Events.UnityAction onNext)

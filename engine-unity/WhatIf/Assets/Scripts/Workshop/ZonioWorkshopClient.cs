@@ -176,7 +176,9 @@ namespace WhatIf.Workshop.Client
             string kind = "home_binding",
             string trigger = "",
             string idempotencyKey = null,
-            Action<HttpResult<ZonioAssemblyRequestResponse>> onDone = null)
+            Action<HttpResult<ZonioAssemblyRequestResponse>> onDone = null,
+            string matchPlain = "",
+            string outputPlain = "")
         {
             if (!Reality1Enabled || Client == null || string.IsNullOrEmpty(sourceUnitId)) return;
             string key = string.IsNullOrEmpty(idempotencyKey) ? GenerateIdempotencyKey(0, "lnk-" + sourceUnitId) : idempotencyKey;
@@ -188,7 +190,27 @@ namespace WhatIf.Workshop.Client
                 kind = string.IsNullOrEmpty(kind) ? "home_binding" : kind,
                 sourceUnitId = sourceUnitId,
                 targetUnitId = targetUnitId ?? "",
-                trigger = trigger ?? ""
+                trigger = trigger ?? "",
+                matchPlain = matchPlain ?? "",
+                outputPlain = outputPlain ?? ""
+            };
+            StartCoroutine(PostAssemblyRoutine("/v0/zonio/links", JsonUtility.ToJson(req), onDone));
+        }
+
+        public void RemoveLink(
+            string linkId,
+            string idempotencyKey = null,
+            Action<HttpResult<ZonioAssemblyRequestResponse>> onDone = null)
+        {
+            if (!Reality1Enabled || Client == null || string.IsNullOrEmpty(linkId)) return;
+            string key = string.IsNullOrEmpty(idempotencyKey) ? GenerateIdempotencyKey(0, "unlnk-" + linkId) : idempotencyKey;
+            var req = new ZonioLinkRequest
+            {
+                idempotencyKey = key,
+                expectedRunId = _currentRunId ?? "",
+                operation = "remove",
+                kind = "link_bridge",
+                linkId = linkId
             };
             StartCoroutine(PostAssemblyRoutine("/v0/zonio/links", JsonUtility.ToJson(req), onDone));
         }

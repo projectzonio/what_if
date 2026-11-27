@@ -363,49 +363,90 @@ public sealed class ZonioControlClient : IZonioUnitBridge
                 return Task.FromResult(Fail(409, "run-mismatch", $"expectedRunId '{req.expectedRunId}' does not match current runId '{currentRunId}'."));
             }
 
-            if (string.Equals(req.kind, "link_bridge", StringComparison.Ordinal))
+            string operation = string.IsNullOrWhiteSpace(req.operation) ? "create" : req.operation;
+            if (!string.Equals(operation, "create", StringComparison.Ordinal)
+                && !string.Equals(operation, "remove", StringComparison.Ordinal))
+            {
+                return Task.FromResult(Fail(422, "unsupported-link-operation", $"Unsupported link operation '{operation}'."));
+            }
+
+            ZonioUnitLinkDef? existingLink = null;
+            if (string.Equals(operation, "remove", StringComparison.Ordinal))
             {
                 if (!caps.canLinkHttp)
                 {
                     return Task.FromResult(Fail(501, "link-http-unsupported", "Direct HTTP LinkBridge actions are not supported by upstream (capabilities.canLinkHttp == false)."));
                 }
-                if (string.IsNullOrWhiteSpace(req.sourceUnitId) || _registry.FindUnit(req.sourceUnitId) == null)
+                existingLink = string.IsNullOrWhiteSpace(req.linkId) ? null : _registry.FindLink(req.linkId);
+                if (existingLink == null)
                 {
-                    return Task.FromResult(Fail(404, "unit-not-found", $"Unknown sourceUnitId '{req.sourceUnitId}'."));
+                    return Task.FromResult(Fail(404, "link-not-found", $"Unknown linkId '{req.linkId}'."));
                 }
-                if (string.IsNullOrWhiteSpace(req.targetUnitId) || _registry.FindUnit(req.targetUnitId) == null)
+                bool explicitWrongKind = doc.RootElement.TryGetProperty("kind", out _)
+                    && !string.Equals(req.kind, "link_bridge", StringComparison.Ordinal);
+                if (explicitWrongKind || !string.Equals(existingLink.kind, "link_bridge", StringComparison.Ordinal))
                 {
-                    return Task.FromResult(Fail(404, "unit-not-found", $"Unknown targetUnitId '{req.targetUnitId}'."));
-                }
-            }
-            else if (string.Equals(req.kind, "home_binding", StringComparison.Ordinal))
-            {
-                if (!caps.canLinkHome)
-                {
-                    return Task.FromResult(Fail(501, "link-home-unsupported", "HomeBridge is not configured on upstream (capabilities.canLinkHome == false)."));
-                }
-                if (string.IsNullOrWhiteSpace(req.sourceUnitId) || _registry.FindUnit(req.sourceUnitId) == null)
-                {
-                    return Task.FromResult(Fail(404, "unit-not-found", $"Unknown sourceUnitId '{req.sourceUnitId}'."));
+                    return Task.FromResult(Fail(422, "unsupported-link-kind", $"Only link_bridge supports link removal (got request kind '{req.kind}', link kind '{existingLink.kind}')."));
                 }
             }
             else
             {
-                return Task.FromResult(Fail(422, "unsupported-link-kind", $"Unsupported link kind '{req.kind}'."));
+                if (!string.IsNullOrEmpty(req.outputPlain) && req.outputPlain.Length > 96)
+                {
+                    return Task.FromResult(Fail(400, "invalid-output-plain", "outputPlain must be at most 96 characters."));
+                }
+
+                if (string.Equals(req.kind, "link_bridge", StringComparison.Ordinal))
+                {
+                    if (!caps.canLinkHttp)
+                    {
+                        return Task.FromResult(Fail(501, "link-http-unsupported", "Direct HTTP LinkBridge actions are not supported by upstream (capabilities.canLinkHttp == false)."));
+                    }
+                    if (string.IsNullOrWhiteSpace(req.sourceUnitId) || _registry.FindUnit(req.sourceUnitId) == null)
+                    {
+                        return Task.FromResult(Fail(404, "unit-not-found", $"Unknown sourceUnitId '{req.sourceUnitId}'."));
+                    }
+                    if (string.IsNullOrWhiteSpace(req.targetUnitId) || _registry.FindUnit(req.targetUnitId) == null)
+                    {
+                        return Task.FromResult(Fail(404, "unit-not-found", $"Unknown targetUnitId '{req.targetUnitId}'."));
+                    }
+                }
+                else if (string.Equals(req.kind, "home_binding", StringComparison.Ordinal))
+                {
+                    if (!caps.canLinkHome)
+                    {
+                        return Task.FromResult(Fail(501, "link-home-unsupported", "HomeBridge is not configured on upstream (capabilities.canLinkHome == false)."));
+                    }
+                    if (string.IsNullOrWhiteSpace(req.sourceUnitId) || _registry.FindUnit(req.sourceUnitId) == null)
+                    {
+                        return Task.FromResult(Fail(404, "unit-not-found", $"Unknown sourceUnitId '{req.sourceUnitId}'."));
+                    }
+                }
+                else
+                {
+                    return Task.FromResult(Fail(422, "unsupported-link-kind", $"Unsupported link kind '{req.kind}'."));
+                }
             }
 
             string nowUtc = WorkshopProtocol.FormatUtc(_clock.UtcNow);
+            string acceptedOp = string.Equals(operation, "remove", StringComparison.Ordinal) ? "unlink" : "link";
+            string acceptedUnitId = string.Equals(operation, "remove", StringComparison.Ordinal)
+                ? (existingLink?.sourceUnitId ?? "")
+                : (req.sourceUnitId ?? "");
+            string acceptedFamily = string.Equals(operation, "remove", StringComparison.Ordinal)
+                ? "link_bridge"
+                : req.kind;
             ZonioAssemblyRequestResponse accepted = _store.CreateAcceptedRequest(
                 reqHash,
-                "link",
-                req.sourceUnitId ?? "",
+                acceptedOp,
+                acceptedUnitId,
                 currentRunId,
                 req.idempotencyKey,
-                req.kind,
+                acceptedFamily,
                 null,
                 nowUtc);
 
-            _ = Task.Run(() => ExecuteLinkAsync(accepted.requestId, req));
+            _ = Task.Run(() => ExecuteLinkAsync(accepted.requestId, req, operation));
             return Task.FromResult(new ZonioControlOutcome { StatusCode = 202, Response = accepted });
         }
     }
@@ -585,7 +626,7 @@ public sealed class ZonioControlClient : IZonioUnitBridge
         }
     }
 
-    private async Task ExecuteLinkAsync(string requestId, ZonioLinkRequest req)
+    private async Task ExecuteLinkAsync(string requestId, ZonioLinkRequest req, string operation)
     {
         CancellationToken ct = _cts.Token;
         string apiBase = GetApiBase();
@@ -593,6 +634,25 @@ public sealed class ZonioControlClient : IZonioUnitBridge
         try
         {
             await UpdateAndBroadcastStatusAsync(requestId, r => r.response.status = "pending", ct);
+
+            if (string.Equals(operation, "remove", StringComparison.Ordinal))
+            {
+                (int removeStatus, JsonDocument? removeDoc) = await PostControlAsync(apiBase, new
+                {
+                    action = "link.remove",
+                    linkId = req.linkId
+                }, ct);
+                removeDoc?.Dispose();
+                if (removeStatus < 200 || removeStatus >= 300)
+                {
+                    await RejectRequestAsync(requestId, "link-remove-failed", $"link.remove failed (HTTP {removeStatus}).", ct);
+                    return;
+                }
+
+                _registry.RemoveLink(req.linkId, WorkshopProtocol.FormatUtc(_clock.UtcNow));
+                await UpdateAndBroadcastStatusAsync(requestId, r => r.response.status = "confirmed", ct);
+                return;
+            }
 
             ZonioUnitDescriptor? src = _registry.FindUnit(req.sourceUnitId);
             if (src == null)
@@ -617,6 +677,8 @@ public sealed class ZonioControlClient : IZonioUnitBridge
 
                 string trigger = string.IsNullOrWhiteSpace(req.trigger) ? "presence" : req.trigger;
                 string targetSuffix = string.IsNullOrWhiteSpace(req.targetSuffix) ? trigger : req.targetSuffix;
+                string? matchPlain = string.IsNullOrEmpty(req.matchPlain) ? null : req.matchPlain;
+                string? outputPlain = string.IsNullOrEmpty(req.outputPlain) ? null : req.outputPlain;
                 (int linkStatus, JsonDocument? linkDoc) = await PostControlAsync(apiBase, new
                 {
                     action = "link.create",
@@ -624,8 +686,8 @@ public sealed class ZonioControlClient : IZonioUnitBridge
                     targetInstanceId = dst.simInstanceId,
                     trigger,
                     targetSuffix,
-                    matchPlain = (string?)null,
-                    outputPlain = (string?)null,
+                    matchPlain,
+                    outputPlain,
                     idempotencyKey = req.idempotencyKey
                 }, ct);
 
@@ -661,7 +723,9 @@ public sealed class ZonioControlClient : IZonioUnitBridge
                     targetSuffix = targetSuffix,
                     configKey = req.configKey ?? "",
                     state = "active",
-                    reason = ""
+                    reason = "",
+                    matchPlain = req.matchPlain ?? "",
+                    outputPlain = req.outputPlain ?? ""
                 }, WorkshopProtocol.FormatUtc(_clock.UtcNow));
             }
             else if (string.Equals(req.kind, "home_binding", StringComparison.Ordinal))
