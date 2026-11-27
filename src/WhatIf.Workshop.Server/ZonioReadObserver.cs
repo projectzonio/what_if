@@ -66,6 +66,17 @@ public sealed class ZonioReadObserver : IZonioObserver
     private string _lastBroadcastFingerprint = "";
 
     public event Action<ZonioStateResponse>? StateChanged;
+    internal Func<ZonioPollObservation, CancellationToken, Task>? PollObservedAsync;
+
+    public sealed class ZonioPollObservation
+    {
+        public string RunId = "";
+        public bool IsNewRun;
+        public bool CursorEvicted;
+        public string? SnapshotJson;
+        public string? EventsJson;
+        public bool UpstreamOffline;
+    }
 
     public ZonioReadObserver(ZonioObserverOptions? options = null, IClock? clock = null)
     {
@@ -279,6 +290,9 @@ public sealed class ZonioReadObserver : IZonioObserver
 
             bool isNewRun = !string.Equals(runId, _knownRunId, StringComparison.Ordinal);
             bool initialConnect = _knownRunId == null;
+            string? observedSnapJson = null;
+            string? observedEventsJson = null;
+            bool observedCursorEvicted = false;
 
             if (isNewRun)
             {
@@ -290,6 +304,15 @@ public sealed class ZonioReadObserver : IZonioObserver
                 JsonDocument? snapDoc = await TryGetJsonAsync($"{apiBase}/snapshot", ct);
                 JsonDocument? sumDoc = await TryGetJsonAsync($"{apiBase}/summary", ct);
                 JsonDocument? evtDoc = await TryGetJsonAsync($"{apiBase}/events?limit={MaxEventBatchLimit}", ct);
+
+                if (snapDoc != null)
+                {
+                    observedSnapJson = snapDoc.RootElement.GetRawText();
+                }
+                if (evtDoc != null)
+                {
+                    observedEventsJson = evtDoc.RootElement.GetRawText();
+                }
 
                 lock (_gate)
                 {
@@ -370,8 +393,14 @@ public sealed class ZonioReadObserver : IZonioObserver
 
                 if (cursorEvicted || batchNonContiguous)
                 {
+                    observedCursorEvicted = true;
                     using JsonDocument? fullSnap = await TryGetJsonAsync($"{apiBase}/snapshot", ct);
                     using JsonDocument? fullSum = await TryGetJsonAsync($"{apiBase}/summary", ct);
+                    if (fullSnap != null)
+                    {
+                        observedSnapJson = fullSnap.RootElement.GetRawText();
+                    }
+                    observedEventsJson = evtDoc.RootElement.GetRawText();
 
                     lock (_gate)
                     {
@@ -415,6 +444,12 @@ public sealed class ZonioReadObserver : IZonioObserver
                         ? $"{apiBase}/snapshot?etag="
                         : $"{apiBase}/snapshot?etag={Uri.EscapeDataString(_lastEtag)}";
                     using JsonDocument? snapDoc = await TryGetJsonAsync(snapUrl, ct);
+                    if (snapDoc != null
+                        && !(snapDoc.RootElement.TryGetProperty("changed", out JsonElement chEl) && chEl.ValueKind == JsonValueKind.False))
+                    {
+                        observedSnapJson = snapDoc.RootElement.GetRawText();
+                    }
+                    observedEventsJson = evtDoc.RootElement.GetRawText();
 
                     lock (_gate)
                     {
@@ -452,6 +487,19 @@ public sealed class ZonioReadObserver : IZonioObserver
                     }
                 }
             }
+
+            if (PollObservedAsync != null)
+            {
+                await PollObservedAsync(new ZonioPollObservation
+                {
+                    RunId = runId,
+                    IsNewRun = isNewRun,
+                    CursorEvicted = observedCursorEvicted,
+                    SnapshotJson = observedSnapJson,
+                    EventsJson = observedEventsJson,
+                    UpstreamOffline = false
+                }, ct);
+            }
         }
 
         NotifyIfStateChanged();
@@ -483,6 +531,14 @@ public sealed class ZonioReadObserver : IZonioObserver
         }
 
         NotifyIfStateChanged();
+        if (PollObservedAsync != null)
+        {
+            _ = Task.Run(() => PollObservedAsync(new ZonioPollObservation
+            {
+                RunId = _knownRunId ?? "",
+                UpstreamOffline = true
+            }, CancellationToken.None));
+        }
     }
 
     private bool TryApplyArchiveReport(string runId, string reportPath, string nowUtc)

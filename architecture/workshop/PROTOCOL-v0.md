@@ -2,7 +2,7 @@
 
 Ticket: `WI-014` (`agent_pool/shared/briefs/WI-014.md`).  
 Doménový model: `src/WhatIf.Workshop` (`WI-013`, `agent_pool/shared/reviews/WI-013.md`).  
-Architektonický kontext: `research/claude/zonio-whatif-integration-20261123.md` §3.1 (dílna jako 1× real-time bublina), §3.3 (klient vlastní rozhodnutí, server vlastní fyziku; single-player = localhost server + klient), §3.7 (offline localhost vs. online server) a `research/claude/wi016-megatower-sizing.md` §1.7, §5 (rozměry věže a venkovní parcely; všechna rozměrová čísla v konfiguracích jsou **návrh, nezměřeno**).
+Architektonický kontext: `D-029` / `D-043` / `D-044` (`decisions/DECISION_LOG.md`, `decisions/ADR/ADR-017-workshop-bidirectional-units.md` — Realita 1 = Zonio Lab s časem a autoritou stavu v Zonio sim bez zásahu serveru What If; Realita 2 = What If online / kampaň s časem serveru 1:1 bez časové bubliny), `research/claude/zonio-whatif-integration-20261123.md` §3.3 (klient vlastní rozhodnutí, server vlastní fyziku; single-player = localhost server + klient), §3.7 (offline localhost vs. online server) a `research/claude/wi016-megatower-sizing.md` §1.7, §5 (rozměry věže a venkovní parcely; všechna rozměrová čísla v konfiguracích jsou **návrh, nezměřeno**).
 
 ## 1. Transport a bezpečnostní hranice v0
 
@@ -279,3 +279,68 @@ Klient otevře WebSocket spojení na `ws://127.0.0.1:<port>/v0/events`. Server o
   "utc": "2026-11-24T07:00:01.2345678Z"
 }
 ```
+
+3. **`zonio-state` (Realita 1, throttle návrh `250 ms` / `4 Hz` — `návrh, nezměřeno`):**
+
+   - Vysílá se při změně stavu `ZonioReadObserver` (`connectionState`, `syncMode`, `runId`, telemetrie, `labActivityState`).
+
+4. **`zonio-units-delta` (Realita 1, throttle návrh `250 ms` / `4 Hz` — `návrh, nezměřeno`):**
+
+```json
+{
+  "protocol": "v0",
+  "type": "zonio-units-delta",
+  "runId": "run_20261127_130000_default",
+  "catalogRevision": 42,
+  "resetRequired": false,
+  "upsertedUnits": [],
+  "removedUnitIds": [],
+  "upsertedLinks": [],
+  "removedLinkIds": []
+}
+```
+
+   - Při `NEW_RUN` nebo `CURSOR_EVICTED` má `resetRequired = true` a klient provede plný re-sync přes `GET /v0/zonio/units`.
+
+5. **`zonio-request-status` (Realita 1):**
+
+```json
+{
+  "protocol": "v0",
+  "type": "zonio-request-status",
+  "request": {
+    "protocol": "v0",
+    "requestId": "req_01J...",
+    "idempotencyKey": "unity-f0-slot12-0001",
+    "runId": "run_20261127_130000_default",
+    "operation": "create-unit",
+    "status": "confirmed",
+    "unitId": "u_01J...",
+    "simInstanceId": "i3",
+    "errorCode": "",
+    "message": "",
+    "createdUtc": "2026-11-27T13:15:00.0000000Z",
+    "updatedUtc": "2026-11-27T13:15:01.0000000Z"
+  }
+}
+```
+
+## 5. Zonio Lab endpointy (pouze Realita 1, `data/workshop/modules.reality1.v0.json`)
+
+V Realitě 2 (`data/workshop/modules.v0.json` bez role `zonio-observer`) vrací všechny `/v0/zonio/*` endpointy `404 zonio-observer-disabled`. Pokud je aktivní `zonio-observer`, ale chybí role `zonio-unit-bridge`, zůstává čtecí větev funkční a zápisové endpointy vrací `404 zonio-unit-bridge-disabled`.
+
+- **Čtecí větev (`zonio-observer`, poll perioda `1000 ms` — `návrh, nezměřeno`):**
+  - `GET /v0/zonio/state` (`ZonioStateResponse`)
+  - `GET /v0/zonio/series?sinceSeq=&maxPoints=600` (`ZonioSeriesResponse`)
+  - `GET /v0/zonio/runs` (`ZonioRunsResponse`)
+  - `GET /viewer/` (statické read-only HTML/JS/CSS bez externích CDN)
+- **Obousměrná větev sestavování jednotek (`zonio-unit-bridge`, `ADR-017` / `ZONIO-UNIT-ASSEMBLY-CONTRACT.md`):**
+  - `GET /v0/zonio/units` (`ZonioUnitsResponse`): aktuální `runId`, `catalogRevision`, `capabilities`, `families[]`, `units[]`, `links[]`.
+  - `POST /v0/zonio/units` (`ZonioCreateUnitRequest` → `ZonioAssemblyRequestResponse`): `202 Accepted` (nový požadavek), `200 OK` (idempotentní replay), `400`/`403`/`404`/`409`/`422`/`501`.
+  - `POST /v0/zonio/units/{unitId}/remove` (`ZonioRemoveUnitRequest` → `ZonioAssemblyRequestResponse`): `fw.stop` + přechod jednotky do `removed`.
+  - `POST /v0/zonio/links` (`ZonioLinkRequest` → `ZonioAssemblyRequestResponse`): `home_binding` (`home.bind` + `home.links.sync`) nebo `link_bridge` (jen při `capabilities.canLinkHttp == true`, jinak `501 link-http-unsupported`).
+  - `GET /v0/zonio/requests/{requestId}` (`ZonioAssemblyRequestResponse`, `200` / `404`).
+- **Idempotence, perzistence a pojistky (`návrh, nezměřeno`):**
+  - Povinný `idempotencyKey` (`^[A-Za-z0-9_.:-]{1,128}$`, `návrh, nezměřeno`) + SHA-256 kontrola kanonického těla (`409 idempotency-key-mismatch`).
+  - Atomický zápis `<state-dir>/zonio-units.v0.json` a `<state-dir>/zonio-assembly-requests.v0.json` (retence max `1000` záznamů, provisioning timeout `45 s` — obojí `návrh, nezměřeno`). Po restartu se `accepted`/`pending` záznamy vyhodnotí proti prvnímu `snapshot` bez tichého opakování `fw.mount`.
+  - Sim-only pojistky: `403 real-hardware-forbidden` (`gate.configcmd.real`, `x-fwtwin-hw-token`, MAC mimo `AA:BB:CC:DD:EE:`), `403 sandbox-prefix-required` (`base_topic` mimo `zonio/sim/...` nebo `> 63` B UTF-8), `501 write-upstream-readonly` při read-only upstreamu.
