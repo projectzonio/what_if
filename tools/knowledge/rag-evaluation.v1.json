@@ -567,6 +567,17 @@
         "wiki/entity/workshop.md",
         "agent_pool/shared/reviews/WI-052.md"
       ]
+    },
+    {
+      "id": "wi-zonio-dupont-wire-renderer",
+      "query": "ZonioDupontWireRenderer DupontWireSpec ActiveDupontWireCount link.create link.remove mock-zonio-upstream",
+      "top": 5,
+      "expectedAny": [
+        "engine-unity/WhatIf/Assets/Scripts/Workshop/ZonioDupontWireRenderer.cs",
+        "tools/whatif-workshop/mock-zonio-upstream.mjs",
+        "wiki/entity/workshop.md",
+        "agent_pool/shared/reviews/WI-053.md"
+      ]
     }
   ]
 }
