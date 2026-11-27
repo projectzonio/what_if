@@ -524,6 +524,27 @@
         "wiki/entity/whatif-core-rust.md",
         "agent_pool/shared/reviews/WI-048.md"
       ]
+    },
+    {
+      "id": "wi-zonio-link-remove-plain",
+      "query": "RemoveLink removedLinkIds invalid-output-plain ZonioBuildPanel Unlink Selected",
+      "top": 5,
+      "expectedAny": [
+        "src/WhatIf.Workshop.Server/ZonioControlClient.cs",
+        "src/WhatIf.Workshop.Server/ZonioUnitRegistry.cs",
+        "engine-unity/WhatIf/Assets/Scripts/Workshop/ZonioBuildPanel.cs",
+        "agent_pool/shared/reviews/WI-049.md"
+      ]
+    },
+    {
+      "id": "wi-zonio-3d-boards-peripherals",
+      "query": "ZONIO-3D-BOARDS-PERIPHERALS BoardModelSpec TerminalPinSpec DupontWireSpec zrfw 2,54 mm",
+      "top": 5,
+      "expectedAny": [
+        "architecture/workshop/ZONIO-3D-BOARDS-PERIPHERALS.md",
+        "wiki/entity/workshop.md",
+        "agent_pool/shared/reviews/WI-050.md"
+      ]
     }
   ]
 }
