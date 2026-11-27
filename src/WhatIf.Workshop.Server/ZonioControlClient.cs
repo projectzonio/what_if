@@ -369,6 +369,14 @@ public sealed class ZonioControlClient : IZonioUnitBridge
                 {
                     return Task.FromResult(Fail(501, "link-http-unsupported", "Direct HTTP LinkBridge actions are not supported by upstream (capabilities.canLinkHttp == false)."));
                 }
+                if (string.IsNullOrWhiteSpace(req.sourceUnitId) || _registry.FindUnit(req.sourceUnitId) == null)
+                {
+                    return Task.FromResult(Fail(404, "unit-not-found", $"Unknown sourceUnitId '{req.sourceUnitId}'."));
+                }
+                if (string.IsNullOrWhiteSpace(req.targetUnitId) || _registry.FindUnit(req.targetUnitId) == null)
+                {
+                    return Task.FromResult(Fail(404, "unit-not-found", $"Unknown targetUnitId '{req.targetUnitId}'."));
+                }
             }
             else if (string.Equals(req.kind, "home_binding", StringComparison.Ordinal))
             {
@@ -442,13 +450,13 @@ public sealed class ZonioControlClient : IZonioUnitBridge
                             return;
                         }
                         string gateInstId = GetString(gateMountDoc.RootElement, "instanceId");
-                        (int scStatus, JsonDocument? scDoc) = await PostControlAsync(apiBase, new { action = "gate.selfconfig", instance = gateInstId }, ct);
-                        scDoc?.Dispose();
+                        int scStatus = await PostGateSelfConfigWithRetryAsync(apiBase, gateInstId, ct);
                         if (scStatus < 200 || scStatus >= 300)
                         {
                             await RejectRequestAsync(requestId, "configgate-selfconfig-failed", $"gate.selfconfig failed (HTTP {scStatus}).", ct);
                             return;
                         }
+                        await WaitForConfigGateMqttReadyAsync(gateInstId, ct);
                     }
                 }
             }
@@ -593,7 +601,70 @@ public sealed class ZonioControlClient : IZonioUnitBridge
                 return;
             }
 
-            if (string.Equals(req.kind, "home_binding", StringComparison.Ordinal))
+            if (string.Equals(req.kind, "link_bridge", StringComparison.Ordinal))
+            {
+                ZonioUnitDescriptor? dst = _registry.FindUnit(req.targetUnitId);
+                if (dst == null)
+                {
+                    await RejectRequestAsync(requestId, "unit-not-found", $"Unknown targetUnitId '{req.targetUnitId}'.", ct);
+                    return;
+                }
+                if (string.IsNullOrWhiteSpace(src.simInstanceId) || string.IsNullOrWhiteSpace(dst.simInstanceId))
+                {
+                    await RejectRequestAsync(requestId, "unit-not-ready", "Both source and target units must have a non-empty simInstanceId for link_bridge.", ct);
+                    return;
+                }
+
+                string trigger = string.IsNullOrWhiteSpace(req.trigger) ? "presence" : req.trigger;
+                string targetSuffix = string.IsNullOrWhiteSpace(req.targetSuffix) ? trigger : req.targetSuffix;
+                (int linkStatus, JsonDocument? linkDoc) = await PostControlAsync(apiBase, new
+                {
+                    action = "link.create",
+                    sourceInstanceId = src.simInstanceId,
+                    targetInstanceId = dst.simInstanceId,
+                    trigger,
+                    targetSuffix,
+                    matchPlain = (string?)null,
+                    outputPlain = (string?)null,
+                    idempotencyKey = req.idempotencyKey
+                }, ct);
+
+                string linkId = "";
+                using (linkDoc)
+                {
+                    if (linkDoc != null)
+                    {
+                        if (linkDoc.RootElement.TryGetProperty("link", out JsonElement linkEl) && linkEl.ValueKind == JsonValueKind.Object)
+                        {
+                            linkId = GetString(linkEl, "linkId");
+                        }
+                        if (string.IsNullOrWhiteSpace(linkId))
+                        {
+                            linkId = GetString(linkDoc.RootElement, "linkId");
+                        }
+                    }
+                }
+
+                if (linkStatus < 200 || linkStatus >= 300 || string.IsNullOrWhiteSpace(linkId))
+                {
+                    await RejectRequestAsync(requestId, "link-create-failed", $"link.create failed (HTTP {linkStatus}).", ct);
+                    return;
+                }
+
+                _registry.RegisterLink(new ZonioUnitLinkDef
+                {
+                    linkId = linkId,
+                    kind = "link_bridge",
+                    sourceUnitId = src.unitId,
+                    targetUnitId = dst.unitId,
+                    trigger = trigger,
+                    targetSuffix = targetSuffix,
+                    configKey = req.configKey ?? "",
+                    state = "active",
+                    reason = ""
+                }, WorkshopProtocol.FormatUtc(_clock.UtcNow));
+            }
+            else if (string.Equals(req.kind, "home_binding", StringComparison.Ordinal))
             {
                 string homeUnitId = string.IsNullOrWhiteSpace(req.homeUnitId) ? src.homeUnitId : req.homeUnitId;
                 (int bindStatus, JsonDocument? bindDoc) = await PostControlAsync(apiBase, new
@@ -626,6 +697,58 @@ public sealed class ZonioControlClient : IZonioUnitBridge
         catch (Exception ex)
         {
             await RejectRequestAsync(requestId, "control-error", ex.Message, ct);
+        }
+    }
+
+    private async Task<int> PostGateSelfConfigWithRetryAsync(string apiBase, string gateInstId, CancellationToken ct)
+    {
+        int timeoutMs = Math.Min(10000, ProvisioningTimeoutMs);
+        const int retryDelayMs = 200;
+        DateTime deadline = DateTime.UtcNow.AddMilliseconds(timeoutMs);
+        int lastStatus = 0;
+
+        while (!ct.IsCancellationRequested)
+        {
+            (int scStatus, JsonDocument? scDoc) = await PostControlAsync(apiBase, new { action = "gate.selfconfig", instance = gateInstId }, ct);
+            scDoc?.Dispose();
+            lastStatus = scStatus;
+
+            if ((scStatus >= 200 && scStatus < 300) || scStatus == 401 || scStatus == 403)
+            {
+                return scStatus;
+            }
+            if (DateTime.UtcNow >= deadline)
+            {
+                break;
+            }
+            await Task.Delay(retryDelayMs, ct);
+        }
+
+        return lastStatus;
+    }
+
+    private async Task WaitForConfigGateMqttReadyAsync(string gateInstId, CancellationToken ct)
+    {
+        if (string.IsNullOrWhiteSpace(gateInstId))
+        {
+            return;
+        }
+
+        DateTime start = DateTime.UtcNow;
+        DateTime mockGraceDeadline = start.AddMilliseconds(500);
+        DateTime deadline = start.AddMilliseconds(Math.Min(10000, ProvisioningTimeoutMs));
+
+        while (DateTime.UtcNow < deadline && !ct.IsCancellationRequested)
+        {
+            if (_registry.IsConfigGateMqttReady(gateInstId))
+            {
+                return;
+            }
+            if (DateTime.UtcNow >= mockGraceDeadline && !_registry.HasConsoleEvents(gateInstId))
+            {
+                return;
+            }
+            await Task.Delay(100, ct);
         }
     }
 
