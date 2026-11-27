@@ -1,10 +1,11 @@
-# Memory — claude (WI-022)
+# Memory — claude (WI-036)
 
-- **Date:** 2026-11-25
-- **Job ID:** `20261125T062430830293Z_WI-022`
-- **Branch / worktree:** `agent/claude/WI-022` / `D:\workspace\what_if-worktrees\claude-WI-022`
-- **Objective:** Rework 1 of Rust vs C# core A/B test harness (`experiments/core-lang-ab/`) without full measurement run.
+- **Date:** 2026-11-27
+- **Job ID:** `20261127T120643256028Z_WI-036`
+- **Branch / worktree:** `agent/claude/WI-036` / `D:\workspace\what_if-worktrees\claude-WI-036`
+- **Objective:** Rebuild `fw_twin_grow_led_v4_candidate.exe` and `fw_twin_weather_candidate.exe` in `zonio_app` and run live `ab_wi036_live` A/B measurement.
 - **Verified state:**
-  - `normalize` isolated from sector physics; `cell_*`, `local_*`, and `Snapshot` included in checksum; `workload_start`/`workload_end` added (`ticks=120, worlds=2` keeps `out_of_sector <= 1%`).
-  - Pre-allocated per-tick/per-frame timing arrays; S2 uses `GCHandle(..., Pinned)` + `IntPtr` and `frames_per_rep=100000`; K1 uses `black_box(dt)` inside loop; affinity `0x4` and `HIGH_PRIORITY_CLASS` enforced and verified across all child processes (`AbGen.Cs` via SHM, `mono_host` via Win32).
-  - `run_ab.py --check-only`, `run_ab.py --smoke`, `scripts/check.ps1`, and `scripts/verify-hygiene.ps1` exit 0. Full benchmark and `--measure-build` intentionally unmeasured in this round.
+  - `fw_twin_weather_candidate.exe` rebuilt (`exit 0`, `651776` B, SHA-256 `AB9E8038EF98AB20B572D91C7C0DF2AE5071B810ED15CC8A57CB635212816780`).
+  - `build_grow_led_v4.ps1` failed (`exit 1`, `LNK1120`: 6 unresolved `Preferences::*` symbols from `zrt_board_esp32.obj` because `arduino_shim\src\Preferences.cpp` is missing in `$GroupMain` of tracked `fw_twin_cpp/build_grow_led_v4.ps1`).
+  - `zonio_app` and `zonio_app/simulace` tracked trees remain clean; no `git push`.
+- **Next step:** Await orchestrator/user decision on adding `arduino_shim\src\Preferences.cpp` to `build_grow_led_v4.ps1`, then rebuild `fw_twin_grow_led_v4_candidate.exe` and run `ab_wi036_live`.

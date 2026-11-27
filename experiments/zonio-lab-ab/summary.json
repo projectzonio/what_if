@@ -1,0 +1,82 @@
+{
+  "schema": "whatif-zonio-ab-summary.v1",
+  "experimentId": "ab_wi036_live",
+  "mode": "ab",
+  "verdict": "PASS",
+  "seed": "wi036-ab-1",
+  "idempotencyKey": "run_grow_led_v4_feasible_20261127122803_3dc24e0e50fe4d7b__run_grow_led_v4_feasible_20261127122839_615225a346894492",
+  "thresholds": {
+    "provisional": true,
+    "note": "návrh, nezměřeno (ZONIO-AB-EXPERIMENT-PROTOCOL.md §2.3)",
+    "maxAbsDeltaMeanTempC": 0.25,
+    "maxRelDeltaMeanPpfdPct": 3,
+    "maxAbsDeltaMeanPwmPct": 2,
+    "maxAbsDeltaPwmChangesPerHour": 4,
+    "requireEqualWarnCount": true,
+    "requireEqualErrorCount": true,
+    "maxLostSamples": 0
+  },
+  "failureReasons": [],
+  "baseline": {
+    "runId": "run_grow_led_v4_feasible_20261127122803_3dc24e0e50fe4d7b",
+    "fwPath": "D:\\workspace\\zonio_app\\simulace\\fw_twin_cpp\\build\\fw_twin_grow_led_v4.exe",
+    "fwSha256": "ec7bd3e59125d2aa054493d5ea1e6a07cba5232a1d83c8b1e640374c8de484e9",
+    "weatherPath": "D:\\workspace\\zonio_app\\simulace\\fw_twin_cpp\\build\\fw_twin_weather.exe",
+    "weatherSha256": "aad9f4b332557a9c2de29f7887e2cd475019798b9cc94e087da3e47c5dc169fc",
+    "contractSha256": "dc77ba7dfc915bd32fdab871118b7a2f0720a6c2d094272095691f7df98c3b84",
+    "verdict": "PARTIAL_PASS",
+    "observations": 15,
+    "eventsJsonl": "D:\\workspace\\what_if-worktrees\\claude-WI-036\\artifacts\\zonio-lab\\soak-runs\\runs\\run_grow_led_v4_feasible_20261127122803_3dc24e0e50fe4d7b\\events.jsonl",
+    "eventsSha256": "8376cce22efec0f4cf1443ad6062fdb346155bd5f30bd491fa7bcd87203eba77",
+    "metrics": {
+      "observations": 15,
+      "meanTempC": 22.014243500545184,
+      "meanPpfdUmolM2s": 0,
+      "meanPwmPct": 0,
+      "pwmChangesPerHour": 0,
+      "warnCount": 0,
+      "errorCount": 0,
+      "lostSamples": 0,
+      "safetyPenalty": 0,
+      "stabilityPenalty": 6.158654001750581,
+      "yieldNegReward": 0,
+      "costPenalty": 0
+    }
+  },
+  "candidate": {
+    "runId": "run_grow_led_v4_feasible_20261127122839_615225a346894492",
+    "fwPath": "D:\\workspace\\zonio_app\\simulace\\fw_twin_cpp\\build\\fw_twin_grow_led_v4_candidate.exe",
+    "fwSha256": "37a66156ab63d57cdbfb8a90993c551f247fc6d2202662ac6595e9439dcbdbaa",
+    "weatherPath": "D:\\workspace\\zonio_app\\simulace\\fw_twin_cpp\\build\\fw_twin_weather_candidate.exe",
+    "weatherSha256": "ab9e8038ef98ab20b572d91c7c0df2ae5071b810ed15cc8a57cb635212816780",
+    "contractSha256": "dc77ba7dfc915bd32fdab871118b7a2f0720a6c2d094272095691f7df98c3b84",
+    "verdict": "PARTIAL_PASS",
+    "observations": 15,
+    "eventsJsonl": "D:\\workspace\\what_if-worktrees\\claude-WI-036\\artifacts\\zonio-lab\\soak-runs\\runs\\run_grow_led_v4_feasible_20261127122839_615225a346894492\\events.jsonl",
+    "eventsSha256": "1da9e958456288b0d8c6c1527cbf89d3f12663adbb92472eb41a7f837aa3e629",
+    "metrics": {
+      "observations": 15,
+      "meanTempC": 22.014243500545184,
+      "meanPpfdUmolM2s": 0,
+      "meanPwmPct": 0,
+      "pwmChangesPerHour": 0,
+      "warnCount": 0,
+      "errorCount": 0,
+      "lostSamples": 0,
+      "safetyPenalty": 0,
+      "stabilityPenalty": 6.159365770987763,
+      "yieldNegReward": 0,
+      "costPenalty": 0
+    }
+  },
+  "deltas": {
+    "meanTempC": 0,
+    "meanPpfdUmolM2s": 0,
+    "relMeanPpfdPct": null,
+    "meanPwmPct": 0,
+    "pwmChangesPerHour": 0,
+    "warnCount": 0,
+    "errorCount": 0,
+    "lostSamples": 0
+  }
+}
