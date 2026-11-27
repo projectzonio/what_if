@@ -8,6 +8,7 @@ import {
   SUMMARY_SCHEMA,
   buildManifest,
   compareRuns,
+  ensureDriveD,
   evaluateHardGates,
   evaluateNegativeControl,
   formatSummaryMarkdown,
@@ -147,7 +148,53 @@ function runTests() {
     assert.equal(DEFAULT_AA_THRESHOLDS.provisional, true);
   }
 
-  console.log('zonio-lab unit tests: ALL 7 PASSED');
+  // 8. A/B with distinct fwBinaries SHA-256 and --seed provenance
+  {
+    const base = makeReport({
+      runId: 'run_ab_base',
+      seed: 'wi034-seed-1',
+      git: {
+        growLedV4Binary: { sha256: '11111111aaaa1111' },
+        weatherBinary: { sha256: '22222222bbbb2222' },
+        contract: { sha256: 'eeee5555ffff6666' },
+        growLedV4ExePath: 'D:\\workspace\\zonio_app\\simulace\\fw_twin_cpp\\build\\fw_twin_grow_led_v4.exe',
+        weatherExePath: 'D:\\workspace\\zonio_app\\simulace\\fw_twin_cpp\\build\\fw_twin_weather.exe',
+      },
+    });
+    const cand = makeReport({
+      runId: 'run_ab_cand',
+      seed: 'wi034-seed-1',
+      git: {
+        growLedV4Binary: { sha256: '33333333cccc3333' },
+        weatherBinary: { sha256: '44444444dddd4444' },
+        contract: { sha256: 'eeee5555ffff6666' },
+        growLedV4ExePath: 'D:\\workspace\\zonio_app\\simulace\\fw_twin_cpp\\build\\fw_twin_grow_led_v4_candidate.exe',
+        weatherExePath: 'D:\\workspace\\zonio_app\\simulace\\fw_twin_cpp\\build\\fw_twin_weather_candidate.exe',
+      },
+    });
+    const res = compareRuns({
+      experimentId: 'exp_ab_bins',
+      mode: 'ab',
+      baselineReport: base,
+      candidateReport: cand,
+      seed: 'wi034-seed-1',
+    });
+    assert.equal(res.verdict, 'PASS');
+    assert.equal(res.seed, 'wi034-seed-1');
+    assert.notEqual(res.baseline.fwSha256, res.candidate.fwSha256);
+    assert.notEqual(res.baseline.weatherSha256, res.candidate.weatherSha256);
+    assert.ok(res.candidate.fwPath.endsWith('fw_twin_grow_led_v4_candidate.exe'));
+    const md = formatSummaryMarkdown(res);
+    assert.ok(md.includes('Seed: wi034-seed-1'));
+  }
+
+  // 9. --out-dir validation on D:\ vs C:\ (PD-007)
+  {
+    assert.ok(ensureDriveD('D:\\workspace\\what_if\\artifacts\\zonio-lab\\soak-runs', 'outDir').startsWith('D:\\'));
+    assert.throws(() => ensureDriveD('C:\\temp\\zonio-soak', 'outDir'), /PD-007 violation/);
+  }
+
+  console.log('zonio-lab unit tests: ALL 9 PASSED');
 }
 
 runTests();
