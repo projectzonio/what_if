@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>NightRacer.Physics.Harness</AssemblyName>
+    <RootNamespace>NightRacer.Physics.Harness</RootNamespace>
+    <InvariantGlobalization>true</InvariantGlobalization>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- The harness is a host: it carries the contract. Plugins are loaded from a DLL path and bind to this copy. -->
+    <ProjectReference Include="..\NightRacer.Physics.Sdk\NightRacer.Physics.Sdk.csproj" />
+  </ItemGroup>
+</Project>

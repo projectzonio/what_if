@@ -1,0 +1,112 @@
+{
+  "schemaVersion": 0,
+  "draft": true,
+  "note": "Draft v0 of the car data (RG-030). RG-050 formalises it. 'spec' is the SDK v1 VehicleSpec fragment (camelCase members, SDK axes: +X right, +Y up, +Z forward, SI units, body frame origin on the ground under the car centre).",
+  "spec": {
+    "id": "nr-placeholder-car",
+    "massKg": 1200.0,
+    "centerOfMassBody": {
+      "x": 0.0,
+      "y": 0.5,
+      "z": 0.05
+    },
+    "inertiaDiagonalKgM2": {
+      "x": 1900.0,
+      "y": 2100.0,
+      "z": 500.0
+    },
+    "maxSteerAngleRad": 0.55,
+    "wheels": [
+      {
+        "attachmentBody": {
+          "x": -0.8,
+          "y": 0.57,
+          "z": 1.3
+        },
+        "radiusM": 0.32,
+        "widthM": 0.22,
+        "suspensionRestLengthM": 0.25,
+        "suspensionTravelM": 0.15,
+        "steered": true,
+        "driven": false
+      },
+      {
+        "attachmentBody": {
+          "x": 0.8,
+          "y": 0.57,
+          "z": 1.3
+        },
+        "radiusM": 0.32,
+        "widthM": 0.22,
+        "suspensionRestLengthM": 0.25,
+        "suspensionTravelM": 0.15,
+        "steered": true,
+        "driven": false
+      },
+      {
+        "attachmentBody": {
+          "x": -0.8,
+          "y": 0.57,
+          "z": -1.3
+        },
+        "radiusM": 0.32,
+        "widthM": 0.22,
+        "suspensionRestLengthM": 0.25,
+        "suspensionTravelM": 0.15,
+        "steered": false,
+        "driven": true
+      },
+      {
+        "attachmentBody": {
+          "x": 0.8,
+          "y": 0.57,
+          "z": -1.3
+        },
+        "radiusM": 0.32,
+        "widthM": 0.22,
+        "suspensionRestLengthM": 0.25,
+        "suspensionTravelM": 0.15,
+        "steered": false,
+        "driven": true
+      }
+    ]
+  },
+  "wheelOrder": [
+    "FL",
+    "FR",
+    "RL",
+    "RR"
+  ],
+  "wheelbaseM": 2.6,
+  "trackWidthM": 1.6,
+  "model": {
+    "file": "nr-placeholder-car.glb",
+    "axes": "glTF 2.0: right-handed, +Y up, metres, asset front = +Z. SDK/Unity x = -glTF x (docs/physics-sdk-v1.md section 2).",
+    "lods": [
+      {
+        "node": "body_LOD0",
+        "triangles": 1708
+      },
+      {
+        "node": "body_LOD1",
+        "triangles": 388
+      },
+      {
+        "node": "body_LOD2",
+        "triangles": 124
+      }
+    ],
+    "wheelNodes": {
+      "FL": "wheel_FL",
+      "FR": "wheel_FR",
+      "RL": "wheel_RL",
+      "RR": "wheel_RR"
+    },
+    "colliderNode": "COL_body",
+    "frontMarkerMaterial": "headlight",
+    "rearMarkerMaterial": "taillight"
+  },
+  "handling": {
+    "file": "handling.default.json"
+  }
+}

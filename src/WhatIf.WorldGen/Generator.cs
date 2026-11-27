@@ -487,9 +487,9 @@ namespace WhatIf.WorldGen
         /// <summary>Local constraints for a proposed segment from node 'from' toward b, checked in this order: (a) crossing an existing street -> cut there and stop,
         /// (b) end within 25 m of a node -> snap, (c) end within 20 m of a street -> extend onto it as a T, (d) reject: too short, outside the noisy radius,
         /// a leg angle below the validator minimum, a repeated pair of nodes, a snap or T that would cross something, a cut too close to another node.</summary>
-        internal Probe ProbeSegment(Settlement s, int from, V2 b)
+        internal Probe ProbeSegment(Settlement s, int from, V2 b, string roadCls = null)
         {
-            string cls = RoadClass.Local;
+            string cls = roadCls ?? RoadClass.Local;
             var pb = new Probe { Pt = b };
             V2 a = _g.Nodes[from].P;
             var hits = new List<int>();
@@ -507,7 +507,7 @@ namespace WhatIf.WorldGen
                     bestT = t; pb.Target = r; pb.Station = r.C.S[li] + u * (r.C.S[li + 1] - r.C.S[li]); pb.Pt = a + (b - a) * t; pb.Kind = EndKind.Cross;
                 }
             }
-            if (pb.Kind == EndKind.Cross && pb.Target.Class != cls) { pb.Reject = "crosses a " + pb.Target.Class + " road"; return pb; }
+            if (pb.Kind == EndKind.Cross && !_entranceMode && pb.Target.Class != cls) { pb.Reject = "crosses a " + pb.Target.Class + " road"; return pb; }
             {
                 // a node the path passes within the snap distance of ends the segment there, if it comes before the crossing (no street may graze a node it does not join)
                 V2 ab = pb.Pt - a; double l2 = V2.Dot(ab, ab);
@@ -547,7 +547,7 @@ namespace WhatIf.WorldGen
                         V2 q = sa + ab * tt; double d = V2.Dist(q, b);
                         if (d >= bd) continue;
                         int own = _idx.Owner[h]; var r = _roads[own >> Shift]; int li = own & ((1 << Shift) - 1);
-                        if (r.Class != cls) continue;
+                        if (!_entranceMode && r.Class != cls) continue;
                         bd = d; pb.Target = r; pb.Station = r.C.S[li] + tt * (r.C.S[li + 1] - r.C.S[li]); pb.Pt = q; pb.Kind = EndKind.Extend;
                     }
                 }
@@ -562,7 +562,8 @@ namespace WhatIf.WorldGen
             double seg = V2.Dist(a, pb.Pt);
             if (seg < (_entranceRelaxed ? 2.0 : Math.Max(MinSegM, Floor(cls)))) { pb.Reject = "too short"; return pb; }
             if (_isWater != null && WaterOn(a, pb.Pt)) { pb.Reject = "water"; return pb; }
-            if (!_entranceMode && V2.Dist(pb.Pt, s.C) > NoisyRadius(s, pb.Pt)) { pb.Reject = "outside the settlement radius"; return pb; }
+            double maxRad = _spec.Entrances.Count > 0 ? Math.Min(NoisyRadius(s, pb.Pt), s.Radius - 25.0) : NoisyRadius(s, pb.Pt);
+            if (!_entranceMode && V2.Dist(pb.Pt, s.C) > maxRad) { pb.Reject = "outside the settlement radius"; return pb; }
             V2 dn = (pb.Pt - a).Unit;
             if (!_entranceRelaxed && !LegsOk(from, dn)) { pb.Reject = "leg angle below minimum at the start node"; return pb; }
             if (pb.Kind == EndKind.Snap)
@@ -580,6 +581,11 @@ namespace WhatIf.WorldGen
             {
                 if (pb.Target.NoCross || (!_entranceRelaxed && !CutClear(pb.Target, pb.Station, Floor(cls)))) { pb.Reject = "T too close to another node of the street"; return pb; }
                 if (!_entranceRelaxed && Math.Abs(V2.Dot(pb.Target.C.Tangent(pb.Station), dn)) > Math.Cos(_rules.LegAngleMinDeg * Math.PI / 180.0)) { pb.Reject = "crossing angle below minimum"; return pb; }
+            }
+            if (_entranceMode && !EntranceSegmentClear(from, a, pb.Pt, pb.Kind == EndKind.Snap ? pb.Node : -1, (pb.Kind == EndKind.Cross || pb.Kind == EndKind.Extend) ? pb.Target : null, pb.Station, cls))
+            {
+                pb.Reject = "entrance crosses or overlaps a street footprint";
+                return pb;
             }
             return pb;
         }
@@ -674,6 +680,90 @@ namespace WhatIf.WorldGen
         readonly Dictionary<int, double> _pinY = new Dictionary<int, double>();  // node -> pinned height (seeds nodeY of the vertical profile)
         static readonly double[] EntranceSteps = { 80, 55, 110, 140, 65, 95 };
 
+        bool RoadHasNodeNear(Road r, int node, V2 pt)
+        {
+            foreach (var c in r.Cuts)
+                if (c.Node == node || V2.Dist(_g.Nodes[c.Node].P, pt) < 0.5) return true;
+            return false;
+        }
+
+        /// <summary>RG-206: true when segment a->b does not cross any existing road (except at a shared start/end node or targetRoad at b)
+        /// and its (HalfWidth + ShoulderM) ribbon quad outside shared-node cutbacks does not overlap any existing road segment.</summary>
+        bool EntranceSegmentClear(int fromNode, V2 a, V2 b, int toNode, Road targetRoad, double targetStation, string cls)
+        {
+            double len = V2.Dist(a, b);
+            if (len < 1e-4) return false;
+            V2 t = (b - a) * (1.0 / len), n = new V2(-t.Z, t.X);
+            double hw = RoadClass.Width(cls) * 0.5 + Validators.ShoulderM;
+            double pad = hw + RoadClass.Width(RoadClass.Motorway) * 0.5 + Validators.ShoulderM + 5.0;
+            V2 lo = new V2(Math.Min(a.X, b.X) - pad, Math.Min(a.Z, b.Z) - pad);
+            V2 hi = new V2(Math.Max(a.X, b.X) + pad, Math.Max(a.Z, b.Z) + pad);
+            var hits = new List<int>();
+            _idx.Query(lo, hi, hits);
+            foreach (int h in hits)
+            {
+                int own = _idx.Owner[h];
+                var r = _roads[own >> Shift];
+                int li = own & ((1 << Shift) - 1);
+                V2 sa = _idx.A[h], sb = _idx.B[h];
+                bool sharesStart = fromNode >= 0 && RoadHasNodeNear(r, fromNode, a);
+                bool sharesEnd = (toNode >= 0 && RoadHasNodeNear(r, toNode, b)) || (targetRoad == r && Math.Abs(r.C.S[li] - targetStation) <= 30.0);
+
+                if (Geo.SegCross(a, b, sa, sb, out double ct, out double cu, true))
+                {
+                    V2 xp = a + (b - a) * ct;
+                    bool atA = sharesStart && V2.Dist(a, xp) < 0.6;
+                    bool atB = sharesEnd && V2.Dist(b, xp) < 0.6;
+                    if (!atA && !atB) return false;
+                }
+
+                // Trim away from shared junction cutbacks before checking 2D ribbon quad overlap
+                double trimOther = Math.Max(RoadClass.Width(cls), RoadClass.Width(r.Class)) * 0.5 + 3.5;
+                double s0 = sharesStart && V2.Dist(a, sa) < 25.0 || sharesStart && V2.Dist(a, sb) < 25.0 ? Math.Min(len, trimOther) : 0.0;
+                double s1 = sharesEnd && V2.Dist(b, sa) < 25.0 || sharesEnd && V2.Dist(b, sb) < 25.0 ? Math.Max(0.0, len - trimOther) : len;
+                if (s1 - s0 < 0.5) continue;
+
+                double o0 = 0.0, o1 = 1.0, olen = V2.Dist(sa, sb);
+                if (olen < 1e-4) continue;
+                if (sharesStart && V2.Dist(sa, a) < trimOther) o0 = Math.Min(1.0, (trimOther - V2.Dist(sa, a)) / olen);
+                if (sharesEnd && V2.Dist(sa, b) < trimOther) o0 = Math.Max(o0, Math.Min(1.0, (trimOther - V2.Dist(sa, b)) / olen));
+                if (sharesStart && V2.Dist(sb, a) < trimOther) o1 = Math.Max(0.0, 1.0 - (trimOther - V2.Dist(sb, a)) / olen);
+                if (sharesEnd && V2.Dist(sb, b) < trimOther) o1 = Math.Min(o1, Math.Max(0.0, 1.0 - (trimOther - V2.Dist(sb, b)) / olen));
+                if ((o1 - o0) * olen < 0.5) continue;
+
+                V2 qa0 = a + t * s0, qa1 = a + t * s1;
+                V2 qb0 = sa + (sb - sa) * o0, qb1 = sa + (sb - sa) * o1;
+                V2 ot = (sb - sa) * (1.0 / olen), on = new V2(-ot.Z, ot.X);
+                double ohw = RoadClass.Width(r.Class) * 0.5 + Validators.ShoulderM;
+
+                V2[] quadA = { qa0 - n * hw, qa1 - n * hw, qa1 + n * hw, qa0 + n * hw };
+                V2[] quadB = { qb0 - on * ohw, qb1 - on * ohw, qb1 + on * ohw, qb0 + on * ohw };
+                var poly = Validators.ClipConvexQuads(quadA, quadB);
+                if (Validators.PolygonArea(poly, out _, out _) >= Validators.FootprintMinAreaM2) return false;
+            }
+            return true;
+        }
+
+        bool RayHasStreetAhead(V2 origin, V2 dir, double maxDist)
+        {
+            V2 end = origin + dir * maxDist;
+            V2 pad = new V2(SnapStreetM + 5.0, SnapStreetM + 5.0);
+            V2 lo = new V2(Math.Min(origin.X, end.X), Math.Min(origin.Z, end.Z)) - pad;
+            V2 hi = new V2(Math.Max(origin.X, end.X), Math.Max(origin.Z, end.Z)) + pad;
+            var hits = new List<int>();
+            _idx.Query(lo, hi, hits);
+            foreach (int h in hits)
+            {
+                if (Geo.SegCross(origin, end, _idx.A[h], _idx.B[h], out double t, out _, true) && t * maxDist > 1.0) return true;
+                foreach (V2 p in new[] { _idx.A[h], _idx.B[h] })
+                {
+                    double along = V2.Dot(p - origin, dir);
+                    if (along > 1.0 && along <= maxDist && V2.Dist(p, origin + dir * along) <= SnapNodeM) return true;
+                }
+            }
+            return false;
+        }
+
         /// <summary>
         /// Entrance road of every spec entrance: a node at the entrance point (height pinned), then straight segments along the entrance direction (the first one never bends:
         /// the corridor's heading is kept) until a segment ends on the street graph (cross / snap / T). A rejected segment retries with other lengths; when all fail the
@@ -682,9 +772,6 @@ namespace WhatIf.WorldGen
         void BuildEntrances()
         {
             var s = _set[0];
-            var own = new HashSet<int>();
-            var baseNodes = new List<int>();
-            foreach (var r in _roads) foreach (var c in r.Cuts) if (own.Add(c.Node)) baseNodes.Add(c.Node);
             _entranceMode = true;
             int ei = 0;
             foreach (var e in _spec.Entrances)
@@ -692,53 +779,111 @@ namespace WhatIf.WorldGen
                 ei++;
                 int cur = NewNode(e.Point); _pinY[cur] = e.Y;
                 V2 dir = e.Dir.Unit; bool joined = false;
-                for (int it = 0; it < 60 && !joined; it++)
+                if (RayHasStreetAhead(e.Point, dir, s.Radius * 1.8))
                 {
-                    V2 a = _g.Nodes[cur].P; Probe ok = null; string why = "";
-                    for (int pass = 0; pass < 2 && ok == null; pass++)
-                        foreach (double len in EntranceSteps)
-                        {
-                            _entranceRelaxed = it == 0 && pass == 1;
-                            var pb = ProbeSegment(s, cur, a + dir * len);
-                            if (pb.Reject != null) { if (it == 0) why += " [" + len + ": " + pb.Reject + "]"; continue; }
-                            if (it == 0 && V2.Dot((pb.Pt - a).Unit, dir) < 0.99995) continue;   // the first segment keeps the corridor heading (a snap or T would bend it)
-                            ok = pb; break;
-                        }
-                    _entranceRelaxed = false;
-                    if (ok == null) { if (it == 0) Log("entrance " + ei + ": first segment rejected" + why); break; }
-                    int end = ApplyEntrance(cur, ok, e.Class, "entrance" + ei);
-                    joined = ok.Kind != EndKind.Free; cur = end;
+                    for (int it = 0; it < 40 && !joined; it++)
+                    {
+                        V2 a = _g.Nodes[cur].P; Probe ok = null; string why = "";
+                        for (int pass = 0; pass < 2 && ok == null; pass++)
+                            foreach (double len in EntranceSteps)
+                            {
+                                _entranceRelaxed = it == 0 && pass == 1;
+                                var pb = ProbeSegment(s, cur, a + dir * len, e.Class);
+                                if (pb.Reject != null) { if (it == 0) why += " [" + len + ": " + pb.Reject + "]"; continue; }
+                                if (it == 0 && V2.Dot((pb.Pt - a).Unit, dir) < 0.99995) continue;   // the first segment keeps the corridor heading (a snap or T would bend it)
+                                ok = pb; break;
+                            }
+                        _entranceRelaxed = false;
+                        if (ok == null) { if (it == 0) Log("entrance " + ei + ": first segment rejected" + why); break; }
+                        if (ok.Kind == EndKind.Free && (!RayHasStreetAhead(ok.Pt, dir, s.Radius * 1.6) || V2.Dot(s.C - ok.Pt, dir) < -30.0)) break;
+                        int end = ApplyEntrance(cur, ok, e.Class, "entrance" + ei);
+                        joined = ok.Kind != EndKind.Free; cur = end;
+                    }
                 }
                 if (!joined)
                 {
-                    // fallback: straight lead-in along the heading (the entrance direction is kept), then one bend to a street node. Pass 0 keeps the junction rules
-                    // (lead-in >= 20 m, node >= 20 m away, leg angle), pass 1 drops the leg angle and the distances, pass 2 ignores crossings (last resort, a 10 m lead-in).
-                    V2 a = _g.Nodes[cur].P; double bestScore = double.MaxValue, bestD = 0; int bestN = -1, usedPass = 0;
-                    for (int pass = 0; pass < 3 && bestN < 0; pass++)
+                    // RG-206 fallback: straight lead-in along the heading (the entrance direction is kept), then one forward bend to a street node or first crossed street segment.
+                    // Never skips CrossesAnything / EntranceSegmentClear (pass 2 unguarded crossing removed).
+                    var own = new HashSet<int>();
+                    var candNodes = new List<int>();
+                    foreach (var r in _roads) foreach (var c in r.Cuts) if (c.Node != cur && !_pinY.ContainsKey(c.Node) && own.Add(c.Node)) candNodes.Add(c.Node);
+
+                    V2 a = _g.Nodes[cur].P;
+                    double bestScore = double.MaxValue, bestD = 0, bestStation = 0;
+                    int bestN = -1, usedPass = 0;
+                    Road bestTarget = null;
+                    V2 bestPt = default;
+
+                    for (int pass = 0; pass < 2 && bestN < 0 && bestTarget == null; pass++)
                     {
                         usedPass = pass;
-                        for (double d = pass == 0 ? 20 : 10; d <= (pass == 2 ? 10 : 600); d += pass == 0 ? 20 : 10)
+                        double maxBend = pass == 0 ? 85.0 : 110.0;
+                        for (double d = pass == 0 ? 20 : 10; d <= 360; d += pass == 0 ? 20 : 10)
                         {
                             V2 p = a + dir * d;
-                            if (pass < 2 && CrossesAnything(a, p)) break;
-                            foreach (int n in baseNodes.OrderBy(q => V2.Dist(_g.Nodes[q].P, p)).Take(8))
+                            if (_isWater != null && WaterOn(a, p)) break;
+                            if (!EntranceSegmentClear(cur, a, p, -1, null, 0, e.Class)) break;
+                            foreach (int n in candNodes.OrderBy(q => V2.Dist(_g.Nodes[q].P, p)).Take(20))
                             {
-                                V2 np = _g.Nodes[n].P; double dist = V2.Dist(np, p);
-                                if (dist < (pass == 0 ? 20 : 3)) continue;
-                                if (pass == 0 && !LegsOk(n, (p - np).Unit)) continue;
-                                if (pass < 2 && CrossesAnything(p, np)) continue;
-                                double bend = Math.Acos(Math.Max(-1, Math.Min(1, V2.Dot(dir, (np - p).Unit)))) * 180 / Math.PI;
+                                V2 np = _g.Nodes[n].P;
+                                // If p -> np crosses an existing road first, terminate at that first crossing instead of slicing over it
+                                int tNode = n; Road tRoad = null; double tStat = 0; V2 tPt = np;
+                                var hits = new List<int>();
+                                _idx.Query(p, np, hits);
+                                double minT = 1.0;
+                                foreach (int h in hits)
+                                {
+                                    if (!Geo.SegCross(p, np, _idx.A[h], _idx.B[h], out double ct, out double cu, true)) continue;
+                                    V2 xp = p + (np - p) * ct;
+                                    if (V2.Dist(p, xp) < 0.6) continue;
+                                    int ownH = _idx.Owner[h]; var rH = _roads[ownH >> Shift]; int liH = ownH & ((1 << Shift) - 1);
+                                    if (V2.Dist(np, xp) < 0.6 && RoadHasNodeNear(rH, n, np)) continue;
+                                    if (ct < minT)
+                                    {
+                                        minT = ct;
+                                        tPt = xp;
+                                        tRoad = rH;
+                                        tStat = rH.C.S[liH] + cu * (rH.C.S[liH + 1] - rH.C.S[liH]);
+                                        tNode = -1;
+                                    }
+                                }
+                                if (tRoad != null)
+                                {
+                                    if (tRoad.NoCross) continue;
+                                    // Snap to an existing node on tRoad if within SnapNodeM
+                                    foreach (var cut in tRoad.Cuts)
+                                        if (!_pinY.ContainsKey(cut.Node) && V2.Dist(_g.Nodes[cut.Node].P, tPt) < SnapNodeM)
+                                        { tNode = cut.Node; tPt = _g.Nodes[cut.Node].P; tRoad = null; break; }
+                                }
+                                double dist = V2.Dist(tPt, p);
+                                if (dist < (pass == 0 ? 18 : 6)) continue;
+                                if (tNode >= 0 && pass == 0 && !LegsOk(tNode, (p - tPt).Unit)) continue;
+                                double bend = Math.Acos(Math.Max(-1, Math.Min(1, V2.Dot(dir, (tPt - p).Unit)))) * 180 / Math.PI;
+                                if (bend > maxBend) continue;
+                                if (_isWater != null && WaterOn(p, tPt)) continue;
+                                if (!EntranceSegmentClear(-1, p, tPt, tNode, tRoad, tStat, e.Class)) continue;
                                 double score = bend + 0.05 * (d + dist);
-                                if (score < bestScore) { bestScore = score; bestD = d; bestN = n; }
+                                if (score < bestScore)
+                                {
+                                    bestScore = score; bestD = d; bestN = tNode; bestTarget = tRoad; bestStation = tStat; bestPt = tPt;
+                                }
                             }
                         }
                     }
-                    if (bestN >= 0)
+                    if (bestN >= 0 || bestTarget != null)
                     {
                         V2 p = a + dir * bestD; int from = NewNode(p);
                         AddRoad(e.Class, "entrance" + ei, Line(a, p), cur, from, null); AddLeg(cur, dir); AddLeg(from, dir * -1.0);
-                        AddRoad(e.Class, "entrance" + ei, Line(p, _g.Nodes[bestN].P), from, bestN, null); AddLeg(bestN, p - _g.Nodes[bestN].P);
-                        Log("entrance " + ei + ": fallback lead-in " + bestD.ToString("0", CultureInfo.InvariantCulture) + " m (pass " + usedPass + "), bend " + bestScore.ToString("0", CultureInfo.InvariantCulture) + " to the street node " + bestN);
+                        int targetNode = bestN;
+                        if (bestTarget != null)
+                        {
+                            targetNode = NodeOn(bestTarget, bestStation);
+                            AddLeg(targetNode, bestTarget.C.Tangent(bestStation)); AddLeg(targetNode, bestTarget.C.Tangent(bestStation) * -1.0);
+                        }
+                        V2 endP = _g.Nodes[targetNode].P;
+                        AddRoad(e.Class, "entrance" + ei, Line(p, endP), from, targetNode, null); AddLeg(from, (endP - p).Unit); AddLeg(targetNode, p - endP);
+                        _joined.Add(PairKey(cur, from)); _joined.Add(PairKey(from, targetNode));
+                        Log("entrance " + ei + ": fallback lead-in " + bestD.ToString("0", CultureInfo.InvariantCulture) + " m (pass " + usedPass + "), bend " + bestScore.ToString("0", CultureInfo.InvariantCulture) + " to the street node " + targetNode);
                     }
                     else Log("entrance " + ei + ": fallback failed, entrance left unconnected");
                 }
@@ -846,7 +991,65 @@ namespace WhatIf.WorldGen
                 }
                 junctions.Add(x);
             }
+            if (HasUnnodedFootprintOverlap(c, cls, junctions, bridges)) return Why("footprint-overlap");
             return true;
+        }
+
+        /// <summary>RG-206: rejects a candidate route when its (HalfWidth + ShoulderM) ribbon quad overlaps an existing road's ribbon quad without a shared junction or motorway bridge.</summary>
+        bool HasUnnodedFootprintOverlap(Centreline c, string cls, List<Crossing> junctions, List<double> bridges)
+        {
+            double hw = RoadClass.Width(cls) * 0.5 + Validators.ShoulderM;
+            double maxOtherHw = RoadClass.Width(RoadClass.Motorway) * 0.5 + Validators.ShoulderM;
+            var hits = new List<int>();
+            V2 pStart = c.P[0], pEnd = c.P[c.P.Length - 1];
+            const double NodeClearM = 35.0;
+            for (int i = 0; i + 1 < c.P.Length; i++)
+            {
+                double sMid = 0.5 * (c.S[i] + c.S[i + 1]);
+                if (sMid < NodeClearM || sMid > c.Length - NodeClearM) continue;
+                bool nearCross = false;
+                foreach (var j in junctions) if (Math.Abs(sMid - j.SNew) < NodeClearM) { nearCross = true; break; }
+                if (nearCross) continue;
+                if (_motorway != null)
+                    foreach (double b in bridges)
+                        if (V2.Dist(c.P[i], _motorway.C.At(b)) < 55.0) { nearCross = true; break; }
+                if (nearCross) continue;
+
+                V2 a0 = c.P[i], a1 = c.P[i + 1];
+                double alen = V2.Dist(a0, a1);
+                if (alen < 1e-4) continue;
+                V2 at = (a1 - a0) * (1.0 / alen), an = new V2(-at.Z, at.X);
+                V2[] qa = { a0 - an * hw, a1 - an * hw, a1 + an * hw, a0 + an * hw };
+
+                V2 pad = new V2(hw + maxOtherHw + 2.0, hw + maxOtherHw + 2.0);
+                V2 lo = new V2(Math.Min(a0.X, a1.X), Math.Min(a0.Z, a1.Z)) - pad;
+                V2 hi = new V2(Math.Max(a0.X, a1.X), Math.Max(a0.Z, a1.Z)) + pad;
+                _idx.Query(lo, hi, hits);
+                foreach (int h in hits)
+                {
+                    int own = _idx.Owner[h];
+                    var r = _roads[own >> Shift];
+                    int li = own & ((1 << Shift) - 1);
+                    V2 b0 = _idx.A[h], b1 = _idx.B[h];
+                    if (V2.Dist(b0, pStart) < NodeClearM || V2.Dist(b1, pStart) < NodeClearM || V2.Dist(b0, pEnd) < NodeClearM || V2.Dist(b1, pEnd) < NodeClearM) continue;
+                    bool nearJ = false;
+                    foreach (var j in junctions) if (j.R == r && Math.Abs(r.C.S[li] - j.SR) < NodeClearM) { nearJ = true; break; }
+                    if (nearJ) continue;
+                    if (r == _motorway)
+                    {
+                        foreach (double b in bridges) if (Math.Abs(r.C.S[li] - b) < 55.0) { nearJ = true; break; }
+                        if (nearJ) continue;
+                    }
+                    double rhw = RoadClass.Width(r.Class) * 0.5 + Validators.ShoulderM;
+                    double blen = V2.Dist(b0, b1);
+                    if (blen < 1e-4) continue;
+                    V2 bt = (b1 - b0) * (1.0 / blen), bn = new V2(-bt.Z, bt.X);
+                    V2[] qb = { b0 - bn * rhw, b1 - bn * rhw, b1 + bn * rhw, b0 + bn * rhw };
+                    var poly = Validators.ClipConvexQuads(qa, qb);
+                    if (Validators.PolygonArea(poly, out _, out _) >= Validators.FootprintMinAreaM2) return true;
+                }
+            }
+            return false;
         }
 
         /// <summary>Smallest angle between a leg of road a and a leg of road b at a crossing, measured on chords of 15 m and 20 m along the centrelines (the validator uses the edge samples, 10 m apart).</summary>
@@ -1141,10 +1344,17 @@ namespace WhatIf.WorldGen
             var rng = Stage("bridges");
             var cr = _rules.Of(RoadClass.Motorway);
             var spans = new List<KeyValuePair<double, double>>();
+            double hwMot = RoadClass.Width(RoadClass.Motorway) * 0.5 + Validators.ShoulderM;
             foreach (double s in _mxCross.Distinct().OrderBy(x => x))
             {
                 double len = Math.Max(80.0, Math.Min(160.0, cr.BridgeLength.Present ? cr.BridgeLength.Sample(rng) : 80.0));
-                spans.Add(new KeyValuePair<double, double>(s - len / 2, s + len / 2));
+                double s0 = s - len / 2, s1 = s + len / 2;
+                if (_motorway != null)
+                {
+                    while (s0 > 20.0 && MotorwayStationOverlapsOther(s0 - 10.0, s0, hwMot)) s0 -= 10.0;
+                    while (s1 < _motorway.C.Length - 20.0 && MotorwayStationOverlapsOther(s1, s1 + 10.0, hwMot)) s1 += 10.0;
+                }
+                spans.Add(new KeyValuePair<double, double>(s0, s1));
             }
             var merged = new List<KeyValuePair<double, double>>();
             foreach (var sp in spans)
@@ -1158,6 +1368,30 @@ namespace WhatIf.WorldGen
             {
                 NodeOn(_motorway, b.Key); NodeOn(_motorway, b.Value);
             }
+        }
+
+        bool MotorwayStationOverlapsOther(double sa, double sb, double hwMot)
+        {
+            V2 a0 = _motorway.C.At(sa), a1 = _motorway.C.At(sb);
+            double alen = V2.Dist(a0, a1); if (alen < 1e-4) return false;
+            V2 at = (a1 - a0) * (1.0 / alen), an = new V2(-at.Z, at.X);
+            V2[] qa = { a0 - an * hwMot, a1 - an * hwMot, a1 + an * hwMot, a0 + an * hwMot };
+            var hits = new List<int>();
+            V2 pad = new V2(hwMot + 10.0, hwMot + 10.0);
+            _idx.Query(new V2(Math.Min(a0.X, a1.X), Math.Min(a0.Z, a1.Z)) - pad, new V2(Math.Max(a0.X, a1.X), Math.Max(a0.Z, a1.Z)) + pad, hits);
+            foreach (int h in hits)
+            {
+                int own = _idx.Owner[h]; var r = _roads[own >> Shift];
+                if (r == _motorway || r.Class == RoadClass.Link) continue;
+                V2 b0 = _idx.A[h], b1 = _idx.B[h];
+                double blen = V2.Dist(b0, b1); if (blen < 1e-4) continue;
+                double rhw = RoadClass.Width(r.Class) * 0.5 + Validators.ShoulderM;
+                V2 bt = (b1 - b0) * (1.0 / blen), bn = new V2(-bt.Z, bt.X);
+                V2[] qb = { b0 - bn * rhw, b1 - bn * rhw, b1 + bn * rhw, b0 + bn * rhw };
+                var poly = Validators.ClipConvexQuads(qa, qb);
+                if (Validators.PolygonArea(poly, out _, out _) >= Validators.FootprintMinAreaM2) return true;
+            }
+            return false;
         }
 
         void Assemble()

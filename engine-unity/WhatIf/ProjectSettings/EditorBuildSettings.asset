@@ -1,0 +1,21 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!1045 &1
+EditorBuildSettings:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Scenes:
+  - enabled: 1
+    path: Assets/Scenes/Smoke.unity
+    guid: f32cc0017d3ced442ad932d6dde22242
+  - enabled: 1
+    path: Assets/Scenes/PhysicsTests.unity
+    guid: 056df8a855ff3854a9e81ed0bc7a0c39
+  - enabled: 1
+    path: Assets/Scenes/InputTest.unity
+    guid: 85645c40283c1754d80705c571f86b7a
+  - enabled: 1
+    path: Assets/Scenes/Playground.unity
+    guid: 877196cc38d7fca4fafeb09a80276aa9
+  m_configObjects: {}
+  m_UseUCBPForAssetBundles: 0

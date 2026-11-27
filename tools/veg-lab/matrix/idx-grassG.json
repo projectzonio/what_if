@@ -1,0 +1,20 @@
+[
+ {
+  "id": "grass_short",
+  "kind": "grass",
+  "variant": "G",
+  "dir": "artifacts/veg-lab/species/grass_short_G"
+ },
+ {
+  "id": "grass_tall",
+  "kind": "grass",
+  "variant": "G",
+  "dir": "artifacts/veg-lab/species/grass_tall_G"
+ },
+ {
+  "id": "meadow_flowers",
+  "kind": "grass",
+  "variant": "G",
+  "dir": "artifacts/veg-lab/species/meadow_flowers_G"
+ }
+]

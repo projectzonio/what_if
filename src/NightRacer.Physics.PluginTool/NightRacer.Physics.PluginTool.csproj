@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <!-- Packaging/validation CLI (RG-022): runs on CoreCLR on the build machine, never ships with the game. -->
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\NightRacer.Physics.Sdk\NightRacer.Physics.Sdk.csproj" />
+    <ProjectReference Include="..\NightRacer.Physics.PluginManifest\NightRacer.Physics.PluginManifest.csproj" />
+    <ProjectReference Include="..\NightRacer.Physics.PluginHost\NightRacer.Physics.PluginHost.csproj" />
+  </ItemGroup>
+</Project>

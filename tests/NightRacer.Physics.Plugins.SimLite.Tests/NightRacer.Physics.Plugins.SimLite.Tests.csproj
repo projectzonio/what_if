@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- SDK, harness and this plugin only: no reference to any other plugin. -->
+    <ProjectReference Include="..\..\src\NightRacer.Physics.Sdk\NightRacer.Physics.Sdk.csproj" />
+    <ProjectReference Include="..\..\src\NightRacer.Physics.Harness\NightRacer.Physics.Harness.csproj" />
+    <ProjectReference Include="..\..\src\NightRacer.Physics.Plugins.SimLite\NightRacer.Physics.Plugins.SimLite.csproj" />
+  </ItemGroup>
+</Project>

@@ -12,7 +12,9 @@ import struct
 import sys
 import tempfile
 import unittest
+import urllib.error
 import zlib
+from unittest import mock
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import dataset_stats  # noqa: E402
@@ -378,10 +380,119 @@ class TestDem(unittest.TestCase):
         with tempfile.TemporaryDirectory() as td:
             p = os.path.join(td, "t.tif")
             make_geotiff(p, 4, 2, 4, 2, lambda c, r: -32767.0 if c < 2 else 50.0)
-            ds = dem.DemSet([p])
+            ds = dem.DemSet([p], ocean_cells=[(50, 15)])
             self.assertAlmostEqual(ds.height(51.0 - 0.001, 14.0 + 0.003), 50.0, places=3)
-            self.assertEqual(ds.height(60.0, 5.0), 0.0)  # outside every tile
+            self.assertEqual(ds.height(50.5, 15.5), 0.0)  # ocean_404 cell: 0.0 m cleanly without incrementing voids
+            self.assertEqual(ds.voids, 0)
+            self.assertEqual(ds.height(60.0, 5.0), 0.0)  # outside every tile and ocean_cells
             self.assertEqual(ds.voids, 1)
+
+    def test_fetch_tiles_ocean_404_and_error_handling(self):
+        with tempfile.TemporaryDirectory() as td:
+            tif_path = os.path.join(td, "src.tif")
+            make_geotiff(tif_path, 4, 2, 4, 2, lambda c, r: 25.0)
+            with open(tif_path, "rb") as f:
+                tif_bytes = f.read()
+            bbox = (50.2, 14.5, 50.8, 15.5)  # N50 E014 (land) + N50 E015 (ocean 404)
+
+            class _Resp:
+                def __init__(self, data):
+                    self._buf = io.BytesIO(data)
+
+                def read(self, n=-1):
+                    return self._buf.read(n)
+
+                def __enter__(self):
+                    return self
+
+                def __exit__(self, *a):
+                    return False
+
+            calls = []
+
+            def fake_open(req, timeout=120):
+                calls.append(req.full_url)
+                if "E015" in req.full_url:
+                    raise urllib.error.HTTPError(req.full_url, 404, "Not Found", {}, None)
+                return _Resp(tif_bytes)
+
+            with mock.patch("urllib.request.urlopen", side_effect=fake_open):
+                metas = dem.fetch_tiles(bbox, td, log=lambda *_: None)
+            self.assertEqual(len(metas), 2)
+            self.assertFalse(metas[0].get("ocean_404"))
+            self.assertTrue(metas[1].get("ocean_404"))
+            self.assertEqual((metas[1]["lat"], metas[1]["lon"]), (50, 15))
+            self.assertEqual(len(calls), 2)
+
+            # Second call hits cache for both land and ocean_404 tiles (no network calls)
+            with mock.patch("urllib.request.urlopen", side_effect=AssertionError("should be cached")):
+                metas2 = dem.fetch_tiles(bbox, td, log=lambda *_: None)
+            self.assertEqual(len(metas2), 2)
+
+        # 5xx errors must never be swallowed
+        with tempfile.TemporaryDirectory() as td:
+            def fail_503(req, timeout=120):
+                raise urllib.error.HTTPError(req.full_url, 503, "Service Unavailable", {}, None)
+
+            with mock.patch("urllib.request.urlopen", side_effect=fail_503):
+                with self.assertRaises(urllib.error.HTTPError):
+                    dem.fetch_tiles((50.2, 14.5, 50.8, 14.8), td, log=lambda *_: None)
+
+        # All-404 bbox (no land tiles at all) must raise DemError
+        with tempfile.TemporaryDirectory() as td:
+            def all_404(req, timeout=120):
+                raise urllib.error.HTTPError(req.full_url, 404, "Not Found", {}, None)
+
+            with mock.patch("urllib.request.urlopen", side_effect=all_404):
+                with self.assertRaises(dem.DemError):
+                    dem.fetch_tiles((50.2, 14.5, 50.8, 14.8), td, log=lambda *_: None)
+
+
+class TestWindowsAndProvenance(unittest.TestCase):
+    def test_windows_schema_and_defaults(self):
+        expected_new = {"jp_mountains", "cn_mountains", "cn_megacity", "us_megacity", "eu_metropolis",
+                        "eu_rural", "arab_city_desert", "africa_mixed", "island_roads"}
+        expected_v2 = {"alps_passes", "himalayas_valleys", "andes_cordillera", "danube_gorge",
+                       "rhine_gorge", "grand_canyon", "sahara_erg_atlas", "mojave_desert"}
+        self.assertTrue(expected_new <= set(osm_extract.WINDOWS))
+        self.assertTrue(expected_v2 <= set(osm_extract.WINDOWS))
+        self.assertEqual(osm_extract.window_spec("ustinad")[3], 6)
+        for name in expected_new | expected_v2:
+            lat, lon, size_km, tiles_n = osm_extract.window_spec(name)
+            self.assertTrue(-90.0 < lat < 90.0 and -180.0 < lon < 180.0)
+            self.assertGreater(size_km, 0.0)
+            self.assertEqual(tiles_n, 2)
+
+    def test_build_dataset_with_ocean_404_passes_validator(self):
+        with tempfile.TemporaryDirectory() as td:
+            osm_dir = os.path.join(td, "osm")
+            dem_dir = os.path.join(td, "dem")
+            out_dir = os.path.join(td, "out")
+            os.makedirs(osm_dir)
+            os.makedirs(dem_dir)
+            osm_blob = osm_xml(T_POINTS, T_WAYS)
+            with open(os.path.join(osm_dir, "tile_00.osm"), "wb") as f:
+                f.write(osm_blob)
+            osm_metas = [{"kind": "overpass-tile", "url": "https://example.org", "date": "2026-11-18",
+                          "bytes": len(osm_blob), "sha256": "a" * 64, "licence": osm_extract.OSM_LICENCE,
+                          "osm_base": "2026-11-18T00:00:00Z", "bbox": [49.9, 13.9, 50.1, 14.1], "file": "tile_00.osm"}]
+            tif_name = "dem_N49_E013.tif"
+            tif_path = os.path.join(dem_dir, tif_name)
+            make_geotiff(tif_path, 4, 4, 4, 4, lambda c, r: 42.0, lon0=13.0, lat0=51.0, dx=0.5, dy=0.5)
+            dem_metas = [
+                {"kind": "dem-tile", "url": "https://example.org/land.tif", "date": "2026-11-18",
+                 "bytes": os.path.getsize(tif_path), "sha256": dem.sha256_file(tif_path),
+                 "licence": dem.DEM_LICENCE, "credit": dem.DEM_CREDIT.format(date="2026-11-18"), "file": tif_name},
+                {"kind": "dem-tile", "url": "https://example.org/ocean.tif", "date": "2026-11-18", "ocean_404": True,
+                 "lat": 50, "lon": 14, "licence": dem.DEM_LICENCE,
+                 "credit": dem.DEM_CREDIT.format(date="2026-11-18"), "file": "dem_N50_E014.tif"},
+            ]
+            osm_extract.build_dataset(WIN, osm_metas, dem_metas, osm_dir, dem_dir, out_dir, 1, log=lambda *_: None)
+            self.assertEqual(validate_dataset.main(["--dir", out_dir]), 0)
+            with open(os.path.join(out_dir, "provenance.json"), encoding="utf-8") as f:
+                prov = json.load(f)
+            self.assertEqual(prov["dem"]["ocean_missing_tiles"], ["dem_N50_E014.tif"])
+            self.assertEqual(len(prov["sources"]), 2)  # 1 overpass-tile + 1 land dem-tile
 
 
 class TestStats(unittest.TestCase):

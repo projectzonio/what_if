@@ -1,0 +1,307 @@
+{
+  "schema": "nightracer.thirdparty-asset.v1",
+  "asset_id": "ambientcg-asphalt033",
+  "title": "Asphalt 033 (ambientCG, photogrammetry)",
+  "kind": "texture-material",
+  "source": {
+    "site": "ambientcg",
+    "asset_url": "https://ambientcg.com/view?id=Asphalt033",
+    "author": "ambientCG (single operator, no per-asset author)",
+    "retrieved_on": "2026-11-10"
+  },
+  "licence": {
+    "id": "CC0-1.0",
+    "page_url": "https://docs.ambientcg.com/license/",
+    "quote": "All ambientCG assets are provided under the Creative Commons CC0 1.0 Universal License.",
+    "page_sha256": "86d690c1384e979c84fcb607c66dcd4802ff75f917a2fbef1658add632d1b11b"
+  },
+  "declared": {
+    "capture_method": "photogrammetry",
+    "method_source": "asset-page",
+    "ai_generated": "not-stated",
+    "native_resolution": 8192,
+    "tileable": "not-stated"
+  },
+  "files": [
+    {
+      "path": "files/albedo_2k.png",
+      "role": "albedo",
+      "sha256": "4d7a3c3b07e55cff9c781ea3b14a8990483d71377a7eb83ed4bb1ad837e3e34c",
+      "bytes": 7813662,
+      "format": "png",
+      "width": 2048,
+      "height": 2048,
+      "bit_depth": 8,
+      "url": "https://ambientcg.com/get?file=Asphalt033_2K-PNG.zip",
+      "archive_member": "Asphalt033_2K-PNG_Color.png",
+      "archive_sha256": "328e272fc88da733d86f3598c119140519d4caf0d965b05a789cf287802af9d4"
+    },
+    {
+      "path": "files/normal_2k.png",
+      "role": "normal",
+      "sha256": "8542a476870ee8e9540c6654ae2c4f78b7017d878f83f95a5bb7215bca9a1c3a",
+      "bytes": 27123035,
+      "format": "png",
+      "width": 2048,
+      "height": 2048,
+      "bit_depth": 16,
+      "url": "https://ambientcg.com/get?file=Asphalt033_2K-PNG.zip",
+      "archive_member": "Asphalt033_2K-PNG_NormalGL.png",
+      "archive_sha256": "328e272fc88da733d86f3598c119140519d4caf0d965b05a789cf287802af9d4"
+    },
+    {
+      "path": "files/roughness_2k.png",
+      "role": "roughness",
+      "sha256": "a0a68a23e5c3fd86d608ccb710bdd7ca6c1054c6f10290168d1e704fde45b618",
+      "bytes": 2710076,
+      "format": "png",
+      "width": 2048,
+      "height": 2048,
+      "bit_depth": 8,
+      "url": "https://ambientcg.com/get?file=Asphalt033_2K-PNG.zip",
+      "archive_member": "Asphalt033_2K-PNG_Roughness.png",
+      "archive_sha256": "328e272fc88da733d86f3598c119140519d4caf0d965b05a789cf287802af9d4"
+    },
+    {
+      "path": "files/ao_2k.png",
+      "role": "ao",
+      "sha256": "d8acd79ba0620dc0f74e13c0078a33b470778a67239b760fcebb4074dcd59f67",
+      "bytes": 3684588,
+      "format": "png",
+      "width": 2048,
+      "height": 2048,
+      "bit_depth": 8,
+      "url": "https://ambientcg.com/get?file=Asphalt033_2K-PNG.zip",
+      "archive_member": "Asphalt033_2K-PNG_AmbientOcclusion.png",
+      "archive_sha256": "328e272fc88da733d86f3598c119140519d4caf0d965b05a789cf287802af9d4"
+    },
+    {
+      "path": "files/height_2k.png",
+      "role": "height",
+      "sha256": "0c673522c950ee4ef34dc472587f2396ffcee02b2fd5ba7e2a0f3d8a7169cab7",
+      "bytes": 7377071,
+      "format": "png",
+      "width": 2048,
+      "height": 2048,
+      "bit_depth": 16,
+      "url": "https://ambientcg.com/get?file=Asphalt033_2K-PNG.zip",
+      "archive_member": "Asphalt033_2K-PNG_Displacement.png",
+      "archive_sha256": "328e272fc88da733d86f3598c119140519d4caf0d965b05a789cf287802af9d4"
+    }
+  ],
+  "material": {
+    "maps": {
+      "albedo": "files/albedo_2k.png",
+      "normal": "files/normal_2k.png",
+      "roughness": "files/roughness_2k.png",
+      "ao": "files/ao_2k.png",
+      "height": "files/height_2k.png"
+    },
+    "colour_space": {
+      "albedo": "srgb",
+      "normal": "linear",
+      "roughness": "linear",
+      "ao": "linear",
+      "height": "linear"
+    },
+    "normal_convention": "opengl_y_up",
+    "normal_source": "scan",
+    "height_encoding": "normalised",
+    "tile_size_m": [
+      2.5,
+      2.5
+    ],
+    "tile_size_basis": "source-page",
+    "texel_density_px_per_m": 819.2
+  },
+  "review": {
+    "visual_by": "claude-opus-5.5-orchestrator",
+    "visual_on": "2026-11-10",
+    "notes": "Orchestrator 2026-11-10, 1024 px centre crops (albedo/normal GL/roughness) + 2x2 albedo tiling: dark uniform granular asphalt, no baked light, no seam; normal shallow (short vectors, 4.3a true property). Usable."
+  },
+  "qa": {
+    "tool": "texture-qa.py",
+    "version": "1.0.0",
+    "run_on": "2026-11-10",
+    "result": "flag",
+    "checks": [
+      {
+        "id": "4.1_albedo_range",
+        "value": {
+          "lin_luma_p1": 0.0545,
+          "lin_luma_p99": 0.1248,
+          "lin_luma_mean": 0.085,
+          "mean_saturation": 0.1651
+        },
+        "threshold": "p1>=0.01, p99<=0.90, sat<=0.60",
+        "status": "pass"
+      },
+      {
+        "id": "4.2_baked_lighting",
+        "value": {
+          "half_ratio_lr": 1.0,
+          "half_ratio_tb": 1.0002,
+          "plane_variance_fraction": 0.0
+        },
+        "threshold": "ratios in [0.85,1.18], plane fraction<=0.15",
+        "status": "pass"
+      },
+      {
+        "id": "4.3a_normal_unit",
+        "value": {
+          "median_len": 0.8765,
+          "p5_len": 0.6858,
+          "off_share": 0.3714,
+          "z_negative_share": 0.0
+        },
+        "threshold": "median in [0.93,1.07] and off-share(>0.15)<=0.15 (flag); median outside [0.70,1.40] or z<0 >1% (fail)",
+        "status": "flag"
+      },
+      {
+        "id": "4.3b_normal_convention",
+        "value": {
+          "estimated": "opengl_y_up",
+          "confidence": 0.5502,
+          "corr_x": -0.5908,
+          "corr_y": 0.5502,
+          "declared": "opengl_y_up"
+        },
+        "threshold": "estimate == declared, confidence>=0.30",
+        "status": "pass"
+      },
+      {
+        "id": "4.3c_normal_consistency",
+        "value": {
+          "corr_height_gradient": 0.5705,
+          "corr_albedo_gradient": 0.2087
+        },
+        "threshold": "corr_height>=0.50 and corr_albedo<corr_height",
+        "status": "pass"
+      },
+      {
+        "id": "4.4_roughness",
+        "value": {
+          "mean": 0.7446,
+          "std": 0.04,
+          "saturated_share": 0.0,
+          "max_rough_share": 0.0002
+        },
+        "threshold": "std>=0.01, glossy-clipped(<=0.02)<=0.25, mean in [0.50,0.98]",
+        "status": "pass"
+      },
+      {
+        "id": "4.5_tiling_seam",
+        "value": {
+          "seam_ratio_x": 1.0152,
+          "seam_ratio_y": 1.1043
+        },
+        "threshold": "ratio<=2.0",
+        "status": "pass"
+      },
+      {
+        "id": "4.6_dimensions_format",
+        "value": [
+          {
+            "role": "albedo",
+            "size": "2048x2048",
+            "bit_depth": 8,
+            "colour": "RGBA",
+            "pillow_mode": "RGBA"
+          },
+          {
+            "role": "normal",
+            "size": "2048x2048",
+            "bit_depth": 16,
+            "colour": "RGBA",
+            "pillow_mode": "RGBA"
+          },
+          {
+            "role": "roughness",
+            "size": "2048x2048",
+            "bit_depth": 8,
+            "colour": "gray",
+            "pillow_mode": "L"
+          },
+          {
+            "role": "ao",
+            "size": "2048x2048",
+            "bit_depth": 8,
+            "colour": "gray",
+            "pillow_mode": "L"
+          },
+          {
+            "role": "height",
+            "size": "2048x2048",
+            "bit_depth": 16,
+            "colour": "gray",
+            "pillow_mode": "I;16"
+          }
+        ],
+        "threshold": "power-of-two sides, equal size for all maps, aspect <= 2:1 (square preferred: flag), mode per role, matches files[]",
+        "status": "pass"
+      },
+      {
+        "id": "4.7_effective_resolution",
+        "value": {
+          "native_crop_loss": 0.7047,
+          "half_scale_loss": 0.7575,
+          "ratio": 0.9303
+        },
+        "threshold": "ratio>=0.70 (flag below, fail below 0.25)",
+        "status": "pass"
+      },
+      {
+        "id": "4.8_metadata",
+        "value": {
+          "albedo": {
+            "text_fields": 10,
+            "max_field_len": 1919,
+            "flagged_fields": 0,
+            "instruction_like": false,
+            "ai_tag": false,
+            "c2pa_marker": false,
+            "fields_sha256_12": "3930ae9bee8b"
+          },
+          "normal": {
+            "text_fields": 10,
+            "max_field_len": 1919,
+            "flagged_fields": 0,
+            "instruction_like": false,
+            "ai_tag": false,
+            "c2pa_marker": false,
+            "fields_sha256_12": "1f31cd40c37c"
+          },
+          "roughness": {
+            "text_fields": 10,
+            "max_field_len": 1919,
+            "flagged_fields": 0,
+            "instruction_like": false,
+            "ai_tag": false,
+            "c2pa_marker": false,
+            "fields_sha256_12": "c6f43fab23de"
+          },
+          "ao": {
+            "text_fields": 10,
+            "max_field_len": 1919,
+            "flagged_fields": 0,
+            "instruction_like": false,
+            "ai_tag": false,
+            "c2pa_marker": false,
+            "fields_sha256_12": "2c1e1c11281d"
+          },
+          "height": {
+            "text_fields": 10,
+            "max_field_len": 1919,
+            "flagged_fields": 0,
+            "instruction_like": false,
+            "ai_tag": false,
+            "c2pa_marker": false,
+            "fields_sha256_12": "c83b0854a5fc"
+          }
+        },
+        "threshold": "no AI tool named (fail); fields<=256 chars, no instruction-like text, no C2PA (flag)",
+        "status": "pass"
+      }
+    ]
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "id": "test-car",
+  "massKg": 1200,
+  "centerOfMassBody": {
+    "x": 0,
+    "y": 0.45,
+    "z": 0.1
+  },
+  "inertiaDiagonalKgM2": {
+    "x": 1500,
+    "y": 2000,
+    "z": 600
+  },
+  "maxSteerAngleRad": 0.55,
+  "wheels": []
+}

@@ -17,7 +17,10 @@ Exit-OnError {
             elseif ($n -match '\.(dll|exe|pdb|so|dylib|pfx|key|pem)$') { $bad += "$n : binary or key file" }
             elseif ($n -match '(^|/)(bin|obj|target|artifacts|\.vs)/') { $bad += "$n : build output" }
             elseif ($n -match '(^|/)\.env(\.|$)' -and $n -notmatch 'example') { $bad += "$n : secrets file" }
-            elseif ((Get-Item -LiteralPath $f).Length -gt 1MB) { $bad += "$n : larger than 1 MB" }
+            elseif ((Get-Item -LiteralPath $f).Length -gt 1MB) {
+                $okLarge = ($n -match '^assets/original/[^/]+/[^/]+/PROVENANCE\.json$' -or ($n -match '^assets/original/([^/]+/[^/]+)/' -and (Test-Path -LiteralPath "assets/original/$($Matches[1])/PROVENANCE.json"))) -and ((Get-Item -LiteralPath $f).Length -le 10MB)
+                if (-not $okLarge) { $bad += "$n : larger than 1 MB" }
+            }
         }
         foreach ($f in ($files | Where-Object { $_.Replace([string][char]92, '/') -like 'research/*.md' })) {
             if (Select-String -LiteralPath $f -Pattern 'utm_source=chatgpt\.com|images\.openai\.com|google\.com/s2/favicons' -Quiet) { $bad += "$f : ChatGPT UI junk" }

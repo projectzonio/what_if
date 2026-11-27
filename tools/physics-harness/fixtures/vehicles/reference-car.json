@@ -1,0 +1,13 @@
+{
+  "id": "harness-reference-car",
+  "massKg": 1200,
+  "centerOfMassBody": { "x": 0, "y": 0.5, "z": 0.05 },
+  "inertiaDiagonalKgM2": { "x": 1900, "y": 2100, "z": 500 },
+  "maxSteerAngleRad": 0.55,
+  "wheels": [
+    { "attachmentBody": { "x": -0.8, "y": 0.57, "z": 1.3 }, "radiusM": 0.32, "widthM": 0.22, "suspensionRestLengthM": 0.25, "suspensionTravelM": 0.15, "steered": true, "driven": false },
+    { "attachmentBody": { "x": 0.8, "y": 0.57, "z": 1.3 }, "radiusM": 0.32, "widthM": 0.22, "suspensionRestLengthM": 0.25, "suspensionTravelM": 0.15, "steered": true, "driven": false },
+    { "attachmentBody": { "x": -0.8, "y": 0.57, "z": -1.3 }, "radiusM": 0.32, "widthM": 0.22, "suspensionRestLengthM": 0.25, "suspensionTravelM": 0.15, "steered": false, "driven": true },
+    { "attachmentBody": { "x": 0.8, "y": 0.57, "z": -1.3 }, "radiusM": 0.32, "widthM": 0.22, "suspensionRestLengthM": 0.25, "suspensionTravelM": 0.15, "steered": false, "driven": true }
+  ]
+}

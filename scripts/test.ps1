@@ -8,13 +8,19 @@ param([string]$Configuration = 'Release', [switch]$Serial, [switch]$NoBuild, [in
 # One entry per runner. Dotnet = project (run with dotnet run); Outside = not part of WhatIf.sln (built once before the parallel run); Cmd/Args = any other command.
 $runners = @()
 foreach ($p in (Get-ChildItem (Join-Path $script:RepoRoot 'tests') -Directory | Where-Object { Test-Path (Join-Path $_.FullName "$($_.Name).csproj") } | Sort-Object Name)) {
-    $runners += @{ Name = $p.Name; Dotnet = "tests/$($p.Name)"; Outside = $false }
+    if ($p.Name -eq 'NightRacer.Physics.PluginHost.Fixtures') { continue }
+    $outside = ($p.Name -eq 'NightRacer.Physics.PluginHost.Tests')
+    $runners += @{ Name = $p.Name; Dotnet = "tests/$($p.Name)"; Outside = $outside }
 }
+$runners += @{ Name = 'GraphicsLab.Tests'; Dotnet = 'tools/graphics-lab/tests'; Outside = $true }
 foreach ($dir in 'tools/worldgen', 'tools/knowledge', 'agent_pool/scripts') {
     foreach ($t in (Get-ChildItem (Join-Path $script:RepoRoot $dir) -Filter 'test_*.py' | Sort-Object Name)) {
         $isolate = if ($dir -eq 'agent_pool/scripts') { @() } else { @('-I') }   # test_pool.py imports pool.py from its own folder
         $runners += @{ Name = "py-$(Split-Path $dir -Leaf)-$($t.BaseName)"; Cmd = 'python'; Args = (@('-X', 'utf8') + $isolate + @("$dir/$($t.Name)")) }
     }
+}
+foreach ($t in (Get-ChildItem (Join-Path $script:RepoRoot 'tools/assets') -Filter 'test_*.py' | Sort-Object Name)) {   # RG-147 third-party texture manifest/fetch/QA; NO -I: Pillow lives in the user site
+    $runners += @{ Name = "py-assets-$($t.BaseName)"; Cmd = 'python'; Args = @('-X', 'utf8', '-W', 'ignore::ResourceWarning', "tools/assets/$($t.Name)") }
 }
 $runners += @{ Name = 'wait-run-selftest'; Cmd = 'powershell'; Args = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', 'tools/review/test_wait_run.ps1') }
 if ((Test-Path (Join-Path $script:RepoRoot 'rust/Cargo.toml')) -and (Test-Path 'D:\tools\rust\cargo\bin\cargo.exe')) {   # D: windows-gnu toolchain (same values as D:\tools\rust\env.ps1); the rustup in C:\Users has no linker

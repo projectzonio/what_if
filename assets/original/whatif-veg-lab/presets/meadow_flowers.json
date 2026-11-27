@@ -1,0 +1,48 @@
+{
+  "schema": "nightracer.veg-lab-preset.v1",
+  "species_id": "meadow_flowers",
+  "title": "Central European Flowering Meadow (Grass + Daisies/Buttercups/Clover)",
+  "kind": "grass",
+  "variants": ["A", "G"],
+  "seed": 23109,
+  "dimensions": {
+    "height_m": 0.74,
+    "height_range_m": [0.50, 0.90],
+    "crown_radius_m": 0.28,
+    "crown_base_m": 0.0
+  },
+  "crown_shape": "tuft_flowers",
+  "foliage_style": {
+    "leaf_type": "grass_flowers",
+    "tuft_count": 5,
+    "tint": [0.88, 0.96, 0.74],
+    "base_rgb": [0.14, 0.27, 0.07],
+    "tip_rgb": [0.44, 0.58, 0.20],
+    "flower_palette": [
+      [0.95, 0.94, 0.88],
+      [0.95, 0.80, 0.14],
+      [0.86, 0.34, 0.56]
+    ]
+  },
+  "textures": {
+    "bark_source": "procedural",
+    "foliage_source": ["ambientcg-foliage008", "procedural-meadow-flowers"],
+    "bark_tint": [0.22, 0.34, 0.09]
+  },
+  "budgets": {
+    "A": {
+      "tuft_tris": 6,
+      "lod0_tufts": 4,
+      "lod1_ratio": 0.25
+    },
+    "G": {
+      "blades_per_tuft": 11,
+      "tris_per_blade": 3,
+      "flowers_per_tuft": 4,
+      "tris_per_flower": 6,
+      "tuft_max_tris": 60,
+      "lod0_tufts": 2,
+      "lod1_ratio": 0.25
+    }
+  }
+}

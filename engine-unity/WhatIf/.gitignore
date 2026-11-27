@@ -1,0 +1,15 @@
+# IDE-generated project files (Unity regenerates them)
+*.csproj
+*.sln
+*.slnx
+*.suo
+# synced by tools/game-unity/sync-sdk.ps1 (the .dll is forbidden by the repo hygiene rules; its .meta with the fixed GUID is committed)
+Assets/Plugins/*.dll
+# synced by tools/game-unity/sync-car.ps1 from assets/original/nr-placeholder-car/ (the .glb.meta stays committed so prefab references keep their GUID)
+Assets/Models/**/*.glb
+Assets/StreamingAssets/*
+# RG-031: the input defaults are first-party data that ships with the game, so they are committed (Cars/ stays a synced copy)
+!Assets/StreamingAssets/Settings/
+# RG-010 camera route / quality / manifest copies (synced by tools/game-unity/sync-bench-scene.ps1)
+Assets/Resources/scene/*.json
+Assets/Resources/scene/*.json.meta

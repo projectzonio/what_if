@@ -1,0 +1,364 @@
+{
+  "version": 1,
+  "notes": [
+    "Written BEFORE the first scenario run (see git history: this file's first commit precedes every measured run).",
+    "Limits come from hand calculation with the documented TestRig/Dummy constants and the reference car; derivation is in README.md section 'Limits and their derivation'.",
+    "Limits apply identically at 50 and 100 Hz. Metrics not listed are informational. A listed metric that is undefined fails.",
+    "Every scenario except nan-guard additionally requires rejectedSteps, pluginExceptions, nonFiniteStateSteps, telemetryNonFiniteSteps to be 0 (hard-coded, not in this file).",
+    "RG-025: the arcade-u2 entries, the tightened gearbox-accel limits and the reverse scenario limits were written BEFORE the plugin existed (derivation: results/arcade-u2/README.md section 'Limits and their derivation'). The testrig entries and the drift-recovery bounds are unchanged.",
+    "RG-026: the sim-lite entries were written BEFORE the plugin existed (derivation: results/sim-lite/README.md section 'Limits and their derivation'). The drift-recovery bounds are again the unchanged RG-024 bounds.",
+    "RG-034: the boost entries were written BEFORE the scenario existed. accelGainRatio = 0-100 time without boost / with boost (boost torque x1.6 on a traction-limited rear-driven car: more than 10 %, far from x1.6). topSpeedRatio = top speed after 60 s with boost / without (default maxSpeedScale 1.1, the rev limiter caps both).",
+    "RG-078: the gearbox-modes entries were written BEFORE the scenario and the mode implementation existed (derivation: results/arcade-u2/README.md section 'RG-078 limits'). Pre-shift rpm is the reported engine rpm in the step before an upshift; it lags the wheel rpm the shift decision uses (rpmResponseS 0.06 s) by about 100-350 rpm in the low gears, hence the bands sit slightly below the target rpm. sim-lite has no modes (it ignores NIGHTRACER_GEARBOX_MODE): its three mode runs are identical and only carry the existing gearbox-accel bounds (0-100 5.6-7.6 s, no downshift at full throttle), added after the first strict run showed that a notApplicable entry counts as a skip."
+  ],
+  "scenarios": {
+    "accel-0-100": {
+      "testrig": {
+        "metrics": {
+          "timeTo100KmhS": { "min": 5.2, "max": 6.4 },
+          "distanceToEndM": { "min": 70, "max": 90 },
+          "maxLateralDeviationM": { "max": 0.2 },
+          "maxAbsYawRateRadS": { "max": 0.02 },
+          "maxAbsPitchDeg": { "max": 3.0 },
+          "maxAbsRollDeg": { "max": 0.5 }
+        }
+      },
+      "dummy": {
+        "metrics": {
+          "speedAtEndMps": { "min": 24.7, "max": 25.3 },
+          "maxLateralDeviationM": { "max": 0.01 },
+          "maxAbsYawRateRadS": { "max": 0.001 }
+        }
+      },
+      "arcade-u2": {
+        "metrics": {
+          "timeTo100KmhS": { "min": 5.2, "max": 7.0 },
+          "distanceToEndM": { "min": 82, "max": 112 },
+          "maxLateralDeviationM": { "max": 0.2 },
+          "maxAbsYawRateRadS": { "max": 0.02 },
+          "maxAbsPitchDeg": { "max": 3.0 },
+          "maxAbsRollDeg": { "max": 0.5 }
+        }
+      },
+      "sim-lite": {
+        "metrics": {
+          "timeTo100KmhS": { "min": 5.6, "max": 7.6 },
+          "distanceToEndM": { "min": 85, "max": 118 },
+          "maxLateralDeviationM": { "max": 0.2 },
+          "maxAbsYawRateRadS": { "max": 0.02 },
+          "maxAbsPitchDeg": { "max": 3.0 },
+          "maxAbsRollDeg": { "max": 0.5 }
+        }
+      }
+    },
+    "brake-100-0-dry": {
+      "testrig": {
+        "metrics": {
+          "stopDistanceM": { "min": 42, "max": 53 },
+          "stopTimeS": { "min": 3.0, "max": 3.9 },
+          "meanDecelMps2": { "min": 7.2, "max": 9.0 },
+          "maxLateralDeviationM": { "max": 0.2 },
+          "maxAbsYawRateRadS": { "max": 0.02 },
+          "maxAbsPitchDeg": { "max": 4.0 }
+        }
+      },
+      "dummy": { "notApplicable": "the Dummy plugin has no brake model (constant forward drive force only)" },
+      "arcade-u2": {
+        "metrics": {
+          "stopDistanceM": { "min": 32, "max": 42 },
+          "stopTimeS": { "min": 2.3, "max": 3.2 },
+          "meanDecelMps2": { "min": 8.8, "max": 11.8 },
+          "maxLateralDeviationM": { "max": 0.2 },
+          "maxAbsYawRateRadS": { "max": 0.02 },
+          "maxAbsPitchDeg": { "max": 4.0 }
+        }
+      },
+      "sim-lite": {
+        "metrics": {
+          "stopDistanceM": { "min": 31, "max": 40 },
+          "stopTimeS": { "min": 2.2, "max": 2.9 },
+          "meanDecelMps2": { "min": 9.8, "max": 12.4 },
+          "maxLateralDeviationM": { "max": 0.2 },
+          "maxAbsYawRateRadS": { "max": 0.02 },
+          "maxAbsPitchDeg": { "max": 4.0 }
+        }
+      }
+    },
+    "brake-100-0-wet": {
+      "testrig": {
+        "metrics": {
+          "stopDistanceM": { "min": 51, "max": 62 },
+          "stopTimeS": { "min": 3.6, "max": 4.5 },
+          "meanDecelMps2": { "min": 6.2, "max": 7.5 },
+          "maxLateralDeviationM": { "max": 0.2 },
+          "maxAbsYawRateRadS": { "max": 0.02 },
+          "maxAbsPitchDeg": { "max": 4.0 }
+        }
+      },
+      "dummy": { "notApplicable": "the Dummy plugin has no brake model (constant forward drive force only)" },
+      "arcade-u2": {
+        "metrics": {
+          "stopDistanceM": { "min": 46.5, "max": 57 },
+          "stopTimeS": { "min": 3.3, "max": 4.3 },
+          "meanDecelMps2": { "min": 6.5, "max": 8.4 },
+          "maxLateralDeviationM": { "max": 0.2 },
+          "maxAbsYawRateRadS": { "max": 0.02 },
+          "maxAbsPitchDeg": { "max": 4.0 }
+        }
+      },
+      "sim-lite": {
+        "metrics": {
+          "stopDistanceM": { "min": 44, "max": 54 },
+          "stopTimeS": { "min": 3.2, "max": 4.0 },
+          "meanDecelMps2": { "min": 6.8, "max": 8.8 },
+          "maxLateralDeviationM": { "max": 0.2 },
+          "maxAbsYawRateRadS": { "max": 0.02 },
+          "maxAbsPitchDeg": { "max": 4.0 }
+        }
+      }
+    },
+    "constant-radius": {
+      "testrig": {
+        "metrics": {
+          "meanRadiusM": { "min": 46, "max": 58 },
+          "speedErrorMps": { "max": 1.0 },
+          "meanLateralAccelMps2": { "min": 3.8, "max": 4.8 },
+          "meanSideslipDeg": { "min": -3, "max": 3 },
+          "yawRateRangeRadS": { "max": 0.03 },
+          "maxAbsRollDeg": { "max": 5.0 }
+        }
+      },
+      "dummy": { "notApplicable": "the Dummy plugin produces no lateral tyre force, so the car cannot turn" },
+      "arcade-u2": {
+        "metrics": {
+          "meanRadiusM": { "min": 54, "max": 72 },
+          "speedErrorMps": { "max": 1.0 },
+          "meanLateralAccelMps2": { "min": 3.0, "max": 4.4 },
+          "meanSideslipDeg": { "min": -2, "max": 2 },
+          "yawRateRangeRadS": { "max": 0.03 },
+          "maxAbsRollDeg": { "max": 5.0 }
+        }
+      },
+      "sim-lite": {
+        "metrics": {
+          "meanRadiusM": { "min": 49, "max": 64 },
+          "speedErrorMps": { "max": 1.0 },
+          "meanLateralAccelMps2": { "min": 3.4, "max": 4.6 },
+          "meanSideslipDeg": { "min": -2, "max": 2 },
+          "yawRateRangeRadS": { "max": 0.03 },
+          "maxAbsRollDeg": { "max": 5.0 }
+        }
+      }
+    },
+    "step-steer": {
+      "testrig": {
+        "metrics": {
+          "steadyYawRateRadS": { "min": 0.21, "max": 0.27 },
+          "riseTimeS": { "min": 0.1, "max": 0.6 },
+          "overshootPct": { "max": 15 },
+          "settleTimeS": { "max": 1.5 },
+          "peakLateralAccelMps2": { "min": 4.2, "max": 6.5 },
+          "speedLossMps": { "max": 0.5 },
+          "maxAbsRollDeg": { "max": 5.0 }
+        }
+      },
+      "dummy": { "notApplicable": "the Dummy plugin produces no lateral tyre force, so the car cannot turn" },
+      "arcade-u2": {
+        "metrics": {
+          "steadyYawRateRadS": { "min": 0.15, "max": 0.21 },
+          "riseTimeS": { "min": 0.08, "max": 0.6 },
+          "overshootPct": { "max": 15 },
+          "settleTimeS": { "max": 1.8 },
+          "peakLateralAccelMps2": { "min": 2.9, "max": 4.6 },
+          "speedLossMps": { "max": 0.5 },
+          "maxAbsRollDeg": { "max": 5.0 }
+        }
+      },
+      "sim-lite": {
+        "metrics": {
+          "steadyYawRateRadS": { "min": 0.19, "max": 0.24 },
+          "riseTimeS": { "min": 0.15, "max": 0.7 },
+          "overshootPct": { "max": 15 },
+          "settleTimeS": { "max": 2.0 },
+          "peakLateralAccelMps2": { "min": 3.9, "max": 5.4 },
+          "speedLossMps": { "max": 0.5 },
+          "maxAbsRollDeg": { "max": 5.0 }
+        }
+      }
+    },
+    "drift-recovery": {
+      "testrig": {
+        "expectedFailure": "first measured run (limits unchanged): hands-off release at 20 m/s, FrictionScale 0.6 leaves TestRig in a saturated sliding circle (yaw rate ~0.44 rad/s, no countersteer, no yaw stability model) until the speed has bled to ~6.4 m/s after a ~173 deg heading change; recovery 6.2 s > 5 s, final speed 6.4 < 8 m/s. TestRig is a fixture, not a handling model; RG-025/026 plugins must meet these limits.",
+        "metrics": {
+          "peakSideslipDeg": { "min": 8, "max": 75 },
+          "peakYawRateRadS": { "min": 0.3, "max": 1.5 },
+          "peakYawRotationDeg": { "max": 180 },
+          "recoveryTimeS": { "max": 5.0 },
+          "finalYawRateRadS": { "min": -0.05, "max": 0.05 },
+          "finalSpeedMps": { "min": 8 },
+          "maxAbsRollDeg": { "max": 12 }
+        }
+      },
+      "dummy": { "notApplicable": "the Dummy plugin produces no lateral tyre force, so the car cannot drift" },
+      "arcade-u2": {
+        "metrics": {
+          "peakSideslipDeg": { "min": 8, "max": 75 },
+          "peakYawRateRadS": { "min": 0.3, "max": 1.5 },
+          "peakYawRotationDeg": { "max": 180 },
+          "recoveryTimeS": { "max": 5.0 },
+          "finalYawRateRadS": { "min": -0.05, "max": 0.05 },
+          "finalSpeedMps": { "min": 8 },
+          "maxAbsRollDeg": { "max": 12 }
+        }
+      },
+      "sim-lite": {
+        "metrics": {
+          "peakSideslipDeg": { "min": 8, "max": 75 },
+          "peakYawRateRadS": { "min": 0.3, "max": 1.5 },
+          "peakYawRotationDeg": { "max": 180 },
+          "recoveryTimeS": { "max": 5.0 },
+          "finalYawRateRadS": { "min": -0.05, "max": 0.05 },
+          "finalSpeedMps": { "min": 8 },
+          "maxAbsRollDeg": { "max": 12 }
+        }
+      }
+    },
+    "nan-guard": {
+      "default": {
+        "metrics": {
+          "faultsInjected": { "min": 10, "max": 10 },
+          "faultsDetected": { "min": 10 },
+          "unexpectedFlaggedSteps": { "max": 0 },
+          "rejectedStepsWithForce": { "max": 0 },
+          "pluginCalledOnRejectedInput": { "max": 0 },
+          "nonFiniteStateSteps": { "max": 0 },
+          "pluginExceptions": { "min": 1, "max": 1 }
+        }
+      }
+    },
+    "gearbox-accel": {
+      "default": {
+        "metrics": {
+          "timeTo100KmhS": { "max": 15 },
+          "minGear": { "min": -1 },
+          "maxGear": { "min": 1, "max": 8 },
+          "downshiftsUnderFullThrottle": { "max": 0 },
+          "minEngineRpm": { "min": 500 },
+          "maxEngineRpm": { "max": 10000 }
+        }
+      },
+      "arcade-u2": {
+        "metrics": {
+          "timeTo100KmhS": { "min": 5.2, "max": 7.0 },
+          "minGear": { "min": 1, "max": 1 },
+          "maxGear": { "min": 3, "max": 4 },
+          "downshiftsUnderFullThrottle": { "max": 0 },
+          "minEngineRpm": { "min": 850 },
+          "maxEngineRpm": { "max": 7100 }
+        }
+      },
+      "sim-lite": {
+        "metrics": {
+          "timeTo100KmhS": { "min": 5.6, "max": 7.6 },
+          "minGear": { "min": 1, "max": 1 },
+          "maxGear": { "min": 3, "max": 4 },
+          "downshiftsUnderFullThrottle": { "max": 0 },
+          "minEngineRpm": { "min": 800 },
+          "maxEngineRpm": { "max": 7300 }
+        }
+      }
+    },
+    "gearbox-modes": {
+      "arcade-u2": {
+        "metrics": {
+          "normalTimeTo100KmhS": { "min": 5.2, "max": 7.0 },
+          "normalFullUpshiftMinRpm": { "min": 5800 },
+          "normalFullUpshiftMaxRpm": { "max": 6500 },
+          "normalFullDownshifts": { "max": 0 },
+          "normalCalmUpshiftMinRpm": { "min": 3300 },
+          "normalCalmUpshiftMaxRpm": { "max": 3900 },
+          "normalLiftUpshifts": { "max": 0 },
+          "normalKickdownDownshifts": { "min": 1 },
+          "sportTimeTo100KmhS": { "min": 5.0, "max": 7.0 },
+          "sportFullUpshiftMinRpm": { "min": 6100 },
+          "sportFullUpshiftMaxRpm": { "max": 6900 },
+          "sportFullDownshifts": { "max": 0 },
+          "sportCalmUpshiftMinRpm": { "min": 4700 },
+          "sportCalmUpshiftMaxRpm": { "max": 5300 },
+          "sportLiftUpshifts": { "max": 0 },
+          "sportKickdownDownshifts": { "min": 1 },
+          "raceTimeTo100KmhS": { "min": 5.0, "max": 7.0 },
+          "raceFullUpshiftMinRpm": { "min": 6300 },
+          "raceFullUpshiftMaxRpm": { "max": 7000 },
+          "raceFullDownshifts": { "max": 0 },
+          "raceCalmUpshiftMinRpm": { "min": 5700 },
+          "raceCalmUpshiftMaxRpm": { "max": 6300 },
+          "raceLiftUpshifts": { "max": 0 },
+          "raceKickdownDownshifts": { "max": 0 }
+        }
+      },
+      "sim-lite": {
+        "metrics": {
+          "normalTimeTo100KmhS": { "min": 5.6, "max": 7.6 },
+          "normalFullDownshifts": { "max": 0 },
+          "sportTimeTo100KmhS": { "min": 5.6, "max": 7.6 },
+          "sportFullDownshifts": { "max": 0 },
+          "raceTimeTo100KmhS": { "min": 5.6, "max": 7.6 },
+          "raceFullDownshifts": { "max": 0 }
+        }
+      },
+      "default": { "notApplicable": "modes are an arcade-u2 handling concept (transmission.mode); other plugins ignore NIGHTRACER_GEARBOX_MODE" }
+    },
+    "reverse": {
+      "arcade-u2": {
+        "metrics": {
+          "stopTimeS": { "min": 0.7, "max": 1.4 },
+          "reverseEngageDelayS": { "min": 0.15, "max": 0.7 },
+          "maxReverseSpeedMps": { "min": 6.0, "max": 7.6 },
+          "timeToReverse5S": { "min": 0.9, "max": 3.0 },
+          "gearChangesAfterStop": { "min": 1, "max": 1 },
+          "returnToFirstTimeS": { "min": 0.3, "max": 1.6 },
+          "firstGearWhileReversingFast": { "max": 0 },
+          "timeToForward3S": { "min": 0.9, "max": 3.0 },
+          "maxAbsYawRateRadS": { "max": 0.05 },
+          "maxLateralDeviationM": { "max": 0.5 }
+        }
+      },
+      "sim-lite": {
+        "metrics": {
+          "stopTimeS": { "min": 0.8, "max": 1.5 },
+          "reverseEngageDelayS": { "min": 0.1, "max": 0.5 },
+          "maxReverseSpeedMps": { "min": 5.6, "max": 7.2 },
+          "timeToReverse5S": { "min": 1.0, "max": 3.5 },
+          "gearChangesAfterStop": { "min": 1, "max": 1 },
+          "returnToFirstTimeS": { "min": 0.4, "max": 1.6 },
+          "firstGearWhileReversingFast": { "max": 0 },
+          "timeToForward3S": { "min": 0.9, "max": 2.6 },
+          "maxAbsYawRateRadS": { "max": 0.05 },
+          "maxLateralDeviationM": { "max": 0.5 }
+        }
+      },
+      "default": { "notApplicable": "needs GearboxTelemetry and the plugin-internal 'brake held at standstill engages reverse' convention (only arcade-u2 defines it)" }
+    },
+    "boost": {
+      "arcade-u2": {
+        "metrics": {
+          "accelGainRatio": { "min": 1.10, "max": 1.65 },
+          "topSpeedRatio": { "min": 0.98, "max": 1.10 },
+          "boostSpeedAtEndMps": { "min": 20 },
+          "maxLateralDeviationM": { "max": 0.5 },
+          "maxAbsYawRateRadS": { "max": 0.05 }
+        }
+      },
+      "sim-lite": {
+        "metrics": {
+          "accelGainRatio": { "min": 1.10, "max": 1.65 },
+          "topSpeedRatio": { "min": 0.98, "max": 1.10 },
+          "boostSpeedAtEndMps": { "min": 20 },
+          "maxLateralDeviationM": { "max": 0.5 },
+          "maxAbsYawRateRadS": { "max": 0.05 }
+        }
+      },
+      "default": { "notApplicable": "needs the Boost capability (SDK 1.1); a plugin without it ignores DriverInput.Boost" }
+    }
+  }
+}

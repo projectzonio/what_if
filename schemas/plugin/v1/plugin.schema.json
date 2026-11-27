@@ -1,0 +1,53 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://nightracer.local/schemas/plugin/v1/plugin.schema.json",
+  "title": "NightRacer physics plugin manifest (plugin.json, schemaVersion 1)",
+  "description": "One plugin folder = one plugin.json + the entry DLL it names + optional config. Only the declared entry assembly is ever loaded. sha256 detects corruption; it is not a signature and not a sandbox.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "id", "name", "version", "apiVersion", "entry", "sha256", "capabilities"],
+  "properties": {
+    "schemaVersion": { "const": 1 },
+    "id": {
+      "type": "string",
+      "pattern": "^(?!.*--)[a-z0-9](?:[a-z0-9-]{0,46}[a-z0-9])$",
+      "description": "2-48 chars a-z 0-9 '-'. Must equal the plugin folder name (case-insensitive)."
+    },
+    "name": { "type": "string", "minLength": 1, "maxLength": 80, "pattern": "^[^\\u0000-\\u001f\\u007f]+$" },
+    "version": {
+      "type": "string",
+      "pattern": "^(0|[1-9][0-9]{0,3})\\.(0|[1-9][0-9]{0,3})\\.(0|[1-9][0-9]{0,3})$",
+      "description": "The plugin's own version, major.minor.patch."
+    },
+    "apiVersion": {
+      "type": "string",
+      "pattern": "^(0|[1-9][0-9]{0,3})\\.(0|[1-9][0-9]{0,3})$",
+      "description": "Required Physics SDK API, major.minor. Compatible when the major equals the host's and minor <= host minor (PhysicsSdk.CheckCompatibility)."
+    },
+    "entry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["assembly", "type"],
+      "properties": {
+        "assembly": { "$ref": "#/$defs/relativePath", "pattern": "^.*\\.[dD][lL][lL]$" },
+        "type": { "type": "string", "maxLength": 200, "pattern": "^[A-Za-z_][A-Za-z0-9_]*(\\.[A-Za-z_][A-Za-z0-9_]*)*$", "description": "Full name of the IPhysicsPlugin class." }
+      }
+    },
+    "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$", "description": "SHA-256 of the entry assembly file, lower-case hex." },
+    "capabilities": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": { "enum": ["PerWheelForces", "BodyForces", "Telemetry", "SurfaceAware", "FixedStep100Hz", "GearboxTelemetry", "Boost"] },
+      "description": "Names equal the PhysicsCapabilities flags."
+    },
+    "config": { "$ref": "#/$defs/relativePath", "pattern": "^.*\\.[jJ][sS][oO][nN]$", "description": "Optional plugin-owned JSON config, relative to the plugin folder." }
+  },
+  "$defs": {
+    "relativePath": {
+      "type": "string",
+      "maxLength": 200,
+      "description": "Relative, '/' separated, inside the plugin folder. No absolute paths, drive letters, ':', backslashes, '.'/'..' or empty segments, no segment ending in '.' or space, no Windows device names. The host additionally refuses symbolic links and junctions.",
+      "pattern": "^(?![/])(?!.*[\\\\:<>\"|?*])(?!.*(^|/)\\.{1,2}(/|$))(?!.*//)(?!.*[. ](/|$)).+$"
+    }
+  }
+}

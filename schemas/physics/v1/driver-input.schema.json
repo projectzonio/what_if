@@ -1,0 +1,73 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://nightracer.local/schemas/physics/v1/driver-input.schema.json",
+  "title": "DriverInput",
+  "description": "Normalised driver controls.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "throttle",
+    "brake",
+    "steer",
+    "handbrake",
+    "shiftUp",
+    "shiftDown"
+  ],
+  "properties": {
+    "throttle": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1
+    },
+    "brake": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1
+    },
+    "steer": {
+      "type": "number",
+      "minimum": -1,
+      "maximum": 1,
+      "description": "+1 = right"
+    },
+    "handbrake": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1
+    },
+    "shiftUp": {
+      "type": "boolean"
+    },
+    "shiftDown": {
+      "type": "boolean"
+    },
+    "boost": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1,
+      "description": "API 1.1, optional (absent = 0): boost (nitro) request; only plugins with the Boost capability honour it."
+    }
+  },
+  "$defs": {
+    "vec3": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "x",
+        "y",
+        "z"
+      ],
+      "properties": {
+        "x": {
+          "type": "number"
+        },
+        "y": {
+          "type": "number"
+        },
+        "z": {
+          "type": "number"
+        }
+      }
+    }
+  }
+}

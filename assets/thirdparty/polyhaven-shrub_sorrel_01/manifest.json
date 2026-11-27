@@ -1,0 +1,184 @@
+{
+  "schema": "nightracer.thirdparty-asset.v1",
+  "asset_id": "polyhaven-shrub_sorrel_01",
+  "title": "Shrub Sorrel 01 (Poly Haven model)",
+  "kind": "model",
+  "source": {
+    "site": "polyhaven",
+    "asset_url": "https://polyhaven.com/a/shrub_sorrel_01",
+    "author": "Rico Cilliers (All)",
+    "retrieved_on": "2026-11-17"
+  },
+  "licence": {
+    "id": "CC0-1.0",
+    "page_url": "https://polyhaven.com/license",
+    "quote": "Our assets are all licensed as CC0",
+    "page_sha256": "19ac9db5d7c49287026209d3f17f277a6d5c2246b17a9d0eb6def413f6d70989"
+  },
+  "declared": {
+    "capture_method": "unknown",
+    "method_source": "site-rule",
+    "ai_generated": "not-stated",
+    "native_resolution": 8192,
+    "tileable": "not-stated"
+  },
+  "files": [
+    {
+      "path": "files/shrub_sorrel_01_1k.gltf",
+      "role": "model",
+      "sha256": "97e2c9b564610a1077de9e15de07acbf19f2e66619016aeebb7987e191ad3ce1",
+      "bytes": 17428,
+      "format": "gltf",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/shrub_sorrel_01/shrub_sorrel_01_1k.gltf"
+    },
+    {
+      "path": "files/shrub_sorrel_01.bin",
+      "role": "buffer",
+      "sha256": "725f46bf6d330486bf22d4b897fa1d8ef01cdc77a72f1400a3939f86740b4e5d",
+      "bytes": 110936,
+      "format": "bin",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/8k/shrub_sorrel_01/shrub_sorrel_01.bin"
+    },
+    {
+      "path": "files/textures/shrub_sorrel_01_diff_1k.jpg",
+      "role": "albedo-tex",
+      "sha256": "9aa62e57767f5b964b8d52e6406ebadb0205fa469d5a369a946fba13a3bc950f",
+      "bytes": 385129,
+      "format": "jpg",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/shrub_sorrel_01/shrub_sorrel_01_diff_1k.jpg"
+    },
+    {
+      "path": "files/textures/shrub_sorrel_01_alpha_1k.png",
+      "role": "alpha-tex",
+      "sha256": "4788b2a1e8a53cf6f706b1e75bc4007afec3fc823fd3ccaf9b48a52dc1eb04da",
+      "bytes": 64408,
+      "format": "png",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Models/png/1k/shrub_sorrel_01/shrub_sorrel_01_alpha_1k.png",
+      "width": 1024,
+      "height": 1024
+    }
+  ],
+  "model": {
+    "source_tris": 3319,
+    "api_polycount": 3319,
+    "height_m": 0.054,
+    "bounds_m": [
+      0.267,
+      0.054,
+      0.267
+    ],
+    "api_dimensions_m": [
+      0.352,
+      0.146,
+      0.058
+    ],
+    "import_format": "gltf",
+    "resolution": "1k",
+    "lods_flag": false,
+    "geonodes_flag": false
+  },
+  "qa": {
+    "tool": "build_vegetation.py",
+    "version": "1.0.0",
+    "run_on": "2026-11-18",
+    "result": "pass",
+    "checks": [
+      {
+        "id": "licence_quote_in_saved_page",
+        "value": false,
+        "threshold": "informational: the saved page is the site's JS shell (meta says 'CC0 means absolute freedom.'); the quote was read on the rendered page (RG-157 V, RG-152 precedent)",
+        "status": "n/a"
+      },
+      {
+        "id": "source_tris_vs_api",
+        "value": [
+          3319,
+          3319
+        ],
+        "threshold": "informational",
+        "status": "n/a"
+      },
+      {
+        "id": "budget_lod0_tris",
+        "value": 990,
+        "threshold": "<= 1500",
+        "status": "pass"
+      },
+      {
+        "id": "budget_lod1_tris",
+        "value": 398,
+        "threshold": "<= 400",
+        "status": "pass"
+      }
+    ]
+  },
+  "review": {
+    "visual_by": "pending",
+    "notes": ""
+  },
+  "derivatives": [
+    {
+      "id": "shrub_sorrel_01-bake-v1",
+      "parent_sha256": "97e2c9b564610a1077de9e15de07acbf19f2e66619016aeebb7987e191ad3ce1",
+      "blender": {
+        "version": "Blender 5.2.2 LTS"
+      },
+      "script": {
+        "path": "tools/assets/blender/bake_vegetation.py",
+        "sha256": "ac123b9f3c039e31c447ae7bcf5e60c7c51058fce52da581567df9f7c13500e3"
+      },
+      "orchestrator": {
+        "path": "tools/assets/build_vegetation.py",
+        "sha256": "b04155f8c4ffb74efdc25eb0a484a37dc63e94d8d9db3d830301860a66ce5120"
+      },
+      "settings": {
+        "kind": "plant",
+        "method": "drop",
+        "node": "max",
+        "foliage_re": "shrub",
+        "lod0_tris": 1500,
+        "lod1_tris": 400,
+        "seed": 7,
+        "tile_px": 512,
+        "samples": 16,
+        "engine": "CYCLES cpu",
+        "atlas": {
+          "cols": 1,
+          "rows": 1,
+          "w": 1024,
+          "h": 1024
+        },
+        "decimate": "COLLAPSE delimit UV (seam-crossing fallback for plants)"
+      },
+      "outputs": [
+        {
+          "path": "files/derivatives/shrub_sorrel_01.json",
+          "sha256": "456a9b424c4783820935d071e2c69c0278bca5dad4760ef095f47efe2be0bbbb",
+          "bytes": 1892
+        },
+        {
+          "path": "files/derivatives/shrub_sorrel_01_bark.png",
+          "sha256": "8b0f911db26d9e9b63a58bb14b83de08d162da1f330164a0b6e013f712d1761b",
+          "bytes": 76
+        },
+        {
+          "path": "files/derivatives/shrub_sorrel_01_foliage.png",
+          "sha256": "f01a87ab45b611483f9f0b3aa2a74f08395179baf250759d1f335b3d33631693",
+          "bytes": 756023
+        },
+        {
+          "path": "files/derivatives/shrub_sorrel_01_lod0.nrm",
+          "sha256": "7f1c198a9d67cc1e792e327cd12f95d92f575e11d8bd28e9674bad3f77baa69d",
+          "bytes": 42612,
+          "tris": 990
+        },
+        {
+          "path": "files/derivatives/shrub_sorrel_01_lod1.nrm",
+          "sha256": "f8a3a99f6cb41742fb56768336649147f64f58d8d92e8b338679feac6d39e4d7",
+          "bytes": 17256,
+          "tris": 398
+        }
+      ]
+    }
+  ]
+}

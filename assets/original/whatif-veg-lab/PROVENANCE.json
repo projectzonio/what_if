@@ -1,0 +1,103 @@
+{
+  "schema_version": 1,
+  "asset_id": "whatif-veg-lab",
+  "title": "What If Vegetation Lab original temperate species in leaf-construction variants (RG-231)",
+  "author": "Agent gemini for the NightRacer owner, ticket RG-231",
+  "origin": "original",
+  "created_on": "2026-11-23",
+  "generator": "tools/assets/blender/veg_lab_species.py",
+  "generator_version": "1.0.0",
+  "tools": [
+    "Blender 5.2.2 LTS (bpy, bmesh, Cycles CPU)",
+    "Python 3.13.3 + NumPy",
+    "tools/assets/blender/veg_lab_species.py v1.0.0"
+  ],
+  "source_files": [
+    "presets/oak_broadleaf.json",
+    "presets/birch.json",
+    "presets/spruce.json",
+    "presets/pine.json",
+    "presets/hazel.json",
+    "presets/juniper_low.json",
+    "presets/grass_short.json",
+    "presets/grass_tall.json",
+    "presets/meadow_flowers.json"
+  ],
+  "third_party_inputs": [],
+  "species": {
+    "oak_broadleaf": {
+      "origin": "original",
+      "generator_version": "1.0.0",
+      "texture_inputs": [
+        "polyhaven-jolcham_oak_bark_01",
+        "ambientcg-leafset016"
+      ]
+    },
+    "birch": {
+      "origin": "original",
+      "generator_version": "1.0.0",
+      "texture_inputs": [
+        "procedural-birch-bark",
+        "ambientcg-leafset014"
+      ]
+    },
+    "spruce": {
+      "origin": "original",
+      "generator_version": "1.0.0",
+      "texture_inputs": [
+        "polyhaven-pine_bark",
+        "procedural-spruce-needles"
+      ]
+    },
+    "pine": {
+      "origin": "original",
+      "generator_version": "1.0.0",
+      "texture_inputs": [
+        "polyhaven-pine_bark",
+        "procedural-pine-needles"
+      ]
+    },
+    "hazel": {
+      "origin": "original",
+      "generator_version": "1.0.0",
+      "texture_inputs": [
+        "polyhaven-jolcham_oak_bark_01",
+        "ambientcg-leafset014",
+        "ambientcg-leafset023"
+      ]
+    },
+    "juniper_low": {
+      "origin": "original",
+      "generator_version": "1.0.0",
+      "texture_inputs": [
+        "polyhaven-pine_bark",
+        "procedural-juniper-sprays"
+      ]
+    },
+    "grass_short": {
+      "origin": "original",
+      "generator_version": "1.0.0",
+      "texture_inputs": [
+        "ambientcg-foliage007",
+        "procedural-grass-blades"
+      ]
+    },
+    "grass_tall": {
+      "origin": "original",
+      "generator_version": "1.0.0",
+      "texture_inputs": [
+        "ambientcg-foliage008",
+        "procedural-grass-blades"
+      ]
+    },
+    "meadow_flowers": {
+      "origin": "original",
+      "generator_version": "1.0.0",
+      "texture_inputs": [
+        "ambientcg-foliage008",
+        "procedural-meadow-flowers"
+      ]
+    }
+  },
+  "rights_note": "All 3D geometry (trunks, branches, crown cores, needle shoots, flowers, grass tufts, and card layouts) and procedural bark/needle/flower shaders are generated from scratch by tools/assets/blender/veg_lab_species.py from the original presets in source_files. Only verified Class A CC0-1.0 texture inputs from assets/thirdparty/ (recorded per species in the species table) and procedural Blender textures are referenced during Cycles atlas baking. Depends only on the owner's personal, noncommercial NightRacer purpose."
+}

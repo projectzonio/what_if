@@ -1,0 +1,300 @@
+{
+  "schema": "nightracer.thirdparty-asset.v1",
+  "asset_id": "polyhaven-leafy_grass",
+  "title": "Leafy Grass (Poly Haven)",
+  "kind": "texture-material",
+  "source": {
+    "site": "polyhaven",
+    "asset_url": "https://polyhaven.com/a/leafy_grass",
+    "author": "Charlotte Baglioni",
+    "retrieved_on": "2026-11-10"
+  },
+  "licence": {
+    "id": "CC0-1.0",
+    "page_url": "https://polyhaven.com/license",
+    "quote": "Our assets are all licensed as CC0",
+    "page_sha256": "2904dda3b01b63b035b53dfc0f47eef48f4c1dc183397da0ffe719ee35a32902"
+  },
+  "declared": {
+    "capture_method": "unknown",
+    "method_source": "site-rule",
+    "ai_generated": "not-stated",
+    "native_resolution": 8192,
+    "tileable": "not-stated"
+  },
+  "files": [
+    {
+      "path": "files/albedo_2k.png",
+      "role": "albedo",
+      "sha256": "9ae7994a36a7aedf5fe65dac49d5e096e9a8ff1d8a8e8ccb28df0c9c3a7a2d34",
+      "bytes": 23606854,
+      "format": "png",
+      "width": 2048,
+      "height": 2048,
+      "bit_depth": 16,
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/png/2k/leafy_grass/leafy_grass_diff_2k.png"
+    },
+    {
+      "path": "files/normal_2k.png",
+      "role": "normal",
+      "sha256": "476a34f2f60186f51644c3b9560d7659531a033f993b01f274f939e447f3de25",
+      "bytes": 24430051,
+      "format": "png",
+      "width": 2048,
+      "height": 2048,
+      "bit_depth": 16,
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/png/2k/leafy_grass/leafy_grass_nor_gl_2k.png"
+    },
+    {
+      "path": "files/roughness_2k.png",
+      "role": "roughness",
+      "sha256": "71d2c187fd8cb7182c8877710431af23257904fb167c38218ed0abf21c2e73b6",
+      "bytes": 9963345,
+      "format": "png",
+      "width": 2048,
+      "height": 2048,
+      "bit_depth": 16,
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/png/2k/leafy_grass/leafy_grass_rough_2k.png"
+    },
+    {
+      "path": "files/ao_2k.png",
+      "role": "ao",
+      "sha256": "747b1ebcb1d8a75ebcb5df1dd4fbdcd9e5cb283fe67a924200db5525f75a10ca",
+      "bytes": 8021143,
+      "format": "png",
+      "width": 2048,
+      "height": 2048,
+      "bit_depth": 16,
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/png/2k/leafy_grass/leafy_grass_ao_2k.png"
+    },
+    {
+      "path": "files/height_2k.png",
+      "role": "height",
+      "sha256": "506ed7d425d9a73f6881e17f03e2a0d2fa57893bb0555a4b86ad905d2cabe510",
+      "bytes": 7311977,
+      "format": "png",
+      "width": 2048,
+      "height": 2048,
+      "bit_depth": 16,
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/png/2k/leafy_grass/leafy_grass_disp_2k.png"
+    }
+  ],
+  "material": {
+    "maps": {
+      "albedo": "files/albedo_2k.png",
+      "normal": "files/normal_2k.png",
+      "roughness": "files/roughness_2k.png",
+      "ao": "files/ao_2k.png",
+      "height": "files/height_2k.png"
+    },
+    "colour_space": {
+      "albedo": "srgb",
+      "normal": "linear",
+      "roughness": "linear",
+      "ao": "linear",
+      "height": "linear"
+    },
+    "normal_convention": "opengl_y_up",
+    "normal_source": "scan",
+    "height_encoding": "normalised",
+    "tile_size_m": [
+      2.0,
+      2.0
+    ],
+    "tile_size_basis": "source-page",
+    "texel_density_px_per_m": 1024.0
+  },
+  "review": {
+    "visual_by": "claude-opus-5.5-orchestrator",
+    "visual_on": "2026-11-11",
+    "notes": "Orchestrator 2026-11-11, 1024 px centre crops (albedo/normal GL/roughness/AO) + 2x2 albedo tiling + full frame: green-olive grass with dense brown leaf litter and twigs, an autumn lawn rather than a fresh meadow (reads olive-brown at distance). No baked light, no seam; the 2x2 tiling shows a soft low-frequency light/dark patch that repeats, so break it with macro variation or a larger tile. Normal plausible (gAMA only a tag), roughness near-uniform. Usable as grass cover / verge."
+  },
+  "qa": {
+    "tool": "texture-qa.py",
+    "version": "1.0.0",
+    "run_on": "2026-11-11",
+    "result": "flag",
+    "checks": [
+      {
+        "id": "4.1_albedo_range",
+        "value": {
+          "lin_luma_p1": 0.0999,
+          "lin_luma_p99": 0.552,
+          "lin_luma_mean": 0.2419,
+          "mean_saturation": 0.4236
+        },
+        "threshold": "p1>=0.01, p99<=0.90, sat<=0.60",
+        "status": "pass"
+      },
+      {
+        "id": "4.2_baked_lighting",
+        "value": {
+          "half_ratio_lr": 0.9821,
+          "half_ratio_tb": 1.0223,
+          "plane_variance_fraction": 0.0072
+        },
+        "threshold": "ratios in [0.85,1.18], plane fraction<=0.15",
+        "status": "pass"
+      },
+      {
+        "id": "4.3a_normal_unit",
+        "value": {
+          "median_len": 0.9831,
+          "p5_len": 0.7957,
+          "off_share": 0.097,
+          "z_negative_share": 0.0,
+          "png_gamma": 0.4546,
+          "median_len_if_gamma_decoded": 1.0996,
+          "gamma_verdict": "tag only, data linear"
+        },
+        "threshold": "median in [0.93,1.07] and off-share(>0.15)<=0.15 (flag); median outside [0.70,1.40] or z<0 >1% (fail)",
+        "status": "flag"
+      },
+      {
+        "id": "4.3b_normal_convention",
+        "value": {
+          "estimated": "opengl_y_up",
+          "confidence": 0.4286,
+          "corr_x": -0.4286,
+          "corr_y": 0.4547,
+          "declared": "opengl_y_up"
+        },
+        "threshold": "estimate == declared, confidence>=0.30",
+        "status": "pass"
+      },
+      {
+        "id": "4.3c_normal_consistency",
+        "value": {
+          "corr_height_gradient": 0.4416,
+          "corr_albedo_gradient": 0.0423
+        },
+        "threshold": "corr_height>=0.50 and corr_albedo<corr_height",
+        "status": "flag"
+      },
+      {
+        "id": "4.4_roughness",
+        "value": {
+          "mean": 0.6857,
+          "std": 0.0151,
+          "saturated_share": 0.0,
+          "max_rough_share": 0.0
+        },
+        "threshold": "std>=0.01, glossy-clipped(<=0.02)<=0.25, mean in [0.50,0.98]",
+        "status": "pass"
+      },
+      {
+        "id": "4.5_tiling_seam",
+        "value": {
+          "seam_ratio_x": 1.0222,
+          "seam_ratio_y": 1.0213
+        },
+        "threshold": "ratio<=2.0",
+        "status": "pass"
+      },
+      {
+        "id": "4.6_dimensions_format",
+        "value": [
+          {
+            "role": "albedo",
+            "size": "2048x2048",
+            "bit_depth": 16,
+            "colour": "RGB",
+            "pillow_mode": "RGB"
+          },
+          {
+            "role": "normal",
+            "size": "2048x2048",
+            "bit_depth": 16,
+            "colour": "RGB",
+            "pillow_mode": "RGB"
+          },
+          {
+            "role": "roughness",
+            "size": "2048x2048",
+            "bit_depth": 16,
+            "colour": "RGB",
+            "pillow_mode": "RGB"
+          },
+          {
+            "role": "ao",
+            "size": "2048x2048",
+            "bit_depth": 16,
+            "colour": "gray",
+            "pillow_mode": "I;16"
+          },
+          {
+            "role": "height",
+            "size": "2048x2048",
+            "bit_depth": 16,
+            "colour": "gray",
+            "pillow_mode": "I;16"
+          }
+        ],
+        "threshold": "power-of-two sides, equal size for all maps, aspect <= 2:1 (square preferred: flag), mode per role, matches files[]",
+        "status": "pass"
+      },
+      {
+        "id": "4.7_effective_resolution",
+        "value": {
+          "native_crop_loss": 0.6394,
+          "half_scale_loss": 0.6602,
+          "ratio": 0.9685
+        },
+        "threshold": "ratio>=0.70 (flag below, fail below 0.25)",
+        "status": "pass"
+      },
+      {
+        "id": "4.8_metadata",
+        "value": {
+          "albedo": {
+            "text_fields": 1,
+            "max_field_len": 4,
+            "flagged_fields": 0,
+            "instruction_like": false,
+            "ai_tag": false,
+            "c2pa_marker": false,
+            "fields_sha256_12": "c18f1218b89f"
+          },
+          "normal": {
+            "text_fields": 1,
+            "max_field_len": 4,
+            "flagged_fields": 0,
+            "instruction_like": false,
+            "ai_tag": false,
+            "c2pa_marker": false,
+            "fields_sha256_12": "c18f1218b89f"
+          },
+          "roughness": {
+            "text_fields": 1,
+            "max_field_len": 4,
+            "flagged_fields": 0,
+            "instruction_like": false,
+            "ai_tag": false,
+            "c2pa_marker": false,
+            "fields_sha256_12": "c18f1218b89f"
+          },
+          "ao": {
+            "text_fields": 1,
+            "max_field_len": 4,
+            "flagged_fields": 0,
+            "instruction_like": false,
+            "ai_tag": false,
+            "c2pa_marker": false,
+            "fields_sha256_12": "c18f1218b89f"
+          },
+          "height": {
+            "text_fields": 1,
+            "max_field_len": 4,
+            "flagged_fields": 0,
+            "instruction_like": false,
+            "ai_tag": false,
+            "c2pa_marker": false,
+            "fields_sha256_12": "c18f1218b89f"
+          }
+        },
+        "threshold": "no AI tool named (fail); fields<=256 chars, no instruction-like text, no C2PA (flag)",
+        "status": "pass"
+      }
+    ]
+  }
+}

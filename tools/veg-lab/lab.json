@@ -1,0 +1,46 @@
+{
+  "schema": "nightracer.veg-lab.v1",
+  "anchor_dir": "0.13741424909040409,0.95656891836491209,0.25708603339174707",
+  "anchor_search_from": "p1",
+  "anchor_search_km": 8,
+  "size_m": 1000,
+  "road_half_m": 4,
+  "road_clear_m": 9,
+  "tile_m": 100,
+  "baseline_species": true,
+  "species_indices": ["artifacts/veg-lab/species/index.json"],
+  "species": [],
+  "zones": [
+    { "name": "meadow", "kind": "meadow", "x0": -500, "x1": 500, "z0": -500, "z1": -150 },
+    { "name": "shrub_border", "kind": "scatter", "x0": -500, "x1": 500, "z0": -150, "z1": -100, "per_ha": 300, "seed": 11,
+      "mix": [ { "species": "tree_small_02", "w": 0.35, "s0": 0.30, "s1": 0.50 }, { "species": "fir_sapling", "w": 0.35, "s0": 0.80, "s1": 1.20 },
+               { "species": "shrub_03", "w": 0.20, "s0": 1.00, "s1": 1.40 }, { "species": "fern_02", "w": 0.10, "s0": 1.00, "s1": 1.50 } ] },
+    { "name": "dense_forest", "kind": "scatter", "x0": -100, "x1": 100, "z0": -100, "z1": 100, "per_ha": 175, "seed": 21,
+      "mix": [ { "species": "fir_tree_01", "w": 0.78, "s0": 0.80, "s1": 1.20 }, { "species": "tree_small_02", "w": 0.14, "s0": 0.85, "s1": 1.20 },
+               { "species": "jacaranda_tree", "w": 0.08, "s0": 0.80, "s1": 1.15 } ] },
+    { "name": "dense_forest", "kind": "scatter", "x0": -100, "x1": 100, "z0": -100, "z1": 100, "per_ha": 150, "seed": 22,
+      "mix": [ { "species": "fir_sapling", "w": 0.35, "s0": 0.80, "s1": 1.20 }, { "species": "fern_02", "w": 0.37, "s0": 1.00, "s1": 1.50 },
+               { "species": "shrub_03", "w": 0.23, "s0": 1.00, "s1": 1.40 }, { "species": "shrub_sorrel_01", "w": 0.05, "s0": 0.80, "s1": 1.20 } ] },
+    { "name": "shrub_border", "kind": "scatter", "x0": -500, "x1": 500, "z0": 100, "z1": 150, "per_ha": 300, "seed": 12,
+      "mix": [ { "species": "tree_small_02", "w": 0.35, "s0": 0.30, "s1": 0.50 }, { "species": "fir_sapling", "w": 0.35, "s0": 0.80, "s1": 1.20 },
+               { "species": "shrub_03", "w": 0.20, "s0": 1.00, "s1": 1.40 }, { "species": "fern_02", "w": 0.10, "s0": 1.00, "s1": 1.50 } ] },
+    { "name": "arboretum", "kind": "arboretum", "x0": -480, "x1": 480, "z0": 178, "z1": 492, "per_row": 3, "row_m": 22, "spacing_m": 14, "first_m": 18 }
+  ],
+  "poses": [
+    { "name": "spawn", "zone": "meadow", "x": 2, "z": -165, "h": 1.6, "yaw": 0, "pitch": 2 },
+    { "name": "meadow", "zone": "meadow", "x": -40, "z": -330, "h": 1.6, "yaw": 270, "pitch": 4 },
+    { "name": "shrubs", "zone": "shrub_border", "x": 12, "z": -125, "h": 1.6, "yaw": 90, "pitch": 3 },
+    { "name": "forest_in", "zone": "dense_forest", "x": 0, "z": -20, "h": 1.6, "yaw": 0, "pitch": 0 },
+    { "name": "forest_off", "zone": "dense_forest", "x": -60, "z": -80, "h": 1.6, "yaw": 20, "pitch": 0 },
+    { "name": "arboretum", "zone": "arboretum", "x": 0, "z": 160, "h": 3.0, "yaw": 0, "pitch": -4 }
+  ],
+  "spawn_pose": "spawn",
+  "bench": {
+    "warm_s": 0.8,
+    "hold_s": 4.0,
+    "configs": ["all", "no_leaves", "no_grass", "no_shadows", "impostors_only", "nothing"],
+    "poses": [],
+    "species_pose": "forest_off",
+    "species_hold_s": 4.0
+  }
+}

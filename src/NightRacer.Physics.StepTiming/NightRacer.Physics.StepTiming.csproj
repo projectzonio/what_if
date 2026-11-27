@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>NightRacer.Physics.StepTiming</AssemblyName>
+    <RootNamespace>NightRacer.Physics.StepTiming</RootNamespace>
+    <InvariantGlobalization>true</InvariantGlobalization>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- Times IPhysicsPlugin.Step inside the RG-024 harness scenarios. Plugins are loaded from DLL paths like the harness does; no plugin reference. -->
+    <ProjectReference Include="..\NightRacer.Physics.Sdk\NightRacer.Physics.Sdk.csproj" />
+    <ProjectReference Include="..\NightRacer.Physics.Harness\NightRacer.Physics.Harness.csproj" />
+  </ItemGroup>
+</Project>

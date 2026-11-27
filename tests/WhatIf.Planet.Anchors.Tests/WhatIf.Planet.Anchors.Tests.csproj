@@ -5,6 +5,9 @@
     <ImplicitUsings>disable</ImplicitUsings>
   </PropertyGroup>
   <ItemGroup>
+    <Compile Include="..\..\engine-unity\WhatIf\Assets\Scripts\Planet\PlanetScatter.cs" Link="PlanetScatter.cs" />
+  </ItemGroup>
+  <ItemGroup>
     <ProjectReference Include="..\..\src\WhatIf.Planet\WhatIf.Planet.csproj" />
     <ProjectReference Include="..\..\src\WhatIf.Planet.Surface\WhatIf.Planet.Surface.csproj" />
     <ProjectReference Include="..\..\src\WhatIf.Planet.Anchors\WhatIf.Planet.Anchors.csproj" />

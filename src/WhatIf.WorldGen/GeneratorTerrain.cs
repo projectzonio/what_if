@@ -270,6 +270,89 @@ namespace WhatIf.WorldGen
             return Violations(s, y, 1.0 / (WorldRules.VRadiusMin(roadClass, true) * scale), 1.0 / (WorldRules.VRadiusMin(roadClass, false) * scale), VcCountTol);
         }
 
+        /// <summary>RG-217: when pinned junction nodes (nodeY) contradict basin bounds or JunctionGrade/plateau caps on a later road,
+        /// progressively relax soft bounds around contradicting samples so pinned junction heights hold identically across all incident edges.</summary>
+        int RelaxToFeasible(RoadSamples rs, Dictionary<int, int> deg, double[] target, double[] lo, double[] hi, double[] g, bool[] pinned, double gBase, double gMax, double[] y)
+        {
+            int m = rs.M;
+            var lo2 = new double[m]; var hi2 = new double[m];
+            int bad = SolveProfile(rs.S, target, lo, hi, g, y, lo2, hi2);
+            if (bad == 0) return 0;
+
+            bool[] MarkConflicts()
+            {
+                var c = new bool[m];
+                for (int k = 0; k < m; k++)
+                {
+                    if (lo2[k] <= hi2[k] + 1e-9) continue;
+                    // Mark the enclosing cut-to-cut span(s) and a 150 m neighbourhood
+                    int c0 = 0, c1 = m - 1;
+                    for (int ci = 0; ci < rs.CutIdx.Count; ci++)
+                    {
+                        int idx = rs.CutIdx[ci];
+                        if (idx <= k) c0 = idx;
+                        if (idx >= k && c1 == m - 1) c1 = idx;
+                    }
+                    for (int j = c0; j <= c1; j++) c[j] = true;
+                    for (int j = 0; j < m; j++) if (Math.Abs(rs.S[j] - rs.S[k]) <= 150.0) c[j] = true;
+                }
+                return c;
+            }
+
+            // 1. Widen basin bounds on non-pinned samples in the conflict zone up to BasinCutRelaxed / BasinFillRelaxed
+            var conf = MarkConflicts();
+            for (int j = 0; j < m; j++)
+            {
+                if (!conf[j] || pinned[j] || !_terrain.InBasin(rs.P[j].X, rs.P[j].Z)) continue;
+                lo[j] = Math.Min(lo[j], rs.Nat[j] - BasinCutRelaxed);
+                hi[j] = Math.Max(hi[j], rs.Nat[j] + BasinFillRelaxed);
+            }
+            bad = SolveProfile(rs.S, target, lo, hi, g, y, lo2, hi2);
+            if (bad == 0) return 0;
+
+            // 2a. Relax JunctionGrade (0.03) up to gBase on non-plateau intervals NOT directly adjacent to a degree>=3 node
+            var nodeAdj = new bool[g.Length];
+            for (int ci = 0; ci < rs.CutIdx.Count; ci++)
+            {
+                int idx = rs.CutIdx[ci], node = rs.CutNode[ci];
+                if (!deg.TryGetValue(node, out int d) || d < 3) continue;
+                if (idx - 1 >= 0) nodeAdj[idx - 1] = true;
+                if (idx < g.Length) nodeAdj[idx] = true;
+            }
+            conf = MarkConflicts();
+            for (int i = 0; i < g.Length; i++)
+                if ((conf[i] || conf[i + 1]) && !nodeAdj[i] && g[i] > 0 && g[i] < gBase) g[i] = gBase;
+            bad = SolveProfile(rs.S, target, lo, hi, g, y, lo2, hi2);
+            if (bad == 0) return 0;
+
+            // 2b. Only if still infeasible, relax JunctionGrade on node-adjacent intervals too
+            conf = MarkConflicts();
+            for (int i = 0; i < g.Length; i++)
+                if ((conf[i] || conf[i + 1]) && g[i] > 0 && g[i] < gBase) g[i] = gBase;
+            bad = SolveProfile(rs.S, target, lo, hi, g, y, lo2, hi2);
+            if (bad == 0) return 0;
+
+            // 3. Relax minor-leg plateau grade (0.0) up to gBase in the conflict zone if two pinned nodes still contradict
+            conf = MarkConflicts();
+            for (int i = 0; i < g.Length; i++)
+                if ((conf[i] || conf[i + 1]) && g[i] < gBase) g[i] = gBase;
+            bad = SolveProfile(rs.S, target, lo, hi, g, y, lo2, hi2);
+            if (bad == 0) return 0;
+
+            // 4. If a pinned entrance node lies beyond BasinFillRelaxed / BasinCutRelaxed, widen non-pinned basin bounds by EntranceSlackM and allow gMax
+            conf = MarkConflicts();
+            for (int j = 0; j < m; j++)
+            {
+                if (!conf[j] || pinned[j] || !_terrain.InBasin(rs.P[j].X, rs.P[j].Z)) continue;
+                lo[j] = Math.Min(lo[j], rs.Nat[j] - BasinCut - EntranceSlackM);
+                hi[j] = Math.Max(hi[j], rs.Nat[j] + BasinFill + EntranceSlackM);
+            }
+            for (int i = 0; i < g.Length; i++)
+                if ((conf[i] || conf[i + 1]) && g[i] < gMax) g[i] = gMax;
+            bad = SolveProfile(rs.S, target, lo, hi, g, y, lo2, hi2);
+            return bad;
+        }
+
         /// <summary>Fallback when a sag or crest cannot be rounded inside a settlement basin (the basin fill/cut limit contradicts the curve): within 600 m of each such station the basin
         /// bounds widen from fill 3 m / cut 4 m to fill 5.9 m / cut 11.5 m (inside the 6 m / 12 m validator limits). Logged by count; pins never move. Returns true when a bound changed.</summary>
         bool RelaxBasinBounds(RoadSamples rs, bool[] pinned, double[] lo, double[] hi, double[] y)
@@ -537,18 +620,19 @@ namespace WhatIf.WorldGen
                     if (i0 >= 0 && i1 > i0) rs.CrossRanges.Add(new[] { i0, i1 });
                 }
 
+            double gMax = _rules.Of(r.Class).MaxGradePct / 100.0;
             int bad = 0;
             List<SpanRun> runs = new List<SpanRun>();
             var y = rs.Y;
             var d2 = new double[m];
             for (int pass = 0; pass <= RefitPasses; pass++)
             {
-                using (new Prof.Scope("PR.Solve")) bad = SolveProfile(rs.S, target, lo, hi, g, y);
+                using (new Prof.Scope("PR.Solve")) bad = RelaxToFeasible(rs, deg, target, lo, hi, g, pinned, gBase, gMax, y);
                 using (new Prof.Scope("PR.VCurves")) vcBad = VerticalCurves(rs, target, lo, hi, g, pinned, y);
                 bool relaxed; using (new Prof.Scope("PR.Relax")) relaxed = vcBad > 0 && RelaxBasinBounds(rs, pinned, lo, hi, y);
                 if (relaxed)
                 {
-                    using (new Prof.Scope("PR.Solve")) bad = SolveProfile(rs.S, target, lo, hi, g, y);
+                    using (new Prof.Scope("PR.Solve")) bad = RelaxToFeasible(rs, deg, target, lo, hi, g, pinned, gBase, gMax, y);
                     using (new Prof.Scope("PR.VCurves")) vcBad = VerticalCurves(rs, target, lo, hi, g, pinned, y);
                 }
                 runs.Clear();
@@ -582,6 +666,60 @@ namespace WhatIf.WorldGen
                     }
                 }
                 if (!changed) break;
+            }
+
+            // RG-206: ensure the full 2D footprint overlap under any motorway bridge has >= ClearanceM (5.0 m) vertical separation at all corners.
+            // Triggers only on motorway bridge spans when an oblique crossing corner drops below 5.0 m clearance (seed 1 is untouched).
+            if (!motorway && motor != null && r.Class != RoadClass.Link)
+            {
+                double hwRs = RoadClass.Width(r.Class) * 0.5 + Validators.ShoulderM;
+                double hwMot = RoadClass.Width(RoadClass.Motorway) * 0.5;
+                bool adjusted = false;
+                var hits = new List<int>();
+                for (int i = 0; i + 1 < m; i++)
+                {
+                    V2 a0 = rs.P[i], a1 = rs.P[i + 1];
+                    bool nearShared = false;
+                    foreach (int cn in rs.CutNode)
+                        if (V2.Dist(_g.Nodes[cn].P, a0) < 60.0 && NearestOnMotor(motor, _g.Nodes[cn].P) < 1.0) { nearShared = true; break; }
+                    if (nearShared) continue;
+                    double alen = V2.Dist(a0, a1); if (alen < 1e-4) continue;
+                    V2 at = (a1 - a0) * (1.0 / alen), an = new V2(-at.Z, at.X);
+                    V2[] qa = { a0 - an * hwRs, a1 - an * hwRs, a1 + an * hwRs, a0 + an * hwRs };
+                    V2 pad = new V2(hwRs + hwMot + 2.0, hwRs + hwMot + 2.0);
+                    motorIdx.Query(new V2(Math.Min(a0.X, a1.X), Math.Min(a0.Z, a1.Z)) - pad, new V2(Math.Max(a0.X, a1.X), Math.Max(a0.Z, a1.Z)) + pad, hits);
+                    foreach (int h in hits)
+                    {
+                        if (!InCross(motor, h, h + 1)) continue;
+                        V2 b0 = motor.P[h], b1 = motor.P[h + 1];
+                        double blen = V2.Dist(b0, b1); if (blen < 1e-4) continue;
+                        V2 bt = (b1 - b0) * (1.0 / blen), bn = new V2(-bt.Z, bt.X);
+                        V2[] qb = { b0 - bn * hwMot, b1 - bn * hwMot, b1 + bn * hwMot, b0 + bn * hwMot };
+                        var poly = Validators.ClipConvexQuads(qa, qb);
+                        if (Validators.PolygonArea(poly, out _, out _) < Validators.FootprintMinAreaM2) continue;
+                        double minClear = double.MaxValue;
+                        foreach (var pt in poly)
+                        {
+                            double ta = Math.Max(0, Math.Min(1, V2.Dot(pt - a0, at) / alen));
+                            double tb = Math.Max(0, Math.Min(1, V2.Dot(pt - b0, bt) / blen));
+                            double ya = y[i] + (y[i + 1] - y[i]) * ta;
+                            double yb = motor.Y[h] + (motor.Y[h + 1] - motor.Y[h]) * tb;
+                            if (yb - ya < minClear) minClear = yb - ya;
+                        }
+                        if (minClear < _rules.ClearanceM - 0.02)
+                        {
+                            double drop = (_rules.ClearanceM + 0.35) - minClear;
+                            for (int j = Math.Max(0, i - 4); j <= Math.Min(m - 1, i + 5); j++)
+                                if (!pinned[j]) hi[j] = Math.Min(hi[j], y[j] - drop);
+                            adjusted = true;
+                        }
+                    }
+                }
+                if (adjusted)
+                {
+                    using (new Prof.Scope("PR.Solve")) bad = RelaxToFeasible(rs, deg, target, lo, hi, g, pinned, gBase, gMax, y);
+                    using (new Prof.Scope("PR.VCurves")) vcBad = VerticalCurves(rs, target, lo, hi, g, pinned, y);
+                }
             }
 
             // the crossing bridges of the motorway (W3) join the viaduct runs; overlapping or touching bridge runs merge into one span.

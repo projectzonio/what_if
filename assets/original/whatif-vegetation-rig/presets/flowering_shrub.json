@@ -1,0 +1,90 @@
+{
+  "schema": "nightracer.veg-rig-preset.v1",
+  "preset_id": "flowering_shrub",
+  "title": "Flowering Shrub (Multi-Stem Basal Crown, Blossoms & Berry Clusters)",
+  "archetype": "woody",
+  "seed": 303,
+  "trunk": {
+    "height_m": 2.0,
+    "radius_max_m": 0.055,
+    "taper_power": 0.75,
+    "stem_count": 6,
+    "stem_spread_deg": 28.0,
+    "bend_x_m": 0.18,
+    "bend_y_m": 0.08,
+    "resolution": 10,
+    "profile_resolution": 6
+  },
+  "branching": {
+    "orders": 3,
+    "order_thresholds": [0.12, 0.38, 0.62],
+    "points_per_order": [5, 3, 3],
+    "attach_start": [0.14, 0.18, 0.18],
+    "attach_end": [0.94, 0.94, 0.95],
+    "length_ratio": [0.55, 0.56, 0.48],
+    "radius_ratio": [0.56, 0.58, 0.58],
+    "pitch_deg": [46.0, 42.0, 36.0],
+    "pitch_jitter_deg": 10.0,
+    "phyllotaxis_deg": 137.507764,
+    "droop": [-0.02, -0.04, -0.05],
+    "up_bias": [0.20, 0.16, 0.10],
+    "whorl_size": 1,
+    "crown_taper": 0.22,
+    "curve_resolution": 4,
+    "profile_resolution": 4
+  },
+  "organs": {
+    "bud": {
+      "shape": "ovoid",
+      "size_m": 0.045,
+      "dormant_scale": 0.36,
+      "points_per_twig": 4,
+      "min_growth": 0.12
+    },
+    "blossom": {
+      "shape": "rosette5",
+      "size_m": 0.12,
+      "points_per_twig": 5,
+      "min_growth": 0.28,
+      "peak_season": 2.35
+    },
+    "leaf": {
+      "shape": "ovate_cluster",
+      "size_m": 0.17,
+      "points_per_twig": 6,
+      "min_growth": 0.05,
+      "evergreen_retention": 0.0,
+      "autumn_asynchrony": 0.40
+    },
+    "fruit": {
+      "shape": "berry_cluster",
+      "size_m": 0.075,
+      "points_per_twig": 4,
+      "min_growth": 0.32,
+      "peak_season": 3.65,
+      "hang_down": true
+    }
+  },
+  "grass": null,
+  "colors": {
+    "bark_summer": [0.24, 0.17, 0.12, 1.0],
+    "bark_winter": [0.18, 0.12, 0.09, 1.0],
+    "bud_dormant": [0.36, 0.13, 0.10, 1.0],
+    "bud_open": [0.60, 0.76, 0.32, 1.0],
+    "blossom_a": [0.99, 0.95, 0.88, 1.0],
+    "blossom_b": [0.94, 0.76, 0.80, 1.0],
+    "leaf_spring": [0.42, 0.72, 0.18, 1.0],
+    "leaf_summer": [0.12, 0.38, 0.11, 1.0],
+    "leaf_winter": [0.12, 0.38, 0.11, 1.0],
+    "autumn_ramp": [
+      [0.00, [0.14, 0.38, 0.11, 1.0]],
+      [0.24, [0.84, 0.62, 0.08, 1.0]],
+      [0.50, [0.84, 0.18, 0.06, 1.0]],
+      [0.78, [0.58, 0.06, 0.10, 1.0]],
+      [1.00, [0.32, 0.15, 0.08, 1.0]]
+    ],
+    "fruit_unripe": [0.44, 0.60, 0.16, 1.0],
+    "fruit_ripe": [0.76, 0.06, 0.14, 1.0],
+    "fruit_roughness": 0.22
+  }
+}

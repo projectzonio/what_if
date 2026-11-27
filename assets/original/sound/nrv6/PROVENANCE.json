@@ -1,0 +1,75 @@
+{
+  "schema_version": 1,
+  "asset_id": "nrv6-engine-sound",
+  "title": "NightRacer original synthetic engine sound set NRV6 (RG-079)",
+  "author": "Claude Sonnet 5.5 (agent claude) for the NightRacer owner, ticket RG-079",
+  "origin": "original",
+  "tools": [
+    "Python 3.13 (standard library only: math, struct, hashlib, json)",
+    "tools/sound-gen/engine_synth.py",
+    "tools/sound-gen/fsb5_write.py",
+    "tools/sound-gen/build_set.py"
+  ],
+  "command": "python -X utf8 -I tools/sound-gen/build_set.py",
+  "parameters": {
+    "sample_rate": 44100,
+    "engine": "NRV6",
+    "rpm_steps": [
+      900,
+      1500,
+      2000,
+      2500,
+      3000,
+      3500,
+      4000,
+      4500,
+      5000,
+      5500,
+      6000,
+      6500,
+      7000,
+      7500,
+      7800
+    ],
+    "layers": [
+      "eng_on",
+      "eng_off",
+      "int_on",
+      "int_off"
+    ],
+    "loop_seconds": 1.0,
+    "cylinders": 6,
+    "pipe_ms": [
+      6.2,
+      2.1
+    ],
+    "muffler_peaks_hz_q_db": [
+      [
+        260.0,
+        1.6,
+        7.0
+      ],
+      [
+        880.0,
+        1.2,
+        5.0
+      ]
+    ],
+    "seed_rule": "xorshift32, seed = 1000*seed + rpm"
+  },
+  "outputs": [
+    {
+      "file": "nrv6.bank",
+      "bytes": 5493308,
+      "sha256": "f24d269ba9bed4aa0e5067cb5cfdd06206a86b1c27345ae06be79bec46242fd8",
+      "samples": 68
+    }
+  ],
+  "third_party_inputs": [],
+  "ideas_only": [
+    "firing pulses through exhaust delays and resonances is the textbook model also used by open-source engine synthesizers (for example DasEtwas/enginesound, MIT); no code, parameters or sounds were copied from any of them or from any recording"
+  ],
+  "reference_use": "The local NSX bank was used only to MEASURE spectral distance after generation (tools/sound-gen/compare.py); no parameter was fitted to it.",
+  "ml_model": false,
+  "rights_note": "Everything is computed from the source files above. Depends only on the owner's personal, noncommercial NightRacer purpose; it does not license any third-party asset."
+}

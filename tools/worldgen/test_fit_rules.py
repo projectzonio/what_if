@@ -155,7 +155,48 @@ class TestSpansAndFit(unittest.TestCase):
         d = dataset_from(tw.T_POINTS, tw.T_WAYS)
         rules = fit_rules.fit([("a", d), ("b", d)])
         self.assertEqual(rules["sources"], ["a", "b"])
+        self.assertNotIn("excluded_grade_windows", rules["parameters"])
         self.assertEqual(rules["classes"]["primary"]["spans"]["tunnel"]["length_m"]["n_by_source"], {"a": 1, "b": 1})
+
+    def test_exclude_grade_windows_filters_grade_only_and_records_metadata(self):
+        d_flat = dataset_from(tw.T_POINTS, tw.T_WAYS, lambda x, z: 100.0)
+        d_steep = dataset_from(tw.T_POINTS, tw.T_WAYS, lambda x, z: 100.0 + 0.25 * x)
+        rules = fit_rules.fit([("rural", d_flat), ("urban", d_steep)], exclude_grade_windows=["urban"])
+        self.assertEqual(rules["parameters"]["excluded_grade_windows"], ["urban"])
+        pr = rules["classes"]["primary"]
+        self.assertEqual(pr["grade"]["sources"], ["rural"])
+        self.assertNotIn("urban", pr["grade"]["n_by_source"])
+        self.assertEqual(pr["grade"]["max_grade_pct"], 0.0)
+        # Non-grade metrics still include urban
+        self.assertEqual(pr["radius"]["sources"], ["rural", "urban"])
+        self.assertEqual(pr["spans"]["tunnel"]["length_m"]["n_by_source"], {"rural": 1, "urban": 1})
+        self.assertIn("Excluded from grade: urban.", fit_rules.markdown(rules))
+
+    def test_cli_exclude_grade_windows_parses_csv_and_repeated(self):
+        d = tw.full_dataset()
+        with tempfile.TemporaryDirectory() as tmp:
+            dirs = []
+            for name in ("w1", "w2", "w3"):
+                src = os.path.join(tmp, name)
+                os.makedirs(src)
+                dd = json.loads(json.dumps(d))
+                dd["provenance"] = {"window": {"name": name}}
+                for k, v in dd.items():
+                    with open(os.path.join(src, k + ".json"), "w", encoding="utf-8", newline="\n") as f:
+                        json.dump(v, f)
+                dirs.append(src)
+            out = os.path.join(tmp, "out.json")
+            quiet = contextlib.redirect_stdout(io.StringIO())
+            quiet.__enter__()
+            self.addCleanup(quiet.__exit__, None, None, None)
+            rc = fit_rules.main(["--dir", dirs[0], "--dir", dirs[1], "--dir", dirs[2],
+                                 "--exclude-grade-windows", "w2,w3", "--out", out])
+            self.assertEqual(rc, 0)
+            with open(out, encoding="utf-8") as f:
+                loaded = json.load(f)
+            self.assertEqual(loaded["parameters"]["excluded_grade_windows"], ["w2", "w3"])
+            for cls_rules in loaded["classes"].values():
+                self.assertEqual(cls_rules["grade"]["sources"], ["w1"])
 
 
 class TestDeterminism(unittest.TestCase):

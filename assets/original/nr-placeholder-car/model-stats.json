@@ -1,0 +1,85 @@
+{
+  "schemaVersion": 0,
+  "meshes": {
+    "body_LOD0": {
+      "triangles": 1708,
+      "vertices": 5124,
+      "bounds_gltf": {
+        "min": [
+          -0.86,
+          0.28,
+          -2.13
+        ],
+        "max": [
+          0.86,
+          1.2977,
+          2.13
+        ]
+      }
+    },
+    "body_LOD1": {
+      "triangles": 388,
+      "vertices": 1164,
+      "bounds_gltf": {
+        "min": [
+          -0.86,
+          0.28,
+          -2.13
+        ],
+        "max": [
+          0.86,
+          1.2994,
+          2.13
+        ]
+      }
+    },
+    "body_LOD2": {
+      "triangles": 124,
+      "vertices": 372,
+      "bounds_gltf": {
+        "min": [
+          -0.86,
+          0.28,
+          -2.12
+        ],
+        "max": [
+          0.86,
+          1.2929,
+          2.13
+        ]
+      }
+    },
+    "wheel": {
+      "triangles": 280,
+      "vertices": 840,
+      "bounds_gltf": {
+        "min": [
+          -0.122,
+          -0.32,
+          -0.32
+        ],
+        "max": [
+          0.122,
+          0.32,
+          0.32
+        ]
+      }
+    },
+    "COL_body": {
+      "triangles": 96,
+      "vertices": 288,
+      "bounds_gltf": {
+        "min": [
+          -0.86,
+          0.28,
+          -2.1
+        ],
+        "max": [
+          0.86,
+          1.3,
+          2.1
+        ]
+      }
+    }
+  }
+}

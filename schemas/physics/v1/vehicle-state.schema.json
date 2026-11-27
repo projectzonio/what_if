@@ -1,0 +1,79 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://nightracer.local/schemas/physics/v1/vehicle-state.schema.json",
+  "title": "VehicleState",
+  "description": "Rigid-body state sampled by the adapter.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "positionWorld",
+    "orientation",
+    "linearVelocityBody",
+    "angularVelocityBody",
+    "timeS"
+  ],
+  "properties": {
+    "positionWorld": {
+      "$ref": "#/$defs/vec3"
+    },
+    "orientation": {
+      "$ref": "#/$defs/quat"
+    },
+    "linearVelocityBody": {
+      "$ref": "#/$defs/vec3"
+    },
+    "angularVelocityBody": {
+      "$ref": "#/$defs/vec3"
+    },
+    "timeS": {
+      "type": "number",
+      "minimum": 0
+    }
+  },
+  "$defs": {
+    "vec3": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "x",
+        "y",
+        "z"
+      ],
+      "properties": {
+        "x": {
+          "type": "number"
+        },
+        "y": {
+          "type": "number"
+        },
+        "z": {
+          "type": "number"
+        }
+      }
+    },
+    "quat": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "x",
+        "y",
+        "z",
+        "w"
+      ],
+      "properties": {
+        "x": {
+          "type": "number"
+        },
+        "y": {
+          "type": "number"
+        },
+        "z": {
+          "type": "number"
+        },
+        "w": {
+          "type": "number"
+        }
+      }
+    }
+  }
+}

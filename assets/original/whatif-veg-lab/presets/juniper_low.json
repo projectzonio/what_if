@@ -1,0 +1,49 @@
+{
+  "schema": "nightracer.veg-lab-preset.v1",
+  "species_id": "juniper_low",
+  "title": "Low Spreading Juniper Shrub (Juniperus communis prostrata)",
+  "kind": "shrub",
+  "variants": ["A", "B"],
+  "seed": 23106,
+  "dimensions": {
+    "height_m": 0.95,
+    "height_range_m": [0.6, 1.2],
+    "crown_radius_m": 1.15,
+    "crown_base_m": 0.08
+  },
+  "crown_shape": "low_mound",
+  "skeleton": {
+    "stem_count": 5,
+    "trunk_radius_m": 0.04,
+    "primary_limbs": 10,
+    "secondary_per_limb": 3,
+    "crookedness": 0.22,
+    "droop": 0.05
+  },
+  "foliage_style": {
+    "leaf_type": "conifer_juniper",
+    "twig_leaves_per_tile": 7,
+    "cluster_twigs_per_tile": 13,
+    "tint": [0.74, 0.90, 0.80],
+    "core_bg_rgb": [0.07, 0.14, 0.10]
+  },
+  "textures": {
+    "bark_source": "polyhaven-pine_bark",
+    "foliage_source": ["procedural-juniper-sprays"],
+    "bark_tint": [0.72, 0.66, 0.60]
+  },
+  "budgets": {
+    "A": {
+      "card_count_target": 460,
+      "card_size_m": 0.18,
+      "bark_lod0_tris": 380,
+      "lod1_ratio": 0.25
+    },
+    "B": {
+      "cells_lod0": 38,
+      "card_size_m": 0.44,
+      "bark_lod0_tris": 380,
+      "lod1_ratio": 0.25
+    }
+  }
+}
