@@ -84,6 +84,12 @@ public sealed class WorkshopEventHub : IAsyncDisposable
         return BroadcastBytesAsync(payload, ct);
     }
 
+    public Task BroadcastZonioStateAsync(ZonioStateEventMessage evt, CancellationToken ct = default)
+    {
+        byte[] payload = SerializeUtf8(evt);
+        return BroadcastBytesAsync(payload, ct);
+    }
+
     private async Task RunClockLoopAsync(CancellationToken ct)
     {
         using var timer = new PeriodicTimer(_clockPeriod);
