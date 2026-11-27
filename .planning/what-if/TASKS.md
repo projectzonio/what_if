@@ -1,6 +1,6 @@
 # What If — task index
 
-40 ticketů. Stavy a dependencies: `task_pool.json`; tento index i tickety generuje `python agent_pool/scripts/pool.py render`.
+43 ticketů. Stavy a dependencies: `task_pool.json`; tento index i tickety generuje `python agent_pool/scripts/pool.py render`.
 
 | Ticket | Stav | P | Fáze | Agent/model | Dependencies | Název |
 |---|---|---|---|---|---|---|
@@ -42,5 +42,8 @@
 | [WI-036](tasks/WI-036.md) | done | P0 | W2 | claude/sonnet | WI-034 | Zonio Lab: rebuild *_candidate.exe v zonio_app a živé A/B měření |
 | [WI-037](tasks/WI-037.md) | done | P0 | W2 | claude/opus | WI-033 | Dílna Realita 1: kontrakt obousměrného sestavování jednotek (D-044) |
 | [WI-038](tasks/WI-038.md) | done | P0 | W2 | claude/sonnet | WI-037 | WhatIf.Workshop.Server (Realita 1): zápisový a synchronizační klient pro sestavování jednotek (D-044) |
-| [WI-039](tasks/WI-039.md) | todo | P1 | W2 | claude/sonnet | WI-037 | Zonio Lab (zonio_app): HTTP link.create/link.remove/fw.close a /ai/v1/families pro plné vazby |
-| [WI-040](tasks/WI-040.md) | todo | P0 | W2 | claude/sonnet | WI-038 | Unity Dílna (Realita 1): ZonioUnitAssembler, UI stavby jednotek a 1080p integrační měření |
+| [WI-039](tasks/WI-039.md) | done | P1 | W2 | claude/sonnet | WI-037 | Zonio Lab (zonio_app): HTTP link.create/link.remove/fw.close a /ai/v1/families pro plné vazby |
+| [WI-040](tasks/WI-040.md) | done | P0 | W2 | claude/sonnet | WI-038 | Unity Dílna (Realita 1): ZonioUnitAssembler, UI stavby jednotek a 1080p integrační měření |
+| [WI-041](tasks/WI-041.md) | todo | P1 | W2 | claude/sonnet | WI-040 | Dílna Elektro (research): architektura hratelné a generovatelné elektro vrstvy (komponenty s ID, svorky, trasy, úpravy budov) |
+| [WI-042](tasks/WI-042.md) | todo | P1 | W2 | claude/sonnet | WI-040 | Dílna Elektro (research): přímé/nepřímé měření s MTP, HDO K1 / N 0 %, oddělovací relé a výrobny do 100 kW |
+| [WI-043](tasks/WI-043.md) | blocked | P1 | W2 | claude/sonnet | WI-041, WI-042 | Dílna Elektro (implementační brána): jádro komponent, svorek, tras a měření v WhatIf.Workshop (čeká na validaci uživatele) |

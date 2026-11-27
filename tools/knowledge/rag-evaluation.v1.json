@@ -434,6 +434,29 @@
         "wiki/entity/workshop.md",
         "agent_pool/shared/reviews/WI-038.md"
       ]
+    },
+    {
+      "id": "wi-zonio-viz-link-families",
+      "query": "link.create link.remove fw.close /ai/v1/families assertSandboxPrefix c68dee6",
+      "top": 5,
+      "expectedAny": [
+        "wiki/entity/workshop.md",
+        "wiki/concept/external-tools-zonio.md",
+        "agent_pool/shared/reviews/WI-039.md",
+        "architecture/workshop/ZONIO-UNIT-ASSEMBLY-CONTRACT.md"
+      ]
+    },
+    {
+      "id": "wi-zonio-unity-unit-assembly",
+      "query": "ZonioUnitAssembler ZonioBuildPanel measure-reality1-assembly.ps1 ZonioWorkshopClient",
+      "top": 5,
+      "expectedAny": [
+        "engine-unity/WhatIf/Assets/Scripts/Workshop/ZonioUnitAssembler.cs",
+        "engine-unity/WhatIf/Assets/Scripts/Workshop/ZonioBuildPanel.cs",
+        "tools/whatif-workshop/measure-reality1-assembly.ps1",
+        "wiki/entity/workshop.md",
+        "agent_pool/shared/reviews/WI-040.md"
+      ]
     }
   ]
 }

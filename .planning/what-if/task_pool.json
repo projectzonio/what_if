@@ -2088,7 +2088,7 @@
       "title": "Zonio Lab (zonio_app): HTTP link.create/link.remove/fw.close a /ai/v1/families pro plné vazby",
       "phase": "W2",
       "priority": "P1",
-      "status": "todo",
+      "status": "done",
       "dependencies": [
         "WI-037"
       ],
@@ -2113,16 +2113,24 @@
         "job_id": "20261127T124928001016Z_WI-039",
         "agent": "claude",
         "model": "sonnet",
-        "status": "pending",
-        "created_at": "2026-11-27T12:49:28Z"
-      }
+        "status": "complete",
+        "created_at": "2026-11-27T12:49:28Z",
+        "started_at": "2026-11-27T12:50:36Z",
+        "completed_at": "2026-11-27T13:03:51Z"
+      },
+      "evidence": [
+        "agent_pool/agents/claude/outbox/20261127T124928001016Z_WI-039.md",
+        "agent_pool/shared/reviews/WI-039.md"
+      ],
+      "reviewer": "gemini-4-hydrogen-high-orchestrator",
+      "reviewed_at": "2026-11-27T13:18:48Z"
     },
     {
       "id": "WI-040",
       "title": "Unity Dílna (Realita 1): ZonioUnitAssembler, UI stavby jednotek a 1080p integrační měření",
       "phase": "W2",
       "priority": "P0",
-      "status": "todo",
+      "status": "done",
       "dependencies": [
         "WI-038"
       ],
@@ -2147,9 +2155,105 @@
         "job_id": "20261127T124926830213Z_WI-040",
         "agent": "claude",
         "model": "sonnet",
-        "status": "pending",
-        "created_at": "2026-11-27T12:49:26Z"
-      }
+        "status": "complete",
+        "created_at": "2026-11-27T12:49:26Z",
+        "started_at": "2026-11-27T12:50:31Z",
+        "completed_at": "2026-11-27T13:13:46Z"
+      },
+      "evidence": [
+        "agent_pool/agents/claude/outbox/20261127T124926830213Z_WI-040.md",
+        "agent_pool/shared/reviews/WI-040.md"
+      ],
+      "reviewer": "gemini-4-hydrogen-high-orchestrator",
+      "reviewed_at": "2026-11-27T13:18:49Z"
+    },
+    {
+      "id": "WI-041",
+      "title": "Dílna Elektro (research): architektura hratelné a generovatelné elektro vrstvy (komponenty s ID, svorky, trasy, úpravy budov)",
+      "phase": "W2",
+      "priority": "P1",
+      "status": "todo",
+      "dependencies": [
+        "WI-040"
+      ],
+      "role": "Research",
+      "effort": "M",
+      "goal": "Navrhnout podle zadání uživatele (2026-11-27 ~13:30) datový model a rozhraní pro elektroniku, silnoproud i sítě v Dílně: objekty komponent s vlastním ID a svorkami, propojování vodiči/kabely mezi svorkami, kabely a průřezy, kabelové trasy/prostupy/rozvaděče (úpravy budov) a současnou hratelnost + deterministickou generovatelnost v WhatIf.Workshop (Realita 1 i Realita 2).",
+      "scope": [
+        "research/claude/wi041-elektro-architecture.md (třídy důkazů V/M/E/O, bez zásahu do kódu a bez Unity buildu)."
+      ],
+      "acceptance": [
+        "research/claude/wi041-elektro-architecture.md pokrývá: (1) model komponent s ID a svorkami/porty, (2) propojování kabely/vodiči a průřezy/jištění, (3) kabelové trasy a úpravy budov nad BuildingSpec/BuildingDef/SlotDef/SiteLayout, (4) koexistenci generování a hráčské interakce v Realitě 1 i 2, (5) rozpad navazujících implementačních kroků a otevřené otázky pro uživatele.",
+        "Všechna tvrzení o kódu citují ověřené path:řádky v what_if; nezměřená čísla jsou označená „návrh, nezměřeno“ a věcné parametry nesou třídu V/M/E/O; žádné stahování ani Unity build.",
+        "scripts/verify-hygiene.ps1 a tools/review/branch-scope.py exit 0."
+      ],
+      "verification": [
+        "Orchestrátor: spot-check >= 5 citací path:řádky a V zdrojů, nezměřená čísla, příprava bloku pro ruční validaci uživatele."
+      ],
+      "preferred_agent": "claude",
+      "preferred_model": "sonnet",
+      "write_scope": "research/claude/wi041-elektro-architecture.md",
+      "risks": "Implementační elektro tickety z tohoto researche zůstávají po validaci blokované až do ručního schválení uživatele (elektrikář z povolání).",
+      "evidence": []
+    },
+    {
+      "id": "WI-042",
+      "title": "Dílna Elektro (research): přímé/nepřímé měření s MTP, HDO K1 / N 0 %, oddělovací relé a výrobny do 100 kW",
+      "phase": "W2",
+      "priority": "P1",
+      "status": "todo",
+      "dependencies": [
+        "WI-040"
+      ],
+      "role": "Research",
+      "effort": "M",
+      "goal": "Podle uživatelského podkladu research/user/elektro-neprime-mereni-mtp-vyrobna-100kw.jpg (Připojovací podmínky nn od 1. 2. 2025) a zadání uživatele (2026-11-27 ~13:30) zpracovat odborný podklad pro přímé a nepřímé měření s MTP, zapojení FA01/FU01/MTP/ZS/ELM/OR/HDO (K1 -> N 0 %, signál z L1), fail-safe logiku, výrobny do 100 kW (PV/TUV/AKU) a validační checklist pro uživatele.",
+      "scope": [
+        "research/claude/wi042-elektro-mtp-hdo.md (třídy důkazů V/M/E/O, jen primární HTML zdroje nebo označení neověřeno bez stahování PDF/binárek)."
+      ],
+      "acceptance": [
+        "research/claude/wi042-elektro-mtp-hdo.md obsahuje rozbor všech prvků z research/user/elektro-neprime-mereni-mtp-vyrobna-100kw.jpg (FA01 400 A, FU01, MTP1-3 S1(k)/S2(l)/P1(K)/P2(L), ZS, ELM+BS, OR, HDO K1 -> N 0 %, TUV (AKU)/PV (TUV)), srovnání přímé vs nepřímé měření, rozbor HDO/OR/beznapěťového kontaktu/fail-safe/zkratování ZS a vazbu na trafostanici/generátory v site.v0.json.",
+        "Každé tvrzení nese třídu V/M/E/O; neověřené parametry z nedostupných PDF PPDS nejsou vymyšleny (označeny jako neověřeno / návrh pro kontrolu elektrikáře); obsahuje sekci „Validační checklist pro uživatele (elektrikář z povolání)“.",
+        "scripts/verify-hygiene.ps1 a tools/review/branch-scope.py exit 0."
+      ],
+      "verification": [
+        "Orchestrátor: spot-check >= 5 citací path:řádky / V zdrojů a shoda se schématem uživatele; předání validačního checklistu uživateli."
+      ],
+      "preferred_agent": "claude",
+      "preferred_model": "sonnet",
+      "write_scope": "research/claude/wi042-elektro-mtp-hdo.md",
+      "risks": "Nestahovat PDF ani binárky; normové limity bez otevřeného primárního HTML zdroje nebrat jako fakt a předložit uživateli k potvrzení.",
+      "evidence": []
+    },
+    {
+      "id": "WI-043",
+      "title": "Dílna Elektro (implementační brána): jádro komponent, svorek, tras a měření v WhatIf.Workshop (čeká na validaci uživatele)",
+      "phase": "W2",
+      "priority": "P1",
+      "status": "blocked",
+      "dependencies": [
+        "WI-041",
+        "WI-042"
+      ],
+      "role": "Implementation",
+      "effort": "M",
+      "goal": "Implementační základ elektro vrstvy v WhatIf.Workshop podle schválených výstupů WI-041 a WI-042 (komponenty s ID, svorky, vodiče/kabely, trasy/úpravy budovy, přímé/nepřímé měření s MTP a HDO/OR). Zůstává blocked až do ruční validace návrhu uživatelem (elektrikář z povolání, rozhodnutí 2026-11-27).",
+      "scope": [
+        "Rozsah a konkrétní write_scope doplní orchestrátor po dokončení WI-041/WI-042 a ruční validaci uživatele."
+      ],
+      "acceptance": [
+        "Uživatel ručně validoval výstupy WI-041 a WI-042 a povolil zahájení elektro implementace.",
+        "Konkrétní akceptační kritéria doplní orchestrátor před uvolněním."
+      ],
+      "verification": [
+        "Orchestrátor + ruční validace uživatele."
+      ],
+      "preferred_agent": "claude",
+      "preferred_model": "sonnet",
+      "write_scope": "",
+      "risks": "GATE uživatele 2026-11-27: nezačínat žádnou elektro implementaci bez ručního potvrzení elektrikáře.",
+      "block_reason": "GATE uživatele (2026-11-27 ~13:30): čeká na dokončení research ticketů WI-041 a WI-042 a následnou ruční validaci návrhu uživatelem (elektrikář z povolání).",
+      "evidence": []
     }
   ],
   "pool_path": "agent_pool",
