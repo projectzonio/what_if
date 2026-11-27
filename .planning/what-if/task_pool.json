@@ -2194,7 +2194,14 @@
       "preferred_model": "sonnet",
       "write_scope": "research/claude/wi041-elektro-architecture.md",
       "risks": "Implementační elektro tickety z tohoto researche zůstávají po validaci blokované až do ručního schválení uživatele (elektrikář z povolání).",
-      "evidence": []
+      "evidence": [],
+      "dispatch": {
+        "job_id": "20261127T132245565717Z_WI-041",
+        "agent": "claude",
+        "model": "sonnet",
+        "status": "pending",
+        "created_at": "2026-11-27T13:22:45Z"
+      }
     },
     {
       "id": "WI-042",
@@ -2223,7 +2230,14 @@
       "preferred_model": "sonnet",
       "write_scope": "research/claude/wi042-elektro-mtp-hdo.md",
       "risks": "Nestahovat PDF ani binárky; normové limity bez otevřeného primárního HTML zdroje nebrat jako fakt a předložit uživateli k potvrzení.",
-      "evidence": []
+      "evidence": [],
+      "dispatch": {
+        "job_id": "20261127T132247398234Z_WI-042",
+        "agent": "claude",
+        "model": "sonnet",
+        "status": "pending",
+        "created_at": "2026-11-27T13:22:47Z"
+      }
     },
     {
       "id": "WI-043",
