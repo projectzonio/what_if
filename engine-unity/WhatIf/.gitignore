@@ -1,3 +1,13 @@
+# Unity-generated editor/build folders
+[Ll]ibrary/
+[Uu]ser[Ss]ettings/
+[Tt]emp/
+[Oo]bj/
+[Bb]uild/
+[Bb]uilds/
+[Ll]ogs/
+.utmp/
+
 # IDE-generated project files (Unity regenerates them)
 *.csproj
 *.sln
