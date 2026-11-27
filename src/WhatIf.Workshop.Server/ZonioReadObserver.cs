@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Net.Http.Headers;
 using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
@@ -19,11 +20,15 @@ public interface IZonioObserver : IAsyncDisposable
 public sealed class ZonioObserverOptions
 {
     public const string DefaultUpstreamUrl = "http://127.0.0.1:4174";
-    public const string DefaultDashboardUrl = "http://127.0.0.1:4173";
+    public const string DefaultUpstreamPathPrefix = "/ai/v1";
+    public const string DefaultUpstreamTokenEnvName = "ZONIO_UPSTREAM_TOKEN";
+    public const string DefaultDashboardUrl = "https://localhost:3000/home.html";
     public const int DefaultPollIntervalMs = 1000;
     public const int DefaultRequestTimeoutMs = 2000;
 
     public string UpstreamUrl { get; set; } = DefaultUpstreamUrl;
+    public string UpstreamPathPrefix { get; set; } = DefaultUpstreamPathPrefix;
+    public string? UpstreamBearerToken { get; set; }
     public string? RunsRoot { get; set; }
     public int PollIntervalMs { get; set; } = DefaultPollIntervalMs;
     public string? PoolStatusPath { get; set; }
@@ -67,24 +72,62 @@ public sealed class ZonioReadObserver : IZonioObserver
         _options = options ?? new ZonioObserverOptions();
         _clock = clock ?? new SystemUtcClock();
 
+        string validatedDashboardUrl = ValidateDashboardUrl(_options.DashboardUrl);
+
         int timeoutMs = Math.Max(200, _options.RequestTimeoutMs);
         _http = new HttpClient
         {
             Timeout = TimeSpan.FromMilliseconds(timeoutMs)
         };
+        if (!string.IsNullOrWhiteSpace(_options.UpstreamBearerToken))
+        {
+            _http.DefaultRequestHeaders.Authorization =
+                new AuthenticationHeaderValue("Bearer", _options.UpstreamBearerToken.Trim());
+        }
 
         _state = new ZonioStateResponse
         {
             protocol = WorkshopProtocol.Version,
             connectionState = "offline",
             syncMode = "offline",
-            dashboardUrl = string.IsNullOrWhiteSpace(_options.DashboardUrl)
-                ? ZonioObserverOptions.DefaultDashboardUrl
-                : _options.DashboardUrl.TrimEnd('/'),
+            dashboardUrl = validatedDashboardUrl,
             sampleQuality = "stale",
             verdict = "INCONCLUSIVE",
             labActivityState = "idle"
         };
+    }
+
+    public static string ValidateDashboardUrl(string? rawUrl)
+    {
+        if (string.IsNullOrWhiteSpace(rawUrl))
+        {
+            return ZonioObserverOptions.DefaultDashboardUrl;
+        }
+
+        string trimmed = rawUrl.Trim();
+        if (!Uri.TryCreate(trimmed, UriKind.Absolute, out Uri? uri)
+            || !string.Equals(uri.Scheme, Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase))
+        {
+            throw new ArgumentException($"Zonio DashboardUrl must be an absolute https:// URI (got '{trimmed}').", nameof(rawUrl));
+        }
+
+        return trimmed.TrimEnd('/');
+    }
+
+    public static string NormalizePathPrefix(string? prefix)
+    {
+        if (prefix == null)
+        {
+            return ZonioObserverOptions.DefaultUpstreamPathPrefix;
+        }
+
+        string trimmed = prefix.Trim().TrimEnd('/');
+        if (trimmed.Length == 0)
+        {
+            return "";
+        }
+
+        return trimmed.StartsWith('/') ? trimmed : "/" + trimmed;
     }
 
     public Task StartAsync(CancellationToken ct = default)
@@ -204,8 +247,10 @@ public sealed class ZonioReadObserver : IZonioObserver
     {
         string nowUtc = WorkshopProtocol.FormatUtc(_clock.UtcNow);
         string baseUrl = (_options.UpstreamUrl ?? ZonioObserverOptions.DefaultUpstreamUrl).TrimEnd('/');
+        string prefix = NormalizePathPrefix(_options.UpstreamPathPrefix);
+        string apiBase = baseUrl + prefix;
 
-        JsonDocument? healthDoc = await TryGetJsonAsync($"{baseUrl}/ai/v1/health", ct);
+        JsonDocument? healthDoc = await TryGetJsonAsync($"{apiBase}/health", ct);
         if (healthDoc == null)
         {
             HandleUpstreamUnavailable(nowUtc);
@@ -242,9 +287,9 @@ public sealed class ZonioReadObserver : IZonioObserver
                     CloseCurrentRunIntoHistory(_knownRunId!);
                 }
 
-                JsonDocument? snapDoc = await TryGetJsonAsync($"{baseUrl}/ai/v1/snapshot", ct);
-                JsonDocument? sumDoc = await TryGetJsonAsync($"{baseUrl}/ai/v1/summary", ct);
-                JsonDocument? evtDoc = await TryGetJsonAsync($"{baseUrl}/ai/v1/events?limit={MaxEventBatchLimit}", ct);
+                JsonDocument? snapDoc = await TryGetJsonAsync($"{apiBase}/snapshot", ct);
+                JsonDocument? sumDoc = await TryGetJsonAsync($"{apiBase}/summary", ct);
+                JsonDocument? evtDoc = await TryGetJsonAsync($"{apiBase}/events?limit={MaxEventBatchLimit}", ct);
 
                 lock (_gate)
                 {
@@ -289,8 +334,8 @@ public sealed class ZonioReadObserver : IZonioObserver
             else
             {
                 string eventsUrl = string.IsNullOrWhiteSpace(_lastEventId)
-                    ? $"{baseUrl}/ai/v1/events?limit={MaxEventBatchLimit}"
-                    : $"{baseUrl}/ai/v1/events?since={Uri.EscapeDataString(_lastEventId)}&limit={MaxEventBatchLimit}";
+                    ? $"{apiBase}/events?limit={MaxEventBatchLimit}"
+                    : $"{apiBase}/events?since={Uri.EscapeDataString(_lastEventId)}&limit={MaxEventBatchLimit}";
 
                 using JsonDocument? evtDoc = await TryGetJsonAsync(eventsUrl, ct);
                 if (evtDoc == null)
@@ -325,8 +370,8 @@ public sealed class ZonioReadObserver : IZonioObserver
 
                 if (cursorEvicted || batchNonContiguous)
                 {
-                    using JsonDocument? fullSnap = await TryGetJsonAsync($"{baseUrl}/ai/v1/snapshot", ct);
-                    using JsonDocument? fullSum = await TryGetJsonAsync($"{baseUrl}/ai/v1/summary", ct);
+                    using JsonDocument? fullSnap = await TryGetJsonAsync($"{apiBase}/snapshot", ct);
+                    using JsonDocument? fullSum = await TryGetJsonAsync($"{apiBase}/summary", ct);
 
                     lock (_gate)
                     {
@@ -367,8 +412,8 @@ public sealed class ZonioReadObserver : IZonioObserver
                 else
                 {
                     string snapUrl = string.IsNullOrWhiteSpace(_lastEtag)
-                        ? $"{baseUrl}/ai/v1/snapshot?etag="
-                        : $"{baseUrl}/ai/v1/snapshot?etag={Uri.EscapeDataString(_lastEtag)}";
+                        ? $"{apiBase}/snapshot?etag="
+                        : $"{apiBase}/snapshot?etag={Uri.EscapeDataString(_lastEtag)}";
                     using JsonDocument? snapDoc = await TryGetJsonAsync(snapUrl, ct);
 
                     lock (_gate)

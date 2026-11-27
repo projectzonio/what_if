@@ -1,55 +1,23 @@
-using System.Globalization;
 using WhatIf.Workshop.Server;
 
-var options = new WorkshopServerOptions
+if (args.Any(a => a is "--help" or "-h"))
 {
-    SuppressConsoleLogging = true
-};
+    Console.WriteLine(
+        "Usage: WhatIf.Workshop.Server [--port <0..65535>] [--state-dir <dir>] [--data-dir <dir>] [--modules-file <file>] " +
+        "[--zonio-upstream-url <url>] [--zonio-upstream-prefix <prefix>] [--zonio-upstream-token-env <ENV_NAME>] " +
+        "[--zonio-dashboard-url <https-url>] [--zonio-poll-ms <ms>] [--zonio-runs-root <dir>]");
+    return 0;
+}
 
-for (int i = 0; i < args.Length; i++)
+WorkshopServerOptions options;
+try
 {
-    string arg = args[i];
-    string NextValue()
-    {
-        if (i + 1 >= args.Length)
-        {
-            throw new ArgumentException($"Missing value after '{arg}'.");
-        }
-        return args[++i];
-    }
-
-    try
-    {
-        switch (arg)
-        {
-            case "--port":
-                options.Port = int.Parse(NextValue(), CultureInfo.InvariantCulture);
-                break;
-            case "--state-dir":
-                options.StateDir = NextValue();
-                break;
-            case "--data-dir":
-                options.DataDir = NextValue();
-                break;
-            case "--modules-file":
-                options.ModulesFilePath = NextValue();
-                break;
-            case "--nologo":
-                break;
-            case "--help":
-            case "-h":
-                Console.WriteLine("Usage: WhatIf.Workshop.Server [--port <0..65535>] [--state-dir <dir>] [--data-dir <dir>] [--modules-file <file>]");
-                return 0;
-            default:
-                Console.Error.WriteLine($"Unknown argument '{arg}'.");
-                return 2;
-        }
-    }
-    catch (Exception ex)
-    {
-        Console.Error.WriteLine(ex.Message);
-        return 2;
-    }
+    options = WorkshopServerHost.ParseCliArgs(args);
+}
+catch (Exception ex)
+{
+    Console.Error.WriteLine(ex.Message);
+    return 2;
 }
 
 using var shutdownCts = new CancellationTokenSource();

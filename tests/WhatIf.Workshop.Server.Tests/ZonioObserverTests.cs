@@ -12,6 +12,9 @@ internal static class ZonioObserverTests
     {
         await TestReality2DefaultProfileDisablesZonioObserverAsync(repoRoot, check);
         await TestReality1StateMachineViewerAndWebSocketAsync(repoRoot, check);
+        await TestConfigurableUpstreamPrefixAndBearerTokenAsync(repoRoot, check);
+        TestCliArgsAndEnvPrecedence(check);
+        TestDashboardUrlHttpsValidation(repoRoot, check);
     }
 
     private static async Task TestReality2DefaultProfileDisablesZonioObserverAsync(
@@ -91,7 +94,6 @@ internal static class ZonioObserverTests
                 ZonioPollIntervalMs = 50,
                 ZonioPoolStatusPath = poolPath,
                 ZonioSupervisorAlarmsPath = alarmsPath,
-                ZonioDashboardUrl = "http://127.0.0.1:4173",
                 SuppressConsoleLogging = true
             });
             await host.StartAsync();
@@ -196,7 +198,7 @@ internal static class ZonioObserverTests
                 sWait != null && sWait.pendingDecisionSummary == "USER-001 pending",
                 sWait == null ? "timeout" : $"lab={sWait.labActivityState}");
 
-            // 8. Static /viewer/ endpoints (200 OK, UTF-8, no external CDN)
+            // 8. Static /viewer/ endpoints (200 OK, UTF-8, no external CDN, interactive controls, HTTPS-only dashboardUrl)
             using HttpResponseMessage htmlResp = await http.GetAsync(baseUrl + "/viewer/");
             string html = await htmlResp.Content.ReadAsStringAsync();
             using HttpResponseMessage jsResp = await http.GetAsync(baseUrl + "/viewer/viewer.js");
@@ -205,15 +207,30 @@ internal static class ZonioObserverTests
             bool noCdn = !html.Contains("cdn.", StringComparison.OrdinalIgnoreCase)
                 && !html.Contains("unpkg.com", StringComparison.OrdinalIgnoreCase)
                 && !js.Contains("cdn.", StringComparison.OrdinalIgnoreCase);
-            check("GET /viewer/ serves static HTML/JS/CSS with 0 external CDNs",
+            bool hasInteractiveControls = html.Contains("https://localhost:3000/home.html", StringComparison.Ordinal)
+                && html.Contains("toggle-pwm", StringComparison.Ordinal)
+                && html.Contains("toggle-lux", StringComparison.Ordinal)
+                && html.Contains("toggle-temp", StringComparison.Ordinal)
+                && html.Contains("Last 60", StringComparison.Ordinal)
+                && html.Contains("Last 200", StringComparison.Ordinal)
+                && html.Contains("All 600", StringComparison.Ordinal)
+                && html.Contains("window-offset", StringComparison.Ordinal)
+                && html.Contains("run-select", StringComparison.Ordinal)
+                && html.Contains("point-detail", StringComparison.Ordinal)
+                && js.Contains("protocol === \"https:\"", StringComparison.Ordinal)
+                && js.Contains("HTTPS-only", StringComparison.Ordinal)
+                && js.Contains("/v0/zonio/runs", StringComparison.Ordinal)
+                && !js.Contains("method: \"POST\"", StringComparison.OrdinalIgnoreCase);
+            check("GET /viewer/ serves static HTML/JS/CSS with 0 external CDNs, HTTPS-only check, and interactive controls",
                 htmlResp.StatusCode == HttpStatusCode.OK
                 && jsResp.StatusCode == HttpStatusCode.OK
                 && cssResp.StatusCode == HttpStatusCode.OK
                 && html.Contains("viewer.js", StringComparison.Ordinal)
                 && js.Contains("/v0/zonio/state", StringComparison.Ordinal)
                 && js.Contains("/v0/zonio/series", StringComparison.Ordinal)
-                && noCdn,
-                $"html={htmlResp.StatusCode}, js={jsResp.StatusCode}, css={cssResp.StatusCode}");
+                && noCdn
+                && hasInteractiveControls,
+                $"html={htmlResp.StatusCode}, js={jsResp.StatusCode}, css={cssResp.StatusCode}, interactive={hasInteractiveControls}");
 
             // 9. Verify 100% HTTP GET only on Zonio upstream
             bool onlyGet = mockZonio.ObservedMethods.All(m => string.Equals(m, "GET", StringComparison.OrdinalIgnoreCase));
@@ -228,6 +245,159 @@ internal static class ZonioObserverTests
             await mockZonio.DisposeAsync();
             TryDeleteDir(tempRoot);
         }
+    }
+
+    private static async Task TestConfigurableUpstreamPrefixAndBearerTokenAsync(
+        string repoRoot,
+        Action<string, bool, string> check)
+    {
+        string tempRoot = Path.Combine(repoRoot, "artifacts", "tmp", "wi033-prefix-" + Guid.NewGuid().ToString("N"));
+        string tempStateDir = Path.Combine(tempRoot, "state");
+        Directory.CreateDirectory(tempStateDir);
+
+        const string testToken = "test-readonly-token-value";
+        int mockPort = GetFreeTcpPort();
+        await using var mockZonio = new MockZonioUpstreamServer(mockPort, "/api/ai-bridge/v1");
+        mockZonio.SetRun("run_bridge_01", "running", "PASS", 3);
+        mockZonio.SetEvents(MakeEvent("evt_1", 1.0, 50.0, 910.0, 23.1));
+        mockZonio.Start();
+
+        try
+        {
+            string reality1Modules = Path.Combine(repoRoot, "data", "workshop", "modules.reality1.v0.json");
+            await using WorkshopServerHost host = WorkshopServerHost.Build(new WorkshopServerOptions
+            {
+                Port = 0,
+                DataDir = Path.Combine(repoRoot, "data", "workshop"),
+                StateDir = tempStateDir,
+                ModulesFilePath = reality1Modules,
+                ZonioUpstreamUrl = mockZonio.BaseUrl,
+                ZonioUpstreamPathPrefix = "/api/ai-bridge/v1/",
+                ZonioUpstreamBearerToken = testToken,
+                ZonioPollIntervalMs = 50,
+                SuppressConsoleLogging = true
+            });
+            await host.StartAsync();
+
+            using var http = new HttpClient();
+            string baseUrl = host.BaseUri.GetLeftPart(UriPartial.Authority);
+            ZonioStateResponse? state = await WaitForStateAsync(http, baseUrl, s => s.runId == "run_bridge_01" && s.lastEventId == "evt_1", 5000);
+
+            bool allGet = mockZonio.ObservedMethods.Count > 0
+                && mockZonio.ObservedMethods.All(m => string.Equals(m, "GET", StringComparison.OrdinalIgnoreCase));
+            bool allBearer = mockZonio.ObservedAuthHeaders.Count > 0
+                && mockZonio.ObservedAuthHeaders.All(h => string.Equals(h, $"Bearer {testToken}", StringComparison.Ordinal));
+            bool allPrefixed = mockZonio.ObservedPaths.Count > 0
+                && mockZonio.ObservedPaths.All(p => p.StartsWith("/api/ai-bridge/v1/", StringComparison.Ordinal));
+
+            check("Configurable UpstreamPathPrefix (/api/ai-bridge/v1) + Bearer token sends 100% GET with Authorization header",
+                state != null
+                && state.dashboardUrl == "https://localhost:3000/home.html"
+                && allGet
+                && allBearer
+                && allPrefixed,
+                state == null ? "timeout" : $"reqs={mockZonio.ObservedMethods.Count}, allGet={allGet}, allBearer={allBearer}, allPrefixed={allPrefixed}");
+
+            await host.StopAsync();
+        }
+        finally
+        {
+            await mockZonio.DisposeAsync();
+            TryDeleteDir(tempRoot);
+        }
+    }
+
+    private static void TestCliArgsAndEnvPrecedence(Action<string, bool, string> check)
+    {
+        var envMap = new Dictionary<string, string>(StringComparer.Ordinal)
+        {
+            ["ZONIO_UPSTREAM_URL"] = "http://127.0.0.1:4999",
+            ["ZONIO_UPSTREAM_PREFIX"] = "/env-prefix/",
+            ["ZONIO_UPSTREAM_TOKEN"] = "env-default-secret",
+            ["CUSTOM_ZONIO_TOKEN"] = "env-custom-secret",
+            ["ZONIO_DASHBOARD_URL"] = "https://env.example.local:3000/home.html",
+            ["ZONIO_POLL_MS"] = "250",
+            ["ZONIO_RUNS_ROOT"] = "D:/workspace/runs-env"
+        };
+        string? GetEnv(string name) => envMap.TryGetValue(name, out string? v) ? v : null;
+
+        WorkshopServerOptions fromEnv = WorkshopServerHost.ParseCliArgs(Array.Empty<string>(), GetEnv);
+        check("ParseCliArgs applies env fallbacks when CLI flags are omitted",
+            fromEnv.ZonioUpstreamUrl == "http://127.0.0.1:4999"
+            && fromEnv.ZonioUpstreamPathPrefix == "/env-prefix"
+            && fromEnv.ZonioUpstreamBearerToken == "env-default-secret"
+            && fromEnv.ZonioDashboardUrl == "https://env.example.local:3000/home.html"
+            && fromEnv.ZonioPollIntervalMs == 250
+            && fromEnv.ZonioRunsRoot == "D:/workspace/runs-env",
+            "");
+
+        WorkshopServerOptions fromCli = WorkshopServerHost.ParseCliArgs(new[]
+        {
+            "--zonio-upstream-url", "https://localhost:3000",
+            "--zonio-upstream-prefix", "/api/ai-bridge/v1/",
+            "--zonio-upstream-token-env", "CUSTOM_ZONIO_TOKEN",
+            "--zonio-dashboard-url", "https://localhost:3000/custom.html",
+            "--zonio-poll-ms", "100",
+            "--zonio-runs-root", "D:/workspace/runs-cli"
+        }, GetEnv);
+        check("ParseCliArgs gives CLI flags precedence over env variables",
+            fromCli.ZonioUpstreamUrl == "https://localhost:3000"
+            && fromCli.ZonioUpstreamPathPrefix == "/api/ai-bridge/v1"
+            && fromCli.ZonioUpstreamTokenEnv == "CUSTOM_ZONIO_TOKEN"
+            && fromCli.ZonioUpstreamBearerToken == "env-custom-secret"
+            && fromCli.ZonioDashboardUrl == "https://localhost:3000/custom.html"
+            && fromCli.ZonioPollIntervalMs == 100
+            && fromCli.ZonioRunsRoot == "D:/workspace/runs-cli",
+            "");
+    }
+
+    private static void TestDashboardUrlHttpsValidation(string repoRoot, Action<string, bool, string> check)
+    {
+        bool observerRejectedHttp = false;
+        try
+        {
+            _ = new ZonioReadObserver(new ZonioObserverOptions { DashboardUrl = "http://127.0.0.1:4173" });
+        }
+        catch (ArgumentException)
+        {
+            observerRejectedHttp = true;
+        }
+        check("ZonioReadObserver rejects http:// DashboardUrl with ArgumentException", observerRejectedHttp, "");
+
+        bool hostRejectedHttp = false;
+        try
+        {
+            _ = WorkshopServerHost.Build(new WorkshopServerOptions
+            {
+                Port = 0,
+                DataDir = Path.Combine(repoRoot, "data", "workshop"),
+                ZonioDashboardUrl = "http://127.0.0.1:4173",
+                SuppressConsoleLogging = true
+            });
+        }
+        catch (ArgumentException)
+        {
+            hostRejectedHttp = true;
+        }
+        check("WorkshopServerHost.Build rejects http:// ZonioDashboardUrl with ArgumentException", hostRejectedHttp, "");
+
+        bool cliRejectedHttp = false;
+        try
+        {
+            _ = WorkshopServerHost.ParseCliArgs(new[] { "--zonio-dashboard-url", "http://127.0.0.1:4173" });
+        }
+        catch (ArgumentException)
+        {
+            cliRejectedHttp = true;
+        }
+        check("ParseCliArgs rejects http:// --zonio-dashboard-url with ArgumentException", cliRejectedHttp, "");
+
+        string customHttps = ZonioReadObserver.ValidateDashboardUrl("https://zonio.local:8443/lab");
+        string defaultHttps = ZonioReadObserver.ValidateDashboardUrl(null);
+        check("ValidateDashboardUrl accepts https:// URLs and defaults to https://localhost:3000/home.html",
+            customHttps == "https://zonio.local:8443/lab"
+            && defaultHttps == "https://localhost:3000/home.html",
+            "");
     }
 
     private static async Task<ZonioStateResponse?> WaitForStateAsync(
@@ -312,6 +482,7 @@ internal static class ZonioObserverTests
     private sealed class MockZonioUpstreamServer : IAsyncDisposable
     {
         private readonly int _port;
+        private readonly string _pathPrefix;
         private readonly object _gate = new();
         private HttpListener? _listener;
         private CancellationTokenSource? _cts;
@@ -326,11 +497,14 @@ internal static class ZonioObserverTests
 
         public string BaseUrl => $"http://127.0.0.1:{_port}";
         public ConcurrentBag<string> ObservedMethods { get; } = new();
+        public ConcurrentBag<string> ObservedPaths { get; } = new();
+        public ConcurrentBag<string?> ObservedAuthHeaders { get; } = new();
         public int FullSnapshotCount { get; private set; }
 
-        public MockZonioUpstreamServer(int port)
+        public MockZonioUpstreamServer(int port, string pathPrefix = "/ai/v1")
         {
             _port = port;
+            _pathPrefix = pathPrefix.TrimEnd('/');
         }
 
         public void SetRun(string runId, string state, string verdict, int observations)
@@ -419,12 +593,14 @@ internal static class ZonioObserverTests
 
                 ObservedMethods.Add(ctx.Request.HttpMethod);
                 string path = ctx.Request.Url?.AbsolutePath ?? "/";
+                ObservedPaths.Add(path);
+                ObservedAuthHeaders.Add(ctx.Request.Headers["Authorization"]);
                 string query = ctx.Request.Url?.Query ?? "";
 
                 string json;
                 lock (_gate)
                 {
-                    if (path == "/ai/v1/health")
+                    if (path == $"{_pathPrefix}/health")
                     {
                         json = JsonSerializer.Serialize(new
                         {
@@ -438,7 +614,7 @@ internal static class ZonioObserverTests
                             problems = new { total = 0, recent = Array.Empty<object>() }
                         });
                     }
-                    else if (path == "/ai/v1/snapshot")
+                    else if (path == $"{_pathPrefix}/snapshot")
                     {
                         bool hasEtagParam = query.Contains("etag=", StringComparison.Ordinal);
                         if (!hasEtagParam)
@@ -464,7 +640,7 @@ internal static class ZonioObserverTests
                                 : JsonSerializer.Serialize(snap);
                         }
                     }
-                    else if (path == "/ai/v1/summary")
+                    else if (path == $"{_pathPrefix}/summary")
                     {
                         json = JsonSerializer.Serialize(new
                         {
@@ -473,7 +649,7 @@ internal static class ZonioObserverTests
                             counts = new { bySeverity = new { info = _events.Count, warn = 0, error = 0 } }
                         });
                     }
-                    else if (path == "/ai/v1/events")
+                    else if (path == $"{_pathPrefix}/events")
                     {
                         json = JsonSerializer.Serialize(new { runId = _runId, events = _events });
                         _events.Clear();
