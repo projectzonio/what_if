@@ -72,3 +72,6 @@
 
 ## Z review WI-032, kolo 1 (2026-11-27)
 - `engine-unity/WhatIf/Library/` a `engine-unity/WhatIf/UserSettings/` nejsou v `.gitignore`, takže po `build-client.ps1` blokuje `scripts/verify-hygiene.ps1` stovky souborů v `Library/` (worker `WI-032` si `ScriptAssemblies` odkládal do `artifacts/wi032/ScriptAssemblies` a `Library/`/`UserSettings/` mazal). Přidat do `.gitignore` v dalším úklidovém ticketu.
+
+## Z review WI-034, kolo 1 (2026-11-27)
+- `D:/workspace/zonio_app/simulace/fw_twin_cpp/build/fw_twin_grow_led_v4_candidate.exe` (z 21. 7. 2026) odmítá současný Gate config JSON (`500: {"status":"error"}`, `run-grow-led-soak.mjs:713`), takže živý `run-ab` (`ab_wi034_live`) skončil `INCONCLUSIVE` (`observations = 0`). Pro platné A/B srovnání kandidáta je potřeba v `zonio_app` přebuildit `*_candidate.exe` ze shodného FW schématu (patří mimo repo `what_if`).

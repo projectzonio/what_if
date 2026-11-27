@@ -83,7 +83,9 @@
         "WI-029",
         "WI-030",
         "WI-031",
-        "WI-032"
+        "WI-032",
+        "WI-033",
+        "WI-034"
       ]
     }
   ],
@@ -1660,7 +1662,7 @@
       "title": "WhatIf.Workshop.Server: read-only ZonioReadObserver, /v0/zonio/* a lehký .js zobrazovač /viewer/",
       "phase": "W2",
       "priority": "P0",
-      "status": "todo",
+      "status": "done",
       "dependencies": [
         "WI-028"
       ],
@@ -1687,16 +1689,24 @@
         "job_id": "20261127T100110139547Z_WI-030",
         "agent": "claude",
         "model": "sonnet",
-        "status": "pending",
-        "created_at": "2026-11-27T10:01:10Z"
-      }
+        "status": "complete",
+        "created_at": "2026-11-27T10:01:10Z",
+        "started_at": "2026-11-27T10:02:13Z",
+        "completed_at": "2026-11-27T10:14:54Z"
+      },
+      "evidence": [
+        "agent_pool/agents/claude/outbox/20261127T100110139547Z_WI-030.md",
+        "agent_pool/shared/reviews/WI-030.md"
+      ],
+      "reviewer": "claude-opus-orchestrator",
+      "reviewed_at": "2026-11-27T10:24:25Z"
     },
     {
       "id": "WI-031",
       "title": "Zonio Lab: opakovatelný A/B runner nad run-grow-led-soak.mjs (A/A, negativní kontrola, evidence pro pool)",
       "phase": "W2",
       "priority": "P0",
-      "status": "todo",
+      "status": "done",
       "dependencies": [
         "WI-029"
       ],
@@ -1723,16 +1733,24 @@
         "job_id": "20261127T100111942459Z_WI-031",
         "agent": "claude",
         "model": "sonnet",
-        "status": "pending",
-        "created_at": "2026-11-27T10:01:11Z"
-      }
+        "status": "complete",
+        "created_at": "2026-11-27T10:01:11Z",
+        "started_at": "2026-11-27T10:02:16Z",
+        "completed_at": "2026-11-27T10:15:28Z"
+      },
+      "evidence": [
+        "agent_pool/agents/claude/outbox/20261127T100111942459Z_WI-031.md",
+        "agent_pool/shared/reviews/WI-031.md"
+      ],
+      "reviewer": "claude-opus-orchestrator",
+      "reviewed_at": "2026-11-27T10:24:26Z"
     },
     {
       "id": "WI-032",
       "title": "Unity Dílna (Realita 1): nativní uGUI čtecí panel, 3D pracovní stůl a 5stavový NPC automat",
       "phase": "W2",
       "priority": "P0",
-      "status": "todo",
+      "status": "done",
       "dependencies": [
         "WI-027",
         "WI-030"
@@ -1755,7 +1773,156 @@
       "preferred_agent": "claude",
       "preferred_model": "sonnet",
       "write_scope": "engine-unity/WhatIf/Assets/Scripts/Workshop/**, engine-unity/WhatIf/Assets/Scenes/Workshop.unity, engine-unity/WhatIf/Assets/Scenes/Workshop.unity.meta, engine-unity/WhatIf/Assets/Editor/WorkshopBuilder.cs, engine-unity/WhatIf/Assets/Editor/WorkshopBuilder.cs.meta, tools/whatif-workshop/**",
-      "risks": "GPU-bound (Unity build + měření na notebooku); čeká na WI-027 (import) a WI-030 (server /v0/zonio/*)."
+      "risks": "GPU-bound (Unity build + měření na notebooku); čeká na WI-027 (import) a WI-030 (server /v0/zonio/*).",
+      "dispatch": {
+        "job_id": "20261127T102920443918Z_WI-032",
+        "agent": "claude",
+        "model": "sonnet",
+        "status": "complete",
+        "created_at": "2026-11-27T10:29:20Z",
+        "started_at": "2026-11-27T10:30:35Z",
+        "reworked_at": "2026-11-27T10:58:05Z",
+        "completed_at": "2026-11-27T11:14:48Z"
+      },
+      "history": [
+        {
+          "at": "2026-11-27T10:58:05Z",
+          "reason": "Dashboard je https only (vychozi https://localhost:3000/home.html, http:// odmitnout); viz brief Rework 1",
+          "dispatch": {
+            "job_id": "20261127T102920443918Z_WI-032",
+            "agent": "claude",
+            "model": "sonnet",
+            "status": "complete",
+            "created_at": "2026-11-27T10:29:20Z",
+            "started_at": "2026-11-27T10:30:35Z",
+            "completed_at": "2026-11-27T10:50:53Z"
+          },
+          "evidence": [
+            "agent_pool/agents/claude/outbox/20261127T102920443918Z_WI-032.md"
+          ],
+          "rework": true
+        }
+      ],
+      "evidence": [
+        "agent_pool/agents/claude/outbox/20261127T102920443918Z_WI-032.md",
+        "agent_pool/shared/reviews/WI-032.md"
+      ],
+      "reviewer": "claude-opus-orchestrator",
+      "reviewed_at": "2026-11-27T11:23:37Z"
+    },
+    {
+      "id": "WI-033",
+      "title": "WhatIf.Workshop.Server (Realita 1): konfigurovatelný upstream, HTTPS dashboardUrl a interaktivní /viewer/",
+      "phase": "W2",
+      "priority": "P0",
+      "status": "done",
+      "dependencies": [
+        "WI-030"
+      ],
+      "role": "Implementation",
+      "effort": "M",
+      "goal": "Uživatel 2026-11-27 ~12:00 rozhodl: upstream konfigurovatelný, dashboardUrl jen HTTPS (výchozí https://localhost:3000/home.html), zobrazovač Reality 1 plně interaktivní (výběr veličin, časové okno, výběr běhu, detail událostí bez zápisu do Zonia).",
+      "scope": [
+        "src/WhatIf.Workshop.Server/** (CLI/env pro ZonioUpstreamUrl, UpstreamPathPrefix, ZONIO_UPSTREAM_TOKEN, HTTPS-only DashboardUrl a interaktivní /viewer/) a tests/WhatIf.Workshop.Server.Tests/**."
+      ],
+      "acceptance": [
+        "Upstream (url, prefix včetně /api/ai-bridge/v1, Bearer auth přes env bez logování) a HTTPS dashboardUrl jsou konfigurovatelné přes CLI/env v WhatIf.Workshop.Server; výchozí :4174 + /ai/v1 zůstává.",
+        "http:// v dashboardUrl je odmítnuto (ArgumentException na serveru, blokováno v /viewer/); výchozí dashboardUrl = https://localhost:3000/home.html.",
+        "/viewer/ podporuje přepínání veličin, časové okno/zoom, výběr běhu z /v0/zonio/runs a detail bodu/gap bez zápisu do Zonia.",
+        "scripts/check.ps1, scripts/verify-hygiene.ps1 a tools/review/branch-scope.py exit 0."
+      ],
+      "verification": [
+        "Orchestrátor: WhatIf.Workshop.Server.Tests, kontrola https-only odmítnutí a nulového úniku tokenu."
+      ],
+      "preferred_agent": "claude",
+      "preferred_model": "sonnet",
+      "write_scope": "src/WhatIf.Workshop.Server/**, tests/WhatIf.Workshop.Server.Tests/**",
+      "risks": "Disjunktní se souběžným WI-032 Rework 1 (engine-unity/** a tools/whatif-workshop/** jsou read-only).",
+      "dispatch": {
+        "job_id": "20261127T105805956866Z_WI-033",
+        "agent": "claude",
+        "model": "sonnet",
+        "status": "complete",
+        "created_at": "2026-11-27T10:58:05Z",
+        "started_at": "2026-11-27T11:00:09Z",
+        "completed_at": "2026-11-27T11:15:51Z"
+      },
+      "evidence": [
+        "agent_pool/agents/claude/outbox/20261127T105805956866Z_WI-033.md",
+        "agent_pool/shared/reviews/WI-033.md"
+      ],
+      "reviewer": "claude-opus-orchestrator",
+      "reviewed_at": "2026-11-27T11:23:38Z"
+    },
+    {
+      "id": "WI-034",
+      "title": "Zonio Lab: CLI/env přepínače v run-grow-led-soak.mjs a plné A/B s *_candidate.exe",
+      "phase": "W2",
+      "priority": "P0",
+      "status": "done",
+      "dependencies": [
+        "WI-031"
+      ],
+      "role": "Implementation",
+      "effort": "M",
+      "goal": "Schváleno uživatelem 2026-11-27 ~12:00: doplnit do D:/workspace/zonio_app/simulace/fw_twin_cpp/viz/run-grow-led-soak.mjs zpětně kompatibilní --grow-led-exe/SOAK_GROW_LED_EXE, --weather-exe/SOAK_WEATHER_EXE, --out-dir/SOAK_TEMP_ROOT, --seed (lokální commit v zonio_app bez pushe) a provést plné A/B v tools/zonio-lab proti *_candidate.exe.",
+      "scope": [
+        "D:/workspace/zonio_app/simulace/fw_twin_cpp/viz/run-grow-led-soak.mjs (+ testy tamtéž, jen lokální commit bez pushe) a tools/zonio-lab/**."
+      ],
+      "acceptance": [
+        "run-grow-led-soak.mjs v zonio_app podporuje --grow-led-exe/SOAK_GROW_LED_EXE, --weather-exe/SOAK_WEATHER_EXE, --out-dir/SOAK_TEMP_ROOT a --seed zpětně kompatibilně; lokální commit bez pushe.",
+        "tools/zonio-lab/ provede živé krátké A/B porovnání baseline vs *_candidate.exe s odlišnými SHA-256 binárek, summary.json nese oba runId, oba páry SHA-256, seed a naměřené delty.",
+        "node tools/zonio-lab/test.mjs, scripts/check.ps1, scripts/verify-hygiene.ps1 a tools/review/branch-scope.py exit 0."
+      ],
+      "verification": [
+        "Orchestrátor: kontrola lokálního commitu v zonio_app (bez pushe), summary.json a odlišných SHA-256."
+      ],
+      "preferred_agent": "claude",
+      "preferred_model": "sonnet",
+      "write_scope": "tools/zonio-lab/**",
+      "risks": "V D:/workspace/zonio_app je zakázán git push; --out-dir musí zůstat na D:\\ (PD-007).",
+      "dispatch": {
+        "job_id": "20261127T112442238012Z_WI-034",
+        "agent": "claude",
+        "model": "sonnet",
+        "status": "complete",
+        "created_at": "2026-11-27T11:24:42Z",
+        "started_at": "2026-11-27T11:28:19Z",
+        "completed_at": "2026-11-27T11:34:58Z"
+      },
+      "evidence": [
+        "agent_pool/agents/claude/outbox/WI-034.md",
+        "agent_pool/shared/reviews/WI-034.md"
+      ],
+      "reviewer": "claude-opus-orchestrator",
+      "reviewed_at": "2026-11-27T11:38:57Z"
+    },
+    {
+      "id": "WI-035",
+      "title": "Úklid: přidat Unity Library/ a UserSettings/ do engine-unity/WhatIf/.gitignore",
+      "phase": "W2",
+      "priority": "P2",
+      "status": "todo",
+      "dependencies": [
+        "WI-032"
+      ],
+      "role": "Implementation",
+      "effort": "S",
+      "goal": "Follow-up z WI-032: engine-unity/WhatIf/.gitignore neobsahuje Unity generované složky Library/, UserSettings/, Temp/, Obj/, Logs/, .utmp/, takže po Unity buildu verify-hygiene.ps1 selhává na stovkách souborů v Library/.",
+      "scope": [
+        "engine-unity/WhatIf/.gitignore"
+      ],
+      "acceptance": [
+        "engine-unity/WhatIf/.gitignore ignoruje Library/, UserSettings/, Temp/, Obj/, Logs/ a .utmp/ (ověřeno přes git check-ignore -v i testovacím během verify-hygiene.ps1 nad dočasnými soubory v Library/ a UserSettings/, následně uklizenými).",
+        "scripts/check.ps1, scripts/verify-hygiene.ps1 a tools/review/branch-scope.py exit 0."
+      ],
+      "verification": [
+        "Orchestrátor: git check-ignore -v a verify-hygiene.ps1 + check.ps1."
+      ],
+      "preferred_agent": "claude",
+      "preferred_model": "sonnet",
+      "write_scope": "engine-unity/WhatIf/.gitignore",
+      "risks": "Malý úklidový ticket; nevyžaduje spuštění Unity Editoru ani GPU (--gpu no). Na disk C: nic nezapisovat (PD-007)."
     }
   ],
   "pool_path": "agent_pool",

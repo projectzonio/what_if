@@ -377,6 +377,17 @@
         "agent_pool/shared/reviews/WI-032.md",
         "agent_pool/shared/reviews/WI-033.md"
       ]
+    },
+    {
+      "id": "wi-zonio-lab-ab-candidate",
+      "query": "run-ab baseline-grow-led-exe SOAK_TEMP_ROOT fw_twin_grow_led_v4_candidate.exe --seed run-grow-led-soak",
+      "top": 5,
+      "expectedAny": [
+        "tools/zonio-lab/zonio-lab.mjs",
+        "wiki/entity/workshop.md",
+        "wiki/concept/external-tools-zonio.md",
+        "agent_pool/shared/reviews/WI-034.md"
+      ]
     }
   ]
 }
