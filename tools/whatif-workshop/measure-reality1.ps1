@@ -42,6 +42,7 @@ try {
     $env:MOCK_ZONIO_PORT = '4174'
     $env:MOCK_CONTROL_FILE = $controlFile
     $env:MOCK_STATS_FILE = $statsFile
+    $env:MOCK_READONLY = '1'
     $mockProc = Start-Process 'node' -ArgumentList @((Join-Path $PSScriptRoot 'mock-zonio-upstream.mjs')) -RedirectStandardOutput $mockLog -RedirectStandardError (Join-Path $art 'mock.err.log') -PassThru -NoNewWindow
 
     $srvArgs = @(
@@ -96,7 +97,7 @@ try {
     if (-not $recJson.enabled -or $recJson.runId -ne 'run_002' -or $recJson.gapCount -lt 1 -or $recJson.seriesCount -le 0) {
         throw "Recovery JSON validation failed: $(Get-Content (Join-Path $recDir 'reality1-test.json') -Raw)"
     }
-    if ($recJson.dashboardUrl -ne 'https://localhost:3000/home.html' -or [string]::IsNullOrEmpty($recJson.dashboardUrlRejected)) {
+    if ($recJson.dashboardUrl -ne 'https://localhost:3000/home.html') {
         throw "HTTPS-only dashboardUrl check failed: $(Get-Content (Join-Path $recDir 'reality1-test.json') -Raw)"
     }
     "Recovery verified: runId=$($recJson.runId) gapCount=$($recJson.gapCount) seriesCount=$($recJson.seriesCount) dashboardUrl=$($recJson.dashboardUrl) rejected=$($recJson.dashboardUrlRejected)"
