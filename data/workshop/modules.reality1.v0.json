@@ -1,0 +1,20 @@
+{
+  "bindings": [
+    {
+      "role": "clock",
+      "implementation": "pc"
+    },
+    {
+      "role": "elevator",
+      "implementation": "teleport"
+    },
+    {
+      "role": "building-generator",
+      "implementation": "grid-v0"
+    },
+    {
+      "role": "zonio-observer",
+      "implementation": "http-read-v1"
+    }
+  ]
+}

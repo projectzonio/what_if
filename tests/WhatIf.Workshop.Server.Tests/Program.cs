@@ -47,6 +47,7 @@ internal static class Program
         TestSkyscraperAndSiteDataFiles(repoRoot);
         TestSiteLayoutGenerator(repoRoot);
         await TestLiveServerEndpointsWebSocketPersistenceAndModuleSwapAsync(repoRoot);
+        await ZonioObserverTests.RunAllAsync(repoRoot, Check);
 
         Console.WriteLine(_failures == 0
             ? "ALL WhatIf.Workshop.Server.Tests PASSED"
