@@ -15,6 +15,10 @@
     {
       "role": "zonio-observer",
       "implementation": "http-read-v1"
+    },
+    {
+      "role": "zonio-unit-bridge",
+      "implementation": "http-bridge-v1"
     }
   ]
 }

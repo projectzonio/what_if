@@ -39,11 +39,13 @@ public sealed class WorkshopServerHost : IAsyncDisposable
     public const string SiteFileName = "site.v0.json";
     public const string ModulesFileName = "modules.v0.json";
     public const string ZonioObserverRole = ZonioReadObserver.RoleName;
+    public const string ZonioUnitBridgeRole = ZonioControlClient.RoleName;
 
     private readonly WebApplication _app;
     private readonly WorkshopEventHub _eventHub;
     private readonly WorkshopStateStore _stateStore;
     private readonly IZonioObserver? _zonioObserver;
+    private readonly IZonioUnitBridge? _zonioUnitBridge;
     private readonly List<string> _boundAddresses = new();
 
     public string DataDir { get; }
@@ -58,6 +60,7 @@ public sealed class WorkshopServerHost : IAsyncDisposable
         WorkshopEventHub eventHub,
         WorkshopStateStore stateStore,
         IZonioObserver? zonioObserver,
+        IZonioUnitBridge? zonioUnitBridge,
         string dataDir,
         string modulesFilePath)
     {
@@ -65,6 +68,7 @@ public sealed class WorkshopServerHost : IAsyncDisposable
         _eventHub = eventHub;
         _stateStore = stateStore;
         _zonioObserver = zonioObserver;
+        _zonioUnitBridge = zonioUnitBridge;
         DataDir = dataDir;
         ModulesFilePath = modulesFilePath;
     }
@@ -125,32 +129,44 @@ public sealed class WorkshopServerHost : IAsyncDisposable
             resolvedPollMs = ParsePositiveInt(envPollRaw, "ZONIO_POLL_MS");
         }
 
+        var stateStore = new WorkshopStateStore(stateDir);
         var moduleContext = new ModuleContext();
         ModuleRegistry registry = WorkshopDefaults.CreateRegistry(moduleContext);
+        var zonioOpts = new ZonioObserverOptions
+        {
+            UpstreamUrl = resolvedUpstreamUrl,
+            UpstreamPathPrefix = resolvedUpstreamPrefix,
+            UpstreamBearerToken = resolvedBearerToken,
+            RunsRoot = resolvedRunsRoot,
+            PollIntervalMs = resolvedPollMs,
+            PoolStatusPath = ResolveOptionalExistingPath(
+                effective.ZonioPoolStatusPath,
+                Path.Combine(repoRoot, ".planning", "what-if", "task_pool.json")),
+            SupervisorAlarmsPath = ResolveOptionalExistingPath(
+                effective.ZonioSupervisorAlarmsPath,
+                Path.Combine(repoRoot, "artifacts", "pool-supervisor", "alarms.jsonl")),
+            SupervisorStatePath = ResolveOptionalExistingPath(
+                effective.ZonioSupervisorStatePath,
+                Path.Combine(repoRoot, "artifacts", "pool-supervisor", "state.json")),
+            DashboardUrl = resolvedDashboardUrl
+        };
+
         registry.Register<IZonioObserver>(
             ZonioObserverRole,
             ZonioReadObserver.DefaultImplementation,
+            _ => new ZonioReadObserver(zonioOpts));
+
+        WorkshopEventHub? eventHub = null;
+        Dictionary<string, BuildingDef>? buildingsRef = null;
+        IClock? clockRef = null;
+        registry.Register<IZonioUnitBridge>(
+            ZonioUnitBridgeRole,
+            ZonioControlClient.DefaultImplementation,
             _ =>
             {
-                var zonioOpts = new ZonioObserverOptions
-                {
-                    UpstreamUrl = resolvedUpstreamUrl,
-                    UpstreamPathPrefix = resolvedUpstreamPrefix,
-                    UpstreamBearerToken = resolvedBearerToken,
-                    RunsRoot = resolvedRunsRoot,
-                    PollIntervalMs = resolvedPollMs,
-                    PoolStatusPath = ResolveOptionalExistingPath(
-                        effective.ZonioPoolStatusPath,
-                        Path.Combine(repoRoot, ".planning", "what-if", "task_pool.json")),
-                    SupervisorAlarmsPath = ResolveOptionalExistingPath(
-                        effective.ZonioSupervisorAlarmsPath,
-                        Path.Combine(repoRoot, "artifacts", "pool-supervisor", "alarms.jsonl")),
-                    SupervisorStatePath = ResolveOptionalExistingPath(
-                        effective.ZonioSupervisorStatePath,
-                        Path.Combine(repoRoot, "artifacts", "pool-supervisor", "state.json")),
-                    DashboardUrl = resolvedDashboardUrl
-                };
-                return new ZonioReadObserver(zonioOpts);
+                var requestStore = new ZonioRequestStore(stateDir);
+                var unitRegistry = new ZonioUnitRegistry(zonioOpts, requestStore, eventHub!, buildingsRef!, clockRef);
+                return new ZonioControlClient(zonioOpts, requestStore, unitRegistry, eventHub!, buildingsRef!, clockRef);
             });
         effective.ConfigureRegistry?.Invoke(registry);
 
@@ -167,6 +183,7 @@ public sealed class WorkshopServerHost : IAsyncDisposable
 
         var buildings = new Dictionary<string, BuildingDef>(StringComparer.Ordinal);
         var buildingHeaders = new Dictionary<string, BuildingHeaderResponse>(StringComparer.Ordinal);
+        buildingsRef = buildings;
 
         for (int i = 0; i < buildingFiles.Length; i++)
         {
@@ -185,15 +202,25 @@ public sealed class WorkshopServerHost : IAsyncDisposable
         ValidateSiteBuildings(site, buildings);
 
         IClock clock = registry.Resolve<IClock>(WorkshopRoles.Clock, selection, moduleContext);
+        clockRef = clock;
         IElevator elevator = registry.Resolve<IElevator>(WorkshopRoles.Elevator, selection, moduleContext);
+        eventHub = new WorkshopEventHub(clock);
+
         IZonioObserver? zonioObserver = null;
         if (selection.TryGet(ZonioObserverRole, out _))
         {
             zonioObserver = registry.Resolve<IZonioObserver>(ZonioObserverRole, selection, moduleContext);
         }
 
-        var stateStore = new WorkshopStateStore(stateDir);
-        var eventHub = new WorkshopEventHub(clock);
+        IZonioUnitBridge? zonioUnitBridge = null;
+        if (zonioObserver != null && selection.TryGet(ZonioUnitBridgeRole, out _))
+        {
+            zonioUnitBridge = registry.Resolve<IZonioUnitBridge>(ZonioUnitBridgeRole, selection, moduleContext);
+            if (zonioObserver is ZonioReadObserver concreteObserver)
+            {
+                concreteObserver.PollObservedAsync = zonioUnitBridge.OnPollObservedAsync;
+            }
+        }
 
         if (zonioObserver != null)
         {
@@ -253,9 +280,10 @@ public sealed class WorkshopServerHost : IAsyncDisposable
             stateStore,
             eventHub,
             zonioObserver,
+            zonioUnitBridge,
             viewerDir);
 
-        return new WorkshopServerHost(app, eventHub, stateStore, zonioObserver, dataDir, modulesPath);
+        return new WorkshopServerHost(app, eventHub, stateStore, zonioObserver, zonioUnitBridge, dataDir, modulesPath);
     }
 
     public async Task StartAsync(CancellationToken ct = default)
@@ -302,6 +330,10 @@ public sealed class WorkshopServerHost : IAsyncDisposable
         {
             await _zonioObserver.DisposeAsync();
         }
+        if (_zonioUnitBridge != null)
+        {
+            await _zonioUnitBridge.DisposeAsync();
+        }
         await _eventHub.DisposeAsync();
         await _app.DisposeAsync();
     }
@@ -318,6 +350,7 @@ public sealed class WorkshopServerHost : IAsyncDisposable
         WorkshopStateStore stateStore,
         WorkshopEventHub eventHub,
         IZonioObserver? zonioObserver,
+        IZonioUnitBridge? zonioUnitBridge,
         string viewerDir)
     {
         app.MapGet("/v0/health", (HttpContext ctx) =>
@@ -560,6 +593,99 @@ public sealed class WorkshopServerHost : IAsyncDisposable
             return WriteJsonAsync(ctx, StatusCodes.Status200OK, zonioObserver.GetRuns());
         });
 
+        app.MapGet("/v0/zonio/units", (HttpContext ctx) =>
+        {
+            if (zonioObserver == null)
+            {
+                return WriteErrorAsync(
+                    ctx,
+                    StatusCodes.Status404NotFound,
+                    "zonio-observer-disabled",
+                    "Role 'zonio-observer' is not enabled in the active ModuleSelection.");
+            }
+            if (zonioUnitBridge == null)
+            {
+                return WriteErrorAsync(
+                    ctx,
+                    StatusCodes.Status404NotFound,
+                    "zonio-unit-bridge-disabled",
+                    "Role 'zonio-unit-bridge' is not enabled in the active ModuleSelection.");
+            }
+            return WriteJsonAsync(ctx, StatusCodes.Status200OK, zonioUnitBridge.GetUnits());
+        });
+
+        app.MapPost("/v0/zonio/units", async (HttpContext ctx) =>
+        {
+            if (zonioObserver == null)
+            {
+                await WriteErrorAsync(ctx, StatusCodes.Status404NotFound, "zonio-observer-disabled", "Role 'zonio-observer' is not enabled in the active ModuleSelection.");
+                return;
+            }
+            if (zonioUnitBridge == null)
+            {
+                await WriteErrorAsync(ctx, StatusCodes.Status404NotFound, "zonio-unit-bridge-disabled", "Role 'zonio-unit-bridge' is not enabled in the active ModuleSelection.");
+                return;
+            }
+            string rawBody = await ReadBodyStringAsync(ctx);
+            string? hwToken = ctx.Request.Headers["x-fwtwin-hw-token"].FirstOrDefault();
+            ZonioControlOutcome outcome = await zonioUnitBridge.CreateUnitAsync(rawBody, hwToken, ctx.RequestAborted);
+            await WriteControlOutcomeAsync(ctx, outcome);
+        });
+
+        app.MapPost("/v0/zonio/units/{unitId}/remove", async (HttpContext ctx, string unitId) =>
+        {
+            if (zonioObserver == null)
+            {
+                await WriteErrorAsync(ctx, StatusCodes.Status404NotFound, "zonio-observer-disabled", "Role 'zonio-observer' is not enabled in the active ModuleSelection.");
+                return;
+            }
+            if (zonioUnitBridge == null)
+            {
+                await WriteErrorAsync(ctx, StatusCodes.Status404NotFound, "zonio-unit-bridge-disabled", "Role 'zonio-unit-bridge' is not enabled in the active ModuleSelection.");
+                return;
+            }
+            string rawBody = await ReadBodyStringAsync(ctx);
+            string? hwToken = ctx.Request.Headers["x-fwtwin-hw-token"].FirstOrDefault();
+            ZonioControlOutcome outcome = await zonioUnitBridge.RemoveUnitAsync(unitId, rawBody, hwToken, ctx.RequestAborted);
+            await WriteControlOutcomeAsync(ctx, outcome);
+        });
+
+        app.MapPost("/v0/zonio/links", async (HttpContext ctx) =>
+        {
+            if (zonioObserver == null)
+            {
+                await WriteErrorAsync(ctx, StatusCodes.Status404NotFound, "zonio-observer-disabled", "Role 'zonio-observer' is not enabled in the active ModuleSelection.");
+                return;
+            }
+            if (zonioUnitBridge == null)
+            {
+                await WriteErrorAsync(ctx, StatusCodes.Status404NotFound, "zonio-unit-bridge-disabled", "Role 'zonio-unit-bridge' is not enabled in the active ModuleSelection.");
+                return;
+            }
+            string rawBody = await ReadBodyStringAsync(ctx);
+            string? hwToken = ctx.Request.Headers["x-fwtwin-hw-token"].FirstOrDefault();
+            ZonioControlOutcome outcome = await zonioUnitBridge.LinkAsync(rawBody, hwToken, ctx.RequestAborted);
+            await WriteControlOutcomeAsync(ctx, outcome);
+        });
+
+        app.MapGet("/v0/zonio/requests/{requestId}", (HttpContext ctx, string requestId) =>
+        {
+            if (zonioObserver == null)
+            {
+                return WriteErrorAsync(ctx, StatusCodes.Status404NotFound, "zonio-observer-disabled", "Role 'zonio-observer' is not enabled in the active ModuleSelection.");
+            }
+            if (zonioUnitBridge == null)
+            {
+                return WriteErrorAsync(ctx, StatusCodes.Status404NotFound, "zonio-unit-bridge-disabled", "Role 'zonio-unit-bridge' is not enabled in the active ModuleSelection.");
+            }
+            ZonioAssemblyRequestResponse? req = zonioUnitBridge.GetRequest(requestId);
+            if (req == null)
+            {
+                return WriteErrorAsync(ctx, StatusCodes.Status404NotFound, "request-not-found", $"Unknown requestId '{requestId}'.");
+            }
+            return WriteJsonAsync(ctx, StatusCodes.Status200OK, req);
+        });
+
         app.MapGet("/viewer/", (HttpContext ctx) => WriteStaticFileAsync(ctx, Path.Combine(viewerDir, "index.html"), "text/html; charset=utf-8"));
         app.MapGet("/viewer/index.html", (HttpContext ctx) => WriteStaticFileAsync(ctx, Path.Combine(viewerDir, "index.html"), "text/html; charset=utf-8"));
         app.MapGet("/viewer/viewer.js", (HttpContext ctx) => WriteStaticFileAsync(ctx, Path.Combine(viewerDir, "viewer.js"), "application/javascript; charset=utf-8"));
@@ -652,6 +778,21 @@ public sealed class WorkshopServerHost : IAsyncDisposable
             throw new InvalidOperationException($"Failed to deserialize {typeof(T).Name} from '{path}'.");
         }
         return parsed;
+    }
+
+    private static async Task<string> ReadBodyStringAsync(HttpContext ctx)
+    {
+        using var reader = new StreamReader(ctx.Request.Body, Encoding.UTF8);
+        return await reader.ReadToEndAsync(ctx.RequestAborted);
+    }
+
+    private static Task WriteControlOutcomeAsync(HttpContext ctx, ZonioControlOutcome outcome)
+    {
+        if (outcome.Error != null)
+        {
+            return WriteJsonAsync(ctx, outcome.StatusCode, outcome.Error);
+        }
+        return WriteJsonAsync(ctx, outcome.StatusCode, outcome.Response);
     }
 
     private static Task WriteErrorAsync(HttpContext ctx, int statusCode, string code, string message)

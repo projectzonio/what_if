@@ -1,0 +1,1021 @@
+using System.Net;
+using System.Net.Http.Headers;
+using System.Text;
+using System.Text.Json;
+using System.Text.RegularExpressions;
+
+namespace WhatIf.Workshop.Server;
+
+public interface IZonioUnitBridge : IAsyncDisposable
+{
+    ZonioUnitsResponse GetUnits();
+    ZonioAssemblyRequestResponse? GetRequest(string requestId);
+    Task<ZonioControlOutcome> CreateUnitAsync(string rawBody, string? hwTokenHeader, CancellationToken ct);
+    Task<ZonioControlOutcome> RemoveUnitAsync(string unitId, string rawBody, string? hwTokenHeader, CancellationToken ct);
+    Task<ZonioControlOutcome> LinkAsync(string rawBody, string? hwTokenHeader, CancellationToken ct);
+    Task OnPollObservedAsync(ZonioReadObserver.ZonioPollObservation obs, CancellationToken ct);
+}
+
+public sealed class ZonioControlOutcome
+{
+    public int StatusCode { get; init; }
+    public ZonioAssemblyRequestResponse? Response { get; init; }
+    public ErrorResponse? Error { get; init; }
+}
+
+public sealed class ZonioControlClient : IZonioUnitBridge
+{
+    public const string RoleName = "zonio-unit-bridge";
+    public const string DefaultImplementation = "http-bridge-v1";
+    public const string SimUnitMacPrefix = "AA:BB:CC:DD:EE:";
+    public const int ProvisioningTimeoutMs = 45000; // navrh, nezmereno (contract §5.3)
+
+    private static readonly Regex IdempotencyKeyRegex = new(@"^[A-Za-z0-9_.:-]{1,128}$", RegexOptions.Compiled);
+
+    private readonly ZonioObserverOptions _options;
+    private readonly ZonioRequestStore _store;
+    private readonly ZonioUnitRegistry _registry;
+    private readonly WorkshopEventHub _eventHub;
+    private readonly IReadOnlyDictionary<string, BuildingDef> _buildings;
+    private readonly IClock _clock;
+    private readonly HttpClient _http;
+    private readonly CancellationTokenSource _cts = new();
+    private int _disposed;
+
+    public ZonioControlClient(
+        ZonioObserverOptions options,
+        ZonioRequestStore store,
+        ZonioUnitRegistry registry,
+        WorkshopEventHub eventHub,
+        IReadOnlyDictionary<string, BuildingDef> buildings,
+        IClock? clock = null)
+    {
+        _options = options ?? throw new ArgumentNullException(nameof(options));
+        _store = store ?? throw new ArgumentNullException(nameof(store));
+        _registry = registry ?? throw new ArgumentNullException(nameof(registry));
+        _eventHub = eventHub ?? throw new ArgumentNullException(nameof(eventHub));
+        _buildings = buildings ?? throw new ArgumentNullException(nameof(buildings));
+        _clock = clock ?? new SystemUtcClock();
+
+        int timeoutMs = Math.Max(500, _options.RequestTimeoutMs);
+        _http = new HttpClient { Timeout = TimeSpan.FromMilliseconds(timeoutMs) };
+        if (!string.IsNullOrWhiteSpace(_options.UpstreamBearerToken))
+        {
+            _http.DefaultRequestHeaders.Authorization =
+                new AuthenticationHeaderValue("Bearer", _options.UpstreamBearerToken.Trim());
+        }
+    }
+
+    public ZonioUnitsResponse GetUnits() => _registry.GetUnitsResponse();
+
+    public ZonioAssemblyRequestResponse? GetRequest(string requestId) => _store.GetRequestById(requestId);
+
+    public Task OnPollObservedAsync(ZonioReadObserver.ZonioPollObservation obs, CancellationToken ct) =>
+        _registry.OnPollObservedAsync(obs, ct);
+
+    public Task<ZonioControlOutcome> CreateUnitAsync(string rawBody, string? hwTokenHeader, CancellationToken ct)
+    {
+        JsonDocument doc;
+        try
+        {
+            doc = JsonDocument.Parse(rawBody);
+            if (doc.RootElement.ValueKind != JsonValueKind.Object)
+            {
+                doc.Dispose();
+                return Task.FromResult(Fail(400, "invalid-json", "Request body must be a JSON object."));
+            }
+        }
+        catch (JsonException ex)
+        {
+            return Task.FromResult(Fail(400, "invalid-json", ex.Message));
+        }
+
+        using (doc)
+        {
+            ZonioControlOutcome? secErr = ValidateSecurity(doc.RootElement, hwTokenHeader);
+            if (secErr != null)
+            {
+                return Task.FromResult(secErr);
+            }
+
+            ZonioCapabilities caps = _registry.GetCapabilities();
+            if (!caps.canAssemble)
+            {
+                return Task.FromResult(Fail(501, "write-upstream-readonly", "Zonio upstream is read-only or offline (capabilities.canAssemble == false)."));
+            }
+
+            ZonioCreateUnitRequest? req;
+            try
+            {
+                req = JsonSerializer.Deserialize<ZonioCreateUnitRequest>(rawBody, WorkshopProtocol.JsonOptions);
+            }
+            catch (JsonException ex)
+            {
+                return Task.FromResult(Fail(400, "invalid-json", ex.Message));
+            }
+
+            if (req == null || string.IsNullOrWhiteSpace(req.idempotencyKey) || !IdempotencyKeyRegex.IsMatch(req.idempotencyKey))
+            {
+                return Task.FromResult(Fail(400, "invalid-idempotency-key", "idempotencyKey must match ^[A-Za-z0-9_.:-]{1,128}$."));
+            }
+
+            string reqHash = ZonioRequestStore.ComputeCanonicalSha256(rawBody);
+            if (_store.TryGetByIdempotencyKey(req.idempotencyKey, reqHash, out ZonioAssemblyRequestResponse? replay, out bool hashMismatch))
+            {
+                if (hashMismatch)
+                {
+                    return Task.FromResult(Fail(409, "idempotency-key-mismatch", $"idempotencyKey '{req.idempotencyKey}' was already used with a different payload."));
+                }
+                return Task.FromResult(new ZonioControlOutcome { StatusCode = 200, Response = replay });
+            }
+
+            string currentRunId = _registry.GetCurrentRunId();
+            if (!string.IsNullOrWhiteSpace(req.expectedRunId) && !string.Equals(req.expectedRunId, currentRunId, StringComparison.Ordinal))
+            {
+                return Task.FromResult(Fail(409, "run-mismatch", $"expectedRunId '{req.expectedRunId}' does not match current runId '{currentRunId}'."));
+            }
+
+            if (string.IsNullOrWhiteSpace(req.family))
+            {
+                return Task.FromResult(Fail(422, "missing-family", "family must not be empty."));
+            }
+
+            ZonioUnitFamilyDef? familyDef = _registry.FindFamily(req.family);
+            if (_registry.HasAnyFamiliesCatalog() && familyDef == null)
+            {
+                return Task.FromResult(Fail(422, "unknown-family", $"Unknown Zonio unit family '{req.family}'."));
+            }
+
+            ZonioUnitPlacement placement = req.placement ?? new ZonioUnitPlacement();
+            if (string.IsNullOrWhiteSpace(placement.buildingId) || !_buildings.TryGetValue(placement.buildingId, out BuildingDef? building))
+            {
+                return Task.FromResult(Fail(404, "building-not-found", $"Unknown buildingId '{placement.buildingId}'."));
+            }
+
+            if (placement.floorIndex < 0 || placement.floorIndex >= building.floors.Length)
+            {
+                return Task.FromResult(Fail(404, "floor-not-found", $"Floor index {placement.floorIndex} is out of range for '{placement.buildingId}'."));
+            }
+
+            if (string.IsNullOrWhiteSpace(placement.slotId))
+            {
+                return Task.FromResult(Fail(422, "missing-slot", "placement.slotId must not be empty."));
+            }
+
+            FloorDef floor = building.floors[placement.floorIndex];
+            bool slotExists = false;
+            if (floor.slots != null)
+            {
+                for (int i = 0; i < floor.slots.Length; i++)
+                {
+                    if (string.Equals(floor.slots[i].id, placement.slotId, StringComparison.Ordinal))
+                    {
+                        slotExists = true;
+                        break;
+                    }
+                }
+            }
+            if (!slotExists)
+            {
+                return Task.FromResult(Fail(422, "slot-not-found", $"Unknown slotId '{placement.slotId}' on floor {placement.floorIndex}."));
+            }
+
+            if (_store.HasActiveSlotCollision(placement.buildingId, placement.floorIndex, placement.slotId))
+            {
+                return Task.FromResult(Fail(409, "slot-occupied", $"Slot '{placement.slotId}' on floor {placement.floorIndex} is already occupied."));
+            }
+
+            bool effectiveProvision = req.provision || (familyDef?.requiresGateProvisioning ?? false);
+            string unitId = "u_" + Guid.NewGuid().ToString("N")[..12];
+            string baseTopic = ExtractBaseTopic(doc.RootElement, req);
+            string nowUtc = WorkshopProtocol.FormatUtc(_clock.UtcNow);
+
+            ZonioAssemblyRequestResponse accepted = _store.CreateAcceptedRequest(
+                reqHash,
+                "create-unit",
+                unitId,
+                currentRunId,
+                req.idempotencyKey,
+                req.family,
+                placement,
+                nowUtc);
+
+            _ = Task.Run(() => ExecuteCreateUnitAsync(
+                accepted.requestId,
+                unitId,
+                req.family,
+                effectiveProvision,
+                req.autoGateConfig,
+                placement,
+                baseTopic,
+                req.idempotencyKey,
+                rawBody));
+
+            return Task.FromResult(new ZonioControlOutcome { StatusCode = 202, Response = accepted });
+        }
+    }
+
+    public Task<ZonioControlOutcome> RemoveUnitAsync(string unitId, string rawBody, string? hwTokenHeader, CancellationToken ct)
+    {
+        JsonDocument doc;
+        try
+        {
+            doc = JsonDocument.Parse(string.IsNullOrWhiteSpace(rawBody) ? "{}" : rawBody);
+            if (doc.RootElement.ValueKind != JsonValueKind.Object)
+            {
+                doc.Dispose();
+                return Task.FromResult(Fail(400, "invalid-json", "Request body must be a JSON object."));
+            }
+        }
+        catch (JsonException ex)
+        {
+            return Task.FromResult(Fail(400, "invalid-json", ex.Message));
+        }
+
+        using (doc)
+        {
+            ZonioControlOutcome? secErr = ValidateSecurity(doc.RootElement, hwTokenHeader);
+            if (secErr != null)
+            {
+                return Task.FromResult(secErr);
+            }
+
+            ZonioCapabilities caps = _registry.GetCapabilities();
+            if (!caps.canAssemble)
+            {
+                return Task.FromResult(Fail(501, "write-upstream-readonly", "Zonio upstream is read-only or offline (capabilities.canAssemble == false)."));
+            }
+
+            ZonioRemoveUnitRequest? req;
+            try
+            {
+                req = JsonSerializer.Deserialize<ZonioRemoveUnitRequest>(string.IsNullOrWhiteSpace(rawBody) ? "{}" : rawBody, WorkshopProtocol.JsonOptions);
+            }
+            catch (JsonException ex)
+            {
+                return Task.FromResult(Fail(400, "invalid-json", ex.Message));
+            }
+
+            if (req == null || string.IsNullOrWhiteSpace(req.idempotencyKey) || !IdempotencyKeyRegex.IsMatch(req.idempotencyKey))
+            {
+                return Task.FromResult(Fail(400, "invalid-idempotency-key", "idempotencyKey must match ^[A-Za-z0-9_.:-]{1,128}$."));
+            }
+
+            string reqHash = ZonioRequestStore.ComputeCanonicalSha256(
+                JsonSerializer.Serialize(new { unitId, body = doc.RootElement }, WorkshopProtocol.JsonOptions));
+
+            if (_store.TryGetByIdempotencyKey(req.idempotencyKey, reqHash, out ZonioAssemblyRequestResponse? replay, out bool hashMismatch))
+            {
+                if (hashMismatch)
+                {
+                    return Task.FromResult(Fail(409, "idempotency-key-mismatch", $"idempotencyKey '{req.idempotencyKey}' was already used with a different payload."));
+                }
+                return Task.FromResult(new ZonioControlOutcome { StatusCode = 200, Response = replay });
+            }
+
+            string currentRunId = _registry.GetCurrentRunId();
+            if (!string.IsNullOrWhiteSpace(req.expectedRunId) && !string.Equals(req.expectedRunId, currentRunId, StringComparison.Ordinal))
+            {
+                return Task.FromResult(Fail(409, "run-mismatch", $"expectedRunId '{req.expectedRunId}' does not match current runId '{currentRunId}'."));
+            }
+
+            ZonioUnitDescriptor? unit = _registry.FindUnit(unitId);
+            if (unit == null || string.Equals(unit.lifecycleState, "removed", StringComparison.Ordinal))
+            {
+                return Task.FromResult(Fail(404, "unit-not-found", $"Active unit '{unitId}' was not found."));
+            }
+
+            string nowUtc = WorkshopProtocol.FormatUtc(_clock.UtcNow);
+            ZonioAssemblyRequestResponse accepted = _store.CreateAcceptedRequest(
+                reqHash,
+                "remove-unit",
+                unitId,
+                currentRunId,
+                req.idempotencyKey,
+                unit.family,
+                unit.placement,
+                nowUtc);
+
+            _ = Task.Run(() => ExecuteRemoveUnitAsync(accepted.requestId, unit));
+            return Task.FromResult(new ZonioControlOutcome { StatusCode = 202, Response = accepted });
+        }
+    }
+
+    public Task<ZonioControlOutcome> LinkAsync(string rawBody, string? hwTokenHeader, CancellationToken ct)
+    {
+        JsonDocument doc;
+        try
+        {
+            doc = JsonDocument.Parse(rawBody);
+            if (doc.RootElement.ValueKind != JsonValueKind.Object)
+            {
+                doc.Dispose();
+                return Task.FromResult(Fail(400, "invalid-json", "Request body must be a JSON object."));
+            }
+        }
+        catch (JsonException ex)
+        {
+            return Task.FromResult(Fail(400, "invalid-json", ex.Message));
+        }
+
+        using (doc)
+        {
+            ZonioControlOutcome? secErr = ValidateSecurity(doc.RootElement, hwTokenHeader);
+            if (secErr != null)
+            {
+                return Task.FromResult(secErr);
+            }
+
+            ZonioCapabilities caps = _registry.GetCapabilities();
+            if (!caps.canAssemble)
+            {
+                return Task.FromResult(Fail(501, "write-upstream-readonly", "Zonio upstream is read-only or offline (capabilities.canAssemble == false)."));
+            }
+
+            ZonioLinkRequest? req;
+            try
+            {
+                req = JsonSerializer.Deserialize<ZonioLinkRequest>(rawBody, WorkshopProtocol.JsonOptions);
+            }
+            catch (JsonException ex)
+            {
+                return Task.FromResult(Fail(400, "invalid-json", ex.Message));
+            }
+
+            if (req == null || string.IsNullOrWhiteSpace(req.idempotencyKey) || !IdempotencyKeyRegex.IsMatch(req.idempotencyKey))
+            {
+                return Task.FromResult(Fail(400, "invalid-idempotency-key", "idempotencyKey must match ^[A-Za-z0-9_.:-]{1,128}$."));
+            }
+
+            string reqHash = ZonioRequestStore.ComputeCanonicalSha256(rawBody);
+            if (_store.TryGetByIdempotencyKey(req.idempotencyKey, reqHash, out ZonioAssemblyRequestResponse? replay, out bool hashMismatch))
+            {
+                if (hashMismatch)
+                {
+                    return Task.FromResult(Fail(409, "idempotency-key-mismatch", $"idempotencyKey '{req.idempotencyKey}' was already used with a different payload."));
+                }
+                return Task.FromResult(new ZonioControlOutcome { StatusCode = 200, Response = replay });
+            }
+
+            string currentRunId = _registry.GetCurrentRunId();
+            if (!string.IsNullOrWhiteSpace(req.expectedRunId) && !string.Equals(req.expectedRunId, currentRunId, StringComparison.Ordinal))
+            {
+                return Task.FromResult(Fail(409, "run-mismatch", $"expectedRunId '{req.expectedRunId}' does not match current runId '{currentRunId}'."));
+            }
+
+            if (string.Equals(req.kind, "link_bridge", StringComparison.Ordinal))
+            {
+                if (!caps.canLinkHttp)
+                {
+                    return Task.FromResult(Fail(501, "link-http-unsupported", "Direct HTTP LinkBridge actions are not supported by upstream (capabilities.canLinkHttp == false)."));
+                }
+            }
+            else if (string.Equals(req.kind, "home_binding", StringComparison.Ordinal))
+            {
+                if (!caps.canLinkHome)
+                {
+                    return Task.FromResult(Fail(501, "link-home-unsupported", "HomeBridge is not configured on upstream (capabilities.canLinkHome == false)."));
+                }
+                if (string.IsNullOrWhiteSpace(req.sourceUnitId) || _registry.FindUnit(req.sourceUnitId) == null)
+                {
+                    return Task.FromResult(Fail(404, "unit-not-found", $"Unknown sourceUnitId '{req.sourceUnitId}'."));
+                }
+            }
+            else
+            {
+                return Task.FromResult(Fail(422, "unsupported-link-kind", $"Unsupported link kind '{req.kind}'."));
+            }
+
+            string nowUtc = WorkshopProtocol.FormatUtc(_clock.UtcNow);
+            ZonioAssemblyRequestResponse accepted = _store.CreateAcceptedRequest(
+                reqHash,
+                "link",
+                req.sourceUnitId ?? "",
+                currentRunId,
+                req.idempotencyKey,
+                req.kind,
+                null,
+                nowUtc);
+
+            _ = Task.Run(() => ExecuteLinkAsync(accepted.requestId, req));
+            return Task.FromResult(new ZonioControlOutcome { StatusCode = 202, Response = accepted });
+        }
+    }
+
+    private async Task ExecuteCreateUnitAsync(
+        string requestId,
+        string unitId,
+        string family,
+        bool provision,
+        bool autoGateConfig,
+        ZonioUnitPlacement placement,
+        string baseTopic,
+        string idempotencyKey,
+        string rawBody)
+    {
+        CancellationToken ct = _cts.Token;
+        string apiBase = GetApiBase();
+
+        try
+        {
+            await UpdateAndBroadcastStatusAsync(requestId, r => r.response.status = "pending", ct);
+
+            if (provision && !string.Equals(family, "configgate", StringComparison.Ordinal))
+            {
+                bool hasConfigGate = false;
+                using (JsonDocument? snap = await TryGetJsonAsync($"{apiBase}/snapshot", ct))
+                {
+                    if (snap != null && HasRunningConfigGate(snap.RootElement))
+                    {
+                        hasConfigGate = true;
+                    }
+                }
+
+                if (!hasConfigGate)
+                {
+                    (int gateStatus, JsonDocument? gateMountDoc) = await PostControlAsync(apiBase, new { action = "fw.mount", family = "configgate", provision = true }, ct);
+                    using (gateMountDoc)
+                    {
+                        if (gateStatus < 200 || gateStatus >= 300 || gateMountDoc == null)
+                        {
+                            await RejectRequestAsync(requestId, "configgate-mount-failed", $"Failed to mount configgate (HTTP {gateStatus}).", ct);
+                            return;
+                        }
+                        string gateInstId = GetString(gateMountDoc.RootElement, "instanceId");
+                        (int scStatus, JsonDocument? scDoc) = await PostControlAsync(apiBase, new { action = "gate.selfconfig", instance = gateInstId }, ct);
+                        scDoc?.Dispose();
+                        if (scStatus < 200 || scStatus >= 300)
+                        {
+                            await RejectRequestAsync(requestId, "configgate-selfconfig-failed", $"gate.selfconfig failed (HTTP {scStatus}).", ct);
+                            return;
+                        }
+                    }
+                }
+            }
+
+            (int mountStatus, JsonDocument? mountDoc) = await PostControlAsync(apiBase, new { action = "fw.mount", family, provision }, ct);
+            string simInstanceId = "";
+            using (mountDoc)
+            {
+                if (mountStatus < 200 || mountStatus >= 300 || mountDoc == null)
+                {
+                    string err = mountDoc != null ? GetString(mountDoc.RootElement, "error") : "";
+                    await RejectRequestAsync(requestId, "fw-mount-failed", string.IsNullOrWhiteSpace(err) ? $"fw.mount failed (HTTP {mountStatus})." : err, ct);
+                    return;
+                }
+                simInstanceId = GetString(mountDoc.RootElement, "instanceId");
+            }
+
+            await UpdateAndBroadcastStatusAsync(requestId, r =>
+            {
+                r.simInstanceId = simInstanceId;
+                r.response.simInstanceId = simInstanceId;
+            }, ct);
+
+            if (provision && autoGateConfig && !string.Equals(family, "configgate", StringComparison.Ordinal))
+            {
+                string effectiveBaseTopic = !string.IsNullOrWhiteSpace(baseTopic)
+                    ? baseTopic
+                    : $"zonio/sim/fw_twin/workshop/{unitId}";
+
+                string? foundMac = await WaitForPendingGateMacAsync(apiBase, ct);
+                if (string.IsNullOrWhiteSpace(foundMac))
+                {
+                    await RejectRequestAsync(requestId, "gate-pending-timeout", "Timed out waiting for unit in /gate/pending.", ct);
+                    return;
+                }
+
+                if (!foundMac.StartsWith(SimUnitMacPrefix, StringComparison.OrdinalIgnoreCase))
+                {
+                    await RejectRequestAsync(requestId, "real-hardware-forbidden", $"Refused non-sandbox MAC '{foundMac}'.", ct);
+                    return;
+                }
+
+                object configPayload = BuildGateConfigPayload(rawBody, effectiveBaseTopic);
+                (int cfgStatus, JsonDocument? cfgDoc) = await PostControlAsync(apiBase, new
+                {
+                    action = "gate.configcmd",
+                    mac = foundMac,
+                    config = configPayload
+                }, ct);
+                cfgDoc?.Dispose();
+                if (cfgStatus < 200 || cfgStatus >= 300)
+                {
+                    await RejectRequestAsync(requestId, "gate-configcmd-failed", $"gate.configcmd failed (HTTP {cfgStatus}).", ct);
+                    return;
+                }
+
+                bool provisioned = await WaitForProvisionedConfirmAsync(apiBase, foundMac, simInstanceId, effectiveBaseTopic, ct);
+                if (!provisioned)
+                {
+                    await RejectRequestAsync(requestId, "gate-config-timeout", "Timed out waiting for Gate config success.", ct);
+                    return;
+                }
+            }
+            else
+            {
+                bool appeared = await WaitForInstanceInSnapshotAsync(apiBase, simInstanceId, ct);
+                if (!appeared)
+                {
+                    await RejectRequestAsync(requestId, "snapshot-confirm-timeout", "Timed out waiting for instance in snapshot.", ct);
+                    return;
+                }
+            }
+
+            string nowUtc = WorkshopProtocol.FormatUtc(_clock.UtcNow);
+            _registry.RegisterUnityUnitReservation(unitId, simInstanceId, family, provision, baseTopic, placement, idempotencyKey, nowUtc);
+            await UpdateAndBroadcastStatusAsync(requestId, r =>
+            {
+                r.simInstanceId = simInstanceId;
+                r.response.simInstanceId = simInstanceId;
+                r.response.status = "confirmed";
+            }, ct);
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+        }
+        catch (Exception ex)
+        {
+            await RejectRequestAsync(requestId, "control-error", ex.Message, ct);
+        }
+    }
+
+    private async Task ExecuteRemoveUnitAsync(string requestId, ZonioUnitDescriptor unit)
+    {
+        CancellationToken ct = _cts.Token;
+        string apiBase = GetApiBase();
+
+        try
+        {
+            await UpdateAndBroadcastStatusAsync(requestId, r =>
+            {
+                r.simInstanceId = unit.simInstanceId;
+                r.response.simInstanceId = unit.simInstanceId;
+                r.response.status = "pending";
+            }, ct);
+
+            if (!string.IsNullOrWhiteSpace(unit.simInstanceId))
+            {
+                (int status, JsonDocument? doc) = await PostControlAsync(apiBase, new { action = "fw.stop", instanceId = unit.simInstanceId }, ct);
+                doc?.Dispose();
+                if (status < 200 || status >= 300)
+                {
+                    await RejectRequestAsync(requestId, "fw-stop-failed", $"fw.stop failed (HTTP {status}).", ct);
+                    return;
+                }
+            }
+
+            _registry.MarkUnitRemovedLocally(unit.unitId, WorkshopProtocol.FormatUtc(_clock.UtcNow));
+            await UpdateAndBroadcastStatusAsync(requestId, r => r.response.status = "confirmed", ct);
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+        }
+        catch (Exception ex)
+        {
+            await RejectRequestAsync(requestId, "control-error", ex.Message, ct);
+        }
+    }
+
+    private async Task ExecuteLinkAsync(string requestId, ZonioLinkRequest req)
+    {
+        CancellationToken ct = _cts.Token;
+        string apiBase = GetApiBase();
+
+        try
+        {
+            await UpdateAndBroadcastStatusAsync(requestId, r => r.response.status = "pending", ct);
+
+            ZonioUnitDescriptor? src = _registry.FindUnit(req.sourceUnitId);
+            if (src == null)
+            {
+                await RejectRequestAsync(requestId, "unit-not-found", $"Unknown sourceUnitId '{req.sourceUnitId}'.", ct);
+                return;
+            }
+
+            if (string.Equals(req.kind, "home_binding", StringComparison.Ordinal))
+            {
+                string homeUnitId = string.IsNullOrWhiteSpace(req.homeUnitId) ? src.homeUnitId : req.homeUnitId;
+                (int bindStatus, JsonDocument? bindDoc) = await PostControlAsync(apiBase, new
+                {
+                    action = "home.bind",
+                    unitId = homeUnitId,
+                    instanceId = src.simInstanceId
+                }, ct);
+                bindDoc?.Dispose();
+                if (bindStatus < 200 || bindStatus >= 300)
+                {
+                    await RejectRequestAsync(requestId, "home-bind-failed", $"home.bind failed (HTTP {bindStatus}).", ct);
+                    return;
+                }
+
+                (int syncStatus, JsonDocument? syncDoc) = await PostControlAsync(apiBase, new { action = "home.links.sync" }, ct);
+                syncDoc?.Dispose();
+                if (syncStatus < 200 || syncStatus >= 300)
+                {
+                    await RejectRequestAsync(requestId, "home-links-sync-failed", $"home.links.sync failed (HTTP {syncStatus}).", ct);
+                    return;
+                }
+            }
+
+            await UpdateAndBroadcastStatusAsync(requestId, r => r.response.status = "confirmed", ct);
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+        }
+        catch (Exception ex)
+        {
+            await RejectRequestAsync(requestId, "control-error", ex.Message, ct);
+        }
+    }
+
+    private async Task<string?> WaitForPendingGateMacAsync(string apiBase, CancellationToken ct)
+    {
+        DateTime deadline = DateTime.UtcNow.AddMilliseconds(ProvisioningTimeoutMs);
+        while (DateTime.UtcNow < deadline && !ct.IsCancellationRequested)
+        {
+            using JsonDocument? doc = await TryGetJsonAsync($"{apiBase}/gate/pending", ct);
+            if (doc != null && doc.RootElement.TryGetProperty("devices", out JsonElement arr) && arr.ValueKind == JsonValueKind.Array)
+            {
+                foreach (JsonElement dev in arr.EnumerateArray())
+                {
+                    string mac = GetString(dev, "mac");
+                    bool hasSchema = dev.TryGetProperty("schema", out JsonElement sch)
+                        && (sch.ValueKind == JsonValueKind.True || sch.ValueKind == JsonValueKind.Object);
+                    if (!string.IsNullOrWhiteSpace(mac) && hasSchema)
+                    {
+                        return mac;
+                    }
+                }
+            }
+            await Task.Delay(50, ct);
+        }
+        return null;
+    }
+
+    private async Task<bool> WaitForProvisionedConfirmAsync(
+        string apiBase,
+        string mac,
+        string simInstanceId,
+        string baseTopic,
+        CancellationToken ct)
+    {
+        DateTime deadline = DateTime.UtcNow.AddMilliseconds(ProvisioningTimeoutMs);
+        while (DateTime.UtcNow < deadline && !ct.IsCancellationRequested)
+        {
+            using (JsonDocument? pend = await TryGetJsonAsync($"{apiBase}/gate/pending", ct))
+            {
+                if (pend != null && pend.RootElement.TryGetProperty("devices", out JsonElement arr) && arr.ValueKind == JsonValueKind.Array)
+                {
+                    foreach (JsonElement dev in arr.EnumerateArray())
+                    {
+                        if (string.Equals(GetString(dev, "mac"), mac, StringComparison.OrdinalIgnoreCase))
+                        {
+                            string st = "";
+                            if (dev.TryGetProperty("configStatus", out JsonElement cs))
+                            {
+                                st = cs.ValueKind == JsonValueKind.String ? (cs.GetString() ?? "") : GetString(cs, "status");
+                            }
+                            if (string.Equals(st, "success", StringComparison.OrdinalIgnoreCase))
+                            {
+                                return true;
+                            }
+                        }
+                    }
+                }
+            }
+
+            using (JsonDocument? snap = await TryGetJsonAsync($"{apiBase}/snapshot", ct))
+            {
+                if (snap != null && HasInstanceWithGateSuccess(snap.RootElement, mac, simInstanceId, baseTopic))
+                {
+                    return true;
+                }
+            }
+
+            await Task.Delay(50, ct);
+        }
+        return false;
+    }
+
+    private async Task<bool> WaitForInstanceInSnapshotAsync(string apiBase, string simInstanceId, CancellationToken ct)
+    {
+        DateTime deadline = DateTime.UtcNow.AddMilliseconds(ProvisioningTimeoutMs);
+        while (DateTime.UtcNow < deadline && !ct.IsCancellationRequested)
+        {
+            using JsonDocument? snap = await TryGetJsonAsync($"{apiBase}/snapshot", ct);
+            if (snap != null && HasRunningInstance(snap.RootElement, simInstanceId))
+            {
+                return true;
+            }
+            await Task.Delay(50, ct);
+        }
+        return false;
+    }
+
+    private static bool HasRunningConfigGate(JsonElement snapRoot)
+    {
+        JsonElement snap = UnwrapSnapshot(snapRoot);
+        if (!snap.TryGetProperty("instances", out JsonElement arr) || arr.ValueKind != JsonValueKind.Array)
+        {
+            return false;
+        }
+        foreach (JsonElement inst in arr.EnumerateArray())
+        {
+            bool exited = inst.TryGetProperty("exited", out JsonElement ex) && ex.ValueKind == JsonValueKind.True;
+            if (!exited && string.Equals(GetString(inst, "family"), "configgate", StringComparison.Ordinal))
+            {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static bool HasRunningInstance(JsonElement snapRoot, string simInstanceId)
+    {
+        JsonElement snap = UnwrapSnapshot(snapRoot);
+        if (!snap.TryGetProperty("instances", out JsonElement arr) || arr.ValueKind != JsonValueKind.Array)
+        {
+            return false;
+        }
+        foreach (JsonElement inst in arr.EnumerateArray())
+        {
+            bool exited = inst.TryGetProperty("exited", out JsonElement ex) && ex.ValueKind == JsonValueKind.True;
+            if (!exited && string.Equals(GetString(inst, "instanceId"), simInstanceId, StringComparison.Ordinal))
+            {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static bool HasInstanceWithGateSuccess(JsonElement snapRoot, string mac, string simInstanceId, string baseTopic)
+    {
+        JsonElement snap = UnwrapSnapshot(snapRoot);
+        if (snap.TryGetProperty("gate", out JsonElement gate)
+            && gate.ValueKind == JsonValueKind.Object
+            && gate.TryGetProperty("pending", out JsonElement pend)
+            && pend.ValueKind == JsonValueKind.Array)
+        {
+            foreach (JsonElement p in pend.EnumerateArray())
+            {
+                if (string.Equals(GetString(p, "mac"), mac, StringComparison.OrdinalIgnoreCase)
+                    && string.Equals(GetString(p, "configStatus"), "success", StringComparison.OrdinalIgnoreCase))
+                {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    private static JsonElement UnwrapSnapshot(JsonElement root)
+    {
+        if (root.TryGetProperty("snapshot", out JsonElement inner) && inner.ValueKind == JsonValueKind.Object)
+        {
+            return inner;
+        }
+        return root;
+    }
+
+    private static object BuildGateConfigPayload(string rawBody, string effectiveBaseTopic)
+    {
+        try
+        {
+            using JsonDocument doc = JsonDocument.Parse(rawBody);
+            if (doc.RootElement.TryGetProperty("config", out JsonElement cfg) && cfg.ValueKind == JsonValueKind.Object)
+            {
+                var dict = JsonSerializer.Deserialize<Dictionary<string, object>>(cfg.GetRawText()) ?? new Dictionary<string, object>();
+                dict["mqtt"] = new Dictionary<string, object> { ["base_topic"] = effectiveBaseTopic };
+                return dict;
+            }
+        }
+        catch
+        {
+        }
+        return new { mqtt = new { base_topic = effectiveBaseTopic } };
+    }
+
+    private async Task UpdateAndBroadcastStatusAsync(string requestId, Action<ZonioAssemblyRequestRecord> mutate, CancellationToken ct)
+    {
+        string nowUtc = WorkshopProtocol.FormatUtc(_clock.UtcNow);
+        ZonioAssemblyRequestResponse? updated = _store.UpdateRequest(requestId, mutate, nowUtc);
+        if (updated != null)
+        {
+            await _eventHub.BroadcastZonioRequestStatusAsync(new ZonioRequestStatusEventMessage
+            {
+                protocol = WorkshopProtocol.Version,
+                type = "zonio-request-status",
+                request = updated
+            }, ct);
+        }
+    }
+
+    private Task RejectRequestAsync(string requestId, string errorCode, string message, CancellationToken ct) =>
+        UpdateAndBroadcastStatusAsync(requestId, r =>
+        {
+            r.response.status = "rejected";
+            r.response.errorCode = errorCode;
+            r.response.message = message;
+        }, ct);
+
+    private async Task<(int Status, JsonDocument? Doc)> PostControlAsync(string apiBase, object payload, CancellationToken ct)
+    {
+        string json = JsonSerializer.Serialize(payload, WorkshopProtocol.JsonOptions);
+        using var content = new StringContent(json, Encoding.UTF8, "application/json");
+        using HttpResponseMessage resp = await _http.PostAsync($"{apiBase}/control", content, ct);
+        string body = await resp.Content.ReadAsStringAsync(ct);
+        JsonDocument? doc = null;
+        if (!string.IsNullOrWhiteSpace(body))
+        {
+            try
+            {
+                doc = JsonDocument.Parse(body);
+            }
+            catch
+            {
+            }
+        }
+        return ((int)resp.StatusCode, doc);
+    }
+
+    private async Task<JsonDocument?> TryGetJsonAsync(string url, CancellationToken ct)
+    {
+        try
+        {
+            using HttpResponseMessage resp = await _http.GetAsync(url, ct);
+            if (!resp.IsSuccessStatusCode)
+            {
+                return null;
+            }
+            string json = await resp.Content.ReadAsStringAsync(ct);
+            return JsonDocument.Parse(json);
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
+    private string GetApiBase()
+    {
+        string baseUrl = (_options.UpstreamUrl ?? ZonioObserverOptions.DefaultUpstreamUrl).TrimEnd('/');
+        string prefix = ZonioReadObserver.NormalizePathPrefix(_options.UpstreamPathPrefix);
+        return baseUrl + prefix;
+    }
+
+    private static ZonioControlOutcome? ValidateSecurity(JsonElement root, string? hwTokenHeader)
+    {
+        if (!string.IsNullOrWhiteSpace(hwTokenHeader))
+        {
+            return Fail(403, "real-hardware-forbidden", "Real-hardware token header is forbidden in Workshop.");
+        }
+
+        return ValidateElementRecursive(root);
+    }
+
+    private static ZonioControlOutcome? ValidateElementRecursive(JsonElement el)
+    {
+        switch (el.ValueKind)
+        {
+            case JsonValueKind.Object:
+                foreach (JsonProperty prop in el.EnumerateObject())
+                {
+                    if (string.Equals(prop.Name, "action", StringComparison.OrdinalIgnoreCase)
+                        && prop.Value.ValueKind == JsonValueKind.String
+                        && string.Equals(prop.Value.GetString(), "gate.configcmd.real", StringComparison.OrdinalIgnoreCase))
+                    {
+                        return Fail(403, "real-hardware-forbidden", "Action 'gate.configcmd.real' is forbidden in Workshop.");
+                    }
+
+                    if (string.Equals(prop.Name, "x-fwtwin-hw-token", StringComparison.OrdinalIgnoreCase)
+                        && prop.Value.ValueKind == JsonValueKind.String
+                        && !string.IsNullOrWhiteSpace(prop.Value.GetString()))
+                    {
+                        return Fail(403, "real-hardware-forbidden", "Real-hardware token is forbidden in Workshop.");
+                    }
+
+                    if (string.Equals(prop.Name, "mac", StringComparison.OrdinalIgnoreCase)
+                        && prop.Value.ValueKind == JsonValueKind.String)
+                    {
+                        string mac = (prop.Value.GetString() ?? "").Trim();
+                        if (!string.IsNullOrEmpty(mac) && !mac.StartsWith(SimUnitMacPrefix, StringComparison.OrdinalIgnoreCase))
+                        {
+                            return Fail(403, "real-hardware-forbidden", $"MAC '{mac}' is outside sandbox prefix '{SimUnitMacPrefix}'.");
+                        }
+                    }
+
+                    if ((string.Equals(prop.Name, "base_topic", StringComparison.OrdinalIgnoreCase)
+                            || string.Equals(prop.Name, "baseTopic", StringComparison.OrdinalIgnoreCase))
+                        && prop.Value.ValueKind == JsonValueKind.String)
+                    {
+                        string topic = (prop.Value.GetString() ?? "").Trim();
+                        if (!string.IsNullOrEmpty(topic) && !IsValidSandboxBaseTopic(topic))
+                        {
+                            return Fail(403, "sandbox-prefix-required", $"base_topic '{topic}' must start with 'zonio/sim/' and be <= 63 UTF-8 bytes.");
+                        }
+                    }
+
+                    ZonioControlOutcome? nested = ValidateElementRecursive(prop.Value);
+                    if (nested != null)
+                    {
+                        return nested;
+                    }
+                }
+                return null;
+
+            case JsonValueKind.Array:
+                foreach (JsonElement item in el.EnumerateArray())
+                {
+                    ZonioControlOutcome? nested = ValidateElementRecursive(item);
+                    if (nested != null)
+                    {
+                        return nested;
+                    }
+                }
+                return null;
+
+            default:
+                return null;
+        }
+    }
+
+    private static bool IsValidSandboxBaseTopic(string topic)
+    {
+        if (!topic.StartsWith("zonio/sim/", StringComparison.Ordinal))
+        {
+            return false;
+        }
+        if (topic.Length <= "zonio/sim/".Length)
+        {
+            return false;
+        }
+        if (topic.Contains("..", StringComparison.Ordinal) || topic.Contains('#') || topic.Contains('+'))
+        {
+            return false;
+        }
+        return Encoding.UTF8.GetByteCount(topic) <= 63;
+    }
+
+    private static string ExtractBaseTopic(JsonElement root, ZonioCreateUnitRequest req)
+    {
+        if (!string.IsNullOrWhiteSpace(req.config?.mqtt?.base_topic))
+        {
+            return req.config.mqtt.base_topic.Trim();
+        }
+        if (root.TryGetProperty("config", out JsonElement cfg)
+            && cfg.ValueKind == JsonValueKind.Object
+            && cfg.TryGetProperty("mqtt", out JsonElement mqtt)
+            && mqtt.ValueKind == JsonValueKind.Object)
+        {
+            string bt = GetString(mqtt, "base_topic");
+            if (!string.IsNullOrWhiteSpace(bt))
+            {
+                return bt.Trim();
+            }
+        }
+        return "";
+    }
+
+    private static ZonioControlOutcome Fail(int statusCode, string error, string message) => new()
+    {
+        StatusCode = statusCode,
+        Error = new ErrorResponse
+        {
+            protocol = WorkshopProtocol.Version,
+            error = error,
+            message = message
+        }
+    };
+
+    private static string GetString(JsonElement el, string prop)
+    {
+        if (el.ValueKind == JsonValueKind.Object && el.TryGetProperty(prop, out JsonElement val) && val.ValueKind == JsonValueKind.String)
+        {
+            return val.GetString() ?? "";
+        }
+        return "";
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        if (Interlocked.Exchange(ref _disposed, 1) != 0)
+        {
+            return;
+        }
+        _cts.Cancel();
+        await _registry.DisposeAsync();
+        _http.Dispose();
+        _cts.Dispose();
+    }
+
+    private sealed class SystemUtcClock : IClock
+    {
+        public string Source => "pc";
+        public DateTime UtcNow => DateTime.UtcNow;
+    }
+}
