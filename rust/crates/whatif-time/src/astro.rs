@@ -325,6 +325,8 @@ impl Ut1 {
     /// Note: around a positive leap second, the inserted second (`23:59:60.x`) and the first
     /// second after insertion (`00:00:00.x` of the next day) map to the same `UT1` for a given
     /// `dut1` and are indistinguishable; this method returns `Err(AstroError::AmbiguousUt1)`.
+    /// In the skipped second (`23:59:59.x`) of a negative leap-second day, this method returns
+    /// `Err(AstroError::Leap(LeapError::InvalidUtcSecond))`.
     /// The unambiguous path is [`Ut1::to_tai`] with `dta = UT1 - TAI` followed by [`Tai::to_utc`].
     pub fn to_utc(
         self,
@@ -386,7 +388,7 @@ impl Ut1 {
 
         match valid {
             Some(res) => Ok(res),
-            None => Err(last_err.unwrap_or(AstroError::Leap(LeapError::Before1972))),
+            None => Err(last_err.unwrap_or(AstroError::Leap(LeapError::InvalidUtcSecond))),
         }
     }
 }
