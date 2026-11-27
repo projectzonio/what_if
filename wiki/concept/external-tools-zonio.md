@@ -12,6 +12,9 @@ sources:
   - experiments/zonio-lab-ab/summary.json
   - agent_pool/shared/reviews/WI-036.md
   - agent_pool/shared/reviews/WI-039.md
+  - tools/zonio-lab/test-reality1-live.ps1
+  - experiments/zonio-lab-ab/REALITY1-LIVE-E2E.md
+  - agent_pool/shared/reviews/WI-044.md
 updated: 2026-11-27
 last_verified: 2026-10-19
 status: implemented
@@ -63,5 +66,5 @@ Cesty jsou Windows absolutní; `Z` = `D:\workspace\zonio_app\tools`.
   ticketů („test, který na kódu před opravou selže").
 - **Katalog úkonů** (Zonio `agent-capabilities`): tahle stránka je jeho
   race_game obdoba — formulace úkonem a co nástroj odmítá.
-- **Zonio Lab (Realita 1) v Dílně:** čtecí kontrakt, `/v0/zonio/*`, `/viewer/` a A/B wrapper `tools/zonio-lab/` (`run-aa`, `run-ab`, `run-negative`, `compare` nad `run-grow-led-soak.mjs`; od `WI-034` po schválení uživatelem se zpětně kompatibilními `--grow-led-exe`/`--weather-exe`/`--out-dir`/`--seed` v lokálním commitu `zonio_app/simulace` bez pushe; v `WI-036` přebuilděny `*_candidate.exe` s lokální opravou `build_grow_led_v4.ps1` a živý běh `ab_wi036_live` `30 s` prošel `PASS` s `observations = 15` na obou větvích; v `WI-039` lokální commit `c68dee6` v `zonio_app/simulace` bez pushe přidal `link.create`, `link.remove`, `fw.close` a `/ai/v1/families` do `fw_twin_cpp/viz/{ai-routes.mjs,server.mjs}` se zachováním `assertSandboxPrefix`) viz [[workshop]].
+- **Zonio Lab (Realita 1) v Dílně:** čtecí kontrakt, `/v0/zonio/*`, `/viewer/` a A/B wrapper `tools/zonio-lab/` (`run-aa`, `run-ab`, `run-negative`, `compare` nad `run-grow-led-soak.mjs`; od `WI-034` po schválení uživatelem se zpětně kompatibilními `--grow-led-exe`/`--weather-exe`/`--out-dir`/`--seed` v lokálním commitu `zonio_app/simulace` bez pushe; v `WI-036` přebuilděny `*_candidate.exe` s lokální opravou `build_grow_led_v4.ps1` a živý běh `ab_wi036_live` `30 s` prošel `PASS` s `observations = 15` na obou větvích; v `WI-039` lokální commit `c68dee6` v `zonio_app/simulace` bez pushe přidal `link.create`, `link.remove`, `fw.close` a `/ai/v1/families` do `fw_twin_cpp/viz/{ai-routes.mjs,server.mjs}` se zachováním `assertSandboxPrefix`; v `WI-044` ověřil `test-reality1-live.ps1` živé propojení proti `viz/server.mjs` s izolací přes `MQTT_BROKER_URL=127.0.0.1` + `MQTT_BROKER_PORT=1883` podle `viz/env.mjs:97-100`) viz [[workshop]].
 - **Obsidian konvence** wiki: [[obsidian-wiki-conventions]].

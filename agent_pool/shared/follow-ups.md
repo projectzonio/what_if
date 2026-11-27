@@ -68,7 +68,7 @@
 - [x] (D-033) `architecture/contracts/PLANET_SECTOR.md:3`, `:149`: po přijetí kontraktu uživatelem doplnit výsledek WI-022 (Rust, D-032); větev „C# v témže procesu“ je bezpředmětná.
 
 ## Z review WI-026, kolo 2 (2026-11-25)
-- `rust/crates/whatif-time/src/leap.rs` `LeapTable::parse` přijme skok DTAI jiný než +1 (i záporný); `Ut1::to_utc` pak v mezeře záporné přestupné sekundy vrátí zavádějící `Before1972`. Při příští změně souboru odmítnout jako chybu formátu, nebo záporný skok podporovat s vlastním testem.
+- [x] (WI-045) `rust/crates/whatif-time/src/leap.rs` `LeapTable::parse` přijme skok DTAI jiný než +1 (i záporný); `Ut1::to_utc` pak v mezeře záporné přestupné sekundy vrátí zavádějící `Before1972`. Při příští změně souboru odmítnout jako chybu formátu, nebo záporný skok podporovat s vlastním testem.
 
 ## Z review WI-032, kolo 1 (2026-11-27)
 - [x] (WI-035) `engine-unity/WhatIf/Library/` a `engine-unity/WhatIf/UserSettings/` nejsou v `.gitignore`, takže po `build-client.ps1` blokuje `scripts/verify-hygiene.ps1` stovky souborů v `Library/` (worker `WI-032` si `ScriptAssemblies` odkládal do `artifacts/wi032/ScriptAssemblies` a `Library/`/`UserSettings/` mazal). Přidat do `.gitignore` v dalším úklidovém ticketu.

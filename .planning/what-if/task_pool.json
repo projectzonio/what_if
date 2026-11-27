@@ -2172,7 +2172,7 @@
       "title": "Dílna Elektro (research): architektura hratelné a generovatelné elektro vrstvy (komponenty s ID, svorky, trasy, úpravy budov)",
       "phase": "W2",
       "priority": "P1",
-      "status": "todo",
+      "status": "done",
       "dependencies": [
         "WI-040"
       ],
@@ -2194,21 +2194,28 @@
       "preferred_model": "sonnet",
       "write_scope": "research/claude/wi041-elektro-architecture.md",
       "risks": "Implementační elektro tickety z tohoto researche zůstávají po validaci blokované až do ručního schválení uživatele (elektrikář z povolání).",
-      "evidence": [],
+      "evidence": [
+        "agent_pool/agents/claude/outbox/20261127T132800Z_WI-041.md",
+        "agent_pool/shared/reviews/WI-041.md"
+      ],
       "dispatch": {
         "job_id": "20261127T132245565717Z_WI-041",
         "agent": "claude",
         "model": "sonnet",
-        "status": "pending",
-        "created_at": "2026-11-27T13:22:45Z"
-      }
+        "status": "complete",
+        "created_at": "2026-11-27T13:22:45Z",
+        "started_at": "2026-11-27T13:26:13Z",
+        "completed_at": "2026-11-27T13:28:41Z"
+      },
+      "reviewer": "gemini-4-hydrogen-high-orchestrator",
+      "reviewed_at": "2026-11-27T13:36:21Z"
     },
     {
       "id": "WI-042",
       "title": "Dílna Elektro (research): přímé/nepřímé měření s MTP, HDO K1 / N 0 %, oddělovací relé a výrobny do 100 kW",
       "phase": "W2",
       "priority": "P1",
-      "status": "todo",
+      "status": "done",
       "dependencies": [
         "WI-040"
       ],
@@ -2230,14 +2237,21 @@
       "preferred_model": "sonnet",
       "write_scope": "research/claude/wi042-elektro-mtp-hdo.md",
       "risks": "Nestahovat PDF ani binárky; normové limity bez otevřeného primárního HTML zdroje nebrat jako fakt a předložit uživateli k potvrzení.",
-      "evidence": [],
+      "evidence": [
+        "agent_pool/agents/claude/outbox/20261127T132247398234Z_WI-042.md",
+        "agent_pool/shared/reviews/WI-042.md"
+      ],
       "dispatch": {
         "job_id": "20261127T132247398234Z_WI-042",
         "agent": "claude",
         "model": "sonnet",
-        "status": "pending",
-        "created_at": "2026-11-27T13:22:47Z"
-      }
+        "status": "complete",
+        "created_at": "2026-11-27T13:22:47Z",
+        "started_at": "2026-11-27T13:25:18Z",
+        "completed_at": "2026-11-27T13:29:40Z"
+      },
+      "reviewer": "gemini-4-hydrogen-high-orchestrator",
+      "reviewed_at": "2026-11-27T13:36:21Z"
     },
     {
       "id": "WI-043",
@@ -2268,6 +2282,150 @@
       "risks": "GATE uživatele 2026-11-27: nezačínat žádnou elektro implementaci bez ručního potvrzení elektrikáře.",
       "block_reason": "GATE uživatele (2026-11-27 ~13:30): čeká na dokončení research ticketů WI-041 a WI-042 a následnou ruční validaci návrhu uživatelem (elektrikář z povolání).",
       "evidence": []
+    },
+    {
+      "id": "WI-044",
+      "title": "Zonio Lab (Realita 1): živý E2E kouřový test Unity Dílna -> WhatIf.Workshop.Server -> viz/server.mjs",
+      "phase": "W2",
+      "priority": "P0",
+      "status": "done",
+      "dependencies": [
+        "WI-039",
+        "WI-040"
+      ],
+      "role": "Implementation",
+      "effort": "M",
+      "goal": "Ověřit poprvé živý E2E průchod všech tří vrstev Reality 1 bez mocku (Unity WhatIfWorkshop.exe <-> WhatIf.Workshop.Server modules.reality1.v0.json <-> reálný D:/workspace/zonio_app/simulace/fw_twin_cpp/viz/server.mjs po WI-039 + WI-040) v obou směrech (sim -> Unity a Unity -> sim včetně idempotencyKey) a zaznamenat případné odchylky od mocku bez zásahu do zonio_app.",
+      "scope": [
+        "tools/zonio-lab/test-reality1-live.ps1, experiments/zonio-lab-ab/REALITY1-LIVE-E2E.md."
+      ],
+      "acceptance": [
+        "Reprodukovatelný skript tools/zonio-lab/test-reality1-live.ps1 ověří živě Unity Dílna -> WhatIf.Workshop.Server -> viz/server.mjs (sim -> Unity, Unity -> sim s idempotencyKey, úklid fw.close/remove) bez zápisu do zonio_app.",
+        "Výsledky a případné rozdíly oproti mock-zonio-upstream.mjs jsou pravdivě zdokumentované v experiments/zonio-lab-ab/REALITY1-LIVE-E2E.md.",
+        "scripts/check.ps1, scripts/verify-hygiene.ps1 a tools/review/branch-scope.py exit 0."
+      ],
+      "verification": [
+        "Orchestrátor: live E2E log/JSON a kontrola čistoty zonio_app."
+      ],
+      "preferred_agent": "claude",
+      "preferred_model": "sonnet",
+      "write_scope": "tools/zonio-lab/test-reality1-live.ps1, experiments/zonio-lab-ab/REALITY1-LIVE-E2E.md",
+      "risks": "GPU-bound (Unity build-client.ps1 + player WhatIfWorkshop.exe); nesmí zasahovat do zonio_app.",
+      "evidence": [
+        "agent_pool/agents/claude/outbox/20261127T133731142523Z_WI-044.md",
+        "agent_pool/shared/reviews/WI-044.md"
+      ],
+      "dispatch": {
+        "job_id": "20261127T133731142523Z_WI-044",
+        "agent": "claude",
+        "model": "sonnet",
+        "status": "complete",
+        "created_at": "2026-11-27T13:37:31Z",
+        "started_at": "2026-11-27T13:40:11Z",
+        "completed_at": "2026-11-27T13:56:19Z"
+      },
+      "reviewer": "gemini-4-hydrogen-high-orchestrator",
+      "reviewed_at": "2026-11-27T14:03:15Z"
+    },
+    {
+      "id": "WI-045",
+      "title": "whatif-time: validace skoků DTAI v LeapTable::parse a chování Ut1::to_utc u záporného/ne-+1 skoku",
+      "phase": "M3",
+      "priority": "P2",
+      "status": "done",
+      "dependencies": [
+        "WI-026"
+      ],
+      "role": "Implementation",
+      "effort": "S",
+      "goal": "Vyřešit nález z review WI-026 kolo 2 (follow-ups.md:70-71): LeapTable::parse dnes přijme skok DTAI jiný než +1 (i záporný), přičemž Ut1::to_utc v mezeře záporné přestupné sekundy vrací zavádějící Before1972. Odmítnout neplatné skoky jako InvalidFormat (případně podporovat ±1 konzistentně v LeapTable i Ut1::to_utc) a pokrýt unit testy.",
+      "scope": [
+        "rust/crates/whatif-time/src/leap.rs, rust/crates/whatif-time/src/astro.rs, rust/crates/whatif-time/tests/**."
+      ],
+      "acceptance": [
+        "LeapTable::parse odmítá neplatné skoky DTAI jako LeapError::InvalidFormat při zachování podpory přiloženého data/leap-seconds.list a všech 21 ERFA vektorů.",
+        "Ut1::to_utc nikdy nevrací zavádějící Before1972 pro časy po 1972-01-01; chování ověřeno novými unit testy.",
+        "cargo test -p whatif-time, rustfmt --check upravených souborů, scripts/check.ps1, scripts/verify-hygiene.ps1 a tools/review/branch-scope.py exit 0."
+      ],
+      "verification": [
+        "Orchestrátor: cargo test, check.ps1 a review nového diffu."
+      ],
+      "preferred_agent": "claude",
+      "preferred_model": "sonnet",
+      "write_scope": "rust/crates/whatif-time/src/leap.rs, rust/crates/whatif-time/src/astro.rs, rust/crates/whatif-time/tests/**",
+      "risks": "Past rustfmt: neměnit lib.rs (12 starých rozdílů); použít rustfmt --edition 2024 jen na upravené soubory.",
+      "evidence": [
+        "agent_pool/agents/claude/outbox/20261127T133732969961Z_WI-045.md",
+        "agent_pool/shared/reviews/WI-045.md"
+      ],
+      "dispatch": {
+        "job_id": "20261127T133732969961Z_WI-045",
+        "agent": "claude",
+        "model": "sonnet",
+        "status": "complete",
+        "created_at": "2026-11-27T13:37:32Z",
+        "started_at": "2026-11-27T13:40:10Z",
+        "completed_at": "2026-11-27T13:49:38Z"
+      },
+      "reviewer": "gemini-4-hydrogen-high-orchestrator",
+      "reviewed_at": "2026-11-27T14:02:28Z"
+    },
+    {
+      "id": "WI-046",
+      "title": "Zonio Lab (Realita 1): oprava živého E2E (configgate retry, link_bridge HTTP a WorkshopAutomation)",
+      "phase": "W2",
+      "priority": "P0",
+      "status": "todo",
+      "dependencies": [
+        "WI-044"
+      ],
+      "role": "Implementation",
+      "effort": "M",
+      "goal": "Opravit všechny 3 odchylky odhalené v živém E2E testu WI-044: (1) čekání/retry na HTTP připravenost configgate před gate.selfconfig v ZonioControlClient, (2) nastavení capabilities.canLinkHttp = true pro viz-lab v ZonioUnitRegistry + implementace link_bridge (link.create/link.remove) v ZonioControlClient, (3) přepnutí WorkshopAutomation.cs z natvrdo zadaného home_binding na canLinkHttp ? link_bridge : home_binding. Poté ověřit čistě zelený živý E2E průchod (Směr A, Směr B --workshop-reality1-assembly s provision=true i POST /v0/zonio/links) proti viz/server.mjs.",
+      "scope": [
+        "src/WhatIf.Workshop.Server/{ZonioUnitRegistry.cs,ZonioControlClient.cs}, tests/WhatIf.Workshop.Server.Tests/ZonioUnitBridgeTests.cs, engine-unity/WhatIf/Assets/Scripts/Workshop/WorkshopAutomation.cs, tools/zonio-lab/test-reality1-live.ps1, experiments/zonio-lab-ab/REALITY1-LIVE-E2E.md."
+      ],
+      "acceptance": [
+        "ZonioControlClient.ExecuteCreateUnitAsync čeká/opakuje gate.selfconfig při startu configgate, takže provision=true projde proti živému viz/server.mjs do stavu confirmed.",
+        "ZonioUnitRegistry nastavuje canLinkHttp = true pro viz-lab a ZonioControlClient.ExecuteLinkAsync provádí link_bridge (link.create proti viz/server.mjs, zápis vazby do registru); WorkshopAutomation.cs volí link_bridge při canLinkHttp == true.",
+        "Nové unit testy v ZonioUnitBridgeTests.cs (configgate retry + link_bridge) i živý tools/zonio-lab/test-reality1-live.ps1 (vč. directionB_unityToSim.ok == true a serverLinkBridgeHttpStatus == 202 -> confirmed) procházejí bez zápisu do zonio_app.",
+        "scripts/check.ps1, scripts/verify-hygiene.ps1 a tools/review/branch-scope.py exit 0."
+      ],
+      "verification": [
+        "Orchestrátor: unit testy, live E2E log/JSON, kontrola čistoty zonio_app, check.ps1 a verify-hygiene.ps1."
+      ],
+      "preferred_agent": "claude",
+      "preferred_model": "sonnet",
+      "write_scope": "src/WhatIf.Workshop.Server/ZonioUnitRegistry.cs, src/WhatIf.Workshop.Server/ZonioControlClient.cs, tests/WhatIf.Workshop.Server.Tests/ZonioUnitBridgeTests.cs, engine-unity/WhatIf/Assets/Scripts/Workshop/WorkshopAutomation.cs, tools/zonio-lab/test-reality1-live.ps1, experiments/zonio-lab-ab/REALITY1-LIVE-E2E.md",
+      "risks": "GPU-bound (Unity build-client.ps1 + player WhatIfWorkshop.exe); nesmí zasahovat do zonio_app."
+    },
+    {
+      "id": "WI-047",
+      "title": "Dílna: přesun PlotKinds.Range300 do SiteModel.cs a rozšíření testů SiteLayout v WhatIf.Workshop.Server.Tests",
+      "phase": "W1",
+      "priority": "P2",
+      "status": "todo",
+      "dependencies": [
+        "WI-025"
+      ],
+      "role": "Implementation",
+      "effort": "S",
+      "goal": "Uzavřít nález z review WI-025 kolo 2 (follow-ups.md:63): doplnit PlotKinds.Range300 = \"range-300\" do SiteModel.cs, navázat na něj SiteLayoutGenerator.Range300PlotKind v SiteLayout.cs (zpětná kompatibilita zachována) a aktualizovat/rozšířit testy SiteLayoutGenerator v tests/WhatIf.Workshop.Server.Tests/Program.cs na PlotKinds.Range300.",
+      "scope": [
+        "src/WhatIf.Workshop/SiteModel.cs, src/WhatIf.Workshop/SiteLayout.cs, tests/WhatIf.Workshop.Server.Tests/Program.cs."
+      ],
+      "acceptance": [
+        "PlotKinds v SiteModel.cs definuje const string Range300 = \"range-300\"; SiteLayoutGenerator.Range300PlotKind v SiteLayout.cs odkazuje na PlotKinds.Range300 bez rozbití stávajících volajících.",
+        "tests/WhatIf.Workshop.Server.Tests/Program.cs ověřuje PlotKinds.Range300 == \"range-300\", rovnost SiteLayoutGenerator.Range300PlotKind == PlotKinds.Range300 a determinismus/meze SiteLayoutGenerator.",
+        "scripts/check.ps1, scripts/verify-hygiene.ps1 a tools/review/branch-scope.py exit 0."
+      ],
+      "verification": [
+        "Orchestrátor: WhatIf.Workshop.Tests, WhatIf.Workshop.Server.Tests, check.ps1, verify-hygiene.ps1 a diff."
+      ],
+      "preferred_agent": "claude",
+      "preferred_model": "sonnet",
+      "write_scope": "src/WhatIf.Workshop/SiteModel.cs, src/WhatIf.Workshop/SiteLayout.cs, tests/WhatIf.Workshop.Server.Tests/Program.cs",
+      "risks": "WhatIf.Workshop cílí na netstandard2.1 bez NuGet balíčků a bez UnityEngine; zachovat veřejné API SiteLayoutGenerator.Range300PlotKind."
     }
   ],
   "pool_path": "agent_pool",

@@ -469,6 +469,28 @@
         "agent_pool/shared/reviews/WI-041.md",
         "agent_pool/shared/reviews/WI-042.md"
       ]
+    },
+    {
+      "id": "wi-time-negative-leap-gap",
+      "query": "InvalidUtcSecond delta == -1 86399 whatif-core-rust leap.rs astro.rs",
+      "top": 5,
+      "expectedAny": [
+        "wiki/entity/whatif-core-rust.md",
+        "rust/crates/whatif-time/src/leap.rs",
+        "rust/crates/whatif-time/src/astro.rs",
+        "agent_pool/shared/reviews/WI-045.md"
+      ]
+    },
+    {
+      "id": "wi-zonio-reality1-live-e2e",
+      "query": "test-reality1-live.ps1 REALITY1-LIVE-E2E configgate-selfconfig-failed canLinkHttp viz/server.mjs",
+      "top": 5,
+      "expectedAny": [
+        "tools/zonio-lab/test-reality1-live.ps1",
+        "experiments/zonio-lab-ab/REALITY1-LIVE-E2E.md",
+        "wiki/entity/workshop.md",
+        "agent_pool/shared/reviews/WI-044.md"
+      ]
     }
   ]
 }

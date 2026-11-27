@@ -1,6 +1,6 @@
 # What If — task index
 
-43 ticketů. Stavy a dependencies: `task_pool.json`; tento index i tickety generuje `python agent_pool/scripts/pool.py render`.
+47 ticketů. Stavy a dependencies: `task_pool.json`; tento index i tickety generuje `python agent_pool/scripts/pool.py render`.
 
 | Ticket | Stav | P | Fáze | Agent/model | Dependencies | Název |
 |---|---|---|---|---|---|---|
@@ -44,6 +44,10 @@
 | [WI-038](tasks/WI-038.md) | done | P0 | W2 | claude/sonnet | WI-037 | WhatIf.Workshop.Server (Realita 1): zápisový a synchronizační klient pro sestavování jednotek (D-044) |
 | [WI-039](tasks/WI-039.md) | done | P1 | W2 | claude/sonnet | WI-037 | Zonio Lab (zonio_app): HTTP link.create/link.remove/fw.close a /ai/v1/families pro plné vazby |
 | [WI-040](tasks/WI-040.md) | done | P0 | W2 | claude/sonnet | WI-038 | Unity Dílna (Realita 1): ZonioUnitAssembler, UI stavby jednotek a 1080p integrační měření |
-| [WI-041](tasks/WI-041.md) | todo | P1 | W2 | claude/sonnet | WI-040 | Dílna Elektro (research): architektura hratelné a generovatelné elektro vrstvy (komponenty s ID, svorky, trasy, úpravy budov) |
-| [WI-042](tasks/WI-042.md) | todo | P1 | W2 | claude/sonnet | WI-040 | Dílna Elektro (research): přímé/nepřímé měření s MTP, HDO K1 / N 0 %, oddělovací relé a výrobny do 100 kW |
+| [WI-041](tasks/WI-041.md) | done | P1 | W2 | claude/sonnet | WI-040 | Dílna Elektro (research): architektura hratelné a generovatelné elektro vrstvy (komponenty s ID, svorky, trasy, úpravy budov) |
+| [WI-042](tasks/WI-042.md) | done | P1 | W2 | claude/sonnet | WI-040 | Dílna Elektro (research): přímé/nepřímé měření s MTP, HDO K1 / N 0 %, oddělovací relé a výrobny do 100 kW |
 | [WI-043](tasks/WI-043.md) | blocked | P1 | W2 | claude/sonnet | WI-041, WI-042 | Dílna Elektro (implementační brána): jádro komponent, svorek, tras a měření v WhatIf.Workshop (čeká na validaci uživatele) |
+| [WI-044](tasks/WI-044.md) | done | P0 | W2 | claude/sonnet | WI-039, WI-040 | Zonio Lab (Realita 1): živý E2E kouřový test Unity Dílna -> WhatIf.Workshop.Server -> viz/server.mjs |
+| [WI-045](tasks/WI-045.md) | done | P2 | M3 | claude/sonnet | WI-026 | whatif-time: validace skoků DTAI v LeapTable::parse a chování Ut1::to_utc u záporného/ne-+1 skoku |
+| [WI-046](tasks/WI-046.md) | todo | P0 | W2 | claude/sonnet | WI-044 | Zonio Lab (Realita 1): oprava živého E2E (configgate retry, link_bridge HTTP a WorkshopAutomation) |
+| [WI-047](tasks/WI-047.md) | todo | P2 | W1 | claude/sonnet | WI-025 | Dílna: přesun PlotKinds.Range300 do SiteModel.cs a rozšíření testů SiteLayout v WhatIf.Workshop.Server.Tests |
