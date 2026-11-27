@@ -60,7 +60,7 @@
 - [x] (WI-024) Wiki stránka pro `architecture/contracts/`: `what-if-planet-sector-contract`.
 
 ## Z review WI-025, kolo 2 (2026-11-25)
-- `SiteModel.cs` `PlotKinds`: doplnit `range-300` a přesunout tam `SiteLayoutGenerator.Range300PlotKind`, až bude ticket vlastnit `SiteModel.cs` (nejspíš vykreslení parcel).
+- [x] (WI-047) `SiteModel.cs` `PlotKinds`: doplnit `range-300` a přesunout tam `SiteLayoutGenerator.Range300PlotKind`, až bude ticket vlastnit `SiteModel.cs` (nejspíš vykreslení parcel).
 
 ## Z review WI-022, kolo 5 (2026-11-25)
 - Cizí zátěž notebooku (asi minuta na 20–50 % systému, pozorováno kolem 11:39 a 12:10), viník neznámý. Příští měřicí runner má při rušeném procesu vypsat nejvytíženější procesy hned, ne až po scénáři.

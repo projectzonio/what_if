@@ -2375,7 +2375,7 @@
       "title": "Zonio Lab (Realita 1): oprava živého E2E (configgate retry, link_bridge HTTP a WorkshopAutomation)",
       "phase": "W2",
       "priority": "P0",
-      "status": "todo",
+      "status": "done",
       "dependencies": [
         "WI-044"
       ],
@@ -2397,14 +2397,29 @@
       "preferred_agent": "claude",
       "preferred_model": "sonnet",
       "write_scope": "src/WhatIf.Workshop.Server/ZonioUnitRegistry.cs, src/WhatIf.Workshop.Server/ZonioControlClient.cs, tests/WhatIf.Workshop.Server.Tests/ZonioUnitBridgeTests.cs, engine-unity/WhatIf/Assets/Scripts/Workshop/WorkshopAutomation.cs, tools/zonio-lab/test-reality1-live.ps1, experiments/zonio-lab-ab/REALITY1-LIVE-E2E.md",
-      "risks": "GPU-bound (Unity build-client.ps1 + player WhatIfWorkshop.exe); nesmí zasahovat do zonio_app."
+      "risks": "GPU-bound (Unity build-client.ps1 + player WhatIfWorkshop.exe); nesmí zasahovat do zonio_app.",
+      "dispatch": {
+        "job_id": "20261127T140952589261Z_WI-046",
+        "agent": "claude",
+        "model": "sonnet",
+        "status": "complete",
+        "created_at": "2026-11-27T14:09:52Z",
+        "started_at": "2026-11-27T14:13:40Z",
+        "completed_at": "2026-11-27T14:28:09Z"
+      },
+      "evidence": [
+        "agent_pool/agents/claude/outbox/20261127T140952589261Z_WI-046.md",
+        "agent_pool/shared/reviews/WI-046.md"
+      ],
+      "reviewer": "gemini-4-hydrogen-high-orchestrator",
+      "reviewed_at": "2026-11-27T14:39:19Z"
     },
     {
       "id": "WI-047",
       "title": "Dílna: přesun PlotKinds.Range300 do SiteModel.cs a rozšíření testů SiteLayout v WhatIf.Workshop.Server.Tests",
       "phase": "W1",
       "priority": "P2",
-      "status": "todo",
+      "status": "done",
       "dependencies": [
         "WI-025"
       ],
@@ -2425,7 +2440,50 @@
       "preferred_agent": "claude",
       "preferred_model": "sonnet",
       "write_scope": "src/WhatIf.Workshop/SiteModel.cs, src/WhatIf.Workshop/SiteLayout.cs, tests/WhatIf.Workshop.Server.Tests/Program.cs",
-      "risks": "WhatIf.Workshop cílí na netstandard2.1 bez NuGet balíčků a bez UnityEngine; zachovat veřejné API SiteLayoutGenerator.Range300PlotKind."
+      "risks": "WhatIf.Workshop cílí na netstandard2.1 bez NuGet balíčků a bez UnityEngine; zachovat veřejné API SiteLayoutGenerator.Range300PlotKind.",
+      "dispatch": {
+        "job_id": "20261127T140954650321Z_WI-047",
+        "agent": "claude",
+        "model": "sonnet",
+        "status": "complete",
+        "created_at": "2026-11-27T14:09:54Z",
+        "started_at": "2026-11-27T14:28:30Z",
+        "completed_at": "2026-11-27T14:32:28Z"
+      },
+      "evidence": [
+        "agent_pool/agents/claude/outbox/20261127T140954650321Z_WI-047.md",
+        "agent_pool/shared/reviews/WI-047.md"
+      ],
+      "reviewer": "gemini-4-hydrogen-high-orchestrator",
+      "reviewed_at": "2026-11-27T14:37:02Z"
+    },
+    {
+      "id": "WI-048",
+      "title": "whatif-spatial: diagnostika a optimalizace Kernel K2 (normalize) proti C#",
+      "phase": "M3",
+      "priority": "P2",
+      "status": "todo",
+      "dependencies": [
+        "WI-022"
+      ],
+      "role": "Implementation",
+      "effort": "S",
+      "goal": "Vyřešit nález z review WI-022 kolo 5 (follow-ups.md:67, RESULTS.md:41): v Kernel K2 (normalize) byl Rust 1,84× pomalejší než C# (157,5 ms proti 85,7 ms). Zjistit příčinu v whatif-spatial::SpatialState::normalize (f64::floor / CRT vs roundsd, i128, atomické kopírování), optimalizovat bez unsafe a bez změny sémantiky/checksumu K2, pokrýt testy a změřit před/po v režimu k2 (ab_server.exe vs AbServer.Cs.exe) do nového reportu K2-NORMALIZE-DIAGNOSIS.md.",
+      "scope": [
+        "rust/crates/whatif-spatial/src/lib.rs, experiments/core-lang-ab/K2-NORMALIZE-DIAGNOSIS.md (nový; RESULTS.md a results/ab_results.json z WI-022 zůstávají nedotčené)."
+      ],
+      "acceptance": [
+        "Příčina pomalejšího K2 v Rustu je změřena a zdokumentována v experiments/core-lang-ab/K2-NORMALIZE-DIAGNOSIS.md (vč. srovnání default target vs target-cpu=x86-64-v3 před/po).",
+        "SpatialState::normalize v rust/crates/whatif-spatial/src/lib.rs zachovává 100% sémantiku (atomické selhání, -0.0 -> +0.0, CellOverflow/NonFiniteCoordinate/InvalidCellSize, 0 unsafe) i bitově shodný K2 checksum s AbServer.Cs.exe.",
+        "Nový unit test v whatif-spatial ověřuje ekvivalenci s referenční definicí přes hrany buněk a K2 sekvenci; rustfmt --edition 2024 --check, cargo clippy -p whatif-spatial -- -D warnings, scripts/check.ps1, scripts/verify-hygiene.ps1 a branch-scope.py exit 0."
+      ],
+      "verification": [
+        "Orchestrátor: shoda K2 checksumu s C#, porovnání měření před/po v K2-NORMALIZE-DIAGNOSIS.md, cargo test/clippy/rustfmt, check.ps1 a verify-hygiene.ps1."
+      ],
+      "preferred_agent": "claude",
+      "preferred_model": "sonnet",
+      "write_scope": "rust/crates/whatif-spatial/src/lib.rs, experiments/core-lang-ab/K2-NORMALIZE-DIAGNOSIS.md",
+      "risks": "Měření K2 musí probíhat na klidném notebooku (v krátkém prokládaném ABBA bloku); nezapisovat do WI-022 RESULTS.md ani results/*.json; rust toolchain jen z D:/tools/rust/env.ps1."
     }
   ],
   "pool_path": "agent_pool",

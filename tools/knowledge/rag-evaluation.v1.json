@@ -491,6 +491,28 @@
         "wiki/entity/workshop.md",
         "agent_pool/shared/reviews/WI-044.md"
       ]
+    },
+    {
+      "id": "wi-workshop-plotkinds-range300",
+      "query": "PlotKinds.Range300 Range300PlotKind SiteModel SiteLayoutGenerator",
+      "top": 5,
+      "expectedAny": [
+        "src/WhatIf.Workshop/SiteModel.cs",
+        "src/WhatIf.Workshop/SiteLayout.cs",
+        "wiki/entity/workshop.md",
+        "agent_pool/shared/reviews/WI-047.md"
+      ]
+    },
+    {
+      "id": "wi-zonio-live-e2e-link-bridge",
+      "query": "PostGateSelfConfigWithRetryAsync WaitForConfigGateMqttReadyAsync RegisterLink link_bridge overallOk",
+      "top": 5,
+      "expectedAny": [
+        "src/WhatIf.Workshop.Server/ZonioControlClient.cs",
+        "src/WhatIf.Workshop.Server/ZonioUnitRegistry.cs",
+        "wiki/entity/workshop.md",
+        "agent_pool/shared/reviews/WI-046.md"
+      ]
     }
   ]
 }

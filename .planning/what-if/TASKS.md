@@ -1,6 +1,6 @@
 # What If — task index
 
-47 ticketů. Stavy a dependencies: `task_pool.json`; tento index i tickety generuje `python agent_pool/scripts/pool.py render`.
+48 ticketů. Stavy a dependencies: `task_pool.json`; tento index i tickety generuje `python agent_pool/scripts/pool.py render`.
 
 | Ticket | Stav | P | Fáze | Agent/model | Dependencies | Název |
 |---|---|---|---|---|---|---|
@@ -49,5 +49,6 @@
 | [WI-043](tasks/WI-043.md) | blocked | P1 | W2 | claude/sonnet | WI-041, WI-042 | Dílna Elektro (implementační brána): jádro komponent, svorek, tras a měření v WhatIf.Workshop (čeká na validaci uživatele) |
 | [WI-044](tasks/WI-044.md) | done | P0 | W2 | claude/sonnet | WI-039, WI-040 | Zonio Lab (Realita 1): živý E2E kouřový test Unity Dílna -> WhatIf.Workshop.Server -> viz/server.mjs |
 | [WI-045](tasks/WI-045.md) | done | P2 | M3 | claude/sonnet | WI-026 | whatif-time: validace skoků DTAI v LeapTable::parse a chování Ut1::to_utc u záporného/ne-+1 skoku |
-| [WI-046](tasks/WI-046.md) | todo | P0 | W2 | claude/sonnet | WI-044 | Zonio Lab (Realita 1): oprava živého E2E (configgate retry, link_bridge HTTP a WorkshopAutomation) |
-| [WI-047](tasks/WI-047.md) | todo | P2 | W1 | claude/sonnet | WI-025 | Dílna: přesun PlotKinds.Range300 do SiteModel.cs a rozšíření testů SiteLayout v WhatIf.Workshop.Server.Tests |
+| [WI-046](tasks/WI-046.md) | done | P0 | W2 | claude/sonnet | WI-044 | Zonio Lab (Realita 1): oprava živého E2E (configgate retry, link_bridge HTTP a WorkshopAutomation) |
+| [WI-047](tasks/WI-047.md) | done | P2 | W1 | claude/sonnet | WI-025 | Dílna: přesun PlotKinds.Range300 do SiteModel.cs a rozšíření testů SiteLayout v WhatIf.Workshop.Server.Tests |
+| [WI-048](tasks/WI-048.md) | todo | P2 | M3 | claude/sonnet | WI-022 | whatif-spatial: diagnostika a optimalizace Kernel K2 (normalize) proti C# |
