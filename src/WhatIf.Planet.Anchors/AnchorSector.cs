@@ -67,11 +67,23 @@ namespace WhatIf.Planet.Anchors
             }
         }
 
+        // RG-192: the ground detail (+-DetailM) pulled shore vertices up to 4.9 m under the lake level (the water sheet showed over the bank). Weight 0 at the shore growing smoothly (squared smoothstep) to 1 at
+        // Lake.BankM (the bank ramp of the lake carve); the bed (kind Lake) gets no detail at all. Last-cell cache: a sector lies in one or two 8192 m cells.
+        [ThreadStatic] static long lbx, lby, lbz; [ThreadStatic] static Lake lbLake; [ThreadStatic] static PlanetSurface lbSurf;
+        static double LakeBankWeight(PlanetSurface surf, Vec3 d)
+        {
+            Vec3 p = d * CubeSphere.Radius; long ix = PlanetSurface.CellOf(p.X), iy = PlanetSurface.CellOf(p.Y), iz = PlanetSurface.CellOf(p.Z);
+            if (!ReferenceEquals(lbSurf, surf) || ix != lbx || iy != lby || iz != lbz) { lbLake = surf.LakeOfCell(ix, iy, iz); lbx = ix; lby = iy; lbz = iz; lbSurf = surf; }
+            if (lbLake == null || !lbLake.Locate(d, out double sh)) return 1.0;
+            double u = -sh; if (u >= Lake.BankM) return 1.0; if (u <= 0) return 0.0;
+            double t = u / Lake.BankM, sm = t * t * (3.0 - 2.0 * t); return sm * sm;
+        }
+
         public static void Build(AnchorWorld w, QuadSector sec, AdaptedSector o)
         {
             int face = sec.Id.Face, i0 = sec.Id.Col * QuadSector.Sub, j0 = sec.Id.Row * QuadSector.Sub;
             double r = CubeSphere.Radius; const int V = AdaptedSector.Verts; const int Cnt = V * V;
-            var surf = AnchorWorld.ThreadSurface(w.Seed);
+            var surf = AnchorWorld.ThreadSurface(w.Seed, w.Profile);
             var u = new double[V]; var v = new double[V];
             for (int k = 0; k < V; k++) { u[k] = Lattice.Coord(i0 + k); v[k] = Lattice.Coord(j0 + k); }
             var sc = scratch ?? (scratch = new double[6][]);
@@ -86,8 +98,8 @@ namespace WhatIf.Planet.Anchors
                     int I = i0 + i, J = j0 + j;
                     Vec3 d = Lattice.OnEdge(I, J) ? Lattice.Direction(face, I, J) : Lattice.Compose(face, u[i], v[j]);
                     dirs[n] = d;
-                    double s0 = surf.HeightKind(d, out _);
-                    hs[n] = s0; o.PlanetBase[n] = s0 + Ground.Detail(w.Seed, d);
+                    double s0 = surf.HeightKind(d, out SurfaceKind k0);
+                    hs[n] = s0; o.PlanetBase[n] = s0 + (k0 == SurfaceKind.Lake ? 0.0 : Ground.Detail(w.Seed, d) * LakeBankWeight(surf, d));   // RG-192: no ground detail on the bed, faded out on the bank
                     hh[n] = o.PlanetBase[n];
                 }
             var cen = (dirs[0] + dirs[Cnt - 1]).Normalized(); double rad = 0;
@@ -145,7 +157,7 @@ namespace WhatIf.Planet.Anchors
                 var px = new double[cands.Count]; var pz = new double[cands.Count];
                 for (int n = 0; n < Cnt; n++)
                 {
-                    double bestEff = double.MaxValue, bestY = 0; ulong bestKey = 0; bool have = false;
+                    double bestEff = double.MaxValue, bestY = 0; ulong bestKey = 0; bool have = false; bool underBridge = false;
                     for (int c = 0; c < cands.Count; c++)
                     {
                         var cd = cands[c].c; var cor = cd.L.C;
@@ -154,19 +166,25 @@ namespace WhatIf.Planet.Anchors
                         for (int k = cd.I0; k < cd.I1; k++)
                         {
                             double ax = cor.X[k], az = cor.Z[k], ex = cor.X[k + 1] - ax, ez = cor.Z[k + 1] - az, l2 = ex * ex + ez * ez;
-                            double t = l2 > 0 ? ((x - ax) * ex + (z - az) * ez) / l2 : 0;
-                            if ((t < 0 && k == 0) || (t > 1 && k == cor.X.Length - 2)) continue;   // RG-182: no end cap: inside the settlement radius the entrance road of the settlement world takes over
-                            t = t < 0 ? 0 : (t > 1 ? 1 : t);
+                            double rawT = l2 > 0 ? ((x - ax) * ex + (z - az) * ez) / l2 : 0;
+                            if ((rawT < 0 && k == 0) || (rawT > 1 && k == cor.X.Length - 2)) continue;   // RG-182: no end cap: inside the settlement radius the entrance road of the settlement world takes over
+                            double t = rawT < 0 ? 0 : (rawT > 1 ? 1 : rawT);
                             double qx = ax + ex * t - x, qz = az + ez * t - z, d2 = qx * qx + qz * qz;
-                            if (d2 >= bd) continue;
                             if (d2 > (cd.L.HalfWidthM + Reach) * (cd.L.HalfWidthM + Reach)) continue;
                             var sg = cd.L.Seg(cd.L.SegOf(k)); int a = k - sg.I0;
+                            if (sg.IsBridgeStation(a) || (rawT > 1 && sg.IsBridgeStation(a + 1)) || (rawT < 0 && a > 0 && sg.IsBridgeStation(a - 1)))
+                            {
+                                if (d2 <= (cd.L.HalfWidthM + 1.5) * (cd.L.HalfWidthM + 1.5)) underBridge = true;
+                                continue;   // RG-206: bridge spans fly over the lower road without carving an embankment
+                            }
+                            if (d2 >= bd) continue;
                             bd = d2; by = sg.Y[a] + (sg.Y[a + 1] - sg.Y[a]) * t;
                         }
                         if (bd == double.MaxValue) continue;
                         double eff = Math.Sqrt(bd) - cd.L.HalfWidthM; ulong key = cor.Link.Key;
                         if (!have || eff < bestEff || (eff == bestEff && key < bestKey)) { have = true; bestEff = eff; bestY = by; bestKey = key; }
                     }
+                    if (underBridge && surfCode[n] == 0) surfCode[n] = 1;
                     if (!have || sEff[n] < bestEff) continue;   // RG-184: a nearer street decides (corridor-only sectors: sEff = max, unchanged)
                     if (bestEff <= 0) surfCode[n] = 1; else if (bestEff <= ShoulderCode && surfCode[n] == 0) surfCode[n] = 3;
                     double kk = Math.Max(0, (bestEff - TerrainModel.ShoulderM) / TerrainModel.SlopeRun), dh = hh[n] - bestY;

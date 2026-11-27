@@ -1,0 +1,183 @@
+{
+  "schema": "nightracer.thirdparty-asset.v1",
+  "asset_id": "polyhaven-fern_02",
+  "title": "Fern 02 (Poly Haven model)",
+  "kind": "model",
+  "source": {
+    "site": "polyhaven",
+    "asset_url": "https://polyhaven.com/a/fern_02",
+    "author": "Rico Cilliers (modeling), Rob Tuytel (scanning)",
+    "retrieved_on": "2026-11-17"
+  },
+  "licence": {
+    "id": "CC0-1.0",
+    "page_url": "https://polyhaven.com/license",
+    "quote": "Our assets are all licensed as CC0",
+    "page_sha256": "19ac9db5d7c49287026209d3f17f277a6d5c2246b17a9d0eb6def413f6d70989"
+  },
+  "declared": {
+    "capture_method": "unknown",
+    "method_source": "site-rule",
+    "ai_generated": "not-stated",
+    "native_resolution": 8192,
+    "tileable": "not-stated"
+  },
+  "files": [
+    {
+      "path": "files/fern_02_1k.gltf",
+      "role": "model",
+      "sha256": "33974295ee19670af4877705fc7d91f33f42d6302f0d44a625e072271223031f",
+      "bytes": 6899,
+      "format": "gltf",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/fern_02/fern_02_1k.gltf"
+    },
+    {
+      "path": "files/fern_02.bin",
+      "role": "buffer",
+      "sha256": "fe1abb762bcbbc7ad9e86925c8080437a62add257d9280e9142fdc85c226e64c",
+      "bytes": 176176,
+      "format": "bin",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/8k/fern_02/fern_02.bin"
+    },
+    {
+      "path": "files/textures/fern_02_diff_1k.jpg",
+      "role": "albedo-tex",
+      "sha256": "a828a6e7b4c01c826911e2eac4b3afc7457dab7b3b392a31c681ed88b7d50029",
+      "bytes": 315705,
+      "format": "jpg",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/fern_02/fern_02_diff_1k.jpg"
+    },
+    {
+      "path": "files/textures/fern_02_alpha_1k.png",
+      "role": "alpha-tex",
+      "sha256": "ea3c64284c7ebdeedf484d2d816eae92825ec526140c3bb83859ddc7a64001f9",
+      "bytes": 114589,
+      "format": "png",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Models/png/1k/fern_02/fern_02_alpha_1k.png",
+      "width": 1024,
+      "height": 1024
+    }
+  ],
+  "model": {
+    "source_tris": 6232,
+    "api_polycount": 6232,
+    "height_m": 0.397,
+    "bounds_m": [
+      1.227,
+      0.397,
+      1.227
+    ],
+    "api_dimensions_m": [
+      1.973,
+      1.724,
+      0.428
+    ],
+    "import_format": "gltf",
+    "resolution": "1k",
+    "lods_flag": false,
+    "geonodes_flag": false
+  },
+  "qa": {
+    "tool": "build_vegetation.py",
+    "version": "1.0.0",
+    "run_on": "2026-11-18",
+    "result": "pass",
+    "checks": [
+      {
+        "id": "licence_quote_in_saved_page",
+        "value": false,
+        "threshold": "informational: the saved page is the site's JS shell (meta says 'CC0 means absolute freedom.'); the quote was read on the rendered page (RG-157 V, RG-152 precedent)",
+        "status": "n/a"
+      },
+      {
+        "id": "source_tris_vs_api",
+        "value": [
+          6232,
+          6232
+        ],
+        "threshold": "informational",
+        "status": "n/a"
+      },
+      {
+        "id": "budget_lod0_tris",
+        "value": 800,
+        "threshold": "<= 800",
+        "status": "pass"
+      },
+      {
+        "id": "budget_lod1_tris",
+        "value": 250,
+        "threshold": "<= 250",
+        "status": "pass"
+      }
+    ]
+  },
+  "review": {
+    "visual_by": "pending",
+    "notes": ""
+  },
+  "derivatives": [
+    {
+      "id": "fern_02-bake-v1",
+      "parent_sha256": "33974295ee19670af4877705fc7d91f33f42d6302f0d44a625e072271223031f",
+      "blender": {
+        "version": "Blender 5.2.2 LTS"
+      },
+      "script": {
+        "path": "tools/assets/blender/bake_vegetation.py",
+        "sha256": "ac123b9f3c039e31c447ae7bcf5e60c7c51058fce52da581567df9f7c13500e3"
+      },
+      "orchestrator": {
+        "path": "tools/assets/build_vegetation.py",
+        "sha256": "b04155f8c4ffb74efdc25eb0a484a37dc63e94d8d9db3d830301860a66ce5120"
+      },
+      "settings": {
+        "kind": "plant",
+        "node": "max",
+        "foliage_re": "fern",
+        "lod0_tris": 800,
+        "lod1_tris": 250,
+        "seed": 7,
+        "tile_px": 512,
+        "samples": 16,
+        "engine": "CYCLES cpu",
+        "atlas": {
+          "cols": 1,
+          "rows": 1,
+          "w": 1024,
+          "h": 1024
+        },
+        "decimate": "COLLAPSE delimit UV (seam-crossing fallback for plants)"
+      },
+      "outputs": [
+        {
+          "path": "files/derivatives/fern_02.json",
+          "sha256": "cd10aefa930b01f7062b1731a8d008d9e3cd9218d29bc8d6018a8ff1899fb0a6",
+          "bytes": 1788
+        },
+        {
+          "path": "files/derivatives/fern_02_bark.png",
+          "sha256": "8b0f911db26d9e9b63a58bb14b83de08d162da1f330164a0b6e013f712d1761b",
+          "bytes": 76
+        },
+        {
+          "path": "files/derivatives/fern_02_foliage.png",
+          "sha256": "b22c99954f1ed4cb8ffb161c879431576d0785b9711459caf74dea2697618b1c",
+          "bytes": 512146
+        },
+        {
+          "path": "files/derivatives/fern_02_lod0.nrm",
+          "sha256": "0c666cd56ae403a1f6dbb4d21d33ef2310efa92436310a47f3180c9e1b9dd71b",
+          "bytes": 34608,
+          "tris": 800
+        },
+        {
+          "path": "files/derivatives/fern_02_lod1.nrm",
+          "sha256": "6b61e8fefbe74f3f38d9ce949beb6c8c3a63b9926bfbbdd2492205a449b0e16f",
+          "bytes": 13536,
+          "tris": 250
+        }
+      ]
+    }
+  ]
+}

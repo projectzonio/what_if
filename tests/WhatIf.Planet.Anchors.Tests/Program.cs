@@ -6,6 +6,8 @@ using WhatIf.Planet.Anchors;
 using WhatIf.Planet.Surface;
 
 // Dependency-free tests for WhatIf.Planet.Anchors (RG-177 spike): exit 0 = ALL PASSED, 1 = a check failed. No files.
+if (args.Length > 0 && (args[0] == "scan" || args[0] == "--scan" || args[0] == "--audit-junctions")) return Rg206Scan.Run(args.Skip(1).ToArray());
+if (args.Length > 0 && (args[0] == "diag" || args[0] == "--diag")) return TerrainStepDiag.RunCli();
 var failures = 0;
 void Check(string name, bool ok, string detail = "")
 {
@@ -220,6 +222,103 @@ Console.WriteLine($"info: {wet} routed stations on water in the sample (reported
         ts.Sort(); Console.WriteLine($"BUILDTIME {id}: median {ts[7]:F2} ms, P95 {ts[13]:F2} ms, min {ts[0]:F2} ms");
     }
 }
+
+// RG-186: planet scatter. Same input -> identical instance list (hash); nothing on or next to a road / street (checked against the REAL street graph and corridor centrelines, not the lattice the placement used); nothing in water
+{
+    var wk = new AnchorWorld(Seed) { KeepGraphs = true };
+    var area = AnchorSet.InRegions(wk.Field, new[] { new RegionId(2, 10, 606, 683) }, false); var tw = area.Where(x => x.Class != SettlementClass.Village).FirstOrDefault() ?? area[0];
+    var ch = new Chart(tw.Dir); var ids = new List<SectorId>();
+    foreach (var (x, z) in new[] { (0.0, 0.0), (0.5, 0.0), (0.0, -0.8), (1.05, 0.0), (0.0, 1.1), (-1.1, 0.0), (0.3, 0.4), (-0.4, -0.5) }) ids.Add(SectorId.At(ch.ToDir(x * tw.RadiusM, z * tw.RadiusM)));
+    foreach (var l in wk.LinksNear(CubeSphere.RegionOf(tw.Dir, SectorId.RegionLevel))) { var r = wk.Route(l); if (r != null && r.C.X.Length > 8) { ids.Add(SectorId.At(r.C.Chart.ToDir(r.C.X[r.C.X.Length / 2], r.C.Z[r.C.X.Length / 2]))); ids.Add(SectorId.At(r.C.Chart.ToDir(r.C.X[r.C.X.Length / 4], r.C.Z[r.C.X.Length / 4]))); } if (ids.Count > 16) break; }
+    // forest + coast + mountain sectors (seeded walk): the town sectors above are grassland
+    { ulong st2 = 186; int gotF = 0, gotC = 0, gotM = 0; var s2 = new PlanetSurface(Seed); for (int t = 0; t < 200000 && gotF + gotC + gotM < 12; t++) { var v = new Vec3(SplitMix64.NextDouble(ref st2) * 2 - 1, SplitMix64.NextDouble(ref st2) * 2 - 1, SplitMix64.NextDouble(ref st2) * 2 - 1); if (v.Length < 0.05 || v.Length > 1) continue; var d = v.Normalized(); if (s2.Kind(d) != SurfaceKind.Land) continue; double hh = s2.Height(d), fr = s2.Sample(d).Forest; if (fr > 0.6 && gotF < 6) { ids.Add(SectorId.At(d)); gotF++; } else if (hh < 3 && gotC < 3) { ids.Add(SectorId.At(d)); gotC++; } else if (hh > 900 && gotM < 3) { ids.Add(SectorId.At(d)); gotM++; } } Console.WriteLine($"SCATTER extra sectors: forest {gotF}, coast {gotC}, mountain {gotM}"); }
+    ids = ids.Distinct().ToList();
+    var sf = new PlanetSurface(Seed); var o = new WhatIf.Planet.WorldGen.AdaptedSector(); const int N = WhatIf.Planet.WorldGen.AdaptedSector.Count;
+    var swk = wk.World(tw); var graph = swk.Gen?.Graph;
+    int diffHash = 0, total = 0, scWet = 0; var perKind = new int[4]; int rocks = 0; double minStreet = 1e9, minCorr = 1e9, minHouse = 1e9; int streetBad = 0, corrBad = 0; double mean = 0, max = 0;
+    var kindMin = new double[5]; for (int q = 0; q < kindMin.Length; q++) kindMin[q] = 1e9;
+    foreach (var id in ids)
+    {
+        var sec = new QuadSector(id); AnchorSector.Build(wk, sec, o);
+        var hv = new float[N]; var fo = new float[N]; for (int n = 0; n < N; n++) { hv[n] = (float)(o.PlanetBase[n] + o.Contribution[n]); fo[n] = (float)sf.Sample(o.World[n].Normalized()).Forest; }
+        var sw0 = System.Diagnostics.Stopwatch.StartNew();
+        var a = WhatIf.PlanetViewer.PlanetScatter.Build(Seed, id, o.Lx, o.Ly, o.Lz, o.Surface, hv, fo); double ms = sw0.Elapsed.TotalMilliseconds; mean += ms; max = Math.Max(max, ms);
+        var b = WhatIf.PlanetViewer.PlanetScatter.Build(Seed, id, o.Lx, o.Ly, o.Lz, o.Surface, hv, fo);
+        if (WhatIf.PlanetViewer.PlanetScatter.Hash(a) != WhatIf.PlanetViewer.PlanetScatter.Hash(b) || a.Count != b.Count) diffHash++;
+        var routes = wk.LinksNear(id.Region).Select(l => wk.Route(l)).Where(r => r != null).ToList();
+        foreach (var it in a)
+        {
+            total++; if (it.Kind < 4) perKind[it.Kind]++; else rocks++;
+            var w = sec.LocalToWorld(it.X, it.Y, it.Z); if (w.Length - CubeSphere.Radius < 0.0) scWet++;
+            int kk = it.Kind < 4 ? it.Kind : 4;
+            if (graph != null)
+            {
+                swk.Chart.ToLocal(w.Normalized(), out double px, out double pz); double best = double.MaxValue;
+                foreach (var e in graph.Edges)
+                {
+                    if (e.Span != "ground") continue; double hw = e.WidthM * 0.5;
+                    for (int q = 0; q + 1 < e.Pts.Length; q++)
+                    {
+                        double ax = e.Pts[q].X, az = e.Pts[q].Z, ex = e.Pts[q + 1].X - ax, ez = e.Pts[q + 1].Z - az; if (Math.Abs(ax - px) > 60 || Math.Abs(az - pz) > 60) continue;
+                        double l2 = ex * ex + ez * ez, t = l2 > 0 ? Math.Max(0, Math.Min(1, ((px - ax) * ex + (pz - az) * ez) / l2)) : 0, qx = ax + ex * t - px, qz = az + ez * t - pz; best = Math.Min(best, Math.Sqrt(qx * qx + qz * qz) - hw);
+                    }
+                }
+                if (best < 1e8) { minStreet = Math.Min(minStreet, best); kindMin[kk] = Math.Min(kindMin[kk], best); if (best < (it.Kind == 2 ? 5.0 : 0.5)) streetBad++; if (it.Kind == 2) minHouse = Math.Min(minHouse, best); }
+            }
+            foreach (var r in routes)
+            {
+                var cor = r.C; cor.Chart.ToLocal(w.Normalized(), out double px, out double pz); double best = double.MaxValue;
+                for (int q = 0; q + 1 < cor.X.Length; q++)
+                {
+                    double ax = cor.X[q], az = cor.Z[q], ex = cor.X[q + 1] - ax, ez = cor.Z[q + 1] - az; if (Math.Abs(ax - px) > 80 || Math.Abs(az - pz) > 80) continue;
+                    double l2 = ex * ex + ez * ez, t = l2 > 0 ? Math.Max(0, Math.Min(1, ((px - ax) * ex + (pz - az) * ez) / l2)) : 0, qx = ax + ex * t - px, qz = az + ez * t - pz; best = Math.Min(best, Math.Sqrt(qx * qx + qz * qz) - r.HalfWidthM);
+                }
+                if (best < 1e8) { minCorr = Math.Min(minCorr, best); if (best < 0.5) corrBad++; }
+            }
+        }
+    }
+    Console.WriteLine($"SCATTER {ids.Count} sectors, {total} instances (tree {perKind[0]}, bush {perKind[1]}, house {perKind[2]}, street tree {perKind[3]}, rock {rocks}); build mean {mean / ids.Count:F2} ms max {max:F2} ms; min margin to a street edge {minStreet:F2} m (house {minHouse:F2}), to a corridor edge {minCorr:F2} m; per kind min street margin tree {kindMin[0]:F1} bush {kindMin[1]:F1} house {kindMin[2]:F1} street tree {kindMin[3]:F1} rock {kindMin[4]:F1}");
+    Check("planet scatter: same seed + sector -> identical instance list (hash) in every sector", diffHash == 0 && total > 0, $"{diffHash} differing of {ids.Count}, {total} instances");
+    Check("planet scatter: every kind present (tree, bush, house, street tree, rock)", perKind.All(c => c > 0) && rocks > 0, $"{string.Join("/", perKind)} rocks {rocks}");
+    Check("planet scatter: no instance within a street half width + 0.5 m or a corridor half width + 0.5 m (real geometry)", streetBad == 0 && corrBad == 0, $"street {streetBad}, corridor {corrBad}, min {minStreet:F2} / {minCorr:F2} m");
+    Check("planet scatter: no instance in water (height below sea level)", scWet == 0, $"{scWet}");
+}
+
+// RG-206: cross-corridor, corridor-vs-settlement, and bridge-overpass regression tests (p1, F2.L10.r605.c684, p1c, p2road, p2)
+{
+    var regions = new[]
+    {
+        ("p1", new RegionId(2, 10, 605, 683)),
+        ("p1-overpass", new RegionId(2, 10, 605, 684)),
+        ("p1c", new RegionId(2, 10, 606, 683)),
+        ("p2road", new RegionId(0, 10, 1023, 1022)),
+        ("p2", new RegionId(0, 10, 1023, 1023))
+    };
+    int totalBad = 0, p1OverpassBridges = 0; double p1MinClear = double.PositiveInfinity; string badDetail = "";
+    foreach (var (rlabel, reg) in regions)
+    {
+        int bad = Rg206Scan.CheckRegionOverlaps(reg, Seed, out int brCnt, out double minClr, out string detail);
+        totalBad += bad;
+        if (bad > 0 && badDetail.Length == 0) badDetail = $"{rlabel}: {detail}";
+        if (rlabel == "p1-overpass") { p1OverpassBridges = brCnt; p1MinClear = minClr; }
+    }
+    Check("RG-206: zero multi-level non-bridge road overlaps and zero un-noded crossings across p1, p1-overpass, p1c, p2road, p2", totalBad == 0, $"{totalBad} findings {badDetail}");
+    Check("RG-206: F2.L10.r605.c684 corridor crossings resolved via grade-separated overpass bridges (>= 5.0 m)", p1OverpassBridges > 0 && p1MinClear >= 4.95, $"{p1OverpassBridges} bridge spans, min clearance {p1MinClear:F2} m");
+
+    // Determinism on the overpass sector F2.r19381.c21892 across two fresh AnchorWorld instances
+    var secOv = new QuadSector(new SectorId(2, 19381, 21892));
+    var wa = new AnchorWorld(Seed); wa.Prepare(secOv.Id.Region);
+    var wb = new AnchorWorld(Seed); wb.Prepare(secOv.Id.Region);
+    var oa = new WhatIf.Planet.WorldGen.AdaptedSector(); AnchorSector.Build(wa, secOv, oa);
+    var ob = new WhatIf.Planet.WorldGen.AdaptedSector(); AnchorSector.Build(wb, secOv, ob);
+    bool sameOv = oa.World.Length == ob.World.Length;
+    for (int i = 0; i < oa.World.Length && sameOv; i++)
+        if (oa.World[i].X != ob.World[i].X || oa.World[i].Y != ob.World[i].Y || oa.World[i].Z != ob.World[i].Z || oa.Surface[i] != ob.Surface[i]) sameOv = false;
+    Check("RG-206: overpass sector F2.r19381.c21892 deterministic across fresh AnchorWorld instances", sameOv);
+}
+
+// RG-210: terrain step/wall & near-vs-far diagnostic across V2 and V1 spawns
+TerrainStepDiag.RunRegression((name, ok, detail) => Check(name, ok, detail));
 
 Console.WriteLine(failures == 0 ? "ALL PASSED" : $"{failures} FAILED");
 return failures == 0 ? 0 : 1;

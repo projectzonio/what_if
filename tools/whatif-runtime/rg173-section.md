@@ -22,7 +22,7 @@ Ticket RG-173 (2026-11-13): the streaming runtime of RG-172 on the planet surfac
 | b3 sequential median build time | 8699 ms -> 7944 ms (-8.7 %) | <= +5 % | PASS |
 | b3 gen0 per second in drive-4x (land path, 300 s, same build) | 12.88/s (3863 gen0, GC pause 1250 ms) -> 0.28/s (85 gen0, pause 212 ms) (**-97.8 %**) | <= -50 % | PASS |
 | b3 region build P95 in drive-4x | P95 28.6 s, median 14.6 s, max 48.3 s (13 builds, 2 BelowNormal workers beside the 60 Hz main thread); before the change: longest 41.3 s | report | report |
-| b4 identical output | 9/9 GenResult SHA-256 identical, 200/200 sectors bit-identical (before vs after), 2-thread hashes = sequential hashes 9/9; `WhatIf.WorldGen.Tests` golden hash unchanged (check.ps1) | identical | PASS |
+| b4 identical output | 9/9 GenResult SHA-256 identical, 200/200 sectors bit-identical (before vs after), 2-thread hashes = sequential hashes 9/9; `NightRacer.WorldGen.Tests` golden hash unchanged (check.ps1) | identical | PASS |
 | b5 no regression | check.ps1 + verify-hygiene.ps1 exit 0 (outbox); runtime run 435 s | <= 8 min | PASS |
 
 The gen0 baseline of the drive is the land path run with the one `SolveProfile` call in `VerticalCurves` temporarily on the allocating overload (same build, same path, back to back with the after run; that overload allocates exactly what the old `Clone` calls did). The region build P95 did not improve in the drive (28.6 s vs 41.3 s longest before, different load pattern): the build is CPU bound on the vertical-curve arithmetic and shares the notebook with the main thread.

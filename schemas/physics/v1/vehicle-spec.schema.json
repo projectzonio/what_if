@@ -1,0 +1,112 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://nightracer.local/schemas/physics/v1/vehicle-spec.schema.json",
+  "title": "VehicleSpec",
+  "description": "Static vehicle description (SI units, SDK axes: left-handed, +X right, +Y up, +Z forward). Fragment embedded by vehicle.json. Inertia components must also be > 0 (SDK Validate); JSON Schema cannot express per-member positivity of the vec3 here.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "massKg",
+    "centerOfMassBody",
+    "inertiaDiagonalKgM2",
+    "maxSteerAngleRad",
+    "wheels"
+  ],
+  "properties": {
+    "id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "massKg": {
+      "type": "number",
+      "minimum": 50,
+      "maximum": 20000
+    },
+    "centerOfMassBody": {
+      "$ref": "#/$defs/vec3"
+    },
+    "inertiaDiagonalKgM2": {
+      "$ref": "#/$defs/vec3"
+    },
+    "maxSteerAngleRad": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1.0,
+      "description": "radians"
+    },
+    "wheels": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 8,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "attachmentBody",
+          "radiusM",
+          "widthM",
+          "suspensionRestLengthM",
+          "suspensionTravelM",
+          "steered",
+          "driven"
+        ],
+        "properties": {
+          "attachmentBody": {
+            "$ref": "#/$defs/vec3"
+          },
+          "radiusM": {
+            "type": "number",
+            "minimum": 0.05,
+            "maximum": 1.5
+          },
+          "widthM": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1.0,
+            "exclusiveMinimum": 0
+          },
+          "suspensionRestLengthM": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1.0
+          },
+          "suspensionTravelM": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1.0,
+            "exclusiveMinimum": 0
+          },
+          "steered": {
+            "type": "boolean"
+          },
+          "driven": {
+            "type": "boolean"
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "vec3": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "x",
+        "y",
+        "z"
+      ],
+      "properties": {
+        "x": {
+          "type": "number"
+        },
+        "y": {
+          "type": "number"
+        },
+        "z": {
+          "type": "number"
+        }
+      }
+    }
+  }
+}

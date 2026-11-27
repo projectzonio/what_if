@@ -1,0 +1,18 @@
+{
+  "positionWorld": {
+    "x": 0,
+    "y": 0.5,
+    "z": 0
+  },
+  "linearVelocityBody": {
+    "x": 0,
+    "y": 0,
+    "z": 10
+  },
+  "angularVelocityBody": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+  },
+  "timeS": 0
+}

@@ -270,8 +270,11 @@ def collect(data):
 
 # ---- fit ---------------------------------------------------------------------------------------------------------------
 
-def fit(datasets):
-    """datasets [(window name, data dict)] -> rules dict (not yet rounded for the file; all values already come from dataset_stats.pct = 0.01)."""
+def fit(datasets, exclude_grade_windows=()):
+    """datasets [(window name, data dict)] -> rules dict (not yet rounded for the file; all values already come from dataset_stats.pct = 0.01).
+    exclude_grade_windows: window names omitted from grade statistics (e.g. dense urban 30 m DSMs where building roofs inflate street grades)."""
+    exclude_grade = sorted({w for w in (exclude_grade_windows or ()) if w})
+    exclude_grade_set = set(exclude_grade)
     per = {}
     summaries = {}
     for name, data in datasets:
@@ -288,7 +291,8 @@ def fit(datasets):
         curves = block({w: [r for r in v if r < STRAIGHT_RADIUS_M] for w, v in src("radius", cls).items()})
         radius["min_radius_m"] = curves["p05"]
         radius["curve_samples"] = {k: curves[k] for k in ("n", "p05", "p50", "provisional")}
-        grade = block(src("grade", cls), (0.5, 0.95, 0.99))
+        grade_src = {w: v for w, v in src("grade", cls).items() if w not in exclude_grade_set}
+        grade = block(grade_src, (0.5, 0.95, 0.99))
         grade["max_grade_pct"] = grade["p99"]
         st, cu = block(src("straight", cls)), block(src("curve", cls))
         tot = lambda m: sum(sum(v) for v in src(m, cls).values())
@@ -329,9 +333,12 @@ def fit(datasets):
         flt[w] = {"counts": s["counts"], "max_cluster_nodes": s["max_cluster_nodes"],
                   "before": {"n": len(b), "p05": dataset_stats.pct(b, 0.05), "p50": dataset_stats.pct(b, 0.5), "share_lt_70": lt(b)},
                   "after": {"n": len(a), "p05": dataset_stats.pct(a, 0.05), "p50": dataset_stats.pct(a, 0.5), "share_lt_70": lt(a)}}
+    params = {"cluster_m": CLUSTER_M, "dual_split_deg": SPLIT_DEG, "straight_radius_m": STRAIGHT_RADIUS_M, "leg_limit_deg": LEG_LIMIT_DEG,
+              "rounding": 0.01}
+    if exclude_grade:
+        params["excluded_grade_windows"] = exclude_grade
     return {"schema": SCHEMA, "min_n": MIN_N, "sources": sorted(per),
-            "parameters": {"cluster_m": CLUSTER_M, "dual_split_deg": SPLIT_DEG, "straight_radius_m": STRAIGHT_RADIUS_M, "leg_limit_deg": LEG_LIMIT_DEG,
-                           "rounding": 0.01},
+            "parameters": params,
             "junction_filter": flt, "provisional_rules": sorted(prov), "classes": rules}
 
 
@@ -342,7 +349,9 @@ def dumps(rules):
 def markdown(rules):
     f = lambda v: "-" if v is None else ("%g" % v)
     mark = lambda b: " (prov.)" if b.get("provisional") else ""
-    lines = ["Sources: %s. Provisional = n < %d (not usable by the generator without an override)." % (", ".join(rules["sources"]), rules["min_n"]), ""]
+    excl = rules.get("parameters", {}).get("excluded_grade_windows") or []
+    excl_note = (" Excluded from grade: %s." % ", ".join(excl)) if excl else ""
+    lines = ["Sources: %s. Provisional = n < %d (not usable by the generator without an override).%s" % (", ".join(rules["sources"]), rules["min_n"], excl_note), ""]
     lines += ["| class | radius n | min radius (p05 of curves < 1000 m) | radius p05 / p50 / p95 (m) | grade n | grade p50 / p95 / max=p99 (%) |", "|---|---|---|---|---|---|"]
     for k, c in rules["classes"].items():
         r, g = c["radius"], c["grade"]
@@ -390,13 +399,19 @@ def main(argv=None):
     ap.add_argument("--dir", action="append", required=True, help="dataset folder (repeat for more windows / KN5 maps)")
     ap.add_argument("--out", required=True)
     ap.add_argument("--md", default=None, help="also write the rule tables as markdown")
+    ap.add_argument("--exclude-grade-windows", action="append", default=[],
+                    help="comma-separated (or repeated) window names to exclude from grade quantiles (e.g. urban 30 m DSMs)")
     a = ap.parse_args(argv)
     datasets = [load(d) for d in a.dir]
     names = [n for n, _ in datasets]
     if len(set(names)) != len(names):
         print("fit_rules: duplicate window names %s" % names, file=sys.stderr)
         return 2
-    rules = fit(datasets)
+    exclude_grade = sorted({w.strip() for item in a.exclude_grade_windows for w in item.split(",") if w.strip()})
+    unknown = sorted(set(exclude_grade) - set(names))
+    if unknown:
+        print("fit_rules: warning: --exclude-grade-windows not in sources: %s" % unknown, file=sys.stderr)
+    rules = fit(datasets, exclude_grade_windows=exclude_grade)
     text = dumps(rules)
     os.makedirs(os.path.dirname(os.path.abspath(a.out)), exist_ok=True)
     with open(a.out, "w", encoding="utf-8", newline="\n") as fh:

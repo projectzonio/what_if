@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "asset_id": "nr-wide-car",
+  "title": "NightRacer original wide test car (RG-053)",
+  "author": "Claude Sonnet 5.5 (agent claude) for the NightRacer owner, ticket RG-053",
+  "origin": "original",
+  "created_on": "2026-11-12",
+  "tools": [
+    "Python 3.13.3 (standard library only: math, struct, json)",
+    "assets/original/nr-wide-car/source/car_source.py (stretches the placeholder generator, also our own original code)",
+    "tools/car-asset/build_car.py"
+  ],
+  "source_files": [
+    "source/car_source.py"
+  ],
+  "third_party_inputs": [],
+  "rights_note": "Its source loads the original placeholder generator (assets/original/nr-placeholder-car/source/car_source.py, also generated from scratch) and stretches it. All geometry, colours and vehicle parameters are generated from scratch by the source code listed in source_files; no external model, texture, mod, scan, KN5 or reference car was used, and the shape carries no brand or logo. Depends only on the owner's personal, noncommercial NightRacer purpose; it does not license any third-party asset."
+}

@@ -1,0 +1,102 @@
+{
+  "schemaVersion": 1,
+  "name": "carbon-drift-default",
+  "tyres": {
+    "mu": 1.1,
+    "frontGrip": 1,
+    "rearGrip": 1,
+    "frontPeakSlipDeg": 10,
+    "frontSlideRatio": 0.92,
+    "rearPeakSlipDeg": 8,
+    "rearSlideRatio": 0.8,
+    "lowSpeedMps": 3
+  },
+  "steering": {
+    "speedStartMps": 8,
+    "speedEndMps": 40,
+    "minScale": 0.5,
+    "rateFullLockPerS": 4,
+    "returnRatePerS": 6
+  },
+  "stability": {
+    "maxYawRateRadS": 2.2,
+    "yawDampPerS": 3,
+    "yawDampDriftPerS": 1,
+    "handbrakeRelief": 0.9,
+    "minSpeedMps": 3
+  },
+  "drift": {
+    "transitionStartMps": 8,
+    "transitionEndMps": 18,
+    "powerOversteerLoss": 0.1
+  },
+  "assist": {
+    "countersteerStrength": 0.7,
+    "countersteerStartDeg": 6,
+    "countersteerMaxDeg": 22,
+    "countersteerMinSpeedMps": 6
+  },
+  "engine": {
+    "idleRpm": 900,
+    "redlineRpm": 7000,
+    "limiterHysteresisRpm": 150,
+    "peakTorqueNm": 240,
+    "torqueRpm": [900, 2000, 3500, 4500, 6000, 7000],
+    "torqueFactor": [0.6, 0.78, 0.94, 1, 0.94, 0.8],
+    "engineBrakeNm": 60,
+    "launchRpm": 3500,
+    "rpmResponseS": 0.06
+  },
+  "transmission": {
+    "gearRatios": [3.4, 2.1, 1.45, 1.1, 0.88],
+    "reverseRatio": 3.3,
+    "finalDrive": 3.9,
+    "efficiency": 0.9,
+    "shiftTimeS": 0.2,
+    "upshiftRpm": 6300,
+    "upshiftRpmLight": 3600,
+    "downshiftRpm": 2600,
+    "downshiftRpmLight": 1600,
+    "minShiftIntervalS": 0.8,
+    "manualHoldS": 3,
+    "reverseTorqueScale": 0.6,
+    "maxReverseSpeedMps": 7,
+    "standstillSpeedMps": 0.4,
+    "reverseDwellS": 0.25,
+    "neutralDwellS": 0.5,
+    "liftHoldS": 2,
+    "mode": 0,
+    "upshiftCalmFraction": [0.714, 0.857],
+    "upshiftAggressiveFraction": [0.943, 0.971],
+    "downshiftCalmFraction": [0.371, 0.471],
+    "downshiftAggressiveFraction": [0.514, 0.557],
+    "aggressionHoldS": 4,
+    "aggressionDecayS": 3
+  },
+  "brakes": {
+    "maxTorqueNmFront": 1800,
+    "maxTorqueNmRear": 1000,
+    "handbrakeTorqueNmRear": 1400
+  },
+  "suspension": {
+    "naturalFrequencyHz": 1.8,
+    "dampingRatio": 0.55,
+    "bumpStopStartM": 0.05,
+    "bumpStopStiffnessFactor": 10
+  },
+  "aero": {
+    "dragArea": 0.65,
+    "downforceArea": 0
+  },
+  "resistance": {
+    "rollingCoefficient": 0.012
+  },
+  "rpmAssist": {
+    "frontGripLossAtIdle": 0.1,
+    "fullGripRpmFraction": 0.7
+  },
+  "boost": {
+    "torqueScale": 1.6,
+    "maxSpeedScale": 1.1
+  }
+}

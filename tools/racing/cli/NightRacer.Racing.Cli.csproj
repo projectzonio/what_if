@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- RG-060: command line for race routes (build / validate / from-mod); arguments in race-route-v1.md. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>NightRacer.Racing.Cli</AssemblyName>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\src\NightRacer.Racing\NightRacer.Racing.csproj" />
+    <ProjectReference Include="..\..\..\src\WhatIf.WorldGen\WhatIf.WorldGen.csproj" />
+  </ItemGroup>
+</Project>

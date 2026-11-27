@@ -1,0 +1,5 @@
+{
+  "schemaVersion": 1,
+  "name": "low-grip (test variant: tyres.mu 0.8)",
+  "tyres": { "mu": 0.8 }
+}

@@ -1,0 +1,46 @@
+{
+  "schema": "nightracer.seasonal-veg-manifest.v1",
+  "species": "berry_shrub",
+  "kind": "shrub",
+  "rig_preset": "flowering_shrub",
+  "seed": 404,
+  "stages": [
+    {"name": "g0", "growth": 0.15},
+    {"name": "g1", "growth": 0.55},
+    {"name": "g2", "growth": 1.00}
+  ],
+  "poly_budgets": {
+    "lod0_max_tris": 900
+  },
+  "atlas": {
+    "size_px": 1024,
+    "cols": 4,
+    "rows": 4,
+    "rows_layout": {
+      "row0_1": "wood_twig_and_leaf",
+      "row2": "bud_and_blossom",
+      "row3": "fruit_or_cone"
+    }
+  },
+  "impostor": {
+    "size_px": [1024, 512],
+    "cols": 4,
+    "rows": 2,
+    "views": 8
+  },
+  "sources": {
+    "bark": "polyhaven-jolcham_oak_bark_01",
+    "leaf_spring": "ambientcg-leafset023",
+    "leaf_autumn": "ambientcg-leafset021",
+    "blossom": "polyhaven-periwinkle_plant",
+    "fruit": "polyhaven-food_apple_01"
+  },
+  "tint": {
+    "leaf_spring": [0.44, 0.64, 0.26],
+    "leaf_summer": [0.22, 0.45, 0.18],
+    "blossom": [0.95, 0.92, 0.86],
+    "fruit": [0.68, 0.10, 0.22],
+    "autumn_stops": [[0.86, 0.58, 0.16], [0.72, 0.20, 0.14], [0.44, 0.16, 0.12]]
+  },
+  "pbr_seasons": ["bare", "buds", "blossoms", "fruits", "autumn"]
+}

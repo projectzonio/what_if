@@ -1,0 +1,145 @@
+struct NightRacer.Physics.ApiVersion
+  field readonly Int32 Major
+  field readonly Int32 Minor
+  ctor(Int32 major, Int32 minor)
+  method Boolean Equals(ApiVersion other)
+  method Boolean Equals(Object obj)
+  method Int32 GetHashCode()
+  method Boolean Satisfies(ApiVersion required)
+  method String ToString()
+enum NightRacer.Physics.CompatibilityResult
+  Compatible = 0
+  MajorMismatch = 1
+  PluginRequiresNewerMinor = 2
+  MissingCapabilities = 3
+struct NightRacer.Physics.DriverInput
+  field Single Throttle
+  field Single Brake
+  field Single Steer
+  field Single Handbrake
+  field Boolean ShiftUp
+  field Boolean ShiftDown
+  field Single Boost
+interface NightRacer.Physics.IPhysicsPlugin
+  property PhysicsPluginInfo Info { get; }
+  method Void Initialize(PhysicsConfig config, VehicleSpec spec)
+  method Void Reset(in VehicleState initial)
+  method Void Step(Single dt, in DriverInput input, in VehicleState state, ReadOnlySpan<WheelContact> contacts, ref VehicleForces forces, Span<WheelForce> wheelForces, ref VehicleTelemetry telemetry)
+enum NightRacer.Physics.PhysicsCapabilities [Flags]
+  None = 0
+  PerWheelForces = 1
+  BodyForces = 2
+  Telemetry = 4
+  SurfaceAware = 8
+  FixedStep100Hz = 16
+  GearboxTelemetry = 32
+  Boost = 64
+sealed class NightRacer.Physics.PhysicsConfig
+  property Single AirDensity { get; set; }
+  property Single FixedDt { get; set; }
+  property Vec3 Gravity { get; set; }
+  property Single MaxForceN { get; set; }
+  property Single MaxTorqueNm { get; set; }
+  property UInt32 Seed { get; set; }
+  ctor()
+  method Boolean Validate(out String reason)
+struct NightRacer.Physics.PhysicsPluginInfo
+  field String Name
+  field String Version
+  field ApiVersion RequiredApi
+  field PhysicsCapabilities Provides
+static class NightRacer.Physics.PhysicsSdk
+  field static readonly ApiVersion CurrentApi
+  field static const String AssemblyVersion = 1.0.0.0
+  field static const Int32 MaxWheels = 8
+  field static const Single DefaultFixedDt = 0.02
+  field static const Single MaxDt = 0.05
+  method static CompatibilityResult CheckCompatibility(ApiVersion host, PhysicsCapabilities hostRequires, in PhysicsPluginInfo plugin)
+enum NightRacer.Physics.PhysicsStatus
+  Ok = 0
+  DriverInputSanitized = 1
+  InvalidDt = 10
+  NonFiniteState = 11
+  NonFiniteContact = 12
+  ContactCountMismatch = 13
+  PluginOutputNonFinite = 20
+  PluginOutputOutOfRange = 21
+static class NightRacer.Physics.PhysicsValidation
+  method static Boolean IsRejected(PhysicsStatus s)
+  method static PhysicsStatus SanitizeDriverInput(ref DriverInput input)
+  method static PhysicsStatus ValidateOutput(in VehicleForces forces, ReadOnlySpan<WheelForce> wheelForces, Single maxForceN, Single maxTorqueNm)
+  method static PhysicsStatus ValidateStepInputs(Single dt, in VehicleState state, ReadOnlySpan<WheelContact> contacts, Int32 expectedWheels)
+struct NightRacer.Physics.Quat
+  field Single X
+  field Single Y
+  field Single Z
+  field Single W
+  property Quat Identity { get; }
+  property Boolean IsFinite { get; }
+  ctor(Single x, Single y, Single z, Single w)
+struct NightRacer.Physics.SurfaceInfo
+  field SurfaceKind Kind
+  field Single FrictionScale
+  field Single RollingResistance
+enum NightRacer.Physics.SurfaceKind
+  Asphalt = 0
+  Concrete = 1
+  Gravel = 2
+  Dirt = 3
+  Grass = 4
+  Sand = 5
+  Ice = 6
+struct NightRacer.Physics.Vec3
+  field Single X
+  field Single Y
+  field Single Z
+  property Boolean IsFinite { get; }
+  property Single Length { get; }
+  property Vec3 Zero { get; }
+  ctor(Single x, Single y, Single z)
+struct NightRacer.Physics.VehicleForces
+  field Vec3 ForceBody
+  field Vec3 TorqueBody
+sealed class NightRacer.Physics.VehicleSpec
+  property Vec3 CenterOfMassBody { get; set; }
+  property String Id { get; set; }
+  property Vec3 InertiaDiagonalKgM2 { get; set; }
+  property Single MassKg { get; set; }
+  property Single MaxSteerAngleRad { get; set; }
+  property WheelSpec[] Wheels { get; set; }
+  ctor()
+  method Boolean Validate(out String reason)
+struct NightRacer.Physics.VehicleState
+  field Vec3 PositionWorld
+  field Quat Orientation
+  field Vec3 LinearVelocityBody
+  field Vec3 AngularVelocityBody
+  field Double TimeS
+struct NightRacer.Physics.VehicleTelemetry
+  field Single SpeedMps
+  field Single EngineRpm
+  field Int32 Gear
+  field Single ThrottleApplied
+  field Single BrakeApplied
+struct NightRacer.Physics.WheelContact
+  field Boolean InContact
+  field Vec3 PointBody
+  field Vec3 NormalBody
+  field Single SuspensionLengthM
+  field Single SuspensionVelocityMps
+  field SurfaceInfo Surface
+struct NightRacer.Physics.WheelForce
+  field Vec3 ForceBody
+  field Single SteerAngleRad
+  field Single SpinRateRadS
+  field Single SlipRatio
+  field Single SlipAngleRad
+sealed class NightRacer.Physics.WheelSpec
+  property Vec3 AttachmentBody { get; set; }
+  property Boolean Driven { get; set; }
+  property Single RadiusM { get; set; }
+  property Boolean Steered { get; set; }
+  property Single SuspensionRestLengthM { get; set; }
+  property Single SuspensionTravelM { get; set; }
+  property Single WidthM { get; set; }
+  ctor()

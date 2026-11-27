@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\NightRacer.Physics.Sdk\NightRacer.Physics.Sdk.csproj" />
+    <ProjectReference Include="..\..\src\NightRacer.Physics.Harness\NightRacer.Physics.Harness.csproj" />
+    <ProjectReference Include="..\..\src\NightRacer.Physics.Plugins.CarbonDrift\NightRacer.Physics.Plugins.CarbonDrift.csproj" />
+    <!-- A/B reference only: the test compares the plugin against the arcade-u2 DLL in the same scenario; the plugin itself does not reference it. -->
+    <ProjectReference Include="..\..\src\NightRacer.Physics.Plugins.ArcadeU2\NightRacer.Physics.Plugins.ArcadeU2.csproj" />
+  </ItemGroup>
+</Project>

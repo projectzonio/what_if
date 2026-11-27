@@ -1,0 +1,8 @@
+<!-- RG-022: physics plugins are loaded at run time from Plugins/Physics/<id>/ and may use any SDK type the game itself never touches.
+     Managed stripping is Disabled for Standalone today (ProjectSettings managedStrippingLevel 0); this keeps the SDK and the plugin host whole
+     even if a later ticket turns stripping on. -->
+<linker>
+  <assembly fullname="NightRacer.Physics.Sdk" preserve="all" />
+  <assembly fullname="NightRacer.Physics.PluginManifest" preserve="all" />
+  <assembly fullname="NightRacer.Physics.PluginHost" preserve="all" />
+</linker>

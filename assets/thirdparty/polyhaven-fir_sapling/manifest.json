@@ -1,0 +1,207 @@
+{
+  "schema": "nightracer.thirdparty-asset.v1",
+  "asset_id": "polyhaven-fir_sapling",
+  "title": "Fir Sapling (Poly Haven model)",
+  "kind": "model",
+  "source": {
+    "site": "polyhaven",
+    "asset_url": "https://polyhaven.com/a/fir_sapling",
+    "author": "Rico Cilliers (modeling), Rob Tuytel (photography)",
+    "retrieved_on": "2026-11-17"
+  },
+  "licence": {
+    "id": "CC0-1.0",
+    "page_url": "https://polyhaven.com/license",
+    "quote": "Our assets are all licensed as CC0",
+    "page_sha256": "19ac9db5d7c49287026209d3f17f277a6d5c2246b17a9d0eb6def413f6d70989"
+  },
+  "declared": {
+    "capture_method": "unknown",
+    "method_source": "site-rule",
+    "ai_generated": "not-stated",
+    "native_resolution": 8192,
+    "tileable": "not-stated"
+  },
+  "files": [
+    {
+      "path": "files/fir_sapling_1k.gltf",
+      "role": "model",
+      "sha256": "a9466ca9d8c5b9b2eeeeafd3ce426f8912dcbd98a7281bad8c734833eb35b186",
+      "bytes": 10979,
+      "format": "gltf",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/fir_sapling/fir_sapling_1k.gltf"
+    },
+    {
+      "path": "files/fir_sapling.bin",
+      "role": "buffer",
+      "sha256": "efdebfae6ee4b3ea20c7a85eb9f798ff4953259a3616bcff0b7e580b00f34f40",
+      "bytes": 21677180,
+      "format": "bin",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/8k/fir_sapling/fir_sapling.bin"
+    },
+    {
+      "path": "files/textures/fir_sapling_branches_diff_1k.jpg",
+      "role": "albedo-tex",
+      "sha256": "46d216526b6203dbd5dc3cfce5e49d7a4cc1770da2420faab45adf33671c7de4",
+      "bytes": 776633,
+      "format": "jpg",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/fir_sapling/fir_sapling_branches_diff_1k.jpg"
+    },
+    {
+      "path": "files/textures/fir_sapling_twigs_diff_1k.jpg",
+      "role": "albedo-tex",
+      "sha256": "a9900fafad850deeb5f79b928fd7590bca9e8ec8734d2368d4c64bba8b0c5b22",
+      "bytes": 252678,
+      "format": "jpg",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/fir_sapling/fir_sapling_twigs_diff_1k.jpg"
+    },
+    {
+      "path": "files/textures/fir_sapling_twigs_alpha_1k.png",
+      "role": "alpha-tex",
+      "sha256": "91e8a6114e2f180de3d2fa60d397d69fee0d3c745a15e012da705c86cd4de976",
+      "bytes": 107682,
+      "format": "png",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Models/png/1k/fir_sapling/fir_sapling_twigs_alpha_1k.png",
+      "width": 1024,
+      "height": 1024
+    }
+  ],
+  "model": {
+    "source_tris": 433021,
+    "api_polycount": 433021,
+    "height_m": 1.293,
+    "bounds_m": [
+      0.947,
+      1.293,
+      0.947
+    ],
+    "api_dimensions_m": [
+      2.743,
+      0.826,
+      1.301
+    ],
+    "import_format": "gltf",
+    "resolution": "1k",
+    "lods_flag": false,
+    "geonodes_flag": false
+  },
+  "qa": {
+    "tool": "build_vegetation.py",
+    "version": "1.0.0",
+    "run_on": "2026-11-18",
+    "result": "pass",
+    "checks": [
+      {
+        "id": "licence_quote_in_saved_page",
+        "value": false,
+        "threshold": "informational: the saved page is the site's JS shell (meta says 'CC0 means absolute freedom.'); the quote was read on the rendered page (RG-157 V, RG-152 precedent)",
+        "status": "n/a"
+      },
+      {
+        "id": "source_tris_vs_api",
+        "value": [
+          433021,
+          433021
+        ],
+        "threshold": "informational",
+        "status": "n/a"
+      },
+      {
+        "id": "budget_lod0_tris",
+        "value": 1346,
+        "threshold": "<= 4000",
+        "status": "pass"
+      },
+      {
+        "id": "budget_lod1_tris",
+        "value": 293,
+        "threshold": "<= 1000",
+        "status": "pass"
+      }
+    ]
+  },
+  "review": {
+    "visual_by": "pending",
+    "notes": ""
+  },
+  "derivatives": [
+    {
+      "id": "fir_sapling-bake-v1",
+      "parent_sha256": "a9466ca9d8c5b9b2eeeeafd3ce426f8912dcbd98a7281bad8c734833eb35b186",
+      "blender": {
+        "version": "Blender 5.2.2 LTS"
+      },
+      "script": {
+        "path": "tools/assets/blender/bake_vegetation.py",
+        "sha256": "ac123b9f3c039e31c447ae7bcf5e60c7c51058fce52da581567df9f7c13500e3"
+      },
+      "orchestrator": {
+        "path": "tools/assets/build_vegetation.py",
+        "sha256": "b04155f8c4ffb74efdc25eb0a484a37dc63e94d8d9db3d830301860a66ce5120"
+      },
+      "settings": {
+        "kind": "tree",
+        "node": 0,
+        "foliage_re": "twigs",
+        "bark_re": "branches",
+        "lod0_bark": 600,
+        "lod1_bark": 150,
+        "cells0": 200,
+        "cells1": 36,
+        "card_scale0": 1.4,
+        "card_scale1": 1.4,
+        "seed": 7,
+        "tile_px": 512,
+        "samples": 16,
+        "engine": "CYCLES cpu",
+        "atlas": {
+          "cols": 4,
+          "rows": 4,
+          "w": 2048,
+          "h": 2048
+        },
+        "decimate": "COLLAPSE delimit UV (seam-crossing fallback for plants)"
+      },
+      "outputs": [
+        {
+          "path": "files/derivatives/fir_sapling.json",
+          "sha256": "ed2e71745be103973ee2d04d409124c4582d8010c7b778a89e9a79f0feeee2f5",
+          "bytes": 2638
+        },
+        {
+          "path": "files/derivatives/fir_sapling_bark.png",
+          "sha256": "9d3bf248dac44cfac14cf760ab591776e6e73b5d245e1a5c43d265175f494ea7",
+          "bytes": 450139
+        },
+        {
+          "path": "files/derivatives/fir_sapling_foliage.png",
+          "sha256": "92eb75e4cf242001da406729997a67bc6427f9dc5382f0fbf15b5c886eb2e769",
+          "bytes": 1308848
+        },
+        {
+          "path": "files/derivatives/fir_sapling_impostor.nrm",
+          "sha256": "1a790b12557284bf008004c2633b634a47427de6200959597b79e875dc8a01e4",
+          "bytes": 228,
+          "tris": 2
+        },
+        {
+          "path": "files/derivatives/fir_sapling_impostor.png",
+          "sha256": "ae0396629f6a923cb6cf538c7d100bc6bd4da8ebb8e575c9e2a71a9fb3e53e14",
+          "bytes": 1720586
+        },
+        {
+          "path": "files/derivatives/fir_sapling_lod0.nrm",
+          "sha256": "8b00362487761300ff9d300b2e80a601c261d2be0d10d48f3b94a4d299923449",
+          "bytes": 87792,
+          "tris": 1346
+        },
+        {
+          "path": "files/derivatives/fir_sapling_lod1.nrm",
+          "sha256": "23b91682c680162f25dc5f6d5c9a2d3581c9e2e4c94ea7b198f230b7f8fb83a1",
+          "bytes": 18924,
+          "tris": 293
+        }
+      ]
+    }
+  ]
+}

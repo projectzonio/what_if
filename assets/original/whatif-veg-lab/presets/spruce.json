@@ -1,0 +1,57 @@
+{
+  "schema": "nightracer.veg-lab-preset.v1",
+  "species_id": "spruce",
+  "title": "Central European Norway Spruce (Picea abies)",
+  "kind": "tree",
+  "variants": ["A", "B", "C"],
+  "seed": 23103,
+  "dimensions": {
+    "height_m": 22.0,
+    "height_range_m": [20.0, 25.0],
+    "crown_radius_m": 3.4,
+    "crown_base_m": 2.2
+  },
+  "crown_shape": "dense_cone",
+  "skeleton": {
+    "stem_count": 1,
+    "trunk_radius_m": 0.34,
+    "whorl_tiers": 13,
+    "branches_per_whorl": 5,
+    "crookedness": 0.05,
+    "droop": 0.22
+  },
+  "foliage_style": {
+    "leaf_type": "conifer_spruce",
+    "twig_leaves_per_tile": 8,
+    "cluster_twigs_per_tile": 14,
+    "tint": [0.76, 0.88, 0.70],
+    "core_bg_rgb": [0.06, 0.12, 0.05]
+  },
+  "textures": {
+    "bark_source": "polyhaven-pine_bark",
+    "foliage_source": ["procedural-spruce-needles"],
+    "bark_tint": [0.62, 0.56, 0.50]
+  },
+  "budgets": {
+    "A": {
+      "card_count_target": 2100,
+      "card_size_m": 0.46,
+      "bark_lod0_tris": 960,
+      "lod1_ratio": 0.25
+    },
+    "B": {
+      "cells_lod0": 122,
+      "card_size_m": 1.24,
+      "bark_lod0_tris": 960,
+      "lod1_ratio": 0.25
+    },
+    "C": {
+      "core_lobe_count": 4,
+      "core_tris_lod0": 420,
+      "fringe_cards_lod0": 90,
+      "fringe_size_m": 1.28,
+      "bark_lod0_tris": 580,
+      "lod1_ratio": 0.25
+    }
+  }
+}

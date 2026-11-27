@@ -1,0 +1,75 @@
+{
+  "schema": "nightracer.veg-rig-preset.v1",
+  "preset_id": "meadow_grass",
+  "title": "Meadow Grass Tussock (Tiller Blades, Flowering Panicles & Seed Culms)",
+  "archetype": "grass",
+  "seed": 404,
+  "trunk": null,
+  "branching": null,
+  "organs": {
+    "bud": {
+      "shape": "cone_bud",
+      "size_m": 0.045,
+      "dormant_scale": 0.35,
+      "points_per_twig": 1,
+      "min_growth": 0.05
+    },
+    "blossom": {
+      "shape": "panicle",
+      "size_m": 0.14,
+      "points_per_twig": 1,
+      "min_growth": 0.42,
+      "peak_season": 2.35
+    },
+    "leaf": {
+      "shape": "blade",
+      "size_m": 0.72,
+      "points_per_twig": 3,
+      "min_growth": 0.02,
+      "evergreen_retention": 0.0,
+      "autumn_asynchrony": 0.40
+    },
+    "fruit": {
+      "shape": "seed_head",
+      "size_m": 0.15,
+      "points_per_twig": 1,
+      "min_growth": 0.42,
+      "peak_season": 3.65,
+      "hang_down": true
+    }
+  },
+  "grass": {
+    "min_tillers": 3,
+    "max_tillers": 18,
+    "tuft_radius_m": 0.22,
+    "stubble_height_m": 0.14,
+    "stubble_radius_m": 0.012,
+    "blade_height_m": 0.72,
+    "blade_width_m": 0.026,
+    "blades_per_tiller": 3,
+    "blade_arch": 0.34,
+    "culm_height_m": 1.06,
+    "culm_radius_m": 0.006,
+    "culm_min_growth": 0.42
+  },
+  "colors": {
+    "bark_summer": [0.32, 0.28, 0.14, 1.0],
+    "bark_winter": [0.24, 0.20, 0.12, 1.0],
+    "bud_dormant": [0.34, 0.26, 0.13, 1.0],
+    "bud_open": [0.54, 0.76, 0.22, 1.0],
+    "blossom_a": [0.95, 0.88, 0.56, 1.0],
+    "blossom_b": [0.84, 0.72, 0.34, 1.0],
+    "leaf_spring": [0.44, 0.78, 0.18, 1.0],
+    "leaf_summer": [0.18, 0.52, 0.14, 1.0],
+    "leaf_winter": [0.18, 0.52, 0.14, 1.0],
+    "autumn_ramp": [
+      [0.00, [0.22, 0.52, 0.14, 1.0]],
+      [0.30, [0.76, 0.68, 0.16, 1.0]],
+      [0.65, [0.78, 0.56, 0.18, 1.0]],
+      [1.00, [0.52, 0.38, 0.18, 1.0]]
+    ],
+    "fruit_unripe": [0.52, 0.62, 0.20, 1.0],
+    "fruit_ripe": [0.82, 0.64, 0.22, 1.0],
+    "fruit_roughness": 0.68
+  }
+}

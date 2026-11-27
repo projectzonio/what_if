@@ -23,6 +23,72 @@ string mode = args[0], dir = args.Length > 1 ? args[1] : "."; if (mode != "probe
 string Opt(string name, string def) { int i = Array.IndexOf(args, name); return i >= 0 && i + 1 < args.Length ? args[i + 1] : def; }
 string Sha(string path) { using (var f = File.OpenRead(path)) return string.Concat(SHA256.Create().ComputeHash(f).Select(b => b.ToString("x2"))); }
 
+if (mode == "v2-probe")
+{
+    ulong seed = ulong.Parse(Opt("--seed", Planet2Spawns.DefaultSeedV2.ToString()));
+    var sw = Stopwatch.StartNew();
+    var surf = new PlanetSurface(seed, PlanetTerrainProfile.V2);
+    double ctor = sw.Elapsed.TotalMilliseconds;
+    ulong st = 1;
+    int landN = 0, desertN = 0, lakeN = 0, forested = 0;
+    double maxH = -9999;
+    sw.Restart();
+    for (int i = 0; i < 100000; i++)
+    {
+        var o = surf.Sample(Checks.RandomDir(ref st));
+        if (o.Kind >= SurfaceKind.Beach)
+        {
+            landN++;
+            if (o.Kind == SurfaceKind.Lake) lakeN++;
+            if (o.Biome == Biome.Desert) desertN++;
+            if (o.Forest >= 0.5f) forested++;
+            if (o.HeightM > maxH) maxH = o.HeightM;
+        }
+    }
+    double sampleMs = sw.Elapsed.TotalMilliseconds;
+    var h = new float[65 * 65]; var kk = new byte[65 * 65]; var f = new float[65 * 65];
+    var ids = new List<SectorId>();
+    for (int i = 0; i < 300; i++) ids.Add(SectorId.At(Checks.FindLand(surf, ref st)));
+    for (int i = 0; i < 20; i++) SurfaceSector.Sample(surf, ids[i], h, kk, f);
+    var t = new List<double>();
+    foreach (var id in ids) { sw.Restart(); SurfaceSector.Sample(surf, id, h, kk, f); t.Add(sw.Elapsed.TotalMilliseconds); }
+    t.Sort();
+    var spawns = Planet2Spawns.FindSpawns(surf);
+    Console.WriteLine($"V2 seed {seed}: ctor {ctor:F1} ms; 100k {sampleMs:F0} ms; land {100.0 * landN / 100000:F2}%; desert {100.0 * desertN / Math.Max(1, landN):F2}%; forest {100.0 * forested / Math.Max(1, landN):F2}%; maxH {maxH:F0}m; sector med {t[150]:F3}ms P95 {t[285]:F3}ms");
+    foreach (var sp in spawns)
+        Console.WriteLine($"  {sp.Id,-14} ground={sp.GroundM,7:F1}m alt={sp.AltitudeMslM,10:F1}m dir=({sp.Dir.X:F5},{sp.Dir.Y:F5},{sp.Dir.Z:F5}) :: {sp.Note}");
+    return 0;
+}
+if (mode == "v2-export")
+{
+    ulong seed = ulong.Parse(Opt("--seed", Planet2Spawns.DefaultSeedV2.ToString()));
+    var surf = new PlanetSurface(seed, PlanetTerrainProfile.V2);
+    var map = Maps.Planet(seed, 2048, 1024, true, PlanetTerrainProfile.V2);
+    string tag = $"v2_seed{seed}";
+    Maps.WritePng(Path.Combine(dir, $"planet_{tag}.png"), 2048, 1024, Maps.Rgb(map, 2 * Math.PI * CubeSphere.Radius / 2048, 6.0));
+    Parallel.For(0, 6, f =>
+    {
+        var s2 = new PlanetSurface(seed, PlanetTerrainProfile.V2);
+        var fr = Maps.CubeFace(s2, f, 512);
+        Maps.WritePng(Path.Combine(dir, $"cube_{tag}_f{f}.png"), 512, 512, Maps.Rgb(fr, 10000000.0 / 512, 6.0));
+    });
+    var spawns = Planet2Spawns.FindSpawns(surf);
+    var sb = new StringBuilder();
+    sb.AppendLine($"# Planet 2.0 Spawns (seed {seed})");
+    sb.AppendLine();
+    sb.AppendLine("| Id | Dir (x, y, z) | Ground (m) | Altitude MSL (m) | Note |");
+    sb.AppendLine("|---|---|---|---|---|");
+    var jsonLines = new List<string>();
+    foreach (var sp in spawns)
+    {
+        sb.AppendLine($"| `{sp.Id}` | `({sp.Dir.X:F6}, {sp.Dir.Y:F6}, {sp.Dir.Z:F6})` | {sp.GroundM:F1} | {sp.AltitudeMslM:F1} | {sp.Note} |");
+        jsonLines.Add($"  {{\"id\":\"{sp.Id}\",\"dir\":[{sp.Dir.X:G17},{sp.Dir.Y:G17},{sp.Dir.Z:G17}],\"ground_m\":{sp.GroundM:F3},\"altitude_msl_m\":{sp.AltitudeMslM:F3},\"metric_m\":{sp.MetricM:F3},\"note\":\"{sp.Note}\"}}");
+    }
+    File.WriteAllText(Path.Combine(dir, "spawns.md"), sb.ToString());
+    File.WriteAllText(Path.Combine(dir, "spawns.json"), "{\n  \"seed\": " + seed + ",\n  \"profile\": \"V2\",\n  \"spawns\": [\n" + string.Join(",\n", jsonLines) + "\n  ]\n}\n");
+    Console.WriteLine($"Exported Planet 2.0 (seed {seed}) to {dir}");
+    return 0;
+}
 if (mode == "probe")
 {
     foreach (ulong seed in Checks.Seeds)

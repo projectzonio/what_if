@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Contract assembly: netstandard2.1 only, no package/project references (ADR-020). Overrides the repo-wide net8.0.
+       C# language level stays at the netstandard2.1 default (8.0): no records / init / "is not". -->
+  <PropertyGroup>
+    <TargetFramework>netstandard2.1</TargetFramework>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <AssemblyName>NightRacer.Physics.Sdk</AssemblyName>
+    <RootNamespace>NightRacer.Physics</RootNamespace>
+    <!-- AssemblyVersion is frozen for the whole v1 line (Mono binds plugins by assembly identity). Minor versions go in File/Informational. -->
+    <AssemblyVersion>1.0.0.0</AssemblyVersion>
+    <FileVersion>1.0.0.0</FileVersion>
+    <Version>1.0.0</Version>
+    <InformationalVersion>1.0.0</InformationalVersion>
+  </PropertyGroup>
+</Project>

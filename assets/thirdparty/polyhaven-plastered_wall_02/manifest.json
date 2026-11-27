@@ -1,0 +1,300 @@
+{
+  "schema": "nightracer.thirdparty-asset.v1",
+  "asset_id": "polyhaven-plastered_wall_02",
+  "title": "Plastered Wall 02 (Poly Haven)",
+  "kind": "texture-material",
+  "source": {
+    "site": "polyhaven",
+    "asset_url": "https://polyhaven.com/a/plastered_wall_02",
+    "author": "Charlotte Baglioni (All)",
+    "retrieved_on": "2026-11-17"
+  },
+  "licence": {
+    "id": "CC0-1.0",
+    "page_url": "https://polyhaven.com/license",
+    "quote": "Our assets are all licensed as CC0",
+    "page_sha256": "2904dda3b01b63b035b53dfc0f47eef48f4c1dc183397da0ffe719ee35a32902"
+  },
+  "declared": {
+    "capture_method": "unknown",
+    "method_source": "site-rule",
+    "ai_generated": "not-stated",
+    "native_resolution": 8192,
+    "tileable": "not-stated"
+  },
+  "files": [
+    {
+      "path": "files/albedo_2k.png",
+      "role": "albedo",
+      "sha256": "860b571ef9fc6cb8013143b6cd8ad96d8f09b2538a17c437d5e6c89a0d409c3b",
+      "bytes": 19484527,
+      "format": "png",
+      "width": 2048,
+      "height": 2048,
+      "bit_depth": 16,
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/png/2k/plastered_wall_02/plastered_wall_02_diff_2k.png"
+    },
+    {
+      "path": "files/normal_2k.png",
+      "role": "normal",
+      "sha256": "b8ce6c6a957a41d77b9273f1ee03d0695df1be6d1225c4efb180cc5775a9a007",
+      "bytes": 22396154,
+      "format": "png",
+      "width": 2048,
+      "height": 2048,
+      "bit_depth": 16,
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/png/2k/plastered_wall_02/plastered_wall_02_nor_gl_2k.png"
+    },
+    {
+      "path": "files/roughness_2k.png",
+      "role": "roughness",
+      "sha256": "12a0bed97f824cdc03c7206fb2d5c8e16a548598463ec63cccd5b5f9ba88dfc2",
+      "bytes": 8331616,
+      "format": "png",
+      "width": 2048,
+      "height": 2048,
+      "bit_depth": 16,
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/png/2k/plastered_wall_02/plastered_wall_02_rough_2k.png"
+    },
+    {
+      "path": "files/ao_2k.png",
+      "role": "ao",
+      "sha256": "34c63f370dae1b18b03436c55a9bb5e70491230d60ccd49b47ae19ad17e8adbc",
+      "bytes": 7282388,
+      "format": "png",
+      "width": 2048,
+      "height": 2048,
+      "bit_depth": 16,
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/png/2k/plastered_wall_02/plastered_wall_02_ao_2k.png"
+    },
+    {
+      "path": "files/height_2k.png",
+      "role": "height",
+      "sha256": "8652860942ff74852db9c469aacc8102af9c401274ca42927359c95eceb9fb13",
+      "bytes": 6557062,
+      "format": "png",
+      "width": 2048,
+      "height": 2048,
+      "bit_depth": 16,
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/png/2k/plastered_wall_02/plastered_wall_02_disp_2k.png"
+    }
+  ],
+  "material": {
+    "maps": {
+      "albedo": "files/albedo_2k.png",
+      "normal": "files/normal_2k.png",
+      "roughness": "files/roughness_2k.png",
+      "ao": "files/ao_2k.png",
+      "height": "files/height_2k.png"
+    },
+    "colour_space": {
+      "albedo": "srgb",
+      "normal": "linear",
+      "roughness": "linear",
+      "ao": "linear",
+      "height": "linear"
+    },
+    "normal_convention": "opengl_y_up",
+    "normal_source": "scan",
+    "height_encoding": "normalised",
+    "tile_size_m": [
+      2.23,
+      2.23
+    ],
+    "tile_size_basis": "source-page",
+    "texel_density_px_per_m": 918.386
+  },
+  "qa": {
+    "tool": "texture-qa.py",
+    "version": "1.0.0",
+    "run_on": "2026-11-17",
+    "result": "flag",
+    "checks": [
+      {
+        "id": "4.1_albedo_range",
+        "value": {
+          "lin_luma_p1": 0.4072,
+          "lin_luma_p99": 0.4735,
+          "lin_luma_mean": 0.4495,
+          "mean_saturation": 0.1201
+        },
+        "threshold": "p1>=0.01, p99<=0.90, sat<=0.60",
+        "status": "pass"
+      },
+      {
+        "id": "4.2_baked_lighting",
+        "value": {
+          "half_ratio_lr": 1.0005,
+          "half_ratio_tb": 0.9941,
+          "plane_variance_fraction": 0.0132
+        },
+        "threshold": "ratios in [0.85,1.18], plane fraction<=0.15",
+        "status": "pass"
+      },
+      {
+        "id": "4.3a_normal_unit",
+        "value": {
+          "median_len": 0.9961,
+          "p5_len": 0.9776,
+          "off_share": 0.0,
+          "z_negative_share": 0.0,
+          "png_gamma": 0.4546,
+          "median_len_if_gamma_decoded": 1.2619,
+          "gamma_verdict": "tag only, data linear"
+        },
+        "threshold": "median in [0.93,1.07] and off-share(>0.15)<=0.15 (flag); median outside [0.70,1.40] or z<0 >1% (fail)",
+        "status": "flag"
+      },
+      {
+        "id": "4.3b_normal_convention",
+        "value": {
+          "estimated": "opengl_y_up",
+          "confidence": 0.8251,
+          "corr_x": -0.9041,
+          "corr_y": 0.8251,
+          "declared": "opengl_y_up"
+        },
+        "threshold": "estimate == declared, confidence>=0.30",
+        "status": "pass"
+      },
+      {
+        "id": "4.3c_normal_consistency",
+        "value": {
+          "corr_height_gradient": 0.8646,
+          "corr_albedo_gradient": 0.3064
+        },
+        "threshold": "corr_height>=0.50 and corr_albedo<corr_height",
+        "status": "pass"
+      },
+      {
+        "id": "4.4_roughness",
+        "value": {
+          "mean": 0.9083,
+          "std": 0.0019,
+          "saturated_share": 0.0,
+          "max_rough_share": 0.0
+        },
+        "threshold": "std>=0.01, glossy-clipped(<=0.02)<=0.25, mean in [0.50,0.98]",
+        "status": "flag"
+      },
+      {
+        "id": "4.5_tiling_seam",
+        "value": {
+          "seam_ratio_x": 2.5708,
+          "seam_ratio_y": 1.061
+        },
+        "threshold": "ratio<=2.0",
+        "status": "flag"
+      },
+      {
+        "id": "4.6_dimensions_format",
+        "value": [
+          {
+            "role": "albedo",
+            "size": "2048x2048",
+            "bit_depth": 16,
+            "colour": "RGB",
+            "pillow_mode": "RGB"
+          },
+          {
+            "role": "normal",
+            "size": "2048x2048",
+            "bit_depth": 16,
+            "colour": "RGB",
+            "pillow_mode": "RGB"
+          },
+          {
+            "role": "roughness",
+            "size": "2048x2048",
+            "bit_depth": 16,
+            "colour": "RGB",
+            "pillow_mode": "RGB"
+          },
+          {
+            "role": "ao",
+            "size": "2048x2048",
+            "bit_depth": 16,
+            "colour": "gray",
+            "pillow_mode": "I;16"
+          },
+          {
+            "role": "height",
+            "size": "2048x2048",
+            "bit_depth": 16,
+            "colour": "gray",
+            "pillow_mode": "I;16"
+          }
+        ],
+        "threshold": "power-of-two sides, equal size for all maps, aspect <= 2:1 (square preferred: flag), mode per role, matches files[]",
+        "status": "pass"
+      },
+      {
+        "id": "4.7_effective_resolution",
+        "value": {
+          "native_crop_loss": 0.5829,
+          "half_scale_loss": 0.691,
+          "ratio": 0.8436
+        },
+        "threshold": "ratio>=0.70 (flag below, fail below 0.25)",
+        "status": "pass"
+      },
+      {
+        "id": "4.8_metadata",
+        "value": {
+          "albedo": {
+            "text_fields": 1,
+            "max_field_len": 4,
+            "flagged_fields": 0,
+            "instruction_like": false,
+            "ai_tag": false,
+            "c2pa_marker": false,
+            "fields_sha256_12": "c18f1218b89f"
+          },
+          "normal": {
+            "text_fields": 1,
+            "max_field_len": 4,
+            "flagged_fields": 0,
+            "instruction_like": false,
+            "ai_tag": false,
+            "c2pa_marker": false,
+            "fields_sha256_12": "c18f1218b89f"
+          },
+          "roughness": {
+            "text_fields": 1,
+            "max_field_len": 4,
+            "flagged_fields": 0,
+            "instruction_like": false,
+            "ai_tag": false,
+            "c2pa_marker": false,
+            "fields_sha256_12": "c18f1218b89f"
+          },
+          "ao": {
+            "text_fields": 1,
+            "max_field_len": 4,
+            "flagged_fields": 0,
+            "instruction_like": false,
+            "ai_tag": false,
+            "c2pa_marker": false,
+            "fields_sha256_12": "c18f1218b89f"
+          },
+          "height": {
+            "text_fields": 1,
+            "max_field_len": 4,
+            "flagged_fields": 0,
+            "instruction_like": false,
+            "ai_tag": false,
+            "c2pa_marker": false,
+            "fields_sha256_12": "c18f1218b89f"
+          }
+        },
+        "threshold": "no AI tool named (fail); fields<=256 chars, no instruction-like text, no C2PA (flag)",
+        "status": "pass"
+      }
+    ]
+  },
+  "review": {
+    "visual_by": "claude-opus-5.5-orchestrator",
+    "visual_on": "2026-11-17",
+    "notes": "Orchestrator 2026-11-17, 2x2 tiling + 1:1/normal/roughness crops: warm neutral cream-beige plaster with fine trowel grain and one subtle vertical joint. Flags 4.3a (gAMA tag only), 4.4 (uniform matte plaster, std 0.002) and 4.5 (seam_ratio_x 2.57 from vertical panel line) acceptable for tinted facades. Usable for RG-194 walls."
+  }
+}

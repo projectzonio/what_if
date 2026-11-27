@@ -731,5 +731,122 @@ GNode N(RoadGraph g, double x, double z, string kind = NodeKind.Joint) => g.AddN
     Check("RG-177 SolveVerticalProfile: pinned ends kept, grade cap and bounds honoured, count = VerticalCurveViolations", y[0] == 0 && y[m - 1] == 20 && maxG <= 0.9 * 0.129 + 1e-9 && inBounds && infeasible == 0 && beyond == Generator.VerticalCurveViolations(s, y, RoadClass.Secondary, 1.0), $"ends {y[0]} / {y[m - 1]}, max grade {maxG:F4}, bounds {inBounds}, infeasible {infeasible}, beyond {beyond}");
 }
 
+// RG-205: WhatIf.WorldGen against global-tuned rules (tighter radii, steeper grades, non-provisional motorway/spans)
+{
+    var gt = new WorldRules { Sha256 = "global-tuned-inline" };
+    void AddGt(string c, double minR, double grade, double r50, double s05, double s50, double s95, double c05, double c50, double c95, double sp, double br05, double tu05, int legN = 100, double leg05 = 12.2)
+    {
+        gt.Classes[c] = new ClassRules
+        {
+            Name = c,
+            MinRadiusM = minR,
+            MaxGradePct = grade,
+            CurveRadius = new Dist3(minR, r50, 1000),
+            StraightRun = new Dist3(s05, s50, s95),
+            CurveRun = new Dist3(c05, c50, c95),
+            Spacing = new Dist3(sp, sp * 3, sp * 10),
+            LegAngle = new Dist3(leg05, 75, 90, legN),
+            BridgeLength = new Dist3(br05, 44, 538),
+            TunnelLength = new Dist3(tu05, 94, 1209),
+        };
+    }
+    AddGt(RoadClass.Motorway, 64.42, 9.06, 335.57, 10.02, 79.88, 602.46, 9.99, 39.90, 191.30, 45.71, 16.51, 30.04, 565, 0.8);
+    AddGt(RoadClass.Primary, 64.77, 10.84, 304.88, 10.12, 87.70, 353.39, 10.09, 59.04, 190.17, 33.32, 9.10, 22.70, 6022, 2.6);
+    AddGt(RoadClass.Secondary, 55.68, 13.68, 221.24, 9.99, 71.57, 265.77, 19.88, 64.43, 189.09, 32.51, 6.00, 13.44, 24592, 12.2);
+    AddGt(RoadClass.Local, 27.81, 19.12, 166.11, 9.98, 78.54, 220.81, 20.23, 69.34, 179.10, 32.84, 5.00, 6.60, 62752, 20.9);
+    AddGt(RoadClass.Track, 35.25, 23.20, 192.31, 9.92, 30.05, 169.42, 19.91, 68.81, 214.00, 37.84, 4.13, 8.46, 28154, 19.4);
+    AddGt(RoadClass.Link, 44.41, 9.83, 171.82, 9.98, 66.85, 287.30, 19.86, 70.26, 229.29, 33.06, 19.22, 19.75, 0, 15.0);
+
+    const string specFlat = "{\"seed\":1,\"size_km\":10,\"city\":{\"x\":0,\"z\":0,\"radius_m\":1400},\"villages\":4,\"motorway\":{\"entry_x\":-5000,\"entry_z\":-2200,\"exit_x\":5000,\"exit_z\":1600}}";
+    const string specTerr = "{\"seed\":1,\"size_km\":10,\"city\":{\"x\":0,\"z\":0,\"radius_m\":1400},\"villages\":4,\"motorway\":{\"entry_x\":-5000,\"entry_z\":-2200,\"exit_x\":5000,\"exit_z\":1600},"
+        + "\"terrain\":{\"relief_m\":60,\"base_wavelength_m\":1400,\"octaves\":5,\"mountain\":{\"x0\":-3300,\"z0\":-5000,\"x1\":-2700,\"z1\":5000,\"width_m\":2400,\"relief_m\":350},\"settlement_flat_margin_m\":300}}";
+
+    var gFlat1 = Generator.Run(WorldSpec.FromJson(specFlat), gt);
+    var gFlat2 = Generator.Run(WorldSpec.FromJson(specFlat), gt);
+    var fFlat = Validators.All(gFlat1.Graph, gt, gFlat1.Terrain);
+    Export.Build(gFlat1.Graph, WorldSpec.FromJson(specFlat), gt, null, out string hFlat1);
+    Export.Build(gFlat2.Graph, WorldSpec.FromJson(specFlat), gt, null, out string hFlat2);
+    Check("RG-205: global-tuned inline rules pass all validators and are deterministic on default-10km (seed 1)",
+        fFlat.Count == 0 && gFlat1.Unconnected == 0 && hFlat1 == hFlat2,
+        fFlat.Count + " findings, " + gFlat1.Unconnected + " unconnected");
+
+    var gTerr = Generator.Run(WorldSpec.FromJson(specTerr), gt);
+    var fTerr = Validators.All(gTerr.Graph, gt, gTerr.Terrain);
+    Check("RG-205: global-tuned inline rules pass all validators on terrain-10km (seed 1)",
+        fTerr.Count == 0 && gTerr.Unconnected == 0,
+        fTerr.Count + " findings, " + gTerr.Unconnected + " unconnected");
+
+    string? tunedPath = new[] {
+        "artifacts/worldgen/world-rules-global-tuned.json",
+        "../../../artifacts/worldgen/world-rules-global-tuned.json",
+        "../../../../artifacts/worldgen/world-rules-global-tuned.json",
+        "../../../../../artifacts/worldgen/world-rules-global-tuned.json"
+    }.FirstOrDefault(File.Exists);
+    if (tunedPath != null)
+    {
+        var wrFile = WorldRules.FromJson(File.ReadAllText(tunedPath), "file");
+        var gf = Generator.Run(WorldSpec.FromJson(specTerr), wrFile);
+        var ff = Validators.All(gf.Graph, wrFile, gf.Terrain);
+        Check("RG-205: world-rules-global-tuned.json loads and passes all validators on terrain-10km (seed 1)",
+            ff.Count == 0 && gf.Unconnected == 0,
+            ff.Count + " findings, " + gf.Unconnected + " unconnected");
+    }
+}
+
+// RG-206: FootprintOverlaps negative/positive tests + multi-seed sweep
+{
+    var r = WorldRules.Synthetic();
+    // 1) Crafted negative test: two non-noded ribbons overlapping with 1.5 m vertical step must fail
+    var bad15 = new RoadGraph();
+    var bn0 = bad15.AddNode(new V2(-60, 0), 0, NodeKind.End); var bn1 = bad15.AddNode(new V2(60, 0), 0, NodeKind.End);
+    var bn2 = bad15.AddNode(new V2(0, -60), 1.5, NodeKind.End); var bn3 = bad15.AddNode(new V2(0, 60), 1.5, NodeKind.End);
+    bad15.AddEdge(bn0.Id, bn1.Id, RoadClass.Secondary, new[] { bn0.P, bn1.P }, new[] { 0.0, 0.0 }, new[] { 0.0, 0.0 });
+    bad15.AddEdge(bn2.Id, bn3.Id, RoadClass.Secondary, new[] { bn2.P, bn3.P }, new[] { 1.5, 1.5 }, new[] { 0.0, 0.0 });
+    var bf15 = Validators.FootprintOverlaps(bad15, r);
+    Check("RG-206 footprint validator: crafted 1.5 m overlapping two-level ribbon fails", bf15.Count > 0, string.Join("; ", bf15));
+
+    // 2) Crafted negative test: two parallel ground ribbons overlapping sideways (offset 6 m < 7 m + 3 m shoulders, dy = 0) must fail
+    var badPar = new RoadGraph();
+    var pn0 = badPar.AddNode(new V2(-60, 0), 0, NodeKind.End); var pn1 = badPar.AddNode(new V2(60, 0), 0, NodeKind.End);
+    var pn2 = badPar.AddNode(new V2(-60, 6), 0, NodeKind.End); var pn3 = badPar.AddNode(new V2(60, 6), 0, NodeKind.End);
+    badPar.AddEdge(pn0.Id, pn1.Id, RoadClass.Secondary, new[] { pn0.P, pn1.P }, new[] { 0.0, 0.0 }, new[] { 0.0, 0.0 });
+    badPar.AddEdge(pn2.Id, pn3.Id, RoadClass.Secondary, new[] { pn2.P, pn3.P }, new[] { 0.0, 0.0 }, new[] { 0.0, 0.0 });
+    var bfPar = Validators.FootprintOverlaps(badPar, r);
+    Check("RG-206 footprint validator: non-noded sideways overlapping ribbons fail", bfPar.Count > 0, string.Join("; ", bfPar));
+
+    // 3) Crafted positive test: bridge 5.5 m above on layer 1 passes
+    var okBr = new RoadGraph();
+    var on0 = okBr.AddNode(new V2(-60, 0), 0, NodeKind.End); var on1 = okBr.AddNode(new V2(60, 0), 0, NodeKind.End);
+    var on2 = okBr.AddNode(new V2(0, -60), 5.5, NodeKind.Portal, 1); var on3 = okBr.AddNode(new V2(0, 60), 5.5, NodeKind.Portal, 1);
+    okBr.AddEdge(on0.Id, on1.Id, RoadClass.Secondary, new[] { on0.P, on1.P }, new[] { 0.0, 0.0 }, new[] { 0.0, 0.0 });
+    okBr.AddEdge(on2.Id, on3.Id, RoadClass.Secondary, new[] { on2.P, on3.P }, new[] { 5.5, 5.5 }, new[] { 0.0, 0.0 }, 1, "bridge");
+    var okF = Validators.FootprintOverlaps(okBr, r);
+    Check("RG-206 footprint validator: bridge 5.5 m above on layer 1 passes", okF.Count == 0, string.Join("; ", okF));
+
+    // 4) Multi-seed check on default-10km & terrain-10km
+    string? FindFile(string rel) => new[] { rel, "../../../" + rel, "../../../../" + rel, "../../../../../" + rel }.FirstOrDefault(File.Exists);
+    var rulePairs = new List<(string name, WorldRules rules)> { ("synthetic", WorldRules.Synthetic()) };
+    var pUsti = FindFile("artifacts/worldgen/world-rules.json"); if (pUsti != null) rulePairs.Add(("ustinad", WorldRules.FromJson(File.ReadAllText(pUsti), "ustinad")));
+    var pGlob = FindFile("artifacts/worldgen/world-rules-global-tuned.json"); if (pGlob != null) rulePairs.Add(("global-tuned", WorldRules.FromJson(File.ReadAllText(pGlob), "global-tuned")));
+    int multiBad = 0; string multiDetail = ""; int worldsChecked = 0;
+    foreach (var spRel in new[] { "tools/worldgen/specs/default-10km.json", "tools/worldgen/specs/terrain-10km.json" })
+    {
+        var spFile = FindFile(spRel); if (spFile == null) continue;
+        string spJson = File.ReadAllText(spFile);
+        foreach (var (rname, rObj) in rulePairs)
+        {
+            for (int seed = 1; seed <= 5; seed++)
+            {
+                var ws = WorldSpec.FromJson(spJson); ws.Seed = seed;
+                var gr = Generator.Run(ws, rObj);
+                var ff = Validators.FootprintOverlaps(gr.Graph, rObj);
+                worldsChecked++;
+                if (ff.Count > 0) { multiBad += ff.Count; if (multiDetail.Length == 0) multiDetail = $"{rname}/{Path.GetFileNameWithoutExtension(spRel)} s{seed}: {ff[0]}"; }
+            }
+        }
+    }
+    Check("RG-206: 0 footprint overlaps across 10km specs (seeds 1..5, synthetic + world-rules + global-tuned)", worldsChecked > 0 && multiBad == 0, $"{worldsChecked} worlds checked, {multiBad} findings {multiDetail}");
+}
+
 Console.WriteLine(failures == 0 ? "ALL PASSED" : failures + " FAILED");
 return failures == 0 ? 0 : 1;

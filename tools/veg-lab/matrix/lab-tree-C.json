@@ -1,0 +1,182 @@
+{
+ "schema": "nightracer.veg-lab.v1",
+ "anchor_dir": "0.13741424909040409,0.95656891836491209,0.25708603339174707",
+ "anchor_search_from": "p1",
+ "anchor_search_km": 8,
+ "size_m": 1000,
+ "road_half_m": 4,
+ "road_clear_m": 9,
+ "tile_m": 100,
+ "spawn_pose": "spawn",
+ "baseline_species": false,
+ "species_indices": [
+  "tools/veg-lab/matrix/idx-C.json"
+ ],
+ "species": [],
+ "zones": [
+  {
+   "name": "meadow",
+   "kind": "meadow",
+   "x0": -500,
+   "x1": 500,
+   "z0": -500,
+   "z1": -150
+  },
+  {
+   "name": "dense_forest",
+   "kind": "scatter",
+   "x0": -100,
+   "x1": 100,
+   "z0": -100,
+   "z1": 100,
+   "per_ha": 175,
+   "seed": 21,
+   "mix": [
+    {
+     "species": "oak_broadleaf_C",
+     "w": 0.25,
+     "s0": 0.8,
+     "s1": 1.2
+    },
+    {
+     "species": "birch_C",
+     "w": 0.25,
+     "s0": 0.8,
+     "s1": 1.2
+    },
+    {
+     "species": "spruce_C",
+     "w": 0.25,
+     "s0": 0.8,
+     "s1": 1.2
+    },
+    {
+     "species": "pine_C",
+     "w": 0.25,
+     "s0": 0.8,
+     "s1": 1.2
+    }
+   ]
+  },
+  {
+   "name": "dense_forest",
+   "kind": "scatter",
+   "x0": -100,
+   "x1": 100,
+   "z0": -100,
+   "z1": 100,
+   "per_ha": 150,
+   "seed": 22,
+   "mix": [
+    {
+     "species": "hazel_A",
+     "w": 0.5,
+     "s0": 1.0,
+     "s1": 1.4
+    },
+    {
+     "species": "juniper_low_A",
+     "w": 0.5,
+     "s0": 1.0,
+     "s1": 1.4
+    }
+   ]
+  },
+  {
+   "name": "arboretum",
+   "kind": "arboretum",
+   "x0": -480,
+   "x1": 480,
+   "z0": 200,
+   "z1": 492,
+   "per_row": 3,
+   "row_m": 22,
+   "spacing_m": 14,
+   "first_m": 18
+  }
+ ],
+ "poses": [
+  {
+   "name": "spawn",
+   "zone": "meadow",
+   "x": 2,
+   "z": -165,
+   "h": 1.6,
+   "yaw": 0,
+   "pitch": 2
+  },
+  {
+   "name": "forest_in",
+   "zone": "dense_forest",
+   "x": 0,
+   "z": -20,
+   "h": 1.6,
+   "yaw": 0,
+   "pitch": 0
+  },
+  {
+   "name": "forest_off",
+   "zone": "dense_forest",
+   "x": -60,
+   "z": -80,
+   "h": 1.6,
+   "yaw": 20,
+   "pitch": 0
+  },
+  {
+   "name": "arb_oak",
+   "zone": "arboretum",
+   "x": 32,
+   "z": 188,
+   "h": 1.7,
+   "yaw": 0,
+   "pitch": -4
+  },
+  {
+   "name": "arb_birch",
+   "zone": "arboretum",
+   "x": -32,
+   "z": 188,
+   "h": 1.7,
+   "yaw": 0,
+   "pitch": -4
+  },
+  {
+   "name": "arb_spruce",
+   "zone": "arboretum",
+   "x": 32,
+   "z": 210,
+   "h": 1.7,
+   "yaw": 0,
+   "pitch": -4
+  },
+  {
+   "name": "arb_pine",
+   "zone": "arboretum",
+   "x": -32,
+   "z": 210,
+   "h": 1.7,
+   "yaw": 0,
+   "pitch": -4
+  }
+ ],
+ "bench": {
+  "warm_s": 0.8,
+  "hold_s": 4.0,
+  "configs": [
+   "all",
+   "no_leaves",
+   "nothing"
+  ],
+  "poses": [
+   "forest_in",
+   "forest_off",
+   "arb_oak",
+   "arb_birch",
+   "arb_spruce",
+   "arb_pine"
+  ],
+  "species_pose": "forest_off",
+  "species_hold_s": 4.0
+ }
+}

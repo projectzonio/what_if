@@ -19,7 +19,7 @@ namespace WhatIf.Planet.Surface.Experiment
     public static class Maps
     {
         /// <summary>Equirectangular planet map (lon -pi..pi along x, lat +pi/2 at the top row), pole axis +Y. One PlanetSurface per thread; the result does not depend on the thread count.</summary>
-        public static Raster Planet(ulong seed, int w, int h, bool parallel)
+        public static Raster Planet(ulong seed, int w, int h, bool parallel, PlanetTerrainProfile profile = PlanetTerrainProfile.V1)
         {
             var r = new Raster(w, h);
             Action<int, PlanetSurface> row = (y, surf) =>
@@ -31,8 +31,8 @@ namespace WhatIf.Planet.Surface.Experiment
                     surf.Sample(new Vec3(cl * Math.Cos(lon), sl, cl * Math.Sin(lon)), out s); r.Set(y * w + x, s);
                 }
             };
-            if (parallel) Parallel.For(0, h, () => new PlanetSurface(seed), (y, st, surf) => { row(y, surf); return surf; }, surf => { });
-            else { var surf = new PlanetSurface(seed); for (int y = 0; y < h; y++) row(y, surf); }
+            if (parallel) Parallel.For(0, h, () => new PlanetSurface(seed, profile), (y, st, surf) => { row(y, surf); return surf; }, surf => { });
+            else { var surf = new PlanetSurface(seed, profile); for (int y = 0; y < h; y++) row(y, surf); }
             return r;
         }
 

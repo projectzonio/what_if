@@ -1,0 +1,215 @@
+{
+  "schema": "nightracer.thirdparty-asset.v1",
+  "asset_id": "polyhaven-jacaranda_tree",
+  "title": "Jacaranda Tree (Poly Haven model)",
+  "kind": "model",
+  "source": {
+    "site": "polyhaven",
+    "asset_url": "https://polyhaven.com/a/jacaranda_tree",
+    "author": "Rico Cilliers (All), Rob Tuytel (guidance)",
+    "retrieved_on": "2026-11-17"
+  },
+  "licence": {
+    "id": "CC0-1.0",
+    "page_url": "https://polyhaven.com/license",
+    "quote": "Our assets are all licensed as CC0",
+    "page_sha256": "19ac9db5d7c49287026209d3f17f277a6d5c2246b17a9d0eb6def413f6d70989"
+  },
+  "declared": {
+    "capture_method": "unknown",
+    "method_source": "site-rule",
+    "ai_generated": "not-stated",
+    "native_resolution": 8192,
+    "tileable": "not-stated"
+  },
+  "files": [
+    {
+      "path": "files/jacaranda_tree_1k.gltf",
+      "role": "model",
+      "sha256": "ba4aa8ab4c3e3741ce3699604d6ec1607cd6b126ae2d32abbcc0d98e8edb3be4",
+      "bytes": 9526,
+      "format": "gltf",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/jacaranda_tree/jacaranda_tree_1k.gltf"
+    },
+    {
+      "path": "files/jacaranda_tree.bin",
+      "role": "buffer",
+      "sha256": "4310d1e25db8ac63d6d345afc8154a1df7e85b301dfad228be66d85d6c52bbfc",
+      "bytes": 208307808,
+      "format": "bin",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/8k/jacaranda_tree/jacaranda_tree.bin"
+    },
+    {
+      "path": "files/textures/jacaranda_tree_branches_diff_1k.jpg",
+      "role": "albedo-tex",
+      "sha256": "5a4fe735f0c346cec83b6b444a0169fc14d2b31bbb7b26e26b1b6c726b6e06f6",
+      "bytes": 531544,
+      "format": "jpg",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/jacaranda_tree/jacaranda_tree_branches_diff_1k.jpg"
+    },
+    {
+      "path": "files/textures/jacaranda_tree_leaves_diff_1k.jpg",
+      "role": "albedo-tex",
+      "sha256": "6fe80c1f514ef690cccefb90b7e559fbd1aa9c8935fdc02523cc8ab83c22f7c2",
+      "bytes": 533896,
+      "format": "jpg",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/jacaranda_tree/jacaranda_tree_leaves_diff_1k.jpg"
+    },
+    {
+      "path": "files/textures/jacaranda_tree_trunk_diff_1k.jpg",
+      "role": "albedo-tex",
+      "sha256": "e5582fba664a9255252d1ee8088f75ad557f07360aa7f4513f2b2f1577e90be9",
+      "bytes": 896938,
+      "format": "jpg",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/jacaranda_tree/jacaranda_tree_trunk_diff_1k.jpg"
+    },
+    {
+      "path": "files/textures/jacaranda_tree_leaves_alpha_1k.png",
+      "role": "alpha-tex",
+      "sha256": "c708a7e928a2e4d26981b021a22deeefc0ebb0e467f60b53cfa636a7e24d68f7",
+      "bytes": 506043,
+      "format": "png",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Models/png/1k/jacaranda_tree/jacaranda_tree_leaves_alpha_1k.png",
+      "width": 1024,
+      "height": 1024
+    }
+  ],
+  "model": {
+    "source_tris": 3863832,
+    "api_polycount": 312356,
+    "height_m": 19.322,
+    "bounds_m": [
+      25.867,
+      19.322,
+      25.867
+    ],
+    "api_dimensions_m": [
+      24.17,
+      18.029,
+      19.829
+    ],
+    "import_format": "gltf",
+    "resolution": "1k",
+    "lods_flag": true,
+    "geonodes_flag": true
+  },
+  "qa": {
+    "tool": "build_vegetation.py",
+    "version": "1.0.0",
+    "run_on": "2026-11-18",
+    "result": "pass",
+    "checks": [
+      {
+        "id": "licence_quote_in_saved_page",
+        "value": false,
+        "threshold": "informational: the saved page is the site's JS shell (meta says 'CC0 means absolute freedom.'); the quote was read on the rendered page (RG-157 V, RG-152 precedent)",
+        "status": "n/a"
+      },
+      {
+        "id": "source_tris_vs_api",
+        "value": [
+          3863832,
+          312356
+        ],
+        "threshold": "informational",
+        "status": "n/a"
+      },
+      {
+        "id": "budget_lod0_tris",
+        "value": 2839,
+        "threshold": "<= 4000",
+        "status": "pass"
+      },
+      {
+        "id": "budget_lod1_tris",
+        "value": 474,
+        "threshold": "<= 1000",
+        "status": "pass"
+      }
+    ]
+  },
+  "review": {
+    "visual_by": "pending",
+    "notes": ""
+  },
+  "derivatives": [
+    {
+      "id": "jacaranda_tree-bake-v1",
+      "parent_sha256": "ba4aa8ab4c3e3741ce3699604d6ec1607cd6b126ae2d32abbcc0d98e8edb3be4",
+      "blender": {
+        "version": "Blender 5.2.2 LTS"
+      },
+      "script": {
+        "path": "tools/assets/blender/bake_vegetation.py",
+        "sha256": "ac123b9f3c039e31c447ae7bcf5e60c7c51058fce52da581567df9f7c13500e3"
+      },
+      "orchestrator": {
+        "path": "tools/assets/build_vegetation.py",
+        "sha256": "b04155f8c4ffb74efdc25eb0a484a37dc63e94d8d9db3d830301860a66ce5120"
+      },
+      "settings": {
+        "kind": "tree",
+        "node": 0,
+        "foliage_re": "leaves",
+        "bark_re": "trunk",
+        "lod0_bark": 2000,
+        "lod1_bark": 300,
+        "cells0": 210,
+        "cells1": 44,
+        "card_scale0": 1.4,
+        "card_scale1": 1.4,
+        "seed": 7,
+        "tile_px": 512,
+        "samples": 16,
+        "engine": "CYCLES cpu",
+        "atlas": {
+          "cols": 4,
+          "rows": 4,
+          "w": 2048,
+          "h": 2048
+        },
+        "decimate": "COLLAPSE delimit UV (seam-crossing fallback for plants)"
+      },
+      "outputs": [
+        {
+          "path": "files/derivatives/jacaranda_tree.json",
+          "sha256": "a6ea7a87fbf6ad233653c4c320febdd9159fdd16d31436b47c28d390361a294f",
+          "bytes": 2696
+        },
+        {
+          "path": "files/derivatives/jacaranda_tree_bark.png",
+          "sha256": "74b24ec90930fafed6b47d54c9e761dea47db191caebfce37f61d67f2d3b5e9d",
+          "bytes": 503093
+        },
+        {
+          "path": "files/derivatives/jacaranda_tree_foliage.png",
+          "sha256": "9d17219ecf07199b40cbd9381fcb7db78575769dd63e4af59ca2b418d3b7d315",
+          "bytes": 1943401
+        },
+        {
+          "path": "files/derivatives/jacaranda_tree_impostor.nrm",
+          "sha256": "514ea654a43dd55123c2c898b95a33f0b60fe7ab624a3452aca889c5a92b5062",
+          "bytes": 228,
+          "tris": 2
+        },
+        {
+          "path": "files/derivatives/jacaranda_tree_impostor.png",
+          "sha256": "4836b8839393d5e5b68f9f6f403d94a1a31c3e1471556117da269e6a0b776863",
+          "bytes": 2200295
+        },
+        {
+          "path": "files/derivatives/jacaranda_tree_lod0.nrm",
+          "sha256": "68dced4ef9bec4f834e6fdfc3064d5756dc27cd1335ca501184eacbd3f235f40",
+          "bytes": 177240,
+          "tris": 2839
+        },
+        {
+          "path": "files/derivatives/jacaranda_tree_lod1.nrm",
+          "sha256": "fba80d9108c883b69606fc750a8b429f03af864a02e19363679641b0bc5636d4",
+          "bytes": 34056,
+          "tris": 474
+        }
+      ]
+    }
+  ]
+}

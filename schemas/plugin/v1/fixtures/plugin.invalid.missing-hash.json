@@ -1,0 +1,5 @@
+{
+  "schemaVersion": 1, "id": "nohash", "name": "No hash", "version": "1.0.0", "apiVersion": "1.0",
+  "entry": { "assembly": "Plugin.dll", "type": "A.B" },
+  "capabilities": []
+}

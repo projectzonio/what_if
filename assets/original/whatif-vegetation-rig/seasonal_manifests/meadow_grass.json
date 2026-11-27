@@ -1,0 +1,47 @@
+{
+  "schema": "nightracer.seasonal-veg-manifest.v1",
+  "species": "meadow_grass",
+  "kind": "grass",
+  "rig_preset": "meadow_grass",
+  "seed": 505,
+  "stages": [
+    {"name": "g0", "growth": 0.15},
+    {"name": "g1", "growth": 0.55},
+    {"name": "g2", "growth": 1.00}
+  ],
+  "poly_budgets": {
+    "lod0_max_tris": 64
+  },
+  "atlas": {
+    "size_px": 1024,
+    "cols": 4,
+    "rows": 4,
+    "rows_layout": {
+      "row0_1": "wood_twig_and_leaf",
+      "row2": "bud_and_blossom",
+      "row3": "fruit_or_cone"
+    }
+  },
+  "impostor": {
+    "size_px": [1024, 512],
+    "cols": 4,
+    "rows": 2,
+    "views": 8
+  },
+  "sources": {
+    "bark": "polyhaven-withered_grass",
+    "leaf_spring": "ambientcg-foliage007",
+    "leaf_summer": "ambientcg-foliage007",
+    "leaf_autumn": "ambientcg-leafset030",
+    "blossom": "ambientcg-leafset026",
+    "fruit": "ambientcg-leafset020"
+  },
+  "tint": {
+    "leaf_spring": [0.46, 0.68, 0.24],
+    "leaf_summer": [0.28, 0.52, 0.18],
+    "blossom": [0.92, 0.80, 0.22],
+    "fruit": [0.74, 0.64, 0.34],
+    "autumn_stops": [[0.78, 0.68, 0.28], [0.68, 0.52, 0.24], [0.54, 0.42, 0.22]]
+  },
+  "pbr_seasons": ["bare", "buds", "blossoms", "fruits", "autumn"]
+}

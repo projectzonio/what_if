@@ -117,6 +117,7 @@ namespace WhatIf.WorldGen
             l.AddRange(Connected(g));
             l.AddRange(LegAngles(g, rules));
             l.AddRange(Crossings(g, rules));
+            l.AddRange(FootprintOverlaps(g, rules));
             l.AddRange(Spacing(g, rules));
             l.AddRange(Spans(g, rules));
             return l;
@@ -246,6 +247,267 @@ namespace WhatIf.WorldGen
             foreach (int n in new[] { e.A, e.B })
                 if ((n == f.A || n == f.B) && V2.Dist(g.Nodes[n].P, p) < 0.05) return true;
             return false;
+        }
+
+        public const double ShoulderM = 1.5, FootprintMinAreaM2 = 0.25, SharedForkMaxStepM = 0.16;
+
+        struct FootSeg
+        {
+            public int EdgeId, SampleIdx, Layer, RootA, RootB;
+            public string Class, Span;
+            public double Ax, Az, Ay, Bx, Bz, By, Tx, Tz, Nx, Nz, Len, HalfTotal;
+
+            public double HeightAt(double x, double z)
+            {
+                if (Len < 1e-6) return 0.5 * (Ay + By);
+                double t = ((x - Ax) * Tx + (z - Az) * Tz) / Len;
+                if (t < 0) t = 0; else if (t > 1) t = 1;
+                return Ay + (By - Ay) * t;
+            }
+
+            public void Quad(out V2[] q)
+            {
+                double wx = Nx * HalfTotal, wz = Nz * HalfTotal;
+                q = new[]
+                {
+                    new V2(Ax - wx, Az - wz),
+                    new V2(Bx - wx, Bz - wz),
+                    new V2(Bx + wx, Bz + wz),
+                    new V2(Ax + wx, Az + wz)
+                };
+            }
+        }
+
+        public static List<V2> ClipConvexQuads(V2[] subj, V2[] clip)
+        {
+            var poly = new List<V2>(subj);
+            for (int i = 0; i < 4 && poly.Count > 0; i++)
+            {
+                V2 a = clip[i], b = clip[(i + 1) % 4];
+                double ex = b.X - a.X, ez = b.Z - a.Z;
+                var input = poly;
+                poly = new List<V2>(input.Count + 1);
+                V2 s = input[input.Count - 1];
+                double sVal = ex * (s.Z - a.Z) - ez * (s.X - a.X);
+                for (int j = 0; j < input.Count; j++)
+                {
+                    V2 e = input[j];
+                    double eVal = ex * (e.Z - a.Z) - ez * (e.X - a.X);
+                    if (eVal >= -1e-9)
+                    {
+                        if (sVal < -1e-9)
+                        {
+                            double t = sVal / (sVal - eVal);
+                            poly.Add(new V2(s.X + (e.X - s.X) * t, s.Z + (e.Z - s.Z) * t));
+                        }
+                        poly.Add(e);
+                    }
+                    else if (sVal >= -1e-9)
+                    {
+                        double t = sVal / (sVal - eVal);
+                        poly.Add(new V2(s.X + (e.X - s.X) * t, s.Z + (e.Z - s.Z) * t));
+                    }
+                    s = e;
+                    sVal = eVal;
+                }
+            }
+            return poly;
+        }
+
+        public static double PolygonArea(List<V2> p, out double cx, out double cz)
+        {
+            cx = 0; cz = 0;
+            if (p.Count < 3) return 0;
+            double a = 0;
+            for (int i = 0; i < p.Count; i++)
+            {
+                V2 p0 = p[i], p1 = p[(i + 1) % p.Count];
+                a += p0.X * p1.Z - p1.X * p0.Z;
+                cx += p0.X; cz += p0.Z;
+            }
+            cx /= p.Count; cz /= p.Count;
+            return 0.5 * Math.Abs(a);
+        }
+
+        /// <summary>RG-206: non-incident edges whose (HalfWidth + ShoulderM) footprints overlap in (x, z) must be grade-separated by a bridge with ClearanceM &gt;= 5.0 m;
+        /// incident legs outside their StarPatch cutback may only overlap where heights are pinned/matched (&lt;= SharedForkMaxStepM).</summary>
+        public static List<Finding> FootprintOverlaps(RoadGraph g, WorldRules rules)
+        {
+            var l = new List<Finding>();
+            if (g.Edges.Count == 0) return l;
+            var deg = g.Degrees();
+            var inc = g.Incident();
+            var trim = new double[g.Nodes.Count];
+            for (int n = 0; n < g.Nodes.Count; n++)
+            {
+                if (deg[n] < 3) continue;
+                double half = 0;
+                foreach (int ei in inc[n]) half = Math.Max(half, g.Edges[ei].WidthM * 0.5);
+                trim[n] = half + 2.0;
+            }
+
+            // Trace degree-2 chains up to 60 m to find if an edge end sits near a degree >= 3 junction
+            void TraceRoot(int startEdge, int startNode, out int rootNode, out double distToRoot)
+            {
+                rootNode = startNode;
+                distToRoot = 0;
+                int curN = startNode, prevE = startEdge;
+                while (curN >= 0 && curN < deg.Length && deg[curN] == 2 && distToRoot < 60.0)
+                {
+                    var list = inc[curN];
+                    if (list.Count != 2) break;
+                    int nextE = list[0] == prevE ? list[1] : list[0];
+                    if (nextE == prevE) break;
+                    var ne = g.Edges[nextE];
+                    distToRoot += ne.LengthM;
+                    curN = ne.A == curN ? ne.B : ne.A;
+                    prevE = nextE;
+                }
+                rootNode = curN;
+            }
+
+            var segs = new List<FootSeg>();
+            foreach (var e in g.Edges)
+            {
+                if (e.Pts == null || e.Pts.Length < 2 || e.Span == "tunnel") continue;
+                double hw = e.WidthM * 0.5 + (e.Span == "bridge" ? 0.0 : ShoulderM);
+                var sArr = new double[e.Pts.Length];
+                for (int i = 1; i < e.Pts.Length; i++) sArr[i] = sArr[i - 1] + V2.Dist(e.Pts[i], e.Pts[i - 1]);
+                double totalLen = sArr[sArr.Length - 1];
+                TraceRoot(e.Id, e.A, out int rootA, out double dRootA);
+                TraceRoot(e.Id, e.B, out int rootB, out double dRootB);
+                double ta = Math.Max(trim[e.A], rootA >= 0 && rootA < trim.Length ? Math.Max(0.0, trim[rootA] - dRootA) : 0.0);
+                double tb = Math.Max(trim[e.B], rootB >= 0 && rootB < trim.Length ? Math.Max(0.0, trim[rootB] - dRootB) : 0.0);
+
+                for (int k = 0; k + 1 < e.Pts.Length; k++)
+                {
+                    double midS = 0.5 * (sArr[k] + sArr[k + 1]);
+                    if (midS < ta || midS > totalLen - tb) continue;
+                    double ax = e.Pts[k].X, az = e.Pts[k].Z, bx = e.Pts[k + 1].X, bz = e.Pts[k + 1].Z;
+                    double dx = bx - ax, dz = bz - az, len = Math.Sqrt(dx * dx + dz * dz);
+                    if (len < 1e-4) continue;
+                    double tx = dx / len, tz = dz / len;
+                    segs.Add(new FootSeg
+                    {
+                        EdgeId = e.Id,
+                        SampleIdx = k,
+                        Class = e.Class,
+                        Span = e.Span,
+                        Layer = e.Layer,
+                        RootA = rootA,
+                        RootB = rootB,
+                        Ax = ax,
+                        Az = az,
+                        Ay = e.H[k],
+                        Bx = bx,
+                        Bz = bz,
+                        By = e.H[k + 1],
+                        Tx = tx,
+                        Tz = tz,
+                        Nx = -tz,
+                        Nz = tx,
+                        Len = len,
+                        HalfTotal = hw
+                    });
+                }
+            }
+
+            const double Cell = 50.0;
+            var grid = new Dictionary<long, List<int>>();
+            long Key(int cx, int cz) => ((long)cx << 32) | (uint)cz;
+            for (int i = 0; i < segs.Count; i++)
+            {
+                var s = segs[i];
+                double pad = s.HalfTotal + 1.0;
+                int x0 = (int)Math.Floor((Math.Min(s.Ax, s.Bx) - pad) / Cell), x1 = (int)Math.Floor((Math.Max(s.Ax, s.Bx) + pad) / Cell);
+                int z0 = (int)Math.Floor((Math.Min(s.Az, s.Bz) - pad) / Cell), z1 = (int)Math.Floor((Math.Max(s.Az, s.Bz) + pad) / Cell);
+                for (int cz = z0; cz <= z1; cz++)
+                    for (int cx = x0; cx <= x1; cx++)
+                    {
+                        long k = Key(cx, cz);
+                        if (!grid.TryGetValue(k, out var list)) grid[k] = list = new List<int>();
+                        list.Add(i);
+                    }
+            }
+
+            var reported = new HashSet<long>();
+            for (int i = 0; i < segs.Count; i++)
+            {
+                var a = segs[i];
+                var ea = g.Edges[a.EdgeId];
+                a.Quad(out var qa);
+                int x0 = (int)Math.Floor((Math.Min(a.Ax, a.Bx) - a.HalfTotal) / Cell), x1 = (int)Math.Floor((Math.Max(a.Ax, a.Bx) + a.HalfTotal) / Cell);
+                int z0 = (int)Math.Floor((Math.Min(a.Az, a.Bz) - a.HalfTotal) / Cell), z1 = (int)Math.Floor((Math.Max(a.Az, a.Bz) + a.HalfTotal) / Cell);
+
+                for (int cz = z0; cz <= z1; cz++)
+                    for (int cx = x0; cx <= x1; cx++)
+                    {
+                        if (!grid.TryGetValue(Key(cx, cz), out var list)) continue;
+                        foreach (int j in list)
+                        {
+                            if (j <= i) continue;
+                            var b = segs[j];
+                            if (a.EdgeId == b.EdgeId) continue;
+                            var eb = g.Edges[b.EdgeId];
+                            double reach = a.HalfTotal + b.HalfTotal;
+                            if (Math.Max(a.Ax, a.Bx) + reach < Math.Min(b.Ax, b.Bx) || Math.Max(b.Ax, b.Bx) + reach < Math.Min(a.Ax, a.Bx)) continue;
+                            if (Math.Max(a.Az, a.Bz) + reach < Math.Min(b.Az, b.Bz) || Math.Max(b.Az, b.Bz) + reach < Math.Min(a.Az, a.Bz)) continue;
+
+                            bool directShare = ea.A == eb.A || ea.A == eb.B || ea.B == eb.A || ea.B == eb.B;
+                            if (directShare)
+                            {
+                                int sharedN = (ea.A == eb.A || ea.A == eb.B) ? ea.A : ea.B;
+                                if (deg[sharedN] == 2)
+                                {
+                                    bool aEnd = (ea.A == sharedN && a.SampleIdx == 0) || (ea.B == sharedN && a.SampleIdx == ea.Pts.Length - 2);
+                                    bool bEnd = (eb.A == sharedN && b.SampleIdx == 0) || (eb.B == sharedN && b.SampleIdx == eb.Pts.Length - 2);
+                                    if (aEnd && bEnd) continue;
+                                }
+                            }
+                            bool rootShare = directShare || (a.RootA >= 0 && (a.RootA == b.RootA || a.RootA == b.RootB)) || (a.RootB >= 0 && (a.RootB == b.RootA || a.RootB == b.RootB));
+
+                            b.Quad(out var qb);
+                            var poly = ClipConvexQuads(qa, qb);
+                            double area = PolygonArea(poly, out double px, out double pz);
+                            if (area < FootprintMinAreaM2) continue;
+
+                            double maxDy = 0, minDy = double.MaxValue, minSignedClear = double.MaxValue;
+                            bool aIsBridge = a.Span == "bridge" && b.Span != "bridge";
+                            bool bIsBridge = b.Span == "bridge" && a.Span != "bridge";
+                            bool anyBridge = a.Span == "bridge" || b.Span == "bridge";
+                            foreach (var pt in poly)
+                            {
+                                double ya = a.HeightAt(pt.X, pt.Z), yb = b.HeightAt(pt.X, pt.Z);
+                                double dy = Math.Abs(ya - yb);
+                                if (dy > maxDy) maxDy = dy;
+                                if (dy < minDy) minDy = dy;
+                                double sc = aIsBridge ? ya - yb : (bIsBridge ? yb - ya : (a.Layer != b.Layer ? (a.Layer > b.Layer ? ya - yb : yb - ya) : dy));
+                                if (sc < minSignedClear) minSignedClear = sc;
+                            }
+
+                            long pairKey = ((long)Math.Min(a.EdgeId, b.EdgeId) << 32) | (uint)Math.Max(a.EdgeId, b.EdgeId);
+                            if (!rootShare)
+                            {
+                                if (!anyBridge && a.Layer == b.Layer)
+                                {
+                                    if (reported.Add(pairKey))
+                                        l.Add(new Finding("footprint-overlap", "edges " + a.EdgeId + " (" + a.Class + ") and " + b.EdgeId + " (" + b.Class + ") overlap in footprint (" + F(area) + " m2, |dy| " + F(maxDy) + " m) without a shared node at " + F(px) + "," + F(pz)));
+                                }
+                                else if (minSignedClear < rules.ClearanceM - 0.05)
+                                {
+                                    if (reported.Add(pairKey))
+                                        l.Add(new Finding("footprint-clearance", "edges " + a.EdgeId + " (" + a.Class + ") and " + b.EdgeId + " (" + b.Class + ") overlap in footprint with clearance " + F(minSignedClear) + " m < " + F(rules.ClearanceM) + " m at " + F(px) + "," + F(pz)));
+                                }
+                            }
+                            else
+                            {
+                                if (!anyBridge && maxDy > SharedForkMaxStepM && maxDy < rules.ClearanceM - 0.05 && reported.Add(pairKey))
+                                    l.Add(new Finding("footprint-overlap", "shared-junction fork edges " + a.EdgeId + " (" + a.Class + ") and " + b.EdgeId + " (" + b.Class + ") overlap in footprint with height step " + F(maxDy) + " m at " + F(px) + "," + F(pz)));
+                            }
+                        }
+                    }
+            }
+            return l;
         }
 
         /// <summary>Along a chain of one class (degree-2 nodes contracted) the length between two junctions (degree 3 or more) is at least the class floor.</summary>

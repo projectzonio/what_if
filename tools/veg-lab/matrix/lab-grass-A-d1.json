@@ -1,0 +1,100 @@
+{
+ "schema": "nightracer.veg-lab.v1",
+ "anchor_dir": "0.13741424909040409,0.95656891836491209,0.25708603339174707",
+ "anchor_search_from": "p1",
+ "anchor_search_km": 8,
+ "size_m": 1000,
+ "road_half_m": 4,
+ "road_clear_m": 9,
+ "tile_m": 100,
+ "spawn_pose": "spawn",
+ "baseline_species": false,
+ "species_indices": [
+  "tools/veg-lab/matrix/idx-grassA.json"
+ ],
+ "species": [],
+ "zones": [
+  {
+   "name": "meadow",
+   "kind": "meadow",
+   "x0": -500,
+   "x1": 500,
+   "z0": -500,
+   "z1": -150
+  },
+  {
+   "name": "grass_patch",
+   "kind": "scatter",
+   "x0": -330,
+   "x1": -10,
+   "z0": -400,
+   "z1": -260,
+   "per_ha": 6000,
+   "seed": 31,
+   "mix": [
+    {
+     "species": "grass_short_A",
+     "w": 0.3333333333333333,
+     "s0": 0.9,
+     "s1": 1.2
+    },
+    {
+     "species": "grass_tall_A",
+     "w": 0.3333333333333333,
+     "s0": 0.9,
+     "s1": 1.2
+    },
+    {
+     "species": "meadow_flowers_A",
+     "w": 0.3333333333333333,
+     "s0": 0.9,
+     "s1": 1.2
+    }
+   ]
+  }
+ ],
+ "poses": [
+  {
+   "name": "spawn",
+   "zone": "meadow",
+   "x": 2,
+   "z": -165,
+   "h": 1.6,
+   "yaw": 0,
+   "pitch": 2
+  },
+  {
+   "name": "meadow",
+   "zone": "meadow",
+   "x": -40,
+   "z": -330,
+   "h": 1.6,
+   "yaw": 270,
+   "pitch": 4
+  },
+  {
+   "name": "meadow_down",
+   "zone": "meadow",
+   "x": -40,
+   "z": -330,
+   "h": 1.6,
+   "yaw": 270,
+   "pitch": 25
+  }
+ ],
+ "bench": {
+  "warm_s": 0.8,
+  "hold_s": 4.0,
+  "configs": [
+   "all",
+   "no_grass",
+   "nothing"
+  ],
+  "poses": [
+   "meadow",
+   "meadow_down"
+  ],
+  "species_pose": "meadow",
+  "species_hold_s": 4.0
+ }
+}

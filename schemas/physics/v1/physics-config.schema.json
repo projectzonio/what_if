@@ -1,0 +1,67 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://nightracer.local/schemas/physics/v1/physics-config.schema.json",
+  "title": "PhysicsConfig",
+  "description": "Host physics settings.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "fixedDt",
+    "gravity",
+    "airDensity",
+    "maxForceN",
+    "maxTorqueNm",
+    "seed"
+  ],
+  "properties": {
+    "fixedDt": {
+      "type": "number",
+      "minimum": 0.001,
+      "maximum": 0.05,
+      "description": "seconds; 0.02 default, 0.01 supported"
+    },
+    "gravity": {
+      "$ref": "#/$defs/vec3"
+    },
+    "airDensity": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 10
+    },
+    "maxForceN": {
+      "type": "number",
+      "exclusiveMinimum": 0
+    },
+    "maxTorqueNm": {
+      "type": "number",
+      "exclusiveMinimum": 0
+    },
+    "seed": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 4294967295
+    }
+  },
+  "$defs": {
+    "vec3": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "x",
+        "y",
+        "z"
+      ],
+      "properties": {
+        "x": {
+          "type": "number"
+        },
+        "y": {
+          "type": "number"
+        },
+        "z": {
+          "type": "number"
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,5 @@
+{
+  "schemaVersion": 1,
+  "name": "low-power (test variant: engine.peakTorqueNm 150)",
+  "engine": { "peakTorqueNm": 150 }
+}
