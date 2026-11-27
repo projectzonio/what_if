@@ -3,17 +3,18 @@
 Přepisuje se (ne připisuje) na konci každé relace orchestrátora. Nástroj: `python -X utf8 -I tools/review/trim-handover.py` (limit 12 kB).
 
 ## Resume here
-**2026-11-27 (orchestrátor pod supervizorem): Review + merge + approve `WI-035` (`engine-unity/WhatIf/.gitignore`), aktualizace wiki/RAG (`what-if-unity-vehicle-base.md`, `evaluate_rag.py` 43/43), `pool.py next` prázdné (žádný připravený `todo` ticket).**
-- **Schváleno a mergnuto:**
-  - `WI-035` (`agent/claude/WI-035`, `agent_pool/shared/reviews/WI-035.md`): `branch-scope.py` exit `0` (`failures=0 unlisted=1`, outbox), do `engine-unity/WhatIf/.gitignore:1-10` doplněny `[Ll]ibrary/`, `[Uu]ser[Ss]ettings/`, `[Tt]emp/`, `[Oo]bj/`, `[Bb]uild/`, `[Bb]uilds/`, `[Ll]ogs/`, `.utmp/` při zachování stávajících pravidel (`:11-25`); `git check-ignore -v` pro všech 8 vzorů exit `0`; `scripts/verify-hygiene.ps1` s dočasnými soubory v `Library/` a `UserSettings/` ve worktree exit `0` (`1865 files clean`, poté uklizeno); `scripts/check.ps1` exit `0` (`37/37 runners passed in 90 s`).
-- **Wiki & RAG:** aktualizováno `wiki/entity/what-if-unity-vehicle-base.md` (doplněny `engine-unity/WhatIf/.gitignore` a `agent_pool/shared/reviews/WI-035.md` do `sources:` a popis `.gitignore`), `wiki/log.md`, `agent_pool/shared/follow-ups.md` (`WI-035` označeno `[x]`), přidán případ `wi-unity-gitignore` do `tools/knowledge/rag-evaluation.v1.json`; `brief-graph-check.py WI-035` (`1/1` pokrytí), `lint-wiki.js` (`0` fatal), `build-rag-index.js` (`4639` chunků, `863` zdrojů), `evaluate_rag.py` (`43/43 pass`), `rag-query.js --query "engine-unity/WhatIf/.gitignore"` vrací `what-if-unity-vehicle-base.md` (5.) a `reviews/WI-035.md` (6.).
-- **Stav poolu:** `33` `done`, `1` `review` (`WI-017`, čeká na ruční jízdu uživatele v `race_game`, neblokuje), `1` `blocked` (`WI-008`, zrušen uživatelem). `pool.py next`: žádný připravený `todo` ticket; nic nepředáno, protože další tickety čekají na rozhodnutí uživatele v `Decisions inbox` nebo na verdikt `WI-017`.
+**2026-11-27 ~13:07 (orchestrátor pod supervizorem): Zapsáno `D-044` (`DECISION_LOG.md`, `USER_DECISIONS.md`, `wiki/entity/workshop.md`), založeny a předány `WI-036` (`sonnet/medium`, `--gpu no`) a `WI-037` (`opus/high`, `--gpu no`) do plné kapacity 2 workerů (`f4d4f23`).**
+- **Zapsáno rozhodnutí `D-044` (`decisions/DECISION_LOG.md:74`, `decisions/USER_DECISIONS.md:290-296`):**
+  1. Schválen rebuild `*_candidate.exe` v `zonio_app` ze shodného FW schématu a živý A/B běh (lokálně, bez pushe); stálé pravidlo: logické navazující kroky v ose schváleného směru orchestrátor zakládá a pouští sám.
+  2. Rozšíření `D-019`/`D-043` pro Realitu 1: Dílna je obousměrná pro sestavování Zonio jednotek (`sim -> hra` i `hra -> sim`), čtecí část Reality 1 a autorita stavu v Zonio sim zůstávají.
+- **Předané tickety (čekají na doběhnutí pod supervizorem, kapacita 2/2):**
+  - `WI-036` (`Implementation`, `sonnet/medium`, `--gpu no`, job `20261127T120643256028Z_WI-036`, worktree `D:\workspace\what_if-worktrees\claude-WI-036`, prompt `agent_pool/shared/prompts/WI-036.md`, vlastní `experiments/zonio-lab-ab/**`): rebuild `fw_twin_grow_led_v4_candidate.exe` (`build_grow_led_v4.ps1`) a `fw_twin_weather_candidate.exe` (`build.ps1`, s `TEMP` na D:) v `D:/workspace/zonio_app/simulace/fw_twin_cpp/build/`, živý 30s `run-ab` (`ab_wi036_live`) a zápis výsledků do `experiments/zonio-lab-ab/{RESULTS.md,summary.json}`.
+  - `WI-037` (`Research`, `opus/high`, `--gpu no`, job `20261127T120645000280Z_WI-037`, worktree `D:\workspace\what_if-worktrees\claude-WI-037`, prompt `agent_pool/shared/prompts/WI-037.md`, vlastní `architecture/workshop/ZONIO-UNIT-ASSEMBLY-CONTRACT.md`, `decisions/ADR/ADR-017-workshop-bidirectional-units.md`, `decisions/ADR/README.md`): návrh obousměrného zápisového kontraktu přes `zonio_app` API/AI Bridge (pojistky z `agent-capabilities.v1.json`, `idempotencyKey`, bez obchvatu pojistek), ADR-017 a rozpad navazujících implementačních ticketů.
+- **Stav ostatních ticketů:** `33` `done`, `1` `review` (`WI-017` — čeká na ruční jízdu uživatele v `race_game`, neblokuje), `1` `blocked` (`WI-008` — zrušen uživatelem), `2` `queued` (`WI-036`, `WI-037`).
 - **Disk C: (PD-007):** nezapisovat a nemazat. `TEMP`/`TMP`/`TMPDIR` vždy jen pro daný proces na `<worktree>/artifacts/tmp/temp`. Tato relace na C: vědomě nic nezapsala ani nesmazala (kromě systémových logů samotného harnessu).
 
 ## Decisions inbox (user)
-- **Z `WI-034` (neblokuje ostatní, ale blokuje založení dalšího A/B ticketu):** stávající `D:/workspace/zonio_app/simulace/fw_twin_cpp/build/fw_twin_grow_led_v4_candidate.exe` (`2026-07-21`) vrací `500: {"status":"error"}` na Gate config POST; zda chcete v `zonio_app` přebuildit `*_candidate.exe` ze shodného FW schématu pro úspěšný živý A/B běh nad kandidátem.
-- **Neuzavřená otázka k Realitě 1:** zda „Plně interaktivní“ v Unity Realitě 1 znamená jen interaktivní zobrazení (přepínání křivek, časové okno, výběr běhu/událostí — jako `/viewer/` v `WI-033`, v souladu s D-019/D-043), nebo i posílání řídicích zásahů do Zonio simulace (pak je třeba upravit D-019/D-043).
-- **Nezodpovězené otázky z 2026-11-25:**
+- **Nezodpovězené otázky z 2026-11-25 (neblokují `WI-036`/`WI-037`):**
   - `TEMP` v `scripts/_common.ps1` přímo (odpověď ano -> malý ticket `sonnet/medium`).
   - Datová páteř (`zonio:261`), CC0 pro data Dílny (doporučení odložit na F4), katalog `PROVISIONAL`/`CALIBRATED` pro Realitu 2, zda `audit/` je jen rejstřík ID.
 
@@ -24,5 +25,8 @@ Přepisuje se (ne připisuje) na konci každé relace orchestrátora. Nástroj: 
 - Push do `projectzonio/what_if` i `zonio_app`: nepushovat, vše zůstává lokálně (včetně lokálního commitu `61a133b` v `zonio_app/simulace`).
 
 ## Next step
-1. **Po verdiktu jízdy `WI-017`:** OK -> přenést/mergnout `KartTrack.cs` + `WorkshopKart` do `what_if`, `pool.py approve WI-017`, aktualizovat wiki `workshop`; FAIL -> `## Rework 2` v `race_game`/`what_if`.
-2. **Po odpovědi uživatele na položky v `Decisions inbox`:** založit a předat navazující tickety (přebuildění `*_candidate.exe` v `zonio_app` / rozsah interaktivity Unity Reality 1 / `TEMP` v `scripts/_common.ps1` / otevřené otázky z 2026-11-25).
+1. **Zrevidovat doběhnuté `WI-036` a `WI-037`:**
+   - `WI-036`: ověřit `branch-scope.py`, čistý sledovaný strom `zonio_app` (bez pushe), aktualizované `*_candidate.exe` v `zonio_app/simulace/fw_twin_cpp/build/`, `ab_wi036_live` s `observations > 0` bez HTTP 500, `experiments/zonio-lab-ab/{RESULTS.md,summary.json}`, `tools/zonio-lab/test.mjs`, `verify-hygiene.ps1`, `check.ps1`; mergnout, `pool.py approve`, doplnit wiki `workshop.md` + `external-tools-zonio.md`.
+   - `WI-037`: ověřit `branch-scope.py`, spot-check >= 5 citovaných `path:řádky` v `what_if` a `zonio_app`, zachování pojistek z `agent-capabilities.v1.json`, označení nezměřených čísel „návrh, nezměřeno“, `ADR-017`, `verify-hygiene.ps1`, `check.ps1`; mergnout, `pool.py approve`, doplnit wiki (`workshop.md`, `planetary-engine-research.md`, `index.md`, `log.md`, RAG eval).
+2. **Po schválení `WI-037`:** podle rozpadu v `ZONIO-UNIT-ASSEMBLY-CONTRACT.md` rovnou založit a předat navazující implementační tickety pro obousměrné sestavování jednotek v Dílně (`D-044`).
+3. **Po verdiktu jízdy `WI-017`:** OK -> přenést/mergnout `KartTrack.cs` + `WorkshopKart` do `what_if`, `pool.py approve WI-017`, aktualizovat wiki `workshop`; FAIL -> `## Rework 2` v `race_game`/`what_if`.

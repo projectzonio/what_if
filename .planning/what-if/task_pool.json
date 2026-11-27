@@ -1944,7 +1944,7 @@
       "title": "Zonio Lab: rebuild *_candidate.exe v zonio_app a živé A/B měření",
       "phase": "W2",
       "priority": "P0",
-      "status": "todo",
+      "status": "blocked",
       "dependencies": [
         "WI-034"
       ],
@@ -1965,14 +1965,23 @@
       "preferred_agent": "claude",
       "preferred_model": "sonnet",
       "write_scope": "experiments/zonio-lab-ab/**",
-      "risks": "build.ps1 nenastavuje TEMP sám (nutno nastavit na <worktree>/artifacts/tmp/temp před spuštěním); v zonio_app nikdy nepushovat."
+      "risks": "build.ps1 nenastavuje TEMP sám (nutno nastavit na <worktree>/artifacts/tmp/temp před spuštěním); v zonio_app nikdy nepushovat.",
+      "dispatch": {
+        "job_id": "20261127T120643256028Z_WI-036",
+        "agent": "claude",
+        "model": "sonnet",
+        "status": "blocked",
+        "created_at": "2026-11-27T12:06:43Z",
+        "started_at": "2026-11-27T12:08:59Z"
+      },
+      "block_reason": "build_grow_led_v4.ps1 (tracked in zonio_app/simulace) is missing arduino_shim\\src\\Preferences.cpp (LNK2019); see agent_pool/agents/claude/outbox/20261127T120643256028Z_WI-036.md"
     },
     {
       "id": "WI-037",
       "title": "Dílna Realita 1: kontrakt obousměrného sestavování jednotek (D-044)",
       "phase": "W2",
       "priority": "P0",
-      "status": "todo",
+      "status": "done",
       "dependencies": [
         "WI-033"
       ],
@@ -1993,7 +2002,104 @@
       "preferred_agent": "claude",
       "preferred_model": "opus",
       "write_scope": "architecture/workshop/ZONIO-UNIT-ASSEMBLY-CONTRACT.md, decisions/ADR/ADR-017-workshop-bidirectional-units.md, decisions/ADR/README.md",
-      "risks": "Neporušit čtecí část Reality 1 ani bezpečnostní pojistky zonio_app (gate.configcmd vs gate.configcmd.real); do zonio_app jen číst."
+      "risks": "Neporušit čtecí část Reality 1 ani bezpečnostní pojistky zonio_app (gate.configcmd vs gate.configcmd.real); do zonio_app jen číst.",
+      "dispatch": {
+        "job_id": "20261127T120645000280Z_WI-037",
+        "agent": "claude",
+        "model": "opus",
+        "status": "complete",
+        "created_at": "2026-11-27T12:06:45Z",
+        "started_at": "2026-11-27T12:08:59Z",
+        "completed_at": "2026-11-27T12:16:08Z"
+      },
+      "evidence": [
+        "agent_pool/agents/claude/outbox/20261127T120645000280Z_WI-037.md",
+        "agent_pool/shared/reviews/WI-037.md"
+      ],
+      "reviewer": "claude-opus-orchestrator",
+      "reviewed_at": "2026-11-27T12:20:34Z"
+    },
+    {
+      "id": "WI-038",
+      "title": "WhatIf.Workshop.Server (Realita 1): zápisový a synchronizační klient pro sestavování jednotek (D-044)",
+      "phase": "W2",
+      "priority": "P0",
+      "status": "todo",
+      "dependencies": [
+        "WI-037"
+      ],
+      "role": "Implementation",
+      "effort": "M",
+      "goal": "Implementovat Krok 2 z architecture/workshop/ZONIO-UNIT-ASSEMBLY-CONTRACT.md: ZonioUnitRegistry, ZonioControlClient, ZonioRequestStore, endpointy GET /v0/zonio/units, POST /v0/zonio/units, POST /v0/zonio/units/{unitId}/remove, POST /v0/zonio/links, GET /v0/zonio/requests/{requestId}, WS zonio-units-delta + zonio-request-status, idempotencyKey, kill/restart recovery a sim-only pojistky v WhatIf.Workshop.Server + testy proti mock upstreamu.",
+      "scope": [
+        "src/WhatIf.Workshop.Server/** (rozšíření DTO v ProtocolModels.cs, ZonioUnitRegistry, ZonioControlClient, ZonioRequestStore, WorkshopServerHost, WorkshopEventHub), data/workshop/modules.reality1.v0.json, architecture/workshop/PROTOCOL-v0.md a tests/WhatIf.Workshop.Server.Tests/**."
+      ],
+      "acceptance": [
+        "Realita 1 (modules.reality1.v0.json) podporuje oba směry sestavování jednotek přes /v0/zonio/units, /remove, /links, /requests/{id} a WS zonio-units-delta + zonio-request-status; čtecí větev (/v0/zonio/{state,series,runs}, /viewer/, WS zonio-state) zůstává funkční a Realita 2 (modules.v0.json) vrací 404 zonio-observer-disabled.",
+        "idempotencyKey deduplikace (200 replay, 409 mismatch), atomická perzistence zonio-units.v0.json + zonio-assembly-requests.v0.json, kill/restart obnova bez tichého opakování fw.mount a odmítání ne-sandboxových operací (403 non-sandbox/real-HW, 501 read-only upstream) jsou ověřeny testy v WhatIf.Workshop.Server.Tests.",
+        "scripts/check.ps1, scripts/verify-hygiene.ps1 a tools/review/branch-scope.py exit 0; 0 nových NuGet balíčků, src/WhatIf.Workshop/** beze změny."
+      ],
+      "verification": [
+        "Orchestrátor: WhatIf.Workshop.Server.Tests, kontrola pojistek, idempotence, restart recovery a čistoty src/WhatIf.Workshop."
+      ],
+      "preferred_agent": "claude",
+      "preferred_model": "sonnet",
+      "write_scope": "src/WhatIf.Workshop.Server/**, data/workshop/modules.reality1.v0.json, architecture/workshop/PROTOCOL-v0.md, tests/WhatIf.Workshop.Server.Tests/**",
+      "risks": "Disjunktní s WI-036 (experiments/zonio-lab-ab/** a zonio_app); nezměřené prahy v PROTOCOL-v0.md označit návrh, nezměřeno."
+    },
+    {
+      "id": "WI-039",
+      "title": "Zonio Lab (zonio_app): HTTP link.create/link.remove/fw.close a /ai/v1/families pro plné vazby",
+      "phase": "W2",
+      "priority": "P1",
+      "status": "todo",
+      "dependencies": [
+        "WI-037"
+      ],
+      "role": "Implementation",
+      "effort": "S",
+      "goal": "Implementovat Krok 1 z architecture/workshop/ZONIO-UNIT-ASSEMBLY-CONTRACT.md §7 v D:/workspace/zonio_app/simulace (lokální commit bez pushe): doplnit link.create, link.remove, fw.close do ALLOWED_ACTIONS v ai-routes.mjs (se zachováním assertSandboxPrefix), vystavit /ai/v1/families a testy ve viz/test/*.",
+      "scope": [
+        "D:/workspace/zonio_app/simulace/fw_twin_cpp/viz/{ai-routes.mjs,server.mjs,link-bridge.mjs,test/*} (lokální commit v zonio_app/simulace bez pushe)."
+      ],
+      "acceptance": [
+        "POST /ai/v1/control podporuje link.create, link.remove a fw.close se zachováním assertSandboxPrefix a sim-only pojistek; GET /ai/v1/families vrací seznam rodin včetně requiresGateProvisioning.",
+        "Testy ve viz/test/* v zonio_app/simulace i scripts/verify-hygiene.ps1 exit 0; pracovní strom zonio_app čistý bez git push."
+      ],
+      "verification": [
+        "Orchestrátor: kontrola lokálního commitu a testů v zonio_app/simulace bez pushe."
+      ],
+      "preferred_agent": "claude",
+      "preferred_model": "sonnet",
+      "write_scope": "",
+      "risks": "Sdílí D:/workspace/zonio_app/simulace s WI-036; uvolnit až po dokončení WI-036."
+    },
+    {
+      "id": "WI-040",
+      "title": "Unity Dílna (Realita 1): ZonioUnitAssembler, UI stavby jednotek a 1080p integrační měření",
+      "phase": "W2",
+      "priority": "P0",
+      "status": "todo",
+      "dependencies": [
+        "WI-038"
+      ],
+      "role": "Implementation",
+      "effort": "M",
+      "goal": "Implementovat Krok 3 z architecture/workshop/ZONIO-UNIT-ASSEMBLY-CONTRACT.md §7 v engine-unity/WhatIf: rozšířit ZonioModels.cs a WorkshopClient.cs o zonio-units-delta/zonio-request-status a POST /v0/zonio/*, přidat ZonioUnitAssembler.cs (kreslení jednotek a vazeb na aktuálním patře) a ZonioBuildPanel.cs, a ověřit proti mock-zonio-upstream.mjs + 1080p frame-time regresi na i3-1215U.",
+      "scope": [
+        "engine-unity/WhatIf/Assets/Scripts/Workshop/**, tools/whatif-workshop/mock-zonio-upstream.mjs, tools/whatif-workshop/measure-reality1*.ps1."
+      ],
+      "acceptance": [
+        "Unity Dílna v Realitě 1 promítá jednotky ze sim -> Unity i zakládá/oživuje jednotky z Unity -> sim s idempotencyKey a re-syncem po NEW_RUN/reconnectu, bez porušení čtecí větve a Reality 2.",
+        "Změřen 1080p P95 frame-time na i3-1215U vůči WI-032; compile-check.ps1, check.ps1, verify-hygiene.ps1 a branch-scope.py exit 0."
+      ],
+      "verification": [
+        "Orchestrátor: compile-check, reality1 integrační log a 1080p frame-time srovnání."
+      ],
+      "preferred_agent": "claude",
+      "preferred_model": "sonnet",
+      "write_scope": "engine-unity/WhatIf/Assets/Scripts/Workshop/**, tools/whatif-workshop/mock-zonio-upstream.mjs, tools/whatif-workshop/measure-reality1*.ps1",
+      "risks": "GPU-bound (Unity build + měření na notebooku); čeká na WI-038."
     }
   ],
   "pool_path": "agent_pool",

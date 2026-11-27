@@ -30,6 +30,7 @@ Každé ADR má oddíly Kontext / Rozhodnutí (u Proposed „Rozhodnutí (navrho
 | [ADR-014](ADR-014-environment-fidelity.md) | Fidelity a mezidoménové přechody | Přechod s bilancí a jedním rozhodnutím; transakce/sága | PE-014, PE-016, PE-018 | C-08 fidelity; INT-05, INT-09, INT-12 | B4 | V6, V7 | Proposed | OQ-18, USER-006, USER-007 |
 | [ADR-015](ADR-015-cross-platform-determinism.md) | Determinismus | D1–D3 po doménách | PE-010 | INT-04 | B2 | V5 | Proposed (bázový sektor rozhodnut D-033) | zbytek OQ-32, OQ-24 |
 | [ADR-016](ADR-016-planet-core-language.md) | Jazyk jádra a C# generátor | Rust (A/B test WI-022 proti C#: režie NE, D-032); C# generátor na serveru na vyžádání | PE-007, PE-009, PE-010 | INT-04 | – | V5, V8 | Část 1 Accepted, podmínka A/B splněna — D-018, D-031, D-032; část 2 Accepted pro první etapu — D-030 | — |
+| [ADR-017](ADR-017-workshop-bidirectional-units.md) | Obousměrné sestavování jednotek v Dílně (Realita 1) | Zonio sim zůstává autoritou; `WhatIf.Workshop.Server` idempotentní gateway přes `/ai/v1/*` + sim-only pojistky; čtecí větev zachována | – | – | – | testy Reality 1 (WI-037+) | Směr Accepted — D-044 bod 2; technický kontrakt Proposed | implementace `WhatIf.Workshop.Server` + Unity Dílna |
 
 ## Poznámky
 

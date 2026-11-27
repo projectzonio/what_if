@@ -398,6 +398,17 @@
         "wiki/entity/what-if-unity-vehicle-base.md",
         "agent_pool/shared/reviews/WI-035.md"
       ]
+    },
+    {
+      "id": "wi-zonio-unit-assembly-contract",
+      "query": "ZONIO-UNIT-ASSEMBLY-CONTRACT ADR-017 idempotencyKey ZonioUnitRegistry gate.configcmd",
+      "top": 5,
+      "expectedAny": [
+        "architecture/workshop/ZONIO-UNIT-ASSEMBLY-CONTRACT.md",
+        "decisions/ADR/ADR-017-workshop-bidirectional-units.md",
+        "wiki/entity/workshop.md",
+        "agent_pool/shared/reviews/WI-037.md"
+      ]
     }
   ]
 }
