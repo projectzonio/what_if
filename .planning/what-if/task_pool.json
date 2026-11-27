@@ -1965,7 +1965,14 @@
       "preferred_agent": "claude",
       "preferred_model": "sonnet",
       "write_scope": "experiments/zonio-lab-ab/**",
-      "risks": "build.ps1 nenastavuje TEMP sám (nutno nastavit na <worktree>/artifacts/tmp/temp před spuštěním); v zonio_app nikdy nepushovat."
+      "risks": "build.ps1 nenastavuje TEMP sám (nutno nastavit na <worktree>/artifacts/tmp/temp před spuštěním); v zonio_app nikdy nepushovat.",
+      "dispatch": {
+        "job_id": "20261127T120643256028Z_WI-036",
+        "agent": "claude",
+        "model": "sonnet",
+        "status": "pending",
+        "created_at": "2026-11-27T12:06:43Z"
+      }
     },
     {
       "id": "WI-037",
@@ -1993,7 +2000,14 @@
       "preferred_agent": "claude",
       "preferred_model": "opus",
       "write_scope": "architecture/workshop/ZONIO-UNIT-ASSEMBLY-CONTRACT.md, decisions/ADR/ADR-017-workshop-bidirectional-units.md, decisions/ADR/README.md",
-      "risks": "Neporušit čtecí část Reality 1 ani bezpečnostní pojistky zonio_app (gate.configcmd vs gate.configcmd.real); do zonio_app jen číst."
+      "risks": "Neporušit čtecí část Reality 1 ani bezpečnostní pojistky zonio_app (gate.configcmd vs gate.configcmd.real); do zonio_app jen číst.",
+      "dispatch": {
+        "job_id": "20261127T120645000280Z_WI-037",
+        "agent": "claude",
+        "model": "opus",
+        "status": "pending",
+        "created_at": "2026-11-27T12:06:45Z"
+      }
     }
   ],
   "pool_path": "agent_pool",
