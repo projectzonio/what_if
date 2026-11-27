@@ -24,6 +24,10 @@ const ARTIFACTS_ROOT = path.join(WHAT_IF_ROOT, 'artifacts', 'zonio-lab');
 const ZONIO_TWIN_ROOT = 'D:/workspace/zonio_app/simulace/fw_twin_cpp';
 const ZONIO_SOAK_SCRIPT = path.join(ZONIO_TWIN_ROOT, 'viz', 'run-grow-led-soak.mjs');
 const ZONIO_TEMP_RUNS_DIR = path.join(ZONIO_TWIN_ROOT, 'temp', 'grow-led-v4-soak', 'runs');
+const DEFAULT_BASELINE_GROW_LED_EXE = path.join(ZONIO_TWIN_ROOT, 'build', 'fw_twin_grow_led_v4.exe');
+const DEFAULT_BASELINE_WEATHER_EXE = path.join(ZONIO_TWIN_ROOT, 'build', 'fw_twin_weather.exe');
+const DEFAULT_CANDIDATE_GROW_LED_EXE = path.join(ZONIO_TWIN_ROOT, 'build', 'fw_twin_grow_led_v4_candidate.exe');
+const DEFAULT_CANDIDATE_WEATHER_EXE = path.join(ZONIO_TWIN_ROOT, 'build', 'fw_twin_weather_candidate.exe');
 const DEFAULT_CONTRACT = path.join(ZONIO_TWIN_ROOT, 'viz', 'scenarios', 'soak', 'grow-led-v4-feasible.json');
 const DEFAULT_NEGATIVE_CONTRACT = path.join(__dirname, 'contracts', 'negative-control-sensor-loss.json');
 
@@ -40,9 +44,9 @@ function getWhatIfGitHead() {
   }
 }
 
-function listRunDirs() {
-  if (!fs.existsSync(ZONIO_TEMP_RUNS_DIR)) return new Set();
-  return new Set(fs.readdirSync(ZONIO_TEMP_RUNS_DIR, { withFileTypes: true })
+function listRunDirs(runsDir = ZONIO_TEMP_RUNS_DIR) {
+  if (!fs.existsSync(runsDir)) return new Set();
+  return new Set(fs.readdirSync(runsDir, { withFileTypes: true })
     .filter((d) => d.isDirectory())
     .map((d) => d.name));
 }
@@ -53,6 +57,10 @@ function runSoakProcess({
   profile,
   bridgePort,
   allowPartialPass,
+  growLedExe,
+  weatherExe,
+  outDir,
+  seed,
   mqttHost,
   mqttPort,
   logFile,
@@ -63,6 +71,10 @@ function runSoakProcess({
     if (bridgePort === null) args.push('--no-bridge');
     else if (bridgePort !== undefined) args.push('--bridge-port', String(bridgePort));
     if (allowPartialPass) args.push('--allow-partial-pass');
+    if (growLedExe) args.push('--grow-led-exe', growLedExe);
+    if (weatherExe) args.push('--weather-exe', weatherExe);
+    if (outDir) args.push('--out-dir', outDir);
+    if (seed !== undefined && seed !== null) args.push('--seed', String(seed));
 
     fs.mkdirSync(path.dirname(logFile), { recursive: true });
     const logStream = fs.createWriteStream(logFile, { flags: 'w', encoding: 'utf8' });
@@ -114,21 +126,21 @@ function runSoakProcess({
   });
 }
 
-function resolveCreatedRunId(beforeDirs, stdoutText) {
+function resolveCreatedRunId(beforeDirs, stdoutText, runsDir = ZONIO_TEMP_RUNS_DIR) {
   const reportMatch = stdoutText.match(/report=([^\r\n]+report\.json)/);
   if (reportMatch) {
     const reportPath = reportMatch[1].trim();
     const runDir = path.dirname(reportPath);
     return path.basename(runDir);
   }
-  const afterDirs = listRunDirs();
+  const afterDirs = listRunDirs(runsDir);
   const created = [...afterDirs].filter((d) => !beforeDirs.has(d));
   if (created.length === 1) return created[0];
   if (created.length > 1) {
     created.sort();
     return created[created.length - 1];
   }
-  throw new Error('Could not determine created runId from stdout or temp/grow-led-v4-soak/runs');
+  throw new Error(`Could not determine created runId from stdout or ${runsDir}`);
 }
 
 async function executeSingleRun({
@@ -139,10 +151,19 @@ async function executeSingleRun({
   profile,
   bridgePort,
   allowPartialPass,
+  growLedExe = null,
+  weatherExe = null,
+  outDir = null,
+  seed = null,
   mqttHost,
   mqttPort,
 }) {
-  const beforeDirs = listRunDirs();
+  const resolvedOutDir = outDir ? ensureDriveD(outDir, 'outDir') : null;
+  const runsDir = resolvedOutDir ? path.join(resolvedOutDir, 'runs') : ZONIO_TEMP_RUNS_DIR;
+  const resolvedGrowLedExe = path.resolve(growLedExe || DEFAULT_BASELINE_GROW_LED_EXE);
+  const resolvedWeatherExe = path.resolve(weatherExe || DEFAULT_BASELINE_WEATHER_EXE);
+
+  const beforeDirs = listRunDirs(runsDir);
   const tempLog = path.join(ARTIFACTS_ROOT, 'experiments', experimentId, `${role}.runner.log`);
   const res = await runSoakProcess({
     contractPath,
@@ -150,13 +171,17 @@ async function executeSingleRun({
     profile,
     bridgePort,
     allowPartialPass,
+    growLedExe: growLedExe ? resolvedGrowLedExe : null,
+    weatherExe: weatherExe ? resolvedWeatherExe : null,
+    outDir: resolvedOutDir,
+    seed,
     mqttHost,
     mqttPort,
     logFile: tempLog,
   });
 
-  const runId = resolveCreatedRunId(beforeDirs, res.stdout);
-  const zonioRunDir = path.join(ZONIO_TEMP_RUNS_DIR, runId);
+  const runId = resolveCreatedRunId(beforeDirs, res.stdout, runsDir);
+  const zonioRunDir = path.join(runsDir, runId);
   const reportPath = path.join(zonioRunDir, 'report.json');
   const eventsPath = path.join(zonioRunDir, 'events.jsonl');
   const metricsPath = path.join(zonioRunDir, 'metrics.jsonl');
@@ -165,6 +190,11 @@ async function executeSingleRun({
   const worldRel = contractObj?.plant?.worldConfig;
   const worldConfigPath = worldRel ? path.resolve(ZONIO_TWIN_ROOT, worldRel) : null;
   const worldConfigObj = worldConfigPath && fs.existsSync(worldConfigPath) ? readJson(worldConfigPath) : null;
+
+  const fwBinaries = {
+    grow_led: fileStatsWithHash(resolvedGrowLedExe),
+    weather: fileStatsWithHash(resolvedWeatherExe),
+  };
 
   const manifest = buildManifest({
     experimentId,
@@ -177,10 +207,8 @@ async function executeSingleRun({
     worldConfigObj,
     profileId: profile,
     durationSec,
-    fwBinaries: {
-      grow_led: fileStatsWithHash(path.join(ZONIO_TWIN_ROOT, 'build', 'fw_twin_grow_led_v4.exe')),
-      weather: fileStatsWithHash(path.join(ZONIO_TWIN_ROOT, 'build', 'fw_twin_weather.exe')),
-    },
+    seed,
+    fwBinaries,
     isolation: {
       bridgePort: bridgePort ?? null,
       mqttHost: process.env.MQTT_BROKER_URL || '127.0.0.1',
@@ -203,6 +231,7 @@ async function executeSingleRun({
     eventsPath,
     metricsPath,
     manifestPath,
+    fwBinaries,
     report,
   };
 }
@@ -223,9 +252,9 @@ function parseFlags(argv) {
   return opts;
 }
 
-async function preflightChecks() {
+async function preflightChecks(outDir = null) {
   ensureDriveD(ARTIFACTS_ROOT, 'artifacts/zonio-lab');
-  ensureDriveD(ZONIO_TEMP_RUNS_DIR, 'zonioRunRoot');
+  ensureDriveD(outDir || ZONIO_TEMP_RUNS_DIR, outDir ? 'outDir' : 'zonioRunRoot');
   const mqttHost = process.env.MQTT_BROKER_URL || '127.0.0.1';
   const mqttPort = Number(process.env.MQTT_BROKER_PORT || 1883);
   const broker = await checkTcpPort(mqttHost, mqttPort);
@@ -234,22 +263,33 @@ async function preflightChecks() {
   }
 }
 
-async function cmdRunAa(opts) {
-  await preflightChecks();
+async function runPairExperiment({ mode, opts }) {
+  const outDir = opts.outDir ? ensureDriveD(opts.outDir, 'outDir') : null;
+  await preflightChecks(outDir);
   const contractPath = path.resolve(opts.contract || DEFAULT_CONTRACT);
   const contractObj = readJson(contractPath);
   const durationSec = Number(opts.durationSec || 30);
-  const experimentId = opts.experimentId || makeExperimentId('aa');
+  const experimentId = opts.experimentId || makeExperimentId(mode);
   const allowPartialPass = Boolean(opts.allowPartialPass || durationSec < contractObj.durationSec);
   const bridgePortA = opts.noBridge ? null : Number(opts.bridgePortA || 4174);
   const bridgePortB = opts.noBridge ? null : Number(opts.bridgePortB || 4175);
+  const seed = opts.seed ?? null;
+
+  const baselineGrowLedExe = path.resolve(opts.baselineGrowLedExe || DEFAULT_BASELINE_GROW_LED_EXE);
+  const baselineWeatherExe = path.resolve(opts.baselineWeatherExe || DEFAULT_BASELINE_WEATHER_EXE);
+  const candidateGrowLedExe = path.resolve(
+    opts.candidateGrowLedExe || (mode === 'ab' ? DEFAULT_CANDIDATE_GROW_LED_EXE : DEFAULT_BASELINE_GROW_LED_EXE),
+  );
+  const candidateWeatherExe = path.resolve(
+    opts.candidateWeatherExe || (mode === 'ab' ? DEFAULT_CANDIDATE_WEATHER_EXE : DEFAULT_BASELINE_WEATHER_EXE),
+  );
 
   const mqttHost = opts.mqttHost || process.env.MQTT_BROKER_URL || '127.0.0.1';
   const mqttPort = Number(opts.mqttPort || process.env.MQTT_BROKER_PORT || 1883);
   const lockFile = path.join(ARTIFACTS_ROOT, 'broker.lock');
   const releaseLock = acquireFileLock(lockFile);
   try {
-    console.log(`[zonio-lab] Starting A/A baseline (A1) duration=${durationSec}s bridgePort=${bridgePortA} mqtt=${mqttHost}:${mqttPort}`);
+    console.log(`[zonio-lab] Starting ${mode.toUpperCase()} baseline duration=${durationSec}s bridgePort=${bridgePortA} mqtt=${mqttHost}:${mqttPort}`);
     const runA = await executeSingleRun({
       experimentId,
       role: 'baseline',
@@ -258,11 +298,15 @@ async function cmdRunAa(opts) {
       profile: opts.profile || null,
       bridgePort: bridgePortA,
       allowPartialPass,
+      growLedExe: baselineGrowLedExe,
+      weatherExe: baselineWeatherExe,
+      outDir,
+      seed,
       mqttHost,
       mqttPort,
     });
 
-    console.log(`[zonio-lab] Starting A/A candidate (A2) duration=${durationSec}s bridgePort=${bridgePortB} mqtt=${mqttHost}:${mqttPort}`);
+    console.log(`[zonio-lab] Starting ${mode.toUpperCase()} candidate duration=${durationSec}s bridgePort=${bridgePortB} mqtt=${mqttHost}:${mqttPort}`);
     const runB = await executeSingleRun({
       experimentId,
       role: 'candidate',
@@ -271,13 +315,17 @@ async function cmdRunAa(opts) {
       profile: opts.profile || null,
       bridgePort: bridgePortB,
       allowPartialPass,
+      growLedExe: candidateGrowLedExe,
+      weatherExe: candidateWeatherExe,
+      outDir,
+      seed,
       mqttHost,
       mqttPort,
     });
 
     const summary = compareRuns({
       experimentId,
-      mode: 'aa',
+      mode,
       baselineReport: runA.report,
       candidateReport: runB.report,
       baselineMetricsRows: readJsonl(runA.metricsPath),
@@ -286,6 +334,9 @@ async function cmdRunAa(opts) {
       candidateEventsRows: readJsonl(runB.eventsPath),
       baselineEventsPath: runA.eventsPath,
       candidateEventsPath: runB.eventsPath,
+      baselineBinaries: runA.fwBinaries,
+      candidateBinaries: runB.fwBinaries,
+      seed: seed ?? contractObj?.seed ?? null,
       allowPartialPass,
       thresholds: DEFAULT_AA_THRESHOLDS,
     });
@@ -303,6 +354,14 @@ async function cmdRunAa(opts) {
   } finally {
     releaseLock();
   }
+}
+
+async function cmdRunAa(opts) {
+  return runPairExperiment({ mode: 'aa', opts });
+}
+
+async function cmdRunAb(opts) {
+  return runPairExperiment({ mode: 'ab', opts });
 }
 
 async function cmdRunNegative(opts) {
@@ -404,10 +463,11 @@ async function main() {
   const [subcmd, ...rest] = process.argv.slice(2);
   const opts = parseFlags(rest);
   if (subcmd === 'run-aa') await cmdRunAa(opts);
+  else if (subcmd === 'run-ab') await cmdRunAb(opts);
   else if (subcmd === 'run-negative') await cmdRunNegative(opts);
   else if (subcmd === 'compare') cmdCompare(opts);
   else {
-    console.error('Usage: node tools/zonio-lab/zonio-lab.mjs <run-aa|run-negative|compare> [options]');
+    console.error('Usage: node tools/zonio-lab/zonio-lab.mjs <run-aa|run-ab|run-negative|compare> [options]');
     process.exitCode = 1;
   }
 }

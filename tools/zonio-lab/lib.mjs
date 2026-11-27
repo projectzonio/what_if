@@ -229,12 +229,14 @@ export function buildManifest({
   worldConfigObj,
   profileId,
   durationSec,
+  seed = null,
   fwBinaries,
   isolation,
   zonioRunDir,
   reportPath,
 }) {
   ensureDriveD(zonioRunDir, 'zonioRunDir');
+  const effectiveSeed = seed ?? contractObj?.seed ?? null;
   return {
     schema: MANIFEST_SCHEMA,
     experimentId,
@@ -242,13 +244,14 @@ export function buildManifest({
     runId,
     createdUtc: new Date().toISOString(),
     whatIfGitHead: whatIfGitHead || null,
+    seed: effectiveSeed,
     contract: {
       path: path.resolve(contractPath),
       sha256: sha256File(contractPath),
       scenarioId: contractObj?.scenarioId || null,
       profileId: profileId || contractObj?.defaultProfile || null,
       durationSec,
-      seed: contractObj?.seed ?? null,
+      seed: effectiveSeed,
     },
     worldConfig: worldConfigPath
       ? {
@@ -275,6 +278,9 @@ export function compareRuns({
   candidateEventsRows = null,
   baselineEventsPath = null,
   candidateEventsPath = null,
+  baselineBinaries = null,
+  candidateBinaries = null,
+  seed = null,
   allowPartialPass = false,
   thresholds = DEFAULT_AA_THRESHOLDS,
 }) {
@@ -354,19 +360,23 @@ export function compareRuns({
   const cRunId = candidateReport?.runId || 'unknown_candidate';
   const bEventsPath = baselineEventsPath || baselineReport?.artifacts?.events || null;
   const cEventsPath = candidateEventsPath || candidateReport?.artifacts?.events || null;
+  const effectiveSeed = seed ?? baselineReport?.seed ?? candidateReport?.seed ?? null;
 
   return {
     schema: SUMMARY_SCHEMA,
     experimentId,
     mode,
     verdict,
+    seed: effectiveSeed,
     idempotencyKey: `${bRunId}__${cRunId}`,
     thresholds,
     failureReasons,
     baseline: {
       runId: bRunId,
-      fwSha256: baselineReport?.git?.growLedV4Binary?.sha256 || null,
-      weatherSha256: baselineReport?.git?.weatherBinary?.sha256 || null,
+      fwPath: baselineBinaries?.grow_led?.path || baselineReport?.git?.growLedV4ExePath || baselineReport?.growLedV4ExePath || null,
+      fwSha256: baselineBinaries?.grow_led?.sha256 || baselineReport?.git?.growLedV4Binary?.sha256 || null,
+      weatherPath: baselineBinaries?.weather?.path || baselineReport?.git?.weatherExePath || baselineReport?.weatherExePath || null,
+      weatherSha256: baselineBinaries?.weather?.sha256 || baselineReport?.git?.weatherBinary?.sha256 || null,
       contractSha256: baselineReport?.git?.contract?.sha256 || null,
       verdict: baselineReport?.verdict || null,
       observations: bMetrics.observations,
@@ -376,8 +386,10 @@ export function compareRuns({
     },
     candidate: {
       runId: cRunId,
-      fwSha256: candidateReport?.git?.growLedV4Binary?.sha256 || null,
-      weatherSha256: candidateReport?.git?.weatherBinary?.sha256 || null,
+      fwPath: candidateBinaries?.grow_led?.path || candidateReport?.git?.growLedV4ExePath || candidateReport?.growLedV4ExePath || null,
+      fwSha256: candidateBinaries?.grow_led?.sha256 || candidateReport?.git?.growLedV4Binary?.sha256 || null,
+      weatherPath: candidateBinaries?.weather?.path || candidateReport?.git?.weatherExePath || candidateReport?.weatherExePath || null,
+      weatherSha256: candidateBinaries?.weather?.sha256 || candidateReport?.git?.weatherBinary?.sha256 || null,
       contractSha256: candidateReport?.git?.contract?.sha256 || null,
       verdict: candidateReport?.verdict || null,
       observations: cMetrics.observations,
@@ -424,10 +436,10 @@ export function formatSummaryMarkdown(summary) {
   const fmt = (v, digits = 4) => (typeof v === 'number' && Number.isFinite(v) ? v.toFixed(digits) : 'n/a');
   const short8 = (s) => (typeof s === 'string' && s.length >= 8 ? s.slice(0, 8) : 'n/a');
   return [
-    `Experiment: ${summary.experimentId} | Mode: ${summary.mode.toUpperCase()} | Verdikt: ${summary.verdict}`,
+    `Experiment: ${summary.experimentId} | Mode: ${summary.mode.toUpperCase()} | Verdikt: ${summary.verdict}${summary.seed != null ? ` | Seed: ${summary.seed}` : ''}`,
     `IdempotencyKey: ${summary.idempotencyKey}`,
-    `Baseline: ${summary.baseline.runId} (fw_sha256: ${short8(summary.baseline.fwSha256)}, report: ${summary.baseline.verdict})`,
-    `Candidate: ${summary.candidate.runId} (fw_sha256: ${short8(summary.candidate.fwSha256)}, report: ${summary.candidate.verdict})`,
+    `Baseline: ${summary.baseline.runId} (fw_sha256: ${short8(summary.baseline.fwSha256)}, weather_sha256: ${short8(summary.baseline.weatherSha256)}, report: ${summary.baseline.verdict})`,
+    `Candidate: ${summary.candidate.runId} (fw_sha256: ${short8(summary.candidate.fwSha256)}, weather_sha256: ${short8(summary.candidate.weatherSha256)}, report: ${summary.candidate.verdict})`,
     `Deltas (provisional thresholds=${summary.thresholds?.provisional}): ΔtempC=${fmt(summary.deltas.meanTempC)}°C, Δppfd=${fmt(summary.deltas.meanPpfdUmolM2s, 2)} (${fmt(summary.deltas.relMeanPpfdPct, 2)}%), ΔpwmPct=${fmt(summary.deltas.meanPwmPct, 2)}, Δchatter=${fmt(summary.deltas.pwmChangesPerHour, 2)}/h, warn=${summary.deltas.warnCount}, error=${summary.deltas.errorCount}, lost=${summary.deltas.lostSamples}`,
     `Trace baseline: ${summary.baseline.eventsJsonl || 'n/a'} (sha256: ${short8(summary.baseline.eventsSha256)})`,
     `Trace candidate: ${summary.candidate.eventsJsonl || 'n/a'} (sha256: ${short8(summary.candidate.eventsSha256)})`,
