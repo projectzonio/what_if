@@ -905,7 +905,7 @@ fn leap_table_parse_rejects_malformed_inputs() {
     // NonMonotonic: reverse order, duplicate, or non-whole-day NTP timestamp
     assert_eq!(
         LeapTable::parse(
-            "#$ 3992312697\n#@ 4023129600\n2272060800 10\n2303424000 12\n2287785600 11\n"
+            "#$ 3992312697\n#@ 4023129600\n2272060800 10\n2303683200 11\n2287785600 12\n"
         ),
         Err(LeapError::NonMonotonic)
     );
@@ -931,4 +931,93 @@ fn leap_table_parse_rejects_malformed_inputs() {
         LeapTable::parse("#$ 3992312697\n#@ 4023129600\n2287785600 11\n"),
         Err(LeapError::InvalidFormat)
     );
+
+    // InvalidFormat: DTAI jump other than +1 or -1 (+2, 0, -2, extreme)
+    assert_eq!(
+        LeapTable::parse("#$ 3992312697\n#@ 4023129600\n2272060800 10\n2287785600 12\n"),
+        Err(LeapError::InvalidFormat)
+    );
+    assert_eq!(
+        LeapTable::parse("#$ 3992312697\n#@ 4023129600\n2272060800 10\n2287785600 10\n"),
+        Err(LeapError::InvalidFormat)
+    );
+    assert_eq!(
+        LeapTable::parse("#$ 3992312697\n#@ 4023129600\n2272060800 10\n2287785600 8\n"),
+        Err(LeapError::InvalidFormat)
+    );
+    assert_eq!(
+        LeapTable::parse(&format!(
+            "#$ 3992312697\n#@ 4023129600\n2272060800 10\n2287785600 {}\n",
+            i64::MIN
+        )),
+        Err(LeapError::InvalidFormat)
+    );
+}
+
+#[test]
+fn negative_leap_second_is_continuous_and_ut1_gap_returns_invalid_utc_second() {
+    // Synthetic table: 1972-01-01 (MJD 41317, DTAI=10) -> 1972-07-01 (MJD 41499, DTAI=9, delta=-1).
+    let table = LeapTable::parse("#$ 3992312697\n#@ 4023129600\n2272060800 10\n2287785600 9\n")
+        .expect("valid -1 DTAI transition");
+
+    let next_mjd = 41_499_i64;
+    let leap_mjd = next_mjd - 1;
+    assert_eq!(table.day_length_seconds(leap_mjd).unwrap(), 86_399);
+    assert_eq!(table.day_length_seconds(next_mjd).unwrap(), 86_400);
+
+    // 23:59:59.0 on the 86,399 s day is invalid.
+    let skipped_sec_start = 86_399_i128 * QUANTUM_PER_SECOND;
+    assert_eq!(
+        Utc::new(leap_mjd, skipped_sec_start, &table),
+        Err(AstroError::Leap(LeapError::InvalidUtcSecond))
+    );
+    assert_eq!(
+        table.utc_parts_to_tai(leap_mjd, skipped_sec_start),
+        Err(LeapError::InvalidUtcSecond)
+    );
+
+    // 23:59:58.999... (last valid quantum of leap_mjd) -> TAI + 1 q -> next_mjd 00:00:00.000...
+    let (last_utc, val_last) = Utc::new(leap_mjd, skipped_sec_start - 1, &table).unwrap();
+    assert_eq!(val_last, LeapValidity::Known);
+    let (last_tai, _) = last_utc.to_tai(&table).unwrap();
+    let (rt_last, _) = last_tai.to_utc(&table).unwrap();
+    assert_eq!(rt_last, last_utc);
+
+    let next_tai = Tai::from_quanta(last_tai.quanta() + 1);
+    let (first_next_utc, val_next) = next_tai.to_utc(&table).unwrap();
+    assert_eq!(val_next, LeapValidity::Known);
+    assert_eq!(
+        first_next_utc,
+        Utc {
+            mjd: next_mjd,
+            quanta_of_day: 0,
+        }
+    );
+
+    // Ut1::to_utc across the skipped second [86_399*Q, 86_400*Q) must return InvalidUtcSecond, never Before1972.
+    let dut1_values = [
+        -900_000_000_i128 * (QUANTUM_PER_SECOND / 1_000_000_000),
+        0,
+        900_000_000_i128 * (QUANTUM_PER_SECOND / 1_000_000_000),
+    ];
+    for dut1_q in dut1_values {
+        let dut1 = WorldDuration::from_quanta(dut1_q);
+
+        // Unambiguous just before the gap (23:59:58.999...) and right after (00:00:00.0).
+        let (ut1_before, _) = last_utc.to_ut1(dut1, &table).unwrap();
+        assert_eq!(ut1_before.to_utc(dut1, &table).unwrap().0, last_utc);
+
+        let (ut1_after, _) = first_next_utc.to_ut1(dut1, &table).unwrap();
+        assert_eq!(ut1_after.to_utc(dut1, &table).unwrap().0, first_next_utc);
+
+        // Inside the 1-second UT1 gap: start, middle, and end.
+        for offset in [1_i128, QUANTUM_PER_SECOND / 2, QUANTUM_PER_SECOND] {
+            let ut1_gap = Ut1::from_quanta(ut1_before.quanta() + offset);
+            assert_eq!(
+                ut1_gap.to_utc(dut1, &table),
+                Err(AstroError::Leap(LeapError::InvalidUtcSecond)),
+                "expected InvalidUtcSecond in negative leap gap for dut1={dut1_q}, offset={offset}"
+            );
+        }
+    }
 }

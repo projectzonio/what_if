@@ -34,7 +34,7 @@ pub enum LeapValidity {
 /// Errors from parsing or querying `LeapTable`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum LeapError {
-    /// Malformed line or unparseable integer in `leap-seconds.list`.
+    /// Malformed line, unparseable integer, or invalid DTAI step (must be ±1) in `leap-seconds.list`.
     InvalidFormat,
     /// Missing required `#$` or `#@` metadata header.
     MissingHeader,
@@ -137,6 +137,12 @@ impl LeapTable {
             prev_ntp = Some(ntp);
 
             let mjd = ntp_to_mjd(ntp)?;
+            if let Some(prev_entry) = entries.last() {
+                let delta = i128::from(dtai_seconds) - i128::from(prev_entry.dtai_seconds);
+                if delta != 1 && delta != -1 {
+                    return Err(LeapError::InvalidFormat);
+                }
+            }
             let tai_start_quanta = mjd_utc_midnight_to_tai_quanta(mjd, dtai_seconds)?;
             entries.push(LeapEntry {
                 mjd,
@@ -183,7 +189,8 @@ impl LeapTable {
         Ok((self.entries[idx].dtai_seconds, validity))
     }
 
-    /// Returns the length of UTC day `mjd` in SI seconds (86,400 normally, 86,401 on a positive leap-second day).
+    /// Returns the length of UTC day `mjd` in SI seconds (86,400 normally, 86,401 on a positive
+    /// leap-second day, 86,399 on a negative leap-second day).
     pub fn day_length_seconds(&self, mjd: i64) -> Result<i64, LeapError> {
         let idx = self.entry_index_for_mjd(mjd)?;
         if let Some(next) = self.entries.get(idx + 1)
