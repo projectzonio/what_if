@@ -201,6 +201,33 @@ function handleControl(body, res) {
     return;
   }
 
+  if (action === 'link.create') {
+    const linkId = String(body.linkId || `lnk_${homeLinks.length + 1}`);
+    homeLinks.push({
+      linkId,
+      sourceInstanceId: String(body.sourceInstanceId || ''),
+      targetInstanceId: String(body.targetInstanceId || ''),
+      trigger: String(body.trigger || ''),
+      targetSuffix: String(body.targetSuffix || ''),
+      matchPlain: String(body.matchPlain || ''),
+      outputPlain: String(body.outputPlain || ''),
+      createdAt: new Date().toISOString()
+    });
+    writeStats();
+    res.writeHead(200, { 'Content-Type': 'application/json' });
+    res.end(JSON.stringify({ ok: true, linkId }));
+    return;
+  }
+
+  if (action === 'link.remove') {
+    const linkId = String(body.linkId || '');
+    homeLinks = homeLinks.filter((l) => l.linkId !== linkId && l.id !== linkId);
+    writeStats();
+    res.writeHead(200, { 'Content-Type': 'application/json' });
+    res.end(JSON.stringify({ ok: true, linkId }));
+    return;
+  }
+
   writeStats();
   res.writeHead(400, { 'Content-Type': 'application/json' });
   res.end(JSON.stringify({ error: 'unknown-action', action }));
