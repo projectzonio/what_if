@@ -457,6 +457,18 @@
         "wiki/entity/workshop.md",
         "agent_pool/shared/reviews/WI-040.md"
       ]
+    },
+    {
+      "id": "wi-workshop-elektro",
+      "query": "ElectroComponentDef ElectroBackboneGenerator MTP HDO K1 N 0% oddělovací relé OR zkušební svorkovnice ZS",
+      "top": 5,
+      "expectedAny": [
+        "wiki/entity/workshop-elektro.md",
+        "research/claude/wi041-elektro-architecture.md",
+        "research/claude/wi042-elektro-mtp-hdo.md",
+        "agent_pool/shared/reviews/WI-041.md",
+        "agent_pool/shared/reviews/WI-042.md"
+      ]
     }
   ]
 }
