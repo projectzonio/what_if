@@ -35,6 +35,25 @@ sources:
   - architecture/workshop/ZONIO-AB-EXPERIMENT-PROTOCOL.md
   - agent_pool/shared/reviews/WI-028.md
   - agent_pool/shared/reviews/WI-029.md
+  - src/WhatIf.Workshop.Server/ZonioReadObserver.cs
+  - src/WhatIf.Workshop.Server/wwwroot/viewer/index.html
+  - src/WhatIf.Workshop.Server/wwwroot/viewer/viewer.js
+  - src/WhatIf.Workshop.Server/wwwroot/viewer/viewer.css
+  - tests/WhatIf.Workshop.Server.Tests/ZonioObserverTests.cs
+  - data/workshop/modules.reality1.v0.json
+  - agent_pool/shared/reviews/WI-030.md
+  - tools/zonio-lab/zonio-lab.mjs
+  - tools/zonio-lab/lib.mjs
+  - tools/zonio-lab/test.mjs
+  - tools/zonio-lab/contracts/negative-control-sensor-loss.json
+  - agent_pool/shared/reviews/WI-031.md
+  - engine-unity/WhatIf/Assets/Scripts/Workshop/WorkshopBootstrap.cs
+  - engine-unity/WhatIf/Assets/Scripts/Workshop/WorkshopClient.cs
+  - engine-unity/WhatIf/Assets/Scripts/Workshop/WorkshopHud.cs
+  - engine-unity/WhatIf/Assets/Scripts/Workshop/WorkshopOptions.cs
+  - engine-unity/WhatIf/Assets/Scripts/Workshop/WorkshopAutomation.cs
+  - engine-unity/WhatIf/Assets/Scenes/Workshop.unity
+  - engine-unity/WhatIf/Assets/Editor/WorkshopBuilder.cs
   - decisions/USER_DECISIONS.md
 updated: 2026-11-27
 status: provisional
@@ -127,9 +146,10 @@ Rozhodnutí: `decisions/USER_DECISIONS.md` „Rozhodnutí 2026-11-24“.
 - Plán m1..m9 (≤ 1 h): landmark z 10 / 50 / 100 km, cold worst stavby sektoru velkoměsta ≤ 3 ms, P95 v hale ≤ 16,7 ms, far plane, noční okna, kolize letadla. Detail je v research §6.
 - Navržené tickety: velkoměsto, umístění věže + landmark, hala v Unity, měřicí běh, venkovní střelnice a parcela trafostanice/generátorů. Založí se po potvrzení velikosti uživatelem.
 
-## Zonio Lab (Realita 1) — baseline a A/B protokol (WI-028, WI-029)
-- **Čtecí kontrakt (`architecture/workshop/ZONIO-REALITY1-BASELINE.md`):** `WhatIf.Workshop.Server` v Realitě 1 pouze čte (`HTTP GET` + read-only soubory stop), nikdy nepíše `POST /ai/v1/control`. Aktivní lokální zdroje pravdy v `D:/workspace/zonio_app`: Node backend `:3000` (proxy `/api/ai-bridge/v1/*` s autentizací), `fw_twin_cpp/viz/server.mjs` (`:4173`), `soak/read-only-bridge.mjs` (`:4174` jen `GET`). Pozor na past `event-bus.mjs`: `bufferMax = 20000`, neznámý kurzor v `eventsSince` tiše vrátí události od `0`; proto `ZonioReadObserver` parsuje `evt_(\d+)` a drží 5stavový automat (`CONTIGUOUS`, `CURSOR_EVICTED`, `NEW_RUN`, `FINISHED_ARCHIVE`, `UPSTREAM_OFFLINE`). Návrh role `zonio-observer` (`http-read-v1`), DTO pro `/v0/zonio/{state,series,runs}`, `WS /v0/events` (`zonio-state`) a mapování `labActivityState` z `task_pool.json` + `alarms.jsonl` jsou „návrh, nezměřeno“.
-- **Opakovatelný A/B protokol (`architecture/workshop/ZONIO-AB-EXPERIMENT-PROTOCOL.md`, [[external-tools-zonio]]):** `run-grow-led-soak.mjs` v `zonio_app` izoluje `runId`, NVS (`--empty-nvs`), porty a MQTT prefix (`zonio/sim/v4/<last16>`), měří wall-clock (`time.speed = 1`), ale má natvrdo cesty k `.exe` (`fw_twin_grow_led_v4.exe`, `fw_twin_weather.exe`) i `DEFAULT_TEMP_ROOT` a nemá `--seed` v CLI (návrh minimální úpravy `zonio_app` pro uživatele). Wrapper `tools/zonio-lab/` vytváří manifest + `summary.json` s idempotencí `(baselineRunId, candidateRunId)` a povinnou negativní kontrolou (`test-the-test`); všechny numerické prahy A/A a A/B jsou „návrh, nezměřeno“.
+## Zonio Lab (Realita 1) — backend, `/viewer/` a A/B runner (`WI-028`..`WI-031`)
+- **Čtecí kontrakt a server (`architecture/workshop/ZONIO-REALITY1-BASELINE.md`, `WI-028`, `WI-030`):** `WhatIf.Workshop.Server` v Realitě 1 pouze čte (`HTTP GET` + read-only soubory stop), nikdy nepíše `POST /ai/v1/control`. Aktivní lokální zdroje pravdy v `D:/workspace/zonio_app`: Node backend `:3000` (proxy `/api/ai-bridge/v1/*` s autentizací), `fw_twin_cpp/viz/server.mjs` (`:4173`), `soak/read-only-bridge.mjs` (`:4174` jen `GET`). Pozor na past `event-bus.mjs`: `bufferMax = 20000`, neznámý kurzor v `eventsSince` tiše vrátí události od `0`; proto `ZonioReadObserver` parsuje `evt_(\d+)` a drží 5stavový automat (`CONTIGUOUS`, `CURSOR_EVICTED`, `NEW_RUN`, `FINISHED_ARCHIVE`, `UPSTREAM_OFFLINE`).
+- **Implementace v `WhatIf.Workshop.Server` (`WI-030`):** role `zonio-observer` (`IZonioObserver`, výchozí `"http-read-v1"`) je registrovaná v `WorkshopServerHost.cs` (`src/WhatIf.Workshop` zůstává beze změny); aktivuje se jen v profilu Reality 1 (`data/workshop/modules.reality1.v0.json`), zatímco výchozí `data/workshop/modules.v0.json` (Realita 2) observer nevytváří a `/v0/zonio/*` vrací `404 zonio-observer-disabled`. Endpointy `GET /v0/zonio/{state,series,runs}`, `WS /v0/events` (`zonio-state`, 4 Hz throttle návrh, nezměřeno) a statický `/viewer/` (`wwwroot/viewer/{index.html,viewer.js,viewer.css}`, 0 npm/CDN) s SVG křivkami (`pwmPct`, `measuredLux`, `canopyTempC`, viditelné `gap` úseky) a odkazem na `dashboardUrl` (`http://127.0.0.1:4173`). `ZonioPollIntervalMs` (`1000 ms`) a `maxPoints = 600` (`MaxSeriesCapacity = 20000`) jsou „návrh, nezměřeno“.
+- **Opakovatelný A/B protokol a runner (`architecture/workshop/ZONIO-AB-EXPERIMENT-PROTOCOL.md`, `WI-029`, `WI-031`, [[external-tools-zonio]]):** `run-grow-led-soak.mjs` v `zonio_app` izoluje `runId`, NVS (`--empty-nvs`), porty a MQTT prefix (`zonio/sim/v4/<last16>`), měří wall-clock (`time.speed = 1`), ale má natvrdo cesty k `.exe` (`fw_twin_grow_led_v4.exe`, `fw_twin_weather.exe`) i `DEFAULT_TEMP_ROOT` a nemá `--seed` v CLI (návrh minimální úpravy `zonio_app` pro uživatele). Wrapper `tools/zonio-lab/` (`zonio-lab.mjs`, `lib.mjs`, `contracts/negative-control-sensor-loss.json`, 7 unit testů v `test.mjs`) umí `run-aa`, `run-negative` (`test-the-test`) a `compare`, zapisuje manifest (`whatif-zonio-ab-manifest.v1`) a `summary.json` (`whatif-zonio-ab-summary.v1`) s `idempotencyKey = <baselineRunId>__<candidateRunId>`, vynucuje `D:\` (PD-007) a zámek `broker.lock`, a nastavuje `MQTT_BROKER_URL=127.0.0.1:1883` při zachování `.env` přihlašovacích údajů. Živě ověřeno `aa_wi031_live` (`PASS`, 30 s, `PARTIAL_PASS` povolen) a `neg_wi031_live` (`observedVerdict: FAIL`, `testTheTestVerdict: PASS`) bez úprav `zonio_app`; všechny numerické prahy A/A a A/B jsou `provisional: true` („návrh, nezměřeno“).
 
 ## Mezery
 - Hodnoty near/far/shadow v Unity `Planet/**` (race_game) nejsou zdokumentované.

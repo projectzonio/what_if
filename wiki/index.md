@@ -22,7 +22,7 @@ Stav ticketů sem nepatří: `task_pool.json` (main checkout) / `rag-query.js --
 - [entity] what-if-unity-vehicle-base — Unity projekt `engine-unity/WhatIf` a jádro jízdy/fyziky `NightRacer.*` importované z `race_game` (`RG-237` / `WI-027`), 4× `compile-check`, `sync-workshop-dll`, `37` runnerů v `test.ps1`
 - [entity] what-if-planet-sector-contract — kontrakt sektoru planety (WI-024, Proposed): identita generátoru, rozpis hashe po bajtech, failed_sources, švy podloží, dvě verze generátoru what_if/race_game
 - [entity] whatif-core-rust — Rust jádro `rust/` (WI-011): WorldInstant, časové škály TT/TAI/UTC/UT1/TCG/TCB/TDB s vektory ERFA (WI-026), SpatialState, EntityId, RevisionVector, C ABI + interop test; A/B test Rust vs C# (WI-022): režie NE, D-032
-- [entity] workshop — Dílna W1: mrakodrap s holými patry (pásy, haly bez sloupů), výtah-teleport, moduly, localhost server; velikost WI-016 160 × 120 m / 108 pater / ≈ 415 m, limity landmark za 760 m a velkoměsto vs 3 ms
+- [entity] workshop — Dílna W1/W2: mrakodrap s holými patry (pásy, haly bez sloupů), výtah-teleport, moduly, localhost server s `ZonioReadObserver` (`/v0/zonio/*`, `/viewer/`, WI-030) a `tools/zonio-lab` A/B runner (WI-031); velikost WI-016 160 × 120 m / 108 pater / ≈ 415 m, limity landmark za 760 m a velkoměsto vs 3 ms
 - [entity] worldgen-sweep — test deštěm a záplavou `--stream-run sweep` (RG-122): blokový fyzikální sweep, typy vad, injecty, pravidlo před jízdou
 - [entity] worldgen — generátor silniční sítě a terénu (headless): fáze, uliční růst W3.1, terén/tunely/viadukty W5a, API dlaždic, determinismus jako brána
 

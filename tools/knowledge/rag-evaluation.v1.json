@@ -344,6 +344,27 @@
         "architecture/workshop/ZONIO-AB-EXPERIMENT-PROTOCOL.md",
         "wiki/entity/workshop.md"
       ]
+    },
+    {
+      "id": "wi-zonio-observer-viewer",
+      "query": "ZonioReadObserver modules.reality1.v0.json /viewer/ zonio-observer-disabled",
+      "top": 5,
+      "expectedAny": [
+        "src/WhatIf.Workshop.Server/ZonioReadObserver.cs",
+        "wiki/entity/workshop.md",
+        "agent_pool/shared/reviews/WI-030.md"
+      ]
+    },
+    {
+      "id": "wi-zonio-lab-runner",
+      "query": "zonio-lab.mjs negative-control-sensor-loss.json whatif-zonio-ab-summary.v1 idempotencyKey",
+      "top": 5,
+      "expectedAny": [
+        "tools/zonio-lab/lib.mjs",
+        "tools/zonio-lab/zonio-lab.mjs",
+        "wiki/entity/workshop.md",
+        "agent_pool/shared/reviews/WI-031.md"
+      ]
     }
   ]
 }

@@ -40,3 +40,4 @@
 
 - [[what-if-unity-vehicle-base]] (nová, WI-027), [[what-if-project]], [[workshop]]: import `engine-unity/WhatIf` a `src/NightRacer.*` / `tests/NightRacer.*` (`37/37` runnerů, 4× `compile-check`); RAG případ `wi-unity-vehicle-base`.
 - [[workshop]], [[external-tools-zonio]]: Zonio Lab Realita 1 baseline a čtecí kontrakt `ZonioReadObserver` (`WI-028`, past `eventsSince` v `event-bus.mjs`) + protokol opakovatelného A/B experimentu (`WI-029`, mezera pevných `.exe` v `run-grow-led-soak.mjs`); RAG případy `wi-zonio-reality1-baseline`, `wi-zonio-ab-protocol`.
+- [[workshop]], [[external-tools-zonio]]: schváleny `WI-030` (`ZonioReadObserver` v `WhatIf.Workshop.Server`, `/v0/zonio/*`, `WS zonio-state`, statický `/viewer/`, `modules.reality1.v0.json`) a `WI-031` (`tools/zonio-lab/` A/A + `test-the-test` negativní kontrola nad `run-grow-led-soak.mjs` bez úprav `zonio_app`); RAG případy `wi-zonio-observer-viewer`, `wi-zonio-lab-runner`.
