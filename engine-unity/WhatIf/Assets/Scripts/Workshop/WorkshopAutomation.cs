@@ -223,7 +223,8 @@ namespace WhatIf.Workshop.Client
             // 2. Link sim unit -> created unit
             ZonioAssemblyRequestResponse linkResp = null;
             string linkErr = null;
-            Boot.Zonio.CreateLink(simUnitId, createdUnitId, "home_binding", "", null, r =>
+            string linkKind = (Boot.Zonio.Capabilities != null && Boot.Zonio.Capabilities.canLinkHttp) ? "link_bridge" : "home_binding";
+            Boot.Zonio.CreateLink(simUnitId, createdUnitId, linkKind, "", null, r =>
             {
                 linkResp = r.Body;
                 linkErr = r.Error;

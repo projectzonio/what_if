@@ -337,7 +337,7 @@ try {
         } -TimeoutSec 10
     } else { $null }
 
-    # Server /v0/zonio/links check (expect 501 if canLinkHttp==false, or 202 if supported)
+    # Server /v0/zonio/links check (expect 202 -> confirmed when canLinkHttp==true)
     $srvLinkResp = if ($createdUnitId -and $simUnitIdA) {
         Invoke-JsonRequest -Method 'POST' -Uri "$srvBase/v0/zonio/links" -Body @{
             idempotencyKey = "wi044-srv-link-" + [Guid]::NewGuid().ToString('N').Substring(0, 8)
@@ -345,6 +345,9 @@ try {
             sourceUnitId = $simUnitIdA
             targetUnitId = $createdUnitId
         } -TimeoutSec 10
+    } else { $null }
+    $srvLinkTerm = if ($srvLinkResp -and $srvLinkResp.statusCode -eq 202 -and $srvLinkResp.body -and $srvLinkResp.body.PSObject.Properties['requestId']) {
+        Wait-RequestTerminal -ServerBase $srvBase -RequestId $srvLinkResp.body.requestId -TimeoutSeconds 20
     } else { $null }
 
     # Remove created unit via /v0/zonio/units/{id}/remove
@@ -381,22 +384,26 @@ try {
         vizLinkId = $vizLinkId
         vizLinkRemoveHttpStatus = if ($unlinkVizResp) { $unlinkVizResp.statusCode } else { 0 }
         serverLinkBridgeHttpStatus = if ($srvLinkResp) { $srvLinkResp.statusCode } else { 0 }
+        serverLinkBridgeFinalStatus = if ($srvLinkTerm) { $srvLinkTerm.request.status } else { 'none' }
         serverLinkBridgeBody = if ($srvLinkResp) { $srvLinkResp.body } else { $null }
         removeHttpStatus = $rmStatus
         removeFinalStatus = if ($rmTerm) { $rmTerm.request.status } else { 'none' }
         vizCloseInitialHttpStatus = $closeAResp.statusCode
     }
 
-    "API roundtrip: create=$($c1.statusCode)/$($summary.apiRoundtrip.createFinalStatus) replay=$($c1Replay.statusCode) vizLink=$($summary.apiRoundtrip.vizLinkCreateHttpStatus)/$($summary.apiRoundtrip.vizLinkRemoveHttpStatus) srvLink=$($summary.apiRoundtrip.serverLinkBridgeHttpStatus) remove=$($rmStatus)/$($summary.apiRoundtrip.removeFinalStatus) closeA=$($closeAResp.statusCode)"
+    "API roundtrip: create=$($c1.statusCode)/$($summary.apiRoundtrip.createFinalStatus) replay=$($c1Replay.statusCode) vizLink=$($summary.apiRoundtrip.vizLinkCreateHttpStatus)/$($summary.apiRoundtrip.vizLinkRemoveHttpStatus) srvLink=$($summary.apiRoundtrip.serverLinkBridgeHttpStatus)/$($summary.apiRoundtrip.serverLinkBridgeFinalStatus) remove=$($rmStatus)/$($summary.apiRoundtrip.removeFinalStatus) closeA=$($closeAResp.statusCode)"
 
     $summary.overallOk = (
         $summary.directionA_simToUnity.ok -and
+        $summary.directionB_unityToSim.ok -and
         $c1.statusCode -eq 202 -and
         $c1Replay.statusCode -eq 200 -and
         $summary.apiRoundtrip.idempotencySameRequestId -and
         $summary.apiRoundtrip.createFinalStatus -eq 'confirmed' -and
         $summary.apiRoundtrip.vizLinkCreateHttpStatus -eq 200 -and
         $summary.apiRoundtrip.vizLinkRemoveHttpStatus -eq 200 -and
+        $summary.apiRoundtrip.serverLinkBridgeHttpStatus -eq 202 -and
+        $summary.apiRoundtrip.serverLinkBridgeFinalStatus -eq 'confirmed' -and
         $summary.apiRoundtrip.removeFinalStatus -eq 'confirmed' -and
         $closeAResp.statusCode -eq 200
     )

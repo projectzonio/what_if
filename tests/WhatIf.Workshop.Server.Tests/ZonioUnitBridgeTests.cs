@@ -14,6 +14,8 @@ internal static class ZonioUnitBridgeTests
         await TestReadOnlyUpstreamReturns501WhileReadsWorkAsync(repoRoot, check);
         await TestDirectionASimToUnityAndResyncAsync(repoRoot, check);
         await TestDirectionBCreateSeededProvisionRemoveIdempotencyAndConflictsAsync(repoRoot, check);
+        await TestLinkBridgeCreateAndCapabilitiesAsync(repoRoot, check);
+        await TestConfigGateSelfConfigRetryAsync(repoRoot, check);
         await TestSecurityRejections403Async(repoRoot, check);
         await TestKillRestartRecoveryAsync(repoRoot, check);
     }
@@ -104,7 +106,7 @@ internal static class ZonioUnitBridgeTests
             {
                 idempotencyKey = "k-ro-1",
                 family = "grow_led",
-                placement = new { buildingId = "building.skyscraper.v0", floorIndex = 0, slotId = "slot-0001" }
+                placement = new { buildingId = "building.skyscraper.v0", floorIndex = 0, slotId = "f0-s0" }
             };
             (HttpStatusCode code, string body) = await PostJsonRawAsync(http, baseUrl + "/v0/zonio/units", createPayload);
 
@@ -414,7 +416,7 @@ internal static class ZonioUnitBridgeTests
             {
                 idempotencyKey = "sec-1",
                 family = "radar",
-                placement = new { buildingId = "building.skyscraper.v0", floorIndex = 0, slotId = "slot-0001" },
+                placement = new { buildingId = "building.skyscraper.v0", floorIndex = 0, slotId = "f0-s0" },
                 config = new { mqtt = new { base_topic = "zonio/prod/device/1" } }
             });
             check("Rejects non-sandbox base_topic with 403 sandbox-prefix-required",
@@ -427,7 +429,7 @@ internal static class ZonioUnitBridgeTests
             {
                 idempotencyKey = "sec-2",
                 family = "radar",
-                placement = new { buildingId = "building.skyscraper.v0", floorIndex = 0, slotId = "slot-0001" },
+                placement = new { buildingId = "building.skyscraper.v0", floorIndex = 0, slotId = "f0-s0" },
                 config = new { mqtt = new { base_topic = longTopic } }
             });
             check("Rejects base_topic > 63 bytes with 403 sandbox-prefix-required",
@@ -440,7 +442,7 @@ internal static class ZonioUnitBridgeTests
                 idempotencyKey = "sec-3",
                 family = "radar",
                 mac = "11:22:33:44:55:66",
-                placement = new { buildingId = "building.skyscraper.v0", floorIndex = 0, slotId = "slot-0001" }
+                placement = new { buildingId = "building.skyscraper.v0", floorIndex = 0, slotId = "f0-s0" }
             });
             check("Rejects non-synthetic MAC with 403 real-hardware-forbidden",
                 HasError(c3, b3, HttpStatusCode.Forbidden, "real-hardware-forbidden"),
@@ -452,7 +454,7 @@ internal static class ZonioUnitBridgeTests
                 idempotencyKey = "sec-4",
                 action = "gate.configcmd.real",
                 family = "radar",
-                placement = new { buildingId = "building.skyscraper.v0", floorIndex = 0, slotId = "slot-0001" }
+                placement = new { buildingId = "building.skyscraper.v0", floorIndex = 0, slotId = "f0-s0" }
             });
             check("Rejects gate.configcmd.real with 403 real-hardware-forbidden",
                 HasError(c4, b4, HttpStatusCode.Forbidden, "real-hardware-forbidden"),
@@ -574,6 +576,156 @@ internal static class ZonioUnitBridgeTests
             check("Kill/restart recovery rejects missing simInstanceId with server-restarted-before-confirm",
                 rGone != null && rGone.status == "rejected" && rGone.errorCode == "server-restarted-before-confirm" && mock.MountCount == 0,
                 $"status={rGone?.status}, err={rGone?.errorCode}, mounts={mock.MountCount}");
+
+            await host.StopAsync();
+        }
+        finally
+        {
+            await mock.DisposeAsync();
+            TryDeleteDir(tempStateDir);
+        }
+    }
+
+    private static async Task TestLinkBridgeCreateAndCapabilitiesAsync(
+        string repoRoot,
+        Action<string, bool, string> check)
+    {
+        string tempStateDir = Path.Combine(repoRoot, "artifacts", "tmp", "wi046-link-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(tempStateDir);
+
+        int mockPort = GetFreeTcpPort();
+        await using var mock = new MockZonioAssemblyUpstream(mockPort, readOnly: false);
+        mock.SetRun("run_link_1");
+        mock.AddSimInstance("i1", "weather", provision: false, baseTopic: "zonio/sim/fw_twin/weather/1");
+        mock.AddSimInstance("i2", "grow_led", provision: false, baseTopic: "zonio/sim/fw_twin/grow_led/1");
+        mock.SetEvents(MakeTelemetryEvent("evt_1", 1.0));
+        mock.Start();
+
+        try
+        {
+            await using WorkshopServerHost host = WorkshopServerHost.Build(new WorkshopServerOptions
+            {
+                Port = 0,
+                DataDir = Path.Combine(repoRoot, "data", "workshop"),
+                StateDir = tempStateDir,
+                ModulesFilePath = Path.Combine(repoRoot, "data", "workshop", "modules.reality1.v0.json"),
+                ZonioUpstreamUrl = mock.BaseUrl,
+                ZonioPollIntervalMs = 40,
+                SuppressConsoleLogging = true
+            });
+            await host.StartAsync();
+
+            using var http = new HttpClient();
+            string baseUrl = host.BaseUri.GetLeftPart(UriPartial.Authority);
+
+            ZonioUnitsResponse? ready = await WaitForAsync(
+                () => GetJsonAsync<ZonioUnitsResponse>(http, baseUrl + "/v0/zonio/units"),
+                u => u.capabilities.canAssemble && u.units.Length >= 2,
+                5000);
+            check("viz-lab upstream sets capabilities.canLinkHttp=true",
+                ready != null && ready.capabilities.canLinkHttp && ready.capabilities.upstreamKind == "viz-lab",
+                ready == null ? "timeout" : $"canLinkHttp={ready.capabilities.canLinkHttp}, kind={ready.capabilities.upstreamKind}");
+
+            var linkPayload = new
+            {
+                idempotencyKey = "wi046-link-1",
+                kind = "link_bridge",
+                sourceUnitId = "sim:i1",
+                targetUnitId = "sim:i2",
+                trigger = "presence"
+            };
+            (HttpStatusCode lCode, string lBody) = await PostJsonRawAsync(http, baseUrl + "/v0/zonio/links", linkPayload);
+            ZonioAssemblyRequestResponse? lAcc = JsonSerializer.Deserialize<ZonioAssemblyRequestResponse>(lBody, WorkshopProtocol.JsonOptions);
+            ZonioAssemblyRequestResponse? lTerm = lAcc != null
+                ? await WaitForAsync(
+                    () => GetJsonAsync<ZonioAssemblyRequestResponse>(http, baseUrl + $"/v0/zonio/requests/{lAcc.requestId}"),
+                    r => r.status == "confirmed" || r.status == "rejected",
+                    5000)
+                : null;
+
+            ZonioUnitsResponse afterLink = await GetJsonAsync<ZonioUnitsResponse>(http, baseUrl + "/v0/zonio/units");
+            bool linkRegistered = afterLink.links.Any(l =>
+                l.kind == "link_bridge"
+                && l.sourceUnitId == "sim:i1"
+                && l.targetUnitId == "sim:i2"
+                && l.state == "active"
+                && !string.IsNullOrWhiteSpace(l.linkId));
+            check("POST /v0/zonio/links (link_bridge) returns 202 -> confirmed, calls link.create, and registers active link in /v0/zonio/units",
+                lCode == HttpStatusCode.Accepted
+                && lTerm != null
+                && lTerm.status == "confirmed"
+                && mock.ObservedActions.Contains("link.create")
+                && linkRegistered,
+                $"code={lCode}, status={lTerm?.status}, err={lTerm?.errorCode}, links={afterLink.links.Length}");
+
+            await host.StopAsync();
+        }
+        finally
+        {
+            await mock.DisposeAsync();
+            TryDeleteDir(tempStateDir);
+        }
+    }
+
+    private static async Task TestConfigGateSelfConfigRetryAsync(
+        string repoRoot,
+        Action<string, bool, string> check)
+    {
+        string tempStateDir = Path.Combine(repoRoot, "artifacts", "tmp", "wi046-sc-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(tempStateDir);
+
+        int mockPort = GetFreeTcpPort();
+        await using var mock = new MockZonioAssemblyUpstream(mockPort, readOnly: false);
+        mock.SetRun("run_sc_1");
+        mock.GateSelfConfigFailuresRemaining = 2;
+        mock.Start();
+
+        try
+        {
+            await using WorkshopServerHost host = WorkshopServerHost.Build(new WorkshopServerOptions
+            {
+                Port = 0,
+                DataDir = Path.Combine(repoRoot, "data", "workshop"),
+                StateDir = tempStateDir,
+                ModulesFilePath = Path.Combine(repoRoot, "data", "workshop", "modules.reality1.v0.json"),
+                ZonioUpstreamUrl = mock.BaseUrl,
+                ZonioPollIntervalMs = 40,
+                SuppressConsoleLogging = true
+            });
+            await host.StartAsync();
+
+            using var http = new HttpClient();
+            string baseUrl = host.BaseUri.GetLeftPart(UriPartial.Authority);
+
+            await WaitForAsync(
+                () => GetJsonAsync<ZonioUnitsResponse>(http, baseUrl + "/v0/zonio/units"),
+                u => u.capabilities.canAssemble,
+                5000);
+
+            var createPayload = new
+            {
+                idempotencyKey = "wi046-sc-growled-1",
+                family = "grow_led",
+                provision = true,
+                autoGateConfig = true,
+                placement = new { buildingId = "building.skyscraper.v0", floorIndex = 0, slotId = "f0-s0" }
+            };
+            (HttpStatusCode cCode, string cBody) = await PostJsonRawAsync(http, baseUrl + "/v0/zonio/units", createPayload);
+            ZonioAssemblyRequestResponse? cAcc = JsonSerializer.Deserialize<ZonioAssemblyRequestResponse>(cBody, WorkshopProtocol.JsonOptions);
+            ZonioAssemblyRequestResponse? cTerm = cAcc != null
+                ? await WaitForAsync(
+                    () => GetJsonAsync<ZonioAssemblyRequestResponse>(http, baseUrl + $"/v0/zonio/requests/{cAcc.requestId}"),
+                    r => r.status == "confirmed" || r.status == "rejected",
+                    10000)
+                : null;
+
+            int selfConfigCalls = mock.ObservedActions.Count(a => a == "gate.selfconfig");
+            check("configgate gate.selfconfig retries after transient HTTP 400 and confirms grow_led provision=true",
+                cCode == HttpStatusCode.Accepted
+                && cTerm != null
+                && cTerm.status == "confirmed"
+                && selfConfigCalls == 3,
+                $"code={cCode}, status={cTerm?.status}, err={cTerm?.errorCode}, selfConfigCalls={selfConfigCalls}");
 
             await host.StopAsync();
         }
@@ -736,12 +888,14 @@ internal static class ZonioUnitBridgeTests
 
         private string _runId = "run_001";
         private int _nextInstNum = 1;
+        private int _nextLinkNum = 1;
         private int _etagCounter = 1;
         private readonly List<MockInstance> _instances = new();
         private List<object> _events = new();
 
         public string BaseUrl => $"http://127.0.0.1:{_port}";
         public int MountCount { get; private set; }
+        public int GateSelfConfigFailuresRemaining { get; set; }
         public ConcurrentBag<string> ObservedActions { get; } = new();
 
         public MockZonioAssemblyUpstream(int port, bool readOnly)
@@ -977,7 +1131,21 @@ internal static class ZonioUnitBridgeTests
                             }
                             else if (action == "gate.selfconfig")
                             {
-                                json = JsonSerializer.Serialize(new { ok = true });
+                                if (GateSelfConfigFailuresRemaining > 0)
+                                {
+                                    GateSelfConfigFailuresRemaining--;
+                                    status = 400;
+                                    json = JsonSerializer.Serialize(new { error = "configgate-not-ready" });
+                                }
+                                else
+                                {
+                                    json = JsonSerializer.Serialize(new { ok = true });
+                                }
+                            }
+                            else if (action == "link.create")
+                            {
+                                string linkId = $"link{_nextLinkNum++}";
+                                json = JsonSerializer.Serialize(new { ok = true, link = new { linkId } });
                             }
                             else if (action == "gate.configcmd")
                             {

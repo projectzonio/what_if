@@ -23,6 +23,8 @@ public sealed class ZonioUnitRegistry : IAsyncDisposable
     private readonly Dictionary<string, string> _gateConfigStatusByMac = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, string> _gateSchemaErrorByMac = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, string> _exitReasonByInstanceId = new(StringComparer.Ordinal);
+    private readonly HashSet<string> _consoleInstanceIds = new(StringComparer.Ordinal);
+    private readonly HashSet<string> _configGateMqttReadyInstanceIds = new(StringComparer.Ordinal);
 
     private ZonioUnitFamilyDef[] _families = Array.Empty<ZonioUnitFamilyDef>();
     private ZonioCapabilities _capabilities = new();
@@ -178,6 +180,54 @@ public sealed class ZonioUnitRegistry : IAsyncDisposable
         }
     }
 
+    public bool HasConsoleEvents(string instanceId)
+    {
+        if (string.IsNullOrWhiteSpace(instanceId))
+        {
+            return false;
+        }
+        lock (_gate)
+        {
+            return _consoleInstanceIds.Contains(instanceId);
+        }
+    }
+
+    public bool IsConfigGateMqttReady(string instanceId)
+    {
+        if (string.IsNullOrWhiteSpace(instanceId))
+        {
+            return false;
+        }
+        lock (_gate)
+        {
+            return _configGateMqttReadyInstanceIds.Contains(instanceId);
+        }
+    }
+
+    public void RegisterLink(ZonioUnitLinkDef link, string utc)
+    {
+        if (link == null || string.IsNullOrWhiteSpace(link.linkId))
+        {
+            return;
+        }
+
+        lock (_gate)
+        {
+            ZonioUnitLinkDef stored = ZonioRequestStore.CloneLink(link);
+            _links[stored.linkId] = stored;
+            _catalogRevision++;
+            _store.SaveUnitsAndLinks(_units.Values, _links.Values, utc);
+
+            EmitDeltaLocked(
+                resetRequired: false,
+                upsertedUnits: Array.Empty<ZonioUnitDescriptor>(),
+                removedUnitIds: Array.Empty<string>(),
+                upsertedLinks: new[] { ZonioRequestStore.CloneLink(stored) },
+                removedLinkIds: Array.Empty<string>(),
+                forceImmediate: true);
+        }
+    }
+
     public void MarkUnitRemovedLocally(string unitId, string utc)
     {
         lock (_gate)
@@ -233,6 +283,8 @@ public sealed class ZonioUnitRegistry : IAsyncDisposable
                 _gateConfigStatusByMac.Clear();
                 _gateSchemaErrorByMac.Clear();
                 _exitReasonByInstanceId.Clear();
+                _consoleInstanceIds.Clear();
+                _configGateMqttReadyInstanceIds.Clear();
                 _unitIdBySimInstanceId.Clear();
                 _units.Clear();
                 _links.Clear();
@@ -325,6 +377,7 @@ public sealed class ZonioUnitRegistry : IAsyncDisposable
             {
                 _families = loadedFamilies;
                 _capabilities.canAssemble = true;
+                _capabilities.canLinkHttp = true;
                 _capabilities.upstreamKind = "viz-lab";
                 _capabilities.rejectReason = "";
             }
@@ -381,6 +434,19 @@ public sealed class ZonioUnitRegistry : IAsyncDisposable
                     if (!string.IsNullOrWhiteSpace(mac) && !string.IsNullOrWhiteSpace(status))
                     {
                         _gateConfigStatusByMac[mac] = status;
+                    }
+                }
+                else if (string.Equals(kind, "fw.console", StringComparison.Ordinal))
+                {
+                    string instId = GetString(evt, "entity");
+                    if (!string.IsNullOrWhiteSpace(instId))
+                    {
+                        _consoleInstanceIds.Add(instId);
+                        string summary = GetString(evt, "summary");
+                        if (summary.Contains("[MQTT] connected", StringComparison.Ordinal))
+                        {
+                            _configGateMqttReadyInstanceIds.Add(instId);
+                        }
                     }
                 }
                 else if (string.Equals(kind, "fw.gate.schema", StringComparison.Ordinal))
