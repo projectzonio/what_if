@@ -1,10 +1,12 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Globalization;
 using System.IO;
 using System.Text;
 using UnityEngine;
+using Debug = UnityEngine.Debug;
 
 namespace WhatIf.Workshop.Client
 {
@@ -31,6 +33,7 @@ namespace WhatIf.Workshop.Client
             yield return WaitReady(60f);
             if (Boot.Phase != WorkshopBootstrap.PhaseKind.Ready) { Debug.Log("WORKSHOP automation: server not ready"); Quit(2); yield break; }
             if (o.DemoDir != null) { yield return Demo(o.DemoDir); Quit(0); yield break; }
+            if (o.Reality1TestDir != null) { yield return Reality1Test(o.Reality1TestDir); Quit(0); yield break; }
             if (o.MeasureDir != null) { yield return Measure(o.MeasureDir, o.MeasureSeconds); Quit(0); yield break; }
         }
 
@@ -87,14 +90,64 @@ namespace WhatIf.Workshop.Client
             yield return Shot(dir, "07-floor0-back");
         }
 
+        IEnumerator Reality1Test(string dir)
+        {
+            Directory.CreateDirectory(dir);
+            float t0 = Time.realtimeSinceStartup;
+            while ((Boot.Zonio == null || !Boot.Zonio.Probed || (Boot.Zonio.Reality1Enabled && Boot.Zonio.Series.Count == 0))
+                   && Time.realtimeSinceStartup - t0 < 15f)
+            {
+                yield return null;
+            }
+
+            if (Boot.Zonio == null || !Boot.Zonio.Reality1Enabled)
+            {
+                File.WriteAllText(Path.Combine(dir, "reality1-test.json"), "{ \"enabled\": false }\n");
+                Debug.Log("WORKSHOP reality1-test: disabled");
+                yield break;
+            }
+
+            yield return Shot(dir, "01-reality1-spawn");
+            Boot.Walker.Teleport(new Vector3(68.5f, 0f, 45.8f), 0f);
+            yield return Shot(dir, "02-reality1-desk-beacon");
+
+            var s = Boot.Zonio.LatestState ?? new ZonioStateResponse();
+            var ci = CultureInfo.InvariantCulture;
+            string dashUrl = Boot.ZonioHud != null ? Boot.ZonioHud.ActiveDashboardUrl : "";
+            string dashRejected = Boot.ZonioHud != null ? Boot.ZonioHud.LastRejectedDashboardUrl : "";
+            var json = "{\n"
+                + "  \"enabled\": true,\n"
+                + "  \"runId\": \"" + Esc(s.runId) + "\",\n"
+                + "  \"connectionState\": \"" + Esc(s.connectionState) + "\",\n"
+                + "  \"syncMode\": \"" + Esc(s.syncMode) + "\",\n"
+                + "  \"gapCount\": " + s.gapCount + ",\n"
+                + "  \"resyncRequired\": " + (s.resyncRequired ? "true" : "false") + ",\n"
+                + "  \"labActivityState\": \"" + Esc(s.labActivityState) + "\",\n"
+                + "  \"dashboardUrl\": \"" + Esc(dashUrl) + "\",\n"
+                + "  \"dashboardUrlRejected\": \"" + Esc(dashRejected) + "\",\n"
+                + "  \"seriesCount\": " + Boot.Zonio.Series.Count + ",\n"
+                + "  \"lastDisplayLatencyMs\": " + Boot.Zonio.LastDisplayLatencyMs.ToString("F3", ci) + "\n"
+                + "}\n";
+            File.WriteAllText(Path.Combine(dir, "reality1-test.json"), json);
+            Debug.Log("WORKSHOP reality1-test written " + Path.Combine(dir, "reality1-test.json"));
+        }
+
+        static string Esc(string v) => (v ?? "").Replace("\\", "\\\\").Replace("\"", "\\\"");
+
         IEnumerator Measure(string dir, float seconds)
         {
             Directory.CreateDirectory(dir);
             QualitySettings.vSyncCount = 0; Application.targetFrameRate = -1;
+            if (Boot.Zonio != null)
+            {
+                float z0 = Time.realtimeSinceStartup;
+                while (!Boot.Zonio.Probed && Time.realtimeSinceStartup - z0 < 5f) yield return null;
+            }
             var sb = new StringBuilder();
-            sb.Append("{\n  \"schema\": \"wi015-frametime-1\",\n");
+            sb.Append("{\n  \"schema\": \"wi032-frametime-1\",\n");
             sb.Append("  \"gpu\": \"").Append(SystemInfo.graphicsDeviceName).Append("\", \"cpu\": \"").Append(SystemInfo.processorType).Append("\",\n");
             sb.Append("  \"resolution\": \"").Append(Screen.width).Append("x").Append(Screen.height).Append("\", \"vsync\": ").Append(QualitySettings.vSyncCount).Append(",\n");
+            sb.Append("  \"reality1_enabled\": ").Append(Boot.Zonio != null && Boot.Zonio.Reality1Enabled ? "true" : "false").Append(",\n");
             sb.Append("  \"seconds_per_run\": ").Append(seconds.ToString("F0", CultureInfo.InvariantCulture)).Append(", \"warmup_seconds\": 3, \"camera_turn_deg_per_s\": 20,\n  \"runs\": [\n");
             yield return Run(sb, 0, seconds); sb.Append(",\n");
             Boot.ReturnToLanding();   // the spawn point is outside the 2 m door reach
@@ -112,22 +165,72 @@ namespace WhatIf.Workshop.Client
             var w = Boot.Walker;
             float t0 = Time.realtimeSinceStartup;
             while (Time.realtimeSinceStartup - t0 < 3f) { w.Yaw += 20f * Time.deltaTime; yield return null; }   // warm-up
+
+            GC.Collect();
+            GC.WaitForPendingFinalizers();
+            GC.Collect();
+            long gcStart = GC.GetTotalMemory(false);
+            int gen0Start = GC.CollectionCount(0);
+            int gen1Start = GC.CollectionCount(1);
+            int gen2Start = GC.CollectionCount(2);
+
             var ms = new List<float>(8192);
+            var latMs = new List<double>(256);
+            int lastZVer = Boot.Zonio != null ? Boot.Zonio.StateVersion : -1;
+
             float start = Time.realtimeSinceStartup;
             while (Time.realtimeSinceStartup - start < seconds)
             {
                 w.Yaw += 20f * Time.deltaTime;
                 ms.Add(Time.unscaledDeltaTime * 1000f);
+                if (Boot.Zonio != null && Boot.Zonio.Reality1Enabled && Boot.Zonio.StateVersion != lastZVer)
+                {
+                    lastZVer = Boot.Zonio.StateVersion;
+                    latMs.Add(Boot.Zonio.LastDisplayLatencyMs);
+                }
                 yield return null;
             }
+
+            long gcEnd = GC.GetTotalMemory(false);
+            int gen0Delta = GC.CollectionCount(0) - gen0Start;
+            int gen1Delta = GC.CollectionCount(1) - gen1Start;
+            int gen2Delta = GC.CollectionCount(2) - gen2Start;
+            long wsBytes = 0, peakWsBytes = 0;
+            using (var proc = Process.GetCurrentProcess())
+            {
+                proc.Refresh();
+                wsBytes = proc.WorkingSet64;
+                peakWsBytes = proc.PeakWorkingSet64;
+            }
+
             ms.Sort();
             float mean = 0f; foreach (var v in ms) mean += v; mean /= Mathf.Max(1, ms.Count);
             Func<float, float> pct = q => ms[Mathf.Clamp((int)Math.Ceiling(q * ms.Count) - 1, 0, ms.Count - 1)];
+
+            double latP50 = 0, latP95 = 0, latMax = 0;
+            if (latMs.Count > 0)
+            {
+                latMs.Sort();
+                latP50 = latMs[Mathf.Clamp((int)Math.Ceiling(0.50 * latMs.Count) - 1, 0, latMs.Count - 1)];
+                latP95 = latMs[Mathf.Clamp((int)Math.Ceiling(0.95 * latMs.Count) - 1, 0, latMs.Count - 1)];
+                latMax = latMs[latMs.Count - 1];
+            }
+
             var ci = CultureInfo.InvariantCulture;
             sb.Append("    { \"floor\": ").Append(floor).Append(", \"band\": \"").Append(Boot.Floor.bandId).Append("\", \"frames\": ").Append(ms.Count)
               .Append(", \"mean_ms\": ").Append(mean.ToString("F3", ci)).Append(", \"p50_ms\": ").Append(pct(0.50f).ToString("F3", ci))
               .Append(", \"p95_ms\": ").Append(pct(0.95f).ToString("F3", ci)).Append(", \"p99_ms\": ").Append(pct(0.99f).ToString("F3", ci))
-              .Append(", \"max_ms\": ").Append(ms[ms.Count - 1].ToString("F3", ci)).Append(" }");
+              .Append(", \"max_ms\": ").Append(ms[ms.Count - 1].ToString("F3", ci))
+              .Append(", \"working_set_bytes\": ").Append(wsBytes).Append(", \"peak_working_set_bytes\": ").Append(peakWsBytes)
+              .Append(", \"gc_total_memory_start_bytes\": ").Append(gcStart).Append(", \"gc_total_memory_end_bytes\": ").Append(gcEnd)
+              .Append(", \"gc_delta_bytes\": ").Append(gcEnd - gcStart)
+              .Append(", \"gc_gen0_collections\": ").Append(gen0Delta).Append(", \"gc_gen1_collections\": ").Append(gen1Delta).Append(", \"gc_gen2_collections\": ").Append(gen2Delta)
+              .Append(", \"latency_samples\": ").Append(latMs.Count)
+              .Append(", \"latency_p50_ms\": ").Append(latP50.ToString("F3", ci))
+              .Append(", \"latency_p95_ms\": ").Append(latP95.ToString("F3", ci))
+              .Append(", \"latency_max_ms\": ").Append(latMax.ToString("F3", ci))
+              .Append(", \"latency_definition\": \"Stopwatch delta from WS/HTTP sample receipt to ZonioHudPanel Update consumption\"")
+              .Append(" }");
         }
     }
 }

@@ -18,6 +18,8 @@ namespace WhatIf.Workshop.Client
 
         public WorkshopOptions Options;
         public WorkshopClient Client;
+        public ZonioWorkshopClient Zonio;
+        public ZonioHudPanel ZonioHud;
         public WorkshopWalker Walker;
         public ElevatorPanel Panel;
         public BuildingDef Header;      // header only: floors[] without columns / slots
@@ -52,11 +54,20 @@ namespace WhatIf.Workshop.Client
             Panel = gameObject.AddComponent<ElevatorPanel>(); Panel.Boot = this;
             gameObject.AddComponent<WorkshopHud>().Boot = this;
 
+            bool isAuto = Options.DemoDir != null || Options.MeasureDir != null || Options.ShotDir != null || Options.Reality1TestDir != null;
+            Zonio = gameObject.AddComponent<ZonioWorkshopClient>();
+            ZonioHud = gameObject.AddComponent<ZonioHudPanel>();
+            ZonioHud.Zonio = Zonio;
+            ZonioHud.AutomationMode = isAuto;
+            ZonioHud.DashboardUrlOverride = Options.ZonioDashboardUrl;
+            var zDesk = gameObject.AddComponent<ZonioDesk3D>(); zDesk.Boot = this; zDesk.Zonio = Zonio; zDesk.LitShader = LitShader;
+            var zBeacon = gameObject.AddComponent<ZonioLabBeacon>(); zBeacon.Boot = this; zBeacon.Zonio = Zonio; zBeacon.LitShader = LitShader;
+
             BuildGround();
             Client.StartEvents();
             Debug.Log("WORKSHOP start server=" + Options.Server + " building=" + Options.BuildingId + " spawnFloor=" + Options.SpawnFloor);
             StartCoroutine(Connect());
-            if (Options.DemoDir != null || Options.MeasureDir != null || Options.ShotDir != null)
+            if (isAuto)
             {
                 Walker.InputEnabled = false;
                 gameObject.AddComponent<WorkshopAutomation>().Boot = this;
@@ -103,6 +114,7 @@ namespace WhatIf.Workshop.Client
                         if (s != null) TeleportToLanding(s, floor, SpawnBackMeters);
                         Panel.Target = spawn;
                         Phase = PhaseKind.Ready;
+                        if (Zonio != null) Zonio.Begin(Client);
                         yield break;
                     }
                     err = "patro " + spawn + ": " + ferr;

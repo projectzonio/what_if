@@ -57,6 +57,8 @@ namespace WhatIf.Workshop.Client
         void Update()
         {
             if (Input.GetKeyDown(KeyCode.Escape)) Cursor.lockState = CursorLockMode.None;
+            else if (InputEnabled && Input.GetKeyDown(KeyCode.Tab))
+                Cursor.lockState = Cursor.lockState == CursorLockMode.Locked ? CursorLockMode.None : CursorLockMode.Locked;
             else if (InputEnabled && Cursor.lockState != CursorLockMode.Locked && Input.GetMouseButtonDown(0)) Cursor.lockState = CursorLockMode.Locked;
             Cursor.visible = Cursor.lockState != CursorLockMode.Locked;
 
