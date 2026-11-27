@@ -1902,7 +1902,7 @@
       "title": "Úklid: přidat Unity Library/ a UserSettings/ do engine-unity/WhatIf/.gitignore",
       "phase": "W2",
       "priority": "P2",
-      "status": "todo",
+      "status": "done",
       "dependencies": [
         "WI-032"
       ],
@@ -1922,7 +1922,22 @@
       "preferred_agent": "claude",
       "preferred_model": "sonnet",
       "write_scope": "engine-unity/WhatIf/.gitignore",
-      "risks": "Malý úklidový ticket; nevyžaduje spuštění Unity Editoru ani GPU (--gpu no). Na disk C: nic nezapisovat (PD-007)."
+      "risks": "Malý úklidový ticket; nevyžaduje spuštění Unity Editoru ani GPU (--gpu no). Na disk C: nic nezapisovat (PD-007).",
+      "dispatch": {
+        "job_id": "20261127T114149613592Z_WI-035",
+        "agent": "claude",
+        "model": "sonnet",
+        "status": "complete",
+        "created_at": "2026-11-27T11:41:49Z",
+        "started_at": "2026-11-27T11:42:49Z",
+        "completed_at": "2026-11-27T11:46:16Z"
+      },
+      "evidence": [
+        "agent_pool/agents/claude/outbox/20261127T114149613592Z_WI-035.md",
+        "agent_pool/shared/reviews/WI-035.md"
+      ],
+      "reviewer": "claude-opus-orchestrator",
+      "reviewed_at": "2026-11-27T11:50:26Z"
     }
   ],
   "pool_path": "agent_pool",

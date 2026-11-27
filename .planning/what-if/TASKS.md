@@ -38,4 +38,4 @@
 | [WI-032](tasks/WI-032.md) | done | P0 | W2 | claude/sonnet | WI-027, WI-030 | Unity Dílna (Realita 1): nativní uGUI čtecí panel, 3D pracovní stůl a 5stavový NPC automat |
 | [WI-033](tasks/WI-033.md) | done | P0 | W2 | claude/sonnet | WI-030 | WhatIf.Workshop.Server (Realita 1): konfigurovatelný upstream, HTTPS dashboardUrl a interaktivní /viewer/ |
 | [WI-034](tasks/WI-034.md) | done | P0 | W2 | claude/sonnet | WI-031 | Zonio Lab: CLI/env přepínače v run-grow-led-soak.mjs a plné A/B s *_candidate.exe |
-| [WI-035](tasks/WI-035.md) | todo | P2 | W2 | claude/sonnet | WI-032 | Úklid: přidat Unity Library/ a UserSettings/ do engine-unity/WhatIf/.gitignore |
+| [WI-035](tasks/WI-035.md) | done | P2 | W2 | claude/sonnet | WI-032 | Úklid: přidat Unity Library/ a UserSettings/ do engine-unity/WhatIf/.gitignore |

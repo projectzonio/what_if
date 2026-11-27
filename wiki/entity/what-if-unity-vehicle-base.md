@@ -15,7 +15,9 @@ sources:
   - src/NightRacer.Nitro/NightRacer.Nitro.csproj
   - src/NightRacer.Smoke/NightRacer.Smoke.csproj
   - engine-unity/WhatIf/Packages/manifest.json
+  - engine-unity/WhatIf/.gitignore
   - agent_pool/shared/reviews/WI-027.md
+  - agent_pool/shared/reviews/WI-035.md
 updated: 2026-11-27
 status: implemented
 aliases:
@@ -32,7 +34,7 @@ aliases:
 Importováno z `race_game` (`RG-237`) v `WI-027` (`agent_pool/shared/reviews/WI-027.md`) s čistou historií bez `kn5|Kn5|ac_|car-profile`. Spolu s [[what-if-planet-engine]] a [[workshop]] tvoří základ klienta v `engine-unity/WhatIf` a sdílených knihoven. Viz [[what-if-project]].
 
 ## Složky a projekty
-- **Unity projekt (`engine-unity/WhatIf/`):** `Assets/Scripts/{Audio,Camera,Flight,GraphicsLab,Hud,Input,Physics,Planet,Player,Racing,Runtime,Streaming,Workshop,World}`, `Packages/manifest.json` (URP `17.3.0`, `gltfast`). Bez `Assets/Resources/scene.meta` (odstraněno v WI-027).
+- **Unity projekt (`engine-unity/WhatIf/`):** `Assets/Scripts/{Audio,Camera,Flight,GraphicsLab,Hud,Input,Physics,Planet,Player,Racing,Runtime,Streaming,Workshop,World}`, `Packages/manifest.json` (URP `17.3.0`, `gltfast`). Bez `Assets/Resources/scene.meta` (odstraněno v WI-027). `engine-unity/WhatIf/.gitignore` (`WI-035`) ignoruje Unity editorem/buildem generované složky (`[Ll]ibrary/`, `[Uu]ser[Ss]ettings/`, `[Tt]emp/`, `[Oo]bj/`, `[Bb]uild/`, `[Bb]uilds/`, `[Ll]ogs/`, `.utmp/`) při zachování výjimky `!Assets/StreamingAssets/Settings/`.
 - **Knihovny a testy (`src/NightRacer.*/`, `tests/NightRacer.*/`, `WhatIf.sln`):** `Audio`, `Nitro`, `Racing`, `Smoke`, `Streaming` a `Physics.{Harness,PluginHost,PluginManifest,Plugins.*,PluginTool,Sdk,StepTiming}` + `tools/racing/cli/NightRacer.Racing.Cli.csproj` a `tools/graphics-lab/tests`.
 - **Fixture a assety:** 4 vstupní fixture fyziky v `tools/physics-harness/fixtures/`, schémata `schemas/{physics,plugin}/`, audio banka `assets/original/sound/nrv6/nrv6.bank` (5,49 MB, výjimka v `scripts/verify-hygiene.ps1` pro `assets/original/<id>/*` s `PROVENANCE.json` do 10 MB).
 

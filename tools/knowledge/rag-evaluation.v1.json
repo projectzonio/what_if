@@ -388,6 +388,16 @@
         "wiki/concept/external-tools-zonio.md",
         "agent_pool/shared/reviews/WI-034.md"
       ]
+    },
+    {
+      "id": "wi-unity-gitignore",
+      "query": "engine-unity/WhatIf/.gitignore",
+      "top": 5,
+      "expectedAny": [
+        "engine-unity/WhatIf/.gitignore",
+        "wiki/entity/what-if-unity-vehicle-base.md",
+        "agent_pool/shared/reviews/WI-035.md"
+      ]
     }
   ]
 }
