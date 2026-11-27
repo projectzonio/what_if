@@ -1938,6 +1938,62 @@
       ],
       "reviewer": "claude-opus-orchestrator",
       "reviewed_at": "2026-11-27T11:50:26Z"
+    },
+    {
+      "id": "WI-036",
+      "title": "Zonio Lab: rebuild *_candidate.exe v zonio_app a živé A/B měření",
+      "phase": "W2",
+      "priority": "P0",
+      "status": "todo",
+      "dependencies": [
+        "WI-034"
+      ],
+      "role": "Implementation",
+      "effort": "S",
+      "goal": "Podle D-044 bod 1 přebuildit fw_twin_grow_led_v4_candidate.exe a fw_twin_weather_candidate.exe v D:/workspace/zonio_app/simulace/fw_twin_cpp/build/ ze shodného FW schématu (TEMP na D:, bez pushe) a provést živé krátké A/B měření v tools/zonio-lab (ab_wi036_live) se zápisem do experiments/zonio-lab-ab/.",
+      "scope": [
+        "D:/workspace/zonio_app/simulace/fw_twin_cpp/build/*_candidate.exe (rebuild lokálně, bez pushe) a experiments/zonio-lab-ab/**."
+      ],
+      "acceptance": [
+        "fw_twin_grow_led_v4_candidate.exe a fw_twin_weather_candidate.exe přebuilděny ze shodného FW schématu (exit 0, sledovaný strom zonio_app čistý, bez pushe).",
+        "Živý běh ab_wi036_live v tools/zonio-lab (--duration-sec 30 --allow-partial-pass --seed wi036-ab-1) s observations > 0 na obou větvích (bez HTTP 500 / INCONCLUSIVE); výsledky v experiments/zonio-lab-ab/RESULTS.md a summary.json.",
+        "node tools/zonio-lab/test.mjs, scripts/verify-hygiene.ps1, scripts/check.ps1 a tools/review/branch-scope.py exit 0."
+      ],
+      "verification": [
+        "Orchestrátor: kontrola SHA-256 a časů .exe v zonio_app, experiments/zonio-lab-ab/RESULTS.md + summary.json a bran."
+      ],
+      "preferred_agent": "claude",
+      "preferred_model": "sonnet",
+      "write_scope": "experiments/zonio-lab-ab/**",
+      "risks": "build.ps1 nenastavuje TEMP sám (nutno nastavit na <worktree>/artifacts/tmp/temp před spuštěním); v zonio_app nikdy nepushovat."
+    },
+    {
+      "id": "WI-037",
+      "title": "Dílna Realita 1: kontrakt obousměrného sestavování jednotek (D-044)",
+      "phase": "W2",
+      "priority": "P0",
+      "status": "todo",
+      "dependencies": [
+        "WI-033"
+      ],
+      "role": "Research",
+      "effort": "M",
+      "goal": "Podle D-044 bod 2 (rozšíření D-019/D-043) navrhnout kontrakt obousměrného sestavování Zonio jednotek v Realitě 1 (sim -> Unity a Unity -> sim) přes existující API/AI Bridge povrch zonio_app s idempotencí a zachováním autority v Zonio sim, ADR-017 a rozpad navazujících implementačních ticketů.",
+      "scope": [
+        "architecture/workshop/ZONIO-UNIT-ASSEMBLY-CONTRACT.md, decisions/ADR/ADR-017-workshop-bidirectional-units.md, decisions/ADR/README.md."
+      ],
+      "acceptance": [
+        "architecture/workshop/ZONIO-UNIT-ASSEMBLY-CONTRACT.md obsahuje ověřené citace path:řádky z what_if i zonio_app, oba směry (sim -> Unity a Unity -> sim), idempotencyKey, pojistky z agent-capabilities.v1.json, označení nezměřených hodnot jako návrh nezměřeno a rozpad implementačních ticketů.",
+        "decisions/ADR/ADR-017-workshop-bidirectional-units.md a zápis v decisions/ADR/README.md.",
+        "scripts/verify-hygiene.ps1, scripts/check.ps1 a tools/review/branch-scope.py exit 0."
+      ],
+      "verification": [
+        "Orchestrátor: spot-check >= 5 citovaných path:řádky v what_if/zonio_app, pojistky agent-capabilities, nezměřená čísla a brány."
+      ],
+      "preferred_agent": "claude",
+      "preferred_model": "opus",
+      "write_scope": "architecture/workshop/ZONIO-UNIT-ASSEMBLY-CONTRACT.md, decisions/ADR/ADR-017-workshop-bidirectional-units.md, decisions/ADR/README.md",
+      "risks": "Neporušit čtecí část Reality 1 ani bezpečnostní pojistky zonio_app (gate.configcmd vs gate.configcmd.real); do zonio_app jen číst."
     }
   ],
   "pool_path": "agent_pool",

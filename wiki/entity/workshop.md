@@ -67,6 +67,7 @@ sources:
   - agent_pool/shared/reviews/WI-033.md
   - agent_pool/shared/reviews/WI-034.md
   - decisions/USER_DECISIONS.md
+  - decisions/DECISION_LOG.md
 updated: 2026-11-27
 status: provisional
 aliases:
@@ -136,10 +137,10 @@ Fáze W1. Uživatel 2026-11-23: „Mrakodrap ve městě, trafostanice + generát
 
 **Fyzika reality 1 (D-043, uživatel 2026-11-25 „3. Ano“ na návrh dohledu):** počítá ji simulace Zonia podle fixních pravidel, server What If se reality 1 nedotkne. Unity kreslí a posílá zásahy jako události se simulovaným časem, geometrie je předpočítaná podle rozmístění. Kolize a gravitace v Unity běží jen při 1× a simulaci neovlivňují; se skutečnou jednotkou jen 1×. Reality sdílejí jen verzovaná data. Otevřený zůstává rozsah interaktivity zobrazovače.
 
-**Dílna je dvojí (uživatel 2026-11-24):**
-- *Zonio lab:* úplně odtržená od What If. „Zonio sim zasahuje do skutečného světa na skutečné jednotky. Unity dílna je pouze zobrazovač dat a plně se podřídí zonio simulacím.“ Autorita stavu i času = Zonio simulace; Unity jen zobrazuje, nic nerozhoduje a nezapisuje.
-- *What If:* kopie Dílny jako základna hráče, řízená časem serveru What If (dnešní server WI-014 + klient WI-015).
-Rozhodnutí: `decisions/USER_DECISIONS.md` „Rozhodnutí 2026-11-24“.
+**Dílna je dvojí (uživatel 2026-11-24, rozšířeno 2026-11-27 `D-044`):**
+- *Zonio lab (Realita 1):* úplně odtržená od What If. Původně `D-019` („Unity dílna je pouze zobrazovač dat a plně se podřídí zonio simulacím“); od `2026-11-27` (`D-044` bod 2) rozšířeno pro sestavování Zonio jednotek na **obousměrnou interakci**: jednotka sestavená v Zonio sim (backend) se objeví/sestaví ve hře a jednotka postavená ve hře se vytvoří v Zonio sim, přičemž čtecí část Reality 1 i autorita stavu v Zonio sim zůstávají (kontrakt připraví `WI-037` / `ADR-017`).
+- *What If (Realita 2):* kopie Dílny jako základna hráče, řízená časem serveru What If (dnešní server WI-014 + klient WI-015).
+Rozhodnutí: `decisions/USER_DECISIONS.md` („Rozhodnutí 2026-11-24“, „Odpovědi uživatele 2026-11-27 (~13:10, přes dohled)“) a `decisions/DECISION_LOG.md`.
 
 ## Velikost (WI-016, všechno návrh, nezměřeno)
 - Doporučení: 160 × 120 m, 108 pater, ≈ 415 m. Pásy: technika, 2 patra datacentra, motokárová hala 12 m bez sloupů (trať 800 m), střelnice 10 / 25 / 50 m. Střelnice 300 m se do věže nevejde (potřebuje ≥ 290 m otevřeno k nebi), patří na venkovní parcelu.

@@ -286,3 +286,10 @@ Doslova: „1. Rust na disk D, disk C čeká fyzická výměna (kondice 85%, je 
 - **1 rustfmt na D:** -> D-041 (varianta B). Zákaz zápisu a mazání na disku C: -> PD-007 (`.planning/what-if/docs/decisions.md`).
 - **2 Ano:** -> D-042. Po schválení WI-026 ADR-001 bez podmínky vektorů a ADR-002 `Accepted`; relativistická konvence a IERS otevřené. WI-026 schválen 2026-11-25, obě změny provedeny.
 - **3 Ano:** -> D-043. Potvrzený návrh dohledu na otázku uživatele „fyziku přesouváme na server, takže jak vyřešíme běh pro zonio sim? Při zrychleném běhu bude spousta zrychlených dotazů (kolize, gravitace....) nebo si pro zonio vezmeme fixní pravidla a serveru se ta realita nedotkne?“. Podrobnosti v D-043 jsou slova dohledu, uživatel odpověděl jen „Ano“.
+
+## Odpovědi uživatele 2026-11-27 (~13:10, přes dohled)
+
+Doslova: „1. Ano, opět logická věc, kterou měl orchestrátor pustit. 2. Chci v dílně sestavovat jednotky, takže potřebujeme obousměrnou interakci. Z backendu sim sestavovat jednotky ve hře, ze hry stavět jednotky do sim.“
+
+- **1 Rebuild `*_candidate.exe`:** -> D-044 (bod 1). Přebuildit `fw_twin_grow_led_v4_candidate.exe` (a další `*_candidate.exe` pro A/B) v `zonio_app` ze shodného FW schématu a pustit živý A/B běh (`WI-036`); commit jen lokálně, bez pushe. Výtka uživatele (stálé pravidlo): logický navazující krok v ose schváleného směru orchestrátor založí a pustí sám a jen ho nahlásí; `WAIT_USER` jen pro směr produktu, peníze, licence, push a outward akce.
+- **2 Obousměrné sestavování jednotek v Dílně:** -> D-044 (bod 2). Rozšiřuje D-019 a D-043 pro Realitu 1: (a) jednotka sestavená v Zonio sim (backend) se objeví/sestaví ve hře, (b) jednotka postavená ve hře se vytvoří v Zonio sim. Výklad dohledu (ne doslovná slova uživatele): čtecí část Reality 1 zůstává, autorita stavu zůstává v Zonio sim (hra posílá požadavek a čte výsledek přes existující API/AI Bridge povrch `zonio_app`, bez nového obchvatu; idempotence). Zápisový kontrakt a rozpad ticketů připraví `WI-037` (`ADR-017`).

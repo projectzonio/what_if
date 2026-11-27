@@ -1,6 +1,6 @@
 # What If — task index
 
-35 ticketů. Stavy a dependencies: `task_pool.json`; tento index i tickety generuje `python agent_pool/scripts/pool.py render`.
+37 ticketů. Stavy a dependencies: `task_pool.json`; tento index i tickety generuje `python agent_pool/scripts/pool.py render`.
 
 | Ticket | Stav | P | Fáze | Agent/model | Dependencies | Název |
 |---|---|---|---|---|---|---|
@@ -39,3 +39,5 @@
 | [WI-033](tasks/WI-033.md) | done | P0 | W2 | claude/sonnet | WI-030 | WhatIf.Workshop.Server (Realita 1): konfigurovatelný upstream, HTTPS dashboardUrl a interaktivní /viewer/ |
 | [WI-034](tasks/WI-034.md) | done | P0 | W2 | claude/sonnet | WI-031 | Zonio Lab: CLI/env přepínače v run-grow-led-soak.mjs a plné A/B s *_candidate.exe |
 | [WI-035](tasks/WI-035.md) | done | P2 | W2 | claude/sonnet | WI-032 | Úklid: přidat Unity Library/ a UserSettings/ do engine-unity/WhatIf/.gitignore |
+| [WI-036](tasks/WI-036.md) | todo | P0 | W2 | claude/sonnet | WI-034 | Zonio Lab: rebuild *_candidate.exe v zonio_app a živé A/B měření |
+| [WI-037](tasks/WI-037.md) | todo | P0 | W2 | claude/opus | WI-033 | Dílna Realita 1: kontrakt obousměrného sestavování jednotek (D-044) |
