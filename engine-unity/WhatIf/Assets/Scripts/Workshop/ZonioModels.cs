@@ -276,6 +276,103 @@ namespace WhatIf.Workshop.Client
         public ZonioAssemblyRequestResponse request = new ZonioAssemblyRequestResponse();
     }
 
+    [Serializable]
+    public sealed class TerminalPinSpec
+    {
+        public string terminalUid = "";
+        public string pinId = "";
+        public string label = "";
+        public string poleRole = "SIG_D";
+        public string direction = "bidir";
+        public double nominalVoltageV = 3.3;
+        public float localXMm;
+        public float localYMm;
+        public float localZMm;
+        public string gender = "M";
+    }
+
+    [Serializable]
+    public sealed class BoardModelSpec
+    {
+        public string boardId = "";
+        public string socId = "";
+        public string identityStatus = "provisional";
+        public string usbKind = "usb-c";
+        public float widthMm;
+        public float lengthMm;
+        public float thicknessMm = 1.6f;
+        public float pinPitchMm = 2.54f;
+        public bool dimensionsProvisional = true;
+        public string pcbColorHex = "#1B5E20";
+        public int statusLedGpio = -1;
+        public int bootButtonGpio = -1;
+        public string notes = "";
+        public TerminalPinSpec[] pins = Array.Empty<TerminalPinSpec>();
+    }
+
+    [Serializable]
+    public sealed class PeripheralModuleSpec
+    {
+        public string moduleId = "";
+        public string category = "";
+        public float widthMm;
+        public float lengthMm;
+        public float heightMm;
+        public bool dimensionsProvisional = true;
+        public string notes = "";
+        public TerminalPinSpec[] pins = Array.Empty<TerminalPinSpec>();
+    }
+
+    [Serializable]
+    public sealed class ProtoBoardSpec
+    {
+        public string protoId = "";
+        public string kind = "breadboard";
+        public int cols;
+        public int rows;
+        public float pinPitchMm = 2.54f;
+        public bool hasPowerRails = true;
+        public bool dimensionsProvisional = true;
+        public string notes = "";
+        public TerminalPinSpec[] holes = Array.Empty<TerminalPinSpec>();
+    }
+
+    [Serializable]
+    public sealed class DupontWireSpec
+    {
+        public string wireId = "";
+        public string sourceTerminalUid = "";
+        public string targetTerminalUid = "";
+        public string sourceGender = "F";
+        public string targetGender = "F";
+        public string colorHex = "#E53935";
+        public float radiusMm = 0.65f;
+        public float archHeightMm = 12.0f;
+        public string linkedZonioLinkId = "";
+    }
+
+    [Serializable]
+    public sealed class ZonioBoardFamilyBinding
+    {
+        public string familyId = "";
+        public string socId = "";
+        public string boardId = "";
+        public string[] moduleIds = Array.Empty<string>();
+        public string protoId = "";
+    }
+
+    [Serializable]
+    public sealed class ZonioBoardCatalogResponse
+    {
+        public string protocol = "v0";
+        public string catalogVersion = "zonio-boards.v0";
+        public string notes = "";
+        public BoardModelSpec[] boards = Array.Empty<BoardModelSpec>();
+        public PeripheralModuleSpec[] modules = Array.Empty<PeripheralModuleSpec>();
+        public ProtoBoardSpec[] protoBoards = Array.Empty<ProtoBoardSpec>();
+        public ZonioBoardFamilyBinding[] familyBindings = Array.Empty<ZonioBoardFamilyBinding>();
+    }
+
     /// <summary>
     /// Pre-allocated fixed-capacity circular buffer of ZonioSeriesPoint (0 runtime allocations).
     /// </summary>

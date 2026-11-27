@@ -222,6 +222,16 @@ public sealed class WorkshopServerHost : IAsyncDisposable
             }
         }
 
+        ZonioBoardCatalogResponse? zonioBoardCatalog = null;
+        if (zonioObserver != null)
+        {
+            string boardCatalogPath = Path.Combine(dataDir, ZonioBoardCatalog.CatalogFileName);
+            if (File.Exists(boardCatalogPath))
+            {
+                zonioBoardCatalog = ZonioBoardCatalog.LoadFromFile(boardCatalogPath);
+            }
+        }
+
         if (zonioObserver != null)
         {
             long lastBroadcastMs = 0;
@@ -281,6 +291,7 @@ public sealed class WorkshopServerHost : IAsyncDisposable
             eventHub,
             zonioObserver,
             zonioUnitBridge,
+            zonioBoardCatalog,
             viewerDir);
 
         return new WorkshopServerHost(app, eventHub, stateStore, zonioObserver, zonioUnitBridge, dataDir, modulesPath);
@@ -351,6 +362,7 @@ public sealed class WorkshopServerHost : IAsyncDisposable
         WorkshopEventHub eventHub,
         IZonioObserver? zonioObserver,
         IZonioUnitBridge? zonioUnitBridge,
+        ZonioBoardCatalogResponse? zonioBoardCatalog,
         string viewerDir)
     {
         app.MapGet("/v0/health", (HttpContext ctx) =>
@@ -591,6 +603,27 @@ public sealed class WorkshopServerHost : IAsyncDisposable
                     "Role 'zonio-observer' is not enabled in the active ModuleSelection.");
             }
             return WriteJsonAsync(ctx, StatusCodes.Status200OK, zonioObserver.GetRuns());
+        });
+
+        app.MapGet("/v0/zonio/board-catalog", (HttpContext ctx) =>
+        {
+            if (zonioObserver == null)
+            {
+                return WriteErrorAsync(
+                    ctx,
+                    StatusCodes.Status404NotFound,
+                    "zonio-observer-disabled",
+                    "Role 'zonio-observer' is not enabled in the active ModuleSelection.");
+            }
+            if (zonioBoardCatalog == null)
+            {
+                return WriteErrorAsync(
+                    ctx,
+                    StatusCodes.Status404NotFound,
+                    "board-catalog-not-found",
+                    $"Board catalog '{ZonioBoardCatalog.CatalogFileName}' was not found in data directory.");
+            }
+            return WriteJsonAsync(ctx, StatusCodes.Status200OK, zonioBoardCatalog);
         });
 
         app.MapGet("/v0/zonio/units", (HttpContext ctx) =>
