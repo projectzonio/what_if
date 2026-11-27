@@ -20,6 +20,8 @@ namespace WhatIf.Workshop.Client
         public WorkshopClient Client;
         public ZonioWorkshopClient Zonio;
         public ZonioHudPanel ZonioHud;
+        public ZonioUnitAssembler UnitAssembler;
+        public ZonioBuildPanel BuildPanel;
         public WorkshopWalker Walker;
         public ElevatorPanel Panel;
         public BuildingDef Header;      // header only: floors[] without columns / slots
@@ -54,7 +56,7 @@ namespace WhatIf.Workshop.Client
             Panel = gameObject.AddComponent<ElevatorPanel>(); Panel.Boot = this;
             gameObject.AddComponent<WorkshopHud>().Boot = this;
 
-            bool isAuto = Options.DemoDir != null || Options.MeasureDir != null || Options.ShotDir != null || Options.Reality1TestDir != null;
+            bool isAuto = Options.DemoDir != null || Options.MeasureDir != null || Options.ShotDir != null || Options.Reality1TestDir != null || Options.Reality1AssemblyDir != null;
             Zonio = gameObject.AddComponent<ZonioWorkshopClient>();
             ZonioHud = gameObject.AddComponent<ZonioHudPanel>();
             ZonioHud.Zonio = Zonio;
@@ -62,6 +64,8 @@ namespace WhatIf.Workshop.Client
             ZonioHud.DashboardUrlOverride = Options.ZonioDashboardUrl;
             var zDesk = gameObject.AddComponent<ZonioDesk3D>(); zDesk.Boot = this; zDesk.Zonio = Zonio; zDesk.LitShader = LitShader;
             var zBeacon = gameObject.AddComponent<ZonioLabBeacon>(); zBeacon.Boot = this; zBeacon.Zonio = Zonio; zBeacon.LitShader = LitShader;
+            UnitAssembler = gameObject.AddComponent<ZonioUnitAssembler>(); UnitAssembler.Boot = this; UnitAssembler.Zonio = Zonio; UnitAssembler.LitShader = LitShader;
+            BuildPanel = gameObject.AddComponent<ZonioBuildPanel>(); BuildPanel.Boot = this; BuildPanel.Zonio = Zonio;
 
             BuildGround();
             Client.StartEvents();

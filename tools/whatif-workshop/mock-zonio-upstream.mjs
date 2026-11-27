@@ -4,6 +4,7 @@ import http from 'node:http';
 const port = Number(process.env.MOCK_ZONIO_PORT || 4174);
 const controlFile = process.env.MOCK_CONTROL_FILE || 'artifacts/wi032/mock-control.json';
 const statsFile = process.env.MOCK_STATS_FILE || 'artifacts/wi032/mock-stats.json';
+const readOnlyMode = process.env.MOCK_READONLY === '1';
 
 let getCount = 0;
 let writeCount = 0;
@@ -13,6 +14,43 @@ let sentRun2Start = false;
 let sentRun2Evicted = false;
 let streamSeq = 12;
 let simTime = 12.0;
+
+let nextInstSeq = 1;
+let nextMacByte = 1;
+const controlActions = [];
+let instances = [];
+let pendingGateDevices = [];
+let homeLinks = [];
+
+function resetRunUnits(runId) {
+  nextInstSeq = 1;
+  nextMacByte = 1;
+  pendingGateDevices = [];
+  homeLinks = [];
+  if (readOnlyMode) {
+    instances = [];
+    return;
+  }
+  instances = [
+    {
+      instanceId: runId === 'run_001' ? 'i_sim_1' : 'i_sim_2',
+      family: 'weather',
+      provision: false,
+      exited: false,
+      mac: '',
+      baseTopic: `zonio/sim/weather/${runId}`,
+      homeUnitId: 'home_u1'
+    }
+  ];
+}
+
+resetRunUnits('run_001');
+
+const familiesCatalog = [
+  { id: 'grow_led', label: 'Grow LED v4', mode: 'gate', requiresGateProvisioning: true },
+  { id: 'weather', label: 'Weather Sensor', mode: 'seeded', requiresGateProvisioning: false },
+  { id: 'configgate', label: 'ConfigGate', mode: 'provisioning', requiresGateProvisioning: false }
+];
 
 function readPhase() {
   try {
@@ -25,7 +63,7 @@ function readPhase() {
 
 function writeStats() {
   try {
-    fs.writeFileSync(statsFile, JSON.stringify({ getCount, writeCount }, null, 2));
+    fs.writeFileSync(statsFile, JSON.stringify({ getCount, writeCount, controlActions }, null, 2));
   } catch {
     // ignore
   }
@@ -55,22 +93,152 @@ function currentState(phase) {
   return { runId, pwm, lux, temp };
 }
 
-const server = http.createServer((req, res) => {
+function readJsonBody(req) {
+  return new Promise((resolve) => {
+    let raw = '';
+    req.on('data', (chunk) => { raw += chunk; });
+    req.on('end', () => {
+      try {
+        resolve(raw ? JSON.parse(raw) : {});
+      } catch {
+        resolve({});
+      }
+    });
+  });
+}
+
+function handleControl(body, res) {
+  const action = String(body.action || '');
+  controlActions.push(action);
+
+  if (action === 'fw.mount') {
+    const family = String(body.family || 'weather');
+    const provision = Boolean(body.provision);
+    const instanceId = `i_u_${nextInstSeq++}`;
+    const mac = provision ? `AA:BB:CC:DD:EE:${String(nextMacByte++).padStart(2, '0')}` : '';
+    const inst = {
+      instanceId,
+      family,
+      provision,
+      exited: false,
+      mac,
+      baseTopic: '',
+      homeUnitId: ''
+    };
+    instances.push(inst);
+    if (provision && family !== 'configgate') {
+      pendingGateDevices.push({
+        mac,
+        instanceId,
+        schema: true,
+        configStatus: 'pending'
+      });
+    }
+    writeStats();
+    res.writeHead(200, { 'Content-Type': 'application/json' });
+    res.end(JSON.stringify({ ok: true, instanceId, mac }));
+    return;
+  }
+
+  if (action === 'gate.selfconfig') {
+    writeStats();
+    res.writeHead(200, { 'Content-Type': 'application/json' });
+    res.end(JSON.stringify({ ok: true }));
+    return;
+  }
+
+  if (action === 'gate.configcmd') {
+    const mac = String(body.mac || '');
+    const baseTopic = body.config?.mqtt?.base_topic ? String(body.config.mqtt.base_topic) : '';
+    for (const d of pendingGateDevices) {
+      if (d.mac.toUpperCase() === mac.toUpperCase()) {
+        d.configStatus = 'success';
+      }
+    }
+    for (const inst of instances) {
+      if (inst.mac.toUpperCase() === mac.toUpperCase()) {
+        inst.baseTopic = baseTopic;
+      }
+    }
+    writeStats();
+    res.writeHead(200, { 'Content-Type': 'application/json' });
+    res.end(JSON.stringify({ ok: true, status: 'success' }));
+    return;
+  }
+
+  if (action === 'fw.stop') {
+    const targetId = String(body.instanceId || body.instance || '');
+    for (const inst of instances) {
+      if (inst.instanceId === targetId) {
+        inst.exited = true;
+      }
+    }
+    writeStats();
+    res.writeHead(200, { 'Content-Type': 'application/json' });
+    res.end(JSON.stringify({ ok: true, instanceId: targetId }));
+    return;
+  }
+
+  if (action === 'home.bind') {
+    const targetId = String(body.instanceId || '');
+    const homeUnitId = String(body.unitId || 'home_u1');
+    for (const inst of instances) {
+      if (inst.instanceId === targetId) {
+        inst.homeUnitId = homeUnitId;
+      }
+    }
+    writeStats();
+    res.writeHead(200, { 'Content-Type': 'application/json' });
+    res.end(JSON.stringify({ ok: true }));
+    return;
+  }
+
+  if (action === 'home.links.sync') {
+    homeLinks.push({ id: `hl_${homeLinks.length + 1}`, syncedAt: new Date().toISOString() });
+    writeStats();
+    res.writeHead(200, { 'Content-Type': 'application/json' });
+    res.end(JSON.stringify({ ok: true }));
+    return;
+  }
+
+  writeStats();
+  res.writeHead(400, { 'Content-Type': 'application/json' });
+  res.end(JSON.stringify({ error: 'unknown-action', action }));
+}
+
+const server = http.createServer(async (req, res) => {
+  const url = new URL(req.url || '/', `http://127.0.0.1:${port}`);
+  const phase = readPhase();
+  if (phase !== lastPhase) {
+    const prevRun = currentState(lastPhase || 'run1').runId;
+    const nextRun = currentState(phase).runId;
+    lastPhase = phase;
+    if (prevRun !== nextRun) {
+      resetRunUnits(nextRun);
+    }
+  }
+  const st = currentState(phase);
+
   if (req.method !== 'GET' && req.method !== 'HEAD') {
     writeCount++;
+    if (readOnlyMode) {
+      writeStats();
+      res.writeHead(405, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ error: 'read-only-mock' }));
+      return;
+    }
+    if (req.method === 'POST' && url.pathname === '/ai/v1/control') {
+      const body = await readJsonBody(req);
+      handleControl(body, res);
+      return;
+    }
     writeStats();
-    res.writeHead(405, { 'Content-Type': 'application/json' });
-    res.end(JSON.stringify({ error: 'read-only-mock' }));
+    res.writeHead(404, { 'Content-Type': 'application/json' });
+    res.end(JSON.stringify({ error: 'not-found' }));
     return;
   }
 
   getCount++;
-  const url = new URL(req.url || '/', `http://127.0.0.1:${port}`);
-  const phase = readPhase();
-  if (phase !== lastPhase) {
-    lastPhase = phase;
-  }
-  const st = currentState(phase);
   let body = {};
 
   if (url.pathname === '/ai/v1/health') {
@@ -84,8 +252,12 @@ const server = http.createServer((req, res) => {
       run: { runId: st.runId, state: 'running' },
       problems: { total: 0, recent: [] }
     };
+  } else if (!readOnlyMode && (url.pathname === '/api/families' || url.pathname === '/ai/v1/families')) {
+    body = familiesCatalog;
+  } else if (!readOnlyMode && url.pathname === '/ai/v1/gate/pending') {
+    body = { devices: pendingGateDevices };
   } else if (url.pathname === '/ai/v1/snapshot') {
-    const etag = `etag-${st.runId}-${phase}-${Math.floor(simTime)}`;
+    const etag = `etag-${st.runId}-${phase}-${Math.floor(simTime)}-${instances.length}-${pendingGateDevices.length}`;
     if (url.searchParams.get('etag') === etag) {
       body = { changed: false, etag };
     } else {
@@ -102,6 +274,14 @@ const server = http.createServer((req, res) => {
           ambientTempC: 21.5
         }
       };
+      if (!readOnlyMode) {
+        snap.instances = instances;
+        snap.gate = { pending: pendingGateDevices };
+        snap.home = {
+          units: [{ unitId: 'home_u1', name: 'Workshop Bench', links: homeLinks }],
+          links: homeLinks
+        };
+      }
       body = url.searchParams.has('etag')
         ? { changed: true, etag, snapshot: snap }
         : snap;
@@ -161,5 +341,5 @@ process.on('SIGINT', () => { writeStats(); process.exit(0); });
 
 server.listen(port, '127.0.0.1', () => {
   writeStats();
-  console.log(`mock-zonio-upstream listening on http://127.0.0.1:${port}`);
+  console.log(`mock-zonio-upstream listening on http://127.0.0.1:${port} (readOnly=${readOnlyMode})`);
 });

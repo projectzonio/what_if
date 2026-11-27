@@ -42,12 +42,25 @@ namespace WhatIf.Workshop.Client
         public bool WebSocketConnected { get; private set; }
         public string LastClockUtc { get; private set; } = "";
         public event Action<ZonioStateResponse, long> OnZonioState;
+        public event Action<ZonioUnitsDeltaEventMessage> OnZonioUnitsDelta;
+        public event Action<ZonioRequestStatusEventMessage> OnZonioRequestStatus;
+        public event Action OnWebSocketReconnected;
 
+        struct WsRawMessage
+        {
+            public string Type;
+            public string Json;
+        }
+
+        const int MaxWsQueueSize = 256;
         readonly ConcurrentQueue<EventFrame> _frames = new ConcurrentQueue<EventFrame>();
+        readonly ConcurrentQueue<WsRawMessage> _zonioEvents = new ConcurrentQueue<WsRawMessage>();
         readonly object _zonioLock = new object();
         string _pendingZonioJson;
         long _pendingZonioRecvTicks;
         volatile bool _wsUp;
+        volatile bool _wsReconnectPending;
+        bool _hadWsConnection;
         CancellationTokenSource _cts;
 
         public void Configure(WorkshopOptions o) { BaseUrl = o.Server; WsUrl = o.WebSocketUrl; }
@@ -116,6 +129,8 @@ namespace WhatIf.Workshop.Client
                     {
                         await ws.ConnectAsync(new Uri(url), token);
                         _wsUp = true;
+                        if (_hadWsConnection) _wsReconnectPending = true;
+                        _hadWsConnection = true;
                         var sb = new StringBuilder();
                         while (ws.State == WebSocketState.Open && !token.IsCancellationRequested)
                         {
@@ -132,6 +147,11 @@ namespace WhatIf.Workshop.Client
                                     _pendingZonioJson = text;
                                     _pendingZonioRecvTicks = Stopwatch.GetTimestamp();
                                 }
+                            }
+                            else if (type == "zonio-units-delta" || type == "zonio-request-status")
+                            {
+                                while (_zonioEvents.Count >= MaxWsQueueSize && _zonioEvents.TryDequeue(out _)) { }
+                                _zonioEvents.Enqueue(new WsRawMessage { Type = type, Json = text });
                             }
                             else
                             {
@@ -163,6 +183,11 @@ namespace WhatIf.Workshop.Client
         void Update()
         {
             WebSocketConnected = _wsUp;
+            if (_wsReconnectPending)
+            {
+                _wsReconnectPending = false;
+                OnWebSocketReconnected?.Invoke();
+            }
             while (_frames.TryDequeue(out var f))
             {
                 if (f.type == "clock") LastClockUtc = f.utc;
@@ -188,6 +213,24 @@ namespace WhatIf.Workshop.Client
                     if (msg != null && msg.state != null) OnZonioState?.Invoke(msg.state, zTicks);
                 }
                 catch (Exception e) { Debug.LogWarning("WORKSHOP zonio-state parse: " + e.Message); }
+            }
+
+            while (_zonioEvents.TryDequeue(out var ev))
+            {
+                try
+                {
+                    if (ev.Type == "zonio-units-delta")
+                    {
+                        var delta = JsonUtility.FromJson<ZonioUnitsDeltaEventMessage>(ev.Json);
+                        if (delta != null) OnZonioUnitsDelta?.Invoke(delta);
+                    }
+                    else if (ev.Type == "zonio-request-status")
+                    {
+                        var st = JsonUtility.FromJson<ZonioRequestStatusEventMessage>(ev.Json);
+                        if (st != null && st.request != null) OnZonioRequestStatus?.Invoke(st);
+                    }
+                }
+                catch (Exception e) { Debug.LogWarning("WORKSHOP " + ev.Type + " parse: " + e.Message); }
             }
         }
 

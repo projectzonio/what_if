@@ -1,4 +1,5 @@
 using UnityEngine;
+using UnityEngine.EventSystems;
 
 namespace WhatIf.Workshop.Client
 {
@@ -59,7 +60,9 @@ namespace WhatIf.Workshop.Client
             if (Input.GetKeyDown(KeyCode.Escape)) Cursor.lockState = CursorLockMode.None;
             else if (InputEnabled && Input.GetKeyDown(KeyCode.Tab))
                 Cursor.lockState = Cursor.lockState == CursorLockMode.Locked ? CursorLockMode.None : CursorLockMode.Locked;
-            else if (InputEnabled && Cursor.lockState != CursorLockMode.Locked && Input.GetMouseButtonDown(0)) Cursor.lockState = CursorLockMode.Locked;
+            else if (InputEnabled && Cursor.lockState != CursorLockMode.Locked && Input.GetMouseButtonDown(0)
+                && (EventSystem.current == null || !EventSystem.current.IsPointerOverGameObject()))
+                Cursor.lockState = CursorLockMode.Locked;
             Cursor.visible = Cursor.lockState != CursorLockMode.Locked;
 
             Vector2 mv = Vector2.zero; bool run = false;

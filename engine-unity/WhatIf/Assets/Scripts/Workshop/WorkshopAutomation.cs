@@ -34,6 +34,7 @@ namespace WhatIf.Workshop.Client
             if (Boot.Phase != WorkshopBootstrap.PhaseKind.Ready) { Debug.Log("WORKSHOP automation: server not ready"); Quit(2); yield break; }
             if (o.DemoDir != null) { yield return Demo(o.DemoDir); Quit(0); yield break; }
             if (o.Reality1TestDir != null) { yield return Reality1Test(o.Reality1TestDir); Quit(0); yield break; }
+            if (o.Reality1AssemblyDir != null) { yield return Reality1AssemblyTest(o.Reality1AssemblyDir); Quit(0); yield break; }
             if (o.MeasureDir != null) { yield return Measure(o.MeasureDir, o.MeasureSeconds); Quit(0); yield break; }
         }
 
@@ -126,10 +127,156 @@ namespace WhatIf.Workshop.Client
                 + "  \"dashboardUrl\": \"" + Esc(dashUrl) + "\",\n"
                 + "  \"dashboardUrlRejected\": \"" + Esc(dashRejected) + "\",\n"
                 + "  \"seriesCount\": " + Boot.Zonio.Series.Count + ",\n"
+                + "  \"unitsCount\": " + Boot.Zonio.Units.Count + ",\n"
+                + "  \"unitVisualCount\": " + (Boot.UnitAssembler != null ? Boot.UnitAssembler.ActiveUnitVisualCount : 0) + ",\n"
                 + "  \"lastDisplayLatencyMs\": " + Boot.Zonio.LastDisplayLatencyMs.ToString("F3", ci) + "\n"
                 + "}\n";
             File.WriteAllText(Path.Combine(dir, "reality1-test.json"), json);
             Debug.Log("WORKSHOP reality1-test written " + Path.Combine(dir, "reality1-test.json"));
+        }
+
+        IEnumerator Reality1AssemblyTest(string dir)
+        {
+            Directory.CreateDirectory(dir);
+            float t0 = Time.realtimeSinceStartup;
+            while ((Boot.Zonio == null || !Boot.Zonio.Probed || !Boot.Zonio.UnitsProbed || (Boot.Zonio.Reality1Enabled && Boot.Zonio.Units.Count == 0))
+                   && Time.realtimeSinceStartup - t0 < 15f)
+            {
+                yield return null;
+            }
+
+            if (Boot.Zonio == null || !Boot.Zonio.Reality1Enabled || Boot.Zonio.Capabilities == null || !Boot.Zonio.Capabilities.canAssemble)
+            {
+                File.WriteAllText(Path.Combine(dir, "reality1-assembly.json"), "{ \"ok\": false, \"reason\": \"not-enabled-or-readonly\" }\n");
+                Quit(3);
+                yield break;
+            }
+
+            int initialUnits = Boot.Zonio.Units.Count;
+            string simUnitId = Boot.Zonio.Units[0].unitId;
+            SlotDef freeSlot = null;
+            if (Boot.Floor != null && Boot.Floor.slots != null)
+            {
+                for (int i = 0; i < Boot.Floor.slots.Length; i++)
+                {
+                    var sl = Boot.Floor.slots[i];
+                    if (sl == null || string.IsNullOrEmpty(sl.id)) continue;
+                    bool occ = false;
+                    for (int j = 0; j < Boot.Zonio.Units.Count; j++)
+                    {
+                        var u = Boot.Zonio.Units[j];
+                        if (u.placement != null && u.placement.floorIndex == Boot.CurrentIndex && string.Equals(u.placement.slotId, sl.id, StringComparison.Ordinal))
+                        {
+                            occ = true;
+                            break;
+                        }
+                    }
+                    if (!occ) { freeSlot = sl; break; }
+                }
+            }
+            if (freeSlot == null)
+            {
+                File.WriteAllText(Path.Combine(dir, "reality1-assembly.json"), "{ \"ok\": false, \"reason\": \"no-free-slot\" }\n");
+                Quit(4);
+                yield break;
+            }
+
+            // 1. Unity -> sim: create unit with stable idempotencyKey
+            string createKey = ZonioWorkshopClient.GenerateIdempotencyKey(Boot.CurrentIndex, freeSlot.id);
+            ZonioAssemblyRequestResponse createResp = null;
+            string createErr = null;
+            Boot.Zonio.CreateUnit("grow_led", freeSlot, Boot.Floor, Boot.Header.id, true, true, createKey, r =>
+            {
+                createResp = r.Body;
+                createErr = r.Error;
+            });
+
+            float tc = Time.realtimeSinceStartup;
+            while (createResp == null && createErr == null && Time.realtimeSinceStartup - tc < 10f) yield return null;
+            if (createResp == null)
+            {
+                File.WriteAllText(Path.Combine(dir, "reality1-assembly.json"), "{ \"ok\": false, \"reason\": \"create-http-failed\", \"err\": \"" + Esc(createErr) + "\" }\n");
+                Quit(5);
+                yield break;
+            }
+
+            string createdReqId = createResp.requestId;
+            string createdUnitId = createResp.unitId;
+            while (Time.realtimeSinceStartup - tc < 15f)
+            {
+                var tr = Boot.Zonio.GetTrackedRequest(createdReqId);
+                if (tr != null && (tr.status == "confirmed" || tr.status == "rejected")) { createResp = tr; break; }
+                yield return null;
+            }
+            if (createResp.status != "confirmed")
+            {
+                File.WriteAllText(Path.Combine(dir, "reality1-assembly.json"), "{ \"ok\": false, \"reason\": \"create-not-confirmed\", \"status\": \"" + Esc(createResp.status) + "\" }\n");
+                Quit(6);
+                yield break;
+            }
+
+            yield return null;
+            yield return null;
+            int afterCreateUnits = Boot.Zonio.Units.Count;
+            int visualsAfterCreate = Boot.UnitAssembler != null ? Boot.UnitAssembler.ActiveUnitVisualCount : 0;
+
+            // 2. Link sim unit -> created unit
+            ZonioAssemblyRequestResponse linkResp = null;
+            string linkErr = null;
+            Boot.Zonio.CreateLink(simUnitId, createdUnitId, "home_binding", "", null, r =>
+            {
+                linkResp = r.Body;
+                linkErr = r.Error;
+            });
+            float tl = Time.realtimeSinceStartup;
+            while (linkResp == null && linkErr == null && Time.realtimeSinceStartup - tl < 10f) yield return null;
+            if (linkResp != null)
+            {
+                string lReqId = linkResp.requestId;
+                while (Time.realtimeSinceStartup - tl < 10f)
+                {
+                    var tr = Boot.Zonio.GetTrackedRequest(lReqId);
+                    if (tr != null && (tr.status == "confirmed" || tr.status == "rejected")) { linkResp = tr; break; }
+                    yield return null;
+                }
+            }
+
+            yield return Shot(dir, "01-assembly-units");
+
+            // 3. Remove created unit
+            ZonioAssemblyRequestResponse rmResp = null;
+            string rmErr = null;
+            Boot.Zonio.RemoveUnit(createdUnitId, "automation-verify", null, r =>
+            {
+                rmResp = r.Body;
+                rmErr = r.Error;
+            });
+            float trm = Time.realtimeSinceStartup;
+            while (rmResp == null && rmErr == null && Time.realtimeSinceStartup - trm < 10f) yield return null;
+            if (rmResp != null)
+            {
+                string rmReqId = rmResp.requestId;
+                while (Time.realtimeSinceStartup - trm < 10f)
+                {
+                    var tr = Boot.Zonio.GetTrackedRequest(rmReqId);
+                    if (tr != null && (tr.status == "confirmed" || tr.status == "rejected")) { rmResp = tr; break; }
+                    yield return null;
+                }
+            }
+
+            var json = "{\n"
+                + "  \"ok\": true,\n"
+                + "  \"initialUnits\": " + initialUnits + ",\n"
+                + "  \"afterCreateUnits\": " + afterCreateUnits + ",\n"
+                + "  \"visualsAfterCreate\": " + visualsAfterCreate + ",\n"
+                + "  \"createIdempotencyKey\": \"" + Esc(createKey) + "\",\n"
+                + "  \"createStatus\": \"" + Esc(createResp.status) + "\",\n"
+                + "  \"createdUnitId\": \"" + Esc(createdUnitId) + "\",\n"
+                + "  \"linkStatus\": \"" + Esc(linkResp != null ? linkResp.status : (linkErr ?? "null")) + "\",\n"
+                + "  \"removeStatus\": \"" + Esc(rmResp != null ? rmResp.status : (rmErr ?? "null")) + "\"\n"
+                + "}\n";
+            File.WriteAllText(Path.Combine(dir, "reality1-assembly.json"), json);
+            Debug.Log("WORKSHOP reality1-assembly written " + Path.Combine(dir, "reality1-assembly.json"));
         }
 
         static string Esc(string v) => (v ?? "").Replace("\\", "\\\\").Replace("\"", "\\\"");

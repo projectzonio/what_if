@@ -94,6 +94,183 @@ namespace WhatIf.Workshop.Client
         public ZonioStateResponse state = new ZonioStateResponse();
     }
 
+    // --- Bidirectional unit assembly DTOs (WI-040, matching ProtocolModels.cs:257-430) ---
+
+    [Serializable]
+    public sealed class ZonioUnitPlacement
+    {
+        public string buildingId = "";
+        public int floorIndex;
+        public string slotId = "";
+        public double x;
+        public double y;
+        public double z;
+        public double yawDeg;
+    }
+
+    [Serializable]
+    public sealed class ZonioUnitDescriptor
+    {
+        public string unitId = "";
+        public string simInstanceId = "";
+        public string sessionId = "default";
+        public string family = "";
+        public string displayLabel = "";
+        public string provisionMode = "seeded";
+        public string lifecycleState = "provisioning";
+        public string baseTopic = "";
+        public string mac = "";
+        public int gatePort;
+        public int apCtrlPort;
+        public string homeUnitId = "";
+        public string schemaError = "";
+        public string origin = "sim";
+        public string idempotencyKey = "";
+        public ZonioUnitPlacement placement = new ZonioUnitPlacement();
+        public string updatedUtc = "";
+    }
+
+    [Serializable]
+    public sealed class ZonioUnitLinkDef
+    {
+        public string linkId = "";
+        public string kind = "";
+        public string sourceUnitId = "";
+        public string targetUnitId = "";
+        public string trigger = "";
+        public string targetSuffix = "";
+        public string configKey = "";
+        public string state = "";
+        public string reason = "";
+    }
+
+    [Serializable]
+    public sealed class ZonioUnitFamilyDef
+    {
+        public string id = "";
+        public string label = "";
+        public string mode = "seeded";
+        public bool requiresGateProvisioning;
+        public string[] defaultSlotKinds = Array.Empty<string>();
+        public string[] supportedTriggers = Array.Empty<string>();
+    }
+
+    [Serializable]
+    public sealed class ZonioCapabilities
+    {
+        public bool canAssemble;
+        public bool canLinkHttp;
+        public bool canLinkHome;
+        public string upstreamKind = "offline";
+        public string rejectReason = "";
+    }
+
+    [Serializable]
+    public sealed class ZonioUnitsResponse
+    {
+        public string protocol = "v0";
+        public string runId = "";
+        public long catalogRevision;
+        public ZonioCapabilities capabilities = new ZonioCapabilities();
+        public ZonioUnitFamilyDef[] families = Array.Empty<ZonioUnitFamilyDef>();
+        public ZonioUnitDescriptor[] units = Array.Empty<ZonioUnitDescriptor>();
+        public ZonioUnitLinkDef[] links = Array.Empty<ZonioUnitLinkDef>();
+    }
+
+    [Serializable]
+    public sealed class ZonioUnitMqttConfigDto
+    {
+        public string base_topic = "";
+    }
+
+    [Serializable]
+    public sealed class ZonioUnitSensorConfigDto
+    {
+        public string temp_source_decrypt = "";
+    }
+
+    [Serializable]
+    public sealed class ZonioUnitConfigDto
+    {
+        public ZonioUnitMqttConfigDto mqtt = new ZonioUnitMqttConfigDto();
+        public ZonioUnitSensorConfigDto sensor = new ZonioUnitSensorConfigDto();
+    }
+
+    [Serializable]
+    public sealed class ZonioCreateUnitRequest
+    {
+        public string idempotencyKey = "";
+        public string expectedRunId = "";
+        public string family = "";
+        public bool provision;
+        public bool autoGateConfig;
+        public ZonioUnitPlacement placement = new ZonioUnitPlacement();
+        public ZonioUnitConfigDto config = new ZonioUnitConfigDto();
+        public string mac = "";
+    }
+
+    [Serializable]
+    public sealed class ZonioRemoveUnitRequest
+    {
+        public string idempotencyKey = "";
+        public string expectedRunId = "";
+        public string reason = "";
+    }
+
+    [Serializable]
+    public sealed class ZonioLinkRequest
+    {
+        public string idempotencyKey = "";
+        public string expectedRunId = "";
+        public string operation = "create";
+        public string kind = "home_binding";
+        public string sourceUnitId = "";
+        public string targetUnitId = "";
+        public string trigger = "";
+        public string targetSuffix = "";
+        public string configKey = "";
+        public string homeUnitId = "";
+    }
+
+    [Serializable]
+    public sealed class ZonioAssemblyRequestResponse
+    {
+        public string protocol = "v0";
+        public string requestId = "";
+        public string idempotencyKey = "";
+        public string runId = "";
+        public string operation = "";
+        public string status = "accepted";
+        public string unitId = "";
+        public string simInstanceId = "";
+        public string errorCode = "";
+        public string message = "";
+        public string createdUtc = "";
+        public string updatedUtc = "";
+    }
+
+    [Serializable]
+    public sealed class ZonioUnitsDeltaEventMessage
+    {
+        public string protocol = "v0";
+        public string type = "zonio-units-delta";
+        public string runId = "";
+        public long catalogRevision;
+        public bool resetRequired;
+        public ZonioUnitDescriptor[] upsertedUnits = Array.Empty<ZonioUnitDescriptor>();
+        public string[] removedUnitIds = Array.Empty<string>();
+        public ZonioUnitLinkDef[] upsertedLinks = Array.Empty<ZonioUnitLinkDef>();
+        public string[] removedLinkIds = Array.Empty<string>();
+    }
+
+    [Serializable]
+    public sealed class ZonioRequestStatusEventMessage
+    {
+        public string protocol = "v0";
+        public string type = "zonio-request-status";
+        public ZonioAssemblyRequestResponse request = new ZonioAssemblyRequestResponse();
+    }
+
     /// <summary>
     /// Pre-allocated fixed-capacity circular buffer of ZonioSeriesPoint (0 runtime allocations).
     /// </summary>
