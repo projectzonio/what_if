@@ -1,0 +1,11 @@
+{
+  "id": "20261127T140954650321Z_WI-047",
+  "status": "complete",
+  "agent": "claude",
+  "kind": "task",
+  "task": "WI-047",
+  "title": "Dílna: přesun PlotKinds.Range300 do SiteModel.cs a rozšíření testů SiteLayout v WhatIf.Workshop.Server.Tests",
+  "created_at": "2026-11-27T14:09:54Z",
+  "timeout_minutes": 120,
+  "model": "sonnet"
+}

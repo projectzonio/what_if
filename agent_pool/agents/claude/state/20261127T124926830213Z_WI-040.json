@@ -1,0 +1,11 @@
+{
+  "id": "20261127T124926830213Z_WI-040",
+  "status": "complete",
+  "agent": "claude",
+  "kind": "task",
+  "task": "WI-040",
+  "title": "Unity Dílna (Realita 1): ZonioUnitAssembler, UI stavby jednotek a 1080p integrační měření",
+  "created_at": "2026-11-27T12:49:26Z",
+  "timeout_minutes": 120,
+  "model": "sonnet"
+}

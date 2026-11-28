@@ -1,0 +1,11 @@
+{
+  "id": "20261127T102920443918Z_WI-032",
+  "status": "complete",
+  "agent": "claude",
+  "kind": "task",
+  "task": "WI-032",
+  "title": "Unity Dílna (Realita 1): nativní uGUI čtecí panel, 3D pracovní stůl a 5stavový NPC automat",
+  "created_at": "2026-11-27T10:29:20Z",
+  "timeout_minutes": 120,
+  "model": "sonnet"
+}

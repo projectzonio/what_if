@@ -1,0 +1,11 @@
+{
+  "id": "20261127T120645000280Z_WI-037",
+  "status": "complete",
+  "agent": "claude",
+  "kind": "task",
+  "task": "WI-037",
+  "title": "Dílna Realita 1: kontrakt obousměrného sestavování jednotek (D-044)",
+  "created_at": "2026-11-27T12:06:45Z",
+  "timeout_minutes": 120,
+  "model": "opus"
+}

@@ -1,0 +1,11 @@
+{
+  "id": "20261127T180038141005Z_WI-051",
+  "status": "complete",
+  "agent": "claude",
+  "kind": "task",
+  "task": "WI-051",
+  "title": "Zonio Lab (Realita 1): katalog desek/periferií a DTO (ZonioBoardCatalog)",
+  "created_at": "2026-11-27T18:00:38Z",
+  "timeout_minutes": 120,
+  "model": "sonnet"
+}

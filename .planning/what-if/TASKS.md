@@ -55,5 +55,5 @@
 | [WI-049](tasks/WI-049.md) | done | P1 | W2 | claude/sonnet | WI-046 | Zonio Lab (Realita 1): link.remove a matchPlain/outputPlain v WhatIf.Workshop.Server a Unity klientu |
 | [WI-050](tasks/WI-050.md) | done | P1 | W2 | claude/sonnet | WI-040 | Zonio Lab (Realita 1): inventář ESP desek a periferií ze zrfw + Zonio wiki a návrh parametrické 3D knihovny (research) |
 | [WI-051](tasks/WI-051.md) | done | P1 | W2 | claude/sonnet | WI-050 | Zonio Lab (Realita 1): katalog desek/periferií a DTO (ZonioBoardCatalog) |
-| [WI-052](tasks/WI-052.md) | todo | P1 | W2 | claude/sonnet | WI-051 | Zonio Lab (Realita 1): procedurální 3D generátor desek, modulů a protoboardů v Unity |
-| [WI-053](tasks/WI-053.md) | todo | P1 | W2 | claude/sonnet | WI-052 | Zonio Lab (Realita 1): Dupont vodiče a napojení na lokální zapojení a ZonioUnitLinkDef |
+| [WI-052](tasks/WI-052.md) | done | P1 | W2 | claude/sonnet | WI-051 | Zonio Lab (Realita 1): procedurální 3D generátor desek, modulů a protoboardů v Unity |
+| [WI-053](tasks/WI-053.md) | done | P1 | W2 | claude/sonnet | WI-052 | Zonio Lab (Realita 1): Dupont vodiče a napojení na lokální zapojení a ZonioUnitLinkDef |

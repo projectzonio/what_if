@@ -1,0 +1,11 @@
+{
+  "id": "20261127T132245565717Z_WI-041",
+  "status": "complete",
+  "agent": "claude",
+  "kind": "task",
+  "task": "WI-041",
+  "title": "Dílna Elektro (research): architektura hratelné a generovatelné elektro vrstvy (komponenty s ID, svorky, trasy, úpravy budov)",
+  "created_at": "2026-11-27T13:22:45Z",
+  "timeout_minutes": 120,
+  "model": "sonnet"
+}

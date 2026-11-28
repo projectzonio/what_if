@@ -1,0 +1,11 @@
+{
+  "id": "20261127T122342302270Z_WI-036",
+  "status": "complete",
+  "agent": "claude",
+  "kind": "task",
+  "task": "WI-036",
+  "title": "Zonio Lab: rebuild *_candidate.exe v zonio_app a živé A/B měření",
+  "created_at": "2026-11-27T12:23:42Z",
+  "timeout_minutes": 120,
+  "model": "sonnet"
+}

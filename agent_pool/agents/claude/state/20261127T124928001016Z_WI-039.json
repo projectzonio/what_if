@@ -1,0 +1,11 @@
+{
+  "id": "20261127T124928001016Z_WI-039",
+  "status": "complete",
+  "agent": "claude",
+  "kind": "task",
+  "task": "WI-039",
+  "title": "Zonio Lab (zonio_app): HTTP link.create/link.remove/fw.close a /ai/v1/families pro plné vazby",
+  "created_at": "2026-11-27T12:49:28Z",
+  "timeout_minutes": 120,
+  "model": "sonnet"
+}

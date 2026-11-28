@@ -1,0 +1,11 @@
+{
+  "id": "20261127T132247398234Z_WI-042",
+  "status": "complete",
+  "agent": "claude",
+  "kind": "task",
+  "task": "WI-042",
+  "title": "Dílna Elektro (research): přímé/nepřímé měření s MTP, HDO K1 / N 0 %, oddělovací relé a výrobny do 100 kW",
+  "created_at": "2026-11-27T13:22:47Z",
+  "timeout_minutes": 120,
+  "model": "sonnet"
+}

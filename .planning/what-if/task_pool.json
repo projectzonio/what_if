@@ -2634,7 +2634,7 @@
       "title": "Zonio Lab (Realita 1): procedurální 3D generátor desek, modulů a protoboardů v Unity",
       "phase": "W2",
       "priority": "P1",
-      "status": "todo",
+      "status": "done",
       "dependencies": [
         "WI-051"
       ],
@@ -2654,14 +2654,29 @@
       "preferred_agent": "claude",
       "preferred_model": "sonnet",
       "write_scope": "engine-unity/WhatIf/Assets/Scripts/Workshop/ZonioBoardMeshBuilder.cs, engine-unity/WhatIf/Assets/Scripts/Workshop/ZonioUnitAssembler.cs, engine-unity/WhatIf/Assets/Scripts/Workshop/ZonioWorkshopClient.cs, engine-unity/WhatIf/Assets/Scripts/Workshop/ZonioDesk3D.cs",
-      "risks": "Unity build/měření vyžaduje volné GPU/notebook a pozor na přepis Workshop.unity při build-client.ps1."
+      "risks": "Unity build/měření vyžaduje volné GPU/notebook a pozor na přepis Workshop.unity při build-client.ps1.",
+      "dispatch": {
+        "job_id": "20261127T181729230628Z_WI-052",
+        "agent": "claude",
+        "model": "sonnet",
+        "status": "complete",
+        "created_at": "2026-11-27T18:17:29Z",
+        "started_at": "2026-11-27T18:18:32Z",
+        "completed_at": "2026-11-27T18:33:31Z"
+      },
+      "evidence": [
+        "agent_pool/agents/claude/outbox/20261127T181729230628Z_WI-052.md",
+        "agent_pool/shared/reviews/WI-052.md"
+      ],
+      "reviewer": "gemini-4-hydrogen-high-orchestrator",
+      "reviewed_at": "2026-11-27T18:38:36Z"
     },
     {
       "id": "WI-053",
       "title": "Zonio Lab (Realita 1): Dupont vodiče a napojení na lokální zapojení a ZonioUnitLinkDef",
       "phase": "W2",
       "priority": "P1",
-      "status": "todo",
+      "status": "done",
       "dependencies": [
         "WI-052"
       ],
@@ -2669,7 +2684,7 @@
       "effort": "M",
       "goal": "Implementovat ZonioDupontWireRenderer.cs pro vykreslení DupontWireSpec mezi unikátními ID svorek (<unitId>:pin:<pinId>) vč. hatchery -> pwm_tester a I2C/relé breakoutů, zachovat logické vazby ZonioUnitLinkDef a ověřit 1080p P95 / PeakWorkingSet64.",
       "scope": [
-        "engine-unity/WhatIf/Assets/Scripts/Workshop/{ZonioDupontWireRenderer.cs,ZonioUnitAssembler.cs,ZonioBuildPanel.cs}, tools/whatif-workshop/measure-reality1-assembly.ps1."
+        "engine-unity/WhatIf/Assets/Scripts/Workshop/{ZonioDupontWireRenderer.cs,ZonioUnitAssembler.cs,ZonioBuildPanel.cs}, tools/whatif-workshop/{measure-reality1-assembly.ps1,mock-zonio-upstream.mjs}."
       ],
       "acceptance": [
         "Dupont vodiče s M/F koncovkami a barevným kódováním spojují konkrétní terminalUid mezi deskou, moduly a protoboardy při zachování ZonioUnitLinkDef.",
@@ -2680,8 +2695,23 @@
       ],
       "preferred_agent": "claude",
       "preferred_model": "sonnet",
-      "write_scope": "engine-unity/WhatIf/Assets/Scripts/Workshop/ZonioDupontWireRenderer.cs, engine-unity/WhatIf/Assets/Scripts/Workshop/ZonioUnitAssembler.cs, engine-unity/WhatIf/Assets/Scripts/Workshop/ZonioBuildPanel.cs, tools/whatif-workshop/measure-reality1-assembly.ps1",
-      "risks": "Sdílené meshe/materiály pro oblouky vodičů kvůli frame-time rozpočtu."
+      "write_scope": "engine-unity/WhatIf/Assets/Scripts/Workshop/ZonioDupontWireRenderer.cs, engine-unity/WhatIf/Assets/Scripts/Workshop/ZonioUnitAssembler.cs, engine-unity/WhatIf/Assets/Scripts/Workshop/ZonioBuildPanel.cs, tools/whatif-workshop/measure-reality1-assembly.ps1, tools/whatif-workshop/mock-zonio-upstream.mjs",
+      "risks": "Sdílené meshe/materiály pro oblouky vodičů kvůli frame-time rozpočtu.",
+      "dispatch": {
+        "job_id": "20261127T184005540283Z_WI-053",
+        "agent": "claude",
+        "model": "sonnet",
+        "status": "complete",
+        "created_at": "2026-11-27T18:40:05Z",
+        "started_at": "2026-11-27T18:41:08Z",
+        "completed_at": "2026-11-27T18:56:26Z"
+      },
+      "evidence": [
+        "agent_pool/agents/claude/outbox/20261127T184005540283Z_WI-053.md",
+        "agent_pool/shared/reviews/WI-053.md"
+      ],
+      "reviewer": "gemini-4-hydrogen-high-orchestrator",
+      "reviewed_at": "2026-11-27T19:01:26Z"
     }
   ],
   "pool_path": "agent_pool",

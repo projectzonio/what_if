@@ -1,0 +1,11 @@
+{
+  "orchestrator": {
+    "runner": "agy"
+  },
+  "worker": {
+    "runner": "agy"
+  },
+  "routing": {
+    "prefer": "agy"
+  }
+}
