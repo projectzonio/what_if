@@ -22,3 +22,12 @@ Externí workeři nemají slot a nepíšou do repa ani poolu. Výstup vkládá o
 
 ## PD-007 — Disk C: nezapisovat a nemazat (user, 2026-11-25)
 Uživatel doslova: „Rust na disk D, disk C čeká fyzická výměna (kondice 85%, je na konci životnosti- proto je zákaz zápisu. Mazání z disku C je ještě horší, než zápis)“. Platí pro všechny agenty, i pro Git Bash `/tmp` a úklid po sobě: soubor omylem zapsaný na C: se nechá být a nahlásí. Scratch jen do `<worktree>/artifacts/tmp/`. Build a testy píšou a mažou v TEMP, proto se `TEMP`/`TMP`/`TMPDIR` nastaví tomu jednomu procesu na `<worktree>/artifacts/tmp/temp`. To poslední je odvození orchestrátora (dřívější „do not override `$env:TEMP`“ v `AGENTS.md` by zápis na C: vynucovalo), ne slova uživatele.
+
+## PD-008 — Subagenti pro orchestraci (user, 2026-11-29; mění PD-004 v části „subagenti“)
+Uživatel doslova: „Chci orchestrátorům povolit subagenty pro plnění orchestrace“ a „Znalosti projektů si načti přes levnější agenty (sonnet a haiku podle náročnosti), hlubší research/práce přes ticket.“
+- Orchestrátor smí delegovat orchestrační práci: načtení znalostí, inventury, audity paměťové vrstvy, ověření citovaných tvrzení, rozbor logů. Mechanické čtení/existence = nejlevnější tier (haiku), rozbor příčin, audit rozporů a ověřování = sonnet. Model se v zadání vždy uvádí výslovně (nepřipnutý subagent dědí model hlavní relace).
+- Subagent čte, nepíše do repa ani poolu; verdikt (approve, acceptance, oracle) zůstává orchestrátorovi. Práce, která píše do repa nebo potřebuje hloubku, jde přes ticket (pool, worktree, worker).
+- Zadání subagenta: kritérium předem, hranice (read-only, nic na C:), co se už zkusilo, limit délky výstupu.
+
+## PD-009 — Funkční akceptace (orchestrátor z feedbacku uživatele 2026-11-29; čeká na potvrzení)
+Uživatel: tlačítka nic nedělají, zpětnou vazbu nemám, jednotka nic neměří (série WI-038..053 schválená na kompilaci, výkonu a mock běhu). Ticket, který mění chování viditelné hráčem nebo integraci se Zonio, má v acceptance **výsledkový test** (akce stejnou cestou jako hráč → pozorovatelný výsledek ve stavu klienta, logu nebo screenshotu), s výsledkem PASS / FAIL / INVALID RUN (test, který svůj předmět nevidí, není zelený). Mock-zelený běh nenahrazuje živý. Reviewer výsledkový test spouští sám, čísla z logu workera nestačí.

@@ -87,6 +87,16 @@
         "WI-033",
         "WI-034"
       ]
+    },
+    {
+      "id": "W3",
+      "name": "Prostředí agentů, QA a zpětná vazba Dílny",
+      "gate": "Orchestrátor převezme s malým kontextem bez rozporů; feature tickety mají výsledkový test (PD-009); Dílna dává zpětnou vazbu na každou akci.",
+      "required_tasks": [
+        "WI-054",
+        "WI-055",
+        "WI-056"
+      ]
     }
   ],
   "tasks": [
@@ -2712,6 +2722,198 @@
       ],
       "reviewer": "gemini-4-hydrogen-high-orchestrator",
       "reviewed_at": "2026-11-27T19:01:26Z"
+    },
+    {
+      "id": "WI-054",
+      "title": "Paměťová vrstva: úklid rozporů a duplicit, neutrální jádro + runner přílohy, skill wi-cleanup a pojmenovaní subagenti",
+      "phase": "W3",
+      "priority": "P0",
+      "status": "todo",
+      "dependencies": [],
+      "role": "Implementation",
+      "effort": "M",
+      "goal": "Každé pravidlo má jednoho vlastníka (PD-xxx / jeden soubor), ostatní soubory na něj jen odkazují; jádro AGENTS.md + skilly je čitelné pro Claude i agy (Claude-specifické nástroje v příloze); převzetí orchestrátora výrazně menší; opakovatelný audit (skill wi-cleanup + nástroj) najde rozpory, duplicity a mrtvé cesty.",
+      "scope": [
+        "AGENTS.md, .claude/skills/{wi-orchestrator,wi-worker,wi-knowledge,wi-cleanup}/**, .claude/agents/**, agent_pool/README.md, .planning/what-if/README.md, wiki/concept/{orchestration-workflow,agent-harness-traps,external-tools-zonio}.md, wiki/entity/agent-skills.md, tools/knowledge/audit-memory-layer.py, tests for it, D:/workspace/.claude-memory/D--workspace-what-if/**"
+      ],
+      "acceptance": [
+        "tools/knowledge/audit-memory-layer.py (stdlib, --json) hlásí 0 rozporů v registru pravidel, 0 neplatných cest v AGENTS.md/skillech/README a vypíše bajty převzetí; má test se záměrně vadným vstupem (FAIL) a s chybějícím vstupem (INVALID RUN).",
+        "Převzetí orchestrátora (AGENTS.md + wi-orchestrator SKILL.md + agent_pool/README.md + .planning/what-if/README.md + decisions.md) změřené nástrojem před a po; každé duplicitní pravidlo z env-gaps §3 má jednoho vlastníka.",
+        "Skill wi-cleanup a .claude/agents/wi-explore.md (haiku) + wi-verify.md (sonnet) s modelem ve frontmatteru; wi-orchestrator odkazuje na PD-008 a PD-009.",
+        "lint-wiki.js 0 fatal, evaluate_rag.py pass, check.ps1 a verify-hygiene.ps1 exit 0."
+      ],
+      "verification": [
+        "Orchestrátor: audit-memory-layer.py, lint-wiki.js, evaluate_rag.py, check.ps1, verify-hygiene.ps1, ruční kontrola 5 přesunutých pravidel."
+      ],
+      "preferred_agent": "claude",
+      "preferred_model": "sonnet",
+      "write_scope": "AGENTS.md, .claude/skills/wi-orchestrator/**, .claude/skills/wi-worker/**, .claude/skills/wi-knowledge/**, .claude/skills/wi-cleanup/**, .claude/agents/**, agent_pool/README.md, .planning/what-if/README.md, wiki/concept/orchestration-workflow.md, wiki/concept/agent-harness-traps.md, wiki/concept/external-tools-zonio.md, wiki/entity/agent-skills.md, wiki/concept/memory-layer-hygiene.md, wiki/index.md, wiki/log.md, tools/knowledge/audit-memory-layer.py, tools/knowledge/memory-rules.v1.json, tests/knowledge/**, D:/workspace/.claude-memory/D--workspace-what-if/**",
+      "risks": "Přepsání pravidla změní jeho význam — pravidlo se přesouvá doslova, mění se jen odkazy.",
+      "evidence": []
+    },
+    {
+      "id": "WI-055",
+      "title": "QA prostředí Dílny: kanonický spouštěč labu, logy serveru a klienta, výsledkový oracle cestou hráče, skill wi-qa",
+      "phase": "W3",
+      "priority": "P0",
+      "status": "todo",
+      "dependencies": [],
+      "role": "Implementation",
+      "effort": "L",
+      "goal": "Jeden repo spouštěč nastartuje celý lab jako play.ps1 uživatele; server i klient logují každou akci na disk; oracle provede akce stejnou cestou jako hráč (klik na skutečné UI prvky) a vrátí PASS/FAIL/INVALID RUN podle stavu klienta, logu a screenshotu z hráče; dashboard se otevře jen na ověřenou adresu, jinak hráč vidí chybu.",
+      "scope": [
+        "tools/whatif-workshop/{run-lab.ps1,run-manual.ps1,lab-oracle.ps1,oracle/**}, WorkshopAutomation.cs, ZonioHudPanel.cs (dashboard), WorkshopServerHost.cs + Program.cs (logování), .claude/skills/wi-qa/**, testy."
+      ],
+      "acceptance": [
+        "run-lab.ps1 nastartuje stack (zonio | viz | mock), server s modules.reality1.v0.json, klienta, a při ukončení uklidí jen procesy, které sám spustil; -DryRun vypíše plán.",
+        "Server zapisuje request log (metoda, cesta, status, chyba) a klient zapisuje každou UI akci a OpenURL do souborů v run adresáři.",
+        "lab-oracle.ps1 spustí scénář create unit → link → remove přes skutečná tlačítka (ExecuteEvents na Button, ne Boot.Zonio.*), odemkne kurzor, uloží screenshot z hráče (ScreenCapture) a state dump; PASS na živém viz upstreamu, FAIL při záměrně rozbitém handleru, INVALID RUN bez upstreamu nebo bez screenshotu.",
+        "Dashboard: klient před OpenURL ověří dosažitelnost (přes server), při nedosažitelnosti ukáže hlášku s adresou; URL je konfigurovatelná.",
+        "Skill wi-qa popisuje preflight → liveness → outcome, PASS/FAIL/INVALID RUN a šablonu acceptance pro feature tickety (PD-009).",
+        "compile-check.ps1, check.ps1, verify-hygiene.ps1, branch-scope.py exit 0."
+      ],
+      "verification": [
+        "Orchestrátor sám spustí lab-oracle.ps1 (živý viz) a ověří screenshot + state dump; check.ps1, verify-hygiene.ps1."
+      ],
+      "preferred_agent": "claude",
+      "preferred_model": "sonnet",
+      "write_scope": "tools/whatif-workshop/run-lab.ps1, tools/whatif-workshop/run-manual.ps1, tools/whatif-workshop/lab-oracle.ps1, tools/whatif-workshop/oracle/**, engine-unity/WhatIf/Assets/Scripts/Workshop/WorkshopAutomation.cs, engine-unity/WhatIf/Assets/Scripts/Workshop/WorkshopOptions.cs, engine-unity/WhatIf/Assets/Scripts/Workshop/ZonioHudPanel.cs, engine-unity/WhatIf/Assets/Scripts/Workshop/WorkshopUiLog.cs, engine-unity/WhatIf/Assets/Scripts/Workshop/WorkshopUiLog.cs.meta, src/WhatIf.Workshop.Server/WorkshopServerHost.cs, src/WhatIf.Workshop.Server/Program.cs, src/WhatIf.Workshop.Server/RequestLog.cs, tests/WhatIf.Workshop.Server.Tests/**, .claude/skills/wi-qa/**",
+      "risks": "Screenshot z hráče: PrintWindow vrací bílé okno (follow-ups WI-017) — použít ScreenCapture uvnitř klienta. GPU-bound.",
+      "evidence": []
+    },
+    {
+      "id": "WI-056",
+      "title": "Dílna: příkazová konzole vlevo dole (L2J styl), vyskakovací okna, log view a náhrada pravých panelů",
+      "phase": "W3",
+      "priority": "P0",
+      "status": "todo",
+      "dependencies": [
+        "WI-055"
+      ],
+      "role": "Implementation",
+      "effort": "L",
+      "goal": "Hráč ovládá lab z chat panelu vlevo dole příkazy (//help, //units, //spawn, //assign, //link, //unlink, //remove, //values, //dash, //log, //tp) se stejnou cestou jako UI; každý příkaz vrátí řádek odpovědi a výsledek nebo chybu ukáže ve vyskakovacím okně; log view zobrazí poslední události klienta i serveru.",
+      "scope": [
+        "engine-unity/WhatIf/Assets/Scripts/Workshop/Console/**, ZonioBuildPanel.cs, WorkshopBootstrap.cs, WorkshopWalker.cs, server endpoint pro log tail, oracle scénář."
+      ],
+      "acceptance": [
+        "Enter otevře konzoli a uvolní kurzor, Esc ji zavře; //help vypíše příkazy; každý příkaz z goal vrátí odpověď nebo chybu s důvodem (např. read-only, žádný volný slot).",
+        "Pravé panely jsou ve výchozím stavu skryté (F-klávesa je ukáže), jejich akce jdou stejnou službou jako konzole.",
+        "Oracle scénář z WI-055 zadá příkazy do konzole a ověří odpovědi, popup a log: PASS na živém viz, FAIL při rozbitém příkazu, INVALID RUN bez upstreamu.",
+        "Reality 2 bez chyb (konzole funguje, Zonio příkazy hlásí nedostupnost); measure-reality1.ps1 bez regrese P95.",
+        "compile-check.ps1, check.ps1, verify-hygiene.ps1, branch-scope.py exit 0."
+      ],
+      "verification": [
+        "Orchestrátor sám spustí oracle scénář konzole a prohlédne screenshot."
+      ],
+      "preferred_agent": "claude",
+      "preferred_model": "sonnet",
+      "write_scope": "engine-unity/WhatIf/Assets/Scripts/Workshop/Console/**, engine-unity/WhatIf/Assets/Scripts/Workshop/ZonioBuildPanel.cs, engine-unity/WhatIf/Assets/Scripts/Workshop/WorkshopBootstrap.cs, engine-unity/WhatIf/Assets/Scripts/Workshop/WorkshopWalker.cs, engine-unity/WhatIf/Assets/Scripts/Workshop/WorkshopHud.cs, src/WhatIf.Workshop.Server/LogTailEndpoint.cs, tests/WhatIf.Workshop.Server.Tests/LogTailTests.cs, tools/whatif-workshop/oracle/console-*.json, engine-unity/WhatIf/Assets/Scripts/Workshop/ZonioHudPanel.cs, src/WhatIf.Workshop.Server/WorkshopServerHost.cs",
+      "risks": "Konflikt s WI-055 v ZonioHudPanel.cs/WorkshopAutomation.cs — proto závislost.",
+      "evidence": []
+    },
+    {
+      "id": "WI-057",
+      "title": "Dílna (research): per-unit telemetrie a ovládání ze Zonio (Home Sim, fw-lab, MQTT) a zařízení v místnosti (světla, žaluzie, meteostanice, stůl)",
+      "phase": "W3",
+      "priority": "P1",
+      "status": "todo",
+      "dependencies": [],
+      "role": "Research",
+      "effort": "M",
+      "goal": "Navrhnout kontrakt, jak Dílna čte naměřené hodnoty a stav každé jednotky a jak je ukáže (hodnoty, svítidlo svítí, žaluzie jede), který zdroj je autoritativní (fw-lab /ai/v1, Home Sim :5204, MQTT), a rozpad implementačních ticketů.",
+      "scope": [
+        "research/claude/wi057-zonio-unit-telemetry.md (bez zásahu do kódu)."
+      ],
+      "acceptance": [
+        "Dokument pokrývá: (1) dnešní datovou cestu s citacemi a kde končí, (2) zdroje hodnot per rodina (weather, light, blind, contact_c3, ambient_light) s citacemi zonio_app, (3) návrh DTO/endpointu a frekvence (návrh, nezměřeno), (4) mapování rodina → objekt v místnosti a reakce, (5) stůl jako interaktivní místo stavby, (6) rozpad ticketů s acceptance podle PD-009, (7) otázky pro uživatele.",
+        "Každé tvrzení o kódu cituje path:line; zonio_app jen read-only."
+      ],
+      "verification": [
+        "Orchestrátor otevře nejméně 5 citací a porovná."
+      ],
+      "preferred_agent": "claude",
+      "preferred_model": "sonnet",
+      "write_scope": "research/claude/wi057-zonio-unit-telemetry.md",
+      "risks": "Home Sim je ve výchozím stavu dry (home-sim.log) — ověřit, co publikuje.",
+      "evidence": []
+    },
+    {
+      "id": "WI-058",
+      "title": "Elektro R1 (research): FVE, backup/EPS SolaX master/slave bez paralel boxu, nn generátory a kontrakt elektro služby ↔ solax_project",
+      "phase": "W2",
+      "priority": "P1",
+      "status": "todo",
+      "dependencies": [],
+      "role": "Research",
+      "effort": "M",
+      "goal": "Podle verdiktu uživatele 2026-11-28 (R1) navrhnout kontrakt backend elektro služby What If ↔ zonio_app/vanilla_v1.11/solax_project, vyřešit C7 (backup/EPS master/slave bez paralel boxu), přepínací čas pro servery vs. UPS a koordinaci backup ↔ generátory přes ATS; výstup DTO/API a seznam implementačních ticketů.",
+      "scope": [
+        "research/claude/wi058-elektro-r1-fve-backup.md"
+      ],
+      "acceptance": [
+        "Dokument pokrývá body (a)–(d) R1 z decisions/USER_DECISIONS.md (záznam 2026-11-28), každé tvrzení o výrobku SolaX má zdroj (stažení manuálu = souhlas uživatele), ČEZ PPnn cituje artifacts/tmp/cez-ppnn/*.txt jen jako lokální důkaz; nezměřená čísla jsou návrh."
+      ],
+      "verification": [
+        "Orchestrátor ověří nejméně 5 citací."
+      ],
+      "preferred_agent": "claude",
+      "preferred_model": "sonnet",
+      "write_scope": "research/claude/wi058-elektro-r1-fve-backup.md",
+      "risks": "Bez souhlasu se stahováním manuálů SolaX zůstane C7 otevřené.",
+      "evidence": []
+    },
+    {
+      "id": "WI-059",
+      "title": "Elektro R2 (research): upgrade FVE v Zonio sim — více měničů, paralelní režim, stringy/MPPT (plán pro zonio lane)",
+      "phase": "W2",
+      "priority": "P2",
+      "status": "todo",
+      "dependencies": [
+        "WI-058"
+      ],
+      "role": "Research",
+      "effort": "S",
+      "goal": "Rozbor SolaxSimulatorV5 (1 měnič) a plán změn pro zonio lane: více měničů, master/slave, stringy/MPPT, baterie sdílená vs. per měnič, kompatibilita Solax Cloud mocku a Home Sim (bojler); navazuje na kontrakt z WI-058.",
+      "scope": [
+        "research/claude/wi059-elektro-r2-zonio-fve-sim.md"
+      ],
+      "acceptance": [
+        "Plán změn s citacemi zonio_app (read-only) a závislostmi na kontraktu WI-058; žádná implementace v zonio_app."
+      ],
+      "verification": [
+        "Orchestrátor ověří nejméně 5 citací."
+      ],
+      "preferred_agent": "claude",
+      "preferred_model": "sonnet",
+      "write_scope": "research/claude/wi059-elektro-r2-zonio-fve-sim.md",
+      "risks": "",
+      "evidence": []
+    },
+    {
+      "id": "WI-060",
+      "title": "Elektro R3 (research): plan_maker ↔ elektro DTO, 3D trasy, výpočet délek ve službě a rozhraní pro AI agenty",
+      "phase": "W2",
+      "priority": "P2",
+      "status": "todo",
+      "dependencies": [],
+      "role": "Research",
+      "effort": "M",
+      "goal": "Mapování plan-editor-v2 JSON ↔ ElectroComponentDef/TerminalDef/RouteSegmentDef/CableDef (WI-041) obousměrně, návrh API výpočtu délek v elektro službě a upgrady plan_makeru 1–6 ze záznamu uživatele 2026-11-28 (vč. validátoru pravidel, operací a stromového výpisu pro AI agenty).",
+      "scope": [
+        "research/claude/wi060-elektro-r3-planmaker.md"
+      ],
+      "acceptance": [
+        "Dokument pokrývá upgrady 1–6 R3 z decisions/USER_DECISIONS.md s citacemi zonio_app/simulace/plan_maker (read-only, vč. 09-material.js a server.js:8) a návrhem ticketů pro zonio lane."
+      ],
+      "verification": [
+        "Orchestrátor ověří nejméně 5 citací."
+      ],
+      "preferred_agent": "claude",
+      "preferred_model": "sonnet",
+      "write_scope": "research/claude/wi060-elektro-r3-planmaker.md",
+      "risks": "",
+      "evidence": []
     }
   ],
   "pool_path": "agent_pool",

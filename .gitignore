@@ -4,6 +4,7 @@ agent_pool/.task_pool.lock
 
 # .NET / Rust build output and per-worktree generated artifacts (knowledge index, session exports, test logs, scratch)
 artifacts/
+local_tools/
 bin/
 obj/
 target/
