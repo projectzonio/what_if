@@ -78,3 +78,10 @@
 
 ## Z review WI-052, kolo 1 (2026-11-27)
 - [x] (WI-053) `tools/whatif-workshop/mock-zonio-upstream.mjs:110-207` nepodporuje `action === 'link.create'` ani `'link.remove'` (vrací `HTTP 400 unknown-action`), přestože `ZonioUnitRegistry.cs:419` od `WI-046` nastavuje `capabilities.canLinkHttp = true` při úspěšném `/api/families` a `WorkshopAutomation.cs:226` pak posílá `link_bridge`. Kvůli tomu `measure-reality1-assembly.ps1` končí na `linkStatus = "rejected"` před kroky 3–5 (`NEW_RUN`, 1080p assembly measure, Reality 2 check). Přiřazeno do write scope `WI-053`.
+
+## Z převzetí orchestrace (Claude Opus 5.5, 2026-11-29; podklad `research/claude/env-gaps-20261129.md`)
+- Operativní cesty do race_game v nástrojích what_if (sdílené funkce; KN5 = personal use only, nesdílet): `tools/assets/blender/veg_lab_species.py:60` a `tools/assets/build_vegetation.py:33` (`race_game/assets/thirdparty`), `tools/worldgen/osm_extract.py:67` (`race_game/temp/opendata`), `tools/whatif-viewer/run-viewer.ps1:22,29` (KN5 auto z race_game temp). Rozhodnout s uživatelem: sdílené úložiště assetů/dat mimo oba repozitáře, nebo env proměnná povinná bez defaultu; KN5 část z what_if odstranit.
+- `tests/` v what_if obsahuje 14 projektů `NightRacer.*` (Audio, Nitro, Physics.*, Racing, Smoke, Streaming). Ověřit, zda jsou sdílená funkce, nebo zbytek před oddělením od NightRacer.
+- `D:/workspace/race_game-worktrees/` má 21 složek (RG-033..238, WI-015, WI-017), paměť `disk-d-cleanup-20261111` tvrdí opak; kandidát pro `zonio_app/tools/maintenance/workspace-cleanup.js` (dry-run; race_game lane není v jeho konfiguraci).
+- Oprava pro zonio lane: `pool-supervisor.js` `ORCH_RULES` („Na workery ani na jejich měření nečekej … Co teď nejde ověřit, zapiš do handoveru“) tlačí orchestrátora ke schválení na důkazech workera; po PD-009 musí reviewer spustit výsledkový test sám. Nesahat z what_if, navrhnout v zonio lane.
+- Dashboard `https://localhost:3000` při jízdě 2026-11-28: app běžela (`app.log`), příčina odmítnutí neověřena (IPv6 `::1` vs `0.0.0.0`, nebo klik po zastavení stacku) — měří WI-055 krok 4.

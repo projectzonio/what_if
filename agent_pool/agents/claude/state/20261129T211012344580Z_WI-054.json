@@ -1,0 +1,11 @@
+{
+  "id": "20261129T211012344580Z_WI-054",
+  "status": "pending",
+  "agent": "claude",
+  "kind": "task",
+  "task": "WI-054",
+  "title": "Paměťová vrstva: úklid rozporů a duplicit, neutrální jádro + runner přílohy, skill wi-cleanup a pojmenovaní subagenti",
+  "created_at": "2026-11-29T21:10:12Z",
+  "timeout_minutes": 120,
+  "model": "sonnet"
+}
