@@ -4,7 +4,7 @@ Generováno z task_pool.json. Queue není spuštěný OS proces.
 
 ## Stav
 
-{"done": 50, "blocked": 2, "review": 1, "todo": 7}
+{"done": 50, "blocked": 2, "review": 1, "todo": 8}
 
 ## Ready (volné)
 
@@ -12,6 +12,7 @@ Generováno z task_pool.json. Queue není spuštěný OS proces.
 - WI-057 — Dílna (research): per-unit telemetrie a ovládání ze Zonio (Home Sim, fw-lab, MQTT) a zařízení v místnosti (světla, žaluzie, meteostanice, stůl)
 - WI-058 — Elektro R1 (research): FVE, backup/EPS SolaX master/slave bez paralel boxu, nn generátory a kontrakt elektro služby ↔ solax_project
 - WI-060 — Elektro R3 (research): plan_maker ↔ elektro DTO, 3D trasy, výpočet délek ve službě a rozhraní pro AI agenty
+- WI-061 — Odebrat KN5 (NightRacer only) z what_if bez dopadu na race_game
 
 ## Rezervace / práce / review / blokery
 

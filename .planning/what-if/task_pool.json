@@ -2929,6 +2929,35 @@
       "write_scope": "research/claude/wi060-elektro-r3-planmaker.md",
       "risks": "",
       "evidence": []
+    },
+    {
+      "id": "WI-061",
+      "title": "Odebrat KN5 (NightRacer only) z what_if bez dopadu na race_game",
+      "phase": "W3",
+      "priority": "P1",
+      "status": "todo",
+      "dependencies": [],
+      "role": "Implementation",
+      "effort": "M",
+      "goal": "Odstranit z what_if všechny živé KN5 dotyky (mrtvé větve --car-kn5, KN5 sandbox ve vieweru, kn5 provenance ve worldgen, sync NightRacer.Kn5, proces NightRacerKn5) a KN5 text v živých nástrojích a docs; přidat guard proti návratu .kn5; race_game zůstane funkční.",
+      "scope": [
+        "Podle inventury v briefu WI-061 (třídy A, C, D); bez přejmenování --kn5-* CLI, bez wiki, bez Workshop cest."
+      ],
+      "acceptance": [
+        "rg -i kn5 na vlastněných cestách vrací jen záměrné guardy a --kn5-* CLI názvy (seznam v outboxu).",
+        "validate_dataset.py odmítá source_kind=kn5 a projde generator dataset; run-viewer.ps1 bez -Car a bez cesty do race_game.",
+        ".gitignore a verify-hygiene.ps1 blokují *.kn5 / *.acd (test: dočasný .kn5 soubor → FAIL, pak smazat v artifacts/tmp).",
+        "scripts/build.ps1, scripts/test.ps1 (vč. worldgen py testů a GraphicsLab testů), tools/game-unity/compile-check.ps1, verify-hygiene.ps1, branch-scope.py exit 0.",
+        "race_game read-only: sync-workshop-dll.ps1 nad workshop-v0 projde, git status race_game čistý."
+      ],
+      "verification": [
+        "Orchestrátor: rg -i kn5, test.ps1, compile-check.ps1, verify-hygiene.ps1, race_game sync-workshop-dll.ps1."
+      ],
+      "preferred_agent": "claude",
+      "preferred_model": "sonnet",
+      "write_scope": "engine-unity/WhatIf/Assets/Scripts/Audio/CarBankLocator.cs, engine-unity/WhatIf/Assets/Scripts/Planet/PlanetDemo.cs, engine-unity/WhatIf/Assets/Scripts/Planet/PlanetCarShots.cs, engine-unity/WhatIf/Assets/Scripts/GraphicsLab/GraphicsLabConfig.cs, tools/whatif-viewer/run-viewer.ps1, tools/camera-unity/sync-all.ps1, tools/game-unity/sync-sdk.ps1, tools/game-unity/sync-models.ps1, tools/worldgen/validate_dataset.py, tools/worldgen/road_stats.py, tools/worldgen/terrain_stats.py, tools/worldgen/fit_rules.py, tools/worldgen/test_worldgen.py, tools/roadaudit/gate.ps1, tools/roadaudit/Gate.cs, tools/roadaudit/README.md, tools/graphics-lab/**, tools/agent-port/README.md, tools/agent-port/nr.py, .gitignore, scripts/verify-hygiene.ps1, .planning/what-if/docs/git-workflow.md, .planning/what-if/docs/what-if-planet-viewer.md, .planning/what-if/docs/worldgen-*.md, .planning/what-if/docs/world-generator-plan.md",
+      "risks": "Řetězec 'pass --kn5-materials' je očekávaný výstup testu GraphicsLab (Program.cs:205 + GraphicsLabConfig.cs:208) — měnit obojí spolu; shader názvy Kn5* nepřejmenovávat bez ověření.",
+      "evidence": []
     }
   ],
   "pool_path": "agent_pool",
