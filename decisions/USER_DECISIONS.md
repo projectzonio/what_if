@@ -341,3 +341,9 @@ Doslova: „1. Ano, opět logická věc, kterou měl orchestrátor pustit. 2. Ch
 - „1. Chci orchestrátorům povolit subagenty pro plnění orchestrace 2. založit cleanup (hledání rozporů a duplikací v mem vrstvě) a QA skilly/nástroje/agenty. Gemini pipeline ukázala nedostatky prostředí. Proveď research.“ → PD-008 (subagenti), WI-054 (cleanup), WI-055 (QA), PD-009 návrh (funkční akceptace), nálezy `research/claude/env-gaps-20261129.md`.
 - „Bylo málo místa na disku, provedli jsme úklid. Zálohu máme na githubu. what_if je již oddělené od NightRacer. Projekty navzájem sdílí společné funkce (bez kn5 personal use only částí).“
 - „Znalosti projektů si načti přes levnější agenty (sonnet a haiku podle náročnosti), hlubší research/práce přes ticket. A máme opravdu hodně nástrojů a znalostí s refactory a údržbou repa v /zonio_app“ → PD-008; zonio nástroje se používají na místě (env-gaps §4).
+
+## Odpovědi uživatele 2026-11-29 (odpověď na decisions inbox)
+
+- Doslova: „Souhlasím se vším, kn5 ve what_if je chyba, resp kn5 je nightracer only. Bezpečně odebrt s ohledem na oba projekty. Nejdříve potřebuji vyřešit mem vrstvu, potom herní tickety.“
+- Výklad (body 1–7 z odpovědi orchestrátora 2026-11-29): (1) PD-009 přijato; (2) runner Claude pro W3 tickety; (3) sada příkazů konzole z briefu WI-056 přijata, „přiřazení funkce“ = vazba jednotky na zařízení Home Sim (`home.bind`); (4) WI-055 smí převzít logiku `local_tools/workshop-lab/play.ps1` do `tools/whatif-workshop/run-lab.ps1`; (5) KN5 je NightRacer only — z what_if bezpečně odebrat bez dopadu na race_game (ticket WI-061); (6) souhlas se stažením manuálů SolaX pro WI-058 (C7); (7) ADR-017 bod 3 Accepted (D-045).
+- Pořadí: nejdřív paměťová vrstva (WI-054), potom herní tickety (WI-055, WI-056, WI-057). Job WI-055 zrušen (`pool.py cancel`), worktree zůstává.

@@ -2791,8 +2791,9 @@
         "job_id": "20261129T211014789141Z_WI-055",
         "agent": "claude",
         "model": "sonnet",
-        "status": "pending",
-        "created_at": "2026-11-29T21:10:14Z"
+        "status": "cancelled",
+        "created_at": "2026-11-29T21:10:14Z",
+        "cancel_reason": "user 2026-11-29: nejdřív paměťová vrstva (WI-054), herní tickety potom; worktree claude-WI-055 zůstává, re-handoff po WI-054"
       }
     },
     {

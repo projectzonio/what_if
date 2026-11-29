@@ -1,6 +1,6 @@
 # What If — procesní rozhodnutí (PD-xxx)
 
-Architektonická rozhodnutí (ADR-001..015, PE-001..020) žijí v `decisions/`. Tady jsou jen rozhodnutí o způsobu práce, převzatá z race_game a upravená.
+Architektonická rozhodnutí (ADR, PE) žijí v `decisions/`. Tady jsou jen rozhodnutí o způsobu práce, převzatá z race_game a upravená.
 
 ## PD-001 — Autonomie orchestrátoru (z race_game ADR-028, 2026-10-22)
 Rutinní kroky se nepotvrzují: review od začátku do konce v jedné relaci, merge a approve po zelených check/hygiene/branch-scope. Uživatel rozhoduje o: architektonických rozhodnutích a přijetí ADR (USER-001..010, OQ-xx), změně acceptance kritérií, licencích a zdrojích dat, instalacích a stahováních, C:, push, spuštění workerů. Sbírá se to na konci relace jedním blokem.
@@ -29,5 +29,5 @@ Uživatel doslova: „Chci orchestrátorům povolit subagenty pro plnění orche
 - Subagent čte, nepíše do repa ani poolu; verdikt (approve, acceptance, oracle) zůstává orchestrátorovi. Práce, která píše do repa nebo potřebuje hloubku, jde přes ticket (pool, worktree, worker).
 - Zadání subagenta: kritérium předem, hranice (read-only, nic na C:), co se už zkusilo, limit délky výstupu.
 
-## PD-009 — Funkční akceptace (orchestrátor z feedbacku uživatele 2026-11-29; čeká na potvrzení)
+## PD-009 — Funkční akceptace (návrh orchestrátora z feedbacku uživatele, přijato uživatelem 2026-11-29 „Souhlasím se vším“, D-045)
 Uživatel: tlačítka nic nedělají, zpětnou vazbu nemám, jednotka nic neměří (série WI-038..053 schválená na kompilaci, výkonu a mock běhu). Ticket, který mění chování viditelné hráčem nebo integraci se Zonio, má v acceptance **výsledkový test** (akce stejnou cestou jako hráč → pozorovatelný výsledek ve stavu klienta, logu nebo screenshotu), s výsledkem PASS / FAIL / INVALID RUN (test, který svůj předmět nevidí, není zelený). Mock-zelený běh nenahrazuje živý. Reviewer výsledkový test spouští sám, čísla z logu workera nestačí.

@@ -1,6 +1,6 @@
 # ADR-017: Obousměrné sestavování jednotek v Dílně Reality 1 (Zonio Lab)
 
-- **Stav:** **Směr (obousměrné sestavování jednotek v Realitě 1 při zachování autority v Zonio sim): Accepted — `D-044` bod 2** (`decisions/USER_DECISIONS.md:292-295`) · **Technický zápisový a synchronizační kontrakt (`architecture/workshop/ZONIO-UNIT-ASSEMBLY-CONTRACT.md`): Proposed** (do ověření implementace a bran navazujících ticketů) · `DECISION_LOG` (`decisions/DECISION_LOG.md`): D-019 (omezení „pouze zobrazovač“ nahrazeno pro Realitu 1), D-029, D-043, D-044
+- **Stav:** **Směr (obousměrné sestavování jednotek v Realitě 1 při zachování autority v Zonio sim): Accepted — `D-044` bod 2** (`decisions/USER_DECISIONS.md:292-295`) · **Technický zápisový a synchronizační kontrakt (`architecture/workshop/ZONIO-UNIT-ASSEMBLY-CONTRACT.md`): Accepted — `D-045`** (uživatel 2026-11-29; prahová čísla zůstávají návrh, nezměřeno) · `DECISION_LOG` (`decisions/DECISION_LOG.md`): D-019 (omezení „pouze zobrazovač“ nahrazeno pro Realitu 1), D-029, D-043, D-044, D-045
 - **Datum:** 2026-11-27 (`WI-037`)
 - **PE:** — (Dílna W1/W2 Realita 1; od What If herní simulace oddělena dle `D-019`, `D-029`, `D-043`)
 - **Rozpory:** — (`D-044` bod 2 explicitně rozšiřuje `D-019` a `D-043` bez sporu ve zdrojích)
@@ -22,7 +22,7 @@
    - **Autorita a čtecí větev:** Autorita stavu jednotek, firmwarové logiky a simulované fyziky zůstává výhradně v Zonio sim (`D-043`, `D-044`). Unity komunikuje výhradně s `WhatIf.Workshop.Server` (`127.0.0.1`, protokol `v0`) a čte potvrzený výsledek z read-modelu; dosavadní čtecí větev (`GET /v0/zonio/{state,series,runs}`, `/viewer/`, `WS zonio-state`) zůstává nedotčená.
 2. **Oddělení od Reality 2 (`Accepted — D-019`, `D-029`, `D-043`):**
    - Zápisový ani čtecí Zonio kontrakt se v Realitě 2 (`data/workshop/modules.v0.json` bez Zonio modulů) neaktivuje a `ADR-010` bod 0 se nemění (`decisions/ADR/ADR-010-distributed-time.md:18`).
-3. **Technický zápisový a synchronizační kontrakt (`Proposed` — `architecture/workshop/ZONIO-UNIT-ASSEMBLY-CONTRACT.md`):**
+3. **Technický zápisový a synchronizační kontrakt (`Accepted — D-045` — `architecture/workshop/ZONIO-UNIT-ASSEMBLY-CONTRACT.md`):**
    - `WhatIf.Workshop.Server` vystaví loopback proxy zápisové endpointy (`POST /v0/zonio/units`, `POST /v0/zonio/units/{unitId}/remove`, `POST /v0/zonio/links`, `GET /v0/zonio/requests/{requestId}`) s povinným `idempotencyKey`, perzistovaným stavem požadavků (`accepted | pending | confirmed | rejected`) odolným vůči rekonexi i restartu, a s rozlišením `WS /v0/events` (`zonio-units-delta`, `zonio-request-status`) + plného re-syncu (`GET /v0/zonio/units`) při `CURSOR_EVICTED` / `NEW_RUN`.
    - Zápisové požadavky směrují na existující kontrolní a Gate rozhraní `zonio_app` (`:4173` `POST /ai/v1/control`: `fw.mount`, `fw.stop`, `gate.selfconfig`, `gate.configcmd`, `home.bind`, `home.links.sync`), přičemž přímé HTTP ovládání `LinkBridge` (`link.create` / `link.remove`) a `/ai/v1/families` v `zonio_app` je navrženo jako samostatný malý krok před nebo vedle plného zapojení vazeb.
    - **Bezpečnostní hranice (`agent-capabilities.v1.json:19-25`):** Z Dílny jsou striktně odmítány operace mimo sandbox (`base_topic` mimo `zonio/sim/...`), ne-syntetické MAC adresy (mimo `SIM_UNIT_MAC_PREFIX` `AA:BB:CC:DD:EE:`), akce `gate.configcmd.real`, zápisy do `controllers.db` a zápisy při read-only upstreamu (`:4174` soak bridge / `:3000` `/api/ai-bridge/v1`).
@@ -36,7 +36,7 @@
 ## Stav
 
 - **Směr (`D-044` bod 2, bod 1 a 2 výše):** **Accepted** (rozhodnutí uživatele 2026-11-27, `decisions/USER_DECISIONS.md:292-295`).
-- **Technický kontrakt (bod 3 a §3–§7 `ZONIO-UNIT-ASSEMBLY-CONTRACT.md`):** **Proposed** — čeká na implementaci a průchod ověřovacích bran navazujících ticketů.
+- **Technický kontrakt (bod 3 a §3–§7 `ZONIO-UNIT-ASSEMBLY-CONTRACT.md`):** **Accepted** (uživatel 2026-11-29, `D-045`, po sérii WI-038..053 a živém E2E WI-044/046). Prahy a timeouty zůstávají návrh, nezměřeno; funkční ověření cestou hráče doplňují WI-055/WI-056 (PD-009).
 
 ## Zdroje
 
