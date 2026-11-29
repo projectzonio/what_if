@@ -2957,7 +2957,14 @@
       "preferred_model": "sonnet",
       "write_scope": "engine-unity/WhatIf/Assets/Scripts/Audio/CarBankLocator.cs, engine-unity/WhatIf/Assets/Scripts/Planet/PlanetDemo.cs, engine-unity/WhatIf/Assets/Scripts/Planet/PlanetCarShots.cs, engine-unity/WhatIf/Assets/Scripts/GraphicsLab/GraphicsLabConfig.cs, tools/whatif-viewer/run-viewer.ps1, tools/camera-unity/sync-all.ps1, tools/game-unity/sync-sdk.ps1, tools/game-unity/sync-models.ps1, tools/worldgen/validate_dataset.py, tools/worldgen/road_stats.py, tools/worldgen/terrain_stats.py, tools/worldgen/fit_rules.py, tools/worldgen/test_worldgen.py, tools/roadaudit/gate.ps1, tools/roadaudit/Gate.cs, tools/roadaudit/README.md, tools/graphics-lab/**, tools/agent-port/README.md, tools/agent-port/nr.py, .gitignore, scripts/verify-hygiene.ps1, .planning/what-if/docs/git-workflow.md, .planning/what-if/docs/what-if-planet-viewer.md, .planning/what-if/docs/worldgen-*.md, .planning/what-if/docs/world-generator-plan.md",
       "risks": "Řetězec 'pass --kn5-materials' je očekávaný výstup testu GraphicsLab (Program.cs:205 + GraphicsLabConfig.cs:208) — měnit obojí spolu; shader názvy Kn5* nepřejmenovávat bez ověření.",
-      "evidence": []
+      "evidence": [],
+      "dispatch": {
+        "job_id": "20261129T212346597429Z_WI-061",
+        "agent": "claude",
+        "model": "sonnet",
+        "status": "pending",
+        "created_at": "2026-11-29T21:23:46Z"
+      }
     }
   ],
   "pool_path": "agent_pool",

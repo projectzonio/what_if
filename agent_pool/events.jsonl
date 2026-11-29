@@ -242,3 +242,4 @@
 {"ts": "2026-11-29T21:10:12Z", "task": "WI-054", "from": "todo", "to": "queued", "agent": "claude", "job_id": "20261129T211012344580Z_WI-054", "cmd": "handoff"}
 {"ts": "2026-11-29T21:10:15Z", "task": "WI-055", "from": "todo", "to": "queued", "agent": "claude", "job_id": "20261129T211014789141Z_WI-055", "cmd": "handoff"}
 {"ts": "2026-11-29T21:19:42Z", "task": "WI-055", "from": "queued", "to": "todo", "agent": "claude", "job_id": "20261129T211014789141Z_WI-055", "cmd": "cancel"}
+{"ts": "2026-11-29T21:23:46Z", "task": "WI-061", "from": "todo", "to": "queued", "agent": "claude", "job_id": "20261129T212346597429Z_WI-061", "cmd": "handoff"}
