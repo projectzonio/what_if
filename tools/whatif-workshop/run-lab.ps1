@@ -1,4 +1,4 @@
-# Canonical Workshop lab launcher (WI-055): repo version of the user's local_tools/workshop-lab/play.ps1.
+﻿# Canonical Workshop lab launcher (WI-055): repo version of the user's local_tools/workshop-lab/play.ps1.
 # Starts the Zonio upstream (whole Zonio sim stack, fw_twin viz/server.mjs, the What If mock, or nothing), WhatIf.Workshop.Server with the
 # right modules file + upstream URL + request log, then WhatIfWorkshop.exe with -logFile in the run directory. Stops ONLY the processes it
 # started itself (PIDs recorded in run-info.json; the Zonio stack via its own token-matched `down`).
@@ -38,7 +38,8 @@ param(
     [ValidateSet('debug', 'info', 'warn', 'error')]
     [string]$LogLevel = 'info',           # server request log and client UI log
     [switch]$NoBuild,
-    [string]$RepoRoot = ''                # default: the repo this script lives in
+    [string]$RepoRoot = '',               # default: the repo this script lives in
+    [string]$ZonioEnvPath = ''            # optional override for zonio_app .env (WI-067 preflight)
 )
 
 Set-StrictMode -Version Latest
@@ -99,7 +100,17 @@ $plan = @(
     "  TEMP:       $tempDir (PD-007)",
     "  Cleanup:    only PIDs started by this run (+ zonio-stack down if this run started it)"
 )
-if ($DryRun) { $plan; exit 0 }
+$zonioPreflightScript = Join-Path $PSScriptRoot 'zonio-preflight.ps1'
+if ($DryRun) {
+    $plan
+    if ($Mode -eq 'reality1' -and $Upstream -eq 'zonio') {
+        $pfArgs = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $zonioPreflightScript, '-Phase', 'env', '-DryRun')
+        if ($ZonioEnvPath) { $pfArgs += @('-EnvPath', $ZonioEnvPath) }
+        & powershell @pfArgs
+        if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    }
+    exit 0
+}
 
 if (-not (Test-Path $Exe)) { throw "WhatIfWorkshop.exe not found: $Exe (tools/whatif-workshop/build-client.ps1, or -Exe)" }
 if ($Mode -eq 'reality1' -and $Upstream -eq 'zonio' -and -not (Test-Path $zonioStackScript)) { throw "Zonio stack script not found: $zonioStackScript" }
@@ -154,6 +165,11 @@ try {
         $info.notes += "upstream none: $vizBase free at start"
     }
     elseif ($Mode -eq 'reality1' -and $Upstream -eq 'zonio') {
+        $pfEnvArgs = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $zonioPreflightScript, '-Phase', 'env', '-RunDir', $RunDir)
+        if ($ZonioEnvPath) { $pfEnvArgs += @('-EnvPath', $ZonioEnvPath) }
+        & powershell @pfEnvArgs
+        if ($LASTEXITCODE -ne 0) { throw "Zonio preflight INVALID RUN (see $RunDir\preflight.json)" }
+
         if (-not (Test-TcpPort '127.0.0.1' 1883)) {
             $mosq = Get-Command 'mosquitto' -ErrorAction SilentlyContinue
             $mosqExe = if ($mosq) { $mosq.Source } elseif (Test-Path 'C:\Program Files\mosquitto\mosquitto.exe') { 'C:\Program Files\mosquitto\mosquitto.exe' } else { $null }
@@ -184,6 +200,10 @@ try {
             }
         }
         if (-not (Wait-Until { Test-HttpOk "$vizBase/ai/v1/health" } 40 250)) { throw "Zonio fw-lab does not answer on $vizBase/ai/v1/health" }
+        $pfPostArgs = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $zonioPreflightScript, '-Phase', 'post', '-RunDir', $RunDir, '-VizPort', "$VizPort")
+        if ($ZonioEnvPath) { $pfPostArgs += @('-EnvPath', $ZonioEnvPath) }
+        & powershell @pfPostArgs
+        if ($LASTEXITCODE -ne 0) { throw "Zonio post-start readiness INVALID RUN (see $RunDir\preflight.json)" }
     }
     elseif ($Mode -eq 'reality1') {
         $healthUrl = if ($Upstream -eq 'viz') { "$vizBase/ai/v1/health" } else { "$vizBase/ai/v1/state" }
