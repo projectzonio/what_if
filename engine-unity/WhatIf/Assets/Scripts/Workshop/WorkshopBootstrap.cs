@@ -19,9 +19,8 @@ namespace WhatIf.Workshop.Client
         public WorkshopOptions Options;
         public WorkshopClient Client;
         public ZonioWorkshopClient Zonio;
-        public ZonioHudPanel ZonioHud;
         public ZonioUnitAssembler UnitAssembler;
-        public ZonioBuildPanel BuildPanel;
+        public ConsoleView Console;     // WI-056: chat/command console, replaces the right-hand Zonio panels
         public WorkshopWalker Walker;
         public ElevatorPanel Panel;
         public BuildingDef Header;      // header only: floors[] without columns / slots
@@ -58,14 +57,10 @@ namespace WhatIf.Workshop.Client
 
             bool isAuto = Options.DemoDir != null || Options.MeasureDir != null || Options.ShotDir != null || Options.Reality1TestDir != null || Options.Reality1AssemblyDir != null;
             Zonio = gameObject.AddComponent<ZonioWorkshopClient>();
-            ZonioHud = gameObject.AddComponent<ZonioHudPanel>();
-            ZonioHud.Zonio = Zonio;
-            ZonioHud.AutomationMode = isAuto;
-            ZonioHud.DashboardUrlOverride = Options.ZonioDashboardUrl;
             var zDesk = gameObject.AddComponent<ZonioDesk3D>(); zDesk.Boot = this; zDesk.Zonio = Zonio; zDesk.LitShader = LitShader;
             var zBeacon = gameObject.AddComponent<ZonioLabBeacon>(); zBeacon.Boot = this; zBeacon.Zonio = Zonio; zBeacon.LitShader = LitShader;
             UnitAssembler = gameObject.AddComponent<ZonioUnitAssembler>(); UnitAssembler.Boot = this; UnitAssembler.Zonio = Zonio; UnitAssembler.LitShader = LitShader;
-            BuildPanel = gameObject.AddComponent<ZonioBuildPanel>(); BuildPanel.Boot = this; BuildPanel.Zonio = Zonio;
+            Console = gameObject.AddComponent<ConsoleView>(); Console.Boot = this;
 
             BuildGround();
             Client.StartEvents();
@@ -176,6 +171,28 @@ namespace WhatIf.Workshop.Client
 
         IEnumerator Ride(ShaftDef shaft, int toFloor)
         {
+            return RideCore(shaft, toFloor, null);
+        }
+
+        /// <summary>
+        /// WI-056 //tp: stand at the landing of the first elevator of the current floor (the server only lets a ride start within door reach, like the floor selector),
+        /// then ride through the server like a player. <paramref name="done"/>(ok, text): the server's answer, or its <c>reason</c> when it refuses.
+        /// </summary>
+        public IEnumerator TeleportToFloor(int floor, Action<bool, string> done)
+        {
+            if (Phase != PhaseKind.Ready || Header == null || Floor == null) { done(false, "Dílna ještě není připravená"); yield break; }
+            if (floor < 0 || floor >= FloorCount) { done(false, "patro " + floor + " neexistuje (0.." + (FloorCount - 1) + ")"); yield break; }
+            if (_riding) { done(false, "výtah právě jede"); yield break; }
+            var shaft = FirstElevator();
+            if (shaft == null) { done(false, "budova nemá výtah"); yield break; }
+            if (floor == Floor.index) { TeleportToLanding(shaft, Floor); done(true, "patro " + floor + " (už tu jsi, přesun k výtahu)"); yield break; }
+            TeleportToLanding(shaft, Floor);
+            yield return null; yield return null;   // the walker and the elevator panel settle after a teleport (same wait as the demo ride)
+            yield return RideCore(shaft, floor, done);
+        }
+
+        IEnumerator RideCore(ShaftDef shaft, int toFloor, Action<bool, string> done)
+        {
             _riding = true;
             var p = Walker.Feet;
             var req = new ElevatorRequest
@@ -185,16 +202,17 @@ namespace WhatIf.Workshop.Client
             };
             ElevatorResult res = null; string err = null;
             yield return Client.Post<ElevatorResult>("/v0/elevator/request", JsonUtility.ToJson(req), r => { res = r.Body; err = r.Error; });
-            if (err != null || res == null) { Say("Výtah: " + (err ?? "bez odpovědi")); _riding = false; yield break; }
-            if (!res.ok) { Say("Výtah odmítl: " + res.reason); _riding = false; yield break; }
+            if (err != null || res == null) { Say("Výtah: " + (err ?? "bez odpovědi")); if (done != null) done(false, "výtah: " + (err ?? "bez odpovědi")); _riding = false; yield break; }
+            if (!res.ok) { Say("Výtah odmítl: " + res.reason); if (done != null) done(false, "výtah odmítl: " + res.reason); _riding = false; yield break; }
             FloorDef floor = null; string ferr = null;
             yield return Client.Get<FloorDef>("/v0/buildings/" + Header.id + "/floors/" + res.floorIndex, r => { floor = r.Body; ferr = r.Error; });
-            if (ferr != null || floor == null) { Say("Patro " + res.floorIndex + " se nenačetlo: " + ferr); _riding = false; yield break; }
+            if (ferr != null || floor == null) { Say("Patro " + res.floorIndex + " se nenačetlo: " + ferr); if (done != null) done(false, "patro " + res.floorIndex + " se nenačetlo: " + ferr); _riding = false; yield break; }
             ShowFloor(floor);
             float yaw = Mathf.Atan2((float)(shaft.doorX - res.x), (float)(shaft.doorZ - res.z)) * Mathf.Rad2Deg;
             Walker.Teleport(new Vector3((float)res.x, (float)res.y, (float)res.z), yaw);
             Panel.Target = res.floorIndex;
             Say("Patro " + res.floorIndex + " (" + floor.bandId + ")", 3f);
+            if (done != null) done(true, "patro " + res.floorIndex + " (" + floor.bandId + ")");
             _riding = false;
         }
 

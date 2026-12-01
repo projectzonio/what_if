@@ -791,6 +791,9 @@ public sealed class WorkshopServerHost : IAsyncDisposable
             await WriteJsonAsync(ctx, StatusCodes.Status200OK, probe);
         });
 
+        // WI-056: tail of the server request log for the console command //log [n] server (LogTailEndpoint.cs).
+        LogTailEndpoint.Map(app, requestLog);
+
         app.MapGet("/viewer/", (HttpContext ctx) => WriteStaticFileAsync(ctx, Path.Combine(viewerDir, "index.html"), "text/html; charset=utf-8"));
         app.MapGet("/viewer/index.html", (HttpContext ctx) => WriteStaticFileAsync(ctx, Path.Combine(viewerDir, "index.html"), "text/html; charset=utf-8"));
         app.MapGet("/viewer/viewer.js", (HttpContext ctx) => WriteStaticFileAsync(ctx, Path.Combine(viewerDir, "viewer.js"), "application/javascript; charset=utf-8"));

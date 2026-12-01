@@ -142,8 +142,11 @@ namespace WhatIf.Workshop.Client
 
             var s = Boot.Zonio.LatestState ?? new ZonioStateResponse();
             var ci = CultureInfo.InvariantCulture;
-            string dashUrl = Boot.ZonioHud != null ? Boot.ZonioHud.ActiveDashboardUrl : "";
-            string dashRejected = Boot.ZonioHud != null ? Boot.ZonioHud.LastRejectedDashboardUrl : "";
+            // WI-056: the HUD panel is gone; the https-only rule is applied here to what the server reports (measure-reality1.ps1 still checks this field)
+            string reported = s.dashboardUrl ?? "";
+            bool httpsOk = Uri.TryCreate(reported, UriKind.Absolute, out Uri dashUri) && string.Equals(dashUri.Scheme, Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase);
+            string dashUrl = httpsOk ? reported : "";
+            string dashRejected = !httpsOk && reported.Length > 0 ? reported : "";
             var json = "{\n"
                 + "  \"enabled\": true,\n"
                 + "  \"runId\": \"" + Esc(s.runId) + "\",\n"
@@ -405,17 +408,19 @@ namespace WhatIf.Workshop.Client
               .Append(", \"latency_p50_ms\": ").Append(latP50.ToString("F3", ci))
               .Append(", \"latency_p95_ms\": ").Append(latP95.ToString("F3", ci))
               .Append(", \"latency_max_ms\": ").Append(latMax.ToString("F3", ci))
-              .Append(", \"latency_definition\": \"Stopwatch delta from WS/HTTP sample receipt to ZonioHudPanel Update consumption\"")
+              .Append(", \"latency_definition\": \"Stopwatch delta from WS/HTTP sample receipt to console/state Update consumption\"")
               .Append(" }");
         }
 
         #region WI-055 outcome oracle
         // Scenario format (tools/whatif-workshop/oracle/*.json, documented in .claude/skills/wi-qa/SKILL.md):
         //   { "schema": "wi055-oracle-1", "name": "...", "timeoutS": 240, "requires": ["reality1","upstreamLive","canAssemble"],
-        //     "steps": [ {"type":"waitReady","timeoutS":60}, {"type":"cursor","action":"unlock"},
-        //                {"type":"click","path":"ZonioBuildPanelCanvas/BuildPanel/Btn_Build Unit in Slot","nth":0,"expectBlocked":false},
-        //                {"type":"expect","timeoutS":20,"checks":["unitsDelta=1","requestStatus=confirmed","serverLog~POST /v0/zonio/units status=20"]},
+        //     "steps": [ {"type":"waitReady","timeoutS":60}, {"type":"key","key":"Return"}, {"type":"type","text":"//spawn weather"}, {"type":"key","key":"Return"},
+        //                {"type":"expect","timeoutS":20,"checks":["unitsDelta=1","requestStatus=confirmed","serverLog~POST /v0/zonio/units status=20","chat~OK u_"]},
         //                {"type":"wait","timeoutS":1}, {"type":"screenshot","name":"after-create"} ] }
+        // WI-056: the right-hand panels are gone; the player's path is the console. Steps "key" (a key the console handles: Return, Escape, UpArrow, DownArrow, PageUp,
+        // PageDown, F1; same entry as the keyboard, ConsoleView.HandleKey) and "type" (text into the input line; {lastUnit} {prevUnit} {lastLink} {lastSlot} are replaced by
+        // what the previous command answered) replace the panel clicks. "click" still exists for the popup (click closes it).
         // Verdicts: PASS (every step ok), FAIL (a click was blocked or an expectation was not met in time),
         // INVALID RUN (the precondition was not reproduced: no server, Reality 1 off, upstream not live, broken scenario, missing evidence).
 
@@ -552,6 +557,9 @@ namespace WhatIf.Workshop.Client
                     else { _stepOutcome = co == ClickOutcome.NotFound ? StepOutcome.Invalid : StepOutcome.Fail; _stepDetail = co + ": " + cd; }
                     yield return null;
                     break;
+                case "key": StepKey(st); yield return null; break;
+                case "type": StepType(st); yield return null; break;
+                case "teleport": StepTeleport(st); yield return null; yield return null; break;
                 case "expect": yield return StepExpect(st); break;
                 case "wait": yield return new WaitForSecondsRealtime(Mathf.Max(0f, st.timeoutS)); _stepDetail = "waited " + st.timeoutS.ToString("F1", CultureInfo.InvariantCulture) + " s"; break;
                 case "screenshot":
@@ -617,23 +625,22 @@ namespace WhatIf.Workshop.Client
         }
 
         /// <summary>
-        /// Deliberately broken client (test-the-test: a check that cannot fail checks nothing). create-no-listener removes the handler of the
-        /// Build button (the click is logged, no POST leaves); cover-build-panel lays an invisible raycast blocker over the screen (the click
-        /// must be reported as covered).
+        /// Deliberately broken client (test-the-test: a check that cannot fail checks nothing).
+        ///   spawn-broken (run-lab.ps1 still validates the older name create-no-listener, accepted as an alias): the //spawn handler is swapped for one that
+        ///       swallows the command - it answers nothing and sends no POST, so every check that needs a unit must FAIL;
+        ///   cover-popup (alias cover-build-panel, the old name run-lab.ps1 validates): an invisible raycast blocker over the whole screen - a click on the popup must be reported as covered.
         /// </summary>
         bool ApplyMutant(string mutant, out string detail)
         {
             detail = "";
             if (string.IsNullOrEmpty(mutant)) return true;
-            if (mutant == "create-no-listener")
+            if (mutant == "spawn-broken" || mutant == "create-no-listener")
             {
-                var b = FindButton("ZonioBuildPanelCanvas/BuildPanel/Btn_Build Unit in Slot", 0, out string why);
-                if (b == null) { detail = "mutant target missing: " + why; return false; }
-                b.onClick.RemoveAllListeners();
-                WorkshopUiLog.HookButton(b, true);   // keep the click visible in the UI log: the mutant breaks the handler, not the log
-                detail = "MUTANT create-no-listener applied";
+                if (Boot.Console == null || !Boot.Console.Registry.Replace("spawn", c => { /* MUTANT: swallowed, no reply, no request */ }))
+                { detail = "mutant target missing: console command //spawn"; return false; }
+                detail = "MUTANT spawn-broken applied (//spawn swallows the command)";
             }
-            else if (mutant == "cover-build-panel")
+            else if (mutant == "cover-popup" || mutant == "cover-build-panel")
             {
                 var go = new GameObject("OracleMutantCover");
                 var c = go.AddComponent<Canvas>(); c.renderMode = RenderMode.ScreenSpaceOverlay; c.sortingOrder = 1000;
@@ -642,9 +649,9 @@ namespace WhatIf.Workshop.Client
                 img.transform.SetParent(go.transform, false);
                 img.color = new Color(0f, 0f, 0f, 0f);
                 var rt = img.rectTransform; rt.anchorMin = Vector2.zero; rt.anchorMax = Vector2.one; rt.offsetMin = Vector2.zero; rt.offsetMax = Vector2.zero;
-                detail = "MUTANT cover-build-panel applied";
+                detail = "MUTANT cover-popup applied (invisible blocker over the screen)";
             }
-            else { detail = "unknown mutant '" + mutant + "' (create-no-listener | cover-build-panel)"; return false; }
+            else { detail = "unknown mutant '" + mutant + "' (spawn-broken | cover-popup; old names create-no-listener | cover-build-panel)"; return false; }
             WorkshopUiLog.Warn("oracle", detail);
             return true;
         }
@@ -656,6 +663,59 @@ namespace WhatIf.Workshop.Client
             _postsAtClick = WorkshopUiLog.PostCount;
             _srvLogPosAtClick = FileLength(Boot.Options.OracleServerLog);
             _uiLogPosAtClick = FileLength(WorkshopUiLog.FilePath);
+            _chatAtClick = Boot.Console != null ? Boot.Console.Chat.Total : 0;
+        }
+
+        int _chatAtClick;
+
+        /// <summary>Oracle step <c>key</c>: one key to the console, through the same <see cref="ConsoleView.HandleKey"/> the keyboard uses. Marks the baselines like a click (a command is the action).</summary>
+        void StepKey(OracleStepDef st)
+        {
+            var con = Boot.Console;
+            if (con == null) { _stepOutcome = StepOutcome.Invalid; _stepDetail = "no console in this client"; return; }
+            KeyCode k;
+            try { k = (KeyCode)Enum.Parse(typeof(KeyCode), st.key ?? "", true); }
+            catch (ArgumentException) { _stepOutcome = StepOutcome.Invalid; _stepDetail = "unknown key '" + st.key + "'"; return; }
+            MarkClick();
+            string before = "open=" + con.IsOpen + " popup=" + con.PopupOpen;
+            bool used = con.HandleKey(k);
+            _stepDetail = "key " + k + " " + (used ? "handled" : "ignored") + " (" + before + " -> open=" + con.IsOpen + " popup=" + con.PopupOpen + " cursor=" + Cursor.lockState + ")";
+            if (st.expectBlocked && used) { _stepOutcome = StepOutcome.Fail; _stepDetail = "expected the console to ignore " + k + ", it handled it"; }
+            else if (!st.expectBlocked && !used) { _stepOutcome = StepOutcome.Fail; _stepDetail = "console ignored " + k + " (" + before + ")"; }
+        }
+
+        /// <summary>Oracle step <c>type</c>: text into the console input line (it must be open: a player cannot type into a closed console).</summary>
+        void StepType(OracleStepDef st)
+        {
+            var con = Boot.Console;
+            if (con == null) { _stepOutcome = StepOutcome.Invalid; _stepDetail = "no console in this client"; return; }
+            bool missing = false;
+            string text = Fill(Fill(Fill(Fill(st.text ?? "", "{lastUnit}", con.LastUnitId, ref missing), "{prevUnit}", con.PrevUnitId, ref missing), "{lastLink}", con.LastLinkId, ref missing), "{lastSlot}", con.LastSlot, ref missing);
+            if (missing) { _stepOutcome = StepOutcome.Invalid; _stepDetail = "placeholder without value in '" + st.text + "' (no previous command answered that id)"; return; }
+            bool typed = con.TypeText(text);
+            if (st.expectBlocked)
+            {
+                if (typed) { _stepOutcome = StepOutcome.Fail; _stepDetail = "expected the closed console to refuse input, it accepted \"" + text + "\""; }
+                else _stepDetail = "refused as expected (open=" + con.IsOpen + " popup=" + con.PopupOpen + ")";
+                return;
+            }
+            if (!typed) { _stepOutcome = StepOutcome.Fail; _stepDetail = "console is not open for input (open=" + con.IsOpen + " popup=" + con.PopupOpen + "): a player cannot type"; return; }
+            _stepDetail = "typed \"" + text + "\"";
+        }
+
+        static string Fill(string text, string key, string value, ref bool missing)
+        {
+            if (text.IndexOf(key, StringComparison.Ordinal) < 0) return text;
+            if (string.IsNullOrEmpty(value)) { missing = true; return text; }
+            return text.Replace(key, value);
+        }
+
+        /// <summary>Oracle step <c>teleport</c>: puts the player at x,z on the current floor looking along yaw/pitch (for screenshots of a place, e.g. the lab beacon).</summary>
+        void StepTeleport(OracleStepDef st)
+        {
+            float y = Boot.Floor != null ? (float)Boot.Floor.elevation : 0f;
+            Boot.Walker.Teleport(new Vector3(st.x, y, st.z), st.yaw, st.pitch);
+            _stepDetail = "teleport (" + st.x.ToString("F1", CultureInfo.InvariantCulture) + "," + st.z.ToString("F1", CultureInfo.InvariantCulture) + ") yaw=" + st.yaw.ToString("F0", CultureInfo.InvariantCulture);
         }
 
         static long FileLength(string path)
@@ -836,7 +896,30 @@ namespace WhatIf.Workshop.Client
                 case "canAssemble": return CmpStr(z != null && z.Capabilities != null && z.Capabilities.canAssemble ? "true" : "false", op, val, out actual);
                 case "reality1": return CmpStr(z != null && z.Reality1Enabled ? "true" : "false", op, val, out actual);
                 case "cursor": return CmpStr(Cursor.lockState == CursorLockMode.None ? "unlocked" : "locked", op, val, out actual);
-                case "dashboard": return CmpStr(Boot.ZonioHud != null ? Boot.ZonioHud.LastDashboardMessage : "", op, val, out actual);
+                case "consoleOpen": return CmpStr(Boot.Console != null && Boot.Console.IsOpen ? "true" : "false", op, val, out actual);
+                case "popupOpen": return CmpStr(Boot.Console != null && Boot.Console.PopupOpen ? "true" : "false", op, val, out actual);
+                case "popupTitle": return CmpStr(Boot.Console != null ? Boot.Console.PopupTitle : "", op, val, out actual);
+                case "inputText": return CmpStr(Boot.Console != null ? Boot.Console.InputText : "", op, val, out actual);
+                case "consolePending": return CmpInt(Boot.Console != null ? Boot.Console.Pending : int.MinValue, op, val, out actual);
+                case "commands": return CmpInt(Boot.Console != null ? Boot.Console.CommandsRun : int.MinValue, op, val, out actual);
+                case "popup":
+                    {
+                        if (Boot.Console == null) { actual = "no console"; return -1; }
+                        if (op != "~") { actual = "popup supports only ~"; return -1; }
+                        bool hit = Boot.Console.PopupContains(val);
+                        actual = hit ? "found" : (Boot.Console.PopupOpen ? "not in " + Boot.Console.PopupLineCount + " popup lines" : "(no popup open)");
+                        return hit ? 1 : 0;
+                    }
+                case "chat":
+                    {
+                        // only lines written since the last key/click step: an old "OK" must not satisfy a new command
+                        if (Boot.Console == null) { actual = "no console"; return -1; }
+                        if (op != "~") { actual = "chat supports only ~"; return -1; }
+                        int fresh = Math.Min(ConsoleChat.Capacity, Boot.Console.Chat.Total - _chatAtClick);
+                        bool hit = Boot.Console.Chat.Contains(val, fresh);
+                        actual = hit ? "found" : "not in " + fresh + " new chat lines";
+                        return hit ? 1 : 0;
+                    }
                 case "serverLog":
                     {
                         string p = Boot.Options.OracleServerLog;
@@ -928,6 +1011,9 @@ namespace WhatIf.Workshop.Client
         public string[] checks = new string[0];
         public string name = "";
         public string note = "";
+        public string key = "";      // WI-056 step "key"
+        public string text = "";     // WI-056 step "type"
+        public float x, z, yaw, pitch;   // WI-056 step "teleport"
     }
 
     [Serializable]

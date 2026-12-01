@@ -55,18 +55,34 @@ namespace WhatIf.Workshop.Client
             if (Head != null) Head.localRotation = Quaternion.Euler(_pitch, 0f, 0f);
         }
 
+        // WI-056: while the console (or its popup) is active the walker stands still and does not touch the cursor; the console owns it.
+        // The frame in which the console closes also counts: Esc closes the console AND is read here as "unlock the cursor" in the same frame,
+        // whichever of the two Update methods runs first.
+        bool _consoleActive;
+        int _consoleReleasedFrame = -1;
+
+        public void SetConsoleActive(bool active)
+        {
+            _consoleActive = active;
+            if (!active) _consoleReleasedFrame = Time.frameCount;
+        }
+
         void Update()
         {
-            if (Input.GetKeyDown(KeyCode.Escape)) Cursor.lockState = CursorLockMode.None;
-            else if (InputEnabled && Input.GetKeyDown(KeyCode.Tab))
-                Cursor.lockState = Cursor.lockState == CursorLockMode.Locked ? CursorLockMode.None : CursorLockMode.Locked;
-            else if (InputEnabled && Cursor.lockState != CursorLockMode.Locked && Input.GetMouseButtonDown(0)
-                && (EventSystem.current == null || !EventSystem.current.IsPointerOverGameObject()))
-                Cursor.lockState = CursorLockMode.Locked;
-            Cursor.visible = Cursor.lockState != CursorLockMode.Locked;
+            bool consoleHolds = _consoleActive || Time.frameCount == _consoleReleasedFrame;
+            if (!consoleHolds)
+            {
+                if (Input.GetKeyDown(KeyCode.Escape)) Cursor.lockState = CursorLockMode.None;
+                else if (InputEnabled && Input.GetKeyDown(KeyCode.Tab))
+                    Cursor.lockState = Cursor.lockState == CursorLockMode.Locked ? CursorLockMode.None : CursorLockMode.Locked;
+                else if (InputEnabled && Cursor.lockState != CursorLockMode.Locked && Input.GetMouseButtonDown(0)
+                    && (EventSystem.current == null || !EventSystem.current.IsPointerOverGameObject()))
+                    Cursor.lockState = CursorLockMode.Locked;
+                Cursor.visible = Cursor.lockState != CursorLockMode.Locked;
+            }
 
             Vector2 mv = Vector2.zero; bool run = false;
-            if (InputEnabled)
+            if (InputEnabled && !consoleHolds)
             {
                 if (Cursor.lockState == CursorLockMode.Locked)
                 {

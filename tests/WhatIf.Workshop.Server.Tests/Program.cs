@@ -51,6 +51,7 @@ internal static class Program
         await ZonioUnitBridgeTests.RunAllAsync(repoRoot, Check);
         await ZonioBoardCatalogTests.RunAllAsync(repoRoot, Check);
         await RequestLogDashboardTests.RunAllAsync(repoRoot, Check);
+        await LogTailTests.RunAllAsync(repoRoot, Check);
 
         Console.WriteLine(_failures == 0
             ? "ALL WhatIf.Workshop.Server.Tests PASSED"

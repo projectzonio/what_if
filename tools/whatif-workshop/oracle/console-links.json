@@ -1,0 +1,47 @@
+{
+  "schema": "wi055-oracle-1",
+  "name": "console-links",
+  "description": "WI-056: //link, //unlink and the cascade of //remove. Two units are built, linked, unlinked, linked again; removing one of them must take its link with it (WI-055 finding: Links stayed 1 on a removed unit) - linksDelta is 0 afterwards, not 1.",
+  "timeoutS": 300,
+  "requires": ["reality1", "upstreamLive", "canAssemble"],
+  "steps": [
+    { "type": "waitReady", "timeoutS": 90 },
+    { "type": "key", "key": "Return" },
+
+    { "type": "type", "text": "//spawn weather" },
+    { "type": "key", "key": "Return" },
+    { "type": "expect", "timeoutS": 60, "checks": [ "requestStatus=confirmed", "unitsDelta=1", "chat~OK u_" ] },
+    { "type": "type", "text": "//spawn weather" },
+    { "type": "key", "key": "Return" },
+    { "type": "expect", "timeoutS": 60, "checks": [ "requestStatus=confirmed", "unitsDelta=2", "chat~OK u_" ] },
+
+    { "type": "type", "text": "//link {prevUnit} {lastUnit}" },
+    { "type": "key", "key": "Return" },
+    { "type": "expect", "timeoutS": 60, "checks": [ "serverLog~POST /v0/zonio/links status=2", "requestOperation~link", "requestStatus=confirmed", "linksDelta=1", "chat~OK " ] },
+    { "type": "type", "text": "//link {lastUnit} {lastUnit}" },
+    { "type": "key", "key": "Return" },
+    { "type": "expect", "timeoutS": 5, "checks": [ "chat~ERR zdroj a cíl jsou tatáž jednotka", "linksDelta=1" ] },
+    { "type": "type", "text": "//units" },
+    { "type": "key", "key": "Return" },
+    { "type": "expect", "timeoutS": 5, "checks": [ "popupOpen=true", "popup~link_bridge", "popup~vazba" ] },
+    { "type": "screenshot", "name": "01-linked-units" },
+    { "type": "key", "key": "Escape" },
+
+    { "type": "type", "text": "//unlink {lastLink}" },
+    { "type": "key", "key": "Return" },
+    { "type": "expect", "timeoutS": 60, "checks": [ "requestStatus=confirmed", "linksDelta=0", "chat~OK odebráno " ] },
+
+    { "type": "type", "text": "//link {prevUnit} {lastUnit}" },
+    { "type": "key", "key": "Return" },
+    { "type": "expect", "timeoutS": 60, "checks": [ "requestStatus=confirmed", "linksDelta=1" ] },
+
+    { "type": "type", "text": "//remove {lastUnit}" },
+    { "type": "key", "key": "Return" },
+    { "type": "expect", "timeoutS": 90, "checks": [ "serverLog~/remove status=2", "unitsDelta=1", "linksDelta=0", "chat~OK odebráno u_", "chat~vazeb odebráno: 1" ] },
+    { "type": "screenshot", "name": "02-cascade-removed" },
+
+    { "type": "type", "text": "//remove {prevUnit}" },
+    { "type": "key", "key": "Return" },
+    { "type": "expect", "timeoutS": 60, "checks": [ "requestStatus=confirmed", "unitsDelta=0", "linksDelta=0" ] }
+  ]
+}

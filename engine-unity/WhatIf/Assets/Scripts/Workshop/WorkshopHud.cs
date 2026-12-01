@@ -53,9 +53,10 @@ namespace WhatIf.Workshop.Client
                 else sb.Append("Načítám patro...");
                 sb.Append("\nServer: ").Append(Boot.Client.WebSocketConnected ? "spojeno (WebSocket)" : "HTTP ok, WebSocket odpojen");
                 sb.Append("   čas serveru: ").Append(string.IsNullOrEmpty(Boot.Client.LastClockUtc) ? "-" : Boot.Client.LastClockUtc);
+                sb.Append("\nEnter / F1 = konzole (//help)   Esc = zavřít");   // WI-056: the console replaced the right-hand panels
                 if (!string.IsNullOrEmpty(Boot.Status)) sb.Append("\n").Append(Boot.Status);
-                GUI.color = new Color(0f, 0f, 0f, 0.55f); GUI.DrawTexture(new Rect(10, 10, 900, string.IsNullOrEmpty(Boot.Status) ? 100 : 136), Texture2D.whiteTexture); GUI.color = Color.white;
-                GUI.Label(new Rect(20, 14, 880, 140), sb.ToString(), _small);
+                GUI.color = new Color(0f, 0f, 0f, 0.55f); GUI.DrawTexture(new Rect(10, 10, 900, string.IsNullOrEmpty(Boot.Status) ? 132 : 168), Texture2D.whiteTexture); GUI.color = Color.white;
+                GUI.Label(new Rect(20, 14, 880, 172), sb.ToString(), _small);
                 if (Boot.Phase == WorkshopBootstrap.PhaseKind.Ready && Boot.Panel != null && Boot.Panel.Shaft == null)
                     GUI.Label(new Rect(vw * 0.5f - 300, VH - 60, 600, 40), "WASD chůze, Shift běh, myš; k dveřím výtahu = výběr patra", _small);
             }

@@ -1,0 +1,32 @@
+{
+  "schema": "wi055-oracle-1",
+  "name": "console-readonly",
+  "description": "WI-056 (podklad T19): a forbidden action explains WHY. Against a read-only upstream (the What If mock started with MOCK_READONLY=1) every writing command answers 'ERR read-only: <reason>', no POST leaves the client, no unit appears; //status says so too. Precondition 'canAssemble' is deliberately NOT required (it is the subject); 'upstreamLive' is.",
+  "timeoutS": 180,
+  "requires": ["reality1", "upstreamLive"],
+  "steps": [
+    { "type": "waitReady", "timeoutS": 90 },
+    { "type": "expect", "timeoutS": 3, "checks": [ "canAssemble=false", "reality1=true" ] },
+    { "type": "key", "key": "Return" },
+
+    { "type": "type", "text": "//spawn weather" },
+    { "type": "key", "key": "Return" },
+    { "type": "expect", "timeoutS": 10, "checks": [ "chat~ERR read-only: ", "postsSinceClick=0", "unitsDelta=0" ] },
+    { "type": "screenshot", "name": "01-spawn-refused" },
+
+    { "type": "type", "text": "//remove u_1" },
+    { "type": "key", "key": "Return" },
+    { "type": "expect", "timeoutS": 5, "checks": [ "chat~ERR read-only: ", "postsSinceClick=0" ] },
+    { "type": "type", "text": "//link a b" },
+    { "type": "key", "key": "Return" },
+    { "type": "expect", "timeoutS": 5, "checks": [ "chat~ERR read-only: ", "postsSinceClick=0" ] },
+    { "type": "type", "text": "//assign a b" },
+    { "type": "key", "key": "Return" },
+    { "type": "expect", "timeoutS": 5, "checks": [ "chat~ERR read-only: ", "postsSinceClick=0" ] },
+
+    { "type": "type", "text": "//status" },
+    { "type": "key", "key": "Return" },
+    { "type": "expect", "timeoutS": 5, "checks": [ "popupOpen=true", "popup~canAssemble=ne - ", "chat~OK reality=1" ] },
+    { "type": "screenshot", "name": "02-status-readonly" }
+  ]
+}
