@@ -3174,7 +3174,14 @@
       "preferred_model": "sonnet",
       "write_scope": "src/WhatIf.Workshop.Server/**, tests/WhatIf.Workshop.Server.Tests/**, tools/whatif-workshop/telemetry-check.ps1",
       "risks": "WorkshopServerHost.cs sdílí s WI-056 (log tail) — jiné endpointy, merge řeší orchestrátor.",
-      "evidence": []
+      "evidence": [],
+      "dispatch": {
+        "job_id": "20261201T210428124713Z_WI-064",
+        "agent": "claude",
+        "model": "sonnet",
+        "status": "pending",
+        "created_at": "2026-12-01T21:04:28Z"
+      }
     },
     {
       "id": "WI-065",
