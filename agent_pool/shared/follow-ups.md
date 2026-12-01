@@ -125,3 +125,7 @@
 - `architecture/workshop/PROTOCOL-v0.md` nezná `GET /v0/log/tail` ani `GET /v0/zonio/dashboard` (WI-055 nález 5) → doplnit s WI-064 (server).
 - Serverový `DashboardProbe` (`WorkshopServerHost.cs`) hlásí zavřený loopback port jako `timeout` (`dash probe … addresses=[::1]:timeout,[127.0.0.1]:timeout` v `server-requests.log`); Windows vrací `ConnectionRefused` až po ~2,05 s (měřeno 2026-12-01, review WI-067) → stejná oprava jako WI-067 Rework 1 (poznámka v briefu WI-064).
 - gen0 GC kolekce s konzolí +30 % (A/B/A 2026-12-01: 85/98 vs main 66/75 za 35 s, `measure-reality1.ps1`) → najít per-frame alokaci v `ConsoleView.cs`/`ConsoleRegistry.cs` (WI-065).
+
+## Z review WI-067 (2026-12-02)
+- `tools/whatif-workshop/test-zonio-preflight.ps1` (37 kontrol) zapojit do `scripts/test.ps1` (WI-067 ho nevlastnil).
+- Flaky `tests/WhatIf.Workshop.Server.Tests/ZonioObserverTests.cs:142` (`CURSOR_EVICTED … resync=False`) pod zátěží CPU (souběžný dotnet build); 2. běh check 40/40 → test nečekat na čas, ale na událost.

@@ -95,3 +95,7 @@
 - [[workshop-console]] (nová): konzole a oracle `console-*.json` (`WI-056`), preflight `-Upstream zonio` v reworku (`WI-067`).
 - [[workshop]]: zdroje zrušených panelů odebrány, odkaz na konzoli.
 - Uživatel 2026-12-01 (GraphRAG): tickety `WI-068` (indexace, isStale, rozdělení workshop.md) a `WI-069` (push dopadu do briefů); povinný `code-graph-cs.js` před editací kódu ve skillu `wi-worker` ([[agent-skills]]).
+
+## 2026-12-02 — WI-067 Zonio preflight
+
+- [[workshop]]: preflight `-Upstream zonio` (`zonio-preflight.ps1`, stavy `tcp_refused`/`tls_error`/`http_auth`/`mqtt_unreachable`, past loopback ConnectionRefused ~2 s), opravy `run-lab -Upstream mock` a `lab-oracle` reality2 (`WI-067`).

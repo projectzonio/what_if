@@ -667,6 +667,16 @@
         "src/WhatIf.Workshop.Server/LogTailEndpoint.cs",
         "engine-unity/WhatIf/Assets/Scripts/Workshop/Console/ConsoleCommands.cs"
       ]
+    },
+    {
+      "id": "workshop-zonio-preflight",
+      "query": "Zonio odmítá připojení preflight tcp_refused MQTT_BROKER_URL sync-bench-ip",
+      "top": 5,
+      "expectedAny": [
+        "tools/whatif-workshop/zonio-preflight.ps1",
+        "wiki/entity/workshop.md",
+        "agent_pool/shared/reviews/WI-067.md"
+      ]
     }
   ]
 }
