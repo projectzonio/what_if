@@ -6,6 +6,8 @@ ROOT = Path(__file__).resolve().parents[2]
 EXP_DIR = Path(__file__).resolve().parent
 RESULTS_DIR = EXP_DIR / "results"
 TMP_DIR = ROOT / "artifacts" / "tmp"
+sys.path.insert(0, str(ROOT / "tools" / "assets"))
+import store_paths  # noqa: E402  (machine locks, ADR-018)
 RESULTS_DIR.mkdir(parents=True, exist_ok=True)
 TMP_DIR.mkdir(parents=True, exist_ok=True)
 
@@ -61,8 +63,7 @@ def check_preflight() -> list[str]:
     issues, sps = [], SYSTEM_POWER_STATUS()
     if ctypes.windll.kernel32.GetSystemPowerStatus(ctypes.byref(sps)) and sps.ACLineStatus != 1:
         issues.append(f"Not on AC power (ACLineStatus={sps.ACLineStatus})")
-    for lock in ("nightracer-slot.lock", "nightracer-measure.lock"):
-        p = Path(r"D:\workspace\race_game\.git") / lock
+    for p in store_paths.machine_locks():  # ADR-018 point 6: gpu.lock of the pool-supervisor + legacy NightRacer locks
         if p.exists():
             issues.append(f"Lock present: {p}")
     r = subprocess.run([sys.executable, "-X", "utf8", str(ROOT / "agent_pool" / "scripts" / "pool.py"), "status"], cwd=ROOT, capture_output=True, text=True, encoding="utf-8", errors="replace")

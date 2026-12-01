@@ -24,13 +24,14 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import nrmesh  # noqa: E402
 import manifest as mf  # noqa: E402
+import store_paths  # noqa: E402  (ADR-018 shared asset store resolver)
 from PIL import Image, ImageDraw, ImageFilter  # noqa: E402
 
 ROOT = os.path.abspath(os.path.join(HERE, "..", ".."))
 BLENDER = r"D:\Program Files\Blender Foundation\Blender 5.2\blender.exe"
 BLENDER_DATA = r"D:\workspace\blender-data"
 SCRIPT = os.path.join(HERE, "blender", "bake_vegetation.py")
-STORE = os.environ.get("NR_THIRDPARTY_ROOT", r"D:\workspace\race_game\assets\thirdparty")
+MANIFEST_ROOT = os.path.join(ROOT, "assets", "thirdparty")  # provenance (manifest.json, qa.json, evidence/) is tracked in this repo; the bytes (files/) live in the store (ADR-018)
 WORK = os.path.join(ROOT, "artifacts", "rg191", "work")
 PREVIEWS = os.path.join(ROOT, "artifacts", "rg191", "previews")
 SEED = 7
@@ -200,9 +201,35 @@ def compose_preview(sp, tri, out_path, kinds):
 
 
 # ------------------------------------------------------------ per species
+def store_folder(sp):
+    """Store folder of polyhaven-<sp> (holds files/); AssetMissingError with the fetch command if its files are not in the store."""
+    return os.path.dirname(str(store_paths.asset_files("polyhaven-" + sp)))
+
+
+def manifest_folder(sp):
+    """Repo folder of polyhaven-<sp> (manifest.json, qa.json, evidence/)."""
+    return os.path.join(MANIFEST_ROOT, "polyhaven-" + sp)
+
+
+def check_asset(sp):
+    """Manifest + evidence structure (tracked in the repo) and sha256 of files/ and derivatives in the store. Returns an error list."""
+    mfolder, sfolder = manifest_folder(sp), store_folder(sp)
+    errs = mf.check_folder(mfolder, verify_files=False)
+    with open(os.path.join(mfolder, "manifest.json"), "r", encoding="utf-8") as fh:
+        m = json.load(fh)
+    entries = list(m.get("files", [])) + [o for d in m.get("derivatives", []) for o in d.get("outputs", [])]
+    for f in entries:
+        p = os.path.join(sfolder, *f["path"].split("/"))
+        if not os.path.isfile(p):
+            errs.append("%s is missing in the store" % f["path"])
+        elif sha256_file(p) != f.get("sha256"):
+            errs.append("%s sha256 does not match the manifest" % f["path"])
+    return errs
+
+
 def build_species(sp, out_root, previews=True):
     cfg = dict(SPECIES[sp])
-    folder = os.path.join(STORE, "polyhaven-" + sp)
+    folder = store_folder(sp)
     work = os.path.join(WORK, sp)
     out = os.path.join(out_root, sp)
     if os.path.isdir(out):
@@ -296,8 +323,8 @@ def write_sidecar(sp, cfg, res, out, tex):
 
 # ------------------------------------------------------------ manifest
 def update_manifest(sp, cfg, res, out):
-    folder = os.path.join(STORE, "polyhaven-" + sp)
-    mp = os.path.join(folder, "manifest.json")
+    folder = store_folder(sp)
+    mp = os.path.join(manifest_folder(sp), "manifest.json")
     with open(mp, "r", encoding="utf-8") as fh:
         m = json.load(fh)
     gl = next(f for f in m["files"] if f["role"] == "model")
@@ -333,8 +360,7 @@ def update_manifest(sp, cfg, res, out):
     with open(mp, "w", encoding="utf-8", newline="\n") as fh:
         json.dump(m, fh, indent=2)
         fh.write("\n")
-    errs = mf.check_folder(folder, verify_files=True)
-    return errs
+    return check_asset(sp)
 
 
 def flatten_over_grey(path):
@@ -375,9 +401,9 @@ def main(argv):
     for sp in names:
         t0 = time.time()
         log("=== %s ===" % sp)
-        folder = os.path.join(STORE, "polyhaven-" + sp)
+        folder = manifest_folder(sp)
         if not os.path.isfile(os.path.join(folder, "manifest.json")):
-            raise SystemExit("%s: no manifest; run fetch_model.py pin %s <root> first" % (sp, sp))
+            raise SystemExit("%s: no manifest in %s; run fetch_model.py pin %s <root> first" % (sp, folder, sp))
         out_root = os.path.join(ROOT, "artifacts", "rg191", "verify" if args.verify else "out")
         cfg, res, sc, tex = build_species(sp, out_root, previews=not args.verify and not args.no_previews)
         out = os.path.join(out_root, sp)
