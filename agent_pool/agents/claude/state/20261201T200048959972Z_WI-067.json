@@ -1,0 +1,11 @@
+{
+  "id": "20261201T200048959972Z_WI-067",
+  "status": "pending",
+  "agent": "claude",
+  "kind": "task",
+  "task": "WI-067",
+  "title": "run-lab preflight pro -Upstream zonio: IP v .env, readiness app, diagnóza „odmítá připojení“",
+  "created_at": "2026-12-01T20:00:48Z",
+  "timeout_minutes": 120,
+  "model": "sonnet"
+}

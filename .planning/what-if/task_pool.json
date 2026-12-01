@@ -2840,7 +2840,14 @@
       "preferred_model": "sonnet",
       "write_scope": "engine-unity/WhatIf/Assets/Scripts/Workshop/Console/**, engine-unity/WhatIf/Assets/Scripts/Workshop/ZonioBuildPanel.cs*, engine-unity/WhatIf/Assets/Scripts/Workshop/ZonioHudPanel.cs*, engine-unity/WhatIf/Assets/Scripts/Workshop/WorkshopBootstrap.cs, engine-unity/WhatIf/Assets/Scripts/Workshop/WorkshopWalker.cs, engine-unity/WhatIf/Assets/Scripts/Workshop/WorkshopHud.cs, engine-unity/WhatIf/Assets/Scripts/Workshop/WorkshopAutomation.cs, engine-unity/WhatIf/Assets/Scripts/Workshop/ZonioLabBeacon.cs, src/WhatIf.Workshop.Server/LogTailEndpoint.cs, src/WhatIf.Workshop.Server/WorkshopServerHost.cs, tests/WhatIf.Workshop.Server.Tests/LogTailTests.cs, tools/whatif-workshop/oracle/**",
       "risks": "Konflikt s WI-055 (WorkshopAutomation.cs, oracle) — proto závislost; WI-064 sahá do WorkshopServerHost.cs (jiné endpointy) — nespouštět souběžně bez kontroly scope.",
-      "evidence": []
+      "evidence": [],
+      "dispatch": {
+        "job_id": "20261201T200043154631Z_WI-056",
+        "agent": "claude",
+        "model": "sonnet",
+        "status": "pending",
+        "created_at": "2026-12-01T20:00:43Z"
+      }
     },
     {
       "id": "WI-057",
@@ -3251,7 +3258,14 @@
       "preferred_model": "sonnet",
       "write_scope": "tools/whatif-workshop/zonio-preflight.ps1, tools/whatif-workshop/run-lab.ps1, tools/whatif-workshop/fixtures/zonio-env/**, tools/whatif-workshop/test-zonio-preflight.ps1",
       "risks": "zonio_app je read-only; přepis .env dělá uživatel.",
-      "evidence": []
+      "evidence": [],
+      "dispatch": {
+        "job_id": "20261201T200048959972Z_WI-067",
+        "agent": "claude",
+        "model": "sonnet",
+        "status": "pending",
+        "created_at": "2026-12-01T20:00:48Z"
+      }
     }
   ],
   "pool_path": "agent_pool",
