@@ -33,6 +33,7 @@ namespace WhatIf.Workshop.Client
         const int PopupFont = 18;
         const float PopupW = 1240f, PopupH = 540f, PopupBodyH = 400f;   // below the HUD box (top-left), above the chat panel (top edge at y = 700 of 1080 from the top)
         const int PopupVisibleLines = 18;           // = PopupBodyH / line height of PopupFont (about 21.4 px at 18 pt Consolas, measured in the run screenshot)
+        const int PopupWrapColumns = 112;           // návrh, nezměřeno: fits PopupW - 48 px at 18 pt Consolas so //log lines never overflow right edge
 
         // --- state the oracle reads
         public bool IsOpen { get { return _open; } }
@@ -328,7 +329,10 @@ namespace WhatIf.Workshop.Client
         {
             PopupTitle = title ?? "";
             _popupLines.Clear();
-            if (lines != null) for (int i = 0; i < lines.Count; i++) _popupLines.Add(lines[i] ?? "");
+            if (lines != null)
+            {
+                for (int i = 0; i < lines.Count; i++) AddWrappedPopupLine(lines[i] ?? "");
+            }
             _popupOffset = 0;
             _popupOpen = true;
             _popupGo.SetActive(true);
@@ -336,6 +340,26 @@ namespace WhatIf.Workshop.Client
             RenderPopup();
             ApplyActive();
             WorkshopUiLog.Info("ui", "console popup open title=\"" + PopupTitle + "\" lines=" + _popupLines.Count);
+        }
+
+        void AddWrappedPopupLine(string line)
+        {
+            string t = line.TrimEnd('\r', '\n');
+            if (t.Length <= PopupWrapColumns) { _popupLines.Add(t); return; }
+            string indent = "";
+            do
+            {
+                int take = t.Length;
+                if (take > PopupWrapColumns - indent.Length)
+                {
+                    take = PopupWrapColumns - indent.Length;
+                    int sp = t.LastIndexOf(' ', take - 1, take);
+                    if (sp > take / 2) take = sp;
+                }
+                _popupLines.Add(indent + t.Substring(0, take).TrimEnd());
+                t = t.Substring(take).TrimStart();
+                indent = "  ";
+            } while (t.Length > 0);
         }
 
         public void ClosePopup()

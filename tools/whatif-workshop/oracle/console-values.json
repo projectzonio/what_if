@@ -1,0 +1,59 @@
+{
+  "schema": "wi055-oracle-1",
+  "name": "console-values",
+  "description": "WI-065 acceptance path: //spawn weather, wait for live WS zonio-unit-telemetry to update the unit label (logged to UI log), open //values <unit> and verify ok quality + temp/hum/pres, check //log 5 popup wrapping, then //remove the unit. Mutant (WHATIF_ORACLE_MUTANT=values-ignore-telemetry) must FAIL; -Upstream none must give INVALID RUN.",
+  "timeoutS": 240,
+  "requires": ["reality1", "upstreamLive", "canAssemble"],
+  "steps": [
+    { "type": "waitReady", "timeoutS": 90 },
+
+    { "type": "key", "key": "Return", "note": "Enter opens the console" },
+    { "type": "expect", "timeoutS": 3, "checks": [ "consoleOpen=true", "cursor=unlocked", "uiLog~console open" ] },
+
+    { "type": "type", "text": "//spawn weather" },
+    { "type": "key", "key": "Return" },
+    { "type": "expect", "timeoutS": 60, "checks": [
+        "uiLog~console exec //spawn weather",
+        "lastPostStatus>=200", "lastPostStatus<=299",
+        "serverLog~POST /v0/zonio/units status=2",
+        "requestOperation~create", "requestStatus=confirmed",
+        "unitsDelta=1",
+        "chat~OK u_", "chat~weather f0-" ] },
+
+    { "type": "expect", "timeoutS": 30, "note": "weather publishes every ~5 s; WS zonio-unit-telemetry updates the 3D unit label", "checks": [
+        "uiLog~unit label ",
+        "uiLog~temp " ] },
+    { "type": "screenshot", "name": "01-label-telemetry" },
+
+    { "type": "type", "text": "//values {lastUnit}" },
+    { "type": "key", "key": "Return" },
+    { "type": "expect", "timeoutS": 5, "checks": [
+        "popupOpen=true",
+        "popup~Jednotka:",
+        "popup~weather",
+        "popup~Telemetrie: ok",
+        "popup~temp =",
+        "popup~hum =",
+        "popup~pres =",
+        "chat~OK values" ] },
+    { "type": "screenshot", "name": "02-values-popup" },
+    { "type": "key", "key": "Escape" },
+    { "type": "expect", "timeoutS": 3, "checks": [ "popupOpen=false" ] },
+
+    { "type": "type", "text": "//log 5" },
+    { "type": "key", "key": "Return" },
+    { "type": "expect", "timeoutS": 10, "checks": [ "popupOpen=true", "popupTitle~//log 5", "popup~== klient:", "chat~OK log" ] },
+    { "type": "screenshot", "name": "03-log-popup" },
+    { "type": "key", "key": "Escape" },
+
+    { "type": "type", "text": "//remove {lastUnit}" },
+    { "type": "key", "key": "Return" },
+    { "type": "expect", "timeoutS": 60, "checks": [
+        "serverLog~/remove status=2",
+        "requestOperation~remove", "requestStatus=confirmed",
+        "unitsDelta=0", "linksDelta=0", "chat~OK odebráno u_" ] },
+
+    { "type": "key", "key": "Escape", "note": "Esc closes the console and gives the cursor back to the walker" },
+    { "type": "expect", "timeoutS": 3, "checks": [ "consoleOpen=false", "cursor=locked", "uiLog~console close" ] }
+  ]
+}

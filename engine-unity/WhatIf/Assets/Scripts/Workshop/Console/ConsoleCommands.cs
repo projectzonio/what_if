@@ -120,12 +120,12 @@ namespace WhatIf.Workshop.Client
                 Handler = c => c.Run(RunAssign(c))
             });
 
-            // //values <jednotka>: poslední známé hodnoty jednotky. Per-unit telemetrie zatím není (WI-057), vypíše se, co je.
+            // //values <jednotka>: per-unit telemetrie (kvalita, čas, metriky, aktuátory) + popis jednotky.
             r.Register(new ConsoleCommand
             {
                 Name = "values", Usage = "<jednotka>", MinArgs = 1, MaxArgs = 1, NeedsZonio = true,
                 Summary = "poslední hodnoty jednotky (popup)",
-                Detail = "Dokud nevznikne telemetrie po jednotkách (WI-057), je to popis jednotky z katalogu + poslední hodnoty celého labu.",
+                Detail = "Vypíše popis jednotky, kvalitu telemetrie (ok/stale/unreadable/fault), čas, metriky a aktuátory. Při jiné kvalitě než ok neukazuje neplatnou hodnotu jako 0.",
                 Handler = Values
             });
 
@@ -336,15 +336,74 @@ namespace WhatIf.Workshop.Client
                 "Změněno:    " + (string.IsNullOrEmpty(u.updatedUtc) ? "-" : u.updatedUtc)
             };
             if (!string.IsNullOrEmpty(u.schemaError)) lines.Add("Schema:     " + u.schemaError);
-            var s = c.Zonio.LatestState;
+
+            string q = ZonioTelemetryText.QualityOf(u);
+            string ts = string.IsNullOrEmpty(u.lastTelemetryUtc) ? "-" : u.lastTelemetryUtc;
             lines.Add("");
-            lines.Add("Telemetrie jednotky zatím není (WI-057). Poslední hodnoty celého labu (ne této jednotky):");
-            if (s != null)
-                lines.Add("  PWM " + s.pwmPct.ToString("F1", CultureInfo.InvariantCulture) + " %   Lux " + s.measuredLux.ToString("F0", CultureInfo.InvariantCulture)
-                    + "   Koruna " + s.canopyTempC.ToString("F1", CultureInfo.InvariantCulture) + " C   Okolí " + s.ambientTempC.ToString("F1", CultureInfo.InvariantCulture) + " C   kvalita " + s.sampleQuality);
-            else lines.Add("  (lab zatím neposlal stav)");
+            lines.Add("Telemetrie: " + ZonioTelemetryText.QualityWord(q) + "   čas " + ts);
+            var sb = new StringBuilder(96);
+            if (q == ZonioTelemetryQuality.Unreadable)
+            {
+                lines.Add("  data jsou nečitelná (unreadable) — žádná hodnota se neukazuje (nikdy 0).");
+            }
+            else if (q == ZonioTelemetryQuality.Fault)
+            {
+                lines.Add("  porucha jednotky (fault) — žádná hodnota se neukazuje (nikdy 0).");
+            }
+            else
+            {
+                if (q == ZonioTelemetryQuality.Stale)
+                    lines.Add("  pozor: zastaralá data (stale) — poslední známé hodnoty:");
+                if (u.values == null || u.values.Length == 0)
+                {
+                    lines.Add("  (zatím žádné metriky)");
+                }
+                else
+                {
+                    for (int i = 0; i < u.values.Length; i++)
+                    {
+                        var m = u.values[i];
+                        if (m == null) continue;
+                        sb.Length = 0;
+                        sb.Append("  ").Append(m.key).Append(" = ");
+                        ZonioTelemetryText.AppendMetricValue(sb, m);
+                        if (!string.IsNullOrEmpty(m.updatedUtc)) sb.Append("   (").Append(m.updatedUtc).Append(')');
+                        lines.Add(sb.ToString());
+                    }
+                }
+                if (u.actuators != null && u.actuators.Length > 0)
+                {
+                    lines.Add("Aktuátory:");
+                    for (int i = 0; i < u.actuators.Length; i++)
+                    {
+                        var a = u.actuators[i];
+                        if (a == null) continue;
+                        sb.Length = 0;
+                        sb.Append("  ");
+                        ZonioTelemetryText.AppendActuator(sb, a);
+                        if (a.controllable) sb.Append("  [ovladatelné]");
+                        lines.Add(sb.ToString());
+                    }
+                }
+            }
+
             c.Popup("//values " + u.unitId, lines);
-            c.Ok("values " + u.unitId + ": telemetrie jednotky zatím není (WI-057), ukazuji, co je (okno)");
+            sb.Length = 0;
+            sb.Append("values ").Append(u.unitId).Append(": ").Append(ZonioTelemetryText.QualityWord(q));
+            if ((q == ZonioTelemetryQuality.Ok || q == ZonioTelemetryQuality.Stale) && u.values != null && u.values.Length > 0)
+            {
+                int shown = 0;
+                for (int i = 0; i < u.values.Length && shown < 3; i++)
+                {
+                    var m = u.values[i];
+                    if (m == null) continue;
+                    sb.Append(shown == 0 ? "  " : ", ").Append(m.key).Append('=');
+                    ZonioTelemetryText.AppendMetricValue(sb, m);
+                    shown++;
+                }
+            }
+            sb.Append(" (okno)");
+            c.Ok(sb.ToString());
         }
 
         static IEnumerator RunLog(ConsoleCall c)

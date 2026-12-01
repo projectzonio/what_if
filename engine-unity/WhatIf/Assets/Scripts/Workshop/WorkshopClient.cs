@@ -44,6 +44,7 @@ namespace WhatIf.Workshop.Client
         public event Action<ZonioStateResponse, long> OnZonioState;
         public event Action<ZonioUnitsDeltaEventMessage> OnZonioUnitsDelta;
         public event Action<ZonioRequestStatusEventMessage> OnZonioRequestStatus;
+        public event Action<ZonioUnitTelemetryEventMessage> OnZonioUnitTelemetry;
         public event Action OnWebSocketReconnected;
 
         struct WsRawMessage
@@ -55,6 +56,9 @@ namespace WhatIf.Workshop.Client
         const int MaxWsQueueSize = 256;
         readonly ConcurrentQueue<EventFrame> _frames = new ConcurrentQueue<EventFrame>();
         readonly ConcurrentQueue<WsRawMessage> _zonioEvents = new ConcurrentQueue<WsRawMessage>();
+        // telemetry has its own queue: it is frequent (WI-064: at most one message per unit per 250 ms) and every message carries the unit's FULL state,
+        // so dropping the oldest when full loses nothing, whereas it must never push out a units delta or a request status.
+        readonly ConcurrentQueue<string> _telemetryEvents = new ConcurrentQueue<string>();
         readonly object _zonioLock = new object();
         string _pendingZonioJson;
         long _pendingZonioRecvTicks;
@@ -148,6 +152,11 @@ namespace WhatIf.Workshop.Client
                                     _pendingZonioRecvTicks = Stopwatch.GetTimestamp();
                                 }
                             }
+                            else if (type == "zonio-unit-telemetry")
+                            {
+                                while (_telemetryEvents.Count >= MaxWsQueueSize && _telemetryEvents.TryDequeue(out _)) { }
+                                _telemetryEvents.Enqueue(text);
+                            }
                             else if (type == "zonio-units-delta" || type == "zonio-request-status")
                             {
                                 while (_zonioEvents.Count >= MaxWsQueueSize && _zonioEvents.TryDequeue(out _)) { }
@@ -213,6 +222,16 @@ namespace WhatIf.Workshop.Client
                     if (msg != null && msg.state != null) OnZonioState?.Invoke(msg.state, zTicks);
                 }
                 catch (Exception e) { Debug.LogWarning("WORKSHOP zonio-state parse: " + e.Message); }
+            }
+
+            while (_telemetryEvents.TryDequeue(out var tj))
+            {
+                try
+                {
+                    var tm = JsonUtility.FromJson<ZonioUnitTelemetryEventMessage>(tj);
+                    if (tm != null && !string.IsNullOrEmpty(tm.unitId)) OnZonioUnitTelemetry?.Invoke(tm);
+                }
+                catch (Exception e) { Debug.LogWarning("WORKSHOP zonio-unit-telemetry parse: " + e.Message); }
             }
 
             while (_zonioEvents.TryDequeue(out var ev))
