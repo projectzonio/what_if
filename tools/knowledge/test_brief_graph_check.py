@@ -57,6 +57,86 @@ class T(unittest.TestCase):
         self.assertIn("MISSING", out.stdout)
         self.assertIn("`tools/nothing/here.py`", out.stdout)
 
+    def _fixture_brief(self, body):
+        f = tempfile.NamedTemporaryFile("w", suffix=".md", delete=False, encoding="utf-8", dir=os.path.join(HERE, "..", "..", "artifacts", "tmp"))
+        f.write(body)
+        f.close()
+        self.addCleanup(os.unlink, f.name)
+        return f.name
+
+    def test_impact_fixture_callers_reviews_followups_and_determinism(self):
+        fix = os.path.join(HERE, "fixtures", "impact")
+        brief = self._fixture_brief("# T\n### Exact write ownership\n- New or owned: `src/Core/**`\n- Read-only: `src/External/**`\n")
+        tracked = ["src/Core/OwnedService.cs", "src/Core/OwnedHelper.cs", "src/External/CallerA.cs", "src/External/CallerB.cs"]
+        kw = dict(
+            root=fix,
+            tracked=tracked,
+            graph_path=os.path.join(fix, "code-graph.json"),
+            reviews_dir=os.path.join(fix, "reviews"),
+            followups_path=os.path.join(fix, "follow-ups.md"),
+        )
+        out1 = bgc.build_impact_section(brief, **kw)
+        out2 = bgc.build_impact_section(brief, **kw)
+        self.assertEqual(out1, out2)
+        self.assertIn("`src/External/CallerA.cs:12` (2 hran", out1)
+        self.assertIn("`src/External/CallerB.cs:25` (1 hran", out1)
+        self.assertLess(out1.index("CallerA.cs"), out1.index("CallerB.cs"))
+        self.assertNotIn("OwnedHelper.cs", out1)
+        self.assertIn("lexikální", out1)
+        self.assertIn("WI-901", out1)
+        self.assertNotIn("WI-902", out1)
+        self.assertIn("open thread-safety issue", out1)
+        self.assertNotIn("already fixed earlier", out1)
+        self.assertNotIn("STALE", out1)
+        self.assertNotIn("MISSING", out1)
+
+    def test_impact_missing_and_stale_code_graph(self):
+        fix = os.path.join(HERE, "fixtures", "impact")
+        brief = self._fixture_brief("# T\n### Exact write ownership\n- New or owned: `src/Core/OwnedService.cs`\n")
+        tracked = ["src/Core/OwnedService.cs"]
+        missing_out = bgc.build_impact_section(
+            brief, root=fix, tracked=tracked,
+            graph_path=os.path.join(fix, "does-not-exist.json"),
+            reviews_dir=os.path.join(fix, "reviews"),
+            followups_path=os.path.join(fix, "follow-ups.md"),
+        )
+        self.assertIn("MISSING", missing_out)
+
+        # Stale graph: point root to an empty temp dir so OwnedService.cs on disk is missing/changed
+        with tempfile.TemporaryDirectory(dir=os.path.join(HERE, "..", "..", "artifacts", "tmp")) as empty_root:
+            stale_out = bgc.build_impact_section(
+                brief, root=empty_root, tracked=tracked,
+                graph_path=os.path.join(fix, "code-graph.json"),
+                reviews_dir=os.path.join(fix, "reviews"),
+                followups_path=os.path.join(fix, "follow-ups.md"),
+            )
+            self.assertIn("STALE", stale_out)
+
+    def test_impact_non_cs_and_limit(self):
+        fix = os.path.join(HERE, "fixtures", "impact")
+        brief = self._fixture_brief("# T\n### Exact write ownership\n- New or owned: `tools/review/make-prompt.py`\n")
+        out = bgc.build_impact_section(
+            brief, root=fix, tracked=["tools/review/make-prompt.py"],
+            graph_path=os.path.join(fix, "code-graph.json"),
+            reviews_dir=os.path.join(fix, "reviews"),
+            followups_path=os.path.join(fix, "follow-ups.md"),
+        )
+        self.assertIn("neexistuje", out)
+
+        # Limit <= 15 callers
+        many_edges = [
+            {"from": f"src/Ext/C{i:02d}.cs#m", "toName": "Run", "type": "call", "file": f"src/Ext/C{i:02d}.cs", "line": i + 1, "to": ["id1"]}
+            for i in range(20)
+        ]
+        fake_graph = {
+            "files": {},
+            "symbols": [{"id": "id1", "kind": "method", "name": "Run", "qname": "S.Run", "file": "src/Core/OwnedService.cs"}],
+            "edges": many_edges,
+        }
+        callers, total = bgc.find_cs_callers(fake_graph, {"src/Core/OwnedService.cs"})
+        self.assertEqual(total, 20)
+        self.assertEqual(len(callers), 15)
+
 
 if __name__ == "__main__":
     unittest.main()

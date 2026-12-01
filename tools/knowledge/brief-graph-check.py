@@ -11,9 +11,14 @@ unless --all), and for each path prints, from the wiki files themselves (no inde
 Evidence paths (agent_pool/**, *.meta, manual-tests) are listed as `evidence` and not counted.
 The output is a Markdown block the orchestrator pastes into the brief (section "Knowledge pointers").
 --strict: exit 1 when any counted path is MISSING."""
-import glob, os, re, subprocess, sys
+import fnmatch, glob, hashlib, json, os, re, subprocess, sys
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
+MAX_IMPACT_ITEMS = 15  # návrh, nezměřeno (WI-069)
+CODE_GRAPH_REL = "artifacts/knowledge/latest-code-graph.json"
+REVIEWS_REL = "agent_pool/shared/reviews"
+FOLLOW_UPS_REL = "agent_pool/shared/follow-ups.md"
+GENERIC_BASENAMES = {"readme.md", "skill.md", "program.cs", "__init__.py", "index.md", "log.md"}
 
 
 def read_pages():
@@ -55,7 +60,8 @@ def brief_path(arg):
 
 
 def parse_ownership(path, include_ro):
-    txt = open(path, encoding="utf-8").read()
+    with open(path, encoding="utf-8") as fh:
+        txt = fh.read()
     m = re.search(r"^### Exact write ownership[^\n]*\n(.*?)(?=^#{1,3} |\Z)", txt, re.S | re.M)
     if not m:
         sys.exit(f"{path}: no '### Exact write ownership' section")
@@ -121,12 +127,249 @@ def shown(path):
         return path.replace("\\", "/")
 
 
+def _glob_to_regex(pat):
+    parts = []
+    i = 0
+    while i < len(pat):
+        if pat[i:i + 2] == "**":
+            if i + 2 < len(pat) and pat[i + 2] == "/":
+                parts.append("(?:.*/)?")
+                i += 3
+            else:
+                parts.append(".*")
+                i += 2
+        elif pat[i] == "*":
+            parts.append("[^/]*")
+            i += 1
+        elif pat[i] == "?":
+            parts.append("[^/]")
+            i += 1
+        else:
+            parts.append(re.escape(pat[i]))
+            i += 1
+    return re.compile("^" + "".join(parts) + "$")
+
+
+def expand_owned_paths(raw_paths, tracked):
+    owned_files = set()
+    search_terms = set()
+    has_cs = False
+    for raw in raw_paths:
+        if is_evidence(raw):
+            continue
+        p = raw.replace("\\", "/")
+        if p.startswith("Assets/") or p.startswith("ProjectSettings/"):
+            p = "engine-unity/WhatIf/" + p
+        if p.endswith(".cs"):
+            has_cs = True
+        if "*" in p or "?" in p:
+            rx = _glob_to_regex(p)
+            matched = [t for t in tracked if rx.match(t)]
+            owned_files.update(matched)
+            prefix = re.split(r"[*?]", p, maxsplit=1)[0].rstrip("/")
+            if prefix:
+                search_terms.add(prefix + "/" if "/" in p else prefix)
+        elif "/" not in p:
+            hits = [t for t in tracked if t == p or t.endswith("/" + p)]
+            owned_files.update(hits)
+            if p.lower() not in GENERIC_BASENAMES:
+                search_terms.add(p)
+        else:
+            if p in tracked:
+                owned_files.add(p)
+            else:
+                owned_files.add(p)
+            search_terms.add(p)
+            base = os.path.basename(p)
+            if base and base.lower() not in GENERIC_BASENAMES:
+                search_terms.add(base)
+    for f in owned_files:
+        if f.endswith(".cs"):
+            has_cs = True
+        base = os.path.basename(f)
+        if base and base.lower() not in GENERIC_BASENAMES:
+            search_terms.add(base)
+    return sorted(owned_files), sorted(search_terms), has_cs
+
+
+def load_code_graph(root=ROOT, graph_path=None, owned_files=()):
+    gp = graph_path or os.path.join(root, CODE_GRAPH_REL)
+    if not os.path.isfile(gp):
+        return None, "missing"
+    try:
+        with open(gp, encoding="utf-8") as fh:
+            graph = json.load(fh)
+    except Exception:
+        return None, "missing"
+    files_meta = graph.get("files") or {}
+    for rel_file, meta in files_meta.items():
+        abs_file = os.path.join(root, rel_file)
+        if not os.path.isfile(abs_file):
+            return graph, "stale"
+        try:
+            with open(abs_file, encoding="utf-8") as fh:
+                text = fh.read()
+        except OSError:
+            return graph, "stale"
+        if text.startswith("\ufeff"):
+            text = text[1:]
+        digest = hashlib.sha256(text.encode("utf-8")).hexdigest()
+        if digest != meta.get("sha256"):
+            return graph, "stale"
+    for f in owned_files:
+        if f.endswith(".cs") and os.path.isfile(os.path.join(root, f)) and f not in files_meta:
+            return graph, "stale"
+    return graph, "fresh"
+
+
+def find_cs_callers(graph, owned_set, limit=MAX_IMPACT_ITEMS):
+    owned_syms = {s["id"]: s for s in graph.get("symbols", []) if s.get("file") in owned_set}
+    if not owned_syms:
+        return [], 0
+    by_caller = {}
+    for edge in graph.get("edges", []):
+        caller_file = edge.get("file")
+        if not caller_file or caller_file in owned_set:
+            continue
+        targets = [tid for tid in (edge.get("to") or []) if tid in owned_syms]
+        if not targets:
+            continue
+        entry = by_caller.setdefault(caller_file, {"count": 0, "lines": set(), "syms": set()})
+        entry["count"] += 1
+        if edge.get("line") is not None:
+            entry["lines"].add(int(edge["line"]))
+        for tid in targets:
+            entry["syms"].add(owned_syms[tid].get("qname") or owned_syms[tid].get("name"))
+    ranked = sorted(by_caller.items(), key=lambda kv: (-kv[1]["count"], kv[0]))
+    return ranked[:limit], len(ranked)
+
+
+def _term_regexes(search_terms):
+    out = []
+    for term in sorted(search_terms, key=lambda t: (-len(t), t)):
+        if not term:
+            continue
+        if term.endswith("/"):
+            rx = re.compile(r"(?<![A-Za-z0-9_./-])" + re.escape(term))
+        else:
+            rx = re.compile(r"(?<![A-Za-z0-9_./-])" + re.escape(term) + r"(?![A-Za-z0-9_.-])")
+        out.append((term, rx))
+    return out
+
+
+def find_review_mentions(search_terms, root=ROOT, reviews_dir=None, limit=MAX_IMPACT_ITEMS):
+    rdir = reviews_dir or os.path.join(root, REVIEWS_REL)
+    if not os.path.isdir(rdir) or not search_terms:
+        return [], 0
+    regexes = _term_regexes(search_terms)
+    hits = []
+    for path in sorted(glob.glob(os.path.join(rdir, "*.md")), reverse=True):
+        ticket_id = os.path.splitext(os.path.basename(path))[0]
+        try:
+            rel_path = os.path.relpath(path, root).replace("\\", "/")
+        except ValueError:
+            rel_path = path.replace("\\", "/")
+        with open(path, encoding="utf-8", errors="replace") as fh:
+            lines = fh.read().splitlines()
+        matched_line = None
+        matched_term = None
+        for idx, line in enumerate(lines, 1):
+            for term, rx in regexes:
+                if rx.search(line):
+                    matched_line = idx
+                    matched_term = term
+                    break
+            if matched_line is not None:
+                break
+        if matched_line is not None:
+            hits.append((ticket_id, rel_path, matched_line, matched_term))
+    return hits[:limit], len(hits)
+
+
+def find_followup_mentions(search_terms, root=ROOT, followups_path=None, limit=MAX_IMPACT_ITEMS):
+    fpath = followups_path or os.path.join(root, FOLLOW_UPS_REL)
+    if not os.path.isfile(fpath) or not search_terms:
+        return [], 0
+    regexes = _term_regexes(search_terms)
+    try:
+        rel_path = os.path.relpath(fpath, root).replace("\\", "/")
+    except ValueError:
+        rel_path = fpath.replace("\\", "/")
+    with open(fpath, encoding="utf-8", errors="replace") as fh:
+        lines = fh.read().splitlines()
+    hits = []
+    for idx, line in enumerate(lines, 1):
+        if not line.startswith("- ") or re.match(r"^- \[[xX]\]", line):
+            continue
+        for term, rx in regexes:
+            if rx.search(line):
+                snippet = line[2:].strip()
+                if len(snippet) > 140:
+                    snippet = snippet[:137] + "..."
+                hits.append((rel_path, idx, snippet))
+                break
+    return hits[:limit], len(hits)
+
+
+def build_impact_section(brief, root=ROOT, tracked=None, include_ro=False, graph_path=None, reviews_dir=None, followups_path=None):
+    if tracked is None:
+        tracked = subprocess.run(["git", "ls-files"], cwd=root, capture_output=True, text=True, encoding="utf-8").stdout.split()
+    raw_paths = parse_ownership(brief, include_ro)
+    owned_files, search_terms, has_cs = expand_owned_paths(raw_paths, tracked)
+    owned_set = set(owned_files)
+    lines = ["### Impact (deterministic callers, reviews, open follow-ups)", ""]
+
+    if not has_cs:
+        lines.append("- C# code graph: kódový graf pro tento jazyk/cesty neexistuje (`code-graph-cs.js` pokrývá jen C#).")
+    else:
+        graph, status = load_code_graph(root=root, graph_path=graph_path, owned_files=owned_files)
+        if status == "missing":
+            lines.append(f"- C# code graph: **MISSING** (`{CODE_GRAPH_REL}` chybí — spusť `node tools/knowledge/code-graph-cs.js --build`).")
+        else:
+            if status == "stale":
+                lines.append(f"- C# code graph: **STALE** (`{CODE_GRAPH_REL}` je zastaralý proti zdrojům — spusť `node tools/knowledge/code-graph-cs.js --build`).")
+            callers, total_callers = find_cs_callers(graph, owned_set, limit=MAX_IMPACT_ITEMS)
+            if not callers:
+                lines.append("- C# volající mimo ownership: žádní lexikální volající v grafu.")
+            else:
+                lines.append(f"- C# volající mimo ownership (top {len(callers)} z {total_callers} souborů):")
+                for caller_file, info in callers:
+                    first_line = min(info["lines"]) if info["lines"] else 1
+                    syms_preview = ", ".join(sorted(info["syms"])[:3])
+                    if len(info["syms"]) > 3:
+                        syms_preview += ", ..."
+                    lines.append(f"  - `{caller_file}:{first_line}` ({info['count']} hran -> {syms_preview})")
+        lines.append("- Poznámka: C# graf je lexikální (Unity/Godot callbacky, reflexe/AssemblyLoadContext, delegáty/eventy a ne-C# jazyky nejsou hrany).")
+
+    rev_hits, rev_total = find_review_mentions(search_terms, root=root, reviews_dir=reviews_dir, limit=MAX_IMPACT_ITEMS)
+    if not rev_hits:
+        lines.append("- Související `reviews/*.md`: žádné zmínky.")
+    else:
+        lines.append(f"- Související `reviews/*.md` ({len(rev_hits)} z {rev_total}):")
+        for ticket_id, rel_path, ln, term in rev_hits:
+            lines.append(f"  - `{rel_path}:{ln}` ({ticket_id}) — `{term}`")
+
+    fu_hits, fu_total = find_followup_mentions(search_terms, root=root, followups_path=followups_path, limit=MAX_IMPACT_ITEMS)
+    if not fu_hits:
+        lines.append("- Otevřené položky `follow-ups.md`: žádné zmínky.")
+    else:
+        lines.append(f"- Otevřené položky `follow-ups.md` ({len(fu_hits)} z {fu_total}):")
+        for rel_path, ln, snippet in fu_hits:
+            lines.append(f"  - `{rel_path}:{ln}` — {snippet}")
+
+    return "\n".join(lines)
+
+
 def main():
     args = [a for a in sys.argv[1:] if not a.startswith("--")]
     if not args:
         sys.exit(__doc__)
     brief = brief_path(args[0])
     tracked = subprocess.run(["git", "ls-files"], cwd=ROOT, capture_output=True, text=True, encoding="utf-8").stdout.split()
+    include_ro = "--all" in sys.argv
+    if "--impact-only" in sys.argv:
+        print(build_impact_section(brief, root=ROOT, tracked=tracked, include_ro=include_ro))
+        return
     pages = read_pages()
     back = {p: [] for p in pages}
     outl = {}
@@ -134,7 +377,7 @@ def main():
         outl[p] = sorted({resolve(pages, l) for l in d["links"]} - {None, p})
         for q in outl[p]:
             back[q].append(p)
-    paths = parse_ownership(brief, "--all" in sys.argv)
+    paths = parse_ownership(brief, include_ro)
     missing, counted = [], 0
     lines = [f"### Knowledge pointers (generated by `tools/knowledge/brief-graph-check.py` from `{shown(brief)}`)", ""]
     pages_all, evidence = {}, []
@@ -176,6 +419,8 @@ def main():
     if evidence:
         lines.append(f"Evidence paths, not checked: {len(evidence)}.")
     lines.append(f"Coverage: {counted - len(missing)}/{counted} owned paths have a wiki page" + (f"; MISSING: {', '.join(f'`{m}`' for m in missing)}" if missing else "") + ".")
+    lines.append("")
+    lines.append(build_impact_section(brief, root=ROOT, tracked=tracked, include_ro=include_ro))
     print("\n".join(lines))
     if "--strict" in sys.argv and missing:
         sys.exit(1)

@@ -1,0 +1,64 @@
+{
+  "schema": "whatif-code-graph-cs.v1",
+  "roots": ["src"],
+  "files": {
+    "src/Core/OwnedService.cs": {
+      "sha256": "d5b8c0ce234ec33768c2263f7b6535c360222c78f30db99a661fb433228abfe7",
+      "symbols": 2
+    }
+  },
+  "symbols": [
+    {
+      "id": "src/Core/OwnedService.cs#type:OwnedService",
+      "kind": "class",
+      "name": "OwnedService",
+      "qname": "Fixtures.Core.OwnedService",
+      "file": "src/Core/OwnedService.cs",
+      "line": 2,
+      "endLine": 4
+    },
+    {
+      "id": "src/Core/OwnedService.cs#method:OwnedService.Run@3",
+      "kind": "method",
+      "name": "Run",
+      "qname": "Fixtures.Core.OwnedService.Run",
+      "file": "src/Core/OwnedService.cs",
+      "line": 3,
+      "endLine": 3
+    }
+  ],
+  "edges": [
+    {
+      "from": "src/Core/OwnedHelper.cs#method:Helper.Call@5",
+      "toName": "Run",
+      "type": "call",
+      "file": "src/Core/OwnedHelper.cs",
+      "line": 5,
+      "to": ["src/Core/OwnedService.cs#method:OwnedService.Run@3"]
+    },
+    {
+      "from": "src/External/CallerA.cs#method:CallerA.One@12",
+      "toName": "Run",
+      "type": "call",
+      "file": "src/External/CallerA.cs",
+      "line": 12,
+      "to": ["src/Core/OwnedService.cs#method:OwnedService.Run@3"]
+    },
+    {
+      "from": "src/External/CallerA.cs#method:CallerA.Two@18",
+      "toName": "Run",
+      "type": "call",
+      "file": "src/External/CallerA.cs",
+      "line": 18,
+      "to": ["src/Core/OwnedService.cs#method:OwnedService.Run@3"]
+    },
+    {
+      "from": "src/External/CallerB.cs#method:CallerB.Use@25",
+      "toName": "OwnedService",
+      "type": "type-ref",
+      "file": "src/External/CallerB.cs",
+      "line": 25,
+      "to": ["src/Core/OwnedService.cs#type:OwnedService"]
+    }
+  ]
+}
