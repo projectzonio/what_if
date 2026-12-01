@@ -32,6 +32,7 @@ Stav ticketů sem nepatří: `task_pool.json` (main checkout) / `rag-query.js --
 - [concept] agent-harness-traps — spočítané pasti harnessu: heredoc nad ~7,5k znaků, Read před Write, sleep, Monitor, PIL s -I, robocopy
 - [concept] external-tools-zonio — katalog externích Zonio nástrojů: úkon → příkaz → co odmítá, ověřeno nad race_game
 - [concept] obsidian-wiki-conventions — typy stránek, frontmatter, wikilinky, index/log; Obsidian jako vault, ne zdroj pravdy
+- [concept] memory-layer-hygiene — paměťová vrstva: jeden vlastník na pravidlo, audit rozporů/duplicit/mrtvých cest (audit-memory-layer.py, skill wi-cleanup), runner přílohy Claude/agy, subagenti wi-explore/wi-verify
 - [concept] orchestration-workflow — otestovaná pipeline orchestrátor → uživatel → worker (ADR-028), co se neosvědčilo, co zůstává uživateli
 - [concept] planetary-engine-research — stav architektonického výzkumu: osm GPT návrhů, čtyři blokátory baseline, PE/INT/C rejstříky, OQ/USER otázky
 - [concept] research-evidence — pravidla research ticketů proti AI slopu a AI pastem (třídy V/M/E/O), kapacita slotů ADR-035 (1 slot = 1 implementační / 3 research), externí workery ADR-036 (ChatGPT, intake do .planning/external), první dávka planet research

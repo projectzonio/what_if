@@ -5,8 +5,11 @@ sources:
   - .claude/skills/wi-orchestrator/SKILL.md
   - .claude/skills/wi-worker/SKILL.md
   - .claude/skills/wi-knowledge/SKILL.md
-updated: 2026-11-16
-last_verified: 2026-11-16
+  - .claude/skills/wi-cleanup/SKILL.md
+  - .claude/agents/wi-explore.md
+  - .claude/agents/wi-verify.md
+updated: 2026-12-01
+last_verified: 2026-12-01
 status: implemented
 aliases:
   - skilly
@@ -31,6 +34,14 @@ skill cituje v `sources`). Router se nepoužívá, karta je jen navigace ve výs
 | `wi-orchestrator` | převzetí orchestrace, review ticketu, approve, uvolnění ticketů, rework, handover, zpracování GPT výstupu, zdroje čtené odzadu | [[orchestration-workflow]], [[workflow-tools]], [[source-precedence]] |
 | `wi-worker` | práce na ticketu ve worktree: claim, výzkumný/architektonický výstup s citacemi, outbox, `pool.py review` | [[orchestration-workflow]], [[agent-harness-traps]], [[research-evidence]] |
 | `wi-knowledge` | RAG/graf/karty, transcripty (`export-sessions.js --session`), zápis wiki a skillu, evaluace | [[rag-knowledge-tools]], [[obsidian-wiki-conventions]] |
+| `wi-cleanup` | úklid paměťové vrstvy: rozpory, duplicity, mrtvé cesty, bajty převzetí; přesun pravidla k vlastníkovi | [[memory-layer-hygiene]] |
+
+Runner přílohy (co v Claude Code a v agy znamenají neutrální pokyny jádra):
+`.claude/skills/wi-orchestrator/references/runner-claude.md`, `runner-agy.md`.
+
+**Pojmenovaní subagenti** (PD-008, model připnutý ve frontmatteru): `.claude/agents/wi-explore.md`
+(haiku, čtecí průzkum → `path:line`) a `.claude/agents/wi-verify.md` (sonnet, ověření tvrzení,
+needituje). Používá je jen orchestrátor; verdikt nedeleguje.
 
 Skill `watch-the-watcher` (AI dohled nad pool-supervisorem) je v `D:/workspace/.claude/skills`, ne v repu.
 

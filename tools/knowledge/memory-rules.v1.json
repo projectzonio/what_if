@@ -1,0 +1,137 @@
+{
+  "version": 1,
+  "about": "Registr pravidel paměťové vrstvy What If (WI-054). Každé pravidlo má jednoho vlastníka (soubor#kotva); jinde smí stát jen odkaz kratší než pointer_max_chars. Nástroj: tools/knowledge/audit-memory-layer.py, postup: skill wi-cleanup, wiki: wiki/concept/memory-layer-hygiene.md.",
+  "pointer_max_chars": 300,
+  "scan": [
+    "AGENTS.md",
+    ".claude/skills/*/SKILL.md",
+    ".claude/skills/*/references/*.md",
+    ".claude/agents/*.md",
+    "agent_pool/README.md",
+    ".planning/what-if/README.md",
+    ".planning/what-if/docs/decisions.md",
+    "wiki/concept/orchestration-workflow.md",
+    "wiki/concept/external-tools-zonio.md",
+    "wiki/concept/memory-layer-hygiene.md",
+    "wiki/entity/agent-skills.md"
+  ],
+  "path_check": [
+    "AGENTS.md",
+    ".claude/skills/*/SKILL.md",
+    ".claude/skills/*/references/*.md",
+    ".claude/agents/*.md",
+    "agent_pool/README.md",
+    ".planning/what-if/README.md"
+  ],
+  "path_exceptions": [
+    {"pattern": "^research/worker-", "reason": "zakázaná cesta (PD-002): smazaná a v gitu zablokovaná, existovat nesmí"},
+    {"pattern": "^(?:D:/workspace/)?race_game", "reason": "druhý projekt, zmínka původu"},
+    {"pattern": "^D:/workspace/(?:zonio_app|\\.claude)/", "reason": "Zonio nástroje a sdílené skilly mimo repo; existenci hlídá wiki/concept/external-tools-zonio.md"},
+    {"pattern": "^~/\\.claude/projects/", "reason": "transcripty na C: (jen čtení), relace nemusí existovat"},
+    {"pattern": "^C:", "reason": "disk C: se nečte ani nepíše (PD-007), cesta je jen zákaz"},
+    {"pattern": "^(?:<worktree>/)?artifacts/", "reason": "git-ignored výstupy nástrojů a scratch, vznikají za běhu"},
+    {"pattern": "^agent/claude/", "reason": "název větve, ne cesta"},
+    {"pattern": "^agent_pool/\\.task_pool\\.lock$", "reason": "zámek pool.py, existuje jen během zápisu"},
+    {"pattern": "(?:^|/)(?:outbox|logs|inbox|state|memory)/<", "reason": "šablona cesty k jobu, vzniká za běhu"},
+    {"pattern": "^agent_pool/shared/(?:briefs|reviews|prompts)/WI-0xx", "reason": "šablona cesty k ticketu"},
+    {"pattern": "^\\.agents/skills/", "reason": "složka, kterou čte agy, v repu není (runner-agy.md)"}
+  ],
+  "takeover": {
+    "orchestrator": [
+      "AGENTS.md",
+      ".claude/skills/wi-orchestrator/SKILL.md",
+      "agent_pool/README.md",
+      ".planning/what-if/README.md",
+      ".planning/what-if/docs/decisions.md"
+    ],
+    "worker": [
+      "AGENTS.md",
+      ".claude/skills/wi-worker/SKILL.md",
+      ".planning/what-if/docs/decisions.md"
+    ]
+  },
+  "rules": [
+    {
+      "id": "sources",
+      "title": "Zdroje: platí jen research/gpt, worker-0N zakázané, audit/ a integration/ jen rejstřík ID",
+      "owner": ".planning/what-if/docs/decisions.md#PD-002",
+      "signature": ["research/gpt/", "worker-0N|W01", "(?:audit|integration)/"],
+      "facts": [{"name": "date", "regex": "(?:user|uživatel)\\w*,? (?P<v>\\d{4}-\\d{2}-\\d{2})"}],
+      "allowed_pointers": ["AGENTS.md", ".claude/skills/wi-orchestrator/SKILL.md", ".claude/skills/wi-worker/SKILL.md", ".planning/what-if/README.md"]
+    },
+    {
+      "id": "autonomy",
+      "title": "Autonomie: rutina se nepotvrzuje; uživateli patří ADR, acceptance, licence/data, instalace, C:, push, spuštění workerů",
+      "owner": ".planning/what-if/docs/decisions.md#PD-001",
+      "signature": ["(?i)licen", "(?i)instal", "(?i)\\bpush\\b"],
+      "allowed_pointers": ["AGENTS.md", ".claude/skills/wi-orchestrator/SKILL.md", ".claude/skills/wi-worker/SKILL.md"]
+    },
+    {
+      "id": "model-budget",
+      "title": "Model a rozpočet: Sonnet běžně, Opus jen kde ticket říká, Fable jen se svolením",
+      "owner": ".planning/what-if/docs/decisions.md#PD-004",
+      "signature": ["(?i)sonnet", "(?i)\\bopus\\b", "(?i)fable"],
+      "allowed_pointers": ["AGENTS.md", ".claude/skills/wi-orchestrator/SKILL.md"]
+    },
+    {
+      "id": "subagents",
+      "title": "Subagenti orchestrátora: model vždy připnutý (haiku/sonnet), jen čtou, verdikt nedelegovat",
+      "owner": ".planning/what-if/docs/decisions.md#PD-008",
+      "signature": ["(?i)subagent", "(?i)haiku", "(?i)sonnet"],
+      "allowed_pointers": ["AGENTS.md", ".claude/skills/wi-orchestrator/SKILL.md", ".claude/skills/wi-orchestrator/references/runner-claude.md", ".claude/agents/wi-explore.md", ".claude/agents/wi-verify.md", "wiki/entity/agent-skills.md"]
+    },
+    {
+      "id": "capacity",
+      "title": "Kapacita: 2 sloty, 1 slot = 1 implementační worker nebo 3 Research",
+      "owner": ".planning/what-if/docs/decisions.md#PD-005",
+      "signature": ["(?i)\\b\\d+ (?:worker )?(?:slots|sloty|slotů)\\b", "(?i)research"],
+      "facts": [{"name": "slots", "regex": "(?i)\\b(?P<v>\\d+) (?:worker )?(?:slots|sloty|slotů)\\b"}],
+      "allowed_pointers": ["AGENTS.md", ".claude/skills/wi-orchestrator/SKILL.md", "agent_pool/README.md"]
+    },
+    {
+      "id": "disk-c",
+      "title": "Disk C: nezapisovat a nemazat; TEMP/TMP/TMPDIR procesu na <worktree>/artifacts/tmp/temp",
+      "owner": ".planning/what-if/docs/decisions.md#PD-007",
+      "signature": ["C:", "TEMP", "(?i)zápis|nezapis|write|nothing on"],
+      "facts": [{"name": "temp-dir", "regex": "`(?P<v>[^`]*artifacts/tmp/temp)`"}],
+      "allowed_pointers": ["AGENTS.md", ".claude/skills/wi-worker/SKILL.md", ".claude/skills/wi-orchestrator/references/runner-claude.md", ".claude/skills/wi-orchestrator/references/runner-agy.md", ".claude/agents/wi-verify.md"]
+    },
+    {
+      "id": "outcome-acceptance",
+      "title": "Funkční akceptace: výsledkový test PASS/FAIL/INVALID RUN, reviewer ho spouští sám",
+      "owner": ".planning/what-if/docs/decisions.md#PD-009",
+      "signature": ["(?i)výsledkov|outcome", "INVALID RUN", "(?i)mock"],
+      "contradicts": ["(?i)there is no Unity ride", "(?i)no manual-test queue"],
+      "allowed_pointers": ["AGENTS.md", ".claude/skills/wi-orchestrator/SKILL.md"]
+    },
+    {
+      "id": "heredoc-write",
+      "title": "Soubor nad ~6 kB nástrojem pro zápis souborů, ne heredocem (příkaz nad ~7,5k znaků se usekne)",
+      "owner": "wiki/concept/agent-harness-traps.md#Pasti harnessu",
+      "signature": ["(?i)heredoc", "(?i)\\bwrite\\b|zápis"],
+      "facts": [{"name": "file-threshold", "regex": "~(?P<v>\\d+) ?kB"}],
+      "allowed_pointers": ["AGENTS.md", ".claude/skills/wi-orchestrator/references/runner-claude.md", ".claude/skills/wi-orchestrator/references/runner-agy.md"]
+    },
+    {
+      "id": "numbers-unmeasured",
+      "title": "Čísla nevymýšlet: každá hodnota je „návrh, nezměřeno“, dokud ji gate nezměřil",
+      "owner": "AGENTS.md#Never invent numbers",
+      "signature": ["návrh, nezměřeno", "(?i)invent|vymýšl|measured|změř"],
+      "allowed_pointers": [".claude/skills/wi-orchestrator/SKILL.md", ".claude/skills/wi-worker/SKILL.md", ".claude/agents/wi-verify.md"]
+    },
+    {
+      "id": "worker-launch",
+      "title": "Workery spouští uživatel nebo pool-supervisor; orchestrátor jen připraví brief, frontu a prompt",
+      "owner": "AGENTS.md#Worker launch",
+      "signature": ["(?i)starts? Claude|spouští Claude|launch(?:es)? workers|spouští workery", "(?i)supervisor|supervizor"],
+      "allowed_pointers": [".claude/skills/wi-orchestrator/SKILL.md", "agent_pool/README.md"]
+    },
+    {
+      "id": "runner",
+      "title": "Runner: Claude Code je výchozí, agy je volitelný podle limitů Claude (uživatel 2026-12-01); supervizor volí podle kvót, launch-line vypíše oba příkazy",
+      "owner": ".claude/skills/wi-orchestrator/references/runner-agy.md#Kdo volí runner",
+      "signature": ["(?i)\\bagy\\b", "(?i)quota|kvót", "(?i)runner"],
+      "allowed_pointers": [".claude/skills/wi-orchestrator/SKILL.md", ".claude/skills/wi-orchestrator/references/runner-claude.md"]
+    }
+  ]
+}

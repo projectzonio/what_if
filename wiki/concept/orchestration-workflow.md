@@ -9,6 +9,8 @@ sources:
   - agent_pool/shared/prompts/worker-rework.md
   - agent_pool/shared/prompts/orchestrator-review.md
   - tools/review/make-prompt.py
+  - .claude/skills/wi-orchestrator/SKILL.md
+  - .claude/skills/wi-worker/SKILL.md
 updated: 2026-10-24
 last_verified: 2026-10-24
 status: implemented
@@ -26,6 +28,9 @@ aliases:
 ---
 
 # Otestovaná workflow orchestrátor → uživatel → worker
+
+Historie z race_game (ID RG-*). Ve What If platí skilly `wi-orchestrator`, `wi-worker`
+a pravidla PD-xxx; jedno znění na pravidlo hlídá [[memory-layer-hygiene]].
 
 Stav k 2026-10-24, ověřený na ~20 ticketech (RG-027 … RG-087, 2026-10-18 … 10-24).
 Postup krok za krokem: skilly `rg-orchestrator` a `rg-worker`; pravidla: ADR-028 v
@@ -61,8 +66,8 @@ Postup krok za krokem: skilly `rg-orchestrator` a `rg-worker`; pravidla: ADR-028
 
 ## Co zůstává uživateli
 
-Ruční jízda a vizuální/zvukový verdikt (dávkou na integračním buildu), ADR, změna
-acceptance, licence a původ assetů, instalace, cokoli na C:, push, spuštění workerů.
+V race_game ruční jízda a vizuální/zvukový verdikt (dávkou na integračním buildu); ve
+What If seznam rozhodnutí uživatele vlastní PD-001 a výsledkový test PD-009.
 Když uživatel řekne „vypadá to dobře", worker okamžitě zastaví testy a zachytí stav
 (tag + kopie buildu) — RG-081 přišel o schválený stav pokračováním (2026-10-23).
 
