@@ -58,7 +58,7 @@
 | [WI-052](tasks/WI-052.md) | done | P1 | W2 | claude/sonnet | WI-051 | Zonio Lab (Realita 1): procedurální 3D generátor desek, modulů a protoboardů v Unity |
 | [WI-053](tasks/WI-053.md) | done | P1 | W2 | claude/sonnet | WI-052 | Zonio Lab (Realita 1): Dupont vodiče a napojení na lokální zapojení a ZonioUnitLinkDef |
 | [WI-054](tasks/WI-054.md) | done | P0 | W3 | claude/sonnet | — | Paměťová vrstva: úklid rozporů a duplicit, neutrální jádro + runner přílohy, skill wi-cleanup a pojmenovaní subagenti |
-| [WI-055](tasks/WI-055.md) | review | P0 | W3 | claude/sonnet | — | QA prostředí Dílny: kanonický spouštěč labu, logy serveru a klienta, výsledkový oracle cestou hráče, skill wi-qa |
+| [WI-055](tasks/WI-055.md) | done | P0 | W3 | claude/sonnet | — | QA prostředí Dílny: kanonický spouštěč labu, logy serveru a klienta, výsledkový oracle cestou hráče, skill wi-qa |
 | [WI-056](tasks/WI-056.md) | todo | P0 | W3 | claude/sonnet | WI-055 | Dílna: příkazová konzole vlevo dole (L2J styl), vyskakovací okna, log view; pravé panely zrušeny |
 | [WI-057](tasks/WI-057.md) | done | P1 | W3 | claude/sonnet | — | Dílna (research): per-unit telemetrie a ovládání ze Zonio (Home Sim, fw-lab, MQTT) a zařízení v místnosti (světla, žaluzie, meteostanice, stůl) |
 | [WI-058](tasks/WI-058.md) | done | P1 | W2 | claude/sonnet | — | Elektro R1 (research): FVE, backup/EPS SolaX master/slave bez paralel boxu, nn generátory a kontrakt elektro služby ↔ solax_project |

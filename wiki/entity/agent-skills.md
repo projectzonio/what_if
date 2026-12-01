@@ -8,6 +8,8 @@ sources:
   - .claude/skills/wi-cleanup/SKILL.md
   - .claude/agents/wi-explore.md
   - .claude/agents/wi-verify.md
+  - .claude/skills/wi-qa/SKILL.md
+  - .claude/agents/wi-qa-run.md
 updated: 2026-12-01
 last_verified: 2026-12-01
 status: implemented
@@ -35,13 +37,12 @@ skill cituje v `sources`). Router se nepoužívá, karta je jen navigace ve výs
 | `wi-worker` | práce na ticketu ve worktree: claim, výzkumný/architektonický výstup s citacemi, outbox, `pool.py review` | [[orchestration-workflow]], [[agent-harness-traps]], [[research-evidence]] |
 | `wi-knowledge` | RAG/graf/karty, transcripty (`export-sessions.js --session`), zápis wiki a skillu, evaluace | [[rag-knowledge-tools]], [[obsidian-wiki-conventions]] |
 | `wi-cleanup` | úklid paměťové vrstvy: rozpory, duplicity, mrtvé cesty, bajty převzetí; přesun pravidla k vlastníkovi | [[memory-layer-hygiene]] |
+| `wi-qa` | výsledkový test Dílny a herních ticketů (PD-009): `run-lab.ps1`, oracle cestou hráče, PASS/FAIL/INVALID RUN, šablona acceptance (WI-055) | [[workshop]], [[orchestration-workflow]] |
 
 Runner přílohy (co v Claude Code a v agy znamenají neutrální pokyny jádra):
 `.claude/skills/wi-orchestrator/references/runner-claude.md`, `runner-agy.md`.
 
-**Pojmenovaní subagenti** (PD-008, model připnutý ve frontmatteru): `.claude/agents/wi-explore.md`
-(haiku, čtecí průzkum → `path:line`) a `.claude/agents/wi-verify.md` (sonnet, ověření tvrzení,
-needituje). Používá je jen orchestrátor; verdikt nedeleguje.
+**Pojmenovaní subagenti:** pravidlo vlastní PD-008; definice `.claude/agents/` (`wi-explore`, `wi-verify`, `wi-qa-run` z WI-055).
 
 Skill `watch-the-watcher` (AI dohled nad pool-supervisorem) je v `D:/workspace/.claude/skills`, ne v repu.
 

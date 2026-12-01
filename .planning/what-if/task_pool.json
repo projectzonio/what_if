@@ -2770,7 +2770,7 @@
       "title": "QA prostředí Dílny: kanonický spouštěč labu, logy serveru a klienta, výsledkový oracle cestou hráče, skill wi-qa",
       "phase": "W3",
       "priority": "P0",
-      "status": "review",
+      "status": "done",
       "dependencies": [],
       "role": "Implementation",
       "effort": "L",
@@ -2795,7 +2795,8 @@
       "write_scope": "tools/whatif-workshop/run-lab.ps1, tools/whatif-workshop/run-manual.ps1, tools/whatif-workshop/lab-oracle.ps1, tools/whatif-workshop/oracle/**, engine-unity/WhatIf/Assets/Scripts/Workshop/WorkshopAutomation.cs, engine-unity/WhatIf/Assets/Scripts/Workshop/WorkshopOptions.cs, engine-unity/WhatIf/Assets/Scripts/Workshop/ZonioHudPanel.cs, engine-unity/WhatIf/Assets/Scripts/Workshop/WorkshopUiLog.cs, engine-unity/WhatIf/Assets/Scripts/Workshop/WorkshopUiLog.cs.meta, src/WhatIf.Workshop.Server/WorkshopServerHost.cs, src/WhatIf.Workshop.Server/Program.cs, src/WhatIf.Workshop.Server/RequestLog.cs, tests/WhatIf.Workshop.Server.Tests/**, .claude/skills/wi-qa/**, .claude/agents/wi-qa-run.md",
       "risks": "Screenshot z hráče: PrintWindow vrací bílé okno (follow-ups WI-017) — použít ScreenCapture uvnitř klienta. GPU-bound.",
       "evidence": [
-        "agent_pool/agents/claude/outbox/20261201T133731425606Z_WI-055.md"
+        "agent_pool/agents/claude/outbox/20261201T133731425606Z_WI-055.md",
+        "agent_pool/shared/reviews/WI-055.md"
       ],
       "dispatch": {
         "job_id": "20261201T133731425606Z_WI-055",
@@ -2806,7 +2807,8 @@
         "started_at": "2026-12-01T14:58:16Z",
         "completed_at": "2026-12-01T15:37:06Z"
       },
-      "evidence_branch": "agent/claude/WI-055"
+      "reviewer": "claude-opus-orchestrator",
+      "reviewed_at": "2026-12-01T19:45:32Z"
     },
     {
       "id": "WI-056",
