@@ -59,7 +59,8 @@ if ($verdict -eq 'PASS') {
     $srvPosts = @(Select-Lines $paths.serverLog ' http  POST ' 1000).Count
     $checks += "client POSTs=$clientPosts, server log POST lines=$srvPosts"
     if ($verdict -eq 'PASS' -and $clientPosts -gt 0 -and $srvPosts -eq 0) { $verdict = 'INVALID RUN'; $reason = "client PASS with $clientPosts POST(s) but the server log has none" }
-    if ($verdict -eq 'PASS' -and (Get-Prop $info 'upstream' '') -eq 'none') { $verdict = 'INVALID RUN'; $reason = 'PASS without upstream is impossible for a Reality 1 scenario' }
+    $runMode = Get-Prop $info 'mode' 'reality1'
+    if ($verdict -eq 'PASS' -and $runMode -eq 'reality1' -and (Get-Prop $info 'upstream' '') -eq 'none') { $verdict = 'INVALID RUN'; $reason = 'PASS without upstream is impossible for a Reality 1 scenario' }
 }
 
 $evidence = @()

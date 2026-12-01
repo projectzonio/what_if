@@ -1,4 +1,4 @@
-# Canonical Workshop lab launcher (WI-055): repo version of the user's local_tools/workshop-lab/play.ps1.
+﻿# Canonical Workshop lab launcher (WI-055): repo version of the user's local_tools/workshop-lab/play.ps1.
 # Starts the Zonio upstream (whole Zonio sim stack, fw_twin viz/server.mjs, the What If mock, or nothing), WhatIf.Workshop.Server with the
 # right modules file + upstream URL + request log, then WhatIfWorkshop.exe with -logFile in the run directory. Stops ONLY the processes it
 # started itself (PIDs recorded in run-info.json; the Zonio stack via its own token-matched `down`).
@@ -31,18 +31,31 @@ param(
     [switch]$DryRun,
     [string]$RunDir = '',                 # default <repo>/artifacts/workshop-lab/runs/<runId> (git-ignored)
     [string]$Oracle = '',                 # scenario JSON (tools/whatif-workshop/oracle/*.json)
-    [ValidateSet('', 'create-no-listener', 'cover-build-panel')]
+    [ValidateSet('', 'create-no-listener', 'cover-build-panel', 'spawn-broken', 'cover-popup')]
     [string]$OracleMutant = '',
     [int]$OracleTimeoutS = 300,           # whole client run; exceeded = player killed, INVALID RUN
     [string]$DashboardUrl = '',           # server --zonio-dashboard-url (default of the server: https://localhost:3000/home.html)
     [ValidateSet('debug', 'info', 'warn', 'error')]
     [string]$LogLevel = 'info',           # server request log and client UI log
     [switch]$NoBuild,
-    [string]$RepoRoot = ''                # default: the repo this script lives in
+    [switch]$MockReadOnly,                # run mock-zonio-upstream.mjs with MOCK_READONLY=1
+    [string]$RepoRoot = '',               # default: the repo this script lives in
+    [string]$ZonioEnvPath = '',           # optional override for zonio_app .env (WI-067 preflight)
+    [switch]$FunctionsOnly                # dot-source helper functions only (used by tests)
 )
 
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
+
+function Test-HttpOk([string]$Url) {
+    try { return (Invoke-WebRequest -Uri $Url -UseBasicParsing -TimeoutSec 2).StatusCode -eq 200 } catch { return $false }
+}
+
+function Get-UpstreamHealthUrl([string]$UpstreamKind, [string]$VizBaseUrl) {
+    return "$($VizBaseUrl.TrimEnd('/'))/ai/v1/health"
+}
+
+if ($FunctionsOnly) { return }
 
 if (-not $RepoRoot) { $RepoRoot = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path }
 $zonioRoot = 'D:\workspace\zonio_app'
@@ -81,7 +94,7 @@ if ($RunDir.StartsWith('C:', [StringComparison]::OrdinalIgnoreCase)) { throw "Ru
 $upstreamWhat = switch ($Upstream) {
     'zonio' { "zonio-stack up --profile sim (app 3000, solax 3002/3003, home-sim 5204, fw-lab $VizPort, MQTT 1883)" }
     'viz'   { "node $vizScript (PORT=$VizPort)" }
-    'mock'  { "node $mockScript (MOCK_ZONIO_PORT=$VizPort)" }
+    'mock'  { "node $mockScript (MOCK_ZONIO_PORT=$VizPort$(if ($MockReadOnly) { ', MOCK_READONLY=1' }))" }
     'none'  { "nothing; server still points at $vizBase, which must be free" }
 }
 $plan = @(
@@ -99,7 +112,17 @@ $plan = @(
     "  TEMP:       $tempDir (PD-007)",
     "  Cleanup:    only PIDs started by this run (+ zonio-stack down if this run started it)"
 )
-if ($DryRun) { $plan; exit 0 }
+$zonioPreflightScript = Join-Path $PSScriptRoot 'zonio-preflight.ps1'
+if ($DryRun) {
+    $plan
+    if ($Mode -eq 'reality1' -and $Upstream -eq 'zonio') {
+        $pfArgs = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $zonioPreflightScript, '-Phase', 'env', '-DryRun')
+        if ($ZonioEnvPath) { $pfArgs += @('-EnvPath', $ZonioEnvPath) }
+        & powershell @pfArgs
+        if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    }
+    exit 0
+}
 
 if (-not (Test-Path $Exe)) { throw "WhatIfWorkshop.exe not found: $Exe (tools/whatif-workshop/build-client.ps1, or -Exe)" }
 if ($Mode -eq 'reality1' -and $Upstream -eq 'zonio' -and -not (Test-Path $zonioStackScript)) { throw "Zonio stack script not found: $zonioStackScript" }
@@ -109,10 +132,6 @@ New-Item -ItemType Directory -Force $RunDir, $stateDir, $tempDir | Out-Null
 $env:TEMP = $tempDir; $env:TMP = $tempDir; $env:TMPDIR = $tempDir
 $plan | Set-Content -Encoding utf8 (Join-Path $RunDir 'plan.txt')
 $plan | Out-Host
-
-function Test-HttpOk([string]$Url) {
-    try { return (Invoke-WebRequest -Uri $Url -UseBasicParsing -TimeoutSec 2).StatusCode -eq 200 } catch { return $false }
-}
 
 function Test-TcpPort([string]$HostName, [int]$Port) {
     $client = $null
@@ -130,7 +149,7 @@ function Wait-Until([scriptblock]$Cond, [int]$Tries = 40, [int]$SleepMs = 250) {
 }
 
 $info = [ordered]@{
-    schema = 'wi055-lab-run-1'; runId = $runId; runDir = $RunDir; mode = $Mode; upstream = $Upstream; vizPort = $VizPort; serverPort = $ServerPort
+    schema = 'wi055-lab-run-1'; runId = $runId; runDir = $RunDir; mode = $Mode; upstream = $Upstream; mockReadOnly = $MockReadOnly.IsPresent; vizPort = $VizPort; serverPort = $ServerPort
     preset = $Preset; oracle = $Oracle; oracleMutant = $OracleMutant; exe = $Exe; startedUtc = (Get-Date).ToUniversalTime().ToString('o')
     upstreamReady = $false; serverReady = $false; started = @(); notes = @(); playerExit = $null; playerTimedOut = $false
 }
@@ -154,6 +173,11 @@ try {
         $info.notes += "upstream none: $vizBase free at start"
     }
     elseif ($Mode -eq 'reality1' -and $Upstream -eq 'zonio') {
+        $pfEnvArgs = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $zonioPreflightScript, '-Phase', 'env', '-RunDir', $RunDir)
+        if ($ZonioEnvPath) { $pfEnvArgs += @('-EnvPath', $ZonioEnvPath) }
+        & powershell @pfEnvArgs
+        if ($LASTEXITCODE -ne 0) { throw "Zonio preflight INVALID RUN (see $RunDir\preflight.json)" }
+
         if (-not (Test-TcpPort '127.0.0.1' 1883)) {
             $mosq = Get-Command 'mosquitto' -ErrorAction SilentlyContinue
             $mosqExe = if ($mosq) { $mosq.Source } elseif (Test-Path 'C:\Program Files\mosquitto\mosquitto.exe') { 'C:\Program Files\mosquitto\mosquitto.exe' } else { $null }
@@ -184,12 +208,16 @@ try {
             }
         }
         if (-not (Wait-Until { Test-HttpOk "$vizBase/ai/v1/health" } 40 250)) { throw "Zonio fw-lab does not answer on $vizBase/ai/v1/health" }
+        $pfPostArgs = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $zonioPreflightScript, '-Phase', 'post', '-RunDir', $RunDir, '-VizPort', "$VizPort")
+        if ($ZonioEnvPath) { $pfPostArgs += @('-EnvPath', $ZonioEnvPath) }
+        & powershell @pfPostArgs
+        if ($LASTEXITCODE -ne 0) { throw "Zonio post-start readiness INVALID RUN (see $RunDir\preflight.json)" }
     }
     elseif ($Mode -eq 'reality1') {
-        $healthUrl = if ($Upstream -eq 'viz') { "$vizBase/ai/v1/health" } else { "$vizBase/ai/v1/state" }
+        $healthUrl = Get-UpstreamHealthUrl $Upstream $vizBase
         if (Test-HttpOk $healthUrl) { $info.notes += "upstream already answers on $vizBase (not ours)" }
         else {
-            $saved = @{}; foreach ($n in 'PORT', 'MQTT_BROKER_URL', 'MQTT_BROKER_PORT', 'MOCK_ZONIO_PORT') { $saved[$n] = [Environment]::GetEnvironmentVariable($n) }
+            $saved = @{}; foreach ($n in 'PORT', 'MQTT_BROKER_URL', 'MQTT_BROKER_PORT', 'MOCK_ZONIO_PORT', 'MOCK_READONLY') { $saved[$n] = [Environment]::GetEnvironmentVariable($n) }
             try {
                 if ($Upstream -eq 'viz') {
                     $env:PORT = "$VizPort"; $env:MQTT_BROKER_URL = '127.0.0.1'; $env:MQTT_BROKER_PORT = '1883'
@@ -199,7 +227,8 @@ try {
                 } else {
                     # the mock reads its port ONLY from MOCK_ZONIO_PORT (mock-zonio-upstream.mjs:4); a --port argument is ignored
                     $env:MOCK_ZONIO_PORT = "$VizPort"
-                    Write-Host "[lab] starting mock-zonio-upstream.mjs on $vizBase"
+                    if ($MockReadOnly) { $env:MOCK_READONLY = '1' } else { Remove-Item Env:MOCK_READONLY -ErrorAction SilentlyContinue }
+                    Write-Host "[lab] starting mock-zonio-upstream.mjs on $vizBase$(if ($MockReadOnly) { ' (read-only)' })"
                     $vp = Start-Process 'node' -ArgumentList @("`"$mockScript`"") -WorkingDirectory $RepoRoot -RedirectStandardOutput (Join-Path $RunDir 'upstream-mock.log') -RedirectStandardError (Join-Path $RunDir 'upstream-mock.err.log') -WindowStyle Minimized -PassThru
                     Add-Started $vp 'mock-zonio-upstream.mjs'
                 }
