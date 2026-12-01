@@ -3034,7 +3034,7 @@
       "title": "Review brány: approve jen s verdiktem ke každému acceptance kritériu, kontrola necommitnutého stavu poolu, tests/knowledge v test.ps1",
       "phase": "W3",
       "priority": "P0",
-      "status": "todo",
+      "status": "review",
       "dependencies": [],
       "role": "Implementation",
       "effort": "M",
@@ -3060,9 +3060,15 @@
         "job_id": "20261201T154123606431Z_WI-062",
         "agent": "claude",
         "model": "sonnet",
-        "status": "pending",
-        "created_at": "2026-12-01T15:41:23Z"
-      }
+        "status": "complete",
+        "created_at": "2026-12-01T15:41:23Z",
+        "started_at": "2026-12-01T15:42:23Z",
+        "completed_at": "2026-12-01T15:52:04Z"
+      },
+      "evidence": [
+        "agent_pool/agents/claude/outbox/20261201T154123606431Z_WI-062.md"
+      ],
+      "evidence_branch": "agent/claude/WI-062"
     },
     {
       "id": "WI-063",
