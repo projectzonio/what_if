@@ -1,0 +1,49 @@
+{
+  "schema": "wi055-oracle-1",
+  "name": "create-link-remove",
+  "description": "Reality 1 player path through the uGUI build panel (ZonioBuildPanel): build two units, link them, remove one. Every click goes through the real EventSystem raycast with an unlocked cursor; every outcome is read from client state, the UI log and the server request log.",
+  "timeoutS": 240,
+  "requires": ["reality1", "upstreamLive", "canAssemble"],
+  "steps": [
+    { "type": "waitReady", "timeoutS": 90 },
+    { "type": "click", "path": "ZonioBuildPanelCanvas/BuildPanel/Btn_Build Unit in Slot", "expectBlocked": true,
+      "note": "negative control: the client starts with a locked cursor (WorkshopBootstrap.cs:79), a player cannot click before Tab (defect U2)" },
+    { "type": "cursor", "action": "unlock", "note": "the effect of Tab (WorkshopWalker.cs:62)" },
+    { "type": "screenshot", "name": "01-ready-unlocked" },
+
+    { "type": "click", "path": "ZonioBuildPanelCanvas/BuildPanel/Btn_>", "nth": 1,
+      "note": "Family '>' once: families come sorted from the upstream (viz 2026-12-01: ambient_light, blind, ...); ambient_light needs gate provisioning and creates more than one unit, blind is a plain seeded unit" },
+    { "type": "expect", "timeoutS": 5, "checks": [ "text(ZonioBuildPanelCanvas/BuildPanel/SelText)~Family: blind (seeded)" ] },
+
+    { "type": "click", "path": "ZonioBuildPanelCanvas/BuildPanel/Btn_Build Unit in Slot" },
+    { "type": "expect", "timeoutS": 60, "checks": [
+        "uiLog~ZonioBuildPanelCanvas/BuildPanel/Btn_Build Unit in Slot label=",
+        "lastPostStatus>=200", "lastPostStatus<=299",
+        "serverLog~POST /v0/zonio/units status=2",
+        "requestOperation~create", "requestStatus=confirmed",
+        "unitsDelta=1",
+        "text(ZonioBuildPanelCanvas/BuildPanel/RequestStatus)~confirmed" ] },
+
+    { "type": "click", "path": "ZonioBuildPanelCanvas/BuildPanel/Btn_Build Unit in Slot" },
+    { "type": "expect", "timeoutS": 60, "checks": [
+        "serverLog~POST /v0/zonio/units status=2",
+        "requestOperation~create", "requestStatus=confirmed",
+        "unitsDelta=2" ] },
+    { "type": "screenshot", "name": "02-two-units" },
+
+    { "type": "click", "path": "ZonioBuildPanelCanvas/BuildPanel/Btn_>", "nth": 4,
+      "note": "Target '>' (selector rows in panel order: Family, Slot, Unit, Target, Link) so that Unit != Target" },
+    { "type": "click", "path": "ZonioBuildPanelCanvas/BuildPanel/Btn_Link Unit -> Target" },
+    { "type": "expect", "timeoutS": 60, "checks": [
+        "serverLog~POST /v0/zonio/links status=2",
+        "requestOperation~link", "requestStatus=confirmed",
+        "linksDelta>=1" ] },
+    { "type": "screenshot", "name": "03-linked" },
+
+    { "type": "click", "path": "ZonioBuildPanelCanvas/BuildPanel/Btn_Remove Unit" },
+    { "type": "expect", "timeoutS": 60, "checks": [
+        "serverLog~/remove status=2",
+        "requestOperation~remove", "requestStatus=confirmed",
+        "unitsDelta=1" ] }
+  ]
+}

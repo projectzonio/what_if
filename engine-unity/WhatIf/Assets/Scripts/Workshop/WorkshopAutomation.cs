@@ -6,6 +6,8 @@ using System.Globalization;
 using System.IO;
 using System.Text;
 using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.UI;
 using Debug = UnityEngine.Debug;
 
 namespace WhatIf.Workshop.Client
@@ -16,13 +18,39 @@ namespace WhatIf.Workshop.Client
     ///   --workshop-demo   floor 0 at the elevator, ride to 5 (hall), ride to 107, screenshots of each, then quit; the rides use the same request path as a player;
     ///   --workshop-measure  frame-time series: N s at floor 0, ride to 5, N s there, JSON with P50/P95/P99/max, then quit. The camera turns 20 deg/s so the
     ///                       whole floor is sampled. VSync is switched off for the measurement (player-local, not a project setting).
+    ///   --oracle-scenario  WI-055 outcome oracle along the PLAYER's path (see the "outcome oracle" region below and .claude/skills/wi-qa/SKILL.md).
+    ///                      Unlike the modes above it does not switch the client into automation mode: the cursor starts locked, input is on,
+    ///                      and a button counts as clicked only if a real pointer at its centre would reach it.
     /// </summary>
     public sealed class WorkshopAutomation : MonoBehaviour
     {
         public WorkshopBootstrap Boot;
 
+        /// <summary>Set by <see cref="OracleAutoStart"/>: this instance runs only the oracle scenario.</summary>
+        public bool OracleOnly;
+
+        // The oracle must not go through WorkshopBootstrap's automation switch (that would unlock the cursor and turn input off,
+        // i.e. test a different client than the player gets). It is attached here, after the scene loaded, only when the flag is present.
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+        static void OracleAutoStart()
+        {
+            string[] args = Environment.GetCommandLineArgs();
+            if (Array.IndexOf(args, "--oracle-scenario") < 0) return;
+            var boot = FindFirstObjectByType<WorkshopBootstrap>();
+            if (boot == null) return;
+            var a = boot.gameObject.AddComponent<WorkshopAutomation>();
+            a.Boot = boot;
+            a.OracleOnly = true;
+        }
+
         IEnumerator Start()
         {
+            if (OracleOnly)
+            {
+                while (Boot.Options == null) yield return null;   // WorkshopBootstrap.Start parses the options
+                yield return Oracle();
+                yield break;
+            }
             var o = Boot.Options;
             if (o.ShotDir != null)
             {
@@ -380,5 +408,561 @@ namespace WhatIf.Workshop.Client
               .Append(", \"latency_definition\": \"Stopwatch delta from WS/HTTP sample receipt to ZonioHudPanel Update consumption\"")
               .Append(" }");
         }
+
+        #region WI-055 outcome oracle
+        // Scenario format (tools/whatif-workshop/oracle/*.json, documented in .claude/skills/wi-qa/SKILL.md):
+        //   { "schema": "wi055-oracle-1", "name": "...", "timeoutS": 240, "requires": ["reality1","upstreamLive","canAssemble"],
+        //     "steps": [ {"type":"waitReady","timeoutS":60}, {"type":"cursor","action":"unlock"},
+        //                {"type":"click","path":"ZonioBuildPanelCanvas/BuildPanel/Btn_Build Unit in Slot","nth":0,"expectBlocked":false},
+        //                {"type":"expect","timeoutS":20,"checks":["unitsDelta=1","requestStatus=confirmed","serverLog~POST /v0/zonio/units status=20"]},
+        //                {"type":"wait","timeoutS":1}, {"type":"screenshot","name":"after-create"} ] }
+        // Verdicts: PASS (every step ok), FAIL (a click was blocked or an expectation was not met in time),
+        // INVALID RUN (the precondition was not reproduced: no server, Reality 1 off, upstream not live, broken scenario, missing evidence).
+
+        enum StepOutcome { Ok, Fail, Invalid }
+        enum ClickOutcome { Clicked, Blocked, NotFound }
+
+        StepOutcome _stepOutcome;
+        string _stepDetail = "";
+        string _oracleOut;
+        int _baseUnits, _baseLinks;
+        string _reqIdAtClick = "";
+        long _srvLogPosAtClick, _uiLogPosAtClick;
+        int _postsAtClick;
+        readonly List<RaycastResult> _hits = new List<RaycastResult>(16);
+
+        IEnumerator Oracle()
+        {
+            var o = Boot.Options;
+            var result = new OracleClientResult
+            {
+                scenarioFile = o.OracleScenario ?? "",
+                mutant = o.OracleMutant ?? "",
+                startedUtc = DateTime.UtcNow.ToString("o", CultureInfo.InvariantCulture),
+                serverLog = o.OracleServerLog ?? "",
+                playerLog = o.PlayerLogFile ?? "",
+                resolution = Screen.width + "x" + Screen.height
+            };
+            _oracleOut = !string.IsNullOrEmpty(o.OracleOut) ? o.OracleOut
+                : (!string.IsNullOrEmpty(o.PlayerLogFile) && o.PlayerLogFile != "-" ? Path.GetDirectoryName(Path.GetFullPath(o.PlayerLogFile)) : null);
+            if (string.IsNullOrEmpty(_oracleOut))
+            {
+                // no output directory: never fall back to persistentDataPath (C:, PD-007)
+                Debug.Log("WORKSHOP oracle INVALID RUN: no --oracle-out and no -logFile");
+                Quit(3);
+                yield break;
+            }
+            Directory.CreateDirectory(_oracleOut);
+
+            OracleScenarioDef sc = null;
+            string loadErr = null;
+            try { sc = JsonUtility.FromJson<OracleScenarioDef>(File.ReadAllText(o.OracleScenario)); }
+            catch (Exception e) { loadErr = e.GetType().Name + ": " + e.Message; }
+            if (sc == null || sc.steps == null || sc.steps.Length == 0) loadErr = loadErr ?? "scenario has no steps";
+
+            var steps = new List<OracleStepResult>();
+            string verdict = null, reason = "";
+            int failedStep = -1;
+            if (loadErr != null)
+            {
+                verdict = "INVALID RUN"; reason = "scenario unreadable: " + loadErr;
+            }
+            else
+            {
+                result.scenario = sc.name ?? "";
+                WorkshopUiLog.Info("oracle", "start scenario=" + sc.name + " file=" + o.OracleScenario + " steps=" + sc.steps.Length
+                    + " mutant=" + (string.IsNullOrEmpty(o.OracleMutant) ? "-" : o.OracleMutant) + " out=" + _oracleOut);
+                float t0 = Time.realtimeSinceStartup;
+                for (int i = 0; i < sc.steps.Length; i++)
+                {
+                    var st = sc.steps[i] ?? new OracleStepDef();
+                    var sr = new OracleStepResult { index = i, type = st.type ?? "" };
+                    if (Time.realtimeSinceStartup - t0 > sc.timeoutS)
+                    {
+                        _stepOutcome = StepOutcome.Invalid; _stepDetail = "scenario timeout " + sc.timeoutS.ToString("F0", CultureInfo.InvariantCulture) + " s";
+                    }
+                    else
+                    {
+                        _stepOutcome = StepOutcome.Ok; _stepDetail = "";
+                        yield return RunStep(st, sc);
+                    }
+                    sr.result = _stepOutcome == StepOutcome.Ok ? "ok" : (_stepOutcome == StepOutcome.Fail ? "fail" : "invalid");
+                    sr.detail = _stepDetail;
+                    sr.tS = Time.realtimeSinceStartup - t0;
+                    steps.Add(sr);
+                    WorkshopUiLog.Write(_stepOutcome == StepOutcome.Ok ? WorkshopUiLog.Level.Info : WorkshopUiLog.Level.Warn, "oracle",
+                        "step " + i + " " + st.type + " " + sr.result + " :: " + _stepDetail);
+                    if (_stepOutcome != StepOutcome.Ok)
+                    {
+                        verdict = _stepOutcome == StepOutcome.Fail ? "FAIL" : "INVALID RUN";
+                        reason = "step " + i + " (" + st.type + "): " + _stepDetail;
+                        failedStep = i;
+                        break;
+                    }
+                }
+                if (verdict == null) { verdict = "PASS"; reason = "all " + sc.steps.Length + " steps ok"; }
+            }
+
+            // evidence: the final screen is always captured, also on FAIL (what the player saw)
+            yield return Shot(_oracleOut, "oracle-final");
+            string shot = Path.Combine(_oracleOut, "oracle-final.png");
+            result.screenshot = File.Exists(shot) ? shot : "";
+            if (verdict == "PASS" && result.screenshot.Length == 0) { verdict = "INVALID RUN"; reason = "screenshot missing"; }
+            if (verdict == "PASS" && string.IsNullOrEmpty(WorkshopUiLog.FilePath)) { verdict = "INVALID RUN"; reason = "UI log missing (no -logFile / --workshop-ui-log)"; }
+
+            result.verdict = verdict;
+            result.reason = reason;
+            result.failedStep = failedStep;
+            result.steps = steps.ToArray();
+            result.uiLog = WorkshopUiLog.FilePath ?? "";
+            result.clicks = WorkshopUiLog.ClickCount;
+            result.posts = WorkshopUiLog.PostCount;
+            result.baselineUnits = _baseUnits;
+            result.baselineLinks = _baseLinks;
+            result.finalUnits = Boot.Zonio != null ? ActiveUnits() : -1;
+            result.finalLinks = Boot.Zonio != null ? ActiveLinks() : -1;
+            result.finishedUtc = DateTime.UtcNow.ToString("o", CultureInfo.InvariantCulture);
+            File.WriteAllText(Path.Combine(_oracleOut, "oracle-client.json"), JsonUtility.ToJson(result, true));
+            WorkshopUiLog.Write(verdict == "PASS" ? WorkshopUiLog.Level.Info : WorkshopUiLog.Level.Warn, "oracle", "verdict " + verdict + " :: " + reason);
+            Debug.Log("WORKSHOP oracle verdict " + verdict + " :: " + reason);
+            Quit(verdict == "PASS" ? 0 : (verdict == "FAIL" ? 1 : 3));
+        }
+
+        IEnumerator RunStep(OracleStepDef st, OracleScenarioDef sc)
+        {
+            switch (st.type)
+            {
+                case "waitReady": yield return StepWaitReady(st, sc); break;
+                case "cursor":
+                    if (st.action == "unlock") { Cursor.lockState = CursorLockMode.None; Cursor.visible = true; }   // = the effect of Tab (WorkshopWalker.Update)
+                    else if (st.action == "lock") { Cursor.lockState = CursorLockMode.Locked; Cursor.visible = false; }
+                    else { _stepOutcome = StepOutcome.Invalid; _stepDetail = "cursor action must be unlock|lock"; yield break; }
+                    yield return null;
+                    _stepDetail = "cursor " + Cursor.lockState;
+                    break;
+                case "click":
+                    MarkClick();
+                    ClickOutcome co = TryClick(st, out string cd);
+                    if (st.expectBlocked)
+                    {
+                        if (co == ClickOutcome.Blocked) _stepDetail = "blocked as expected: " + cd;
+                        else { _stepOutcome = co == ClickOutcome.NotFound ? StepOutcome.Invalid : StepOutcome.Fail; _stepDetail = "expected blocked, got " + co + ": " + cd; }
+                    }
+                    else if (co == ClickOutcome.Clicked) _stepDetail = cd;
+                    else { _stepOutcome = co == ClickOutcome.NotFound ? StepOutcome.Invalid : StepOutcome.Fail; _stepDetail = co + ": " + cd; }
+                    yield return null;
+                    break;
+                case "expect": yield return StepExpect(st); break;
+                case "wait": yield return new WaitForSecondsRealtime(Mathf.Max(0f, st.timeoutS)); _stepDetail = "waited " + st.timeoutS.ToString("F1", CultureInfo.InvariantCulture) + " s"; break;
+                case "screenshot":
+                    string nm = string.IsNullOrEmpty(st.name) ? "step" : st.name;
+                    yield return Shot(_oracleOut, nm);
+                    _stepDetail = Path.Combine(_oracleOut, nm + ".png");
+                    break;
+                default: _stepOutcome = StepOutcome.Invalid; _stepDetail = "unknown step type '" + st.type + "'"; break;
+            }
+        }
+
+        IEnumerator StepWaitReady(OracleStepDef st, OracleScenarioDef sc)
+        {
+            float timeout = st.timeoutS > 0f ? st.timeoutS : 60f;
+            float t0 = Time.realtimeSinceStartup;
+            while (Boot.Phase != WorkshopBootstrap.PhaseKind.Ready && Time.realtimeSinceStartup - t0 < timeout) yield return null;
+            if (Boot.Phase != WorkshopBootstrap.PhaseKind.Ready) { _stepOutcome = StepOutcome.Invalid; _stepDetail = "Workshop server not ready: " + Boot.ErrorText.Replace('\n', ' '); yield break; }
+            while ((Boot.Zonio == null || !Boot.Zonio.Probed || (Boot.Zonio.Reality1Enabled && !Boot.Zonio.UnitsProbed)) && Time.realtimeSinceStartup - t0 < timeout) yield return null;
+
+            string unmet = UnmetRequirements(sc.requires);
+            while (unmet.Length > 0 && Time.realtimeSinceStartup - t0 < timeout)
+            {
+                yield return new WaitForSecondsRealtime(0.25f);
+                unmet = UnmetRequirements(sc.requires);
+            }
+            if (unmet.Length > 0) { _stepOutcome = StepOutcome.Invalid; _stepDetail = "precondition not reproduced: " + unmet; yield break; }
+
+            // let the panels build their lists from the first units snapshot before anything is clicked
+            yield return new WaitForSecondsRealtime(1f);
+            if (!ApplyMutant(Boot.Options.OracleMutant, out string md)) { _stepOutcome = StepOutcome.Invalid; _stepDetail = md; yield break; }
+            _baseUnits = Boot.Zonio != null ? ActiveUnits() : 0;
+            _baseLinks = Boot.Zonio != null ? ActiveLinks() : 0;
+            var s = Boot.Zonio != null ? Boot.Zonio.LatestState : null;
+            _stepDetail = "ready units=" + _baseUnits + " links=" + _baseLinks + " conn=" + (s != null ? s.connectionState : "-")
+                + " canAssemble=" + (Boot.Zonio != null && Boot.Zonio.Capabilities != null && Boot.Zonio.Capabilities.canAssemble)
+                + " cursor=" + Cursor.lockState + (md.Length > 0 ? " " + md : "");
+        }
+
+        string UnmetRequirements(string[] reqs)
+        {
+            if (reqs == null) return "";
+            var z = Boot.Zonio;
+            var sb = new StringBuilder();
+            for (int i = 0; i < reqs.Length; i++)
+            {
+                switch (reqs[i])
+                {
+                    case "reality1":
+                        if (z == null || !z.Reality1Enabled) sb.Append("reality1=off (server without modules.reality1.v0.json: zonio-observer-disabled); ");
+                        break;
+                    case "upstreamLive":
+                        string conn = z != null && z.LatestState != null ? z.LatestState.connectionState : "(no state)";
+                        if (conn != "live") sb.Append("upstream connectionState=").Append(conn).Append("; ");
+                        break;
+                    case "canAssemble":
+                        if (z == null || z.Capabilities == null || !z.Capabilities.canAssemble)
+                            sb.Append("canAssemble=false rejectReason=").Append(z != null && z.Capabilities != null ? z.Capabilities.rejectReason : "-").Append("; ");
+                        break;
+                    default: sb.Append("unknown requirement '").Append(reqs[i]).Append("'; "); break;
+                }
+            }
+            return sb.ToString();
+        }
+
+        /// <summary>
+        /// Deliberately broken client (test-the-test: a check that cannot fail checks nothing). create-no-listener removes the handler of the
+        /// Build button (the click is logged, no POST leaves); cover-build-panel lays an invisible raycast blocker over the screen (the click
+        /// must be reported as covered).
+        /// </summary>
+        bool ApplyMutant(string mutant, out string detail)
+        {
+            detail = "";
+            if (string.IsNullOrEmpty(mutant)) return true;
+            if (mutant == "create-no-listener")
+            {
+                var b = FindButton("ZonioBuildPanelCanvas/BuildPanel/Btn_Build Unit in Slot", 0, out string why);
+                if (b == null) { detail = "mutant target missing: " + why; return false; }
+                b.onClick.RemoveAllListeners();
+                WorkshopUiLog.HookButton(b, true);   // keep the click visible in the UI log: the mutant breaks the handler, not the log
+                detail = "MUTANT create-no-listener applied";
+            }
+            else if (mutant == "cover-build-panel")
+            {
+                var go = new GameObject("OracleMutantCover");
+                var c = go.AddComponent<Canvas>(); c.renderMode = RenderMode.ScreenSpaceOverlay; c.sortingOrder = 1000;
+                go.AddComponent<GraphicRaycaster>();
+                var img = new GameObject("Blocker").AddComponent<Image>();
+                img.transform.SetParent(go.transform, false);
+                img.color = new Color(0f, 0f, 0f, 0f);
+                var rt = img.rectTransform; rt.anchorMin = Vector2.zero; rt.anchorMax = Vector2.one; rt.offsetMin = Vector2.zero; rt.offsetMax = Vector2.zero;
+                detail = "MUTANT cover-build-panel applied";
+            }
+            else { detail = "unknown mutant '" + mutant + "' (create-no-listener | cover-build-panel)"; return false; }
+            WorkshopUiLog.Warn("oracle", detail);
+            return true;
+        }
+
+        void MarkClick()
+        {
+            var z = Boot.Zonio;
+            _reqIdAtClick = z != null && z.LatestRequest != null ? z.LatestRequest.requestId : "";
+            _postsAtClick = WorkshopUiLog.PostCount;
+            _srvLogPosAtClick = FileLength(Boot.Options.OracleServerLog);
+            _uiLogPosAtClick = FileLength(WorkshopUiLog.FilePath);
+        }
+
+        static long FileLength(string path)
+        {
+            if (string.IsNullOrEmpty(path)) return 0;
+            try { return File.Exists(path) ? new FileInfo(path).Length : 0; } catch (IOException) { return 0; }
+        }
+
+        static string ReadFrom(string path, long pos)
+        {
+            using (var fs = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
+            {
+                if (pos > 0 && pos <= fs.Length) fs.Seek(pos, SeekOrigin.Begin);
+                using (var sr = new StreamReader(fs, Encoding.UTF8)) return sr.ReadToEnd();
+            }
+        }
+
+        ClickOutcome TryClick(OracleStepDef st, out string detail)
+        {
+            var b = FindButton(st.path, st.nth, out string why);
+            if (b == null) { detail = why; return ClickOutcome.NotFound; }
+            string p = WorkshopUiLog.HierarchyPath(b.transform);
+            if (!b.gameObject.activeInHierarchy) { detail = "inactive/hidden: " + p; return ClickOutcome.Blocked; }
+            if (!b.IsInteractable()) { detail = "interactable=false: " + p; return ClickOutcome.Blocked; }
+            // with a locked cursor Unity's input module sends no pointer events to the UI: the player must press Tab first (defect U2)
+            if (Cursor.lockState != CursorLockMode.None) { detail = "cursor " + Cursor.lockState + ": a player cannot click " + p; return ClickOutcome.Blocked; }
+            var es = EventSystem.current;
+            if (es == null) { detail = "no EventSystem"; return ClickOutcome.Blocked; }
+            var rt = (RectTransform)b.transform;
+            var canvas = b.GetComponentInParent<Canvas>();
+            Camera cam = canvas != null && canvas.renderMode != RenderMode.ScreenSpaceOverlay ? canvas.worldCamera : null;
+            Vector2 screen = RectTransformUtility.WorldToScreenPoint(cam, rt.TransformPoint(rt.rect.center));
+            string at = "(" + screen.x.ToString("F0", CultureInfo.InvariantCulture) + "," + screen.y.ToString("F0", CultureInfo.InvariantCulture) + ")";
+            if (screen.x < 0f || screen.y < 0f || screen.x >= Screen.width || screen.y >= Screen.height) { detail = "off-screen " + at + ": " + p; return ClickOutcome.Blocked; }
+
+            var ped = new PointerEventData(es) { position = screen, button = PointerEventData.InputButton.Left };
+            _hits.Clear();
+            es.RaycastAll(ped, _hits);
+            if (_hits.Count == 0) { detail = "nothing under the centre " + at + " (canvas hidden?): " + p; return ClickOutcome.Blocked; }
+            GameObject top = _hits[0].gameObject;
+            GameObject handler = ExecuteEvents.GetEventHandler<IPointerClickHandler>(top);
+            if (handler != b.gameObject)
+            {
+                detail = "covered/unreachable at " + at + ": top=" + WorkshopUiLog.HierarchyPath(top.transform) + " instead of " + p;
+                return ClickOutcome.Blocked;
+            }
+
+            // the same down/up/click sequence StandaloneInputModule sends for one left mouse click at that point
+            ped.pointerCurrentRaycast = _hits[0];
+            ped.pointerPressRaycast = _hits[0];
+            ped.pressPosition = screen;
+            ped.eligibleForClick = true;
+            ped.clickCount = 1;
+            ped.clickTime = Time.unscaledTime;
+            ped.rawPointerPress = top;
+            GameObject down = ExecuteEvents.ExecuteHierarchy(top, ped, ExecuteEvents.pointerDownHandler);
+            ped.pointerPress = down != null ? down : handler;
+            ExecuteEvents.Execute(ped.pointerPress, ped, ExecuteEvents.pointerUpHandler);
+            ExecuteEvents.Execute(handler, ped, ExecuteEvents.pointerClickHandler);
+            detail = "clicked " + p + " at " + at + " label=\"" + WorkshopUiLog.Label(b) + "\"";
+            return ClickOutcome.Clicked;
+        }
+
+        /// <summary>Button whose hierarchy path equals <paramref name="path"/> or ends with "/"+path; nth is 1-based in hierarchy order, 0 = must be unique.</summary>
+        static Button FindButton(string path, int nth, out string why)
+        {
+            why = "";
+            if (string.IsNullOrEmpty(path)) { why = "click step without path"; return null; }
+            var all = FindObjectsByType<Button>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+            var keys = new List<string>();
+            var map = new Dictionary<string, Button>();
+            for (int i = 0; i < all.Length; i++)
+            {
+                string full = WorkshopUiLog.HierarchyPath(all[i].transform);
+                if (full != path && !full.EndsWith("/" + path, StringComparison.Ordinal)) continue;
+                string key = SiblingKey(all[i].transform) + "#" + all[i].GetInstanceID();
+                keys.Add(key); map[key] = all[i];
+            }
+            keys.Sort(StringComparer.Ordinal);
+            if (keys.Count == 0) { why = "no Button at path '" + path + "'"; return null; }
+            if (nth <= 0)
+            {
+                if (keys.Count > 1) { why = "ambiguous path '" + path + "': " + keys.Count + " buttons, set nth (1-based)"; return null; }
+                return map[keys[0]];
+            }
+            if (nth > keys.Count) { why = "nth=" + nth + " but only " + keys.Count + " buttons at '" + path + "'"; return null; }
+            return map[keys[nth - 1]];
+        }
+
+        static string SiblingKey(Transform t)
+        {
+            string k = "";
+            for (var x = t; x != null; x = x.parent) k = x.GetSiblingIndex().ToString("D4", CultureInfo.InvariantCulture) + "." + k;
+            return k;
+        }
+
+        int ActiveUnits()
+        {
+            var units = Boot.Zonio.Units; int n = 0;
+            for (int i = 0; i < units.Count; i++)
+                if (units[i] != null && !string.Equals(units[i].lifecycleState, "removed", StringComparison.OrdinalIgnoreCase)) n++;
+            return n;
+        }
+
+        int ActiveLinks()
+        {
+            var links = Boot.Zonio.Links; int n = 0;
+            for (int i = 0; i < links.Count; i++)
+                if (links[i] != null && !string.Equals(links[i].state, "removed", StringComparison.OrdinalIgnoreCase)) n++;
+            return n;
+        }
+
+        IEnumerator StepExpect(OracleStepDef st)
+        {
+            float timeout = st.timeoutS > 0f ? st.timeoutS : 10f;
+            float t0 = Time.realtimeSinceStartup;
+            if (st.checks == null || st.checks.Length == 0) { _stepOutcome = StepOutcome.Invalid; _stepDetail = "expect without checks"; yield break; }
+            var report = new StringBuilder();
+            while (true)
+            {
+                report.Length = 0;
+                bool all = true;
+                for (int i = 0; i < st.checks.Length; i++)
+                {
+                    int r = EvalCheck(st.checks[i], out string actual);
+                    if (r < 0) { _stepOutcome = StepOutcome.Invalid; _stepDetail = "check '" + st.checks[i] + "' cannot be evaluated: " + actual; yield break; }
+                    if (r == 0) all = false;
+                    report.Append(r == 1 ? "[ok] " : "[--] ").Append(st.checks[i]).Append(" (actual ").Append(actual).Append("); ");
+                }
+                if (all) { _stepDetail = report.ToString(); yield break; }
+                if (Time.realtimeSinceStartup - t0 >= timeout)
+                {
+                    _stepOutcome = StepOutcome.Fail;
+                    _stepDetail = "not met within " + timeout.ToString("F0", CultureInfo.InvariantCulture) + " s: " + report;
+                    yield break;
+                }
+                yield return new WaitForSecondsRealtime(0.25f);
+            }
+        }
+
+        /// <summary>1 = met, 0 = not (yet) met, -1 = cannot be evaluated (INVALID RUN). Syntax: key op value, op in = != &gt;= &lt;= ~ (contains).</summary>
+        int EvalCheck(string expr, out string actual)
+        {
+            actual = "";
+            if (string.IsNullOrEmpty(expr)) { actual = "empty check"; return -1; }
+            int from = expr.StartsWith("text(", StringComparison.Ordinal) ? Math.Max(0, expr.IndexOf(')')) : 0;
+            int opAt = -1; string op = null;
+            string[] ops = { ">=", "<=", "!=", "~", "=" };
+            for (int i = from; i < expr.Length && opAt < 0; i++)
+                foreach (var cand in ops)
+                    if (string.CompareOrdinal(expr, i, cand, 0, cand.Length) == 0) { opAt = i; op = cand; break; }
+            if (opAt <= 0) { actual = "no operator"; return -1; }
+            string key = expr.Substring(0, opAt).Trim();
+            string val = expr.Substring(opAt + op.Length).Trim();
+            var z = Boot.Zonio;
+
+            switch (key)
+            {
+                case "unitsDelta": return CmpInt(z != null ? ActiveUnits() - _baseUnits : int.MinValue, op, val, out actual);
+                case "linksDelta": return CmpInt(z != null ? ActiveLinks() - _baseLinks : int.MinValue, op, val, out actual);
+                case "units": return CmpInt(z != null ? ActiveUnits() : int.MinValue, op, val, out actual);
+                case "links": return CmpInt(z != null ? ActiveLinks() : int.MinValue, op, val, out actual);
+                case "postsSinceClick": return CmpInt(WorkshopUiLog.PostCount - _postsAtClick, op, val, out actual);
+                case "lastPostStatus":
+                    if (WorkshopUiLog.PostCount == _postsAtClick) { actual = "(no POST since click)"; return 0; }
+                    return CmpInt((int)WorkshopUiLog.LastPostStatus, op, val, out actual);
+                case "requestStatus":
+                case "requestOperation":
+                case "requestErrorCode":
+                    {
+                        var r = z != null ? z.LatestRequest : null;
+                        if (r == null || r.requestId == _reqIdAtClick) { actual = "(no new request since click)"; return 0; }
+                        string f = key == "requestStatus" ? r.status : (key == "requestOperation" ? r.operation : r.errorCode);
+                        return CmpStr(f, op, val, out actual);
+                    }
+                case "lastCommandError": return CmpStr(z != null ? z.LastCommandError : "", op, val, out actual);
+                case "connection": return CmpStr(z != null && z.LatestState != null ? z.LatestState.connectionState : "", op, val, out actual);
+                case "canAssemble": return CmpStr(z != null && z.Capabilities != null && z.Capabilities.canAssemble ? "true" : "false", op, val, out actual);
+                case "reality1": return CmpStr(z != null && z.Reality1Enabled ? "true" : "false", op, val, out actual);
+                case "cursor": return CmpStr(Cursor.lockState == CursorLockMode.None ? "unlocked" : "locked", op, val, out actual);
+                case "dashboard": return CmpStr(Boot.ZonioHud != null ? Boot.ZonioHud.LastDashboardMessage : "", op, val, out actual);
+                case "serverLog":
+                    {
+                        string p = Boot.Options.OracleServerLog;
+                        if (string.IsNullOrEmpty(p) || !File.Exists(p)) { actual = "server log not available (--oracle-server-log " + (p ?? "unset") + ")"; return -1; }
+                        if (op != "~") { actual = "serverLog supports only ~"; return -1; }
+                        string tail = ReadFrom(p, _srvLogPosAtClick);
+                        bool hit = tail.IndexOf(val, StringComparison.Ordinal) >= 0;
+                        actual = hit ? "found" : "not in " + tail.Length + " new bytes";
+                        return hit ? 1 : 0;
+                    }
+                case "uiLog":
+                    {
+                        string p = WorkshopUiLog.FilePath;
+                        if (string.IsNullOrEmpty(p) || !File.Exists(p)) { actual = "UI log not available"; return -1; }
+                        if (op != "~") { actual = "uiLog supports only ~"; return -1; }
+                        string tail = ReadFrom(p, _uiLogPosAtClick);
+                        bool hit = tail.IndexOf(val, StringComparison.Ordinal) >= 0;
+                        actual = hit ? "found" : "not in " + tail.Length + " new bytes";
+                        return hit ? 1 : 0;
+                    }
+            }
+            if (key.StartsWith("text(", StringComparison.Ordinal) && key.EndsWith(")", StringComparison.Ordinal))
+            {
+                // several Texts may share a path (the build panel has five "SelText" rows): met when ANY of them matches
+                string tp = key.Substring(5, key.Length - 6);
+                var texts = FindObjectsByType<Text>(FindObjectsInactive.Exclude, FindObjectsSortMode.None);
+                int found = 0; string firstActual = null;
+                for (int i = 0; i < texts.Length; i++)
+                {
+                    string full = WorkshopUiLog.HierarchyPath(texts[i].transform);
+                    if (full != tp && !full.EndsWith("/" + tp, StringComparison.Ordinal)) continue;
+                    found++;
+                    int r = CmpStr(texts[i].text.Replace('\n', ' '), op, val, out string a);
+                    if (r != 0) { actual = a; return r; }
+                    if (firstActual == null) firstActual = a;
+                }
+                actual = found == 0 ? "no active Text at '" + tp + "'" : (found > 1 ? found + " texts, none matches, first " : "") + firstActual;
+                return 0;
+            }
+            actual = "unknown key '" + key + "'";
+            return -1;
+        }
+
+        static int CmpInt(int a, string op, string val, out string actual)
+        {
+            actual = a == int.MinValue ? "(no Zonio client)" : a.ToString(CultureInfo.InvariantCulture);
+            if (!int.TryParse(val, NumberStyles.Integer, CultureInfo.InvariantCulture, out int b)) { actual = "value '" + val + "' is not an integer"; return -1; }
+            if (a == int.MinValue) return 0;
+            bool ok = op == "=" ? a == b : op == "!=" ? a != b : op == ">=" ? a >= b : op == "<=" ? a <= b : false;
+            if (op == "~") { actual = "~ is not defined for numbers"; return -1; }
+            return ok ? 1 : 0;
+        }
+
+        static int CmpStr(string a, string op, string val, out string actual)
+        {
+            a = a ?? "";
+            actual = "'" + (a.Length > 160 ? a.Substring(0, 160) + "..." : a) + "'";
+            switch (op)
+            {
+                case "=": return string.Equals(a, val, StringComparison.Ordinal) ? 1 : 0;
+                case "!=": return !string.Equals(a, val, StringComparison.Ordinal) ? 1 : 0;
+                case "~": return a.IndexOf(val, StringComparison.Ordinal) >= 0 ? 1 : 0;
+                default: actual = op + " is not defined for text"; return -1;
+            }
+        }
+        #endregion
+    }
+
+    [Serializable]
+    public sealed class OracleScenarioDef
+    {
+        public string schema = "";
+        public string name = "";
+        public string description = "";
+        public float timeoutS = 240f;
+        public string[] requires = new string[0];
+        public OracleStepDef[] steps = new OracleStepDef[0];
+    }
+
+    [Serializable]
+    public sealed class OracleStepDef
+    {
+        public string type = "";
+        public string path = "";
+        public int nth;
+        public bool expectBlocked;
+        public string action = "";
+        public float timeoutS;
+        public string[] checks = new string[0];
+        public string name = "";
+        public string note = "";
+    }
+
+    [Serializable]
+    public sealed class OracleStepResult
+    {
+        public int index;
+        public string type = "";
+        public string result = "";
+        public string detail = "";
+        public float tS;
+    }
+
+    [Serializable]
+    public sealed class OracleClientResult
+    {
+        public string schema = "wi055-oracle-client-1";
+        public string scenario = "";
+        public string scenarioFile = "";
+        public string verdict = "";
+        public string reason = "";
+        public int failedStep = -1;
+        public string mutant = "";
+        public string startedUtc = "";
+        public string finishedUtc = "";
+        public string resolution = "";
+        public string screenshot = "";
+        public string uiLog = "";
+        public string serverLog = "";
+        public string playerLog = "";
+        public int clicks;
+        public int posts;
+        public int baselineUnits;
+        public int baselineLinks;
+        public int finalUnits;
+        public int finalLinks;
+        public OracleStepResult[] steps = new OracleStepResult[0];
     }
 }

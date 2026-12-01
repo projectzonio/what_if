@@ -1,14 +1,18 @@
-# Manual test launcher (WI-015): starts the localhost Workshop server from the what_if main checkout when nothing answers on the port, waits for /v0/health,
-# then starts the client at floor 0 (4 m in front of elevator e1). Close the player (Alt+F4); the server window stays open, close it yourself.
-# Usage: run-manual.ps1 [-Port 5280] [-Floor 0] [-WhatIfRepo D:/workspace/what_if]
-param([int]$Port = 5280, [int]$Floor = 0, [string]$WhatIfRepo = 'D:/workspace/what_if')
-$root = (Resolve-Path "$PSScriptRoot/../..").Path
-$url = "http://127.0.0.1:$Port"
-function Test-Server { try { (Invoke-WebRequest "$url/v0/health" -UseBasicParsing -TimeoutSec 2).StatusCode -eq 200 } catch { $false } }
-if (-not (Test-Server)) {
-    $state = Join-Path $root 'artifacts/wi015/server-state'; New-Item -ItemType Directory -Force $state | Out-Null
-    Start-Process powershell -ArgumentList @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', (Join-Path $WhatIfRepo 'tools/whatif-workshop/run-server.ps1'), '-Port', "$Port", '-StateDir', $state)
-    for ($i = 0; $i -lt 60 -and -not (Test-Server); $i++) { Start-Sleep -Seconds 2 }
-    if (-not (Test-Server)) { "server did not start on $url"; exit 1 }
-}
-& "$PSScriptRoot/run-client.ps1" -Server $url -Floor $Floor -Windowed -Wait
+# Manual test launcher (WI-015, since WI-055 a thin alias of run-lab.ps1). Old parameters stay: -Port = server port, -Floor, -WhatIfRepo = repo
+# whose server/data/client are used (default: the what_if main checkout, as before). Everything else (Reality 1 modules, upstream, logs in
+# artifacts/workshop-lab/runs/<runId>) comes from run-lab.ps1; extra run-lab parameters pass through, e.g. -Upstream viz or -DryRun.
+# Usage: run-manual.ps1 [-Port 5280] [-Floor 0] [-WhatIfRepo D:/workspace/what_if] [-Mode reality1|reality2] [-Upstream zonio|viz|mock|none] [-DryRun]
+param(
+    [int]$Port = 5280,
+    [int]$Floor = 0,
+    [string]$WhatIfRepo = 'D:/workspace/what_if',
+    [ValidateSet('reality1', 'reality2')][string]$Mode = 'reality1',
+    [ValidateSet('zonio', 'viz', 'mock', 'none')][string]$Upstream = 'zonio',
+    [switch]$DryRun
+)
+$lab = Join-Path $PSScriptRoot 'run-lab.ps1'
+$repo = (Resolve-Path $WhatIfRepo).Path
+$a = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $lab, '-RepoRoot', $repo, '-ServerPort', "$Port", '-Floor', "$Floor", '-Mode', $Mode, '-Upstream', $Upstream, '-Windowed')
+if ($DryRun) { $a += '-DryRun' }
+& powershell @a
+exit $LASTEXITCODE
