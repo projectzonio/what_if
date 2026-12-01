@@ -28,6 +28,7 @@ python -X utf8 agent_pool/scripts/pool.py claim WI-002    # worker po handoffu
 python -X utf8 agent_pool/scripts/pool.py review WI-002 --evidence agent_pool/agents/claude/outbox/<job>_WI-002.md   # worker na konci; evidence musí být commitnutá na větvi
 python -X utf8 agent_pool/scripts/pool.py review WI-002 --amend --evidence <další soubor>
 python -X utf8 agent_pool/scripts/pool.py rework WI-002 --reason "verdikt doslova"
+python -X utf8 agent_pool/scripts/pool.py review-template WI-002 > agent_pool/shared/reviews/WI-002.md   # kostra review s řádkem na každé acceptance kritérium
 python -X utf8 agent_pool/scripts/pool.py approve WI-002 --reviewer claude-opus-orchestrator --evidence agent_pool/shared/reviews/WI-002.md
 python -X utf8 agent_pool/scripts/pool.py block|retry|cancel WI-002 --reason "..."
 python -X utf8 agent_pool/scripts/pool.py validate        # DAG, stavy, evidence
@@ -49,6 +50,8 @@ Kdo spouští: `AGENTS.md` (worker launch preference). Orchestrátor uživateli 
 
 ## Práce → review → schválení
 
-Worker: claim → práce → outbox → commit → `review --evidence` úplně na konci. Orchestrátor: `tools/review/branch-scope.py`, `scripts/check.ps1`, `scripts/verify-hygiene.ps1`, kontrola citací výzkumného výstupu, výsledkový test (PD-009), merge, `approve` s vlastním review souborem. `approve` znamená potvrzení všech acceptance; obsah důkazu ověřuje reviewer, nástroj ho neposuzuje. Failed výsledek nikdy nezíská done; `block --reason` + outbox s otázkou a doporučením (blokující otázka uprostřed práce je zakázaná).
+Worker: claim → práce → outbox → commit → `review --evidence` úplně na konci. Orchestrátor: `tools/review/branch-scope.py`, `scripts/check.ps1`, `scripts/verify-hygiene.ps1`, kontrola citací výzkumného výstupu, výsledkový test (PD-009), merge, `approve` s vlastním review souborem. `approve` znamená potvrzení všech acceptance; obsah důkazu ověřuje reviewer, nástroj ho neposuzuje (formu review hlídá brána níže). Failed výsledek nikdy nezíská done; `block --reason` + outbox s otázkou a doporučením (blokující otázka uprostřed práce je zakázaná).
+
+**Brána `approve` (WI-062):** první `--evidence` je review soubor (šablona `shared/reviews/_TEMPLATE.md`, vyplněná `pool.py review-template WI-0xx`). Jeho sekce `## Acceptance` má jeden řádek seznamu (`1.`, `-`) na každé kritérium z `task_pool.json` `acceptance`, ve stejném pořadí; odsazené řádky a `<!-- komentáře -->` se nepočítají. Řádek začíná verdiktem a za ním je důkaz (příkaz + výsledek nebo cesta): `PASS — …`, `FAIL — …`, `NEMĚŘENO VÝJIMKA: <důvod>`, `VÝJIMKA: <důvod> — …`. `approve` skončí chybou (exit 1, vypíše kritérium) při chybějící sekci, jiném počtu řádků, jiném číslu řádku, `FAIL`, `NEMĚŘENO` bez `VÝJIMKA:`, `VÝJIMKA:` bez důvodu, `PASS` bez důkazu a nevyplněném `<<…>>`. Tickety `done` se zpětně nekontrolují (`validate` obsah review nečte). Stav poolu po session commitne orchestrátor; `tools/review/trim-handover.py` končí exit 3 se seznamem necommitnutých souborů poolu.
 
 Po pádu writeru může zůstat `agent_pool/.task_pool.lock`; smazat ho jen po ověření, že žádný `pool.py` neběží.

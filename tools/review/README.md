@@ -5,8 +5,9 @@ Python 3 stdlib (jen čtení), PowerShell pro čekání. Převzato z race_game `
 | nástroj | k čemu |
 | --- | --- |
 | `branch-scope.py` | rozsah větve ticketu proti `### Exact write ownership` v briefu; padá na dotčené read-only cestě, binárce, souboru nad 1 MB, poolových souborech na větvi |
-| `make-prompt.py` | z „Prepared handoff“ briefu vyrobí startovací/rework/review prompt (`agent_pool/shared/prompts/`) |
-| `trim-handover.py` | přesune z `orchestrator-state.md` staré/uzavřené bloky do archivu; exit 1 nad 12 kB |
+| `make-prompt.py` | z „Prepared handoff“ briefu vyrobí startovací/rework/review prompt (`agent_pool/shared/prompts/`); místo kopie pravidla o zdrojích vloží odkaz na PD-002 |
+| `trim-handover.py` | přesune z `orchestrator-state.md` staré/uzavřené bloky do archivu; exit 1 nad 12 kB, exit 3 = necommitnuté soubory poolu (vypíše je; WI-062), exit 4 = `git status` selhal |
+| `test_trim_handover.py` | testy kontroly commitnutého poolu nad fixturním git repem v `artifacts/tmp/temp` (součást `scripts/test.ps1`) |
 | `run-bg.ps1`, `wait-run.ps1` | dlouhý běh na pozadí s `.exit` markerem a čekání s jedním výstupním řádkem (žádné `until grep`) |
 | `test_wait_run.ps1` | self-test čekacích skriptů (součást `scripts/test.ps1`) |
 

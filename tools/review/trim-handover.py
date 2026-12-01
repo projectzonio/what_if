@@ -12,23 +12,34 @@ Moves:
     its lines go to the top of agent_pool/shared/follow-ups.md.
 Moved text is appended to agent_pool/shared/orchestrator-state-archive.md.
 
+It also checks that the pool state is committed (WI-062, T14): `git status`
+over the pool files that `pool.py` writes (POOL_PATHS) must be empty; the
+WI-030..053 state once stayed uncommitted for 40+ files.
+
 Usage (from the main checkout):
-  python -X utf8 -I tools/review/trim-handover.py            # trim + size check
+  python -X utf8 -I tools/review/trim-handover.py            # trim + size check + pool-commit check
   python -X utf8 -I tools/review/trim-handover.py --check    # report only
-Exit 0 = within budget, 1 = over budget after trimming (shorten by hand).
+Exit 0 = within budget and pool state committed,
+     1 = over budget after trimming (shorten by hand),
+     3 = uncommitted pool files (listed; commit them), also when over budget,
+     4 = git status failed (not a git checkout?).
 """
 import argparse
 import datetime
 import io
 import os
 import re
+import subprocess
 import sys
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..'))
-STATE = os.path.join(ROOT, 'agent_pool', 'shared', 'orchestrator-state.md')
-ARCHIVE = os.path.join(ROOT, 'agent_pool', 'shared', 'orchestrator-state-archive.md')
-FOLLOW = os.path.join(ROOT, 'agent_pool', 'shared', 'follow-ups.md')
 BUDGET = 12 * 1024
+EXIT_OVER_BUDGET, EXIT_POOL_DIRTY, EXIT_GIT_FAILED = 1, 3, 4
+POOL_PATHS = (   # pool.py writes these (task_pool.json + projections from `pool.py render`, events, reviews)
+    '.planning/what-if/task_pool.json', '.planning/what-if/TASKS.md', '.planning/what-if/tasks/**',
+    'agent_pool/_pool.md', 'agent_pool/events.jsonl', 'agent_pool/jobs/**',
+    'agent_pool/agents/*/state/**', 'agent_pool/agents/*/inbox/**', 'agent_pool/shared/reviews/**',
+)
 DONE = re.compile(r'^(\s*)(?:[-*]|\d+[a-z]?\.)\s+\**\((?:done|closed|superseded)\b', re.I)
 ITEM = re.compile(r'^(\s*)(?:[-*]|\d+[a-z]?\.)\s+')
 
@@ -72,11 +83,36 @@ def trim_done(lines):
     return keep, moved
 
 
-def main():
+def uncommitted_pool_files(root):
+    """Pool paths with uncommitted changes (modified, staged, deleted or untracked) in the checkout `root`."""
+    top = subprocess.run(['git', '-C', root, 'rev-parse', '--show-toplevel'], capture_output=True, text=True)
+    if top.returncode or not os.path.samefile(top.stdout.strip(), root):   # a folder inside another repo is not a checkout
+        raise OSError('%s is not the top of a git checkout' % root)
+    cmd = ['git', '-C', root, '-c', 'core.quotepath=false', 'status', '--porcelain=v1', '-z', '--untracked-files=all', '--']
+    result = subprocess.run(cmd + [':(glob)' + p for p in POOL_PATHS], capture_output=True)
+    if result.returncode:
+        raise OSError(result.stderr.decode('utf-8', 'replace').strip() or 'git status failed')
+    entries, out = result.stdout.decode('utf-8').split('\0'), []
+    i = 0
+    while i < len(entries):
+        entry = entries[i]
+        if entry:
+            out.append(entry)
+            if entry[0] in 'RC':   # rename/copy: the source path follows as its own NUL field
+                i += 1
+        i += 1
+    return out
+
+
+def main(argv=None):
     ap = argparse.ArgumentParser()
     ap.add_argument('--check', action='store_true', help='report only, write nothing')
     ap.add_argument('--budget', type=int, default=BUDGET)
-    a = ap.parse_args()
+    ap.add_argument('--root', default=ROOT, help='checkout to work on (default: this repo; tests use a fixture repo)')
+    a = ap.parse_args(argv)
+    STATE = os.path.join(a.root, 'agent_pool', 'shared', 'orchestrator-state.md')
+    ARCHIVE = os.path.join(a.root, 'agent_pool', 'shared', 'orchestrator-state-archive.md')
+    FOLLOW = os.path.join(a.root, 'agent_pool', 'shared', 'follow-ups.md')
 
     text = read(STATE)
     head, sections = split_sections(text)
@@ -118,11 +154,23 @@ def main():
                 fu[:first + 1] + '\n'.join(follow) + '\n' + fu[first + 1:])
             write(FOLLOW, fu)
         write(STATE, new)
+    code = 0
     if size_after > a.budget:
         print('OVER BUDGET: shorten `## Resume here` / `## Next step` by hand '
               '(history belongs in git and the archive).', file=sys.stderr)
-        return 1
-    return 0
+        code = EXIT_OVER_BUDGET
+    try:
+        dirty = uncommitted_pool_files(a.root)
+    except OSError as exc:
+        print('POOL CHECK FAILED: git status: %s' % exc, file=sys.stderr)
+        return EXIT_GIT_FAILED
+    print('pool state: %s' % ('%d uncommitted file(s)' % len(dirty) if dirty else 'committed'))
+    if dirty:
+        print('UNCOMMITTED POOL STATE (commit it before the session ends, e.g. `git add -A -- <paths>` + commit):', file=sys.stderr)
+        for entry in dirty:
+            print('  ' + entry, file=sys.stderr)
+        code = EXIT_POOL_DIRTY
+    return code
 
 
 if __name__ == '__main__':

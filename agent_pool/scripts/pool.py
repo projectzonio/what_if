@@ -177,6 +177,87 @@ def evidence_file(value, branch=None):
     raise ValueError(f'Evidence must be a nonempty workspace file: {value}')
 
 
+def evidence_text(rel, branch=None):
+    """Text of a repo-relative evidence file: from the main checkout, else the committed blob on `branch`."""
+    path = WORKSPACE / rel
+    if path.is_file():
+        return path.read_text(encoding='utf-8-sig')
+    result = subprocess.run(['git', '-C', str(WORKTREE or WORKSPACE), 'show', f'{branch}:{rel}'], capture_output=True)
+    if result.returncode:
+        raise ValueError(f'Cannot read review file {rel}')
+    return result.stdout.decode('utf-8-sig')
+
+
+# Approve gate (WI-062, PD-009): the review's `## Acceptance` has one row per task_pool.json criterion, in order.
+REVIEW_TEMPLATE = Path(__file__).resolve().parents[2] / 'agent_pool' / 'shared' / 'reviews' / '_TEMPLATE.md'   # ships with the script, not the pool data
+ACCEPTANCE_HEAD = re.compile(r'^## Acceptance\b[^\n]*$', re.M)
+ROW = re.compile(r'^(?:[-*+]|(\d+)[.)])\s+(.*?)\s*$')   # top-level list item; indented lines are continuations
+VERDICT = re.compile(r'^[*_`\s]*(PASS|FAIL|NEMĚŘENO|NEMERENO|VÝJIMKA:|VYJIMKA:)[*_`]*')
+EXCEPTION = re.compile(r'V[ÝY]JIMKA:[*_`\s]*(\S.*)?$')
+PLACEHOLDER = re.compile(r'<<[^<>]*>>')
+
+
+def acceptance_rows(text):
+    """(number or None, text) per row of the `## Acceptance` section; None without the section. HTML comments are ignored."""
+    text = re.sub(r'<!--.*?-->', '', text.replace('\r\n', '\n'), flags=re.S)
+    m = ACCEPTANCE_HEAD.search(text)
+    if not m:
+        return None
+    end = re.search(r'^#{1,2} ', text[m.end():], re.M)
+    body = text[m.end():m.end() + end.start()] if end else text[m.end():]
+    return [(int(r.group(1)) if r.group(1) else None, r.group(2)) for r in map(ROW.match, body.split('\n')) if r]
+
+
+def short(text, width=70):
+    text = ' '.join(text.split())
+    return text if len(text) <= width else text[:width - 1] + '…'
+
+
+def acceptance_problems(task, text):
+    """Reasons `approve` must refuse this review; [] = every criterion has an accepted verdict."""
+    criteria = task.get('acceptance', [])
+    rows = acceptance_rows(text)
+    if rows is None:
+        return [f"review has no '## Acceptance' section (generate it: pool.py review-template {task['id']})"]
+    problems = []
+    if len(rows) != len(criteria):
+        problems.append(f"'## Acceptance' has {len(rows)} rows, task_pool.json has {len(criteria)} criteria (one row per criterion, same order)")
+        if len(rows) < len(criteria):
+            problems += [f"criterion {i}/{len(criteria)} has no row: {short(c)}" for i, c in enumerate(criteria[len(rows):], len(rows) + 1)]
+    for i, (num, row) in enumerate(rows[:len(criteria)], 1):
+        label = f'criterion {i}/{len(criteria)} ({short(criteria[i - 1], 50)})'
+        if num is not None and num != i:
+            problems.append(f'{label}: row is numbered {num}; rows must follow the task_pool.json order')
+        if PLACEHOLDER.search(row):
+            problems.append(f'{label}: unfilled template placeholder {PLACEHOLDER.search(row).group(0)}')
+            continue
+        m = VERDICT.match(row)
+        if not m:
+            problems.append(f'{label}: row does not start with PASS, FAIL, NEMĚŘENO or VÝJIMKA: <reason>')
+            continue
+        verdict, rest = m.group(1), row[m.end():].strip(' \t*_`—–-:|')
+        if verdict == 'FAIL':
+            problems.append(f'{label}: FAIL')
+        elif verdict.startswith(('NEM', 'V')):
+            exc = EXCEPTION.search(row)
+            if not exc:
+                problems.append(f'{label}: NEMĚŘENO without VÝJIMKA: <reason>')
+            elif not exc.group(1) or not exc.group(1).strip(' *_`—–-:|'):
+                problems.append(f'{label}: VÝJIMKA: without a reason')
+        elif not rest:
+            problems.append(f'{label}: PASS without evidence (command + result or path)')
+    return problems
+
+
+def review_template(task):
+    """Fill agent_pool/shared/reviews/_TEMPLATE.md with the ticket's acceptance rows (stdout of `pool.py review-template`)."""
+    rows = '\n'.join(f'{i}. <<verdikt>> — „{" ".join(c.split())}“ — důkaz: <<příkaz + výsledek nebo cesta>>'
+                     for i, c in enumerate(task.get('acceptance', []), 1))
+    agent = (task.get('dispatch') or {}).get('agent') or task.get('preferred_agent', '<agent>')
+    tpl = REVIEW_TEMPLATE.read_text(encoding='utf-8')
+    return tpl.replace('$ticket', task['id']).replace('$agent', agent).replace('$acceptance_rows', rows or '<!-- ticket has no acceptance criteria -->')
+
+
 def pstate(task):
     d = task.get('dispatch') or {}
     return 'queued' if task['status'] == 'todo' and d.get('status') == 'pending' else task['status']
@@ -435,7 +516,7 @@ def save(payload):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('command', choices=('validate', 'status', 'ready', 'next', 'render', 'queue', 'claim', 'reassign', 'review', 'rework', 'handoff', 'approve', 'block', 'retry', 'cancel'))
+    parser.add_argument('command', choices=('validate', 'status', 'ready', 'next', 'review-template', 'render', 'queue', 'claim', 'reassign', 'review', 'rework', 'handoff', 'approve', 'block', 'retry', 'cancel'))
     parser.add_argument('task', nargs='?')
     parser.add_argument('--agent', choices=AGENTS)
     parser.add_argument('--evidence', action='append', default=[])
@@ -444,10 +525,14 @@ def main():
     parser.add_argument('--amend', action='store_true', help='review: add evidence to a task that is already in review')
     parser.add_argument('--dry-run', action='store_true', help='handoff: print the steps, change and start nothing')
     args = parser.parse_args()
-    if args.command in ('validate', 'status', 'ready', 'next'):
+    if args.command in ('validate', 'status', 'ready', 'next', 'review-template'):
         payload = load()
         byid = check(payload)
-        if args.command == 'validate':
+        if args.command == 'review-template':
+            if args.task not in byid:
+                raise ValueError('Specify a known task ID')
+            print(review_template(byid[args.task]), end='')
+        elif args.command == 'validate':
             print(f"OK: {len(byid)} tasks; DAG, state and evidence valid.")
         elif args.command == 'status':
             print(json.dumps(dict(Counter(t['status'] for t in payload['tasks'])), ensure_ascii=False))
@@ -531,7 +616,12 @@ def main():
         elif args.command == 'approve':
             if t['status'] != 'review' or not args.reviewer or not args.evidence:
                 raise ValueError('Approve requires review, --reviewer and --evidence (acceptance review)')
-            t['evidence'] += [evidence_file(e, current_branch() if WORKTREE else None) for e in args.evidence]
+            branch = current_branch() if WORKTREE else None
+            refs = [evidence_file(e, branch) for e in args.evidence]
+            problems = acceptance_problems(t, evidence_text(refs[0], branch))   # the first --evidence is the review file
+            if problems:
+                raise ValueError(f"Approve refused: review {refs[0]} does not accept every criterion of {t['id']}:\n  - " + '\n  - '.join(problems))
+            t['evidence'] += refs
             t['evidence'] = list(dict.fromkeys(t['evidence']))
             t.pop('evidence_branch', None)   # done evidence must be merged into the main checkout; check enforces it
             t['status'], t['reviewer'], t['reviewed_at'] = 'done', args.reviewer, now()
