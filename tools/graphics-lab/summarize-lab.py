@@ -1,4 +1,4 @@
-"""RG-076: summary of graphics lab runs (graphics-lab-<series>.json + telemetry CSV + run-drive-<series>.os.json from run-kn5.ps1).
+"""RG-076: summary of graphics lab runs (graphics-lab-<series>.json + telemetry CSV + the run's os.json when the runner wrote one).
 
 Per run: preset, validity, effective settings, frame statistics, memory, GPU memory, telemetry medians. Per preset (repeats): worst P95 / P99 / max
 over VALID runs, P95 spread; the worst repeated P95 decides, never an average. Retries and invalid runs stay in the table.

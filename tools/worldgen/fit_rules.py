@@ -396,7 +396,7 @@ def load(dir_):
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--dir", action="append", required=True, help="dataset folder (repeat for more windows / KN5 maps)")
+    ap.add_argument("--dir", action="append", required=True, help="dataset folder (repeat for more windows)")
     ap.add_argument("--out", required=True)
     ap.add_argument("--md", default=None, help="also write the rule tables as markdown")
     ap.add_argument("--exclude-grade-windows", action="append", default=[],

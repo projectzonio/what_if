@@ -6,10 +6,8 @@ references (edge a/b, junction node, span edges, profile edge) resolve; derived 
 provenance complete (ODbL, DEM credit, sha256, bytes, URL per source). Reports (does not fail on) the share of edges without lanes / width,
 which is a property of OSM data.
 
-RG-108: provenance.source_kind selects the provenance checks. "osm" (default): the checks above. "kn5": ADR id, archive sha256 (64 hex, or the literal "unknown" which is
-reported), extractor commit, parameters with class_source / lanes_source, no ODbL text anywhere; roadside.json is required (one item per edge, ceil(length / 100 m) bins, left and
-right) whereas it is optional for osm. For kn5 the report adds the unknown shares by sample (width none, surface missing, cross, open sides) and the class / lanes sources; shares
-are reported, not failed (the ticket acceptance bounds them).
+WI-061: provenance.source_kind is "osm" (default) or "generator". The former "kn5" kind (RG-108, datasets measured on a
+NightRacer-only map) is refused with an explicit error (D-045: KN5 is NightRacer only).
 
 RG-115: a provenance with a "generator" block (W3 export, no source_kind) is checked as source_kind "generator": seed, spec, rules sha256, ODbL / Copernicus texts; source tiles are optional.
 
@@ -107,74 +105,6 @@ def _provenance_generator(prov, err):
             err("provenance.sources[%d]: bad bytes" % i)
 
 
-def _provenance_kn5(prov, err, rep):
-    """RG-108: a KN5 map dataset. Licence texts of OSM / DEM must not appear (the data is measured on a private local map, not derived from ODbL data)."""
-    for k in ("adr", "extractor", "date", "window", "parameters", "sources"):
-        if k not in prov:
-            err("provenance: missing %s" % k)
-    if "ODbL" in json.dumps(prov) or "osm" in prov or "dem" in prov:
-        err("provenance: OSM/DEM/ODbL content in a kn5 dataset")
-    ex = prov.get("extractor") or {}
-    commit = ex.get("commit")
-    if not (isinstance(commit, str) and 7 <= len(commit) <= 40 and set(commit.lower()) <= HEX):
-        err("provenance.extractor: commit missing or not hex (%r)" % (commit,))
-    par = prov.get("parameters") or {}
-    for k in ("class_source", "lanes_source"):
-        if not par.get(k):
-            err("provenance.parameters: missing %s" % k)
-    srcs = prov.get("sources") or []
-    if not srcs:
-        err("provenance: no sources")
-    unknown = []
-    for i, s in enumerate(srcs):
-        sha = s.get("sha256", "")
-        if sha == "unknown":
-            unknown.append("sources[%d].sha256" % i)
-        elif not (isinstance(sha, str) and len(sha) == 64 and set(sha) <= HEX):
-            err("provenance.sources[%d]: bad sha256" % i)
-        if s.get("bytes") is None:
-            unknown.append("sources[%d].bytes" % i)
-        elif not (is_int(s["bytes"]) and s["bytes"] > 0):
-            err("provenance.sources[%d]: bad bytes" % i)
-        if not s.get("adr"):
-            err("provenance.sources[%d]: missing adr" % i)
-    rep["provenance_unknown"] = unknown
-
-
-def _roadside(roadside, eid, err):
-    items = roadside.get("items") if isinstance(roadside, dict) else None
-    if not isinstance(items, list):
-        err("roadside.json: no items")
-        return 0
-    by = {}
-    for it in items:
-        e = eid.get(it.get("edge"))
-        if e is None:
-            err("roadside item for unknown edge %r" % (it.get("edge"),))
-            continue
-        if it["edge"] in by:
-            err("roadside: edge %s twice" % it["edge"])
-        by[it["edge"]] = it
-        want = max(1, int(math.ceil(e["length_m"] / 100.0 - 1e-9)))
-        bins = it.get("bins")
-        if not isinstance(bins, list) or len(bins) != want:
-            err("roadside edge %s: %s bins, expected %d" % (it["edge"], len(bins) if isinstance(bins, list) else None, want))
-            continue
-        for k, b in enumerate(bins):
-            if b.get("bin") != k or not all(isinstance(b.get(side), dict) for side in ("left", "right")):
-                err("roadside edge %s bin %d: malformed" % (it["edge"], k))
-                break
-            for side in ("left", "right"):
-                sd = b[side]
-                if not (is_int(sd.get("cells")) and is_int(sd.get("occupied")) and 0 <= sd["occupied"] <= sd["cells"] and isinstance(sd.get("occupancy"), dict)):
-                    err("roadside edge %s bin %d %s: cells/occupied/occupancy" % (it["edge"], k, side))
-                    break
-    for i in eid:
-        if i not in by:
-            err("edge %s has no roadside bins" % i)
-    return len(by)
-
-
 def validate(data):
     """Returns (errors, report). data = dict of the parsed files (see FILES)."""
     errs, rep = [], {}
@@ -187,13 +117,13 @@ def validate(data):
             err("%s.json: schema is %r, expected %r" % (name, doc.get("schema"), graph.SCHEMA))
     prov = data.get("provenance", {})
     kind_src = prov.get("source_kind") or ("generator" if "generator" in prov else "osm")   # RG-115: a W3 export carries a generator block instead of source_kind
-    if kind_src not in ("osm", "kn5", "generator"):
-        err("provenance: source_kind %r" % (kind_src,))
     if kind_src == "kn5":
-        _provenance_kn5(prov, err, rep)
+        err("provenance: source_kind 'kn5' is not accepted in What If (KN5 is NightRacer only, D-045); use osm or generator")
     elif kind_src == "generator":
         _provenance_generator(prov, err)
     else:
+        if kind_src != "osm":
+            err("provenance: source_kind %r" % (kind_src,))
         _provenance_osm(prov, err)
     half = float(prov.get("window", {}).get("size_km", 0)) * 500.0 + 50.0
 
@@ -320,21 +250,6 @@ def validate(data):
             err("span %s: length_m" % s.get("id"))
         if not (isinstance(s.get("edges"), list) and s["edges"] and all(i in eid for i in s["edges"])):
             err("span %s: edge references" % s.get("id"))
-    if kind_src == "kn5":
-        if "roadside" not in data:
-            err("missing file roadside.json (required for kn5)")
-        else:
-            rep["roadside_edges"] = _roadside(data["roadside"], eid, err)
-        q = {"samples": 0, "frame": 0, "cross": 0, "none": 0, "surface_missing": 0, "open": 0}
-        for e in edges:
-            for k in q:
-                q[k] += (e.get("quality") or {}).get(k, 0)
-        n = max(1, q["samples"])
-        rep["kn5_shares"] = {"samples": q["samples"], "width_none": round(q["none"] / n, 4), "surface_missing": round(q["surface_missing"] / n, 4), "cross": round(q["cross"] / n, 4),
-                             "frame": round(q["frame"] / n, 4), "open_side": round(q["open"] / n, 4)}
-        rep["class_source"] = sorted({e.get("class_source") for e in edges}, key=str)
-        rep["lanes_source"] = sorted({e.get("lanes_source") for e in edges}, key=str)
-        rep["span_edges"] = dict((k, sum(1 for e in edges if e.get("span") == k)) for k in graph.SPANS)
     if "stats" in data and not data["stats"].get("classes"):
         err("stats.json has no classes")
     rep["edges_per_class"] = {c: {"n": v[0], "share_no_lanes": round(v[1] / v[0], 3) if v[0] else None, "share_no_width": round(v[2] / v[0], 3) if v[0] else None,
@@ -353,11 +268,6 @@ def main(argv=None):
         e2, rep = validate(data)
         errs += e2
         print("validate: %d nodes, %d edges, %d profiles, %d junctions, %d spans" % tuple(len(data[k].get("items", [])) for k in ("nodes", "edges", "profiles", "junctions", "spans")))
-        if "kn5_shares" in rep:
-            print("  kn5 shares by sample: %s" % json.dumps(rep["kn5_shares"]))
-            print("  class_source %s, lanes_source %s, roadside edges %d, edges by span %s" % (rep["class_source"], rep["lanes_source"], rep.get("roadside_edges", 0), rep["span_edges"]))
-            if rep.get("provenance_unknown"):
-                print("  provenance fields recorded as unknown: %s" % ", ".join(rep["provenance_unknown"]))
         for c, v in rep["edges_per_class"].items():
             print("  %-9s n=%-6d without lanes %5.1f%% (by length %5.1f%%), without width %5.1f%% (by length %5.1f%%)" % (
                 c, v["n"], 100 * v["share_no_lanes"], 100 * v["length_share_no_lanes"], 100 * v["share_no_width"], 100 * v["length_share_no_width"]))

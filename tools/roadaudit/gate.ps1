@@ -21,7 +21,7 @@ $deadline = (Get-Date).AddMinutes($Wait)
 while ($true) {
     $why = @()
     if (Test-Path $lock) { $why += "measure lock present ($lock)" }
-    $player = Get-Process -Name 'NightRacerKn5', 'WhatIf' -ErrorAction SilentlyContinue | Select-Object -First 1
+    $player = Get-Process -Name 'WhatIf' -ErrorAction SilentlyContinue | Select-Object -First 1
     if ($player) { $why += "$($player.Name).exe is running (holds ~3.3 GB)" }
     $freeMb = [int]((Get-CimInstance Win32_OperatingSystem).FreePhysicalMemory / 1024)
     if ($freeMb -lt 1500) { $why += "only $freeMb MB free RAM (< 1500 MB)" }

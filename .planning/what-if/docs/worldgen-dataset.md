@@ -1,5 +1,7 @@
 # World generator: road dataset v1 from open data (RG-107, W0)
 
+> WI-061 (2026-12-01): KN5 is NightRacer only (user 2026-11-29, D-045). Passages below that mention KN5 maps, cars, the KN5 test player or `tools/kn5-unity` are race_game history of this lane (RG-1xx, kept as dated record); in What If none of them exists or is an input. The What If player is `WhatIfRunner` (`tools/whatif-viewer/run-player.ps1`), datasets are `osm` or `generator` only.
+
 Status: implemented and run once on the Ústí nad Labem window (2026-10-29). Plan: `world-generator-plan.md` §3/§4/§5a. Decisions: ADR-030/031/032 (user: "Souhlasím s návrhy.").
 Evidence tags: (M) measured in this ticket, (O) opinion/estimate.
 

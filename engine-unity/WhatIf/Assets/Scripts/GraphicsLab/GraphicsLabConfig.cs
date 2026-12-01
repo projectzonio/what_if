@@ -28,17 +28,17 @@ namespace NightRacer.GraphicsLab
         public string postProcessing;        // off | on (RG-192: on = camera post-processing + runtime Volume, needs PostProcessData in the renderer)
         public bool? hdr;                    // false | true (true: unsupported, nothing would tonemap it)
         public int? anisoTrack, anisoCar;    // 0 (off) | 2 | 4 | 8 | 16
-        public string textureTrack, textureCar;   // baseline | high | medium | low: loaded by --kn5-texture-profile / --car-texture-profile, verified here
+        public string textureTrack, textureCar;   // baseline | high | medium | low: load-time texture profiles (track / --car-texture-profile), verified here
         public double? renderScale;          // 0.5..2.0
         public int? vsync;                   // 0 | 1 | 2
         public int? frameCap;                // -1 (uncapped) | 15..240
-        // RG-082 (additive): material features are load-time (run-lab.ps1 passes --kn5-materials), reflections are applied at run time (Kn5Reflections)
+        // RG-082 (additive): material features are load-time switches of the player, reflections are applied at run time
         public bool? materialNormal, materialSpecular, materialDetail;
         public string reflections;           // off | sky | car (car = sky for the track + a probe that follows the car)
         public int? reflectionResolution;    // 64 | 128 | 256 (car only)
         public int? reflectionInterval;      // 0..60 idle frames between probe updates (car only)
 
-        // RG-083 (additive, day only): atmosphere, applied by Kn5Atmosphere
+        // RG-083 (additive, day only): atmosphere, applied by the player's atmosphere component
         public string sky;                   // off | gradient
         public double? sunPitch, sunHeading; // degrees: pitch -10..90 (above the horizon = positive), heading 0..360
         public string sunColor;              // RRGGBB
@@ -47,9 +47,9 @@ namespace NightRacer.GraphicsLab
         public double? fogDistance;          // 30..5000 m (linear: end distance; exp2: distance with ~10 % visibility)
         public string clouds;                // off | static | drift (procedural cloud layer in the gradient sky; rework 1)
 
-        // RG-090 (additive, load-time like the material features: run-lab.ps1 passes --kn5-cull / --kn5-optimize merge, the lab verifies what is in effect)
-        public double? cullDistance;         // 0 = off, 50..5000 m: renderers farther than this from the camera are switched off (Kn5DistanceCull)
-        public bool? mergeMeshes;            // true: --kn5-optimize merge (opaque meshes merged by material / 200 m cell / shadow mode), false: none
+        // RG-090 (additive, load-time like the material features; the lab verifies what is in effect)
+        public double? cullDistance;         // 0 = off, 50..5000 m: renderers farther than this from the camera are switched off (distance cull)
+        public bool? mergeMeshes;            // true: load-time mesh merge (opaque meshes merged by material / 200 m cell / shadow mode), false: none
 
         public int Width, Height;            // parsed resolution (0 = keep)
 
@@ -172,7 +172,7 @@ namespace NightRacer.GraphicsLab
             if (hdr.HasValue && s.hdr != hdr.Value) m.Add("hdr requested " + hdr.Value + ", effective " + s.hdr);
             if (anisoTrack.HasValue) Aniso(m, "anisoTrack", anisoTrack.Value, s.anisoMode, s.anisoTrackMin, s.anisoTrackMax, s.texturesTrack);
             if (anisoCar.HasValue) Aniso(m, "anisoCar", anisoCar.Value, s.anisoMode, s.anisoCarMin, s.anisoCarMax, s.texturesCar);
-            if (textureTrack != null && s.textureTrack != textureTrack) m.Add("textureTrack requested " + textureTrack + ", effective " + s.textureTrack + " (pass --kn5-texture-profile)");
+            if (textureTrack != null && s.textureTrack != textureTrack) m.Add("textureTrack requested " + textureTrack + ", effective " + s.textureTrack + " (load-time track texture profile)");
             if (textureCar != null && s.textureCar != textureCar) m.Add("textureCar requested " + textureCar + ", effective " + s.textureCar + " (pass --car-texture-profile)");
             if (renderScale.HasValue && Math.Abs(s.renderScale - renderScale.Value) > 1e-4) m.Add("renderScale requested " + F(renderScale.Value) + ", effective " + F(s.renderScale));
             if (vsync.HasValue && s.vsync != vsync.Value) m.Add("vsync requested " + vsync.Value + ", effective " + s.vsync);
@@ -181,8 +181,8 @@ namespace NightRacer.GraphicsLab
             Feature(m, "materialNormal", materialNormal, s.materialNormal, s.materialsNormal);
             Feature(m, "materialSpecular", materialSpecular, s.materialSpecular, s.materialsSpecular);
             Feature(m, "materialDetail", materialDetail, s.materialDetail, s.materialsDetail);
-            if (reflections != null && s.reflections != reflections) m.Add("reflections requested " + reflections + ", effective " + s.reflections + (s.reflections == "unavailable" ? " (pass --kn5-materials ...,refl)" : ""));
-            if (reflections != null && reflections != "off" && s.materialsReflection == 0) m.Add("reflections " + reflections + ": no material reads a reflection (pass --kn5-materials ...,refl)");
+            if (reflections != null && s.reflections != reflections) m.Add("reflections requested " + reflections + ", effective " + s.reflections + (s.reflections == "unavailable" ? " (load-time material switch refl)" : ""));
+            if (reflections != null && reflections != "off" && s.materialsReflection == 0) m.Add("reflections " + reflections + ": no material reads a reflection (load-time material switch refl)");
             if (reflectionResolution.HasValue && s.reflectionResolution != reflectionResolution.Value) m.Add("reflectionResolution requested " + reflectionResolution.Value + ", effective " + s.reflectionResolution);
             if (reflectionInterval.HasValue && s.reflectionInterval != reflectionInterval.Value) m.Add("reflectionInterval requested " + reflectionInterval.Value + ", effective " + s.reflectionInterval);
             // RG-083
@@ -194,9 +194,9 @@ namespace NightRacer.GraphicsLab
             if (fog != null && s.fog != fog) m.Add("fog requested " + fog + ", effective " + s.fog);
             if (fogDistance.HasValue && Math.Abs(s.fogDistance - fogDistance.Value) > 0.5) m.Add("fogDistance requested " + F(fogDistance.Value) + ", effective " + F(s.fogDistance));
             if (clouds != null && s.clouds != clouds) m.Add("clouds requested " + clouds + ", effective " + s.clouds);
-            // RG-090 (load-time: pass --kn5-cull / --kn5-optimize merge)
-            if (cullDistance.HasValue && Math.Abs(s.cullDistance - cullDistance.Value) > 0.5) m.Add("cullDistance requested " + F(cullDistance.Value) + ", effective " + F(s.cullDistance) + " (pass --kn5-cull)");
-            if (mergeMeshes.HasValue && (s.mergedMeshes > 0) != mergeMeshes.Value) m.Add("mergeMeshes requested " + mergeMeshes.Value + ", effective " + (s.mergedMeshes > 0) + " (pass --kn5-optimize merge)");
+            // RG-090 (load-time distance cull / mesh merge)
+            if (cullDistance.HasValue && Math.Abs(s.cullDistance - cullDistance.Value) > 0.5) m.Add("cullDistance requested " + F(cullDistance.Value) + ", effective " + F(s.cullDistance) + " (load-time distance cull)");
+            if (mergeMeshes.HasValue && (s.mergedMeshes > 0) != mergeMeshes.Value) m.Add("mergeMeshes requested " + mergeMeshes.Value + ", effective " + (s.mergedMeshes > 0) + " (load-time mesh merge)");
             return m;
         }
 
@@ -205,7 +205,7 @@ namespace NightRacer.GraphicsLab
         static void Feature(List<string> m, string key, bool? want, bool flag, int materials)
         {
             if (!want.HasValue) return;
-            if (flag != want.Value) m.Add(key + " requested " + want.Value + ", effective " + flag + " (pass --kn5-materials)");
+            if (flag != want.Value) m.Add(key + " requested " + want.Value + ", effective " + flag + " (load-time material switch)");
             else if (want.Value && materials == 0) m.Add(key + " requested true, but no loaded material uses it");
         }
 

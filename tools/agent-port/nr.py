@@ -224,7 +224,7 @@ class Port:
 # ------------------------------------------------------------------------------------------------ CLI
 def build_parser():
     p = argparse.ArgumentParser(prog="nr.py", description="NightRacer agent port client (RG-124). Exit 0 ok / 1 command error / 2 no port.")
-    p.add_argument("--report-dir", required=True, help="the player's --kn5-report folder (holds agent-port.json)")
+    p.add_argument("--report-dir", required=True, help="the player's report folder (its --kn5-report argument; holds agent-port.json)")
     p.add_argument("--session", action="store_true", help="one connection, commands from stdin (one per line), one JSON answer per line")
     p.add_argument("--timeout", type=float, default=180.0, help="answer timeout in s (drive / teleport answer when they end)")
     p.add_argument("--connect-timeout", type=float, default=5.0)

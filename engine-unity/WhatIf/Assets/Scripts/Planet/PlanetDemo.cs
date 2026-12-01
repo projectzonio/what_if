@@ -26,7 +26,7 @@ namespace WhatIf.PlanetViewer
         {
             if (pRun != "manual" || Arg("--planet-version", "1") != "1" || Arg("--planet-seed", "1") != "1" ||
                 Arg("--planet-spawn", "p1") != "p1" || Arg("--planet-colliders", "1") != "1" ||
-                Arg("--planet-empty", "0") != "0" || Has("--car-kn5") || Has("--car"))
+                Arg("--planet-empty", "0") != "0" || Has("--car"))
             {
                 Refuse("--planet-demo requires the V1 seed 1 city start, colliders and the original car");
                 return false;

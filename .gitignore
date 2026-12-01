@@ -32,3 +32,6 @@ Thumbs.db
 !/agent_pool/agents/*/logs/*.log
 # User 2026-11-24: W01-W09 worker research was only a draft; only research/gpt is valid. Never re-add.
 research/worker-*/
+# WI-061 (user 2026-11-29, D-045): KN5 / Assetto Corsa content is NightRacer only, never in What If.
+*.kn5
+*.acd

@@ -3,8 +3,9 @@
 #  - no file over 1 MB (raw run data stays local + a SHA-256 list)
 #  - no ChatGPT UI junk in research/ (favicons, utm_source=chatgpt.com, images.openai.com)
 #  - no research/worker-0N files (W01-W09 drafts, banned by the user 2026-11-24)
+#  - no KN5 / Assetto Corsa files (*.kn5, *.acd; NightRacer only, user 2026-11-29, D-045, WI-061), also when force-added
 #  - task_pool.json valid (pool.py validate)
-# Simplified from race_game scripts/verify-hygiene.ps1 (Unity/KN5 rules removed).
+# Simplified from race_game scripts/verify-hygiene.ps1 (Unity rules removed; WI-061 added a KN5 ban instead of race_game's KN5 handling).
 . "$PSScriptRoot/_common.ps1"
 Exit-OnError {
     Push-Location $script:RepoRoot
@@ -14,6 +15,7 @@ Exit-OnError {
         foreach ($f in $files) {
             $n = $f.Replace([string][char]92, '/')
             if ($n -like 'research/worker-*') { $bad += "$n : research/worker-0N drafts are banned (user 2026-11-24), only research/gpt is valid" }
+            elseif ($n -match '\.(kn5|acd)$') { $bad += "$n : KN5 / Assetto Corsa content is NightRacer only (D-045), never in What If" }
             elseif ($n -match '\.(dll|exe|pdb|so|dylib|pfx|key|pem)$') { $bad += "$n : binary or key file" }
             elseif ($n -match '(^|/)(bin|obj|target|artifacts|\.vs)/') { $bad += "$n : build output" }
             elseif ($n -match '(^|/)\.env(\.|$)' -and $n -notmatch 'example') { $bad += "$n : secrets file" }

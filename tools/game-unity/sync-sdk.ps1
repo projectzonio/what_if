@@ -13,22 +13,15 @@ if ($LASTEXITCODE -ne 0) { throw "dotnet build failed ($LASTEXITCODE)" }
 foreach ($name in 'NightRacer.Physics.Sdk', 'NightRacer.Physics.PluginManifest', 'NightRacer.Physics.PluginHost') {
     Copy-IfChanged (Join-Path $out "$name.dll") $dst
 }
-# RG-041: Assets/Scripts/Kn5 (KN5 test player) compiles in the same game assembly and references NightRacer.Kn5, so the game build needs that DLL too.
-# RG-237: a library whose src/<name> is not in this repository (the KN5 ones in what_if, ADR-042) is skipped with a line.
-if (Test-Path (Join-Path $script:Root 'src/NightRacer.Kn5')) {
-    $kn5Out = Join-Path $script:Art 'kn5'
-    & dotnet build (Join-Path $script:Root 'src/NightRacer.Kn5/NightRacer.Kn5.csproj') -c Release -o $kn5Out --nologo -v q
-    if ($LASTEXITCODE -ne 0) { throw "dotnet build failed for NightRacer.Kn5 ($LASTEXITCODE)" }
-    Copy-IfChanged (Join-Path $kn5Out 'NightRacer.Kn5.dll') $dst
-} else { 'skipped NightRacer.Kn5 (not in this repository)' }
-# RG-027: since RG-044/RG-045 the same game assembly also compiles Assets/Scripts/Streaming and the Kn5 map tools, which reference NightRacer.Streaming and NightRacer.Mods;
-# RG-034: Assets/Scripts/Input/NitroDrive references NightRacer.Nitro (integration fix: the game build relied on a copy left by the KN5 sync).
+# WI-061: the NightRacer-only libraries (NightRacer.Kn5, .Mods, .CspConfig; KN5 is NightRacer only, D-045) are not part of What If and are not synced.
+# RG-237: a library whose src/<name> is not in this repository is skipped with a line.
+# RG-027: Assets/Scripts/Streaming references NightRacer.Streaming.
+# RG-034: Assets/Scripts/Input/NitroDrive references NightRacer.Nitro.
 # RG-035: Assets/Scripts/Audio references NightRacer.Audio (FSB5 reader, sample mixer, procedural fallback).
-# RG-081: Assets/Scripts/Kn5/CspLights references NightRacer.CspConfig (a fresh worktree failed with CS0234 until the KN5 sync ran, RG-028 follow-up).
 # RG-115/237: Assets/Scripts/Streaming/WorldGenSectorSource references WhatIf.WorldGen (road-graph generator, W4 Unity adapter).
 # RG-061: Assets/Scripts/Racing (AiDriver, bootstrap) references NightRacer.Racing (route model, RouteDriver).
 # RG-179: Assets/Scripts/Planet (What If planet viewer) references WhatIf.Planet + .Surface + .FarLayer + .WorldGen + .Runtime + .Anchors (a clean build failed CS0234 three times when one sync script missed an assembly).
-foreach ($name in 'NightRacer.Streaming', 'NightRacer.Mods', 'NightRacer.Nitro', 'NightRacer.Audio', 'NightRacer.CspConfig', 'WhatIf.WorldGen', 'NightRacer.Racing', 'WhatIf.Planet', 'WhatIf.Planet.Surface', 'WhatIf.Planet.FarLayer', 'WhatIf.Planet.WorldGen', 'WhatIf.Planet.Runtime', 'WhatIf.Planet.Anchors') {
+foreach ($name in 'NightRacer.Streaming', 'NightRacer.Nitro', 'NightRacer.Audio', 'WhatIf.WorldGen', 'NightRacer.Racing', 'WhatIf.Planet', 'WhatIf.Planet.Surface', 'WhatIf.Planet.FarLayer', 'WhatIf.Planet.WorldGen', 'WhatIf.Planet.Runtime', 'WhatIf.Planet.Anchors') {
     if (-not (Test-Path (Join-Path $script:Root "src/$name"))) { "skipped $name (not in this repository)"; continue }
     $o = Join-Path $script:Art "plugins/$name"
     & dotnet build (Join-Path $script:Root "src/$name/$name.csproj") -c Release -o $o --nologo -v q

@@ -1,5 +1,7 @@
 # World generator plan (RG-106)
 
+> WI-061 (2026-12-01): KN5 is NightRacer only (user 2026-11-29, D-045). Passages below that mention KN5 maps, cars, the KN5 test player or `tools/kn5-unity` are race_game history of this lane (RG-1xx, kept as dated record); in What If none of them exists or is an input. The What If player is `WhatIfRunner` (`tools/whatif-viewer/run-player.ps1`), datasets are `osm` or `generator` only.
+
 Status: proposal for the user and the orchestrator, 2026-10-29. No ADR is changed here; section 6 holds drafts only. Planning ticket: no game code, no Unity run, no download.
 Tags: **M** = measured or computed from files in this repo (source named), **O** = estimate or published practice, not verified here.
 
@@ -208,7 +210,7 @@ W1 and W2 can run while W3 starts on synthetic rules. W5 and W6 should not both 
 Command (stdlib Python, reads the committed json, writes `artifacts/worldgen/<map>.road-stats.json`; run from the repo root):
 
 ```
-python -X utf8 -I tools/worldgen/road_stats.py --map gunsai --map sierra --map kanazawa
+python -X utf8 -I tools/worldgen/road_stats.py --map gunsai --map sierra --map kanazawa   # race_game only; removed from What If in WI-061 (its input was KN5-derived)
 ```
 
 Parameters: edges 60..150 m between checkpoint nodes, grade ≤ 20 %, edge direction within 50° of the growth yaw of each reliable end, Gabriel pruning with a same-layer witness rule. Reproduces in one command; output is deterministic.
