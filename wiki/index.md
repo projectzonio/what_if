@@ -7,6 +7,7 @@ Stav ticketů sem nepatří: `task_pool.json` (main checkout) / `rag-query.js --
 
 - [decision] knowledge-layer-separate-from-zonio — race_game pool/plán kanonický, Zonio pool zastaralý; nástroje se nekopírují, nové v Pythonu, občasné Zonio nástroje na místě
 - [decision] source-precedence — zdroje se čtou odzadu: final_for_orchestrator -> GPT-01..08 -> supplementy -> originály -> audit (PD-002)
+- [decision] shared-asset-store — sdílené úložiště dat mimo repozitáře `D:/workspace/shared-assets` (ADR-018, D-047): CC0 binárky a OSM/DEM jednou, provenance v repu, fáze 1 junctiony do race_game
 
 ## Entity
 

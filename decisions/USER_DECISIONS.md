@@ -354,3 +354,9 @@ Doslova: „1. Ano, opět logická věc, kterou měl orchestrátor pustit. 2. Ch
 - Doslova (převzetí orchestrace): „Agy bylo vynucené dočasně, cíl je využívat agy a claude workery paralelně, ideálně vytvořit config pro supervizor, který bude vybírat workery dynamicky.“
 - Provedení (orchestrátor, ne slova uživatele): pool-supervisor `routing.strategy: spread` + `routing.slots` + `balanceMarginPct` (výchozí od 2026-12-01: prefer Claude, spread); `agent_pool/supervisor.json` what_if přepnut z agy-only na `auto`/`auto`, prefer `claude`, `spread`. Vlastník pravidla: `.claude/skills/wi-orchestrator/references/runner-agy.md` § Kdo volí runner.
 
+## Odpovědi uživatele 2026-12-01 (T17, T22)
+
+- Doslova: „T17 ano, T22 rozhodni, co je pro oba projekty a naší workflow lepší řešení. Potom uprav reference v mem zoně a ADR“
+- T17 (provedení orchestrátora): PreToolUse hook nad nástrojem Agent v `.claude/settings.json` (commitnutý, platí i ve worktrees) spouští `D:/workspace/zonio_app/tools/agents/pin-subagent-model.js --agents-dir "$CLAUDE_PROJECT_DIR/.claude/agents"`; subagent bez modelu (ani v definici, ani ve volání) je odmítnut. PD-008 doplněno.
+- T22 (rozhodnutí orchestrátora z delegace, ne slova uživatele): ADR-018 — sdílené úložiště `D:/workspace/shared-assets` mimo oba repozitáře, provenance (manifest, licence) zůstává v repozitářích, resolver `tools/assets/store_paths.py`, fáze 1 junctiony na data v race_game (bez přesunu), fáze 2 přesun před vyřazením race_game. Implementace WI-063.
+

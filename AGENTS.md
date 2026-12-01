@@ -14,6 +14,7 @@ Read `README.md`, `.planning/what-if/README.md`, `.planning/what-if/docs/decisio
 - Before any implementation report `git status --short`, branch/worktree and existing dirty state. One branch/worktree per worker (`D:\workspace\what_if-worktrees\claude-WI-xxx`, branch `agent/claude/WI-xxx`), disjoint write paths from the brief. Capacity: PD-005. External workers (ChatGPT etc.): PD-006.
 - Never invent numbers. Every value in the research documents (time quantum, 2^15 m cell, frequencies, budgets) is "návrh, nezměřeno" until a benchmark gate measured it.
 - **Disk C: write nothing and delete nothing (PD-007).** Scratch in the git-ignored `<worktree>/artifacts/tmp/`; for builds and tests set `TEMP`/`TMP`/`TMPDIR` of that one process to `<worktree>/artifacts/tmp/temp`.
+- Shared data (CC0 textures/models, OSM/DEM): ADR-018 — one store outside both repos, `D:/workspace/shared-assets`; provenance (`assets/thirdparty/<id>/manifest.json`, licence evidence) stays in this repo. Never hard-code a path into `D:/workspace/race_game`.
 - New dependencies and toolchain versions need actual tool/version evidence (dotnet SDK pinned by `global.json`, cargo available, Python 3.13, Node 22).
 
 ## Knowledge layer (first step before reading the tree)

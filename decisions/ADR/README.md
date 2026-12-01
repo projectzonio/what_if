@@ -31,6 +31,7 @@ Každé ADR má oddíly Kontext / Rozhodnutí (u Proposed „Rozhodnutí (navrho
 | [ADR-015](ADR-015-cross-platform-determinism.md) | Determinismus | D1–D3 po doménách | PE-010 | INT-04 | B2 | V5 | Proposed (bázový sektor rozhodnut D-033) | zbytek OQ-32, OQ-24 |
 | [ADR-016](ADR-016-planet-core-language.md) | Jazyk jádra a C# generátor | Rust (A/B test WI-022 proti C#: režie NE, D-032); C# generátor na serveru na vyžádání | PE-007, PE-009, PE-010 | INT-04 | – | V5, V8 | Část 1 Accepted, podmínka A/B splněna — D-018, D-031, D-032; část 2 Accepted pro první etapu — D-030 | — |
 | [ADR-017](ADR-017-workshop-bidirectional-units.md) | Obousměrné sestavování jednotek v Dílně (Realita 1) | Zonio sim zůstává autoritou; `WhatIf.Workshop.Server` idempotentní gateway přes `/ai/v1/*` + sim-only pojistky; čtecí větev zachována | – | – | – | testy Reality 1 (WI-037+) | Směr Accepted — D-044 bod 2; technický kontrakt Proposed | implementace `WhatIf.Workshop.Server` + Unity Dílna |
+| [ADR-018](ADR-018-shared-asset-store.md) | Sdílené úložiště dat a assetů mimo repozitáře | `D:/workspace/shared-assets` (binárky CC0, OSM/DEM), provenance v repu, resolver `store_paths.py`; fáze 1 junctiony do race_game | — | — | – | WI-063 | Accepted — D-047 (delegace uživatele) | fáze 2 (přesun dat) před vyřazením race_game |
 
 ## Poznámky
 

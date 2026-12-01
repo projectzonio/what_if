@@ -4,11 +4,12 @@ Generováno z task_pool.json. Queue není spuštěný OS proces.
 
 ## Stav
 
-{"done": 52, "blocked": 2, "review": 1, "todo": 7}
+{"done": 52, "blocked": 2, "review": 1, "todo": 8}
 
 ## Ready (volné)
 
 - WI-062 — Review brány: approve jen s verdiktem ke každému acceptance kritériu, kontrola necommitnutého stavu poolu, tests/knowledge v test.ps1
+- WI-063 — Sdílené úložiště dat (ADR-018, fáze 1): D:/workspace/shared-assets přes junctiony, resolver store_paths.py, konec cest do race_game
 
 ## Rezervace / práce / review / blokery
 

@@ -28,6 +28,7 @@ Uživatel doslova: „Chci orchestrátorům povolit subagenty pro plnění orche
 - Orchestrátor smí delegovat orchestrační práci: načtení znalostí, inventury, audity paměťové vrstvy, ověření citovaných tvrzení, rozbor logů. Mechanické čtení/existence = nejlevnější tier (haiku), rozbor příčin, audit rozporů a ověřování = sonnet. Model se v zadání vždy uvádí výslovně (nepřipnutý subagent dědí model hlavní relace).
 - Subagent čte, nepíše do repa ani poolu; verdikt (approve, acceptance, oracle) zůstává orchestrátorovi. Práce, která píše do repa nebo potřebuje hloubku, jde přes ticket (pool, worktree, worker).
 - Zadání subagenta: kritérium předem, hranice (read-only, nic na C:), co se už zkusilo, limit délky výstupu.
+- Vynucení (D-047, 2026-12-01): hook `pin-subagent-model.js` v `.claude/settings.json` odmítne subagenta, který nemá model ve volání ani ve frontmatteru `.claude/agents/*.md`.
 
 ## PD-009 — Funkční akceptace (návrh orchestrátora z feedbacku uživatele, přijato uživatelem 2026-11-29 „Souhlasím se vším“, D-045)
 Uživatel: tlačítka nic nedělají, zpětnou vazbu nemám, jednotka nic neměří (série WI-038..053 schválená na kompilaci, výkonu a mock běhu). Ticket, který mění chování viditelné hráčem nebo integraci se Zonio, má v acceptance **výsledkový test** (akce stejnou cestou jako hráč → pozorovatelný výsledek ve stavu klienta, logu nebo screenshotu), s výsledkem PASS / FAIL / INVALID RUN (test, který svůj předmět nevidí, není zelený). Mock-zelený běh nenahrazuje živý. Reviewer výsledkový test spouští sám, čísla z logu workera nestačí.

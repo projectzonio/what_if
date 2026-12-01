@@ -74,3 +74,8 @@
 - Schválen `WI-061` (KN5 pryč z what_if, review `agent_pool/shared/reviews/WI-061.md`, guard probe reviewera `.kn5` → hygiene FAIL). [[what-if-planet-viewer]] a [[worldgen]]: poznámka WI-061 (bez `-Car`, `validate_dataset.py` odmítá kn5, `road_stats.py` pryč).
 - Podklad `research/claude/dilna-defects-intake-20261201.md` (uživatel: „agy pipeline splnila úkoly jen povrchně“) promítnut do briefů WI-055 (subagent `wi-qa-run`, runner Claude), WI-056 (kurzor/Tab po `//panel`, popisek majáku) a WI-057 (X/I/N, ≥ 5 citací, výsledkový test u navržených ticketů).
 
+## 2026-12-01 — D-047: hook modelu subagentů (T17), sdílené úložiště dat (T22, ADR-018)
+
+- Nová stránka [[shared-asset-store]] (ADR-018): data mimo oba repozitáře, provenance v repu, fáze 1 junctiony (WI-063), fáze 2 přesun před vyřazením race_game.
+- T17: `.claude/settings.json` — PreToolUse hook `pin-subagent-model.js --agents-dir "$CLAUDE_PROJECT_DIR/.claude/agents"`; PD-008 a `runner-claude.md` doplněny.
+

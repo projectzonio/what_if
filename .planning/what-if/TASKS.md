@@ -1,6 +1,6 @@
 # What If — task index
 
-62 ticketů. Stavy a dependencies: `task_pool.json`; tento index i tickety generuje `python agent_pool/scripts/pool.py render`.
+63 ticketů. Stavy a dependencies: `task_pool.json`; tento index i tickety generuje `python agent_pool/scripts/pool.py render`.
 
 | Ticket | Stav | P | Fáze | Agent/model | Dependencies | Název |
 |---|---|---|---|---|---|---|
@@ -66,3 +66,4 @@
 | [WI-060](tasks/WI-060.md) | todo | P2 | W2 | claude/sonnet | — | Elektro R3 (research): plan_maker ↔ elektro DTO, 3D trasy, výpočet délek ve službě a rozhraní pro AI agenty |
 | [WI-061](tasks/WI-061.md) | done | P1 | W3 | claude/sonnet | — | Odebrat KN5 (NightRacer only) z what_if bez dopadu na race_game |
 | [WI-062](tasks/WI-062.md) | todo | P0 | W3 | claude/sonnet | — | Review brány: approve jen s verdiktem ke každému acceptance kritériu, kontrola necommitnutého stavu poolu, tests/knowledge v test.ps1 |
+| [WI-063](tasks/WI-063.md) | todo | P1 | W3 | claude/sonnet | — | Sdílené úložiště dat (ADR-018, fáze 1): D:/workspace/shared-assets přes junctiony, resolver store_paths.py, konec cest do race_game |

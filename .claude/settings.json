@@ -1,0 +1,18 @@
+{
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Agent",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"D:/workspace/zonio_app/tools/agents/pin-subagent-model.js\" --agents-dir \"$CLAUDE_PROJECT_DIR/.claude/agents\"",
+            "shell": "bash",
+            "timeout": 10,
+            "statusMessage": "Kontrola modelu subagenta..."
+          }
+        ]
+      }
+    ]
+  }
+}
