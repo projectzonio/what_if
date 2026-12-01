@@ -80,6 +80,19 @@ namespace WhatIf.Workshop.Client
             _label.alignment = TextAlignment.Center;
             _label.color = Color.white;
             _label.text = "IDLE";
+
+            // WI-056 (defect U7): the sphere was read as a weather station. The caption says what it is: the state of the lab, not a measurement.
+            var capGo = new GameObject("StateCaption");
+            capGo.transform.SetParent(_root.transform, false);
+            capGo.transform.localPosition = new Vector3(0f, 2.38f, 0f);
+            var cap = capGo.AddComponent<TextMesh>();
+            cap.font = _label.font;
+            cap.fontSize = 36;
+            cap.characterSize = 0.035f;
+            cap.anchor = TextAnchor.MiddleCenter;
+            cap.alignment = TextAlignment.Center;
+            cap.color = new Color(0.85f, 0.88f, 0.95f);
+            cap.text = "stav labu";
         }
 
         void ApplyState(ZonioStateResponse s)
