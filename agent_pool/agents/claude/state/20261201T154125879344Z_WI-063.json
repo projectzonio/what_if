@@ -1,0 +1,11 @@
+{
+  "id": "20261201T154125879344Z_WI-063",
+  "status": "pending",
+  "agent": "claude",
+  "kind": "task",
+  "task": "WI-063",
+  "title": "Sdílené úložiště dat (ADR-018, fáze 1): D:/workspace/shared-assets přes junctiony, resolver store_paths.py, konec cest do race_game",
+  "created_at": "2026-12-01T15:41:25Z",
+  "timeout_minutes": 120,
+  "model": "sonnet"
+}

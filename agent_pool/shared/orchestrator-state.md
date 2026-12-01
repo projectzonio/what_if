@@ -3,20 +3,25 @@
 Přepisuje se (ne připisuje) na konci každé relace orchestrátora. Nástroj: `python -X utf8 -I tools/review/trim-handover.py` (limit 12 kB). Doslovné verdikty uživatele patří do `decisions/USER_DECISIONS.md`, ne sem.
 
 ## Resume here
-**2026-12-01 16:01 (orchestrátor pod pipeline, Claude Opus 5.5, start dávky):** nic k review; WI-055 (claude sonnet/high, GPU) a WI-057 (agy) `in_progress`, WI-058/WI-060 předány ve frontě supervizoru (worktree připravené). `pool.py next`: WI-062, WI-063 = WAIT (PD-005 6/6 jednotek) — nehandoffováno, čeká na uvolnění slotu. Memory audit PASS (0 dup/0 rozporů/0 mrtvých cest).
-- Příští relace (po doběhnutí dávky): review WI-055/057/058/060 podle `## Next step` 1–2, pak handoff WI-062 a WI-063 (`launch-line --runner claude --gpu no`), po WI-055 `done` handoff WI-056, po WI-058 WI-059.
-- Dříve dnes (ruční relace): WI-061 a WI-054 `done`; briefy WI-055..057 a WI-062 podle `research/claude/dilna-defects-intake-20261201.md`; D-047 (T17 hook, T22 = ADR-018, implementace WI-063).
-- Úklid později: worktree hotových ticketů `claude-WI-001`, `-054`, `-061` (skill `wi-cleanup`), ne během běhu workerů.
+**2026-12-01 ~16:50 (orchestrátor pod pipeline, Claude Opus 5.5; Claude 5h okno ~95 %):**
+- **WI-057, WI-058, WI-060 `done`** — merge `f38c523`, `799ad48`, `eaee606`; review `agent_pool/shared/reviews/WI-057.md`, `WI-058.md`, `WI-060.md` (7–8 citací otevřeno, vše souhlasí; check 37/37 + hygiene 0 ve všech worktree). Manuály SolaX zkopírovány do git-ignored `artifacts/tmp/solax-manuals/` (main).
+- **Předáno (Claude, sonnet/high, bez GPU):** WI-062, WI-063 (`launch-line` zapsán). WI-059 čeká na slot (PD-005).
+- **WI-055 v `review`** (doběhl během relace, nebyl v zadání dávky): NEOVĚŘENO, neschvalovat bez vlastního oracle.
+- **Dluh z této relace (rozpočet):** wiki po approve WI-057/058/060 nezapsána.
 
 ## Stav poolu
-- `in_progress`: WI-055 (claude, GPU), WI-057 (agy); předané ve frontě supervizoru: WI-058, WI-060. `todo`: WI-056 (dep WI-055), WI-059 (dep WI-058), WI-062 a WI-063 (čekají na slot).
-- `review`: WI-017 (stopka uživatele 2026-11-28). `blocked`: WI-008 (zrušen), WI-043 (rozpad E1–E4 až z WI-058..060).
+- `review`: WI-055 (čeká na vlastní oracle), WI-017 (stopka uživatele 2026-11-28). Předané ve frontě: WI-062, WI-063. `todo`: WI-056 (dep WI-055), WI-059 (slot). `blocked`: WI-008 (zrušen), WI-043 (rozpad E1–E4 teď možný z WI-058/060).
 
 ## Decisions inbox (user)
+- **2026-12-01 ~16:10, uživatel (směr Dílny, PRIORITA):** „Propsaly se do ticketů úpravy směru podle l2j? Resp zrušení bočního panelu, integrace chat okna + příkazy? Dashboard má být ingame obrazovka, otevření prohlížeče je nám k ničemu. Navíc zonio server odmítá připojení, asi kvůli vadnému tokenu.“
+  - Chat konzole + příkazy: v WI-056 ano. Boční (pravé) panely: WI-056 je jen skrývá (`//panel`) → uživatel chce **zrušit**; `//panel` a acceptance U2/T19 kolem panelů upravit (důvod zakázané akce řeší konzole).
+  - Dashboard: WI-055 krok 4 a WI-056 `//dash` otevírají prohlížeč → **mimo směr**. Dashboard = herní obrazovka v Dílně (data z Zonio API/twinu přes server). WI-055 krok 4 zúžit (bez OpenURL; jen to, co herní obrazovka potřebuje) — WI-055 právě běží, řeš reworkem nebo pokynem přes `PS resume`. Na herní obrazovku chybí ticket (navázat na WI-057 telemetrii).
+  - „Zonio server odmítá připojení, asi vadný token“: hypotéza uživatele, neověřeno. Spojka: `play.ps1` ani klient Dílny žádný token Zonio app nepředávají (grep), dashboard se otevíral naslepo bez přihlášení; „odmítá spojení“ v Chrome bývá spíš TCP než auth. Ověření (token/přihlášení vs nedostupnost) přidej do WI-055 kroku 1/4 nebo do ticketu herní obrazovky.
+  - Zapiš doslova do `USER_DECISIONS.md` a uprav briefy WI-055/056 (+ nový ticket). Otázky na uživatele jen pokud něco opravdu nejde rozhodnout.
 - **2026-12-01 16:05, uživatel ruční relaci:** „a přeber funkci spojky, orchestrátora nasaď pod pipeline, ať funguje usage a handoff“.
   - Ruční orchestrace skončila (commity `172140d`, `0137ea3`); orchestraci od teď vede okno supervizoru, ruční relace dělá jen AI dohled (spojku).
   - Pipeline ON od 15:58 (supervizor bez `--adopt`, WI-017 má stopku). Běží WI-055 (claude sonnet, GPU) a WI-057 (agy); fronta WI-058, WI-060.
-  - Hned: `pool.py handoff WI-062` a `WI-063` (`launch-line --runner claude --gpu no`), jakmile to strop 2 workerů pustí; pak skonči (dávka), review po doběhnutí workerů podle `## Next step`.
+  - Handoff WI-062 a WI-063 hotov 2026-12-01 ~16:50.
   - Kvóty 15:58: Claude 5h 70 % (reset 18:09), týden 17 %; agy ~0 %. Pool-monitor běží.
 - Podklad chyb Dílny 2026-12-01 zpracován (briefy WI-055..057, WI-062); T17 a T22 rozhodnuty (D-047, ADR-018). Fáze 2 ADR-018 (přesun dat, záloha binárek) až před vyřazením race_game — tehdy otázka pro uživatele.
 - Otevřené z dřívějška: datová páteř `zonio:261`, CC0 dat Dílny (F4), katalog `PROVISIONAL`/`CALIBRATED`, `audit/` jen rejstřík ID, velikost věže WI-016; WI-017 rework až po stopce.
@@ -27,8 +32,9 @@ Přepisuje se (ne připisuje) na konci každé relace orchestrátora. Nástroj: 
 - Disk C: (PD-007): nezapisovat, nemazat; `TEMP`/`TMP`/`TMPDIR` jen per proces na `<worktree>/artifacts/tmp/temp`.
 
 ## Next step
-1. Po zapnutí pipeline spustí supervizor WI-055 (Claude, GPU) a souběžně research (spread → agy). Review WI-055: spusť oracle sám (`run-lab.ps1 -Oracle`, PASS + mutant FAIL + bez upstreamu INVALID RUN), pak `wi-qa` do `wi-orchestrator` (follow-up WI-054).
-2. Review research WI-057/058/060: ≥ 5 citací otevřít a porovnat; WI-057 rozpad → implementační tickety s oracle scénáři (U6, U8, U9).
-3. Při volném slotu `pool.py handoff WI-062`, potom `WI-063` (obojí `launch-line --runner claude --gpu no`); po WI-055 `done` handoff WI-056.
-4. Follow-upy: T20 (`context-router.js` v what_if relacích `--explain`), zbytky KN5 z review WI-061.
-5. Na konci relace `wi-cleanup` audit, `trim-handover.py` a přepiš tento soubor.
+1. Review WI-055: spusť oracle sám (`run-lab.ps1 -Oracle`: PASS + `--oracle-mutant` FAIL + bez upstreamu INVALID RUN), branch-scope, check, hygiene; pak `wi-qa` do `wi-orchestrator` (follow-up WI-054); po `done` handoff WI-056.
+2. Wiki dluh: stránky workshop/elektro doplnit o research WI-057/058/060 (`sources:` + wikilinky), `node tools/knowledge/lint-wiki.js`, `build-rag-index.js`, případ do `rag-evaluation.v1.json`.
+3. Rozpad research do ticketů: WI-057 → A (server per-unit telemetrie z fw-lab, dep WI-055), B (Unity `//values`, dep A + WI-056), C (zařízení v místnosti, GPU; štítek majáku vyřadit, dodá-li ho WI-056), D (interaktivní stůl, GPU). WI-058/060 → rozpad WI-043 na E1/E2/E-FVE/E-SOLAX/E3/E4 + E-PM-01 (E1 doplnit výsledkový test PD-009); ZPM-01..04 jsou zonio lane mimo tento pool. Otázky uživatele z §7 WI-057, §5 WI-058, §6 WI-060 sebrat do jednoho bloku.
+4. Při volném slotu handoff WI-059 (research, sonnet/medium).
+5. Follow-upy: T20 (`context-router.js` v what_if relacích `--explain`), zbytky KN5 z review WI-061, úklid worktree hotových ticketů (`wi-cleanup`).
+6. Na konci relace `trim-handover.py` a přepiš tento soubor.

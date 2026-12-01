@@ -2770,7 +2770,7 @@
       "title": "QA prostředí Dílny: kanonický spouštěč labu, logy serveru a klienta, výsledkový oracle cestou hráče, skill wi-qa",
       "phase": "W3",
       "priority": "P0",
-      "status": "in_progress",
+      "status": "review",
       "dependencies": [],
       "role": "Implementation",
       "effort": "L",
@@ -2794,15 +2794,19 @@
       "preferred_model": "sonnet",
       "write_scope": "tools/whatif-workshop/run-lab.ps1, tools/whatif-workshop/run-manual.ps1, tools/whatif-workshop/lab-oracle.ps1, tools/whatif-workshop/oracle/**, engine-unity/WhatIf/Assets/Scripts/Workshop/WorkshopAutomation.cs, engine-unity/WhatIf/Assets/Scripts/Workshop/WorkshopOptions.cs, engine-unity/WhatIf/Assets/Scripts/Workshop/ZonioHudPanel.cs, engine-unity/WhatIf/Assets/Scripts/Workshop/WorkshopUiLog.cs, engine-unity/WhatIf/Assets/Scripts/Workshop/WorkshopUiLog.cs.meta, src/WhatIf.Workshop.Server/WorkshopServerHost.cs, src/WhatIf.Workshop.Server/Program.cs, src/WhatIf.Workshop.Server/RequestLog.cs, tests/WhatIf.Workshop.Server.Tests/**, .claude/skills/wi-qa/**, .claude/agents/wi-qa-run.md",
       "risks": "Screenshot z hráče: PrintWindow vrací bílé okno (follow-ups WI-017) — použít ScreenCapture uvnitř klienta. GPU-bound.",
-      "evidence": [],
+      "evidence": [
+        "agent_pool/agents/claude/outbox/20261201T133731425606Z_WI-055.md"
+      ],
       "dispatch": {
         "job_id": "20261201T133731425606Z_WI-055",
         "agent": "claude",
         "model": "sonnet",
-        "status": "running",
+        "status": "complete",
         "created_at": "2026-12-01T13:37:31Z",
-        "started_at": "2026-12-01T14:58:16Z"
-      }
+        "started_at": "2026-12-01T14:58:16Z",
+        "completed_at": "2026-12-01T15:37:06Z"
+      },
+      "evidence_branch": "agent/claude/WI-055"
     },
     {
       "id": "WI-056",
@@ -2841,7 +2845,7 @@
       "title": "Dílna (research): per-unit telemetrie a ovládání ze Zonio (Home Sim, fw-lab, MQTT) a zařízení v místnosti (světla, žaluzie, meteostanice, stůl)",
       "phase": "W3",
       "priority": "P1",
-      "status": "in_progress",
+      "status": "done",
       "dependencies": [],
       "role": "Research",
       "effort": "M",
@@ -2861,22 +2865,28 @@
       "preferred_model": "sonnet",
       "write_scope": "research/claude/wi057-zonio-unit-telemetry.md",
       "risks": "Home Sim je ve výchozím stavu dry (home-sim.log) — ověřit, co publikuje.",
-      "evidence": [],
+      "evidence": [
+        "agent_pool/agents/claude/outbox/20261201T133731883865Z_WI-057.md",
+        "agent_pool/shared/reviews/WI-057.md"
+      ],
       "dispatch": {
         "job_id": "20261201T133731883865Z_WI-057",
         "agent": "claude",
         "model": "sonnet",
-        "status": "running",
+        "status": "complete",
         "created_at": "2026-12-01T13:37:31Z",
-        "started_at": "2026-12-01T14:58:28Z"
-      }
+        "started_at": "2026-12-01T14:58:28Z",
+        "completed_at": "2026-12-01T15:06:15Z"
+      },
+      "reviewer": "claude-orchestrator",
+      "reviewed_at": "2026-12-01T15:41:16Z"
     },
     {
       "id": "WI-058",
       "title": "Elektro R1 (research): FVE, backup/EPS SolaX master/slave bez paralel boxu, nn generátory a kontrakt elektro služby ↔ solax_project",
       "phase": "W2",
       "priority": "P1",
-      "status": "todo",
+      "status": "done",
       "dependencies": [],
       "role": "Research",
       "effort": "M",
@@ -2894,14 +2904,21 @@
       "preferred_model": "sonnet",
       "write_scope": "research/claude/wi058-elektro-r1-fve-backup.md",
       "risks": "Bez souhlasu se stahováním manuálů SolaX zůstane C7 otevřené.",
-      "evidence": [],
+      "evidence": [
+        "agent_pool/agents/claude/outbox/20261201T133733443301Z_WI-058.md",
+        "agent_pool/shared/reviews/WI-058.md"
+      ],
       "dispatch": {
         "job_id": "20261201T133733443301Z_WI-058",
         "agent": "claude",
         "model": "sonnet",
-        "status": "pending",
-        "created_at": "2026-12-01T13:37:33Z"
-      }
+        "status": "complete",
+        "created_at": "2026-12-01T13:37:33Z",
+        "started_at": "2026-12-01T15:06:40Z",
+        "completed_at": "2026-12-01T15:13:11Z"
+      },
+      "reviewer": "claude-orchestrator",
+      "reviewed_at": "2026-12-01T15:41:16Z"
     },
     {
       "id": "WI-059",
@@ -2935,7 +2952,7 @@
       "title": "Elektro R3 (research): plan_maker ↔ elektro DTO, 3D trasy, výpočet délek ve službě a rozhraní pro AI agenty",
       "phase": "W2",
       "priority": "P2",
-      "status": "todo",
+      "status": "done",
       "dependencies": [],
       "role": "Research",
       "effort": "M",
@@ -2953,14 +2970,21 @@
       "preferred_model": "sonnet",
       "write_scope": "research/claude/wi060-elektro-r3-planmaker.md",
       "risks": "",
-      "evidence": [],
+      "evidence": [
+        "agent_pool/agents/claude/outbox/20261201T133735197296Z_WI-060.md",
+        "agent_pool/shared/reviews/WI-060.md"
+      ],
       "dispatch": {
         "job_id": "20261201T133735197296Z_WI-060",
         "agent": "claude",
         "model": "sonnet",
-        "status": "pending",
-        "created_at": "2026-12-01T13:37:35Z"
-      }
+        "status": "complete",
+        "created_at": "2026-12-01T13:37:35Z",
+        "started_at": "2026-12-01T15:13:54Z",
+        "completed_at": "2026-12-01T15:19:32Z"
+      },
+      "reviewer": "claude-orchestrator",
+      "reviewed_at": "2026-12-01T15:41:17Z"
     },
     {
       "id": "WI-061",
@@ -3031,7 +3055,14 @@
       "preferred_agent": "claude",
       "preferred_model": "sonnet",
       "write_scope": "agent_pool/scripts/pool.py, agent_pool/scripts/test_pool.py, agent_pool/shared/reviews/_TEMPLATE.md, tools/review/trim-handover.py, tools/review/make-prompt.py, tools/review/test_trim_handover.py, tools/review/README.md, scripts/test.ps1, tools/knowledge/rag-evaluation.v1.json, .claude/skills/wi-orchestrator/SKILL.md, agent_pool/README.md",
-      "risks": "Brána nesmí zpětně rozbít done tickety ani validate; tvar review souborů WI-054/WI-061 je volný (před bránou)."
+      "risks": "Brána nesmí zpětně rozbít done tickety ani validate; tvar review souborů WI-054/WI-061 je volný (před bránou).",
+      "dispatch": {
+        "job_id": "20261201T154123606431Z_WI-062",
+        "agent": "claude",
+        "model": "sonnet",
+        "status": "pending",
+        "created_at": "2026-12-01T15:41:23Z"
+      }
     },
     {
       "id": "WI-063",
@@ -3059,7 +3090,14 @@
       "preferred_agent": "claude",
       "preferred_model": "sonnet",
       "write_scope": "tools/assets/store_paths.py, tools/assets/test_store_paths.py, tools/assets/verify-store.py, tools/assets/link-store.ps1, tools/assets/blender/veg_lab_species.py, tools/assets/build_vegetation.py, tools/worldgen/osm_extract.py, experiments/core-lang-ab/run_ab.py, scripts/verify-hygiene.ps1, tools/knowledge/memory-rules.v1.json",
-      "risks": "Rekurzivní mazání přes junction smaže data race_game (= úložiště); rušit jen rmdir na odkaz. race_game se nesmí změnit."
+      "risks": "Rekurzivní mazání přes junction smaže data race_game (= úložiště); rušit jen rmdir na odkaz. race_game se nesmí změnit.",
+      "dispatch": {
+        "job_id": "20261201T154125879344Z_WI-063",
+        "agent": "claude",
+        "model": "sonnet",
+        "status": "pending",
+        "created_at": "2026-12-01T15:41:25Z"
+      }
     }
   ],
   "pool_path": "agent_pool",
