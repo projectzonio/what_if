@@ -93,6 +93,8 @@
 - Případ do `tools/knowledge/rag-evaluation.v1.json` pro `memory-layer-hygiene` / `wi-cleanup` / `.agents/skills.json`.
 - `tools/review/make-prompt.py` vkládá do promptů celý odstavec o zdrojích (kopie PD-002): rozhodnout, zda ponechat (samostatnost promptu), nebo nahradit odkazem.
 - Po schválení WI-055 doplnit do `wi-orchestrator` odkaz na skill `wi-qa`.
+- Po schválení WI-055 přenést konvenci logů a komentářů (T18, U4: „konzoli, logy a komentáře jako součást kodu“) z `wi-qa` i do `wi-worker` (jeden řádek s odkazem), aby platila pro všechny workery, ne jen pro review.
+- T20 z podkladu `research/claude/dilna-defects-intake-20261201.md` §5: globální Zonio `context-router.js` (`~/.claude/settings.json`) běží i v what_if relacích se Zonio slovníkem karet; ověřit `--explain` na what_if promptech, případně podmínit cestou projektu (zonio lane, z what_if nesahat).
 
 ## Z review WI-061 (2026-12-01)
 - Zbytkové KN5 odkazy bez funkce: `engine-unity/WhatIf/Assets/Scripts/GraphicsLab/GraphicsLabSession.cs:37` (komentář „KN5 report directory“), `tools/worldgen/dataset_stats.py:2` (docstring odkazuje na smazaný `road_stats.py`), `wiki/concept/agent-harness-traps.md:53` (`tools/kn5-unity/…`). Spojit s přejmenováním `--kn5-*` CLI výše.

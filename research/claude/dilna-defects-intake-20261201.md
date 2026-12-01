@@ -83,3 +83,8 @@ Zdroj: zprávy subagentů relace `69ab0f43` (audit paměti, Gemini pipeline, chy
 ## 6. Otevřené pro uživatele
 - Žádná blokující otázka. Výběr rodin pro první zařízení v místnosti a „live“ režim Home Sim položí WI-057 (otázka 7).
 - Neblokující, k rozhodnutí: T17 (zapnout hook `pin-subagent-model.js` pro what_if — změna konfigurace Claude Code), T22 (kam s daty/assety sdílenými s race_game mimo KN5).
+
+## 7. Stav zpracování (doplněno 2026-12-01 večer)
+- T13, T14, T21 → WI-062; T15, T16, T18 → brief WI-055; T19 + U2, U7 → brief WI-056; T23 → brief WI-057 (commity `a358a79`, `a608780`).
+- T17, T22 rozhodnuty uživatelem 2026-12-01 → D-047: hook `pin-subagent-model.js` v `.claude/settings.json` (ověřeno: nepřipnutý `general-purpose` odmítnut, `wi-explore` projde), ADR-018 + WI-063 (commit `9401627`). §6 tím uzavřen.
+- T18 jako obecné pravidlo pro workery a T20 → `agent_pool/shared/follow-ups.md` (§ Z review WI-054).
