@@ -26,7 +26,6 @@
   "path_exceptions": [
     {"pattern": "^research/worker-", "reason": "zakázaná cesta (PD-002): smazaná a v gitu zablokovaná, existovat nesmí"},
     {"pattern": "^(?:D:/workspace/)?race_game", "reason": "druhý projekt, zmínka původu"},
-    {"pattern": "^D:/workspace/shared-assets", "reason": "sdílené úložiště ADR-018 mimo repo; do vytvoření ve WI-063 neexistuje (WI-063 tuto výjimku odstraní)"},
     {"pattern": "^D:/workspace/(?:zonio_app|\\.claude)/", "reason": "Zonio nástroje a sdílené skilly mimo repo; existenci hlídá wiki/concept/external-tools-zonio.md"},
     {"pattern": "^~/\\.claude/projects/", "reason": "transcripty na C: (jen čtení), relace nemusí existovat"},
     {"pattern": "^C:", "reason": "disk C: se nečte ani nepíše (PD-007), cesta je jen zákaz"},

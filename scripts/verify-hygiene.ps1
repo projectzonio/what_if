@@ -4,6 +4,7 @@
 #  - no ChatGPT UI junk in research/ (favicons, utm_source=chatgpt.com, images.openai.com)
 #  - no research/worker-0N files (W01-W09 drafts, banned by the user 2026-11-24)
 #  - no KN5 / Assetto Corsa files (*.kn5, *.acd; NightRacer only, user 2026-11-29, D-045, WI-061), also when force-added
+#  - no path into the other project's checkout in *.py|*.ps1|*.cs|*.js|*.mjs except tools/assets/store_paths.py (ADR-018, WI-063)
 #  - task_pool.json valid (pool.py validate)
 # Simplified from race_game scripts/verify-hygiene.ps1 (Unity rules removed; WI-061 added a KN5 ban instead of race_game's KN5 handling).
 . "$PSScriptRoot/_common.ps1"
@@ -26,6 +27,15 @@ Exit-OnError {
         }
         foreach ($f in ($files | Where-Object { $_.Replace([string][char]92, '/') -like 'research/*.md' })) {
             if (Select-String -LiteralPath $f -Pattern 'utm_source=chatgpt\.com|images\.openai\.com|google\.com/s2/favicons' -Quiet) { $bad += "$f : ChatGPT UI junk" }
+        }
+        # ADR-018 / WI-063: no path into the other project's checkout in code. The only allowed place is the resolver (machine locks, ADR-018 point 6);
+        # .planning, wiki, decisions and research are history/documentation and are not scanned. The pattern is built in two pieces so this file does not match itself.
+        $rgPattern = 'workspace[\\/]race' + '_game'
+        foreach ($f in $files) {
+            $n = $f.Replace([string][char]92, '/')
+            if ($n -match '\.(py|ps1|cs|js|mjs)$' -and $n -ne 'tools/assets/store_paths.py' -and $n -notmatch '^(\.planning|wiki|decisions|research)/') {
+                if (Select-String -LiteralPath $f -Pattern $rgPattern -Quiet) { $bad += "$n : path into the other project's checkout; use tools/assets/store_paths.py (ADR-018, shared asset store)" }
+            }
         }
         if ($bad.Count -gt 0) { $bad | ForEach-Object { Write-Host "HYGIENE: $_" }; throw "$($bad.Count) hygiene violation(s)" }
         Invoke-Checked python @('-X', 'utf8', 'agent_pool/scripts/pool.py', 'validate')

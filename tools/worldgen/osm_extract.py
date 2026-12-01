@@ -1,8 +1,8 @@
 #!/usr/bin/env python
 """RG-107 OSM extractor: tiled Overpass fetch (cached) -> road-geometry dataset nightracer.worldgen.road-dataset.v1 (stdlib only).
 
-OSM is used to LEARN RULES only (ADR-032): the dataset stays outside Git (artifacts/, git-ignored), raw Overpass answers stay under
-D:/workspace/race_game/temp/opendata/ (override: env NR_OPENDATA_DIR). Licence: ODbL 1.0, credit "© OpenStreetMap contributors".
+OSM is used to LEARN RULES only (ADR-032): the dataset stays outside Git (artifacts/, git-ignored), raw Overpass answers stay in the shared
+asset store, opendata/ (ADR-018, tools/assets/store_paths.py; override: env WHATIF_ASSET_STORE or NR_OPENDATA_DIR). Licence: ODbL 1.0, credit "© OpenStreetMap contributors".
 
 Commands (run from the repo root):
   python -X utf8 -I tools/worldgen/osm_extract.py all [--window ustinad]   fetch (cache) + build + validate + stats; re-runs need no network
@@ -24,6 +24,9 @@ import xml.etree.ElementTree as ET
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import dem  # noqa: E402
 import graph  # noqa: E402
+
+sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "assets"))  # appended, so no tools/assets module shadows a worldgen one
+import store_paths  # noqa: E402
 
 REPO = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 EXTRACTOR_VERSION = "rg107-1"
@@ -64,7 +67,8 @@ def window_spec(name):
 
 
 def opendata_dir():
-    return os.environ.get("NR_OPENDATA_DIR", "D:/workspace/race_game/temp/opendata")
+    """OSM/DEM cache folder from the shared asset store (ADR-018): WHATIF_ASSET_STORE/opendata -> NR_OPENDATA_DIR -> D:/workspace/shared-assets/opendata."""
+    return str(store_paths.opendata_root())
 
 
 def make_query(bbox):

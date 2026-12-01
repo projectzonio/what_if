@@ -44,6 +44,7 @@ sys.path.insert(0, HERE)
 sys.path.insert(0, TOOLS_ASSETS)
 
 import nrmesh  # noqa: E402
+import store_paths  # noqa: E402  (ADR-018 shared asset store resolver)
 
 if bpy is not None:
     import bake_vegetation as bv  # noqa: E402
@@ -57,7 +58,6 @@ SPECIES_OUT_DIR = os.path.join(ART_ROOT, "species")
 PREVIEWS_DIR = os.path.join(ART_ROOT, "previews")
 VERIFY_OUT_DIR = os.path.join(ART_ROOT, "verify")
 WORK_DIR = os.path.join(ART_ROOT, "work")
-MAIN_THIRDPARTY = r"D:\workspace\race_game\assets\thirdparty"
 
 SPECIES_ORDER = (
     "oak_broadleaf",
@@ -196,15 +196,11 @@ def load_all_presets(preset_dir=PRESET_DIR):
 
 
 def find_thirdparty_root():
-    env = os.environ.get("NR_THIRDPARTY_ROOT")
-    if env and os.path.isdir(env):
-        return env
-    local = os.path.join(REPO_ROOT, "assets", "thirdparty")
-    if os.path.isdir(os.path.join(local, "ambientcg-leafset016", "files")):
-        return local
-    if os.path.isdir(MAIN_THIRDPARTY):
-        return MAIN_THIRDPARTY
-    return local
+    """Shared asset store (ADR-018): WHATIF_ASSET_STORE -> NR_THIRDPARTY_ROOT -> D:/workspace/shared-assets/thirdparty."""
+    root = store_paths.thirdparty_root()
+    if not root.is_dir():
+        raise store_paths.AssetMissingError("thirdparty store folder missing: %s (run tools/assets/link-store.ps1 or set WHATIF_ASSET_STORE)" % root)
+    return str(root)
 
 
 def sha256_file(path):
