@@ -19,7 +19,7 @@ Přepisuje se (ne připisuje) na konci každé relace orchestrátora. Nástroj: 
 - Otevřené z dřívějška: datová páteř `zonio:261`, CC0 dat Dílny (F4), katalog `PROVISIONAL`/`CALIBRATED`, `audit/` jen rejstřík ID, velikost věže WI-016; WI-017 rework až po stopce.
 
 ## Pending from the user
-- Zapnutí pipeline what_if (`PS on` / menu) — po něm supervizor spustí review WI-061 a předané workery.
+- ~~Zapnutí pipeline~~ hotovo 2026-12-01 15:58 (uživatel: „ok, zapni pipeline“): supervizor bez `--adopt` (WI-017 má stopku) a bez `--kick`; WI-055 claude sonnet, WI-057 agy, WI-058/060 ve frontě.
 - Push do `projectzonio/what_if` i `zonio_app`: nepushovat, vše lokálně.
 - Disk C: (PD-007): nezapisovat, nemazat; `TEMP`/`TMP`/`TMPDIR` jen per proces na `<worktree>/artifacts/tmp/temp`.
 
