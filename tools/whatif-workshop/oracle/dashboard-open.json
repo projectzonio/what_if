@@ -1,0 +1,17 @@
+{
+  "schema": "wi055-oracle-1",
+  "name": "dashboard-open",
+  "description": "Reality 1 with the Zonio app running (-Upstream zonio): clicking 'Open Zonio Dashboard' probes the URL through the server and opens the browser (Application.OpenURL is logged). Opens a real browser tab on the machine.",
+  "timeoutS": 120,
+  "requires": ["reality1", "upstreamLive"],
+  "steps": [
+    { "type": "waitReady", "timeoutS": 90 },
+    { "type": "cursor", "action": "unlock", "note": "the effect of Tab" },
+    { "type": "click", "path": "ZonioReality1Canvas/Panel/DashboardButton" },
+    { "type": "expect", "timeoutS": 20, "checks": [
+        "dashboard~Dashboard opened https://",
+        "uiLog~url   Application.OpenURL https://",
+        "serverLog~reachable=true" ] },
+    { "type": "screenshot", "name": "01-dashboard-opened" }
+  ]
+}

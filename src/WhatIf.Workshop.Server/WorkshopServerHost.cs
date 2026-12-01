@@ -32,6 +32,15 @@ public sealed class WorkshopServerOptions
     public string? ZonioSupervisorAlarmsPath { get; set; }
     public string? ZonioSupervisorStatePath { get; set; }
     public string? ZonioDashboardUrl { get; set; }
+
+    /// <summary>Directory of <c>server-requests.log</c> (WI-055). Null = <c>&lt;state-dir&gt;/logs</c>; the lab launcher passes its run directory.</summary>
+    public string? LogDir { get; set; }
+
+    /// <summary>Minimum level of the request log; Debug adds successful GET polling lines.</summary>
+    public RequestLogLevel LogLevel { get; set; } = RequestLogLevel.Info;
+
+    /// <summary>Tests that build many hosts can switch the file log off.</summary>
+    public bool DisableRequestLog { get; set; }
 }
 
 public sealed class WorkshopServerHost : IAsyncDisposable
@@ -46,11 +55,15 @@ public sealed class WorkshopServerHost : IAsyncDisposable
     private readonly WorkshopStateStore _stateStore;
     private readonly IZonioObserver? _zonioObserver;
     private readonly IZonioUnitBridge? _zonioUnitBridge;
+    private readonly RequestLog _requestLog;
     private readonly List<string> _boundAddresses = new();
 
     public string DataDir { get; }
     public string StateDir => _stateStore.StateDir;
     public string ModulesFilePath { get; }
+    public string DashboardUrl { get; }
+    public string? RequestLogPath => _requestLog.FilePath;
+    public RequestLog Log => _requestLog;
     public IReadOnlyList<string> BoundAddresses => _boundAddresses;
     public Uri BaseUri { get; private set; } = new("http://127.0.0.1:0");
     public int BoundPort => BaseUri.Port;
@@ -61,16 +74,20 @@ public sealed class WorkshopServerHost : IAsyncDisposable
         WorkshopStateStore stateStore,
         IZonioObserver? zonioObserver,
         IZonioUnitBridge? zonioUnitBridge,
+        RequestLog requestLog,
         string dataDir,
-        string modulesFilePath)
+        string modulesFilePath,
+        string dashboardUrl)
     {
         _app = app;
         _eventHub = eventHub;
         _stateStore = stateStore;
         _zonioObserver = zonioObserver;
         _zonioUnitBridge = zonioUnitBridge;
+        _requestLog = requestLog;
         DataDir = dataDir;
         ModulesFilePath = modulesFilePath;
+        DashboardUrl = dashboardUrl;
     }
 
     public static WorkshopServerHost Build(WorkshopServerOptions? options = null)
@@ -272,6 +289,24 @@ public sealed class WorkshopServerHost : IAsyncDisposable
         });
 
         WebApplication app = builder.Build();
+
+        // WI-055: request log first in the pipeline so every endpoint (incl. 404 fallback and WebSocket upgrade) gets one line.
+        var requestLog = new RequestLog(
+            effective.DisableRequestLog
+                ? null
+                : (!string.IsNullOrWhiteSpace(effective.LogDir) ? effective.LogDir : Path.Combine(stateDir, "logs")),
+            effective.LogLevel);
+        app.Use((ctx, next) => requestLog.InvokeAsync(ctx, () => next(ctx)));
+        requestLog.Write(
+            RequestLogLevel.Info,
+            "srv",
+            "build modules=" + modulesPath
+            + " reality1=" + (zonioObserver != null ? "on" : "off")
+            + " bridge=" + (zonioUnitBridge != null ? "on" : "off")
+            + " upstream=" + resolvedUpstreamUrl + resolvedUpstreamPrefix
+            + " dashboard=" + resolvedDashboardUrl
+            + " logLevel=" + RequestLog.LevelTag(effective.LogLevel));
+
         app.UseWebSockets(new WebSocketOptions
         {
             KeepAliveInterval = TimeSpan.FromSeconds(15)
@@ -292,9 +327,11 @@ public sealed class WorkshopServerHost : IAsyncDisposable
             zonioObserver,
             zonioUnitBridge,
             zonioBoardCatalog,
-            viewerDir);
+            viewerDir,
+            resolvedDashboardUrl,
+            requestLog);
 
-        return new WorkshopServerHost(app, eventHub, stateStore, zonioObserver, zonioUnitBridge, dataDir, modulesPath);
+        return new WorkshopServerHost(app, eventHub, stateStore, zonioObserver, zonioUnitBridge, requestLog, dataDir, modulesPath, resolvedDashboardUrl);
     }
 
     public async Task StartAsync(CancellationToken ct = default)
@@ -318,6 +355,7 @@ public sealed class WorkshopServerHost : IAsyncDisposable
         }
 
         BaseUri = new Uri(_boundAddresses[0], UriKind.Absolute);
+        _requestLog.Write(RequestLogLevel.Info, "srv", "listening " + BaseUri.GetLeftPart(UriPartial.Authority) + " state=" + StateDir);
         _eventHub.Start();
         if (_zonioObserver != null)
         {
@@ -347,6 +385,7 @@ public sealed class WorkshopServerHost : IAsyncDisposable
         }
         await _eventHub.DisposeAsync();
         await _app.DisposeAsync();
+        _requestLog.Dispose();
     }
 
     private static void MapProtocolV0Endpoints(
@@ -363,7 +402,9 @@ public sealed class WorkshopServerHost : IAsyncDisposable
         IZonioObserver? zonioObserver,
         IZonioUnitBridge? zonioUnitBridge,
         ZonioBoardCatalogResponse? zonioBoardCatalog,
-        string viewerDir)
+        string viewerDir,
+        string dashboardUrl,
+        RequestLog requestLog)
     {
         app.MapGet("/v0/health", (HttpContext ctx) =>
         {
@@ -719,6 +760,37 @@ public sealed class WorkshopServerHost : IAsyncDisposable
             return WriteJsonAsync(ctx, StatusCodes.Status200OK, req);
         });
 
+        // WI-055: the client opens the Zonio dashboard only after this check says reachable; before, the HUD button opened
+        // https://localhost:3000 blind (ZonioHudPanel) and the player saw "connection refused" without any trace in a log.
+        // ?url= lets the client probe the URL it would actually open (its own --zonio-dashboard-url); https only.
+        app.MapGet("/v0/zonio/dashboard", async (HttpContext ctx) =>
+        {
+            string target = dashboardUrl;
+            if (ctx.Request.Query.TryGetValue("url", out Microsoft.Extensions.Primitives.StringValues rawUrl) && !string.IsNullOrWhiteSpace(rawUrl.ToString()))
+            {
+                try
+                {
+                    target = ZonioReadObserver.ValidateDashboardUrl(rawUrl.ToString());
+                }
+                catch (ArgumentException ex)
+                {
+                    await WriteErrorAsync(ctx, StatusCodes.Status400BadRequest, "invalid-dashboard-url", ex.Message);
+                    return;
+                }
+            }
+            DashboardProbeResponse probe = await DashboardProbe.ProbeAsync(target, DashboardProbe.DefaultTimeoutMs, ctx.RequestAborted);
+            probe.checkedUtc = WorkshopProtocol.FormatUtc(clock.UtcNow);
+            ctx.Items[RequestLog.DetailItem] = "reachable=" + (probe.reachable ? "true" : "false") + " url=" + probe.url;
+            requestLog.Write(
+                probe.reachable ? RequestLogLevel.Info : RequestLogLevel.Warn,
+                "dash",
+                "probe url=" + probe.url + " reachable=" + (probe.reachable ? "true" : "false")
+                + " http=" + probe.httpStatus.ToString(CultureInfo.InvariantCulture)
+                + " addresses=" + DashboardProbe.FormatAddresses(probe.addresses)
+                + " error=" + (string.IsNullOrEmpty(probe.error) ? "-" : probe.error));
+            await WriteJsonAsync(ctx, StatusCodes.Status200OK, probe);
+        });
+
         app.MapGet("/viewer/", (HttpContext ctx) => WriteStaticFileAsync(ctx, Path.Combine(viewerDir, "index.html"), "text/html; charset=utf-8"));
         app.MapGet("/viewer/index.html", (HttpContext ctx) => WriteStaticFileAsync(ctx, Path.Combine(viewerDir, "index.html"), "text/html; charset=utf-8"));
         app.MapGet("/viewer/viewer.js", (HttpContext ctx) => WriteStaticFileAsync(ctx, Path.Combine(viewerDir, "viewer.js"), "application/javascript; charset=utf-8"));
@@ -823,13 +895,26 @@ public sealed class WorkshopServerHost : IAsyncDisposable
     {
         if (outcome.Error != null)
         {
+            ctx.Items[RequestLog.ErrorCodeItem] = outcome.Error.error;
             return WriteJsonAsync(ctx, outcome.StatusCode, outcome.Error);
+        }
+        if (outcome.Response != null)
+        {
+            // request log: which assembly request this POST created and its first status (oracle evidence)
+            ZonioAssemblyRequestResponse r = outcome.Response;
+            if (!string.IsNullOrEmpty(r.errorCode))
+            {
+                ctx.Items[RequestLog.ErrorCodeItem] = r.errorCode;
+            }
+            ctx.Items[RequestLog.DetailItem] = "requestId=" + r.requestId + " op=" + r.operation + " reqStatus=" + r.status
+                + (string.IsNullOrEmpty(r.unitId) ? "" : " unitId=" + r.unitId);
         }
         return WriteJsonAsync(ctx, outcome.StatusCode, outcome.Response);
     }
 
     private static Task WriteErrorAsync(HttpContext ctx, int statusCode, string code, string message)
     {
+        ctx.Items[RequestLog.ErrorCodeItem] = code;
         var err = new ErrorResponse
         {
             protocol = WorkshopProtocol.Version,
@@ -943,6 +1028,12 @@ public sealed class WorkshopServerHost : IAsyncDisposable
                 case "--zonio-runs-root":
                     options.ZonioRunsRoot = NextValue();
                     sawRunsRoot = true;
+                    break;
+                case "--log-dir":
+                    options.LogDir = NextValue();
+                    break;
+                case "--log-level":
+                    options.LogLevel = RequestLog.ParseLevel(NextValue());
                     break;
                 case "--nologo":
                     break;
@@ -1058,4 +1149,160 @@ public sealed class WorkshopServerHost : IAsyncDisposable
 
         return Directory.GetCurrentDirectory();
     }
+}
+
+/// <summary>Response of <c>GET /v0/zonio/dashboard</c> (WI-055).</summary>
+[Serializable]
+public sealed class DashboardProbeResponse
+{
+    public string protocol = WorkshopProtocol.Version;
+    public string url = "";
+    public bool reachable;
+    /// <summary>Empty when reachable; otherwise a short reason (invalid-url, dns, tcp per address, tls, http status, timeout).</summary>
+    public string error = "";
+    public int httpStatus;
+    /// <summary>True when every resolved address is loopback; only then a self-signed certificate is accepted.</summary>
+    public bool loopback;
+    public double elapsedMs;
+    public DashboardAddressProbe[] addresses = Array.Empty<DashboardAddressProbe>();
+    public string checkedUtc = "";
+}
+
+/// <summary>TCP result of one resolved address (localhost resolves to ::1 and 127.0.0.1; the app may listen on only one of them).</summary>
+[Serializable]
+public sealed class DashboardAddressProbe
+{
+    public string address = "";
+    public bool tcp;
+    public string error = "";
+}
+
+/// <summary>
+/// Reachability check of the Zonio dashboard URL (WI-055): DNS -> TCP connect per resolved address -> HTTPS GET.
+/// A self-signed certificate is tolerated only when all addresses are loopback (local Zonio dev app, see Zonio
+/// <c>vanilla_v1.11/doc_23_12_25/debug/README.md</c> "HTTPS note"); a remote host must present a valid certificate.
+/// reachable = an HTTP response with status &lt; 500 came back.
+/// </summary>
+public static class DashboardProbe
+{
+    public const int DefaultTimeoutMs = 2000; // navrh, nezmereno: long enough for a cold local TLS handshake, short for the player
+
+    public static async Task<DashboardProbeResponse> ProbeAsync(string url, int timeoutMs, CancellationToken ct)
+    {
+        var resp = new DashboardProbeResponse { url = url ?? "" };
+        long start = System.Diagnostics.Stopwatch.GetTimestamp();
+        try
+        {
+            if (!Uri.TryCreate(url, UriKind.Absolute, out Uri? uri)
+                || !string.Equals(uri.Scheme, Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase))
+            {
+                resp.error = "invalid-url (https only)";
+                return resp;
+            }
+
+            IPAddress[] addrs;
+            if (IPAddress.TryParse(uri.DnsSafeHost, out IPAddress? literal))
+            {
+                addrs = new[] { literal };
+            }
+            else
+            {
+                try
+                {
+                    addrs = await Dns.GetHostAddressesAsync(uri.DnsSafeHost, ct);
+                }
+                catch (System.Net.Sockets.SocketException ex)
+                {
+                    resp.error = "dns " + uri.DnsSafeHost + ": " + ex.SocketErrorCode;
+                    return resp;
+                }
+            }
+            resp.loopback = addrs.Length > 0 && addrs.All(IPAddress.IsLoopback);
+
+            var probes = new DashboardAddressProbe[addrs.Length];
+            bool anyTcp = false;
+            for (int i = 0; i < addrs.Length; i++)
+            {
+                probes[i] = await ProbeTcpAsync(addrs[i], uri.Port, timeoutMs, ct);
+                anyTcp |= probes[i].tcp;
+            }
+            resp.addresses = probes;
+            if (!anyTcp)
+            {
+                resp.error = addrs.Length == 0 ? "dns: no address" : "tcp " + FormatAddresses(probes);
+                return resp;
+            }
+
+            using var handler = new SocketsHttpHandler
+            {
+                ConnectTimeout = TimeSpan.FromMilliseconds(timeoutMs),
+                AllowAutoRedirect = false
+            };
+            if (resp.loopback)
+            {
+                // local dev app uses a self-signed certificate; accepted ONLY for loopback (never for a remote dashboard)
+                handler.SslOptions.RemoteCertificateValidationCallback = static (_, _, _, _) => true;
+            }
+            using var http = new HttpClient(handler) { Timeout = TimeSpan.FromMilliseconds(timeoutMs) };
+            try
+            {
+                using HttpResponseMessage r = await http.GetAsync(uri, HttpCompletionOption.ResponseHeadersRead, ct);
+                resp.httpStatus = (int)r.StatusCode;
+                resp.reachable = resp.httpStatus < 500;
+                if (!resp.reachable)
+                {
+                    resp.error = "http " + resp.httpStatus.ToString(CultureInfo.InvariantCulture);
+                }
+            }
+            catch (HttpRequestException ex)
+            {
+                resp.error = "https: " + Shorten((ex.InnerException ?? ex).Message);
+            }
+            catch (TaskCanceledException) when (!ct.IsCancellationRequested)
+            {
+                resp.error = "https: timeout " + timeoutMs.ToString(CultureInfo.InvariantCulture) + " ms";
+            }
+            return resp;
+        }
+        finally
+        {
+            resp.elapsedMs = Math.Round(System.Diagnostics.Stopwatch.GetElapsedTime(start).TotalMilliseconds, 1);
+        }
+    }
+
+    static async Task<DashboardAddressProbe> ProbeTcpAsync(IPAddress addr, int port, int timeoutMs, CancellationToken ct)
+    {
+        var p = new DashboardAddressProbe { address = addr.ToString() };
+        using var sock = new System.Net.Sockets.Socket(addr.AddressFamily, System.Net.Sockets.SocketType.Stream, System.Net.Sockets.ProtocolType.Tcp);
+        using var cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        cts.CancelAfter(timeoutMs);
+        try
+        {
+            await sock.ConnectAsync(addr, port, cts.Token);
+            p.tcp = true;
+        }
+        catch (System.Net.Sockets.SocketException ex)
+        {
+            p.error = ex.SocketErrorCode.ToString();
+        }
+        catch (OperationCanceledException) when (!ct.IsCancellationRequested)
+        {
+            p.error = "timeout";
+        }
+        return p;
+    }
+
+    public static string FormatAddresses(DashboardAddressProbe[] probes)
+    {
+        if (probes == null || probes.Length == 0) return "-";
+        var sb = new StringBuilder();
+        for (int i = 0; i < probes.Length; i++)
+        {
+            if (i > 0) sb.Append(',');
+            sb.Append('[').Append(probes[i].address).Append("]:").Append(probes[i].tcp ? "ok" : probes[i].error);
+        }
+        return sb.ToString();
+    }
+
+    static string Shorten(string s) => s.Length > 160 ? s.Substring(0, 160) : s;
 }

@@ -41,6 +41,13 @@ namespace WhatIf.Workshop.Client
         public string ActiveDashboardUrl => (_cliOverrideInvalid || !IsHttpsUrl(_dashboardUrl)) ? "" : _dashboardUrl;
         public string LastRejectedDashboardUrl => _lastRejectedUrl;
 
+        /// <summary>WI-055: last dashboard outcome shown to the player ("opened &lt;url&gt;" or "unreachable &lt;url&gt;: &lt;reason&gt;"); oracle check <c>dashboard~</c>.</summary>
+        public string LastDashboardMessage { get; private set; } = "";
+
+        const string DashButtonLabel = "Open Zonio Dashboard (Tab = cursor)";
+        bool _dashChecking;
+        float _dashLabelUntil;
+
         static readonly Color32 ColBg = new Color32(16, 20, 28, 235);
         static readonly Color32 ColGrid = new Color32(42, 50, 66, 255);
         static readonly Color32 ColPwm = new Color32(255, 180, 50, 255);
@@ -62,6 +69,11 @@ namespace WhatIf.Workshop.Client
 
         void Update()
         {
+            if (_dashLabelUntil > 0f && Time.unscaledTime > _dashLabelUntil)
+            {
+                _dashLabelUntil = 0f;
+                if (_btnText != null) _btnText.text = DashButtonLabel;
+            }
             if (Zonio == null || !Zonio.Reality1Enabled)
             {
                 if (_canvas != null && _canvas.enabled) _canvas.enabled = false;
@@ -152,8 +164,11 @@ namespace WhatIf.Workshop.Client
             _openBtn.targetGraphic = btnBg;
             _openBtn.onClick.AddListener(OnOpenDashboardClicked);
             _btnText = CreateText("BtnLabel", btnGo.transform, font, 15, FontStyle.Bold, Color.white,
-                Vector2.zero, new Vector2(396f, 32f), "Open Zonio Dashboard (Tab = cursor)");
+                Vector2.zero, new Vector2(396f, 32f), DashButtonLabel);
             _btnText.alignment = TextAnchor.MiddleCenter;
+            _btnText.resizeTextForBestFit = true;   // the unreachable message (URL + reason) must fit the 32 px button
+            _btnText.resizeTextMinSize = 9;
+            _btnText.resizeTextMaxSize = 15;
         }
 
         static bool IsHttpsUrl(string url)
@@ -197,8 +212,61 @@ namespace WhatIf.Workshop.Client
         void OnOpenDashboardClicked()
         {
             if (AutomationMode) return;
-            if (_cliOverrideInvalid || !IsHttpsUrl(_dashboardUrl)) return;
-            Application.OpenURL(_dashboardUrl);
+            if (_cliOverrideInvalid || !IsHttpsUrl(_dashboardUrl))
+            {
+                ShowDashboardMessage(WorkshopUiLog.Level.Warn, "Dashboard URL rejected (https only): " + (_cliOverrideInvalid ? DashboardUrlOverride : _dashboardUrl));
+                return;
+            }
+            if (_dashChecking || Zonio == null || Zonio.Client == null) return;
+            StartCoroutine(CheckAndOpenDashboard(_dashboardUrl));
+        }
+
+        // WI-055 (defect U10): before, the button opened https://localhost:3000 blind and the browser showed "connection refused"
+        // with no trace. Now the server probes the URL (TCP per resolved address + HTTPS GET, GET /v0/zonio/dashboard) and the
+        // browser opens only when it is reachable; otherwise the button shows URL + reason and the UI log keeps it.
+        System.Collections.IEnumerator CheckAndOpenDashboard(string url)
+        {
+            _dashChecking = true;
+            if (_btnText != null) _btnText.text = "Checking " + url + " ...";
+            WorkshopUiLog.Info("url", "dashboard check " + url);
+            ZonioDashboardProbe probe = null; string err = null;
+            yield return Zonio.Client.Get<ZonioDashboardProbe>("/v0/zonio/dashboard?url=" + Uri.EscapeDataString(url), r => { probe = r.Body; err = r.Error; });
+            _dashChecking = false;
+            if (probe == null)
+            {
+                ShowDashboardMessage(WorkshopUiLog.Level.Warn, "Dashboard check failed (" + url + "): server " + (err ?? "no answer"));
+                yield break;
+            }
+            string addrs = FormatAddresses(probe.addresses);
+            if (!probe.reachable)
+            {
+                ShowDashboardMessage(WorkshopUiLog.Level.Warn, "Dashboard unreachable " + probe.url + ": " + probe.error + (addrs.Length > 0 ? " [" + addrs + "]" : ""));
+                yield break;
+            }
+            ShowDashboardMessage(WorkshopUiLog.Level.Info, "Dashboard opened " + probe.url + " (HTTP " + probe.httpStatus + ", " + addrs + ")");
+            WorkshopUiLog.Info("url", "Application.OpenURL " + probe.url);
+            Application.OpenURL(probe.url);
+        }
+
+        void ShowDashboardMessage(WorkshopUiLog.Level level, string msg)
+        {
+            LastDashboardMessage = msg;
+            if (_btnText != null) _btnText.text = msg;
+            _dashLabelUntil = Time.unscaledTime + 8f;   // návrh, nezměřeno: long enough to read URL + reason
+            WorkshopUiLog.Write(level, "ui", "dashboard message: " + msg);
+            Debug.Log("WORKSHOP " + msg);
+        }
+
+        static string FormatAddresses(ZonioDashboardAddress[] a)
+        {
+            if (a == null || a.Length == 0) return "";
+            var sb = new StringBuilder();
+            for (int i = 0; i < a.Length; i++)
+            {
+                if (i > 0) sb.Append(", ");
+                sb.Append(a[i].address).Append(a[i].tcp ? " ok" : " " + a[i].error);
+            }
+            return sb.ToString();
         }
 
         void UpdateStateText(ZonioStateResponse s)
@@ -367,5 +435,26 @@ namespace WhatIf.Workshop.Client
             txt.verticalOverflow = VerticalWrapMode.Truncate;
             return txt;
         }
+    }
+
+    /// <summary>Body of GET /v0/zonio/dashboard (server DashboardProbeResponse, WI-055).</summary>
+    [Serializable]
+    public sealed class ZonioDashboardProbe
+    {
+        public string url = "";
+        public bool reachable;
+        public string error = "";
+        public int httpStatus;
+        public bool loopback;
+        public double elapsedMs;
+        public ZonioDashboardAddress[] addresses = new ZonioDashboardAddress[0];
+    }
+
+    [Serializable]
+    public sealed class ZonioDashboardAddress
+    {
+        public string address = "";
+        public bool tcp;
+        public string error = "";
     }
 }

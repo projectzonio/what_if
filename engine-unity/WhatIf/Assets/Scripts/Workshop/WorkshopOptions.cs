@@ -12,6 +12,13 @@ namespace WhatIf.Workshop.Client
     ///   --workshop-measure &lt;dir&gt;    frame-time measurement: --workshop-measure-seconds (default 60) at floor 0 and at floor 5, JSON into dir, then quit
     ///   --workshop-measure-seconds &lt;s&gt;
     ///   --workshop-shot &lt;dir&gt;       one screenshot of the current screen after ~2 s (error screen evidence), then quit
+    ///   --oracle-scenario &lt;json&gt;   WI-055 outcome oracle along the player's path (tools/whatif-workshop/oracle/*.json); the client stays in
+    ///                                player mode (locked cursor, input on), runs the steps, writes oracle-client.json + oracle-final.png, quits 0/1/3
+    ///   --oracle-out &lt;dir&gt;          where the oracle writes its files (default: directory of -logFile)
+    ///   --oracle-server-log &lt;file&gt;  server-requests.log for expect checks "serverLog~..."
+    ///   --oracle-mutant &lt;name&gt;      deliberately broken handler to prove the oracle can fail (create-no-listener | cover-build-panel)
+    ///   --workshop-ui-log &lt;file&gt;    UI action log (default: next to -logFile as &lt;name&gt;.ui.log; never persistentDataPath)
+    ///   --workshop-log-level &lt;lvl&gt;  debug|info|warn|error for the UI log (default info)
     /// </summary>
     public sealed class WorkshopOptions
     {
@@ -25,6 +32,11 @@ namespace WhatIf.Workshop.Client
         public string Reality1TestDir;
         public string Reality1AssemblyDir;
         public string ZonioDashboardUrl;
+        public string OracleScenario;
+        public string OracleOut;
+        public string OracleServerLog;
+        public string OracleMutant;
+        public string PlayerLogFile;
 
         public static WorkshopOptions Parse(string[] args)
         {
@@ -44,6 +56,11 @@ namespace WhatIf.Workshop.Client
                     case "--workshop-reality1-test": o.Reality1TestDir = next; break;
                     case "--workshop-reality1-assembly": o.Reality1AssemblyDir = next; break;
                     case "--zonio-dashboard-url": o.ZonioDashboardUrl = next; break;
+                    case "--oracle-scenario": o.OracleScenario = next; break;
+                    case "--oracle-out": o.OracleOut = next; break;
+                    case "--oracle-server-log": o.OracleServerLog = next; break;
+                    case "--oracle-mutant": o.OracleMutant = next; break;
+                    case "-logFile": o.PlayerLogFile = next; break;
                 }
             }
             return o;
