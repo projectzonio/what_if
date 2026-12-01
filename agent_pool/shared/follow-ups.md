@@ -115,3 +115,13 @@
 - `tools/assets/build_seasonal_vegetation.py:41` stále `NR_THIRDPARTY_ROOT` s repo-lokálním defaultem → přepnout na `store_paths.thirdparty_root()` / `asset_files()`.
 - `fetch_texture.py` / `fetch_model.py`: režim `--store` (manifest v repu, soubory do `D:/workspace/shared-assets/thirdparty/<id>/files`).
 - `polyhaven-gravel_ground_01`: manifest bez dat na stroji (verify-store MISSING) → re-fetch = stahování, souhlas uživatele.
+
+## Z review WI-056 (2026-12-01)
+- Popup `//log`: dlouhé řádky přetékají přes pravý okraj popupu až k okraji obrazovky (screenshot `06-log-popup.png` review běhu) → ořez/zalomení v `ConsoleView.cs` (kandidát pro WI-065, klient).
+- HUD nápověda dole („WASD chůze … k dveřím výtahu = výběr patra“) překrývá vstupní řádek konzole vlevo dole (všechny screenshoty konzole) → posunout nápovědu nebo ji při otevřené konzoli skrýt (WI-065).
+- Oracle posílá klávesy přes `ConsoleView.HandleKey`/`TypeText`, ne OS vstupem: reálné psaní do `InputField` a Enter/Esc/F1 ověří uživatel ručně (Pending manual tests).
+- `//assign` kladná cesta (`home.bind` s HomeBridge) neběžela — ověřit až bude HomeBridge v labu.
+- Kosmetika mimo ownership WI-056: `WorkshopOptions.cs` `--zonio-dashboard-url` v klientu bez účinku; `WorkshopUiLog.cs:24` zmiňuje `Application.OpenURL`.
+- `architecture/workshop/PROTOCOL-v0.md` nezná `GET /v0/log/tail` ani `GET /v0/zonio/dashboard` (WI-055 nález 5) → doplnit s WI-064 (server).
+- Serverový `DashboardProbe` (`WorkshopServerHost.cs`) hlásí zavřený loopback port jako `timeout` (`dash probe … addresses=[::1]:timeout,[127.0.0.1]:timeout` v `server-requests.log`); Windows vrací `ConnectionRefused` až po ~2,05 s (měřeno 2026-12-01, review WI-067) → stejná oprava jako WI-067 Rework 1 (poznámka v briefu WI-064).
+- gen0 GC kolekce s konzolí +30 % (A/B/A 2026-12-01: 85/98 vs main 66/75 za 35 s, `measure-reality1.ps1`) → najít per-frame alokaci v `ConsoleView.cs`/`ConsoleRegistry.cs` (WI-065).
