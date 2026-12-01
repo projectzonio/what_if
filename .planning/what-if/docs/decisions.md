@@ -12,7 +12,7 @@ Pořadí (změna 2026-11-24): Platí jen `research/gpt/` (uživatel 2026-11-24):
 Pool, ticketový systém, skilly orchestrator/worker, znalostní vrstva (wiki, RAG, GraphRAG-lite) a nástroje jsou převzaté z race_game jako základ. Planetary engine (`src/WhatIf.Planet*`) a world generator (`src/WhatIf.WorldGen`, `tools/worldgen`) vznikly v race_game jako testovací půda pro What If a jsou tady vlastní kód projektu. Převzato bez NightRacer části (Unity, KN5, fyzikální pluginy, závodní logika, manuální jízdy). race_game si svoji kopii ponechává, dokud uživatel nerozhodne o jejím vyřazení.
 
 ## PD-004 — Model a rozpočet (user, 2026-11-16)
-Subagenti a běžní workeři Sonnet. Opus jen u WI-006 (Master Baseline) a WI-010 (ADR). Fable jen s výslovným svolením na ticket.
+Subagenti a běžní workeři Sonnet. Opus jen u WI-006 (Master Baseline) a WI-010 (ADR). Fable jen s výslovným svolením na ticket. (Subagenti orchestrátoru: od 2026-11-29 PD-008.)
 
 ## PD-005 — Kapacita workerů (z race_game ADR-035)
 2 sloty; 1 slot = 1 implementační worker nebo 3 `Research` ticketů. Výzkumný ticket nesahá do kódu ani nespouští dlouhé výpočty.

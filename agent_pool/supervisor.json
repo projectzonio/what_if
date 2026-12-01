@@ -1,11 +1,12 @@
 {
   "orchestrator": {
-    "runner": "agy"
+    "runner": "auto"
   },
   "worker": {
-    "runner": "agy"
+    "runner": "auto"
   },
   "routing": {
-    "prefer": "agy"
+    "prefer": "claude",
+    "strategy": "spread"
   }
 }

@@ -5,7 +5,7 @@ description: What If orchestrator loop (převzato z race_game rg-orchestrator, A
 
 # What If orchestrator — tested loop
 
-Rules: `AGENTS.md`, `.planning/what-if/docs/decisions.md` (PD-xxx, one owner per rule), `agent_pool/README.md`. Origin and history of the loop: `wiki/concept/orchestration-workflow.md`. Runner-specific how-to (tool names, background runs, waiting): `references/runner-claude.md`, `references/runner-agy.md`. Acceptance is evidence in documents and tests; a ticket that changes player-visible behaviour or the Zonio integration also needs an outcome test the reviewer runs (PD-009; QA procedure: brief `agent_pool/shared/briefs/WI-055.md` until skill `wi-qa` exists).
+Rules: `AGENTS.md`, `.planning/what-if/docs/decisions.md` (PD-xxx, one owner per rule), `agent_pool/README.md`. Origin and history of the loop: `wiki/concept/orchestration-workflow.md`. Runner-specific how-to (tool names, background runs, waiting): `references/runner-claude.md`, `references/runner-agy.md`. Runners: Claude Code is the default, Claude and agy workers run in parallel (supervisor `routing.strategy: spread`); who picks and when to force one: `references/runner-agy.md` § Kdo volí runner. Acceptance is evidence in documents and tests; a ticket that changes player-visible behaviour or the Zonio integration also needs an outcome test the reviewer runs (PD-009; QA procedure: brief `agent_pool/shared/briefs/WI-055.md` until skill `wi-qa` exists).
 
 ## Role (user, 2026-10-28)
 "Váš úkol je workerům pomoct, připravit úkol a potom zkontrolovat." The orchestrator is not a relay that turns a FAIL into a `## Rework N`.
@@ -33,7 +33,7 @@ Brief each one with the criterion, the boundary (read-only, nothing on C:), what
 
 ## 1. Review one ticket
 1. Scope: `python -X utf8 -I tools/review/branch-scope.py --worktree <wt> --brief agent_pool/shared/briefs/WI-0xx.md`. Expected noise: pool projections, worker `MEMORY.md`, outbox.
-2. Gates on the ticket branch: `scripts/check.ps1`, `scripts/verify-hygiene.ps1` (exit 0). Read the outbox: failures must be reported as failures. Outcome test (PD-009): run it yourself.
+2. Gates on the ticket branch: `scripts/check.ps1`, `scripts/verify-hygiene.ps1` (exit 0). Read the outbox (its first line names the runner): failures must be reported as failures. Outcome test (PD-009): run it yourself, whichever runner did the ticket; numbers from the worker's log are not a review (the WI-030..053 gap, `research/claude/env-gaps-20261129.md` §2).
 3. Dry merge: `git merge-tree --write-tree main agent/claude/WI-0xx`. The usual conflict is only `agent_pool/agents/claude/memory/MEMORY.md` -> keep both sides.
 4. OK -> merge (`--no-ff`), write `agent_pool/shared/reviews/WI-0xx.md`, `pool.py approve WI-0xx --reviewer claude-opus-orchestrator --evidence agent_pool/shared/reviews/WI-0xx.md`.
 5. Never approve a ticket whose output you edited yourself beyond the merge (send it back).
@@ -44,7 +44,7 @@ Brief each one with the criterion, the boundary (read-only, nothing on C:), what
 2. In the brief commit `### Exact write ownership` (paths from the acceptance — never trimmed so that `next` says START) and `## Prepared handoff — <date>`; fill `### Knowledge pointers` with `python -X utf8 tools/knowledge/brief-graph-check.py WI-0xx`.
 3. `pool.py handoff WI-0xx` (queue + worktree + `make-prompt.py start`; launches nothing).
 4. Final message: for every released ticket the folder to open and the prompt text in a code block. A prompt file alone is not a handover.
-5. **Model and effort with every prompt (user, 2026-11-25):** right after `pool.py handoff` / `rework` (handoff rewrites the prompt file) run `node D:/workspace/zonio_app/tools/agents/pool-supervisor.js launch-line --project D:/workspace/what_if <ticket> --model sonnet|opus [--effort low|medium|high|xhigh|max]` and repeat its output next to the prompt. Runner, `--runner`, `--gpu`: `references/runner-agy.md`.
+5. **Model and effort with every prompt (user, 2026-11-25):** right after `pool.py handoff` / `rework` (handoff rewrites the prompt file) run `node D:/workspace/zonio_app/tools/agents/pool-supervisor.js launch-line --project D:/workspace/what_if <ticket> --model sonnet|opus [--effort low|medium|high|xhigh|max]` and repeat its output next to the prompt. Leave the runner to the supervisor (`--runner auto`); force `--runner claude|agy` only with a reason in the brief, `--gpu yes` for a measurement that needs the notebook: `references/runner-agy.md`.
 6. Who launches: AGENTS.md (worker launch preference).
 
 ## 3. Rework

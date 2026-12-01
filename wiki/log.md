@@ -63,3 +63,8 @@
 - Nová stránka [[memory-layer-hygiene]]: registr `tools/knowledge/memory-rules.v1.json` (11 pravidel, jeden vlastník), `tools/knowledge/audit-memory-layer.py` (PASS / FAIL / INVALID RUN) a test `tests/knowledge/test_audit_memory_layer.py`; skill `wi-cleanup`, subagenti `wi-explore` (haiku) a `wi-verify` (sonnet), runner přílohy `runner-claude.md` / `runner-agy.md`.
 - `AGENTS.md`, `wi-orchestrator`, `wi-worker`, `agent_pool/README.md`, `.planning/what-if/README.md`: kopie pravidel nahrazené odkazy na PD-xxx; „no Unity ride“ nahrazeno PD-009; runner: Claude výchozí, agy volitelný podle limitů Claude (uživatel 2026-12-01).
 - [[agent-skills]], [[orchestration-workflow]], [[external-tools-zonio]] doplněny odkazy.
+
+## 2026-12-01 — review WI-054, runner Claude + agy paralelně
+
+- Schválen `WI-054` (review `agent_pool/shared/reviews/WI-054.md`, živá mutace auditu → FAIL).
+- [[memory-layer-hygiene]]: `.agents/skills.json` zpřístupní skilly `wi-*` pro agy (ověřeno živě se souborem a bez něj); `runner-agy.md` — výchozí Claude, workery Claude + agy paralelně (`routing.strategy: spread` v pool-supervisoru), kdy vynutit runner, povinnosti tahu na agy; outbox začíná řádkem `Runner:`.

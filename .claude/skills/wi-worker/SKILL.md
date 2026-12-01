@@ -31,7 +31,7 @@ Rules: `AGENTS.md`, `.planning/what-if/docs/decisions.md` (PD-xxx), your brief `
 
 ## Finish (in this order)
 1. `scripts/check.ps1` and `scripts/verify-hygiene.ps1` exit 0 (foreground, 10 min timeout). Run PowerShell scripts as `powershell -NoProfile -ExecutionPolicy Bypass -File scripts/<name>.ps1`: this machine has `LocalMachine = AllSigned`, plain `-File` fails with "not digitally signed" (WI-001).
-2. Outbox `agent_pool/agents/claude/outbox/<job>_WI-0xx.md`: summary, exact commands + exit codes, changed paths, failures as failures, unmeasured items, citations spot-check list, "Pro orchestrátora", questions at the end.
+2. Outbox `agent_pool/agents/claude/outbox/<job>_WI-0xx.md`: first line `Runner: claude|agy (<model>)`, then summary, exact commands + exit codes, changed paths, failures as failures, unmeasured items, citations spot-check list, "Pro orchestrátora", questions at the end.
 3. Commit everything on `agent/claude/WI-0xx` (the evidence must be a committed blob on the branch).
 4. `pool.py review WI-0xx --evidence <outbox>` once, at the very end (`--amend` to add evidence later). Check `pool.py status` shows `review`.
 5. A short dated note in `agent_pool/agents/claude/memory/MEMORY.md` only if the orchestrator needs state that is not in the outbox. Do not approve, merge or start another ticket.

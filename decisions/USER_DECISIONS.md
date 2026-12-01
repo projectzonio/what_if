@@ -347,3 +347,10 @@ Doslova: „1. Ano, opět logická věc, kterou měl orchestrátor pustit. 2. Ch
 - Doslova: „Souhlasím se vším, kn5 ve what_if je chyba, resp kn5 je nightracer only. Bezpečně odebrt s ohledem na oba projekty. Nejdříve potřebuji vyřešit mem vrstvu, potom herní tickety.“
 - Výklad (body 1–7 z odpovědi orchestrátora 2026-11-29): (1) PD-009 přijato; (2) runner Claude pro W3 tickety; (3) sada příkazů konzole z briefu WI-056 přijata, „přiřazení funkce“ = vazba jednotky na zařízení Home Sim (`home.bind`); (4) WI-055 smí převzít logiku `local_tools/workshop-lab/play.ps1` do `tools/whatif-workshop/run-lab.ps1`; (5) KN5 je NightRacer only — z what_if bezpečně odebrat bez dopadu na race_game (ticket WI-061); (6) souhlas se stažením manuálů SolaX pro WI-058 (C7); (7) ADR-017 bod 3 Accepted (D-045).
 - Pořadí: nejdřív paměťová vrstva (WI-054), potom herní tickety (WI-055, WI-056, WI-057). Job WI-055 zrušen (`pool.py cancel`), worktree zůstává.
+
+## Odpovědi uživatele 2026-12-01 (runner Claude + agy)
+
+- Doslova (relace WI-054): „směrování na agy byl dočasný bypass kvůli claude limitům. Agy je volitelné, podle claude limitů.“
+- Doslova (převzetí orchestrace): „Agy bylo vynucené dočasně, cíl je využívat agy a claude workery paralelně, ideálně vytvořit config pro supervizor, který bude vybírat workery dynamicky.“
+- Provedení (orchestrátor, ne slova uživatele): pool-supervisor `routing.strategy: spread` + `routing.slots` + `balanceMarginPct` (výchozí od 2026-12-01: prefer Claude, spread); `agent_pool/supervisor.json` what_if přepnut z agy-only na `auto`/`auto`, prefer `claude`, `spread`. Vlastník pravidla: `.claude/skills/wi-orchestrator/references/runner-agy.md` § Kdo volí runner.
+

@@ -7,6 +7,7 @@ sources:
   - .claude/skills/wi-cleanup/SKILL.md
   - .claude/skills/wi-orchestrator/references/runner-claude.md
   - .claude/skills/wi-orchestrator/references/runner-agy.md
+  - .agents/skills.json
   - .claude/agents/wi-explore.md
   - .claude/agents/wi-verify.md
   - AGENTS.md
@@ -65,10 +66,17 @@ nerozumí. Uživatel 2026-11-29: „založit cleanup (hledání rozporů a dupli
 
 Jádro píše „nástroj pro zápis souborů“, „běh na pozadí s notifikací“. Co to znamená
 v konkrétním runneru: `.claude/skills/wi-orchestrator/references/runner-claude.md`
-(Write/Edit, `run_in_background`, Monitor, Agent) a `runner-agy.md` (skill = přečti
-`SKILL.md`, žádní subagenti, `--conversation`). `runner-agy.md` § „Kdo volí runner“ je
+(Write/Edit, `run_in_background`, Monitor, Agent) a `runner-agy.md` (skilly přes
+`.agents/skills.json`, žádní subagenti, `--conversation`). `runner-agy.md` § „Kdo volí runner“ je
 vlastník pravidla o runneru: Claude Code výchozí, agy volitelný podle limitů Claude
-(uživatel 2026-12-01).
+(uživatel 2026-12-01); Claude a agy workery běží paralelně (pool-supervisor
+`routing.strategy: spread`).
+
+agy samo načítá `AGENTS.md` (hierarchicky ke kořeni repa) a skilly z `.agents/`;
+`.agents/skills.json` s cestou `.claude/skills` mu zpřístupní `wi-*` bez kopie. Ověřeno
+2026-12-01 dvěma dotazy agy 1.5.16: se souborem nabídl `wi-cleanup, wi-knowledge,
+wi-orchestrator, wi-worker`, bez něj jen vestavěné skilly. `.claude/agents/` ani hooky
+Claude Code agy nečte.
 
 ## Pojmenovaní subagenti (PD-008)
 
