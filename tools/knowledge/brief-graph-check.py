@@ -222,25 +222,93 @@ def load_code_graph(root=ROOT, graph_path=None, owned_files=()):
     return graph, "fresh"
 
 
-def find_cs_callers(graph, owned_set, limit=MAX_IMPACT_ITEMS):
-    owned_syms = {s["id"]: s for s in graph.get("symbols", []) if s.get("file") in owned_set}
+def _symbol_namespaces(symbols):
+    types_by_file = {}
+    type_kinds = {"class", "struct", "interface", "enum", "record"}
+    for s in symbols:
+        if s.get("kind") in type_kinds or "#type:" in (s.get("id") or ""):
+            types_by_file.setdefault(s.get("file"), set()).add(s.get("qname") or "")
+    out = {}
+    for s in symbols:
+        qname = s.get("qname") or ""
+        if "." not in qname:
+            out[s["id"]] = ""
+            continue
+        is_type = s.get("kind") in type_kinds or "#type:" in (s.get("id") or "")
+        type_qname = qname if is_type else qname.rsplit(".", 1)[0]
+        ftypes = types_by_file.get(s.get("file"), set())
+        prefix = type_qname.rsplit(".", 1)[0] if "." in type_qname else ""
+        while prefix and prefix in ftypes:
+            prefix = prefix.rsplit(".", 1)[0] if "." in prefix else ""
+        out[s["id"]] = prefix
+    return out
+
+
+def _caller_references_ns(caller_file, ns, root, file_cache, ns_cache):
+    if not ns:
+        return False
+    key = (caller_file, ns)
+    if key in ns_cache:
+        return ns_cache[key]
+    if caller_file not in file_cache:
+        abs_path = os.path.join(root, caller_file)
+        try:
+            with open(abs_path, encoding="utf-8", errors="replace") as fh:
+                file_cache[caller_file] = fh.read()
+        except OSError:
+            file_cache[caller_file] = ""
+    text = file_cache[caller_file]
+    if not text:
+        ns_cache[key] = False
+        return False
+    esc = re.escape(ns)
+    hit = bool(
+        re.search(rf"\busing\s+{esc}\s*;", text)
+        or re.search(rf"\bnamespace\s+{esc}(?![A-Za-z0-9_])", text)
+        or re.search(rf"(?<![A-Za-z0-9_.]){esc}\.", text)
+    )
+    ns_cache[key] = hit
+    return hit
+
+
+def find_cs_callers(graph, owned_set, limit=MAX_IMPACT_ITEMS, root=ROOT, return_ambiguous=False):
+    symbols = graph.get("symbols", [])
+    owned_syms = {s["id"]: s for s in symbols if s.get("file") in owned_set}
     if not owned_syms:
-        return [], 0
+        return ([], 0, 0) if return_ambiguous else ([], 0)
+    sym_ns = _symbol_namespaces(symbols)
+    file_cache = {}
+    ns_cache = {}
     by_caller = {}
+    ambiguous_files = set()
     for edge in graph.get("edges", []):
         caller_file = edge.get("file")
         if not caller_file or caller_file in owned_set:
             continue
-        targets = [tid for tid in (edge.get("to") or []) if tid in owned_syms]
+        raw_to = edge.get("to") or []
+        targets = [tid for tid in raw_to if tid in owned_syms]
         if not targets:
+            continue
+        if len(targets) == len(raw_to):
+            matched_targets = targets
+        else:
+            matched_targets = [
+                tid for tid in targets
+                if _caller_references_ns(caller_file, sym_ns.get(tid, ""), root, file_cache, ns_cache)
+            ]
+        if not matched_targets:
+            ambiguous_files.add(caller_file)
             continue
         entry = by_caller.setdefault(caller_file, {"count": 0, "lines": set(), "syms": set()})
         entry["count"] += 1
         if edge.get("line") is not None:
             entry["lines"].add(int(edge["line"]))
-        for tid in targets:
+        for tid in matched_targets:
             entry["syms"].add(owned_syms[tid].get("qname") or owned_syms[tid].get("name"))
     ranked = sorted(by_caller.items(), key=lambda kv: (-kv[1]["count"], kv[0]))
+    ambiguous_only = len(ambiguous_files - set(by_caller))
+    if return_ambiguous:
+        return ranked[:limit], len(ranked), ambiguous_only
     return ranked[:limit], len(ranked)
 
 
@@ -328,9 +396,11 @@ def build_impact_section(brief, root=ROOT, tracked=None, include_ro=False, graph
         else:
             if status == "stale":
                 lines.append(f"- C# code graph: **STALE** (`{CODE_GRAPH_REL}` je zastaralý proti zdrojům — spusť `node tools/knowledge/code-graph-cs.js --build`).")
-            callers, total_callers = find_cs_callers(graph, owned_set, limit=MAX_IMPACT_ITEMS)
+            callers, total_callers, ambiguous_count = find_cs_callers(
+                graph, owned_set, limit=MAX_IMPACT_ITEMS, root=root, return_ambiguous=True
+            )
             if not callers:
-                lines.append("- C# volající mimo ownership: žádní lexikální volající v grafu.")
+                lines.append("- C# volající mimo ownership: žádní lexikální volající v grafu (klient může komunikovat přes HTTP/WS nebo reflexi, což graf nevidí).")
             else:
                 lines.append(f"- C# volající mimo ownership (top {len(callers)} z {total_callers} souborů):")
                 for caller_file, info in callers:
@@ -339,7 +409,9 @@ def build_impact_section(brief, root=ROOT, tracked=None, include_ro=False, graph
                     if len(info["syms"]) > 3:
                         syms_preview += ", ..."
                     lines.append(f"  - `{caller_file}:{first_line}` ({info['count']} hran -> {syms_preview})")
-        lines.append("- Poznámka: C# graf je lexikální (Unity/Godot callbacky, reflexe/AssemblyLoadContext, delegáty/eventy a ne-C# jazyky nejsou hrany).")
+            if ambiguous_count:
+                lines.append(f"- {ambiguous_count} souborů se shodou jména (víceznačné, nevypsáno).")
+        lines.append("- Poznámka: C# graf je lexikální (Unity/Godot callbacky, reflexe/AssemblyLoadContext, delegáty/eventy, HTTP/WS a ne-C# jazyky nejsou hrany).")
 
     rev_hits, rev_total = find_review_mentions(search_terms, root=root, reviews_dir=reviews_dir, limit=MAX_IMPACT_ITEMS)
     if not rev_hits:

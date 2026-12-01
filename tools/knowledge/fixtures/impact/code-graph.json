@@ -25,6 +25,24 @@
       "file": "src/Core/OwnedService.cs",
       "line": 3,
       "endLine": 3
+    },
+    {
+      "id": "src/Core/OwnedService.cs#method:OwnedService.Execute@4",
+      "kind": "method",
+      "name": "Execute",
+      "qname": "Fixtures.Core.OwnedService.Execute",
+      "file": "src/Core/OwnedService.cs",
+      "line": 4,
+      "endLine": 4
+    },
+    {
+      "id": "src/External/UnrelatedService.cs#method:UnrelatedService.Execute@3",
+      "kind": "method",
+      "name": "Execute",
+      "qname": "Fixtures.Unrelated.UnrelatedService.Execute",
+      "file": "src/External/UnrelatedService.cs",
+      "line": 3,
+      "endLine": 3
     }
   ],
   "edges": [
@@ -59,6 +77,28 @@
       "file": "src/External/CallerB.cs",
       "line": 25,
       "to": ["src/Core/OwnedService.cs#type:OwnedService"]
+    },
+    {
+      "from": "src/External/CallerWithUsing.cs#method:CallerWithUsing.Go@5",
+      "toName": "Execute",
+      "type": "call",
+      "file": "src/External/CallerWithUsing.cs",
+      "line": 6,
+      "to": [
+        "src/Core/OwnedService.cs#method:OwnedService.Execute@4",
+        "src/External/UnrelatedService.cs#method:UnrelatedService.Execute@3"
+      ]
+    },
+    {
+      "from": "src/External/CallerWithoutUsing.cs#method:CallerWithoutUsing.Go@5",
+      "toName": "Execute",
+      "type": "call",
+      "file": "src/External/CallerWithoutUsing.cs",
+      "line": 6,
+      "to": [
+        "src/Core/OwnedService.cs#method:OwnedService.Execute@4",
+        "src/External/UnrelatedService.cs#method:UnrelatedService.Execute@3"
+      ]
     }
   ]
 }

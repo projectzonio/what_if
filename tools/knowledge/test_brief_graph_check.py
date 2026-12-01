@@ -80,6 +80,9 @@ class T(unittest.TestCase):
         self.assertEqual(out1, out2)
         self.assertIn("`src/External/CallerA.cs:12` (2 hran", out1)
         self.assertIn("`src/External/CallerB.cs:25` (1 hran", out1)
+        self.assertIn("`src/External/CallerWithUsing.cs:6` (1 hran", out1)
+        self.assertNotIn("CallerWithoutUsing.cs", out1)
+        self.assertIn("1 souborů se shodou jména (víceznačné, nevypsáno).", out1)
         self.assertLess(out1.index("CallerA.cs"), out1.index("CallerB.cs"))
         self.assertNotIn("OwnedHelper.cs", out1)
         self.assertIn("lexikální", out1)
@@ -136,6 +139,41 @@ class T(unittest.TestCase):
         callers, total = bgc.find_cs_callers(fake_graph, {"src/Core/OwnedService.cs"})
         self.assertEqual(total, 20)
         self.assertEqual(len(callers), 15)
+
+    def test_ambiguous_namespace_and_no_namespace_rules(self):
+        with tempfile.TemporaryDirectory(dir=os.path.join(HERE, "..", "..", "artifacts", "tmp")) as td:
+            os.makedirs(os.path.join(td, "src", "Ext"), exist_ok=True)
+            with open(os.path.join(td, "src", "Ext", "Qualified.cs"), "w", encoding="utf-8") as fh:
+                fh.write("class Q { void M() { Alpha.Beta.Owned.Ping(); } }\n")
+            with open(os.path.join(td, "src", "Ext", "SameNs.cs"), "w", encoding="utf-8") as fh:
+                fh.write("namespace Alpha.Beta {\n class S { void M() { Owned.Ping(); } }\n}\n")
+            with open(os.path.join(td, "src", "Ext", "NoRef.cs"), "w", encoding="utf-8") as fh:
+                fh.write("using Other.Ns;\nclass N { void M() { Ping(); } }\n")
+            with open(os.path.join(td, "src", "Ext", "NoNsCaller.cs"), "w", encoding="utf-8") as fh:
+                fh.write("namespace Alpha.Beta {\n class C { void M() { Program.Check(); } }\n}\n")
+            graph = {
+                "files": {},
+                "symbols": [
+                    {"id": "own_type", "kind": "class", "name": "Owned", "qname": "Alpha.Beta.Owned", "file": "src/Core/Owned.cs"},
+                    {"id": "own_ping", "kind": "method", "name": "Ping", "qname": "Alpha.Beta.Owned.Ping", "file": "src/Core/Owned.cs"},
+                    {"id": "ext_ping", "kind": "method", "name": "Ping", "qname": "Other.Ns.Other.Ping", "file": "src/Ext/Other.cs"},
+                    {"id": "own_nons", "kind": "method", "name": "Check", "qname": "Program.Check", "file": "src/Core/Program.cs"},
+                    {"id": "ext_nons", "kind": "method", "name": "Check", "qname": "Program.Check", "file": "src/Ext/Program.cs"},
+                ],
+                "edges": [
+                    {"from": "q", "toName": "Ping", "type": "call", "file": "src/Ext/Qualified.cs", "line": 1, "to": ["own_ping", "ext_ping"]},
+                    {"from": "s", "toName": "Ping", "type": "call", "file": "src/Ext/SameNs.cs", "line": 2, "to": ["own_ping", "ext_ping"]},
+                    {"from": "n", "toName": "Ping", "type": "call", "file": "src/Ext/NoRef.cs", "line": 2, "to": ["own_ping", "ext_ping"]},
+                    {"from": "c", "toName": "Check", "type": "call", "file": "src/Ext/NoNsCaller.cs", "line": 2, "to": ["own_nons", "ext_nons"]},
+                ],
+            }
+            callers, total, ambig = bgc.find_cs_callers(
+                graph, {"src/Core/Owned.cs", "src/Core/Program.cs"}, root=td, return_ambiguous=True
+            )
+            files = [c[0] for c in callers]
+            self.assertEqual(total, 2)
+            self.assertEqual(sorted(files), ["src/Ext/Qualified.cs", "src/Ext/SameNs.cs"])
+            self.assertEqual(ambig, 2)
 
 
 if __name__ == "__main__":
