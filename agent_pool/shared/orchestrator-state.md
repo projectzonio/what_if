@@ -3,18 +3,21 @@
 Přepisuje se (ne připisuje) na konci každé relace orchestrátora. Nástroj: `python -X utf8 -I tools/review/trim-handover.py` (limit 12 kB). Doslovné verdikty uživatele patří do `decisions/USER_DECISIONS.md`, ne sem.
 
 ## Resume here
-**2026-12-01 odpoledne (orchestrátor Claude Opus 5.5, ruční relace):** uživatel: „agy pipeline splnila úkoly jen povrchně“, podklad `research/claude/dilna-defects-intake-20261201.md` (U1–U10, P1–P7, T1–T23).
-- **WI-061 `done`** (merge, review `agent_pool/shared/reviews/WI-061.md`, guard probe `.kn5` → hygiene FAIL, check 37/37, compile-check 0); wiki `what-if-planet-viewer`, `worldgen` doplněny. Dříve dnes WI-054 `done`, runner D-046 (Claude výchozí, Claude + agy paralelně, `routing.strategy: spread`), `.agents/skills.json` pro agy.
-- **Briefy podle podkladu:** WI-055 + subagent `wi-qa-run` (P4/T15), `--oracle-mutant` místo Zonio `mutate.js` (T16), konvence logů (T18), runner vynucen `claude` (oracle, na kterém stojí další review); WI-056 + kurzor/Tab po `//panel` (U2), popisek majáku (U7), důvod zakázané akce (T19); WI-057 acceptance X/I/N, ≥ 5 citací, výsledkový test u navržených ticketů, pokrytí U6/U8/U9.
-- **Nový WI-062** (P0, runner `claude`): `pool.py approve` jen s verdiktem PASS/FAIL/NEMĚŘENO/VÝJIMKA ke každému acceptance kritériu (T13), `trim-handover.py` hlídá necommitnutý stav poolu (T14), údržba T21. `next` = WAIT (kapacita plná).
-- **D-047 (uživatel: „T17 ano, T22 rozhodni“):** T17 = hook `pin-subagent-model.js` v `.claude/settings.json` (PD-008 doplněno); T22 = **ADR-018** sdílené úložiště `D:/workspace/shared-assets` mimo oba repozitáře (provenance v repu, fáze 1 junctiony do race_game bez přesunu, fáze 2 přesun před vyřazením race_game). Implementace **WI-063** (P1, runner `claude`, WAIT na slot). Wiki `decision/shared-asset-store.md`; dočasná výjimka cesty `D:/workspace/shared-assets` v `memory-rules.v1.json` (odstraní WI-063).
-- **Předáno (fronta, nic nespuštěno):** WI-055 (`runner=claude gpu=yes`, worktree srovnaný s main), WI-057, WI-058, WI-060 (research, `runner=auto`, bez GPU). Pipeline OFF.
+**2026-12-01 16:01 (orchestrátor pod pipeline, Claude Opus 5.5, start dávky):** nic k review; WI-055 (claude sonnet/high, GPU) a WI-057 (agy) `in_progress`, WI-058/WI-060 předány ve frontě supervizoru (worktree připravené). `pool.py next`: WI-062, WI-063 = WAIT (PD-005 6/6 jednotek) — nehandoffováno, čeká na uvolnění slotu. Memory audit PASS (0 dup/0 rozporů/0 mrtvých cest).
+- Příští relace (po doběhnutí dávky): review WI-055/057/058/060 podle `## Next step` 1–2, pak handoff WI-062 a WI-063 (`launch-line --runner claude --gpu no`), po WI-055 `done` handoff WI-056, po WI-058 WI-059.
+- Dříve dnes (ruční relace): WI-061 a WI-054 `done`; briefy WI-055..057 a WI-062 podle `research/claude/dilna-defects-intake-20261201.md`; D-047 (T17 hook, T22 = ADR-018, implementace WI-063).
+- Úklid později: worktree hotových ticketů `claude-WI-001`, `-054`, `-061` (skill `wi-cleanup`), ne během běhu workerů.
 
 ## Stav poolu
-- queued: WI-055, WI-057, WI-058, WI-060. `todo`: WI-056 (dep WI-055), WI-059 (dep WI-058), WI-062 a WI-063 (čekají na slot).
+- `in_progress`: WI-055 (claude, GPU), WI-057 (agy); předané ve frontě supervizoru: WI-058, WI-060. `todo`: WI-056 (dep WI-055), WI-059 (dep WI-058), WI-062 a WI-063 (čekají na slot).
 - `review`: WI-017 (stopka uživatele 2026-11-28). `blocked`: WI-008 (zrušen), WI-043 (rozpad E1–E4 až z WI-058..060).
 
 ## Decisions inbox (user)
+- **2026-12-01 16:05, uživatel ruční relaci:** „a přeber funkci spojky, orchestrátora nasaď pod pipeline, ať funguje usage a handoff“.
+  - Ruční orchestrace skončila (commity `172140d`, `0137ea3`); orchestraci od teď vede okno supervizoru, ruční relace dělá jen AI dohled (spojku).
+  - Pipeline ON od 15:58 (supervizor bez `--adopt`, WI-017 má stopku). Běží WI-055 (claude sonnet, GPU) a WI-057 (agy); fronta WI-058, WI-060.
+  - Hned: `pool.py handoff WI-062` a `WI-063` (`launch-line --runner claude --gpu no`), jakmile to strop 2 workerů pustí; pak skonči (dávka), review po doběhnutí workerů podle `## Next step`.
+  - Kvóty 15:58: Claude 5h 70 % (reset 18:09), týden 17 %; agy ~0 %. Pool-monitor běží.
 - Podklad chyb Dílny 2026-12-01 zpracován (briefy WI-055..057, WI-062); T17 a T22 rozhodnuty (D-047, ADR-018). Fáze 2 ADR-018 (přesun dat, záloha binárek) až před vyřazením race_game — tehdy otázka pro uživatele.
 - Otevřené z dřívějška: datová páteř `zonio:261`, CC0 dat Dílny (F4), katalog `PROVISIONAL`/`CALIBRATED`, `audit/` jen rejstřík ID, velikost věže WI-016; WI-017 rework až po stopce.
 

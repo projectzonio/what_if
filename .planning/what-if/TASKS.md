@@ -58,9 +58,9 @@
 | [WI-052](tasks/WI-052.md) | done | P1 | W2 | claude/sonnet | WI-051 | Zonio Lab (Realita 1): procedurální 3D generátor desek, modulů a protoboardů v Unity |
 | [WI-053](tasks/WI-053.md) | done | P1 | W2 | claude/sonnet | WI-052 | Zonio Lab (Realita 1): Dupont vodiče a napojení na lokální zapojení a ZonioUnitLinkDef |
 | [WI-054](tasks/WI-054.md) | done | P0 | W3 | claude/sonnet | — | Paměťová vrstva: úklid rozporů a duplicit, neutrální jádro + runner přílohy, skill wi-cleanup a pojmenovaní subagenti |
-| [WI-055](tasks/WI-055.md) | todo | P0 | W3 | claude/sonnet | — | QA prostředí Dílny: kanonický spouštěč labu, logy serveru a klienta, výsledkový oracle cestou hráče, skill wi-qa |
+| [WI-055](tasks/WI-055.md) | in_progress | P0 | W3 | claude/sonnet | — | QA prostředí Dílny: kanonický spouštěč labu, logy serveru a klienta, výsledkový oracle cestou hráče, skill wi-qa |
 | [WI-056](tasks/WI-056.md) | todo | P0 | W3 | claude/sonnet | WI-055 | Dílna: příkazová konzole vlevo dole (L2J styl), vyskakovací okna, log view a náhrada pravých panelů |
-| [WI-057](tasks/WI-057.md) | todo | P1 | W3 | claude/sonnet | — | Dílna (research): per-unit telemetrie a ovládání ze Zonio (Home Sim, fw-lab, MQTT) a zařízení v místnosti (světla, žaluzie, meteostanice, stůl) |
+| [WI-057](tasks/WI-057.md) | in_progress | P1 | W3 | claude/sonnet | — | Dílna (research): per-unit telemetrie a ovládání ze Zonio (Home Sim, fw-lab, MQTT) a zařízení v místnosti (světla, žaluzie, meteostanice, stůl) |
 | [WI-058](tasks/WI-058.md) | todo | P1 | W2 | claude/sonnet | — | Elektro R1 (research): FVE, backup/EPS SolaX master/slave bez paralel boxu, nn generátory a kontrakt elektro služby ↔ solax_project |
 | [WI-059](tasks/WI-059.md) | todo | P2 | W2 | claude/sonnet | WI-058 | Elektro R2 (research): upgrade FVE v Zonio sim — více měničů, paralelní režim, stringy/MPPT (plán pro zonio lane) |
 | [WI-060](tasks/WI-060.md) | todo | P2 | W2 | claude/sonnet | — | Elektro R3 (research): plan_maker ↔ elektro DTO, 3D trasy, výpočet délek ve službě a rozhraní pro AI agenty |
