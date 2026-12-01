@@ -19,6 +19,8 @@ param(
     [switch]$DryRun,
     [switch]$WriteJson,
     [int]$TimeoutMs = 2000,
+    [int]$ConnectTimeoutMs = 5000,
+    [switch]$SkipMqttProbe,
     [string[]]$LocalIpv4Override = @()
 )
 
@@ -51,7 +53,7 @@ function Get-LocalIpv4Addresses {
 
 function Read-MqttBrokerHost([string]$Path) {
     if (-not (Test-Path -LiteralPath $Path)) {
-        return [ordered]@{ exists = $false; host = ''; rawRedacted = '<missing>' }
+        return [ordered]@{ exists = $false; host = ''; port = 1883; rawRedacted = '<missing>' }
     }
     $rawVal = $null
     foreach ($line in (Get-Content -LiteralPath $Path -Encoding utf8)) {
@@ -61,34 +63,57 @@ function Read-MqttBrokerHost([string]$Path) {
         }
     }
     if ($null -eq $rawVal -or $rawVal -eq '') {
-        return [ordered]@{ exists = $true; host = ''; rawRedacted = '<not-set>' }
+        return [ordered]@{ exists = $true; host = ''; port = 1883; rawRedacted = '<not-set>' }
     }
     $hostOnly = $rawVal
+    $port = 1883
     if ($rawVal -match '^[a-zA-Z][a-zA-Z0-9+.-]*://') {
-        try { $hostOnly = ([uri]$rawVal).Host } catch { $hostOnly = $rawVal }
-    } elseif ($rawVal -match '^([^:]+):\d+$') {
+        try {
+            $u = [uri]$rawVal
+            $hostOnly = $u.Host
+            if ($u.Port -gt 0) { $port = $u.Port }
+        } catch { $hostOnly = $rawVal }
+    } elseif ($rawVal -match '^([^:]+):(\d+)$') {
         $hostOnly = $Matches[1]
+        $port = [int]$Matches[2]
     }
-    return [ordered]@{ exists = $true; host = $hostOnly; rawRedacted = $hostOnly }
+    return [ordered]@{ exists = $true; host = $hostOnly; port = $port; rawRedacted = "${hostOnly}:${port}" }
+}
+
+function Test-LoopbackListener([System.Net.IPAddress]$Addr, [int]$Port) {
+    $listeners = [System.Net.NetworkInformation.IPGlobalProperties]::GetIPGlobalProperties().GetActiveTcpListeners()
+    foreach ($ep in $listeners) {
+        if ($ep.Port -ne $Port) { continue }
+        if ($ep.Address.Equals($Addr)) { return $true }
+        if ($ep.Address.Equals([System.Net.IPAddress]::Any) -and $Addr.AddressFamily -eq [System.Net.Sockets.AddressFamily]::InterNetwork) { return $true }
+        if ($ep.Address.Equals([System.Net.IPAddress]::IPv6Any)) { return $true }
+    }
+    return $false
 }
 
 function Test-TcpAddress([System.Net.IPAddress]$Addr, [int]$Port, [int]$Ms) {
     $family = if ($Addr.AddressFamily -eq [System.Net.Sockets.AddressFamily]::InterNetworkV6) { 'IPv6' } else { 'IPv4' }
+    if ([System.Net.IPAddress]::IsLoopback($Addr) -and -not (Test-LoopbackListener $Addr $Port)) {
+        return [ordered]@{ address = $Addr.ToString(); family = $family; tcp = $false; status = 'refused'; source = 'listener-table'; error = 'no active TCP listener' }
+    }
     $sock = $null
     try {
         $sock = New-Object System.Net.Sockets.Socket($Addr.AddressFamily, [System.Net.Sockets.SocketType]::Stream, [System.Net.Sockets.ProtocolType]::Tcp)
         $iar = $sock.BeginConnect($Addr, $Port, $null, $null)
         if (-not $iar.AsyncWaitHandle.WaitOne($Ms, $false)) {
-            return [ordered]@{ address = $Addr.ToString(); family = $family; tcp = $false; status = 'timeout'; error = "timeout (${Ms}ms)" }
+            return [ordered]@{ address = $Addr.ToString(); family = $family; tcp = $false; status = 'timeout'; source = 'socket'; error = "timeout (${Ms}ms)" }
         }
         $sock.EndConnect($iar)
-        return [ordered]@{ address = $Addr.ToString(); family = $family; tcp = $true; status = 'ok'; error = '' }
+        return [ordered]@{ address = $Addr.ToString(); family = $family; tcp = $true; status = 'ok'; source = 'socket'; error = '' }
     } catch [System.Net.Sockets.SocketException] {
         $code = $_.Exception.SocketErrorCode.ToString()
-        $st = if ($code -eq 'ConnectionRefused') { 'refused' } elseif ($code -eq 'TimedOut') { 'timeout' } else { $code }
-        return [ordered]@{ address = $Addr.ToString(); family = $family; tcp = $false; status = $st; error = $code }
+        $st = if ($code -eq 'ConnectionRefused') { 'refused' }
+            elseif ($code -eq 'TimedOut') { 'timeout' }
+            elseif ($code -in @('NetworkUnreachable', 'HostUnreachable', 'AddressNotAvailable', 'NetworkDown')) { 'unreachable' }
+            else { $code }
+        return [ordered]@{ address = $Addr.ToString(); family = $family; tcp = $false; status = $st; source = 'socket'; error = $code }
     } catch {
-        return [ordered]@{ address = $Addr.ToString(); family = $family; tcp = $false; status = 'error'; error = $_.Exception.Message }
+        return [ordered]@{ address = $Addr.ToString(); family = $family; tcp = $false; status = 'error'; source = 'socket'; error = $_.Exception.Message }
     } finally {
         if ($null -ne $sock) { $sock.Dispose() }
     }
@@ -128,7 +153,7 @@ function Test-TlsHandshake([System.Net.IPAddress]$Addr, [int]$Port, [string]$Tar
     }
 }
 
-function Invoke-EndpointProbe([string]$Url, [int]$Ms, [string]$BearerToken = '') {
+function Invoke-EndpointProbe([string]$Url, [int]$ConnectMs, [int]$Ms, [string]$BearerToken = '') {
     $sw = [Diagnostics.Stopwatch]::StartNew()
     $uri = [uri]$Url
     $port = if ($uri.IsDefaultPort) { if ($uri.Scheme -eq 'https') { 443 } else { 80 } } else { $uri.Port }
@@ -151,14 +176,19 @@ function Invoke-EndpointProbe([string]$Url, [int]$Ms, [string]$BearerToken = '')
     $addrProbes = @()
     $firstOkIp = $null
     foreach ($a in $addrs) {
-        $p = Test-TcpAddress $a $port $Ms
+        $p = Test-TcpAddress $a $port $ConnectMs
         $addrProbes += $p
         if ($p.tcp -and $null -eq $firstOkIp) { $firstOkIp = $a }
     }
 
     if ($null -eq $firstOkIp) {
         $hasRefused = @($addrProbes | Where-Object { $_.status -eq 'refused' }).Count -gt 0
-        $state = if ($hasRefused) { 'tcp_refused' } else { 'tcp_timeout' }
+        $hasTimeout = @($addrProbes | Where-Object { $_.status -eq 'timeout' }).Count -gt 0
+        $hasUnreachable = @($addrProbes | Where-Object { $_.status -eq 'unreachable' }).Count -gt 0
+        $state = if ($hasRefused) { 'tcp_refused' }
+            elseif ($hasTimeout) { 'tcp_timeout' }
+            elseif ($hasUnreachable) { 'tcp_unreachable' }
+            else { 'tcp_error' }
         $summary = ($addrProbes | ForEach-Object { "$($_.address)($($_.family)):$($_.status)" }) -join ', '
         return [ordered]@{
             url = $Url; state = $state; ready = $false; httpStatus = 0; elapsedMs = [math]::Round($sw.Elapsed.TotalMilliseconds, 1)
@@ -230,6 +260,45 @@ function Invoke-EndpointProbe([string]$Url, [int]$Ms, [string]$BearerToken = '')
     }
 }
 
+function Invoke-MqttBrokerProbe($EnvInfo, [int]$ConnectMs) {
+    $sw = [Diagnostics.Stopwatch]::StartNew()
+    if (-not $EnvInfo.exists -or -not $EnvInfo.host) {
+        return [ordered]@{
+            host = $EnvInfo.host; port = $EnvInfo.port; state = 'mqtt_unreachable'; ready = $false
+            elapsedMs = [math]::Round($sw.Elapsed.TotalMilliseconds, 1); addresses = @()
+            error = "MQTT_BROKER_URL missing or empty in $EnvPath"
+        }
+    }
+    $addrs = @()
+    $parsedIp = $null
+    if ([System.Net.IPAddress]::TryParse($EnvInfo.host, [ref]$parsedIp)) {
+        $addrs = @($parsedIp)
+    } else {
+        try { $addrs = @([System.Net.Dns]::GetHostAddresses($EnvInfo.host)) }
+        catch {
+            return [ordered]@{
+                host = $EnvInfo.host; port = $EnvInfo.port; state = 'mqtt_unreachable'; ready = $false
+                elapsedMs = [math]::Round($sw.Elapsed.TotalMilliseconds, 1); addresses = @()
+                error = "DNS failed for MQTT broker $($EnvInfo.host): $($_.Exception.Message)"
+            }
+        }
+    }
+    $addrProbes = @()
+    $ok = $false
+    foreach ($a in $addrs) {
+        $p = Test-TcpAddress $a $EnvInfo.port $ConnectMs
+        $addrProbes += $p
+        if ($p.tcp) { $ok = $true }
+    }
+    $summary = ($addrProbes | ForEach-Object { "$($_.address)($($_.family)):$($_.status)" }) -join ', '
+    return [ordered]@{
+        host = $EnvInfo.host; port = $EnvInfo.port
+        state = $(if ($ok) { 'ready' } else { 'mqtt_unreachable' }); ready = $ok
+        elapsedMs = [math]::Round($sw.Elapsed.TotalMilliseconds, 1); addresses = $addrProbes
+        error = $(if ($ok) { '' } else { "MQTT broker $($EnvInfo.host):$($EnvInfo.port) unreachable [$summary]" })
+    }
+}
+
 $runEnv = ($Phase -eq 'env' -or $Phase -eq 'all')
 $runPost = ($Phase -eq 'post' -or $Phase -eq 'all') -and (-not $DryRun)
 
@@ -289,21 +358,27 @@ if ($runEnv) {
 if ($runPost -and $result.verdict -eq 'PASS') {
     $token = if ($AuthToken) { $AuthToken } elseif ($env:ZONIO_UPSTREAM_TOKEN) { $env:ZONIO_UPSTREAM_TOKEN } else { '' }
     $targetReadyUrl = if ($ReadyUrl) { $ReadyUrl } else { ($AppUrl.TrimEnd('/') + $APP_READY_PATH) }
-    $appProbe = Invoke-EndpointProbe -Url $targetReadyUrl -Ms $TimeoutMs -BearerToken $token
+    $appProbe = Invoke-EndpointProbe -Url $targetReadyUrl -ConnectMs $ConnectTimeoutMs -Ms $TimeoutMs -BearerToken $token
     $result.probes.appReady = $appProbe
 
     # Optional auth probe when no custom ReadyUrl override was passed (or when token is supplied)
     $authProbe = $null
     if (-not $ReadyUrl -and $appProbe.state -eq 'ready' -and $token) {
         $authUrl = $AppUrl.TrimEnd('/') + $AuthProbePath
-        $authProbe = Invoke-EndpointProbe -Url $authUrl -Ms $TimeoutMs -BearerToken $token
+        $authProbe = Invoke-EndpointProbe -Url $authUrl -ConnectMs $ConnectTimeoutMs -Ms $TimeoutMs -BearerToken $token
         $result.probes.appAuth = $authProbe
     }
 
     if (-not $SkipVizProbe) {
         $vizUrl = "http://127.0.0.1:$VizPort/ai/v1/health"
-        $vizProbe = Invoke-EndpointProbe -Url $vizUrl -Ms $TimeoutMs
+        $vizProbe = Invoke-EndpointProbe -Url $vizUrl -ConnectMs $ConnectTimeoutMs -Ms $TimeoutMs
         $result.probes.fwLab = $vizProbe
+    }
+
+    if (-not $SkipMqttProbe) {
+        $postEnvInfo = Read-MqttBrokerHost $EnvPath
+        $mqttProbe = Invoke-MqttBrokerProbe -EnvInfo $postEnvInfo -ConnectMs $ConnectTimeoutMs
+        $result.probes.mqttBroker = $mqttProbe
     }
 
     if ($appProbe.state -ne 'ready') {
@@ -318,6 +393,17 @@ if ($runPost -and $result.verdict -eq 'PASS') {
         $result.verdict = 'INVALID RUN'
         $result.diagnosis = "fwlab_$($result.probes.fwLab.state)"
         $result.message = "INVALID RUN: Zonio fw-lab not ready ($($result.probes.fwLab.state)): $($result.probes.fwLab.error)"
+    } elseif (-not $SkipMqttProbe -and $result.probes.mqttBroker.state -ne 'ready') {
+        $localIps = @(Get-LocalIpv4Addresses)
+        $preferred = ($localIps | Where-Object { -not $_.virtual } | Select-Object -First 1)
+        if ($null -eq $preferred) { $preferred = ($localIps | Select-Object -First 1) }
+        $recIp = if ($null -ne $preferred) { $preferred.address } else { '<local-ipv4>' }
+        $cmdDry = "node $SYNC_IP_SCRIPT --dry-run"
+        $cmdFix = "node $SYNC_IP_SCRIPT --ip $recIp"
+        $result.verdict = 'INVALID RUN'
+        $result.diagnosis = 'mqtt_unreachable'
+        $result.commands = @($cmdDry, $cmdFix)
+        $result.message = "INVALID RUN: Zonio MQTT broker not ready (mqtt_unreachable): $($result.probes.mqttBroker.error). Run: $cmdDry  or  $cmdFix"
     } else {
         $result.verdict = 'PASS'
         $result.diagnosis = 'ready'
