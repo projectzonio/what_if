@@ -8,7 +8,6 @@ Generováno z task_pool.json. Queue není spuštěný OS proces.
 
 ## Ready (volné)
 
-- WI-059 — Elektro R2 (research): upgrade FVE v Zonio sim — více měničů, paralelní režim, stringy/MPPT (plán pro zonio lane)
 
 ## Rezervace / práce / review / blokery
 
@@ -16,4 +15,5 @@ Generováno z task_pool.json. Queue není spuštěný OS proces.
 - WI-017: review / complete / claude —
 - WI-043: blocked / — / — — GATE uživatele (2026-11-27 ~13:30): čeká na dokončení research ticketů WI-041 a WI-042 a následnou ruční validaci návrhu uživatelem (elektrikář z povolání).
 - WI-055: review / complete / claude —
+- WI-059: todo / pending / claude —
 - WI-063: todo / pending / claude —

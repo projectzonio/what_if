@@ -2945,7 +2945,14 @@
       "preferred_model": "sonnet",
       "write_scope": "research/claude/wi059-elektro-r2-zonio-fve-sim.md",
       "risks": "",
-      "evidence": []
+      "evidence": [],
+      "dispatch": {
+        "job_id": "20261201T193306791711Z_WI-059",
+        "agent": "claude",
+        "model": "sonnet",
+        "status": "pending",
+        "created_at": "2026-12-01T19:33:06Z"
+      }
     },
     {
       "id": "WI-060",

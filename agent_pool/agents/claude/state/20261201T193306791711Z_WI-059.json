@@ -1,0 +1,11 @@
+{
+  "id": "20261201T193306791711Z_WI-059",
+  "status": "pending",
+  "agent": "claude",
+  "kind": "task",
+  "task": "WI-059",
+  "title": "Elektro R2 (research): upgrade FVE v Zonio sim — více měničů, paralelní režim, stringy/MPPT (plán pro zonio lane)",
+  "created_at": "2026-12-01T19:33:06Z",
+  "timeout_minutes": 120,
+  "model": "sonnet"
+}
