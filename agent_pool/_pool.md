@@ -8,8 +8,6 @@ Generováno z task_pool.json. Queue není spuštěný OS proces.
 
 ## Ready (volné)
 
-- WI-068 — Znalostní vrstva: oprava indexace (Unity cesta, rust/.mjs/research), isStale code-graphu, eval Code graph, rozdělení workshop.md
-- WI-069 — Push místo pull: brief-graph-check.py / make-prompt.py vypíšou dopad vlastněných cest (code-graph, reviews, follow-ups)
 
 ## Rezervace / práce / review / blokery
 
@@ -17,3 +15,5 @@ Generováno z task_pool.json. Queue není spuštěný OS proces.
 - WI-017: review / complete / claude —
 - WI-043: blocked / — / — — GATE uživatele (2026-11-27 ~13:30): čeká na dokončení research ticketů WI-041 a WI-042 a následnou ruční validaci návrhu uživatelem (elektrikář z povolání).
 - WI-064: review / complete / claude —
+- WI-068: todo / pending / claude —
+- WI-069: todo / pending / claude —

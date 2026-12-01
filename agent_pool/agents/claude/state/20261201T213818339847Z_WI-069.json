@@ -1,0 +1,11 @@
+{
+  "id": "20261201T213818339847Z_WI-069",
+  "status": "pending",
+  "agent": "claude",
+  "kind": "task",
+  "task": "WI-069",
+  "title": "Push místo pull: brief-graph-check.py / make-prompt.py vypíšou dopad vlastněných cest (code-graph, reviews, follow-ups)",
+  "created_at": "2026-12-01T21:38:18Z",
+  "timeout_minutes": 120,
+  "model": "sonnet"
+}

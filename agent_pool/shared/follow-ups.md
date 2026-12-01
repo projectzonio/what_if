@@ -129,3 +129,7 @@
 ## Z review WI-067 (2026-12-02)
 - `tools/whatif-workshop/test-zonio-preflight.ps1` (37 kontrol) zapojit do `scripts/test.ps1` (WI-067 ho nevlastnil).
 - Flaky `tests/WhatIf.Workshop.Server.Tests/ZonioObserverTests.cs:142` (`CURSOR_EVICTED … resync=False`) pod zátěží CPU (souběžný dotnet build); 2. běh check 40/40 → test nečekat na čas, ale na událost.
+
+## Z review WI-064 (2026-12-02, ticket čeká na uživatele)
+- fw-lab tap dostává retained zprávy z minulých běhů téhož `<family>/<n>` → vzorek se může jevit jako čerstvý u nové jednotky; návrh: ignorovat `data.retain` před `fw.mount` (neměřeno).
+- `research/claude/wi057-zonio-unit-telemetry.md:67` (§3.1 bod 4) tvrdí čitelné `data.plain` pro 6 rodin — neplatí pro crypto v2 (light, blind, contact_c3, ambient_light; tap dešifruje s deviceId 0) → opravit ve wiki po merge WI-064.

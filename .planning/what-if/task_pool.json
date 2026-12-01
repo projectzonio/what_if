@@ -3340,7 +3340,14 @@
       "preferred_model": "sonnet",
       "write_scope": "tools/knowledge/build-rag-index.js, tools/knowledge/rag-query.js, tools/knowledge/code-graph-cs.js, tools/knowledge/rag-evaluation.v1.json, tools/knowledge/test_rag_staleness.py, wiki/entity/workshop*.md, wiki/index.md, wiki/log.md, tools/knowledge/fixtures/staleness/**",
       "risks": "Větší index = pomalejší dotaz; změřit. Rozdělení workshop.md mění cíle wikilinků v jiných stránkách (opravit odkazy, ne obsah).",
-      "evidence": []
+      "evidence": [],
+      "dispatch": {
+        "job_id": "20261201T213824727558Z_WI-068",
+        "agent": "claude",
+        "model": "sonnet",
+        "status": "pending",
+        "created_at": "2026-12-01T21:38:24Z"
+      }
     },
     {
       "id": "WI-069",
@@ -3369,7 +3376,14 @@
       "preferred_model": "sonnet",
       "write_scope": "tools/knowledge/brief-graph-check.py, tools/knowledge/test_brief_graph_check.py, tools/review/make-prompt.py, tools/review/test_make_prompt.py, tools/knowledge/fixtures/impact/**",
       "risks": "code-graph-cs.js je lexikální (Unity callbacky, reflexe a eventy nejsou hrany) — výpis to musí říct, ne tvářit se úplně.",
-      "evidence": []
+      "evidence": [],
+      "dispatch": {
+        "job_id": "20261201T213818339847Z_WI-069",
+        "agent": "claude",
+        "model": "sonnet",
+        "status": "pending",
+        "created_at": "2026-12-01T21:38:18Z"
+      }
     }
   ],
   "pool_path": "agent_pool",
