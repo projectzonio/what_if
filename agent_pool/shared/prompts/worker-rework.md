@@ -1,5 +1,5 @@
 Rework $ticket podle $brief (sekce "Prepared handoff" a případný oddíl rework / review nálezů). Worktree $worktree. Ticket je už vrácený do in_progress (`pool.py rework`) na stejném jobu; queue ani claim nespouštěj. Orchestrátor do větve sloučil main, takže brief s novým oddílem máš ve worktree.
-Postup a pasti: skill `wi-worker`. Zdroje čti odzadu (`research/gpt/final_for_orchestrator.md` první), každé tvrzení se zdrojem, čísla jsou "návrh, nezměřeno".
+Postup a pasti: skill `wi-worker`. $sources Každé tvrzení se zdrojem, čísla jsou "návrh, nezměřeno".
 
 Oprav jen nálezy z review, rozsah nerozšiřuj. Rutinní kroky nepotvrzuj (PD-001). Předchozí verdikt uživatele nebo orchestrátora cituj doslova v outboxu.
 
