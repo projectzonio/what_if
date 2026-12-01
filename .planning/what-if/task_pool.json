@@ -3254,7 +3254,7 @@
       "title": "run-lab preflight pro -Upstream zonio: IP v .env, readiness app, diagnóza „odmítá připojení“",
       "phase": "W3",
       "priority": "P1",
-      "status": "review",
+      "status": "done",
       "dependencies": [
         "WI-055"
       ],
@@ -3307,9 +3307,11 @@
         }
       ],
       "evidence": [
-        "agent_pool/agents/claude/outbox/20261201T200048959972Z_WI-067.md"
+        "agent_pool/agents/claude/outbox/20261201T200048959972Z_WI-067.md",
+        "agent_pool/shared/reviews/WI-067.md"
       ],
-      "evidence_branch": "agent/claude/WI-067"
+      "reviewer": "claude-opus-orchestrator",
+      "reviewed_at": "2026-12-01T21:33:24Z"
     },
     {
       "id": "WI-068",

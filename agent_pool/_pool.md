@@ -4,7 +4,7 @@ Generováno z task_pool.json. Queue není spuštěný OS proces.
 
 ## Stav
 
-{"done": 60, "blocked": 2, "review": 3, "todo": 4}
+{"done": 61, "blocked": 2, "review": 2, "todo": 4}
 
 ## Ready (volné)
 
@@ -17,4 +17,3 @@ Generováno z task_pool.json. Queue není spuštěný OS proces.
 - WI-017: review / complete / claude —
 - WI-043: blocked / — / — — GATE uživatele (2026-11-27 ~13:30): čeká na dokončení research ticketů WI-041 a WI-042 a následnou ruční validaci návrhu uživatelem (elektrikář z povolání).
 - WI-064: review / complete / claude —
-- WI-067: review / complete / claude —
