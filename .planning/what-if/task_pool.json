@@ -2815,7 +2815,7 @@
       "title": "Dílna: příkazová konzole vlevo dole (L2J styl), vyskakovací okna, log view; pravé panely zrušeny",
       "phase": "W3",
       "priority": "P0",
-      "status": "todo",
+      "status": "review",
       "dependencies": [
         "WI-055"
       ],
@@ -2840,14 +2840,19 @@
       "preferred_model": "sonnet",
       "write_scope": "engine-unity/WhatIf/Assets/Scripts/Workshop/Console/**, engine-unity/WhatIf/Assets/Scripts/Workshop/ZonioBuildPanel.cs*, engine-unity/WhatIf/Assets/Scripts/Workshop/ZonioHudPanel.cs*, engine-unity/WhatIf/Assets/Scripts/Workshop/WorkshopBootstrap.cs, engine-unity/WhatIf/Assets/Scripts/Workshop/WorkshopWalker.cs, engine-unity/WhatIf/Assets/Scripts/Workshop/WorkshopHud.cs, engine-unity/WhatIf/Assets/Scripts/Workshop/WorkshopAutomation.cs, engine-unity/WhatIf/Assets/Scripts/Workshop/ZonioLabBeacon.cs, src/WhatIf.Workshop.Server/LogTailEndpoint.cs, src/WhatIf.Workshop.Server/WorkshopServerHost.cs, tests/WhatIf.Workshop.Server.Tests/LogTailTests.cs, tools/whatif-workshop/oracle/**",
       "risks": "Konflikt s WI-055 (WorkshopAutomation.cs, oracle) — proto závislost; WI-064 sahá do WorkshopServerHost.cs (jiné endpointy) — nespouštět souběžně bez kontroly scope.",
-      "evidence": [],
+      "evidence": [
+        "agent_pool/agents/claude/outbox/20261201T200043154631Z_WI-056.md"
+      ],
       "dispatch": {
         "job_id": "20261201T200043154631Z_WI-056",
         "agent": "claude",
         "model": "sonnet",
-        "status": "pending",
-        "created_at": "2026-12-01T20:00:43Z"
-      }
+        "status": "complete",
+        "created_at": "2026-12-01T20:00:43Z",
+        "started_at": "2026-12-01T20:01:43Z",
+        "completed_at": "2026-12-01T20:42:53Z"
+      },
+      "evidence_branch": "agent/claude/WI-056"
     },
     {
       "id": "WI-057",
@@ -3235,7 +3240,7 @@
       "title": "run-lab preflight pro -Upstream zonio: IP v .env, readiness app, diagnóza „odmítá připojení“",
       "phase": "W3",
       "priority": "P1",
-      "status": "todo",
+      "status": "review",
       "dependencies": [
         "WI-055"
       ],
@@ -3258,14 +3263,19 @@
       "preferred_model": "sonnet",
       "write_scope": "tools/whatif-workshop/zonio-preflight.ps1, tools/whatif-workshop/run-lab.ps1, tools/whatif-workshop/fixtures/zonio-env/**, tools/whatif-workshop/test-zonio-preflight.ps1",
       "risks": "zonio_app je read-only; přepis .env dělá uživatel.",
-      "evidence": [],
+      "evidence": [
+        "agent_pool/agents/claude/outbox/20261201T200048959972Z_WI-067.md"
+      ],
       "dispatch": {
         "job_id": "20261201T200048959972Z_WI-067",
         "agent": "claude",
         "model": "sonnet",
-        "status": "pending",
-        "created_at": "2026-12-01T20:00:48Z"
-      }
+        "status": "complete",
+        "created_at": "2026-12-01T20:00:48Z",
+        "started_at": "2026-12-01T20:01:50Z",
+        "completed_at": "2026-12-01T20:07:19Z"
+      },
+      "evidence_branch": "agent/claude/WI-067"
     }
   ],
   "pool_path": "agent_pool",
