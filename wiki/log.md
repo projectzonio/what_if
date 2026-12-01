@@ -89,3 +89,9 @@
 
 - [[workshop-elektro]] §5: plán upgradu FVE v Zonio sim (`WI-059`, Z1–Z4).
 - [[shared-asset-store]]: fáze 1 hotová (`WI-063`) — resolver `store_paths.py`, `link-store.ps1`, `verify-store.py`, hygiene pravidlo; status `implemented`.
+
+## 2026-12-01 — WI-056 konzole Dílny, WI-067 rework, GraphRAG tickety
+
+- [[workshop-console]] (nová): konzole a oracle `console-*.json` (`WI-056`), preflight `-Upstream zonio` v reworku (`WI-067`).
+- [[workshop]]: zdroje zrušených panelů odebrány, odkaz na konzoli.
+- Uživatel 2026-12-01 (GraphRAG): tickety `WI-068` (indexace, isStale, rozdělení workshop.md) a `WI-069` (push dopadu do briefů); povinný `code-graph-cs.js` před editací kódu ve skillu `wi-worker` ([[agent-skills]]).

@@ -11,7 +11,8 @@ Rules: `AGENTS.md`, `.planning/what-if/docs/decisions.md` (PD-xxx), your brief `
 1. Report `git status --short`, branch, worktree. Read the brief: `## Prepared handoff`, `### Exact write ownership`, any `## Rework N`.
 2. Queue/claim only when the prompt allows it. After `pool.py handoff` the job is already queued: run only `python -X utf8 agent_pool/scripts/pool.py --agent claude claim WI-0xx`. A rework prompt says the ticket is already `in_progress`: do not queue/claim again. `pool.py` works from the worktree (first output line names the main checkout it writes).
 3. Before building something "new" check `wiki/` and `node tools/knowledge/rag-query.js --query "<topic>" --top 8`.
-4. Do not read old transcripts for facts — the orchestrator puts them into the brief.
+4. **Before editing code (mandatory, user 2026-12-01):** `node tools/knowledge/rag-query.js --query "<owned file or symbol>" --top 8`, then for every C# type/method you change `node tools/knowledge/code-graph-cs.js <Symbol>` (callers and callees; the graph is lexical: Unity callbacks, reflection and events are not edges, so grep those). Callers outside your ownership go into the outbox, not into an edit. Non-C# code (Rust, JS/MJS, Python) has no graph yet: grep the symbol.
+5. Do not read old transcripts for facts — the orchestrator puts them into the brief.
 
 ## Work
 - **Sources:** PD-002 — only `research/gpt/`, `final_for_orchestrator.md` first. Documents are 40–110 kB: search for the section you need and read it with an offset/limit, never open a whole file.

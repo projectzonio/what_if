@@ -657,6 +657,16 @@
         "tools/assets/store_paths.py",
         "tools/assets/verify-store.py"
       ]
+    },
+    {
+      "id": "workshop-console-commands",
+      "query": "konzole Dílny vlevo dole příkazy //spawn //log popup log tail",
+      "top": 5,
+      "expectedAny": [
+        "wiki/entity/workshop-console.md",
+        "src/WhatIf.Workshop.Server/LogTailEndpoint.cs",
+        "engine-unity/WhatIf/Assets/Scripts/Workshop/Console/ConsoleCommands.cs"
+      ]
     }
   ]
 }

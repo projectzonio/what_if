@@ -2815,7 +2815,7 @@
       "title": "Dílna: příkazová konzole vlevo dole (L2J styl), vyskakovací okna, log view; pravé panely zrušeny",
       "phase": "W3",
       "priority": "P0",
-      "status": "todo",
+      "status": "done",
       "dependencies": [
         "WI-055"
       ],
@@ -2838,9 +2838,23 @@
       ],
       "preferred_agent": "claude",
       "preferred_model": "sonnet",
-      "write_scope": "engine-unity/WhatIf/Assets/Scripts/Workshop/Console/**, engine-unity/WhatIf/Assets/Scripts/Workshop/ZonioBuildPanel.cs*, engine-unity/WhatIf/Assets/Scripts/Workshop/ZonioHudPanel.cs*, engine-unity/WhatIf/Assets/Scripts/Workshop/WorkshopBootstrap.cs, engine-unity/WhatIf/Assets/Scripts/Workshop/WorkshopWalker.cs, engine-unity/WhatIf/Assets/Scripts/Workshop/WorkshopHud.cs, engine-unity/WhatIf/Assets/Scripts/Workshop/WorkshopAutomation.cs, engine-unity/WhatIf/Assets/Scripts/Workshop/ZonioLabBeacon.cs, src/WhatIf.Workshop.Server/LogTailEndpoint.cs, src/WhatIf.Workshop.Server/WorkshopServerHost.cs, tests/WhatIf.Workshop.Server.Tests/LogTailTests.cs, tools/whatif-workshop/oracle/**",
+      "write_scope": "engine-unity/WhatIf/Assets/Scripts/Workshop/Console/**, engine-unity/WhatIf/Assets/Scripts/Workshop/ZonioBuildPanel.cs*, engine-unity/WhatIf/Assets/Scripts/Workshop/ZonioHudPanel.cs*, engine-unity/WhatIf/Assets/Scripts/Workshop/WorkshopBootstrap.cs, engine-unity/WhatIf/Assets/Scripts/Workshop/WorkshopWalker.cs, engine-unity/WhatIf/Assets/Scripts/Workshop/WorkshopHud.cs, engine-unity/WhatIf/Assets/Scripts/Workshop/WorkshopAutomation.cs, engine-unity/WhatIf/Assets/Scripts/Workshop/ZonioLabBeacon.cs, src/WhatIf.Workshop.Server/LogTailEndpoint.cs, src/WhatIf.Workshop.Server/WorkshopServerHost.cs, tests/WhatIf.Workshop.Server.Tests/LogTailTests.cs, tools/whatif-workshop/oracle/**, tests/WhatIf.Workshop.Server.Tests/Program.cs, .claude/skills/wi-qa/SKILL.md",
       "risks": "Konflikt s WI-055 (WorkshopAutomation.cs, oracle) — proto závislost; WI-064 sahá do WorkshopServerHost.cs (jiné endpointy) — nespouštět souběžně bez kontroly scope.",
-      "evidence": []
+      "evidence": [
+        "agent_pool/agents/claude/outbox/20261201T200043154631Z_WI-056.md",
+        "agent_pool/shared/reviews/WI-056.md"
+      ],
+      "dispatch": {
+        "job_id": "20261201T200043154631Z_WI-056",
+        "agent": "claude",
+        "model": "sonnet",
+        "status": "complete",
+        "created_at": "2026-12-01T20:00:43Z",
+        "started_at": "2026-12-01T20:01:43Z",
+        "completed_at": "2026-12-01T20:42:53Z"
+      },
+      "reviewer": "claude-opus-orchestrator",
+      "reviewed_at": "2026-12-01T21:02:53Z"
     },
     {
       "id": "WI-057",
@@ -3228,7 +3242,7 @@
       "title": "run-lab preflight pro -Upstream zonio: IP v .env, readiness app, diagnóza „odmítá připojení“",
       "phase": "W3",
       "priority": "P1",
-      "status": "todo",
+      "status": "review",
       "dependencies": [
         "WI-055"
       ],
@@ -3249,8 +3263,78 @@
       ],
       "preferred_agent": "claude",
       "preferred_model": "sonnet",
-      "write_scope": "tools/whatif-workshop/zonio-preflight.ps1, tools/whatif-workshop/run-lab.ps1, tools/whatif-workshop/fixtures/zonio-env/**, tools/whatif-workshop/test-zonio-preflight.ps1",
+      "write_scope": "tools/whatif-workshop/zonio-preflight.ps1, tools/whatif-workshop/run-lab.ps1, tools/whatif-workshop/lab-oracle.ps1, tools/whatif-workshop/fixtures/zonio-env/**, tools/whatif-workshop/test-zonio-preflight.ps1",
       "risks": "zonio_app je read-only; přepis .env dělá uživatel.",
+      "evidence": [
+        "agent_pool/agents/claude/outbox/20261201T200048959972Z_WI-067.md"
+      ],
+      "dispatch": {
+        "job_id": "20261201T200048959972Z_WI-067",
+        "agent": "claude",
+        "model": "sonnet",
+        "status": "complete",
+        "created_at": "2026-12-01T20:00:48Z",
+        "started_at": "2026-12-01T20:01:50Z",
+        "completed_at": "2026-12-01T20:07:19Z"
+      },
+      "evidence_branch": "agent/claude/WI-067"
+    },
+    {
+      "id": "WI-068",
+      "title": "Znalostní vrstva: oprava indexace (Unity cesta, rust/.mjs/research), isStale code-graphu, eval Code graph, rozdělení workshop.md",
+      "phase": "W3",
+      "priority": "P2",
+      "status": "todo",
+      "dependencies": [],
+      "role": "Implementation",
+      "effort": "M",
+      "goal": "Textový RAG do režimu údržby (uživatel 2026-12-01, research/claude/graphrag-research-20261201.md §2, §4, §5): opravit defekty indexace, hlídat zastarání code-graphu, pokrýt Code graph karty evaluací a rozdělit hub stránku wiki/entity/workshop.md tak, aby limit SOURCES_PER_PAGE neořezával zdroje. Žádné vektorové ani LLM vrstvy, žádné nové závislosti.",
+      "scope": [
+        "tools/knowledge/build-rag-index.js (DEFAULT_INPUTS, TEXT_EXT), tools/knowledge/rag-query.js (isStale code-graphu), tools/knowledge/rag-evaluation.v1.json, wiki/entity/workshop*.md + nové dílčí stránky, wiki/index.md, wiki/log.md."
+      ],
+      "acceptance": [
+        "build-rag-index.js indexuje engine-unity/WhatIf/Assets/{Scripts,Editor} (oprava 'What If' a neexistujícího BenchmarkPlayer), rust/, research/, architecture/, decisions/, integration/ a přípony .mjs/.cjs; rag-query.js --query \"ConsoleView.cs\" a --query \"mock-zonio-upstream\" vrátí ten soubor; počet chunků a čas buildu před/po změřen a v outboxu.",
+        "rag-query.js pozná zastaralý latest-code-graph.json (změněný .cs novější než graf) a přestaví ho nebo jasně varuje; test na fixtuře.",
+        "rag-evaluation.v1.json má ≥ 5 nových případů na Code graph karty a soubory z engine-unity/WhatIf/Assets/Scripts; evaluate_rag.py projde celý.",
+        "wiki/entity/workshop.md rozdělena na dílčí stránky (klient/konzole, server, QA lab, elektro nebo podle obsahu) s ≤ 25 sources na stránku; wikilinky oběma směry zachované; lint-wiki.js 0 fatal; rag-query na vlastněnou cestu Dílny vrací správnou dílčí stránku v Graph neighbors.",
+        "check.ps1, verify-hygiene.ps1, branch-scope.py exit 0."
+      ],
+      "verification": [
+        "Orchestrátor sám spustí build-rag-index.js, evaluate_rag.py a 3 dotazy z acceptance."
+      ],
+      "preferred_agent": "claude",
+      "preferred_model": "sonnet",
+      "write_scope": "tools/knowledge/build-rag-index.js, tools/knowledge/rag-query.js, tools/knowledge/code-graph-cs.js, tools/knowledge/rag-evaluation.v1.json, tools/knowledge/test_rag_staleness.py, wiki/entity/workshop*.md, wiki/index.md, wiki/log.md, tools/knowledge/fixtures/staleness/**",
+      "risks": "Větší index = pomalejší dotaz; změřit. Rozdělení workshop.md mění cíle wikilinků v jiných stránkách (opravit odkazy, ne obsah).",
+      "evidence": []
+    },
+    {
+      "id": "WI-069",
+      "title": "Push místo pull: brief-graph-check.py / make-prompt.py vypíšou dopad vlastněných cest (code-graph, reviews, follow-ups)",
+      "phase": "W3",
+      "priority": "P1",
+      "status": "todo",
+      "dependencies": [],
+      "role": "Implementation",
+      "effort": "M",
+      "goal": "Uživatel 2026-12-01 (research/claude/graphrag-research-20261201.md §5, nejvyšší dopad): při přípravě briefu a startovacího promptu deterministicky vypsat pro vlastněné cesty ticketu volající/závislé soubory z artifacts/knowledge/latest-code-graph.json, dřívější agent_pool/shared/reviews/*.md, které tyto cesty zmiňují, a otevřené položky agent_pool/shared/follow-ups.md k těmto cestám. 0 LLM, bez nových závislostí.",
+      "scope": [
+        "tools/knowledge/brief-graph-check.py (výpis dopadu), tools/review/make-prompt.py (vložení do promptu start/rework), testy."
+      ],
+      "acceptance": [
+        "brief-graph-check.py WI-0xx vypíše pro cesty z '### Exact write ownership' sekci 'Impact' : C# symboly definované ve vlastněných souborech → soubory volajících mimo ownership (path:řádek), reviews/*.md a otevřené follow-ups.md položky, které vlastněné cesty zmiňují; výpis je omezený (návrh, nezměřeno: ≤ 15 řádků na kategorii) a deterministický (dva běhy = stejný výstup).",
+        "make-prompt.py start i rework vloží tuto sekci do promptu (nebo odkaz na ni v briefu, pokud je delší než limit); pro ticket bez C# cest napíše, že graf pro daný jazyk neexistuje.",
+        "Test na fixtuře (malý code-graph JSON + review + follow-up) v test_brief_graph_check.py nebo novém testu; ověřeno i na skutečném briefu WI-064 (vlastní src/WhatIf.Workshop.Server/**) — výstup do outboxu.",
+        "Zastaralý nebo chybějící latest-code-graph.json → výpis to řekne (ne tiché prázdno).",
+        "check.ps1, verify-hygiene.ps1, branch-scope.py exit 0."
+      ],
+      "verification": [
+        "Orchestrátor sám spustí brief-graph-check.py a make-prompt.py --print nad WI-064 a WI-068 a porovná s code-graph-cs.js <Symbol>."
+      ],
+      "preferred_agent": "claude",
+      "preferred_model": "sonnet",
+      "write_scope": "tools/knowledge/brief-graph-check.py, tools/knowledge/test_brief_graph_check.py, tools/review/make-prompt.py, tools/review/test_make_prompt.py, tools/knowledge/fixtures/impact/**",
+      "risks": "code-graph-cs.js je lexikální (Unity callbacky, reflexe a eventy nejsou hrany) — výpis to musí říct, ne tvářit se úplně.",
       "evidence": []
     }
   ],

@@ -1,0 +1,37 @@
+{
+  "schema": "wi055-oracle-1",
+  "name": "console-reality2",
+  "description": "WI-056: Reality 2 (server without the Reality 1 modules file; run-lab.ps1 -Mode reality2). The console works, //help, //status, //log and //tp answer, every Zonio command answers 'ERR Realita 2: Zonio lab není aktivní' and nothing is sent to /v0/zonio/*.",
+  "timeoutS": 180,
+  "requires": [],
+  "steps": [
+    { "type": "waitReady", "timeoutS": 90 },
+    { "type": "expect", "timeoutS": 3, "checks": [ "reality1=false" ] },
+    { "type": "key", "key": "Return" },
+    { "type": "expect", "timeoutS": 3, "checks": [ "consoleOpen=true", "cursor=unlocked" ] },
+
+    { "type": "type", "text": "//spawn weather" },
+    { "type": "key", "key": "Return" },
+    { "type": "expect", "timeoutS": 5, "checks": [ "chat~ERR Realita 2: Zonio lab není aktivní", "postsSinceClick=0" ] },
+    { "type": "type", "text": "//units" },
+    { "type": "key", "key": "Return" },
+    { "type": "expect", "timeoutS": 5, "checks": [ "chat~ERR Realita 2: Zonio lab není aktivní", "popupOpen=false" ] },
+    { "type": "type", "text": "//assign a b" },
+    { "type": "key", "key": "Return" },
+    { "type": "expect", "timeoutS": 5, "checks": [ "chat~ERR Realita 2: Zonio lab není aktivní" ] },
+    { "type": "screenshot", "name": "01-zonio-refused" },
+
+    { "type": "type", "text": "//status" },
+    { "type": "key", "key": "Return" },
+    { "type": "expect", "timeoutS": 5, "checks": [ "chat~OK reality=2", "popupOpen=true", "popup~2 (bez Zonio labu)" ] },
+    { "type": "key", "key": "Escape" },
+    { "type": "type", "text": "//log 5 client" },
+    { "type": "key", "key": "Return" },
+    { "type": "expect", "timeoutS": 10, "checks": [ "popupOpen=true", "popup~== klient:", "chat~OK log" ] },
+    { "type": "key", "key": "Escape" },
+    { "type": "type", "text": "//tp 1" },
+    { "type": "key", "key": "Return" },
+    { "type": "expect", "timeoutS": 30, "checks": [ "chat~OK tp patro 1" ] },
+    { "type": "screenshot", "name": "02-reality2-floor1" }
+  ]
+}

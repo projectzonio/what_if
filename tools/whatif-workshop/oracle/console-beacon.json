@@ -1,0 +1,13 @@
+{
+  "schema": "wi055-oracle-1",
+  "name": "console-beacon",
+  "description": "WI-056 (podklad U7): the lab beacon (sphere on the pole next to the 3D bench on floor 0) carries the caption 'stav labu' above its state text, so it is not read as a weather station. The oracle puts the player in front of it; the verdict is the screenshot in the run directory (a TextMesh has no uGUI path to assert on).",
+  "timeoutS": 120,
+  "requires": ["reality1"],
+  "steps": [
+    { "type": "waitReady", "timeoutS": 90 },
+    { "type": "teleport", "x": 69.3, "z": 45.6, "yaw": 0, "pitch": -5 },
+    { "type": "wait", "timeoutS": 2 },
+    { "type": "screenshot", "name": "01-beacon-stav-labu" }
+  ]
+}

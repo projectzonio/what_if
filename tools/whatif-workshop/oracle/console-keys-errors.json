@@ -1,0 +1,68 @@
+{
+  "schema": "wi055-oracle-1",
+  "name": "console-keys-errors",
+  "description": "WI-056: keys and refusals without touching the upstream. Enter opens (cursor released), Esc closes (cursor locked again), history on Up, plain text, unknown command, missing argument, unterminated quote, unknown family, unknown unit, bad floor and the //tp ride all answer with a reason. A second //spawn into the slot of the first one is refused (occupied slot).",
+  "timeoutS": 240,
+  "requires": ["reality1", "upstreamLive", "canAssemble"],
+  "steps": [
+    { "type": "waitReady", "timeoutS": 90 },
+    { "type": "expect", "timeoutS": 3, "checks": [ "consoleOpen=false", "cursor=locked" ] },
+    { "type": "key", "key": "Escape", "expectBlocked": true, "note": "Esc with a closed console is not the console's key" },
+
+    { "type": "key", "key": "F1", "note": "F1 opens as well (Enter belongs to the elevator selector at a door)" },
+    { "type": "expect", "timeoutS": 3, "checks": [ "consoleOpen=true", "cursor=unlocked" ] },
+    { "type": "key", "key": "Escape" },
+    { "type": "expect", "timeoutS": 3, "checks": [ "consoleOpen=false", "cursor=locked" ] },
+
+    { "type": "key", "key": "Return" },
+    { "type": "type", "text": "hello" },
+    { "type": "key", "key": "Return" },
+    { "type": "expect", "timeoutS": 3, "checks": [ "chat~> hello", "chat~ERR příkazy začínají //" ] },
+
+    { "type": "type", "text": "//spwn weather" },
+    { "type": "key", "key": "Return" },
+    { "type": "expect", "timeoutS": 3, "checks": [ "chat~ERR neznámý příkaz //spwn (myslel jsi //spawn?)" ] },
+
+    { "type": "type", "text": "//spawn" },
+    { "type": "key", "key": "Return" },
+    { "type": "expect", "timeoutS": 3, "checks": [ "chat~ERR chybí argument. Použití: //spawn <rodina> [slot]" ] },
+
+    { "type": "type", "text": "//remove \"u_1" },
+    { "type": "key", "key": "Return" },
+    { "type": "expect", "timeoutS": 3, "checks": [ "chat~ERR chybí koncová uvozovka" ] },
+
+    { "type": "type", "text": "//spawn nonexistent_family" },
+    { "type": "key", "key": "Return" },
+    { "type": "expect", "timeoutS": 5, "checks": [ "chat~ERR neznámá rodina 'nonexistent_family'; známé: ", "unitsDelta=0" ] },
+
+    { "type": "type", "text": "//remove u_does_not_exist" },
+    { "type": "key", "key": "Return" },
+    { "type": "expect", "timeoutS": 5, "checks": [ "chat~ERR neznámá jednotka 'u_does_not_exist'" ] },
+
+    { "type": "type", "text": "//tp 99999" },
+    { "type": "key", "key": "Return" },
+    { "type": "expect", "timeoutS": 5, "checks": [ "chat~ERR tp: patro 99999 neexistuje" ] },
+
+    { "type": "type", "text": "//spawn weather" },
+    { "type": "key", "key": "Return" },
+    { "type": "expect", "timeoutS": 60, "checks": [ "requestStatus=confirmed", "unitsDelta=1", "chat~OK u_" ] },
+    { "type": "type", "text": "//spawn weather {lastSlot}", "note": "the slot of the unit just built" },
+    { "type": "key", "key": "Return" },
+    { "type": "expect", "timeoutS": 5, "checks": [ "chat~ERR slot '", "chat~je obsazený", "unitsDelta=1" ] },
+    { "type": "screenshot", "name": "01-errors" },
+
+    { "type": "key", "key": "UpArrow" },
+    { "type": "expect", "timeoutS": 3, "checks": [ "inputText~//spawn weather " ] },
+    { "type": "type", "text": "//remove {lastUnit}" },
+    { "type": "key", "key": "Return" },
+    { "type": "expect", "timeoutS": 60, "checks": [ "requestStatus=confirmed", "unitsDelta=0", "chat~OK odebráno u_" ] },
+
+    { "type": "type", "text": "//tp 1" },
+    { "type": "key", "key": "Return" },
+    { "type": "expect", "timeoutS": 30, "checks": [ "chat~OK tp patro 1" ] },
+    { "type": "type", "text": "//tp 0" },
+    { "type": "key", "key": "Return" },
+    { "type": "expect", "timeoutS": 30, "checks": [ "chat~OK tp patro 0" ] },
+    { "type": "screenshot", "name": "02-after-tp" }
+  ]
+}

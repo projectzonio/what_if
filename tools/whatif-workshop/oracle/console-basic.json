@@ -1,0 +1,64 @@
+{
+  "schema": "wi055-oracle-1",
+  "name": "console-basic",
+  "description": "WI-056 acceptance path: the player opens the console (Enter), reads //help and //units in popups, builds a unit with //spawn weather, reads //values of the NEW unit, reads //log 5 (client + server), removes the unit with //remove and closes the console (Esc). Every step goes through ConsoleView.HandleKey / TypeText (the keyboard's entry points); the outcome is read from client state, the chat, the UI log and the server request log.",
+  "timeoutS": 240,
+  "requires": ["reality1", "upstreamLive", "canAssemble"],
+  "steps": [
+    { "type": "waitReady", "timeoutS": 90 },
+    { "type": "type", "text": "//help",
+      "note": "negative control: the console is closed, a player cannot type into it" , "expectBlocked": true },
+
+    { "type": "key", "key": "Return", "note": "Enter opens the console" },
+    { "type": "expect", "timeoutS": 3, "checks": [ "consoleOpen=true", "cursor=unlocked", "uiLog~console open" ] },
+    { "type": "screenshot", "name": "01-console-open" },
+
+    { "type": "type", "text": "//help" },
+    { "type": "key", "key": "Return" },
+    { "type": "expect", "timeoutS": 5, "checks": [ "chat~> //help", "chat~OK help", "popupOpen=true", "popup~//spawn <rodina> [slot]", "popup~//remove", "popup~//log" ] },
+    { "type": "screenshot", "name": "02-help-popup" },
+    { "type": "key", "key": "Escape", "note": "Esc closes the popup first, the console stays open" },
+    { "type": "expect", "timeoutS": 3, "checks": [ "popupOpen=false", "consoleOpen=true" ] },
+
+    { "type": "type", "text": "//units" },
+    { "type": "key", "key": "Return" },
+    { "type": "expect", "timeoutS": 5, "checks": [ "popupOpen=true", "popup~id", "popup~rodina", "popup~slot", "popup~stav", "chat~OK units" ] },
+    { "type": "screenshot", "name": "03-units-popup" },
+    { "type": "click", "path": "ConsoleCanvas/Popup", "note": "a click on the popup closes it (the other way besides Esc)" },
+    { "type": "expect", "timeoutS": 3, "checks": [ "popupOpen=false", "uiLog~ConsoleCanvas/Popup label=" ] },
+
+    { "type": "type", "text": "//spawn weather" },
+    { "type": "key", "key": "Return" },
+    { "type": "expect", "timeoutS": 60, "checks": [
+        "uiLog~console exec //spawn weather",
+        "lastPostStatus>=200", "lastPostStatus<=299",
+        "serverLog~POST /v0/zonio/units status=2",
+        "requestOperation~create", "requestStatus=confirmed",
+        "unitsDelta=1",
+        "chat~OK u_", "chat~weather f0-" ] },
+    { "type": "screenshot", "name": "04-spawned" },
+
+    { "type": "type", "text": "//values {lastUnit}", "note": "the id of the unit just built, as the chat printed it" },
+    { "type": "key", "key": "Return" },
+    { "type": "expect", "timeoutS": 5, "checks": [ "popupOpen=true", "popup~Jednotka:", "popup~weather", "popup~Telemetrie jednotky zatím není (WI-057)", "chat~OK values" ] },
+    { "type": "screenshot", "name": "05-values-popup" },
+    { "type": "key", "key": "Escape" },
+
+    { "type": "type", "text": "//log 5" },
+    { "type": "key", "key": "Return" },
+    { "type": "expect", "timeoutS": 10, "checks": [ "popupOpen=true", "popupTitle~//log 5", "popup~== klient:", "popup~== server: server-requests.log", "popup~POST /v0/zonio/units", "chat~OK log" ] },
+    { "type": "screenshot", "name": "06-log-popup" },
+    { "type": "key", "key": "Escape" },
+
+    { "type": "type", "text": "//remove {lastUnit}" },
+    { "type": "key", "key": "Return" },
+    { "type": "expect", "timeoutS": 60, "checks": [
+        "serverLog~/remove status=2",
+        "requestOperation~remove", "requestStatus=confirmed",
+        "unitsDelta=0", "linksDelta=0", "chat~OK odebráno u_" ] },
+    { "type": "screenshot", "name": "07-removed" },
+
+    { "type": "key", "key": "Escape", "note": "Esc closes the console and gives the cursor back to the walker" },
+    { "type": "expect", "timeoutS": 3, "checks": [ "consoleOpen=false", "cursor=locked", "uiLog~console close" ] }
+  ]
+}
