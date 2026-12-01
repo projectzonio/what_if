@@ -12,7 +12,11 @@ sources:
   - data/workshop/building.skyscraper.v0.json
   - agent_pool/shared/reviews/WI-041.md
   - agent_pool/shared/reviews/WI-042.md
-updated: 2026-11-27
+  - research/claude/wi058-elektro-r1-fve-backup.md
+  - research/claude/wi060-elektro-r3-planmaker.md
+  - agent_pool/shared/reviews/WI-058.md
+  - agent_pool/shared/reviews/WI-060.md
+updated: 2026-12-01
 status: provisional
 aliases:
   - dílna elektro
@@ -49,3 +53,9 @@ Research základ před implementací elektro vrstvy v [[workshop]] (elektronika,
   2. **Fail-safe `N 0%` a ztráta `L1`:** `HDO` i `OR` berou napájení/signál z `L1` proti `PEN`; výpadek `L1` nebo `FU01` na `L1` způsobí odpadnutí `HDO`/`OR` (nutno potvrdit `NO` vs `NC` logiku `K1` a beznapěťový vs spínaný kontakt `OR`/`HDO`).
   3. **Oddělení měřítka v `data/workshop/site.v0.json`:** Velkovýkonová trafostanice (`substation`, `4 × 40 MVA` odhad) a generátory (`generator-yard`, `27 × 3,5 MW` odhad v `SiteLayout.cs:64,77`) jsou VN/VVN infrastruktura areálu, oddělená od nn rozváděče dílny/výrobny ≤ `100 kW`.
 - **Pravidlo bez stahování (`research-rules.md` §4):** PDF přílohy ČEZ Distribuce (`schema_4.pdf`, `schema_5.pdf`, `vp_b_pripojovaci_podminky.pdf`, `vp_03-stavy-povelovych-rele-prijimace-hdo.pdf`, `pripojovaci_podminky_nn.pdf`), uzamčené PN PREdistribuce (`MM 501`) i timeoutované stránky EG.D nebyly staženy; normové meze (`A`/`kW` pro přechod na MTP, hodnota `FU01`, funkce `BS`, převod a třída přesnosti MTP) zůstávají **`neověřeno` / `k potvrzení uživatelem`**.
+
+## 3. FVE, backup/EPS SolaX a kontrakt se `solax_project` (`WI-058`, `research/claude/wi058-elektro-r1-fve-backup.md`)
+- Kontrakt elektro služba What If ↔ `solax_project` v `zonio_app` (§1: audit současného stavu, rozdělení vlastnictví podle `USER_DECISIONS.md` D1–D3, návrh API/DTO), SolaX master/slave bez paralel boxu z oficiálních manuálů (§2, manuály jen git-ignored v `artifacts/tmp/solax-manuals/`, licence výrobce), přepínací čas EPS vs. servery a koordinace backup ↔ nn generátory přes ATS (§3), návrh ticketů s acceptance PD-009 (§4) a otázky pro uživatele (§5). Čísla bez zdroje jsou „návrh, nezměřeno“. Navazuje R2 `WI-059` (upgrade FVE v Zonio sim). Review: `agent_pool/shared/reviews/WI-058.md`.
+
+## 4. `plan_maker` ↔ elektro DTO, 3D délky a rozhraní pro AI agenty (`WI-060`, `research/claude/wi060-elektro-r3-planmaker.md`)
+- `plan_maker` (`zonio_app/simulace/plan_maker`, 2D editor) zůstává 2D editor a vizuál v Zonio; 3D výpočet délek a elektro fyzika patří službě What If (§1, ověřené chyby v `09-material.js`/`server.js`). Obousměrné mapování `plan-editor-v2` ↔ DTO `WI-041` (§2), API výpočtu délek v `WhatIf.Workshop.Server` (§3), upgrady 1–6 včetně rozhraní pro AI agenty — validátor, operace místo editace JSON, stromový výpis (§4), tickety pro zonio lane (§5). Spolu s `WI-058` je podkladem rozpadu blokovaného `WI-043` na E1–E4. Review: `agent_pool/shared/reviews/WI-060.md`.

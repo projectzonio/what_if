@@ -10,9 +10,10 @@ sources:
   - tools/review/branch-scope.py
   - tools/review/make-prompt.py
   - tools/review/trim-handover.py
+  - agent_pool/shared/reviews/_TEMPLATE.md
   - agent_pool/shared/prompts/worker-start.md
   - tools/knowledge/export-sessions.js
-updated: 2026-11-27
+updated: 2026-12-01
 status: implemented
 aliases:
   - katalog úkonů
@@ -22,6 +23,9 @@ aliases:
   - workflow tools
   - capability catalog
   - kontrola rozsahu větve
+  - brána approve
+  - review soubor s verdiktem ke každému kritériu
+  - review-template
 ---
 
 # Úkon → nástroj (What If)
@@ -38,7 +42,8 @@ Hledání: [[rag-knowledge-tools]]. Postupy: [[orchestration-workflow]].
 | nový worktree | `scripts/new-worktree.ps1 -Agent claude -Ticket WI-0xx` (nebo `pool.py handoff`) | worktree vzniká v `D:\workspace\what_if-worktrees` |
 | startovací prompt | `python -X utf8 -I tools/review/make-prompt.py start WI-0xx --print` | brief musí mít commitnutou „Prepared handoff“ |
 | rozsah větve proti briefu: zkontrolovat, že větev mění jen vlastněné cesty (Exact write ownership) | `python -X utf8 -I tools/review/branch-scope.py --worktree <wt> --brief <brief>` | soubor nad 1 MB padá |
-| zkrácení handoveru | `python -X utf8 -I tools/review/trim-handover.py` | exit 1 nad 12 kB |
+| zkrácení handoveru + kontrola commitnutého poolu | `python -X utf8 -I tools/review/trim-handover.py` | exit 1 nad 12 kB, exit 3 = necommitnuté soubory poolu (commitni, pak `--check` = 0), exit 4 = git selhal |
+| kostra review souboru, schválení ticketu | `pool.py review-template WI-0xx > agent_pool/shared/reviews/WI-0xx.md`, pak `pool.py approve WI-0xx --reviewer … --evidence <review>` | approve čte PRVNÍ `--evidence` a odmítne review bez `## Acceptance` s řádkem PASS/VÝJIMKA na každé kritérium (WI-062) |
 | dlouhý běh na pozadí | `tools/review/run-bg.ps1` + `tools/review/wait-run.ps1` | `&`, nohup, Start-Process notifikaci neposílají |
 
 ## Kontroly

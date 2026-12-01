@@ -609,6 +609,35 @@
         ".claude/skills/wi-orchestrator/references/runner-agy.md",
         "wiki/entity/agent-skills.md"
       ]
+    },
+    {
+      "id": "workshop-dashboard-ingame-screen",
+      "query": "dashboard Zonio jako herní obrazovka v Dílně místo otevření prohlížeče",
+      "top": 5,
+      "expectedAny": [
+        "wiki/entity/workshop.md",
+        "agent_pool/shared/briefs/WI-066.md",
+        "decisions/USER_DECISIONS.md"
+      ]
+    },
+    {
+      "id": "approve-gate-review-template",
+      "query": "jak napsat review soubor, aby ho pool.py approve přijal (verdikt ke každému acceptance kritériu)",
+      "top": 5,
+      "expectedAny": [
+        "wiki/concept/workflow-tools.md",
+        "agent_pool/shared/reviews/_TEMPLATE.md",
+        "agent_pool/README.md"
+      ]
+    },
+    {
+      "id": "elektro-solax-fve-backup",
+      "query": "SolaX master slave bez paralel boxu, EPS přepínací čas, backup FVE a generátory",
+      "top": 5,
+      "expectedAny": [
+        "research/claude/wi058-elektro-r1-fve-backup.md",
+        "wiki/entity/workshop-elektro.md"
+      ]
     }
   ]
 }

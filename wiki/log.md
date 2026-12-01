@@ -79,3 +79,9 @@
 - Nová stránka [[shared-asset-store]] (ADR-018): data mimo oba repozitáře, provenance v repu, fáze 1 junctiony (WI-063), fáze 2 přesun před vyřazením race_game.
 - T17: `.claude/settings.json` — PreToolUse hook `pin-subagent-model.js --agents-dir "$CLAUDE_PROJECT_DIR/.claude/agents"`; PD-008 a `runner-claude.md` doplněny.
 
+## 2026-12-01 — WI-057/058/060 research, WI-062 brána approve, směr Dílny
+
+- [[workshop-elektro]] §3–4: R1 FVE/backup SolaX (`WI-058`), R3 `plan_maker` ↔ DTO (`WI-060`).
+- [[workshop]]: per-unit telemetrie (`WI-057`) a rozpad WI-064..067; pravé panely se ruší (WI-056), dashboard = herní obrazovka (uživatel 2026-12-01).
+- [[workflow-tools]]: `pool.py review-template`, brána `approve` (řádek verdiktu na kritérium), `trim-handover.py` exit 3/4 (`WI-062`).
+
