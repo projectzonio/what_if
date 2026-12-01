@@ -16,7 +16,7 @@ Přepisuje se (ne připisuje) na konci každé relace orchestrátora. Nástroj: 
 - `blocked`: WI-008 (zrušen), WI-043 (rozpad E1–E4 až z WI-058..060).
 
 ## Decisions inbox (user)
-- **2026-12-01 (uživatel, doslova):** „V té předchozí session jsem sepsal chyby implementace z agy pipeline, agent navrhnul tickety, ale upřednostnil jsem opravu mem vrstvy. Vytáhni ty problémy a připrav data pro orchestrátora.“ → podklad `research/claude/dilna-defects-intake-20261201.md` (10 chyb Dílny → příčina → WI-055/056/057, 7 požadavků na prostředí, mezery N: Tab u `//panel`, popisek majáku, QA agent pro reviewera, pravidlo „komentáře jako součást kódu“). Mem vrstva hotová → na řadě herní tickety.
+- **2026-12-01 (uživatel, doslova):** „V té předchozí session jsem sepsal chyby implementace z agy pipeline, agent navrhnul tickety, ale upřednostnil jsem opravu mem vrstvy. Vytáhni ty problémy a připrav data pro orchestrátora.“ → podklad `research/claude/dilna-defects-intake-20261201.md` (10 chyb Dílny → příčina → WI-055/056/057, 7 požadavků na prostředí, mezery N: Tab u `//panel`, popisek majáku, QA agent pro reviewera, pravidlo „komentáře jako součást kódu“; §5 návrhy úprav nástrojů T1–T23: 12 pokryto/hotovo, 11 otevřených, nejdůležitější T13 approve brána podle acceptance a T14 commit stavu poolu). Mem vrstva hotová → na řadě herní tickety.
 - Jinak prázdné po D-046. Otevřené z dřívějška: datová páteř `zonio:261`, CC0 dat Dílny (F4), katalog `PROVISIONAL`/`CALIBRATED`, `audit/` jen rejstřík ID, velikost věže WI-016; race_game cesty mimo KN5 (follow-ups 2026-11-29); WI-017 rework až po stopce.
 
 ## Pending from the user

@@ -43,5 +43,43 @@ Zdroje: hlášení uživatele 2026-11-29 20:56 (doslova v `decisions/USER_DECISI
 - D-045: PD-009 funkční akceptace; sada příkazů konzole WI-056 přijata; „přiřazení funkce“ = vazba jednotky na zařízení Home Sim (`home.bind`); WI-055 smí převzít `play.ps1`; KN5 jen NightRacer; stažení manuálů SolaX povoleno; pořadí: mem vrstva → herní tickety (mem vrstva je hotová).
 - D-046: runner výchozí Claude, agy paralelně podle limitů.
 
-## 5. Otevřené pro uživatele
+## 5. Návrhy úprav nástrojů (z pěti průzkumů 2026-11-29 + stav k 2026-12-01)
+
+Zdroj: zprávy subagentů relace `69ab0f43` (audit paměti, Gemini pipeline, chyby Dílny, nástroje Zonia, existence cest; výpisy v git-ignored `artifacts/tmp/intake-20261201/`), shrnuté v env-gaps §1–§4. Ověřeno 2026-12-01: `pin-subagent-model.js` není zapnutý v žádném `settings*.json` (globálně běží jen Zonio `context-router.js`); `mutate.js` má kořen natvrdo Zonio (`findProjectRoot(__dirname)`, `mutate.js:36-38`).
+
+**a) Pokryto tickety nebo hotovo**
+
+| # | Návrh | Zdroj nálezu | Stav |
+|---|---|---|---|
+| T1 | Kanonický spouštěč labu místo `run-manual.ps1` (moduly Reality 1, upstream, porty) | Dílna #master: `run-manual.ps1:8-12`, `WorkshopServerHost.cs:40,789-803` | WI-055 krok 1 |
+| T2 | Server request log (ASP.NET logování vypnuté `WorkshopServerHost.cs:24,262-264`, `run-server.ps1` bez log souboru) | Dílna „Console/log“ | WI-055 krok 2 (`RequestLog.cs`) |
+| T3 | Klientský UI log (kliky, OpenURL, zámek kurzoru), nikdy `persistentDataPath` (C:) | Dílna #3, #7 | WI-055 krok 2 (`WorkshopUiLog.cs`) |
+| T4 | Oracle cestou hráče: klik přes `EventSystem.RaycastAll` místo přímého `Boot.Zonio.CreateUnit` (`WorkshopAutomation.cs:188`); screenshot z hráče (`ScreenCapture`), protože `PrintWindow`/`CopyFromScreen` hráče nezachytí (follow-up WI-017) | Gemini #2, Dílna #3 | WI-055 krok 3 |
+| T5 | Kontrola dosažitelnosti dashboardu před `OpenURL` | Dílna #7 | WI-055 krok 4 |
+| T6 | Sjednotit porty upstreamu: `viz/server.mjs` 4173, Workshop výchozí 4174 (`ZonioReadObserver.cs:22-23`), `play.ps1` 4175 | Dílna „data path“ | WI-055 krok 1 (parametr, nic nehádat) |
+| T7 | Skill `wi-qa` (PASS/FAIL/INVALID RUN, mock-zelený ≠ živý) | Gemini #1 (WI-038..040 mock vs WI-044 živý) | WI-055 krok 5 |
+| T8 | `ORCH_RULES` v supervizoru tlačily ke schválení na důkazech workera | Gemini #2 | hotovo 2026-12-01 |
+| T9 | Audit duplicit/rozporů/cest v paměťové vrstvě (místo Zonio `instruction-duplicate-audit.js`, `lint-instruction-links.js` bez `--root`) | audit paměti, Zonio inventura | hotovo, WI-054 |
+| T10 | Neutrální jádro + runner přílohy; agy instrukce (`~/.gemini/GEMINI.md` 0 B, žádný `GEMINI.md`) | Gemini #2, audit paměti §4 | hotovo, WI-054 + `.agents/skills.json` (D-046 commit `2da3d63`) |
+| T11 | Pojmenovaní subagenti s připnutým modelem (vzor Zonio `.claude/agents/`) | Zonio inventura D | hotovo, WI-054 (`wi-explore`, `wi-verify`) |
+| T12 | Runner podle kvót, Claude + agy paralelně (kvóta agy „Individual quota reached“ zastavila orchestraci na 167 min) | Gemini #1 | hotovo, D-046 |
+
+**b) Otevřené návrhy bez ticketu (N, rozhoduje orchestrátor)**
+
+| # | Návrh | Proč (zdroj) | Doporučení |
+|---|---|---|---|
+| T13 | **Approve brána podle acceptance:** review soubor s řádkem PASS/FAIL/neměřeno ke každému acceptance kritériu; `pool.py approve` odmítne, když je některé FAIL nebo neměřeno bez výslovné výjimky | WI-052 schválen, ač `measure-reality1-assembly.ps1` skončil `linkStatus="rejected"` a kroky 3–5 neběžely; WI-034 schválen s `observations: 0` (Gemini #1) | malý ticket na `agent_pool/scripts/pool.py` + šablona review; je to přesně díra, kterou PD-009 popisuje slovy, ale nic ji nevynucuje |
+| T14 | **Commit stavu poolu hlídaný nástrojem:** konec relace orchestrátora (nebo supervizor po jeho běhu) ověří, že projekce poolu (`agent_pool/{jobs,agents/*/state,agents/*/inbox,_pool.md,events.jsonl}`, `TASKS.md`) nejsou necommitnuté | 40+ souborů WI-030..053 necommitnuto, dohnáno `1276aee` (Gemini #1) | kontrola v `trim-handover.py` nebo nový krok `verify-hygiene.ps1` (varování) |
+| T15 | **QA runner subagent** `.claude/agents/wi-qa-run.md` (vzor Zonio `zonio-run`: haiku/sonnet, spustí připravený `run-lab.ps1 -Oracle`, vrátí verdikt s cestami, sám nerozhoduje) | uživatel „QA skilly/nástroje/agenty“; Zonio inventura D | přidat do WI-055 (zná `run-lab.ps1`) nebo hned po něm |
+| T16 | **Mutant bez Zonio `mutate.js`:** `mutate.js` cílí jen na Zonio kořen → WI-055 musí použít vlastní `--oracle-mutant`; obecný malý Python mutační runner do `tools/review/` (myšlenka už v `wiki/concept/external-tools-zonio.md`, řádek `mutate.js`) | ověřeno `mutate.js:36-38` | do WI-055 brief jen poznámku; obecný runner až když bude druhý uživatel |
+| T17 | **`pin-subagent-model.js` (PreToolUse nad Agent) pro what_if** | nepřipnutý subagent dědí Opus (Zonio měření 43 % relace, `wiki/concept/delegation-cost-of-subagents.md` v zonio); dnes v what_if hlídá jen disciplína + frontmatter `wi-*` | změna hooků = konfigurace Claude Code → nabídnout uživateli |
+| T18 | **Konvence logování a komentářů v kódu** (Zonio `vanilla_v1.11/doc_23_12_25/debug/README.md`: debug výstup se nemaže, je za kategorií/flagem, neočividný debug se komentuje; `service-logger.js` kategorie a úrovně) | uživatel „konzoli, logy a komentáře jako součást kodu“ (U4) | jedna stránka wiki + odkaz z `wi-worker`; WI-055/056 ji naplní v Dílně |
+| T19 | **UI vysvětlí, proč je akce zakázaná:** tlačítka `interactable` jen při `canAssemble` + volném slotu (`ZonioBuildPanel.cs:197-200`), read-only upstream dá `canAssemble=false` bez vysvětlení (I) | Dílna #3 | do acceptance WI-056 (každý příkaz vrací OK nebo důvod — rozšířit i na skryté panely) |
+| T20 | **Globální Zonio `context-router.js` v what_if relacích** | běží z `~/.claude/settings.json` pro všechny projekty; jeho karty mají Zonio slovník (Zonio inventura A); zda v what_if přidává šum, neověřeno | ověřit `--explain` na what_if promptech, případně podmínit cestou projektu (zonio lane) |
+| T21 | Follow-upy z review WI-054: `tests/knowledge` do `scripts/test.ps1`; RAG případ pro paměťovou vrstvu; `make-prompt.py` kopíruje PD-002 do promptů | `follow-ups.md:92-94` | jeden malý údržbový ticket |
+| T22 | race_game cesty mimo KN5 (`veg_lab_species.py:60`, `build_vegetation.py:33`, `osm_extract.py:67`, `run_ab.py:65`), 14 projektů `tests/NightRacer.*`, přejmenování `--kn5-*` | `follow-ups.md:83-84,88-89` | potřebuje rozhodnutí uživatele: sdílené úložiště dat/assetů mimo oba repa, nebo povinná env proměnná |
+| T23 | Home Sim port: `5204` v komentáři kódu vs `3004` v README (`zonio_app/simulace/home/server.js`) | Dílna „data path“ | vyřeší WI-057 (otázka 2) |
+
+## 6. Otevřené pro uživatele
 - Žádná blokující otázka. Výběr rodin pro první zařízení v místnosti a „live“ režim Home Sim položí WI-057 (otázka 7).
+- Neblokující, k rozhodnutí: T17 (zapnout hook `pin-subagent-model.js` pro what_if — změna konfigurace Claude Code), T22 (kam s daty/assety sdílenými s race_game mimo KN5).
