@@ -133,3 +133,8 @@
 ## Z review WI-064 (2026-12-02, ticket čeká na uživatele)
 - fw-lab tap dostává retained zprávy z minulých běhů téhož `<family>/<n>` → vzorek se může jevit jako čerstvý u nové jednotky; návrh: ignorovat `data.retain` před `fw.mount` (neměřeno).
 - `research/claude/wi057-zonio-unit-telemetry.md:67` (§3.1 bod 4) tvrdí čitelné `data.plain` pro 6 rodin — neplatí pro crypto v2 (light, blind, contact_c3, ambient_light; tap dešifruje s deviceId 0) → opravit ve wiki po merge WI-064.
+
+## Z review WI-068/WI-069 a verdiktu A k WI-064 (2026-12-02)
+- Holé názvy symbolů (`ZonioControlClient`, `WorkshopBootstrap`) nevrací zdrojový `.cs` v top 5 `rag-query` (vyhrají briefy WI-038/046) — textový ranking, případně bonus pro soubor, jehož název = dotaz.
+- ZONIO-REQ-001 (`agent_pool/shared/requests/ZONIO-REQ-001-fw-lab-tap-deviceid.md`): fw-lab tap dešifruje crypto v2 s deviceId instance; `zonio_app` nemá pool v pool-supervisoru → předává uživatel / AI dohled. Po opravě: WI-064 živý `telemetry-check.ps1` (light) + měření throttle WS (acc. 4) v jednom kole.
+- WI-065 má server z neschválené větve `agent/claude/WI-064` (verdikt A „odblokuj“): WI-065 mergovat až po WI-064 `done`.

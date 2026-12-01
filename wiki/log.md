@@ -104,3 +104,7 @@
 
 - [[workshop]] rozdělen (> 80 `sources:` ořezávalo `SOURCES_PER_PAGE=2`): rozcestník + [[workshop-site]], [[workshop-server]], [[workshop-units]], [[workshop-client]], [[workshop-zonio-lab]], [[workshop-qa-lab]]; každá ≤ 25 `sources:`, žádný zdroj nevypadl. Odkazy v [[external-tools-zonio]] a [[agent-skills]] přesměrovány.
 - Telemetrie `WI-064` (po merge) patří do [[workshop-units]] (server/Zonio most) — doplní orchestrátor.
+
+## 2026-12-02 — WI-068 review (orchestrátor)
+
+- [[rag-knowledge-tools]]: sekce o indexaci (Unity cesta, `rust/`, `research/` …), `isStale` + `loadFreshGraph`, `expectedCodeCard`; pozor na jmennou resoluci hran (WI-069 Rework 1). RAG případ `wi068-code-graph-freshness`.

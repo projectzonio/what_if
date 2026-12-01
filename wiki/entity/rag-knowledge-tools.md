@@ -9,6 +9,8 @@ sources:
   - tools/knowledge/evaluate_rag.py
   - tools/knowledge/rag-evaluation.v1.json
   - tools/knowledge/_lib/project-root.js
+  - tools/knowledge/test_rag_staleness.py
+  - agent_pool/shared/reviews/WI-068.md
 updated: 2026-11-03
 last_verified: 2026-11-03
 status: implemented
@@ -70,6 +72,14 @@ Souvisí: [[obsidian-wiki-conventions]], [[external-tools-zonio]],
 
 - Směr A rozbalí i `sources:` ve tvaru **adresáře** (`src/NightRacer.Streaming/`) na nejlépe odpovídající indexovaný soubor; dřív se hlásil jako „NOT INDEXED“, přestože soubory pod ním v indexu byly. Případy `graph-*` v `rag-evaluation.v1.json` používají `expectedNeighbourAny`.
 - Díra v grafu je oblast kódu bez stránky: `audit-graph-areas.py` (audit), `brief-graph-check.py` (při psaní briefu), `measure-ticket-coverage.py` (podíl cest ticketů s wiki stránkou + sousedem). Před opravou 6 %, po 100 % (dotaz = cesta) / 94 % (dotaz = jen název souboru), viz outbox RG-121.
+
+## Indexace a čerstvost code-graphu (WI-068, 2026-12-02)
+
+- `build-rag-index.js` indexuje `engine-unity/WhatIf/Assets/{Scripts,Editor}` (dřív chybná cesta `What If`), `rust/`, `research/`, `architecture/`, `decisions/`, `integration/` a `.mjs/.cjs`; `tools/knowledge/fixtures/` je ve SKIP indexu i code-graphu (fixtury nejsou korpus). Měřeno jednou: 5922 → 7334 chunků, build ~2,5 → ~2,9 s.
+- `code-graph-cs.js` `isStale` pozná změněný i **nový** `.cs`; `loadFreshGraph()` zastaralý/chybějící graf přestaví (~0,9 s / 371 souborů) a při selhání vrátí starý s varováním. `rag-query.js` hlásí přestavbu na stderr. Test `test_rag_staleness.py` nad `fixtures/staleness/` (kořen přes `WHATIF_CODE_GRAPH_ROOT`).
+- `evaluate_rag.py` umí `expectedCodeCard` (podřetězec symbolu Code graph karty); případy `wi068-code-card-*`.
+- Pozor: hrany grafu jsou resolvované **jen podle jména** (`edge.to` = všechny symboly toho jména) — nástroj, který z nich odvozuje „volající“, musí víceznačné hrany odfiltrovat (review WI-069, Rework 1).
+- Stránka Dílny je rozdělená: [[workshop]] (rozcestník) → [[workshop-client]], [[workshop-server]], [[workshop-site]], [[workshop-units]], [[workshop-zonio-lab]], [[workshop-qa-lab]].
 
 ## Runtime graf scény (RG-125, 2026-11-03)
 

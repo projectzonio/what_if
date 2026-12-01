@@ -3195,7 +3195,6 @@
       "priority": "P1",
       "status": "todo",
       "dependencies": [
-        "WI-064",
         "WI-056"
       ],
       "role": "Implementation",
@@ -3215,8 +3214,8 @@
       ],
       "preferred_agent": "claude",
       "preferred_model": "sonnet",
-      "write_scope": "engine-unity/WhatIf/Assets/Scripts/Workshop/ZonioModels.cs, engine-unity/WhatIf/Assets/Scripts/Workshop/ZonioWorkshopClient.cs, engine-unity/WhatIf/Assets/Scripts/Workshop/WorkshopClient.cs, engine-unity/WhatIf/Assets/Scripts/Workshop/ZonioUnitAssembler.cs, engine-unity/WhatIf/Assets/Scripts/Workshop/Console/Commands/Values*.cs, tools/whatif-workshop/oracle/console-values*.json",
-      "risks": "GPU (Unity build + přehrávač); jen jeden GPU ticket naráz.",
+      "write_scope": "engine-unity/WhatIf/Assets/Scripts/Workshop/ZonioModels.cs, engine-unity/WhatIf/Assets/Scripts/Workshop/ZonioWorkshopClient.cs, engine-unity/WhatIf/Assets/Scripts/Workshop/WorkshopClient.cs, engine-unity/WhatIf/Assets/Scripts/Workshop/ZonioUnitAssembler.cs, engine-unity/WhatIf/Assets/Scripts/Workshop/Console/Commands/Values*.cs, tools/whatif-workshop/oracle/console-values*.json, engine-unity/WhatIf/Assets/Scripts/Workshop/Console/ConsoleCommands.cs, engine-unity/WhatIf/Assets/Scripts/Workshop/Console/ConsoleView.cs, engine-unity/WhatIf/Assets/Scripts/Workshop/Console/ConsoleRegistry.cs",
+      "risks": "GPU (Unity build + přehrávač); jen jeden GPU ticket naráz. Závislost na WI-064 odebrána 2026-12-02 (verdikt uživatele A: odblokovat); server z větve agent/claude/WI-064, WI-065 merge až po WI-064 done.",
       "evidence": []
     },
     {
@@ -3318,7 +3317,7 @@
       "title": "Znalostní vrstva: oprava indexace (Unity cesta, rust/.mjs/research), isStale code-graphu, eval Code graph, rozdělení workshop.md",
       "phase": "W3",
       "priority": "P2",
-      "status": "todo",
+      "status": "done",
       "dependencies": [],
       "role": "Implementation",
       "effort": "M",
@@ -3340,21 +3339,28 @@
       "preferred_model": "sonnet",
       "write_scope": "tools/knowledge/build-rag-index.js, tools/knowledge/rag-query.js, tools/knowledge/code-graph-cs.js, tools/knowledge/rag-evaluation.v1.json, tools/knowledge/test_rag_staleness.py, wiki/entity/workshop*.md, wiki/index.md, wiki/log.md, tools/knowledge/fixtures/staleness/**",
       "risks": "Větší index = pomalejší dotaz; změřit. Rozdělení workshop.md mění cíle wikilinků v jiných stránkách (opravit odkazy, ne obsah).",
-      "evidence": [],
+      "evidence": [
+        "agent_pool/agents/claude/outbox/20261201T213824727558Z_WI-068.md",
+        "agent_pool/shared/reviews/WI-068.md"
+      ],
       "dispatch": {
         "job_id": "20261201T213824727558Z_WI-068",
         "agent": "claude",
         "model": "sonnet",
-        "status": "pending",
-        "created_at": "2026-12-01T21:38:24Z"
-      }
+        "status": "complete",
+        "created_at": "2026-12-01T21:38:24Z",
+        "started_at": "2026-12-01T21:40:24Z",
+        "completed_at": "2026-12-01T21:51:53Z"
+      },
+      "reviewer": "claude-opus-orchestrator",
+      "reviewed_at": "2026-12-01T22:33:41Z"
     },
     {
       "id": "WI-069",
       "title": "Push místo pull: brief-graph-check.py / make-prompt.py vypíšou dopad vlastněných cest (code-graph, reviews, follow-ups)",
       "phase": "W3",
       "priority": "P1",
-      "status": "todo",
+      "status": "review",
       "dependencies": [],
       "role": "Implementation",
       "effort": "M",
@@ -3376,14 +3382,19 @@
       "preferred_model": "sonnet",
       "write_scope": "tools/knowledge/brief-graph-check.py, tools/knowledge/test_brief_graph_check.py, tools/review/make-prompt.py, tools/review/test_make_prompt.py, tools/knowledge/fixtures/impact/**",
       "risks": "code-graph-cs.js je lexikální (Unity callbacky, reflexe a eventy nejsou hrany) — výpis to musí říct, ne tvářit se úplně.",
-      "evidence": [],
+      "evidence": [
+        "agent_pool/agents/claude/outbox/20261201T213818339847Z_WI-069.md"
+      ],
       "dispatch": {
         "job_id": "20261201T213818339847Z_WI-069",
         "agent": "claude",
         "model": "sonnet",
-        "status": "pending",
-        "created_at": "2026-12-01T21:38:18Z"
-      }
+        "status": "complete",
+        "created_at": "2026-12-01T21:38:18Z",
+        "started_at": "2026-12-01T21:40:28Z",
+        "completed_at": "2026-12-01T21:47:08Z"
+      },
+      "evidence_branch": "agent/claude/WI-069"
     }
   ],
   "pool_path": "agent_pool",

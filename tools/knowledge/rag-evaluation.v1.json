@@ -737,6 +737,15 @@
         "engine-unity/WhatIf/Assets/Scripts/Workshop/Console/ConsoleCommands.cs"
       ],
       "expectedCodeCard": "ConsoleCommands"
+    },
+    {
+      "id": "wi068-code-graph-freshness",
+      "query": "zastaralý code graph se přestaví loadFreshGraph isStale nový .cs soubor",
+      "expectedAny": [
+        "wiki/entity/rag-knowledge-tools.md",
+        "tools/knowledge/code-graph-cs.js"
+      ],
+      "top": 5
     }
   ]
 }

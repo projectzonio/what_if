@@ -14,6 +14,7 @@ Přepisuje se (ne připisuje) na konci každé relace orchestrátora. Nástroj: 
 - `blocked`: WI-008 (zrušen), WI-043 (rozpad E1–E4 z WI-058/059/060).
 
 ## Decisions inbox (user)
+- **2026-12-01 ~22:50, uživatel (přes AI dohled), doslova: "A".** Verdikt WI-064: varianta A — zonio lane upraví tap fw-lab na deviceId instance (crypto v2 telemetrie čitelná); B ani C se nevolí. Odblokuj WI-065/066 podle A, založ/předej ticket pro zonio lane. Pokračuj bez ptaní.
 - **Otevřeno 2026-12-02 (WI-064):** čitelná telemetrie crypto v2 rodin — A (doporučeno) zonio lane upraví tap fw-lab na deviceId instance; B server dešifruje sám (nedoporučeno); C změna acceptance (light = `unreadable`, schválit server teď, light po A). Na verdiktu závisí WI-065/066.
 - **2026-12-01 ~21:00/21:10 (GraphRAG):** zpracováno (WI-068/069 předány).
 - **2026-12-01 ~16:10/16:20 (směr Dílny):** zpracováno (`USER_DECISIONS.md` § „směr Dílny“). `.env` v `zonio_app` z what_if nepřepisovat; IP přepisuje uživatel (`sync-bench-ip.js`).
