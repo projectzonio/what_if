@@ -46,7 +46,7 @@ do Unity ji vede `worldgen-unity-adapter` (race_game). Detailní popis, příkaz
 | CLI (`--terrain-stats`, `--tile-bench`, `--terrain-dump`) | `tools/worldgen/cli/` |
 | specy | `tools/worldgen/specs/default-10km.json` (plochý), `terrain-10km.json` (relief 60 m + hřeben 350 m) |
 | vizualizace a statistiky pro agenty | `tools/worldgen/render_net.py`, `terrain_stats.py`, `street_stats.py`, `validate_dataset.py` (od WI-061 odmítá `source_kind: kn5`; `road_stats.py` nad KN5 reset-pointy smazán) |
-| pravidla z OSM (ODbL) | `tools/worldgen/osm_extract.py`, `fit_rules.py` → git-ignorovaný `artifacts/worldgen/world-rules.json`, popis `worldgen-rules.md` |
+| pravidla z OSM (ODbL) | `tools/worldgen/osm_extract.py`, `fit_rules.py` → git-ignorovaný `artifacts/worldgen/world-rules.json`, popis `worldgen-rules.md`; cache Overpass/DEM v `D:/workspace/shared-assets/opendata` ([[shared-asset-store]], WI-063) |
 
 ## Rozhodnutí a pasti
 

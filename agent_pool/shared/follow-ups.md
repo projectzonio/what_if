@@ -106,3 +106,12 @@
 - Zbytkové KN5 odkazy bez funkce: `engine-unity/WhatIf/Assets/Scripts/GraphicsLab/GraphicsLabSession.cs:37` (komentář „KN5 report directory“), `tools/worldgen/dataset_stats.py:2` (docstring odkazuje na smazaný `road_stats.py`), `wiki/concept/agent-harness-traps.md:53` (`tools/kn5-unity/…`). Spojit s přejmenováním `--kn5-*` CLI výše.
 - `.planning/what-if/docs/git-workflow.md:30`: `Mods/`, `results/`, kořenové `Library/`/`Temp/` nejsou v `.gitignore` — rozhodnout, zda je ignorovat.
 
+
+## Z review WI-059 (2026-12-01)
+- Nálezy N1–N3 (`agent_pool/shared/reviews/WI-059.md`): věty bez zdroje o vyrovnávání SOC přes CAN, o nemožnosti sdílet bateriový stack bez paralel boxu a o řadách 5–15 kW / 45 kW — ticket Z1 (zonio lane) je ověří v manuálu SolaX, jinak `návrh`.
+- Rozpad Z1–Z4 (`research/claude/wi059-elektro-r2-zonio-fve-sim.md` §4) patří do zonio lane; Z4 čeká na E-FVE/E-SOLAX z rozpadu WI-043. Otázky §5 do bloku pro uživatele spolu s WI-058 §5 / WI-060 §6.
+
+## Z review WI-063 (2026-12-01)
+- `tools/assets/build_seasonal_vegetation.py:41` stále `NR_THIRDPARTY_ROOT` s repo-lokálním defaultem → přepnout na `store_paths.thirdparty_root()` / `asset_files()`.
+- `fetch_texture.py` / `fetch_model.py`: režim `--store` (manifest v repu, soubory do `D:/workspace/shared-assets/thirdparty/<id>/files`).
+- `polyhaven-gravel_ground_01`: manifest bez dat na stroji (verify-store MISSING) → re-fetch = stahování, souhlas uživatele.

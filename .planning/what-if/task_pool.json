@@ -2927,7 +2927,7 @@
       "title": "Elektro R2 (research): upgrade FVE v Zonio sim — více měničů, paralelní režim, stringy/MPPT (plán pro zonio lane)",
       "phase": "W2",
       "priority": "P2",
-      "status": "todo",
+      "status": "done",
       "dependencies": [
         "WI-058"
       ],
@@ -2947,14 +2947,21 @@
       "preferred_model": "sonnet",
       "write_scope": "research/claude/wi059-elektro-r2-zonio-fve-sim.md",
       "risks": "",
-      "evidence": [],
+      "evidence": [
+        "agent_pool/agents/claude/outbox/20261201T193306791711Z_WI-059.md",
+        "agent_pool/shared/reviews/WI-059.md"
+      ],
       "dispatch": {
         "job_id": "20261201T193306791711Z_WI-059",
         "agent": "claude",
         "model": "sonnet",
-        "status": "pending",
-        "created_at": "2026-12-01T19:33:06Z"
-      }
+        "status": "complete",
+        "created_at": "2026-12-01T19:33:06Z",
+        "started_at": "2026-12-01T19:46:46Z",
+        "completed_at": "2026-12-01T19:51:05Z"
+      },
+      "reviewer": "claude-opus-orchestrator",
+      "reviewed_at": "2026-12-01T19:57:32Z"
     },
     {
       "id": "WI-060",
@@ -3086,7 +3093,7 @@
       "title": "Sdílené úložiště dat (ADR-018, fáze 1): D:/workspace/shared-assets přes junctiony, resolver store_paths.py, konec cest do race_game",
       "phase": "W3",
       "priority": "P1",
-      "status": "todo",
+      "status": "done",
       "dependencies": [],
       "role": "Implementation",
       "effort": "M",
@@ -3112,9 +3119,17 @@
         "job_id": "20261201T154125879344Z_WI-063",
         "agent": "claude",
         "model": "sonnet",
-        "status": "pending",
-        "created_at": "2026-12-01T15:41:25Z"
-      }
+        "status": "complete",
+        "created_at": "2026-12-01T15:41:25Z",
+        "started_at": "2026-12-01T19:46:35Z",
+        "completed_at": "2026-12-01T19:54:16Z"
+      },
+      "evidence": [
+        "agent_pool/agents/claude/outbox/20261201T154125879344Z_WI-063.md",
+        "agent_pool/shared/reviews/WI-063.md"
+      ],
+      "reviewer": "claude-opus-orchestrator",
+      "reviewed_at": "2026-12-01T19:59:14Z"
     },
     {
       "id": "WI-064",

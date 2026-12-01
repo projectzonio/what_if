@@ -13,6 +13,8 @@ sources:
   - agent_pool/shared/reviews/WI-041.md
   - agent_pool/shared/reviews/WI-042.md
   - research/claude/wi058-elektro-r1-fve-backup.md
+  - research/claude/wi059-elektro-r2-zonio-fve-sim.md
+  - agent_pool/shared/reviews/WI-059.md
   - research/claude/wi060-elektro-r3-planmaker.md
   - agent_pool/shared/reviews/WI-058.md
   - agent_pool/shared/reviews/WI-060.md
@@ -59,3 +61,7 @@ Research základ před implementací elektro vrstvy v [[workshop]] (elektronika,
 
 ## 4. `plan_maker` ↔ elektro DTO, 3D délky a rozhraní pro AI agenty (`WI-060`, `research/claude/wi060-elektro-r3-planmaker.md`)
 - `plan_maker` (`zonio_app/simulace/plan_maker`, 2D editor) zůstává 2D editor a vizuál v Zonio; 3D výpočet délek a elektro fyzika patří službě What If (§1, ověřené chyby v `09-material.js`/`server.js`). Obousměrné mapování `plan-editor-v2` ↔ DTO `WI-041` (§2), API výpočtu délek v `WhatIf.Workshop.Server` (§3), upgrady 1–6 včetně rozhraní pro AI agenty — validátor, operace místo editace JSON, stromový výpis (§4), tickety pro zonio lane (§5). Spolu s `WI-058` je podkladem rozpadu blokovaného `WI-043` na E1–E4. Review: `agent_pool/shared/reviews/WI-060.md`.
+
+## 5. Upgrade FVE v Zonio sim — plán pro zonio lane (`WI-059`, `research/claude/wi059-elektro-r2-zonio-fve-sim.md`)
+- Audit `solax_project` (§1): `SolaxSimulatorV5` = 1 měnič, 1 pole, 1 baterie; `CloudClient.fetchConfig()` se nevolá (Cloud mock nastavení fyziku neovlivní), spotřebiče se odečítají až po `sim.step()`; Cloud mock `powerdc1/2` = půlení `pv/2`, `phasePower` statické. Home Sim (`simulace/home`) má vlastní PV/baterii (`energy-model.js`) nezávislou na `solax_project`.
+- Plán (§3–4): `inverters[]` 1–3 ks Leader/Follower bez paralel boxu, 2 MPPT + stringy na měnič, baterie `per_inverter` (výchozí) / `shared_virtual`, rozšíření `/internal/datalog` a MQTT při zachování `physicsToCloudBattery()`; rozpad Z1–Z4 (Z4 = přepojení na `POST /v0/electro/fve/step` z [[workshop-elektro]] §3). Schémata jsou „návrh, nezměřeno“; otázky §5 čekají na uživatele. Nálezy N1–N3 (věty bez zdroje o vyrovnávání SOC přes CAN a sdílení stacku) v review `agent_pool/shared/reviews/WI-059.md`.

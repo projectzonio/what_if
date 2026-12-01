@@ -638,6 +638,25 @@
         "research/claude/wi058-elektro-r1-fve-backup.md",
         "wiki/entity/workshop-elektro.md"
       ]
+    },
+    {
+      "id": "zonio-fve-sim-upgrade",
+      "query": "upgrade SolaxSimulatorV5 více měničů MPPT stringy baterie per měnič Cloud mock datalog",
+      "top": 5,
+      "expectedAny": [
+        "research/claude/wi059-elektro-r2-zonio-fve-sim.md",
+        "wiki/entity/workshop-elektro.md"
+      ]
+    },
+    {
+      "id": "shared-asset-store-resolver",
+      "query": "kde jsou CC0 textury a OSM data, resolver store_paths, ověření hashů úložiště",
+      "top": 5,
+      "expectedAny": [
+        "wiki/decision/shared-asset-store.md",
+        "tools/assets/store_paths.py",
+        "tools/assets/verify-store.py"
+      ]
     }
   ]
 }

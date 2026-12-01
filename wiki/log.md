@@ -85,3 +85,7 @@
 - [[workshop]]: per-unit telemetrie (`WI-057`) a rozpad WI-064..067; pravé panely se ruší (WI-056), dashboard = herní obrazovka (uživatel 2026-12-01).
 - [[workflow-tools]]: `pool.py review-template`, brána `approve` (řádek verdiktu na kritérium), `trim-handover.py` exit 3/4 (`WI-062`).
 
+## 2026-12-01 — WI-059 R2 Zonio FVE sim, WI-063 sdílené úložiště fáze 1
+
+- [[workshop-elektro]] §5: plán upgradu FVE v Zonio sim (`WI-059`, Z1–Z4).
+- [[shared-asset-store]]: fáze 1 hotová (`WI-063`) — resolver `store_paths.py`, `link-store.ps1`, `verify-store.py`, hygiene pravidlo; status `implemented`.
