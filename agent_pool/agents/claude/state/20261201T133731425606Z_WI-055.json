@@ -1,0 +1,11 @@
+{
+  "id": "20261201T133731425606Z_WI-055",
+  "status": "pending",
+  "agent": "claude",
+  "kind": "task",
+  "task": "WI-055",
+  "title": "QA prostředí Dílny: kanonický spouštěč labu, logy serveru a klienta, výsledkový oracle cestou hráče, skill wi-qa",
+  "created_at": "2026-12-01T13:37:31Z",
+  "timeout_minutes": 120,
+  "model": "sonnet"
+}

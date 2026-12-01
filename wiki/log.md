@@ -68,3 +68,9 @@
 
 - Schválen `WI-054` (review `agent_pool/shared/reviews/WI-054.md`, živá mutace auditu → FAIL).
 - [[memory-layer-hygiene]]: `.agents/skills.json` zpřístupní skilly `wi-*` pro agy (ověřeno živě se souborem a bez něj); `runner-agy.md` — výchozí Claude, workery Claude + agy paralelně (`routing.strategy: spread` v pool-supervisoru), kdy vynutit runner, povinnosti tahu na agy; outbox začíná řádkem `Runner:`.
+
+## 2026-12-01 — review WI-061, podklad chyb Dílny
+
+- Schválen `WI-061` (KN5 pryč z what_if, review `agent_pool/shared/reviews/WI-061.md`, guard probe reviewera `.kn5` → hygiene FAIL). [[what-if-planet-viewer]] a [[worldgen]]: poznámka WI-061 (bez `-Car`, `validate_dataset.py` odmítá kn5, `road_stats.py` pryč).
+- Podklad `research/claude/dilna-defects-intake-20261201.md` (uživatel: „agy pipeline splnila úkoly jen povrchně“) promítnut do briefů WI-055 (subagent `wi-qa-run`, runner Claude), WI-056 (kurzor/Tab po `//panel`, popisek majáku) a WI-057 (X/I/N, ≥ 5 citací, výsledkový test u navržených ticketů).
+

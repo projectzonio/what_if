@@ -45,7 +45,7 @@ do Unity ji vede `worldgen-unity-adapter` (race_game). Detailní popis, příkaz
 | export dataset v1 + hash | `Export.cs`, schéma `worldgen-dataset.md` |
 | CLI (`--terrain-stats`, `--tile-bench`, `--terrain-dump`) | `tools/worldgen/cli/` |
 | specy | `tools/worldgen/specs/default-10km.json` (plochý), `terrain-10km.json` (relief 60 m + hřeben 350 m) |
-| vizualizace a statistiky pro agenty | `tools/worldgen/render_net.py`, `terrain_stats.py`, `street_stats.py`, `validate_dataset.py` |
+| vizualizace a statistiky pro agenty | `tools/worldgen/render_net.py`, `terrain_stats.py`, `street_stats.py`, `validate_dataset.py` (od WI-061 odmítá `source_kind: kn5`; `road_stats.py` nad KN5 reset-pointy smazán) |
 | pravidla z OSM (ODbL) | `tools/worldgen/osm_extract.py`, `fit_rules.py` → git-ignorovaný `artifacts/worldgen/world-rules.json`, popis `worldgen-rules.md` |
 
 ## Rozhodnutí a pasti
@@ -68,7 +68,7 @@ do Unity ji vede `worldgen-unity-adapter` (race_game). Detailní popis, příkaz
 - **Stall exit vertikálních oblouků (RG-175):** `WorldSpec.VcStallOuter` (výchozí 0 = vypnuto, NightRacer bitově stejný, test hashe `9857d480...`); > 0 ukončí smyčku `VerticalCurves`, když se počet stanic za `VcCountTol` N vnějších kol nezlepší (meze a oblouk si odporují). Planeta 300: stavba regionu 7,9 -> 0,30 s, porušení -0,3 %.
 - **Svět bez dálnice (RG-176):** `WorldSpec.Motorway` (výchozí true = NightRacer, golden hashe beze změny); false = `BuildMotorway` a `BuildInterchange` se přeskočí, první sídlo je vesnice `village0` (`IsCity = false`) o poloměru `CityRadiusM` v `Spec.City`, vesnice bez vyloučení 1500 m od koridoru, `ConnectPrimary/Secondary` je propojí. Test `RG-176: Motorway = false ...` (0 hran motorway/link, >= 2 sídla, 1 komponenta). Používá ho jen planeta pro pobřeží bez místa pro město ([[what-if-planet-engine]]). Unity kopie `engine-unity/**` zatím nesynchronizovaná (výchozí cesta bitově stejná).
 - **Neměnit `src/WhatIf.WorldGen` z Unity ticketu:** hash DLL je brána adaptéru (briefy RG-115, RG-119 ho mají jako read-only).
-- `WhatIf.WorldGen.dll` kopírují `tools/game-unity/sync-sdk.ps1` i `tools/kn5-unity/sync-plugins.ps1` (od `2bf54b1`, 2026-11-02);
+- `WhatIf.WorldGen.dll` kopíruje `tools/game-unity/sync-sdk.ps1` (`tools/kn5-unity/sync-plugins.ps1` byl race_game, ve What If není; WI-061);
   chybí-li kopie, čerstvý worktree padá na CS0234. Nová assembly = zapsat do obou skriptů.
 - `world-rules.json` je ODbL-odvozené a git-ignorované; bez něj CLI i hra odmítnou start. Licence Copernicus DEM zůstává otevřená.
 - Znám hranici: osady stojí v plochých pánvích, takže místní ulice jsou skoro rovné (p50 0,1 %) a svět je plošší než Sierra.

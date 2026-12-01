@@ -10,8 +10,8 @@ sources:
   - .planning/what-if/docs/race_game-lane-history/reviews/RG-183.md
   - .planning/what-if/docs/race_game-lane-history/manual-tests/RG-183-summary.md
   - src/WhatIf.Planet.Anchors/AnchorSector.cs
-updated: 2026-11-16
-last_verified: 2026-11-16
+updated: 2026-12-01
+last_verified: 2026-12-01
 status: provisional
 aliases:
   - planet viewer
@@ -20,6 +20,8 @@ aliases:
   - run-viewer
 ---
 # What If — prohlížeč planety v0 (RG-179)
+
+> **WI-061 (2026-12-01):** KN5 je jen NightRacer (D-045). `run-viewer.ps1` nemá `-Car` ani cestu do race_game a spouští vždy `tools/whatif-viewer/run-player.ps1`; host je `WhatIfRunner` (`RunStreamPlanet`). Zmínky `Kn5TestRunner`, `run-kn5.ps1` a `tools/kn5-unity/` níž jsou historie race_game lane. Jména přepínačů `--kn5-*` a report `kn5-<mode>-<series>.json` zůstávají jako protokol playeru (přejmenování je follow-up).
 
 První pohled na planetu na GPU (i3-1215U / UHD): `--stream-map planet` v KN5 test playeru. Streamuje **kotvové sektory** ([[what-if-planet-anchors]], WI-ADR-002) přes `PlanetStreamer` ([[what-if-planet-runtime]]) a vzdálenou vrstvu ([[what-if-planet-far-layer]]); povrch a barvy z [[what-if-planet-surface]]. Celkový kontext: [[what-if-planet-engine]].
 

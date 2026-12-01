@@ -2796,12 +2796,11 @@
       "risks": "Screenshot z hráče: PrintWindow vrací bílé okno (follow-ups WI-017) — použít ScreenCapture uvnitř klienta. GPU-bound.",
       "evidence": [],
       "dispatch": {
-        "job_id": "20261129T211014789141Z_WI-055",
+        "job_id": "20261201T133731425606Z_WI-055",
         "agent": "claude",
         "model": "sonnet",
-        "status": "cancelled",
-        "created_at": "2026-11-29T21:10:14Z",
-        "cancel_reason": "user 2026-11-29: nejdřív paměťová vrstva (WI-054), herní tickety potom; worktree claude-WI-055 zůstává, re-handoff po WI-054"
+        "status": "pending",
+        "created_at": "2026-12-01T13:37:31Z"
       }
     },
     {
@@ -2861,7 +2860,14 @@
       "preferred_model": "sonnet",
       "write_scope": "research/claude/wi057-zonio-unit-telemetry.md",
       "risks": "Home Sim je ve výchozím stavu dry (home-sim.log) — ověřit, co publikuje.",
-      "evidence": []
+      "evidence": [],
+      "dispatch": {
+        "job_id": "20261201T133731883865Z_WI-057",
+        "agent": "claude",
+        "model": "sonnet",
+        "status": "pending",
+        "created_at": "2026-12-01T13:37:31Z"
+      }
     },
     {
       "id": "WI-058",
@@ -2886,7 +2892,14 @@
       "preferred_model": "sonnet",
       "write_scope": "research/claude/wi058-elektro-r1-fve-backup.md",
       "risks": "Bez souhlasu se stahováním manuálů SolaX zůstane C7 otevřené.",
-      "evidence": []
+      "evidence": [],
+      "dispatch": {
+        "job_id": "20261201T133733443301Z_WI-058",
+        "agent": "claude",
+        "model": "sonnet",
+        "status": "pending",
+        "created_at": "2026-12-01T13:37:33Z"
+      }
     },
     {
       "id": "WI-059",
@@ -2938,14 +2951,21 @@
       "preferred_model": "sonnet",
       "write_scope": "research/claude/wi060-elektro-r3-planmaker.md",
       "risks": "",
-      "evidence": []
+      "evidence": [],
+      "dispatch": {
+        "job_id": "20261201T133735197296Z_WI-060",
+        "agent": "claude",
+        "model": "sonnet",
+        "status": "pending",
+        "created_at": "2026-12-01T13:37:35Z"
+      }
     },
     {
       "id": "WI-061",
       "title": "Odebrat KN5 (NightRacer only) z what_if bez dopadu na race_game",
       "phase": "W3",
       "priority": "P1",
-      "status": "review",
+      "status": "done",
       "dependencies": [],
       "role": "Implementation",
       "effort": "M",
@@ -2968,7 +2988,8 @@
       "write_scope": "engine-unity/WhatIf/Assets/Scripts/Audio/CarBankLocator.cs, engine-unity/WhatIf/Assets/Scripts/Planet/PlanetDemo.cs, engine-unity/WhatIf/Assets/Scripts/Planet/PlanetCarShots.cs, engine-unity/WhatIf/Assets/Scripts/GraphicsLab/GraphicsLabConfig.cs, tools/whatif-viewer/run-viewer.ps1, tools/camera-unity/sync-all.ps1, tools/game-unity/sync-sdk.ps1, tools/game-unity/sync-models.ps1, tools/worldgen/validate_dataset.py, tools/worldgen/road_stats.py, tools/worldgen/terrain_stats.py, tools/worldgen/fit_rules.py, tools/worldgen/test_worldgen.py, tools/roadaudit/gate.ps1, tools/roadaudit/Gate.cs, tools/roadaudit/README.md, tools/graphics-lab/**, tools/agent-port/README.md, tools/agent-port/nr.py, .gitignore, scripts/verify-hygiene.ps1, .planning/what-if/docs/git-workflow.md, .planning/what-if/docs/what-if-planet-viewer.md, .planning/what-if/docs/worldgen-*.md, .planning/what-if/docs/world-generator-plan.md",
       "risks": "Řetězec 'pass --kn5-materials' je očekávaný výstup testu GraphicsLab (Program.cs:205 + GraphicsLabConfig.cs:208) — měnit obojí spolu; shader názvy Kn5* nepřejmenovávat bez ověření.",
       "evidence": [
-        "agent_pool/agents/claude/outbox/20261129T212346597429Z_WI-061.md"
+        "agent_pool/agents/claude/outbox/20261129T212346597429Z_WI-061.md",
+        "agent_pool/shared/reviews/WI-061.md"
       ],
       "dispatch": {
         "job_id": "20261129T212346597429Z_WI-061",
@@ -2979,7 +3000,36 @@
         "started_at": "2026-12-01T12:38:53Z",
         "completed_at": "2026-12-01T12:47:53Z"
       },
-      "evidence_branch": "agent/claude/WI-061"
+      "reviewer": "claude-opus-orchestrator",
+      "reviewed_at": "2026-12-01T13:38:36Z"
+    },
+    {
+      "id": "WI-062",
+      "title": "Review brány: approve jen s verdiktem ke každému acceptance kritériu, kontrola necommitnutého stavu poolu, tests/knowledge v test.ps1",
+      "phase": "W3",
+      "priority": "P0",
+      "status": "todo",
+      "dependencies": [],
+      "role": "Implementation",
+      "effort": "M",
+      "goal": "Uživatel 2026-12-01: agy pipeline splnila úkoly jen povrchně. pool.py approve má vynutit verdikt PASS/FAIL/NEMĚŘENO/VÝJIMKA ke každému acceptance kritériu (PD-009 slovy, T13), konec relace orchestrátora má hlídat necommitnutý stav poolu (T14) a údržba z review WI-054 (T21). Podklad research/claude/dilna-defects-intake-20261201.md §5.",
+      "scope": [
+        "agent_pool/scripts/pool.py approve + review-template, šablona review, trim-handover.py kontrola commitu, scripts/test.ps1 tests/knowledge, RAG případ, make-prompt.py odkaz na PD-002, krátké odkazy ve wi-orchestrator."
+      ],
+      "acceptance": [
+        "pool.py approve: review se všemi PASS → done; FAIL, NEMĚŘENO bez VÝJIMKA:, chybějící sekce nebo jiný počet řádků → odmítnuto; každý případ test v test_pool.py.",
+        "Mutace brány (vypnutá kontrola FAIL nebo počtu řádků) shodí aspoň jeden nový test; outbox popisuje ověření.",
+        "trim-handover.py: necommitnutá projekce poolu → nenulový kód odlišný od 1 s výpisem cest; čistý strom → 0; test.",
+        "scripts/test.ps1 spouští tests/knowledge; evaluate_rag.py pass s novým případem paměťové vrstvy; make-prompt.py vkládá odkaz na PD-002 místo odstavce.",
+        "audit-memory-layer.py PASS; check.ps1, verify-hygiene.ps1, branch-scope.py exit 0."
+      ],
+      "verification": [
+        "Orchestrátor: test_pool.py, vlastní mutace brány, trim-handover nad fixturou, check.ps1, audit-memory-layer.py."
+      ],
+      "preferred_agent": "claude",
+      "preferred_model": "sonnet",
+      "write_scope": "agent_pool/scripts/pool.py, agent_pool/scripts/test_pool.py, agent_pool/shared/reviews/_TEMPLATE.md, tools/review/trim-handover.py, tools/review/make-prompt.py, tools/review/test_trim_handover.py, tools/review/README.md, scripts/test.ps1, tools/knowledge/rag-evaluation.v1.json, .claude/skills/wi-orchestrator/SKILL.md, agent_pool/README.md",
+      "risks": "Brána nesmí zpětně rozbít done tickety ani validate; tvar review souborů WI-054/WI-061 je volný (před bránou)."
     }
   ],
   "pool_path": "agent_pool",

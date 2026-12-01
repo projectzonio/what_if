@@ -93,3 +93,8 @@
 - Případ do `tools/knowledge/rag-evaluation.v1.json` pro `memory-layer-hygiene` / `wi-cleanup` / `.agents/skills.json`.
 - `tools/review/make-prompt.py` vkládá do promptů celý odstavec o zdrojích (kopie PD-002): rozhodnout, zda ponechat (samostatnost promptu), nebo nahradit odkazem.
 - Po schválení WI-055 doplnit do `wi-orchestrator` odkaz na skill `wi-qa`.
+
+## Z review WI-061 (2026-12-01)
+- Zbytkové KN5 odkazy bez funkce: `engine-unity/WhatIf/Assets/Scripts/GraphicsLab/GraphicsLabSession.cs:37` (komentář „KN5 report directory“), `tools/worldgen/dataset_stats.py:2` (docstring odkazuje na smazaný `road_stats.py`), `wiki/concept/agent-harness-traps.md:53` (`tools/kn5-unity/…`). Spojit s přejmenováním `--kn5-*` CLI výše.
+- `.planning/what-if/docs/git-workflow.md:30`: `Mods/`, `results/`, kořenové `Library/`/`Temp/` nejsou v `.gitignore` — rozhodnout, zda je ignorovat.
+

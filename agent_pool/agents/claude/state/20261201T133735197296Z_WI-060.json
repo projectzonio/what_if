@@ -1,0 +1,11 @@
+{
+  "id": "20261201T133735197296Z_WI-060",
+  "status": "pending",
+  "agent": "claude",
+  "kind": "task",
+  "task": "WI-060",
+  "title": "Elektro R3 (research): plan_maker ↔ elektro DTO, 3D trasy, výpočet délek ve službě a rozhraní pro AI agenty",
+  "created_at": "2026-12-01T13:37:35Z",
+  "timeout_minutes": 120,
+  "model": "sonnet"
+}
