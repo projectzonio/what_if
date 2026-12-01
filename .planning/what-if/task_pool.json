@@ -2810,7 +2810,7 @@
     },
     {
       "id": "WI-056",
-      "title": "Dílna: příkazová konzole vlevo dole (L2J styl), vyskakovací okna, log view a náhrada pravých panelů",
+      "title": "Dílna: příkazová konzole vlevo dole (L2J styl), vyskakovací okna, log view; pravé panely zrušeny",
       "phase": "W3",
       "priority": "P0",
       "status": "todo",
@@ -2819,15 +2819,15 @@
       ],
       "role": "Implementation",
       "effort": "L",
-      "goal": "Hráč ovládá lab z chat panelu vlevo dole příkazy (//help, //units, //spawn, //assign, //link, //unlink, //remove, //values, //dash, //log, //tp) se stejnou cestou jako UI; každý příkaz vrátí řádek odpovědi a výsledek nebo chybu ukáže ve vyskakovacím okně; log view zobrazí poslední události klienta i serveru.",
+      "goal": "Hráč ovládá lab z chat panelu vlevo dole příkazy (//help, //units, //spawn, //assign, //link, //unlink, //remove, //values, //log, //tp) jedinou servisní cestou; pravé panely (ZonioBuildPanel, ZonioHudPanel) jsou zrušené (uživatel 2026-12-01); každý příkaz vrátí řádek odpovědi a výsledek nebo chybu ukáže ve vyskakovacím okně; log view zobrazí poslední události klienta i serveru.",
       "scope": [
-        "engine-unity/WhatIf/Assets/Scripts/Workshop/Console/**, ZonioBuildPanel.cs, WorkshopBootstrap.cs, WorkshopWalker.cs, server endpoint pro log tail, oracle scénář."
+        "engine-unity/WhatIf/Assets/Scripts/Workshop/Console/**, zrušení ZonioBuildPanel.cs/ZonioHudPanel.cs, WorkshopBootstrap.cs, WorkshopWalker.cs, WorkshopHud.cs, krok konzole + mutant v WorkshopAutomation.cs, server endpoint pro log tail, oracle scénáře."
       ],
       "acceptance": [
         "Enter otevře konzoli a uvolní kurzor, Esc ji zavře; //help vypíše příkazy; každý příkaz z goal vrátí odpověď nebo chybu s důvodem (např. read-only, žádný volný slot).",
-        "Pravé panely jsou ve výchozím stavu skryté (F-klávesa je ukáže), jejich akce jdou stejnou službou jako konzole.",
-        "Po //panel je kurzor odemčený nebo je vidět nápověda Tab (oracle click na tlačítko pravého panelu); maják stavu labu má popisek 'stav labu' se screenshotem (2026-12-01, podklad U2, U7).",
-        "Oracle scénář z WI-055 zadá příkazy do konzole a ověří odpovědi, popup a log: PASS na živém viz, FAIL při rozbitém příkazu, INVALID RUN bez upstreamu.",
+        "Pravé panely ZonioBuildPanel a ZonioHudPanel jsou zrušené (soubory + .meta odebrány nebo zredukované na službu bez UI), jejich akce jdou jen konzolí; v klientu není Application.OpenURL (dashboard je herní obrazovka WI-066; uživatel 2026-12-01).",
+        "Zakázaná akce vrátí v konzoli důvod (read-only upstream, žádný volný slot) — oracle krok nad read-only upstreamem (T19); maják stavu labu má popisek \"stav labu\" se screenshotem (U7).",
+        "Oracle scénáře WI-055, které klikaly na pravé panely (create-link-remove.json, dashboard-*.json), jsou nahrazené konzolovými (console-*.json): PASS na živém viz, FAIL při rozbitém //spawn (mutant), INVALID RUN bez upstreamu.",
         "Reality 2 bez chyb (konzole funguje, Zonio příkazy hlásí nedostupnost); measure-reality1.ps1 bez regrese P95.",
         "compile-check.ps1, check.ps1, verify-hygiene.ps1, branch-scope.py exit 0."
       ],
@@ -2836,8 +2836,8 @@
       ],
       "preferred_agent": "claude",
       "preferred_model": "sonnet",
-      "write_scope": "engine-unity/WhatIf/Assets/Scripts/Workshop/Console/**, engine-unity/WhatIf/Assets/Scripts/Workshop/ZonioBuildPanel.cs, engine-unity/WhatIf/Assets/Scripts/Workshop/WorkshopBootstrap.cs, engine-unity/WhatIf/Assets/Scripts/Workshop/WorkshopWalker.cs, engine-unity/WhatIf/Assets/Scripts/Workshop/WorkshopHud.cs, src/WhatIf.Workshop.Server/LogTailEndpoint.cs, tests/WhatIf.Workshop.Server.Tests/LogTailTests.cs, tools/whatif-workshop/oracle/console-*.json, engine-unity/WhatIf/Assets/Scripts/Workshop/ZonioHudPanel.cs, src/WhatIf.Workshop.Server/WorkshopServerHost.cs, engine-unity/WhatIf/Assets/Scripts/Workshop/ZonioLabBeacon.cs",
-      "risks": "Konflikt s WI-055 v ZonioHudPanel.cs/WorkshopAutomation.cs — proto závislost.",
+      "write_scope": "engine-unity/WhatIf/Assets/Scripts/Workshop/Console/**, engine-unity/WhatIf/Assets/Scripts/Workshop/ZonioBuildPanel.cs*, engine-unity/WhatIf/Assets/Scripts/Workshop/ZonioHudPanel.cs*, engine-unity/WhatIf/Assets/Scripts/Workshop/WorkshopBootstrap.cs, engine-unity/WhatIf/Assets/Scripts/Workshop/WorkshopWalker.cs, engine-unity/WhatIf/Assets/Scripts/Workshop/WorkshopHud.cs, engine-unity/WhatIf/Assets/Scripts/Workshop/WorkshopAutomation.cs, engine-unity/WhatIf/Assets/Scripts/Workshop/ZonioLabBeacon.cs, src/WhatIf.Workshop.Server/LogTailEndpoint.cs, src/WhatIf.Workshop.Server/WorkshopServerHost.cs, tests/WhatIf.Workshop.Server.Tests/LogTailTests.cs, tools/whatif-workshop/oracle/**",
+      "risks": "Konflikt s WI-055 (WorkshopAutomation.cs, oracle) — proto závislost; WI-064 sahá do WorkshopServerHost.cs (jiné endpointy) — nespouštět souběžně bez kontroly scope.",
       "evidence": []
     },
     {
@@ -3113,6 +3113,128 @@
         "status": "pending",
         "created_at": "2026-12-01T15:41:25Z"
       }
+    },
+    {
+      "id": "WI-064",
+      "title": "Dílna server: per-unit telemetrie z fw-lab + POST /v0/zonio/units/{id}/control (WI-057 A)",
+      "phase": "W3",
+      "priority": "P1",
+      "status": "todo",
+      "dependencies": [
+        "WI-055"
+      ],
+      "role": "Implementation",
+      "effort": "M",
+      "goal": "Server čte mqtt.publish data.plain z fw-lab /ai/v1/events pro rodiny weather, weather_c3, light, blind, contact_c3, ambient_light, plní values/actuators/telemetryQuality na ZonioUnitDescriptor, posílá WS zonio-unit-telemetry a přeposílá ovládání přes POST /v0/zonio/units/{id}/control → /ai/v1/control fw.control.",
+      "scope": [
+        "src/WhatIf.Workshop.Server (Zonio registry, ProtocolModels, control endpoint), testy, oracle/HTTP scénář; bez Unity."
+      ],
+      "acceptance": [
+        "GET /v0/zonio/units vrátí u živého weather po `bme temp 25.5` temp=25.5 s telemetryQuality=ok a u light relay ON/OFF po `button press`; po zastavení fw-lab telemetryQuality=stale do 15 s (návrh, změř); data.plain=null → unreadable, nikdy 0 jako měření.",
+        "Unit testy parseru pro 6 rodin (vzorky payloadů citované z zonio_app mqtt_logic.cpp) a stale/unreadable/fault; mutant (parser vrací 0 místo unreadable) shodí test.",
+        "Výsledkový test reviewera: run-lab.ps1 -Upstream viz + HTTP scénář (skript v tools/whatif-workshop/) → PASS na živém fw-lab, INVALID RUN bez upstreamu; request log bez 5xx.",
+        "WS zonio-unit-telemetry je throttlovaná (návrh 4 Hz/jednotku, změř a zapiš) a nepřestavuje desky (zonio-units-delta beze změny při samotném vzorku).",
+        "check.ps1, verify-hygiene.ps1, branch-scope.py exit 0; žádná nová NuGet závislost (bez MQTT klienta, research WI-057 §3.1)."
+      ],
+      "verification": [
+        "Orchestrátor sám spustí HTTP scénář proti živému fw-lab a mutant parseru."
+      ],
+      "preferred_agent": "claude",
+      "preferred_model": "sonnet",
+      "write_scope": "src/WhatIf.Workshop.Server/**, tests/WhatIf.Workshop.Server.Tests/**, tools/whatif-workshop/telemetry-check.ps1",
+      "risks": "WorkshopServerHost.cs sdílí s WI-056 (log tail) — jiné endpointy, merge řeší orchestrátor.",
+      "evidence": []
+    },
+    {
+      "id": "WI-065",
+      "title": "Dílna klient: příjem per-unit telemetrie, štítek jednotky a //values (WI-057 B)",
+      "phase": "W3",
+      "priority": "P1",
+      "status": "todo",
+      "dependencies": [
+        "WI-064",
+        "WI-056"
+      ],
+      "role": "Implementation",
+      "effort": "S",
+      "goal": "Klient zrcadlí DTO telemetrie, zpracuje WS zonio-unit-telemetry, ukáže živé hodnoty na štítku jednotky a v příkazu //values (místo zástupného textu z WI-056).",
+      "scope": [
+        "engine-unity Workshop: ZonioModels.cs, WorkshopClient/ZonioWorkshopClient, ZonioUnitAssembler štítek, handler //values; oracle scénář."
+      ],
+      "acceptance": [
+        "Oracle console-values.json: //spawn weather, nastavení teploty přes server control, //values <unit> vypíše temp/hum/pres s kvalitou ok a štítek jednotky ukáže hodnotu — PASS na živém viz se screenshotem; mutant (handler ignoruje telemetrii) FAIL; bez upstreamu INVALID RUN.",
+        "stale/unreadable se v konzoli i na štítku odliší od platné hodnoty (nikdy 0).",
+        "Bez per-frame alokací; measure-reality1.ps1 bez regrese P95 (> 10 % = nález).",
+        "compile-check.ps1, check.ps1, verify-hygiene.ps1, branch-scope.py exit 0."
+      ],
+      "verification": [
+        "Orchestrátor sám spustí oracle console-values.json a prohlédne screenshot."
+      ],
+      "preferred_agent": "claude",
+      "preferred_model": "sonnet",
+      "write_scope": "engine-unity/WhatIf/Assets/Scripts/Workshop/ZonioModels.cs, engine-unity/WhatIf/Assets/Scripts/Workshop/ZonioWorkshopClient.cs, engine-unity/WhatIf/Assets/Scripts/Workshop/WorkshopClient.cs, engine-unity/WhatIf/Assets/Scripts/Workshop/ZonioUnitAssembler.cs, engine-unity/WhatIf/Assets/Scripts/Workshop/Console/Commands/Values*.cs, tools/whatif-workshop/oracle/console-values*.json",
+      "risks": "GPU (Unity build + přehrávač); jen jeden GPU ticket naráz.",
+      "evidence": []
+    },
+    {
+      "id": "WI-066",
+      "title": "Dílna: dashboard jako herní obrazovka (bez prohlížeče)",
+      "phase": "W3",
+      "priority": "P1",
+      "status": "todo",
+      "dependencies": [
+        "WI-065"
+      ],
+      "role": "Implementation",
+      "effort": "M",
+      "goal": "Dashboard Zonio je obrazovka ve hře (stěnový monitor v Dílně a/nebo celoobrazovkový přehled příkazem //dash): jednotky, jejich stav, živé hodnoty a kvalita telemetrie ze serveru; prohlížeč se neotevírá (uživatel 2026-12-01).",
+      "scope": [
+        "engine-unity Workshop: nová herní obrazovka dashboardu, příkaz //dash; server jen čtení existujících endpointů."
+      ],
+      "acceptance": [
+        "//dash (a pohled na monitor v Dílně, je-li v návrhu) ukáže přehled jednotek s hodnotami a kvalitou z GET /v0/zonio/units; oracle console-dash.json PASS na živém viz se screenshotem obrazovky; bez upstreamu obrazovka ukáže stav offline a oracle vrátí INVALID RUN; mutant (prázdná data) FAIL.",
+        "V klientu ani serveru není Application.OpenURL ani jiné otevření prohlížeče (grep v outboxu).",
+        "Bez per-frame alokací při zavřené obrazovce; measure-reality1.ps1 bez regrese P95.",
+        "compile-check.ps1, check.ps1, verify-hygiene.ps1, branch-scope.py exit 0."
+      ],
+      "verification": [
+        "Orchestrátor sám spustí oracle console-dash.json a prohlédne screenshot."
+      ],
+      "preferred_agent": "claude",
+      "preferred_model": "sonnet",
+      "write_scope": "engine-unity/WhatIf/Assets/Scripts/Workshop/Dashboard/**, engine-unity/WhatIf/Assets/Scripts/Workshop/Console/Commands/Dash*.cs, tools/whatif-workshop/oracle/console-dash*.json",
+      "risks": "Rozsah obrazovky (co přesně ukazuje dashboard Zonio app) — návrh v briefu, odchylky do outboxu. GPU.",
+      "evidence": []
+    },
+    {
+      "id": "WI-067",
+      "title": "run-lab preflight pro -Upstream zonio: IP v .env, readiness app, diagnóza „odmítá připojení“",
+      "phase": "W3",
+      "priority": "P1",
+      "status": "todo",
+      "dependencies": [
+        "WI-055"
+      ],
+      "role": "Implementation",
+      "effort": "S",
+      "goal": "run-lab.ps1 -Upstream zonio před startem porovná MQTT_BROKER_URL z zonio_app .env s lokálními IPv4 a po startu ověří readiness app (ne jen TCP/health); nesoulad nebo neready = INVALID RUN s hláškou a příkazem sync-bench-ip.js --dry-run / --ip <ip>; diagnóza, zda odmítnutí je TCP, TLS, nebo auth/token.",
+      "scope": [
+        "tools/whatif-workshop/run-lab.ps1 (preflight zonio), testovací fixtura .env; zonio_app jen čtení."
+      ],
+      "acceptance": [
+        "Fixtura .env s IP mimo lokální adresy → run-lab -DryRun/-Upstream zonio skončí INVALID RUN s IP z .env, lokálními IPv4 a příkazem sync-bench-ip.js; shodná IP → preflight projde.",
+        "Readiness: run-lab rozliší TCP odmítnutí, TLS chybu, HTTP 401/403 (token) a ready; každý stav je v run adresáři (preflight.json) a v hlášce; měření na živém stacku nebo NEMĚŘENO s důvodem.",
+        "zonio_app .env se nezmění (git status zonio_app beze změny před/po).",
+        "check.ps1, verify-hygiene.ps1, branch-scope.py exit 0."
+      ],
+      "verification": [
+        "Orchestrátor sám spustí preflight nad fixturou se špatnou IP a nad živým stavem."
+      ],
+      "preferred_agent": "claude",
+      "preferred_model": "sonnet",
+      "write_scope": "tools/whatif-workshop/zonio-preflight.ps1, tools/whatif-workshop/run-lab.ps1, tools/whatif-workshop/fixtures/zonio-env/**, tools/whatif-workshop/test-zonio-preflight.ps1",
+      "risks": "zonio_app je read-only; přepis .env dělá uživatel.",
+      "evidence": []
     }
   ],
   "pool_path": "agent_pool",

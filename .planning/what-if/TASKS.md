@@ -1,6 +1,6 @@
 # What If — task index
 
-63 ticketů. Stavy a dependencies: `task_pool.json`; tento index i tickety generuje `python agent_pool/scripts/pool.py render`.
+67 ticketů. Stavy a dependencies: `task_pool.json`; tento index i tickety generuje `python agent_pool/scripts/pool.py render`.
 
 | Ticket | Stav | P | Fáze | Agent/model | Dependencies | Název |
 |---|---|---|---|---|---|---|
@@ -59,7 +59,7 @@
 | [WI-053](tasks/WI-053.md) | done | P1 | W2 | claude/sonnet | WI-052 | Zonio Lab (Realita 1): Dupont vodiče a napojení na lokální zapojení a ZonioUnitLinkDef |
 | [WI-054](tasks/WI-054.md) | done | P0 | W3 | claude/sonnet | — | Paměťová vrstva: úklid rozporů a duplicit, neutrální jádro + runner přílohy, skill wi-cleanup a pojmenovaní subagenti |
 | [WI-055](tasks/WI-055.md) | review | P0 | W3 | claude/sonnet | — | QA prostředí Dílny: kanonický spouštěč labu, logy serveru a klienta, výsledkový oracle cestou hráče, skill wi-qa |
-| [WI-056](tasks/WI-056.md) | todo | P0 | W3 | claude/sonnet | WI-055 | Dílna: příkazová konzole vlevo dole (L2J styl), vyskakovací okna, log view a náhrada pravých panelů |
+| [WI-056](tasks/WI-056.md) | todo | P0 | W3 | claude/sonnet | WI-055 | Dílna: příkazová konzole vlevo dole (L2J styl), vyskakovací okna, log view; pravé panely zrušeny |
 | [WI-057](tasks/WI-057.md) | done | P1 | W3 | claude/sonnet | — | Dílna (research): per-unit telemetrie a ovládání ze Zonio (Home Sim, fw-lab, MQTT) a zařízení v místnosti (světla, žaluzie, meteostanice, stůl) |
 | [WI-058](tasks/WI-058.md) | done | P1 | W2 | claude/sonnet | — | Elektro R1 (research): FVE, backup/EPS SolaX master/slave bez paralel boxu, nn generátory a kontrakt elektro služby ↔ solax_project |
 | [WI-059](tasks/WI-059.md) | todo | P2 | W2 | claude/sonnet | WI-058 | Elektro R2 (research): upgrade FVE v Zonio sim — více měničů, paralelní režim, stringy/MPPT (plán pro zonio lane) |
@@ -67,3 +67,7 @@
 | [WI-061](tasks/WI-061.md) | done | P1 | W3 | claude/sonnet | — | Odebrat KN5 (NightRacer only) z what_if bez dopadu na race_game |
 | [WI-062](tasks/WI-062.md) | done | P0 | W3 | claude/sonnet | — | Review brány: approve jen s verdiktem ke každému acceptance kritériu, kontrola necommitnutého stavu poolu, tests/knowledge v test.ps1 |
 | [WI-063](tasks/WI-063.md) | todo | P1 | W3 | claude/sonnet | — | Sdílené úložiště dat (ADR-018, fáze 1): D:/workspace/shared-assets přes junctiony, resolver store_paths.py, konec cest do race_game |
+| [WI-064](tasks/WI-064.md) | todo | P1 | W3 | claude/sonnet | WI-055 | Dílna server: per-unit telemetrie z fw-lab + POST /v0/zonio/units/{id}/control (WI-057 A) |
+| [WI-065](tasks/WI-065.md) | todo | P1 | W3 | claude/sonnet | WI-064, WI-056 | Dílna klient: příjem per-unit telemetrie, štítek jednotky a //values (WI-057 B) |
+| [WI-066](tasks/WI-066.md) | todo | P1 | W3 | claude/sonnet | WI-065 | Dílna: dashboard jako herní obrazovka (bez prohlížeče) |
+| [WI-067](tasks/WI-067.md) | todo | P1 | W3 | claude/sonnet | WI-055 | run-lab preflight pro -Upstream zonio: IP v .env, readiness app, diagnóza „odmítá připojení“ |
