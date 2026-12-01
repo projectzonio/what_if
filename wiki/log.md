@@ -99,3 +99,8 @@
 ## 2026-12-02 — WI-067 Zonio preflight
 
 - [[workshop]]: preflight `-Upstream zonio` (`zonio-preflight.ps1`, stavy `tcp_refused`/`tls_error`/`http_auth`/`mqtt_unreachable`, past loopback ConnectionRefused ~2 s), opravy `run-lab -Upstream mock` a `lab-oracle` reality2 (`WI-067`).
+
+## 2026-12-01 — WI-068: rozdělení workshop.md
+
+- [[workshop]] rozdělen (> 80 `sources:` ořezávalo `SOURCES_PER_PAGE=2`): rozcestník + [[workshop-site]], [[workshop-server]], [[workshop-units]], [[workshop-client]], [[workshop-zonio-lab]], [[workshop-qa-lab]]; každá ≤ 25 `sources:`, žádný zdroj nevypadl. Odkazy v [[external-tools-zonio]] a [[agent-skills]] přesměrovány.
+- Telemetrie `WI-064` (po merge) patří do [[workshop-units]] (server/Zonio most) — doplní orchestrátor.

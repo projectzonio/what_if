@@ -245,7 +245,8 @@
       "top": 5,
       "expectedAny": [
         "wiki/entity/workshop.md",
-        "agent_pool/shared/reviews/WI-025.md"
+        "agent_pool/shared/reviews/WI-025.md",
+        "wiki/entity/workshop-site.md"
       ]
     },
     {
@@ -352,7 +353,8 @@
       "expectedAny": [
         "src/WhatIf.Workshop.Server/ZonioReadObserver.cs",
         "wiki/entity/workshop.md",
-        "agent_pool/shared/reviews/WI-030.md"
+        "agent_pool/shared/reviews/WI-030.md",
+        "wiki/entity/workshop-server.md"
       ]
     },
     {
@@ -407,7 +409,8 @@
         "architecture/workshop/ZONIO-UNIT-ASSEMBLY-CONTRACT.md",
         "decisions/ADR/ADR-017-workshop-bidirectional-units.md",
         "wiki/entity/workshop.md",
-        "agent_pool/shared/reviews/WI-037.md"
+        "agent_pool/shared/reviews/WI-037.md",
+        "wiki/entity/workshop-units.md"
       ]
     },
     {
@@ -455,7 +458,8 @@
         "engine-unity/WhatIf/Assets/Scripts/Workshop/ZonioBuildPanel.cs",
         "tools/whatif-workshop/measure-reality1-assembly.ps1",
         "wiki/entity/workshop.md",
-        "agent_pool/shared/reviews/WI-040.md"
+        "agent_pool/shared/reviews/WI-040.md",
+        "wiki/entity/workshop-client.md"
       ]
     },
     {
@@ -675,8 +679,64 @@
       "expectedAny": [
         "tools/whatif-workshop/zonio-preflight.ps1",
         "wiki/entity/workshop.md",
-        "agent_pool/shared/reviews/WI-067.md"
+        "agent_pool/shared/reviews/WI-067.md",
+        "wiki/entity/workshop-qa-lab.md"
       ]
+    },
+    {
+      "id": "wi068-code-card-consoleview",
+      "query": "ConsoleView ConsoleCommands WorkshopBootstrap",
+      "top": 5,
+      "expectedAny": [
+        "engine-unity/WhatIf/Assets/Scripts/Workshop/Console/ConsoleView.cs",
+        "engine-unity/WhatIf/Assets/Scripts/Workshop/Console/ConsoleCommands.cs"
+      ],
+      "expectedCodeCard": "ConsoleView"
+    },
+    {
+      "id": "wi068-code-card-zonio-control-client",
+      "query": "ZonioControlClient.cs",
+      "top": 5,
+      "expectedAny": [
+        "src/WhatIf.Workshop.Server/ZonioControlClient.cs"
+      ],
+      "expectedCodeCard": "ZonioControlClient"
+    },
+    {
+      "id": "wi068-code-card-workshop-server-host",
+      "query": "WorkshopServerHost",
+      "top": 5,
+      "expectedAny": [
+        "src/WhatIf.Workshop.Server/WorkshopServerHost.cs"
+      ],
+      "expectedCodeCard": "WorkshopServerHost"
+    },
+    {
+      "id": "wi068-code-card-workshop-bootstrap",
+      "query": "WorkshopBootstrap.cs bootstrap class Workshop",
+      "top": 5,
+      "expectedAny": [
+        "engine-unity/WhatIf/Assets/Scripts/Workshop/WorkshopBootstrap.cs"
+      ],
+      "expectedCodeCard": "WorkshopBootstrap"
+    },
+    {
+      "id": "wi068-code-card-zonio-board-mesh",
+      "query": "ZonioBoardMeshBuilder",
+      "top": 5,
+      "expectedAny": [
+        "engine-unity/WhatIf/Assets/Scripts/Workshop/ZonioBoardMeshBuilder.cs"
+      ],
+      "expectedCodeCard": "ZonioBoardMeshBuilder"
+    },
+    {
+      "id": "wi068-code-card-console-commands",
+      "query": "ConsoleCommands",
+      "top": 5,
+      "expectedAny": [
+        "engine-unity/WhatIf/Assets/Scripts/Workshop/Console/ConsoleCommands.cs"
+      ],
+      "expectedCodeCard": "ConsoleCommands"
     }
   ]
 }

@@ -48,10 +48,14 @@ const DEFAULT_INPUTS = [
   'wiki',
   '.claude/skills',
   'src',
+  'rust',
+  'research',
+  'architecture',
+  'decisions',
+  'integration',
   'tests',
-  'engine-unity/What If/Assets/Scripts',
-  'engine-unity/What If/Assets/Editor',
-  'engine-unity/BenchmarkPlayer/Assets',
+  'engine-unity/WhatIf/Assets/Scripts',
+  'engine-unity/WhatIf/Assets/Editor',
   'engine-godot',
   'tools',
   'scripts',
@@ -74,7 +78,7 @@ function citedSourceInputs() {
 }
 
 const TEXT_EXT = new Set([
-  '.md', '.txt', '.json', '.cs', '.rs', '.toml', '.py', '.ps1', '.js', '.sh', '.cmd', '.bat',
+  '.md', '.txt', '.json', '.cs', '.rs', '.toml', '.py', '.ps1', '.js', '.mjs', '.cjs', '.sh', '.cmd', '.bat',
   '.yml', '.yaml', '.ini', '.svg', '.html',
 ]);
 
@@ -89,6 +93,7 @@ const SKIP_DIR_NAMES = new Set([
 const SKIP_REL_PREFIX = [
   // Synthetic fixtures of the knowledge tools' own tests: bait for real queries.
   'tools/knowledge/test/',
+  'tools/knowledge/fixtures/',
   // Archived ChatGPT planning package: superseded by .planning/what-if.
   'agent_pool/archive/',
 ];
