@@ -1,6 +1,6 @@
 # Copies every model whose .glb.meta is committed under Assets/Models/<name>/ from assets/original/<name>/ before Unity opens the project.
 # Unity deletes a .meta whose asset is missing, so a worktree without the synced (git-ignored) .glb lost benchmark-playground.glb.meta on every Setup
-# (reviews RG-036, RG-041). Called by the unity-batch.ps1 of game-unity, camera-unity and kn5-unity; copies only missing or changed files.
+# (reviews RG-036, RG-041). Called by the unity-batch.ps1 of game-unity and camera-unity; copies only missing or changed files.
 . "$PSScriptRoot/env.ps1"
 . "$PSScriptRoot/sync-common.ps1"   # RG-134: Copy-IfChanged
 $models = Join-Path $script:Project 'Assets/Models'

@@ -3,9 +3,9 @@
 Status: built and measured on the i3-1215U / Intel UHD notebook, 2026-11-16. First look at the planet on the GPU; every number below is a measurement from `artifacts/whatif-viewer/<stamp>/` (git-ignored, paths listed). RX 470 not measured (unavailable).
 
 ## What it is
-`--stream-map planet` in the KN5 test player (dispatched from `RunStreamKn5`, so the run still needs the default KN5 root; `tools/whatif-viewer/run-viewer.ps1` passes it).
+`--stream-map planet` in the What If player (`WhatIfRunner.RunStreamPlanet`; `tools/whatif-viewer/run-viewer.ps1` passes the arguments).
 
-- Code: `Assets/Scripts/Planet/` (`PlanetCore.cs` frame/colours/anchor adapter/spawns, `SectorMesh.cs` sector mesh + two emit modes, `FarMeshBuild.cs` far node + hole mask + skirt + water cap, `PlanetView.cs` streamer glue, budgeted upload, colliders, rebase, `Resources/Planet/PlanetTerrain.shader` vertex colour + lambert/SH + fog, `Kn5TestRunner.PlanetShots.cs` v4/v5), `Streaming/Kn5TestRunner.Planet.cs` (runs).
+- Code: `Assets/Scripts/Planet/` (`PlanetCore.cs` frame/colours/anchor adapter/spawns, `SectorMesh.cs` sector mesh + two emit modes, `FarMeshBuild.cs` far node + hole mask + skirt + water cap, `PlanetView.cs` streamer glue, budgeted upload, colliders, rebase, `Resources/Planet/PlanetTerrain.shader` vertex colour + lambert/SH + fog, `WhatIfRunner.PlanetShots.cs` v4/v5), `Streaming/WhatIfRunner.Planet.cs` (runs; names at the time of RG-179 were `Kn5TestRunner.*`).
 - Content: `PlanetStreamer` with an own copy of `AnchorContent` (anchor sectors, seed 1) as in `AnchorDrive.cs`; height function copied from the Experiment. Six `WhatIf.Planet*` assemblies are in both sync scripts.
 - Floating origin: positions are double on the CPU (`PlanetFrame`), float only relative to the origin; `Rebase` every 1000 m moves origin, sectors, far nodes and the sea cap (the cap is rebuilt around the new origin).
 - Emit modes: `own` (sector frame) and `shared` (shared axes + 2^-10 m grid, `what-if-planet-tile-curvature.md` section 4).

@@ -1,5 +1,7 @@
 # WorldGen vegetation and buildings on the UHD budget (RG-149)
 
+> WI-061 (2026-12-01): KN5 is NightRacer only (user 2026-11-29, D-045). Passages below that mention KN5 maps, cars, the KN5 test player or `tools/kn5-unity` are race_game history of this lane (RG-1xx, kept as dated record); in What If none of them exists or is an input. The What If player is `WhatIfRunner` (`tools/whatif-viewer/run-player.ps1`), datasets are `osm` or `generator` only.
+
 Research ticket (ADR-035), written 2026-11-10 without Unity, GPU, notebook slot, download or install. The only program run was the generator CLI (dotnet, CPU) to read the test tile (section 9). Rules: `research-rules.md`. Labels: **V** verified in this session (URL, access 2026-11-10, verbatim quote), **M** project measurement or code read (path given), **O** opinion or estimate (basis stated). An unlabelled table cell is O.
 
 User request (2026-11-09): "4. ano. - bez gpu heavy work". Goal: real trees, grass and houses so the tile's village edge and forest edge become geometry (`test-tile.md` gap G1), designed to stay cheap on i3-1215U / Intel UHD.

@@ -1,23 +1,24 @@
 # Agent port (RG-124, ADR-033)
 
-A live local command channel into the running KN5 test player: look → act → look in **one** process, instead of one player
+A live local command channel into the running What If player: look → act → look in **one** process, instead of one player
 launch per question. Tool for AI agents (no user rides). No MCP, no TCP/UDP, no `eval`: a fixed command table, JSON in → JSON out.
 
 ## Start a player with the port
 
 ```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File tools/kn5-unity/run-kn5.ps1 -Mode stream -WorldGen -Series agent1 `
-  -ReportDir artifacts/agent-port/agent1 -Windowed -Resolution 1280x720 -NoSummary -TimeoutS 1800 `
+powershell -NoProfile -ExecutionPolicy Bypass -File tools/whatif-viewer/run-player.ps1 -Series agent1 `
+  -ReportDir artifacts/agent-port/agent1 -Windowed -Resolution 1280x720 -TimeoutS 1800 `
   -PlayerExtra "--stream-run agent --agent-port --worldgen-seed 1"
 ```
 
-- Launch it **non-blocking** (`run_in_background`, or `subprocess.Popen` as `demo-loop.py` does); `run-kn5.ps1` takes the notebook slot itself (ADR-028: wait, never ask).
+- WI-061: in race_game the port was started through the KN5 test player wrapper (`tools/kn5-unity/run-kn5.ps1`); KN5 is NightRacer only (D-045),
+  here the What If player is started with `tools/whatif-viewer/run-player.ps1` (`agent` runs are non-bench runs there). The command above was
+  not re-run after the rewrite (unmeasured).
+- Launch it **non-blocking** (in the background, or `subprocess.Popen`); wait for the notebook, never ask (PD-001).
 - `--stream-run agent`: the car is parked at the route start, no PathBot, no input controller, chase camera; the run ends on `quit`
-  (or `--kn5-seconds <s>`; `-TimeoutS` of run-kn5 kills the player). It needs `--agent-port`.
+  (or `--kn5-seconds <s>`, a player argument name; `-TimeoutS` of run-player kills the player). It needs `--agent-port`.
 - `--agent-port` also works with the other stream run kinds (`manual`, `fly`, ...): `state`/`tree`/`shot`/`log`/`set` work, `drive` does not
   (the input controller / PathBot owns the input), `quit` only in `manual`.
-- `-NoSummary` is harmless for an agent run; since 2026-11-03 `run-kn5.ps1` treats `--stream-run agent` as a non-bench run (no frame CSV,
-  no `summarize.py`). It is still needed for `--agent-port` on `fly`/`drive` runs.
 - Options: `--agent-port-transport auto|pipe|mailbox` (default `auto` = pipe, mailbox if the pipe cannot be created), `--agent-port-per-frame <n>`
   (requests executed per frame, default 4).
 - The port opens after the world is generated and the start sectors are loaded (seed 1: ~40-60 s). Wait for `<ReportDir>/agent-port.json`.
@@ -79,7 +80,7 @@ Details:
   Read them with the Read tool.
 - **set / get** table: `timescale` 0.05..10; `paused` true|false (timescale 0, the previous timescale comes back); `fps-cap` `vsync` | `0`
   (uncapped) | 10..240; `camera` `chase` | `bumper` | `free` (free = rig detached, the camera stays where it is). Anything else is refused.
-- **tree** paths are exact GameObject names separated by `/` (`/` = scene roots). Roots of a worldgen agent run (seed 1): `Kn5Test`,
+- **tree** paths are exact GameObject names separated by `/` (`/` = scene roots). Roots of a worldgen agent run (seed 1, measured in race_game): the runner root,
   `Main Camera`, `Sun`, `StreamedSectors` (~540 children: `Sector x,z` with `Ground`, `Road`, `Tunnel`, `TunnelLamps`, `Viaduct`, plus
   `Far x,z` far-ring chunks and `TunnelLight n`), the car `nr-placeholder-car` (body LODs, wheels). `tree / --depth 2` = ~550 nodes / ~60 kB.
   Budget default 2000 nodes / 200 kB of output; beyond it `ok: true` with `truncated: true`.
@@ -113,9 +114,9 @@ into the run report notes (`agent port: ... idle Update cost ...`).
 
 ## Code
 
-`engine-unity/NightRacer/Assets/Scripts/Runtime/AgentPort/`: `AgentPort.cs` (component, queue, log/fps rings, host interface),
+`engine-unity/WhatIf/Assets/Scripts/Runtime/AgentPort/`: `AgentPort.cs` (component, queue, log/fps rings, host interface),
 `AgentTransport.cs` (pipe thread, mailbox), `AgentCommands.cs` (the command table, worldgen nearest node/edge index), `AgentJson.cs`
-(request DTO, JSON writer), `Kn5TestRunner.AgentPort.cs` (the runner as host, `--stream-run agent`, retail stubs).
+(request DTO, JSON writer), `engine-unity/WhatIf/Assets/Scripts/Planet/WhatIfRunner.AgentPort.cs` (the runner as host, `--stream-run agent`, retail stubs).
 
 ## Run memory, oracles and explorer (RG-126, TITAN pattern)
 
@@ -135,7 +136,7 @@ python -X utf8 -I tools/agent-port/test_oracles.py
 ```
 
 Output in `artifacts/agent-runs/<run>/`: `log.jsonl`, `findings.json` + `findings.md` (type, position, node/edge, `shot`), `coverage.json`, `player/agent-shots/`.
-The explorer launches the player itself (run-kn5, notebook slot, waits), generates the same world dataset with the WorldGen CLI (dotnet, cached in
+The explorer (race_game `explore.py`, not in this repository) launches the player itself (notebook slot, waits), generates the same world dataset with the WorldGen CLI (dotnet, cached in
 `artifacts/agent-runs/dataset-<hash>/`), and quits the player at the end.
 
 **Oracles** (defaults, `oracles.THRESHOLDS`): `stuck` speed < 2 km/h for > 4 s while the commanded `drive` throttle > 0.3; `fell` surface kind `none`, or a height
@@ -154,7 +155,7 @@ Deterministic for a given seed and memory file; `--no-memory` ignores the file.
 
 - `explore.py --timescale N` (default 1) sets `set timescale N` once the port is up; `--drive-s` stays **game** seconds. Above 1 the `frame_spike` oracle is switched off and the report says `frame_spike: not measured at xN`.
   **Documented default for correctness sweeps: x4** (seeds 1-3, 40 nodes: same stuck / fell / flipped set as x1, 280-290 s instead of 950-1000 s). Frame time is only judged at x1.
-- PathBot drives: `run-kn5.ps1 -Mode stream ... -TimeScale N -Duration D`; `-Duration` and `-Warmup` are game seconds (wall = (Warmup + Duration) / N + holds). The report notes line `RG-135 timescale xN stream_holds=.. stream_hold_s=.. game_s=.. wall_s=.. effective_speed=..` is printed by run-kn5.
+- PathBot drives (race_game player wrapper): `-TimeScale N -Duration D`; `-Duration` and `-Warmup` are game seconds (wall = (Warmup + Duration) / N + holds). The report notes line `RG-135 timescale xN stream_holds=.. stream_hold_s=.. game_s=.. wall_s=.. effective_speed=..` is printed by the race_game wrapper.
 - Streaming brake: while the collision window (`Planner.CriticalMissing > 0`) is not loaded, `Time.timeScale` is held at 0 (counted in `stream_holds` / `stream_hold_s`, also in the agent `state` answer and the port summary).
 - Agent port above x1: game time only runs while a command is queued or running (lockstep, no coasting between two drive slices); `teleport --settle` and its 0.3 s calm window are game seconds; the oracles' time base is `state.gt` (game seconds). `wait` stays wall time.
 - Do not compare findings across timescales with `--memory` (it changes the planned nodes): use `--no-memory`.

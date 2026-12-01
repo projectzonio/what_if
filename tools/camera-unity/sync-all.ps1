@@ -1,5 +1,5 @@
 # Copies everything the game assembly needs before Unity can compile it (all git-ignored; copied from the tools/game-unity sync scripts, not edited there):
-#  - NightRacer.Physics.Sdk.dll and NightRacer.Kn5.dll (Assets/Scripts/Kn5 compiles in the same assembly, RG-041)
+#  - NightRacer.Physics.Sdk.dll (WI-061: the NightRacer-only KN5 library is not part of What If)
 #  - the RG-022 plugin host (NightRacer.Physics.PluginManifest.dll, NightRacer.Physics.PluginHost.dll); physics plugins are NOT compiled in any more,
 #    build-player.ps1 installs them next to the player (tools/game-unity/package-plugins.ps1)
 #  - the placeholder car (glb + data), after the car validator
@@ -9,7 +9,7 @@ $dst = Join-Path $script:Project 'Assets/Plugins'
 New-Item -ItemType Directory -Force $dst | Out-Null
 # RG-022: remove stale compile-time plugin copies of older builds (git-ignored), so two identities of one plugin assembly never coexist in a player
 Get-ChildItem $dst -Filter 'NightRacer.Physics.Plugins.*' -ErrorAction SilentlyContinue | ForEach-Object { Remove-Item $_.FullName -Force; "removed stale $($_.Name)" }
-foreach ($item in @(@('NightRacer.Physics.Sdk', 'sdk'), @('NightRacer.Kn5', 'kn5'), @('NightRacer.Physics.PluginManifest', 'sdk'), @('NightRacer.Physics.PluginHost', 'sdk'))) {
+foreach ($item in @(@('NightRacer.Physics.Sdk', 'sdk'), @('NightRacer.Physics.PluginManifest', 'sdk'), @('NightRacer.Physics.PluginHost', 'sdk'))) {
     $name = $item[0]; $out = Join-Path $script:Art $item[1]
     & dotnet build (Join-Path $script:Root "src/$name/$name.csproj") -c Release -o $out --nologo -v q
     if ($LASTEXITCODE -ne 0) { throw "dotnet build failed for $name ($LASTEXITCODE)" }

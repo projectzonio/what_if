@@ -1,6 +1,8 @@
 # Driving the generated world (RG-115 / RG-117)
 
-How to drive, look at and measure the `WhatIf.WorldGen` road graph in the KN5 test player (`--stream-map worldgen`). Generator and adapter internals: `worldgen-generator.md` §W4. Everything is a command-line switch of the existing player; there is no menu.
+> WI-061 (2026-12-01): KN5 is NightRacer only (user 2026-11-29, D-045). Passages below that mention KN5 maps, cars, the KN5 test player or `tools/kn5-unity` are race_game history of this lane (RG-1xx, kept as dated record); in What If none of them exists or is an input. The What If player is `WhatIfRunner` (`tools/whatif-viewer/run-player.ps1`), datasets are `osm` or `generator` only.
+
+How to drive, look at and measure the `WhatIf.WorldGen` road graph in the player (`--stream-map worldgen`; in race_game the KN5 test player, in What If `WhatIfRunner`). Generator and adapter internals: `worldgen-generator.md` §W4. Everything is a command-line switch of the existing player; there is no menu.
 
 ## Launch
 

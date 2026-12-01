@@ -10,7 +10,7 @@ void Check(string name, bool ok, string detail = "")
     if (!ok) failures++;
 }
 
-// capabilities of the current KN5 player (RG-076 audit): no soft shadows, no post-processing, MSAA up to 8x
+// capabilities of the player as audited in RG-076: no soft shadows, no post-processing, MSAA up to 8x
 var player = new GraphicsLabCapabilities { SoftShadows = false, PostProcessing = false, Hdr = false, MaxMsaa = 8, SoftShadowsWhy = "stripped", PostProcessingWhy = "no PostProcessData", HdrWhy = "no tonemapping" };
 const string Head = "{\"schema\":\"nightracer.graphics-lab.v1\",\"name\":\"t\"";
 
@@ -202,7 +202,7 @@ foreach (var (name, json, expect) in new (string, string, string)[]
     Check("RG-082 matching state: no mismatch", c != null && c.Mismatches(good).Count == 0, c == null ? "" : string.Join(" | ", c.Mismatches(good)));
     foreach (var (name, mut, expect) in new (string, Action<GraphicsLabState>, string)[]
     {
-        ("normal switch off at load", st => st.materialNormal = false, "pass --kn5-materials"),
+        ("normal switch off at load", st => st.materialNormal = false, "load-time material switch"),
         ("normal on but no material uses it", st => st.materialsNormal = 0, "no loaded material uses it"),
         ("reflections not attached", st => st.reflections = "unavailable", "reflections requested car"),
         ("no material reads a reflection", st => st.materialsReflection = 0, "no material reads a reflection"),

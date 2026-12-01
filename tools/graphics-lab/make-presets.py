@@ -1,7 +1,7 @@
 """RG-076: writes the first-party graphics lab presets (tools/graphics-lab/presets/*.json) from one baseline + one-factor overrides.
 
-The baseline spells out the values of the current KN5 player (URP_Low clone: hard shadows 1024 / 60 m / 1 cascade, MSAA off, render scale 1,
-aniso off, track + car textures 'high' = full source size with mips on Gunsai) so every run verifies all of them. Re-run after editing; output is tracked.
+The baseline spells out the values of the player as audited in RG-076 (URP_Low clone: hard shadows 1024 / 60 m / 1 cascade, MSAA off, render scale 1,
+aniso off, track + car textures 'high' = full source size with mips) so every run verifies all of them. Re-run after editing; output is tracked.
 Usage: python -I tools/graphics-lab/make-presets.py
 """
 import json
@@ -44,7 +44,7 @@ CANDIDATES = {
 }
 
 # RG-082 (additive): material fidelity + reflections. One feature at a time on top of c2 (the expensive base = worst case per feature), then the
-# proposed launcher mixes. Any material key in a preset selects the RG-082 path (run-lab.ps1: --kn5-materials <features> or 'lit' when all are false).
+# proposed launcher mixes. Any material key in a preset selects the RG-082 path (load-time material features, or 'lit' when all are false).
 C1 = {**BASE, **CANDIDATES['c1-fhd-balanced60']}
 C2 = {**BASE, **CANDIDATES['c2-fhd-max-visual']}
 OFF = {'materialNormal': False, 'materialSpecular': False, 'materialDetail': False, 'reflections': 'off'}

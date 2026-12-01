@@ -1,5 +1,7 @@
 # WorldGen materials: techniques, URP 6000.3 support and cost on the UHD notebook
 
+> WI-061 (2026-12-01): KN5 is NightRacer only (user 2026-11-29, D-045). Passages below that mention KN5 maps, cars, the KN5 test player or `tools/kn5-unity` are race_game history of this lane (RG-1xx, kept as dated record); in What If none of them exists or is an input. The What If player is `WhatIfRunner` (`tools/whatif-viewer/run-player.ps1`), datasets are `osm` or `generator` only.
+
 Ticket RG-145 (research, ADR-035). Written 2026-11-09. Desk research and code reading only: no Unity build or run, no measurement. Evidence classes follow `research-rules.md`: **V** verified (primary page read, quote), **M** project measurement (path), **O** opinion/estimate. A cell without a label is O.
 
 Installed: Unity 6000.3.26f1, URP 17.3.0 (`engine-unity/NightRacer/Packages/manifest.json:4`). The URP 17.3 package URLs redirect into the 6000.3 manual on docs.unity.com (same pages). Local package docs in `Library/PackageCache` are index stubs only, so all V quotes come from the web manual (access date for every quote: 2026-11-09; the pages show only relative "last updated" ages, 11 days to 2 months).

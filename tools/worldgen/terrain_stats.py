@@ -14,7 +14,7 @@ import json
 import math
 import os
 
-SIERRA = (4.6, 12.4)  # KN5 Sierra reference grade p50/p95 in % (private map, reference number only)
+SIERRA = (4.6, 12.4)  # Sierra reference grade p50/p95 in %: measured in race_game on a private NightRacer map (D-045), a reference number only, no data from it here
 ORDER = ["motorway", "link", "primary", "secondary", "local"]
 
 

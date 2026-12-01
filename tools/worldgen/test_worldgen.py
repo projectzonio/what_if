@@ -289,6 +289,12 @@ class TestValidator(unittest.TestCase):
         self._generator_fails(lambda d: d["provenance"]["dem"].pop("credit"), "Copernicus DEM credit")
         self._generator_fails(lambda d: d["provenance"].__setitem__("source_kind", "bogus"), "source_kind")
 
+    # WI-061: KN5 is NightRacer only (D-045); a kn5 dataset is refused with an explicit message, osm and generator still pass
+    def test_kn5_source_kind_is_refused(self):
+        self._generator_fails(lambda d: d["provenance"].__setitem__("source_kind", "kn5"), "NightRacer only")
+        errs, _ = validate_dataset.validate(full_dataset())
+        self.assertEqual([m for m in errs if "source_kind" in m], [])
+
     def test_cli_exit_codes(self):
         with tempfile.TemporaryDirectory() as td:
             self.assertEqual(validate_dataset.main(["--dir", td]), 1)  # nothing there

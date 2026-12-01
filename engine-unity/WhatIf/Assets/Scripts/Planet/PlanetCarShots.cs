@@ -15,7 +15,7 @@ using UPhysics = UnityEngine.Physics;
 
 namespace WhatIf.PlanetViewer
 {
-    // RG-192 rework 1: scripted chase-camera shots with the car (the KN5 car when --car-kn5 is given) for the side-by-side with Gunsai.
+    // RG-192 rework 1: scripted chase-camera shots with the original placeholder car (WI-061: the NightRacer-only car option was removed).
     //   --stream-run manual --planet-spawn p2road --planet-script chase [--planet-shot-w 1920]: the car stands on the spawn, shot "c1-rest"; 2.5 s of gentle throttle, shot "c2-roll"; the run then ends.
     // RG-192 rework 2: agent-port diagnostics (collider/wheel/clearance log, grass -> road crossing stations, collision contact logger) and non-seed-1 spawn lookup.
     public sealed partial class WhatIfRunner
@@ -57,7 +57,6 @@ namespace WhatIf.PlanetViewer
 
         void PlanetFixCarCollider()
         {
-            if (Arg("--planet-raw-kn5-box", "0") == "1") return;
             if (car == null || carPrefab == null || profile == null || profile.Dto == null || profile.Dto.model == null) return;
             Transform col = car.transform.Find(profile.Dto.model.colliderNode);
             Transform prefCol = carPrefab.transform.Find(profile.Dto.model.colliderNode);
@@ -66,7 +65,7 @@ namespace WhatIf.PlanetViewer
             if (mc != null && prefMc != null && prefMc.sharedMesh != null && mc.sharedMesh != prefMc.sharedMesh)
             {
                 mc.sharedMesh = prefMc.sharedMesh;
-                rep.notes.Add("RG-192 rework 2: restored beveled COL_body hull on planet car (KN5 body box had min.y=0.124 m -> 5 mm clearance under suspension sag)");
+                rep.notes.Add("RG-192 rework 2: restored beveled COL_body hull on planet car (an imported body box had min.y=0.124 m -> 5 mm clearance under suspension sag)");
             }
         }
 

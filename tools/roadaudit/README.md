@@ -19,7 +19,7 @@ Output: stdout summary, `-Log` (default `artifacts/tmp/gate-<stamp>.log`), JSON 
 | 0 | green: no defect > 2 cm |
 | 1 | red: defects; verdict, counts and the top 10 places are printed and in the JSON |
 | 2 | usage / compile-check or build failure |
-| 3 | notebook busy (NightRacerKn5.exe or WhatIf.exe running, `nightracer-measure.lock`, < 1.5 GB free RAM; `-Wait N` waits N min first) or out of memory inside the run — no verdict |
+| 3 | notebook busy (WhatIf.exe running, `nightracer-measure.lock`, < 1.5 GB free RAM; `-Wait N` waits N min first) or out of memory inside the run — no verdict |
 
 Without `-Region` the gate covers the block: 3 x 3 level-10 regions around p1 (`F2.r605.c683`) and `F2.r605.c684`, p2 (`F0.r1023.c1023`), p2road (`F0.r1023.c1022`) — neighbours
 across cube edges are followed with `CubeSphere.Neighbour` — plus the RG-220 snapshot regions `2:1022:1023`, `2:1021:1022`: 27 regions. `-Region face:row:col` (repeatable) replaces that by explicit regions (quick check).
