@@ -96,6 +96,12 @@ public sealed class WorkshopEventHub : IAsyncDisposable
         return BroadcastBytesAsync(payload, ct);
     }
 
+    public Task BroadcastZonioUnitTelemetryAsync(ZonioUnitTelemetryEventMessage evt, CancellationToken ct = default)
+    {
+        byte[] payload = SerializeUtf8(evt);
+        return BroadcastBytesAsync(payload, ct);
+    }
+
     public Task BroadcastZonioRequestStatusAsync(ZonioRequestStatusEventMessage evt, CancellationToken ct = default)
     {
         byte[] payload = SerializeUtf8(evt);

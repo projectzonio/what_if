@@ -286,6 +286,76 @@ public sealed class ZonioUnitDescriptor
     public string idempotencyKey = "";
     public ZonioUnitPlacement placement = new();
     public string updatedUtc = "";
+    // WI-064: per-unit telemetry from fw-lab (mqtt.publish data.plain). Defaults keep old clients/files valid.
+    public ZonioTelemetryMetric[] values = Array.Empty<ZonioTelemetryMetric>();
+    public ZonioActuatorState[] actuators = Array.Empty<ZonioActuatorState>();
+    public string telemetryQuality = ZonioTelemetryQuality.Stale;
+    public string lastTelemetryUtc = "";
+}
+
+public static class ZonioTelemetryQuality
+{
+    public const string Ok = "ok";
+    public const string Stale = "stale";
+    public const string Fault = "fault";
+    public const string Unreadable = "unreadable";
+}
+
+[Serializable]
+public sealed class ZonioTelemetryMetric
+{
+    public string key = "";          // temp, hum, pres, lux, relay, position, out, ...
+    public double numValue;          // meaningful ONLY when hasNum == true (never read 0 as a measurement otherwise)
+    public string textValue = "";    // "ON", "open", "true", ... (only when hasNum == false)
+    public bool hasNum;
+    public string unit = "";
+    public string sourceTopic = "";  // sub-topic under baseTopic ("data" for the base topic itself)
+    public string updatedUtc = "";   // fw-lab event tsWall of the sample
+}
+
+[Serializable]
+public sealed class ZonioActuatorState
+{
+    public string id = "";           // relay | blind | pwm
+    public string state = "";
+    public double level;             // 0..100, meaningful only when hasLevel
+    public bool hasLevel;
+    public bool controllable;        // true when fw.control (POST /v0/zonio/units/{id}/control) can drive it
+}
+
+[Serializable]
+public sealed class ZonioUnitTelemetryEventMessage
+{
+    public string protocol = WorkshopProtocol.Version;
+    public string type = "zonio-unit-telemetry";
+    public string runId = "";
+    public string unitId = "";
+    public string telemetryQuality = ZonioTelemetryQuality.Stale;
+    public string lastTelemetryUtc = "";
+    public ZonioTelemetryMetric[] values = Array.Empty<ZonioTelemetryMetric>();
+    public ZonioActuatorState[] actuators = Array.Empty<ZonioActuatorState>();
+}
+
+[Serializable]
+public sealed class ZonioUnitControlRequest
+{
+    public string idempotencyKey = "";
+    public string command = "";
+    public string expectedRunId = "";
+}
+
+[Serializable]
+public sealed class ZonioUnitControlResponse
+{
+    public string protocol = WorkshopProtocol.Version;
+    public string runId = "";
+    public string unitId = "";
+    public string simInstanceId = "";
+    public string command = "";
+    public string idempotencyKey = "";
+    public string status = "sent";   // sent: upstream fw.control answered 2xx (the effect shows up in telemetry, not here)
+    public bool replayed;
+    public string sentUtc = "";
 }
 
 [Serializable]

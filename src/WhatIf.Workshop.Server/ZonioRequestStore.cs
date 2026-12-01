@@ -583,7 +583,11 @@ public sealed class ZonioRequestStore
         origin = u.origin ?? "sim",
         idempotencyKey = u.idempotencyKey ?? "",
         placement = ClonePlacement(u.placement ?? new ZonioUnitPlacement()),
-        updatedUtc = u.updatedUtc ?? ""
+        updatedUtc = u.updatedUtc ?? "",
+        values = ZonioTelemetry.CloneMetrics(u.values),
+        actuators = ZonioTelemetry.CloneActuators(u.actuators),
+        telemetryQuality = string.IsNullOrEmpty(u.telemetryQuality) ? ZonioTelemetryQuality.Stale : u.telemetryQuality,
+        lastTelemetryUtc = u.lastTelemetryUtc ?? ""
     };
 
     internal static ZonioUnitLinkDef CloneLink(ZonioUnitLinkDef l) => new()
