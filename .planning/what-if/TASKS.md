@@ -65,5 +65,5 @@
 | [WI-059](tasks/WI-059.md) | todo | P2 | W2 | claude/sonnet | WI-058 | Elektro R2 (research): upgrade FVE v Zonio sim — více měničů, paralelní režim, stringy/MPPT (plán pro zonio lane) |
 | [WI-060](tasks/WI-060.md) | done | P2 | W2 | claude/sonnet | — | Elektro R3 (research): plan_maker ↔ elektro DTO, 3D trasy, výpočet délek ve službě a rozhraní pro AI agenty |
 | [WI-061](tasks/WI-061.md) | done | P1 | W3 | claude/sonnet | — | Odebrat KN5 (NightRacer only) z what_if bez dopadu na race_game |
-| [WI-062](tasks/WI-062.md) | review | P0 | W3 | claude/sonnet | — | Review brány: approve jen s verdiktem ke každému acceptance kritériu, kontrola necommitnutého stavu poolu, tests/knowledge v test.ps1 |
+| [WI-062](tasks/WI-062.md) | done | P0 | W3 | claude/sonnet | — | Review brány: approve jen s verdiktem ke každému acceptance kritériu, kontrola necommitnutého stavu poolu, tests/knowledge v test.ps1 |
 | [WI-063](tasks/WI-063.md) | todo | P1 | W3 | claude/sonnet | — | Sdílené úložiště dat (ADR-018, fáze 1): D:/workspace/shared-assets přes junctiony, resolver store_paths.py, konec cest do race_game |

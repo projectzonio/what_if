@@ -3034,7 +3034,7 @@
       "title": "Review brány: approve jen s verdiktem ke každému acceptance kritériu, kontrola necommitnutého stavu poolu, tests/knowledge v test.ps1",
       "phase": "W3",
       "priority": "P0",
-      "status": "review",
+      "status": "done",
       "dependencies": [],
       "role": "Implementation",
       "effort": "M",
@@ -3066,9 +3066,11 @@
         "completed_at": "2026-12-01T15:52:04Z"
       },
       "evidence": [
-        "agent_pool/agents/claude/outbox/20261201T154123606431Z_WI-062.md"
+        "agent_pool/agents/claude/outbox/20261201T154123606431Z_WI-062.md",
+        "agent_pool/shared/reviews/WI-062.md"
       ],
-      "evidence_branch": "agent/claude/WI-062"
+      "reviewer": "claude-opus-orchestrator",
+      "reviewed_at": "2026-12-01T19:32:46Z"
     },
     {
       "id": "WI-063",
