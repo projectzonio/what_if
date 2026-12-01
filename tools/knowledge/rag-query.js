@@ -14,7 +14,7 @@ const fs = require('fs');
 const path = require('path');
 const { spawnSync } = require('child_process');
 const { findProjectRoot, reportsDir, gitHead } = require('./_lib/project-root');
-const { loadGraph: loadCodeGraph, symbolsInText, codeCard, functionsInRange } = require('./code-graph-cs');
+const { loadFreshGraph, symbolsInText, codeCard, functionsInRange } = require('./code-graph-cs');
 const { parseFrontmatter } = require('./_lib/simple-frontmatter');
 
 const ROOT = findProjectRoot(__dirname);
@@ -832,7 +832,10 @@ function graphNeighbors(ragIndex, results, cap = 6, queryTokens = [], excerptCha
 // in the query, and otherwise for the method enclosing a top code hit. Missing
 // graph = no cards, never an error.
 function codeGraphCards(query, results, maxCards = 3, ragIndex = null) {
-  const graph = loadCodeGraph();
+  const fresh = loadFreshGraph();
+  if (fresh.rebuilt) console.error(`code graph stale against sources - rebuilt in ${fresh.ms} ms`);
+  if (fresh.error) console.error(`WARNING: code graph is stale and rebuild failed (${fresh.error}); run: node tools/knowledge/code-graph-cs.js --build`);
+  const graph = fresh.graph;
   if (!graph) return [];
   const cards = [];
   const seen = new Set();

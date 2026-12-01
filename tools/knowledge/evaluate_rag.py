@@ -8,7 +8,7 @@ that moves a hit from #5 to #1 shows as an improvement.
 Outcomes, three and not two (a check that cannot see its subject must not go
 green):
   PASS     an expected path is within `top`, no forbidden path is, `expectedNeighbourAny` is among the graph neighbours or the direct hits, and the
-           skill cards hold `expectedSkill` (or none when `noSkillCard`).
+           skill cards hold `expectedSkill` (or none when `noSkillCard`), and a Code graph card for `expectedCodeCard` (substring of its symbol) exists.
   FAIL     a non-knownGap case missed, or a forbidden path was returned.
   INVALID  rag-query.js failed or returned no results at all - the index was
            not looked at, which is neither a pass nor a ranking failure.
@@ -75,6 +75,8 @@ def evaluate(case, rebuild):
         result.update(outcome="FAIL", reason=f"expected {case['expectedAny']} not in top {top}")
     elif case.get("expectedNeighbourAny") and not any(matches(n, case["expectedNeighbourAny"]) for n in neighbours + paths):   # a direct hit delivers the page too
         result.update(outcome="FAIL", reason=f"expected neighbour {case['expectedNeighbourAny']} not among {neighbours}")
+    elif case.get("expectedCodeCard") and not any(case["expectedCodeCard"] in c.get("symbol", "") for c in data.get("codeGraph", [])):   # WI-068
+        result.update(outcome="FAIL", reason=f"expected code graph card {case['expectedCodeCard']}, got {[c.get('symbol') for c in data.get('codeGraph', [])]}")
     elif case.get("expectedSkill") and case["expectedSkill"] not in skills:
         result.update(outcome="FAIL", reason=f"expected skill card {case['expectedSkill']}, got {skills or 'none'}")
     elif case.get("noSkillCard") and skills:

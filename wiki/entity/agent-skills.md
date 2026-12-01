@@ -37,7 +37,7 @@ skill cituje v `sources`). Router se nepoužívá, karta je jen navigace ve výs
 | `wi-worker` | práce na ticketu ve worktree: claim, výzkumný/architektonický výstup s citacemi, outbox, `pool.py review` | [[orchestration-workflow]], [[agent-harness-traps]], [[research-evidence]] |
 | `wi-knowledge` | RAG/graf/karty, transcripty (`export-sessions.js --session`), zápis wiki a skillu, evaluace | [[rag-knowledge-tools]], [[obsidian-wiki-conventions]] |
 | `wi-cleanup` | úklid paměťové vrstvy: rozpory, duplicity, mrtvé cesty, bajty převzetí; přesun pravidla k vlastníkovi | [[memory-layer-hygiene]] |
-| `wi-qa` | výsledkový test Dílny a herních ticketů (PD-009): `run-lab.ps1`, oracle cestou hráče, PASS/FAIL/INVALID RUN, šablona acceptance (WI-055) | [[workshop]], [[workshop-console]], [[orchestration-workflow]] |
+| `wi-qa` | výsledkový test Dílny a herních ticketů (PD-009): `run-lab.ps1`, oracle cestou hráče, PASS/FAIL/INVALID RUN, šablona acceptance (WI-055) | [[workshop]], [[workshop-qa-lab]], [[workshop-console]], [[orchestration-workflow]] |
 
 Runner přílohy (co v Claude Code a v agy znamenají neutrální pokyny jádra):
 `.claude/skills/wi-orchestrator/references/runner-claude.md`, `runner-agy.md`.

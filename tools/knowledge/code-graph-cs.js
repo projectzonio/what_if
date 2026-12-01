@@ -32,7 +32,8 @@ const path = require('path');
 const crypto = require('crypto');
 const { findProjectRoot, reportsDir } = require('./_lib/project-root');
 
-const ROOT = findProjectRoot(__dirname);
+// WHATIF_CODE_GRAPH_ROOT: test hook (fixture tree); production always uses the project root.
+const ROOT = process.env.WHATIF_CODE_GRAPH_ROOT ? path.resolve(process.env.WHATIF_CODE_GRAPH_ROOT) : findProjectRoot(__dirname);
 const DEFAULT_OUT = path.join(reportsDir(ROOT), 'latest-code-graph.json');
 const SCHEMA = 'whatif-code-graph-cs.v1';
 
@@ -45,7 +46,7 @@ const SKIP_DIRS = new Set([
 ]);
 // Test fixtures of this tool: synthetic C# that mimics real shapes would be
 // bait for real queries (the same reason Zonio excludes tools/test/fixtures/).
-const SKIP_REL_PREFIX = ['tools/knowledge/test/fixtures/'];
+const SKIP_REL_PREFIX = ['tools/knowledge/test/fixtures/', 'tools/knowledge/fixtures/'];
 
 const ENGINE_CALLBACKS = new Set([
   'Awake', 'Start', 'Update', 'FixedUpdate', 'LateUpdate', 'OnEnable', 'OnDisable',
@@ -393,7 +394,27 @@ function isStale(graph) {
     if (!fs.existsSync(abs)) return true;
     if (sha256(fs.readFileSync(abs, 'utf8').replace(/^﻿/, '')) !== meta.sha256) return true;
   }
+  // a NEW .cs file under the graph roots is staleness too (it has no symbols yet)
+  const known = new Set(Object.keys(graph.files));
+  for (const abs of (graph.roots || DEFAULT_ROOTS).flatMap((r) => walkCs(path.join(ROOT, r), []))) {
+    if (!known.has(rel(abs))) return true;
+  }
   return false;
+}
+
+// Graph for a reader (rag-query): rebuild when stale (measured ~0.9 s for 371 files, 2026-12-01).
+// Returns { graph, rebuilt, ms, error }; a failed rebuild keeps the old graph and reports why.
+function loadFreshGraph(graphPath = DEFAULT_OUT) {
+  const graph = loadGraph(graphPath);
+  if (graph && !isStale(graph)) return { graph, rebuilt: false, ms: 0 };
+  const t0 = Date.now();
+  try {
+    const fresh = buildCodeGraph();
+    writeGraph(fresh, graphPath);
+    return { graph: fresh, rebuilt: true, ms: Date.now() - t0 };
+  } catch (error) {
+    return { graph, rebuilt: false, ms: Date.now() - t0, error: error.message };
+  }
 }
 
 function findSymbols(graph, query) {
@@ -523,6 +544,6 @@ function main() {
 if (require.main === module) main();
 
 module.exports = {
-  buildCodeGraph, writeGraph, loadGraph, isStale, findSymbols, describe,
+  buildCodeGraph, writeGraph, loadGraph, loadFreshGraph, isStale, findSymbols, describe,
   functionsInRange, symbolsInText, codeCard, maskCode, scanFile, DEFAULT_OUT,
 };
