@@ -35,7 +35,7 @@ Brief each one with the criterion, the boundary (read-only, nothing on C:), what
 1. Scope: `python -X utf8 -I tools/review/branch-scope.py --worktree <wt> --brief agent_pool/shared/briefs/WI-0xx.md`. Expected noise: pool projections, worker `MEMORY.md`, outbox.
 2. Gates on the ticket branch: `scripts/check.ps1`, `scripts/verify-hygiene.ps1` (exit 0). Read the outbox (its first line names the runner): failures must be reported as failures. Outcome test (PD-009): run it yourself, whichever runner did the ticket; numbers from the worker's log are not a review (the WI-030..053 gap, `research/claude/env-gaps-20261129.md` §2).
 3. Dry merge: `git merge-tree --write-tree main agent/claude/WI-0xx`. The usual conflict is only `agent_pool/agents/claude/memory/MEMORY.md` -> keep both sides.
-4. OK -> merge (`--no-ff`), write `agent_pool/shared/reviews/WI-0xx.md`, `pool.py approve WI-0xx --reviewer claude-opus-orchestrator --evidence agent_pool/shared/reviews/WI-0xx.md`.
+4. OK -> merge (`--no-ff`), write `agent_pool/shared/reviews/WI-0xx.md` from `pool.py review-template WI-0xx` (one `## Acceptance` row per criterion, `PASS`/`FAIL`/`NEMĚŘENO VÝJIMKA:`/`VÝJIMKA:` + evidence), `pool.py approve WI-0xx --reviewer claude-opus-orchestrator --evidence agent_pool/shared/reviews/WI-0xx.md` (review = first `--evidence`; approve refuses a FAIL, a missing row or an unmeasured row without an exception: `agent_pool/README.md`).
 5. Never approve a ticket whose output you edited yourself beyond the merge (send it back).
 6. **Knowledge update after every ticket (the graph is the point):** for each area touched make sure a wiki page exists and its `sources:` list the current files, with `[[wikilinks]]` both ways; `index.md` line, `log.md` entry. Then `node tools/knowledge/lint-wiki.js` (0 fatal), `node tools/knowledge/build-rag-index.js`, a case in `rag-evaluation.v1.json`, `python -X utf8 tools/knowledge/evaluate_rag.py`. Check `rag-query.js --query "<an owned path>" --top 8` returns the page under Graph neighbors.
 
@@ -52,7 +52,7 @@ Brief each one with the criterion, the boundary (read-only, nothing on C:), what
 
 ## 4. End of session
 - Overwrite (not append) `agent_pool/shared/orchestrator-state.md`: `## Resume here` (this session only), decisions inbox, `## Next step` (imperative). Read the file before rewriting it.
-- New findings without a ticket -> `agent_pool/shared/follow-ups.md`. Before the commit: `python -X utf8 -I tools/review/trim-handover.py` (exit 1 over 12 kB: shorten by hand).
+- New findings without a ticket -> `agent_pool/shared/follow-ups.md`. Before the commit: `python -X utf8 -I tools/review/trim-handover.py` (exit 1 over 12 kB: shorten by hand; exit 3 lists uncommitted pool files: commit them, then `--check` must give 0).
 - Changed a rule? Write it once at its owner, point elsewhere, run the audit (skill `wi-cleanup`).
 - Ask the user only for what PD-001 reserves — one block at the end.
 

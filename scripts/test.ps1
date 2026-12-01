@@ -13,10 +13,11 @@ foreach ($p in (Get-ChildItem (Join-Path $script:RepoRoot 'tests') -Directory | 
     $runners += @{ Name = $p.Name; Dotnet = "tests/$($p.Name)"; Outside = $outside }
 }
 $runners += @{ Name = 'GraphicsLab.Tests'; Dotnet = 'tools/graphics-lab/tests'; Outside = $true }
-foreach ($dir in 'tools/worldgen', 'tools/knowledge', 'agent_pool/scripts') {
+foreach ($dir in 'tools/worldgen', 'tools/knowledge', 'tests/knowledge', 'tools/review', 'agent_pool/scripts') {   # tests/knowledge + tools/review: WI-062
     foreach ($t in (Get-ChildItem (Join-Path $script:RepoRoot $dir) -Filter 'test_*.py' | Sort-Object Name)) {
         $isolate = if ($dir -eq 'agent_pool/scripts') { @() } else { @('-I') }   # test_pool.py imports pool.py from its own folder
-        $runners += @{ Name = "py-$(Split-Path $dir -Leaf)-$($t.BaseName)"; Cmd = 'python'; Args = (@('-X', 'utf8') + $isolate + @("$dir/$($t.Name)")) }
+        $label = if ($dir -like 'tests/*') { 'tests-' + (Split-Path $dir -Leaf) } else { Split-Path $dir -Leaf }   # tests/knowledge apart from tools/knowledge
+        $runners += @{ Name = "py-$label-$($t.BaseName)"; Cmd = 'python'; Args = (@('-X', 'utf8') + $isolate + @("$dir/$($t.Name)")) }
     }
 }
 foreach ($t in (Get-ChildItem (Join-Path $script:RepoRoot 'tools/assets') -Filter 'test_*.py' | Sort-Object Name)) {   # RG-147 third-party texture manifest/fetch/QA; NO -I: Pillow lives in the user site

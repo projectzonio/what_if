@@ -11,6 +11,13 @@ from unittest.mock import patch
 import pool
 
 
+def review_text(task, verdicts=None, section=True):
+    """A review file for `task`: one `## Acceptance` row per criterion; verdicts default to PASS with evidence."""
+    rows = verdicts if verdicts is not None else ['PASS — fixture command → exit 0'] * len(task['acceptance'])
+    body = '\n'.join(f'{i}. {v}' for i, v in enumerate(rows, 1))
+    return f"# Review — {task['id']}\n\n## Brány\n- fixture\n\n" + (f'## Acceptance\n{body}\n\n' if section else body + '\n\n') + '## Nálezy\n- žádné\n'
+
+
 class PoolTests(unittest.TestCase):
     def setUp(self):
         self.payload = pool.load()
@@ -30,7 +37,7 @@ class PoolTests(unittest.TestCase):
             (pool.PLAN / 'tasks' / f"{t['id']}.md").write_text('fixture', encoding='utf-8')
         self.write()
         (pool.WORKSPACE / 'result.md').write_text('Concrete fixture evidence', encoding='utf-8')
-        (pool.WORKSPACE / 'review.md').write_text('Reviewer confirmed acceptance in fixture', encoding='utf-8')
+        (pool.WORKSPACE / 'review.md').write_text(review_text(self.fixture_task()), encoding='utf-8')
 
     def tearDown(self):
         pool.WORKSPACE, pool.POOL, pool.PLAN, pool.DATA = self.original
@@ -38,6 +45,9 @@ class PoolTests(unittest.TestCase):
 
     def write(self):
         pool.DATA.write_text(json.dumps(self.payload), encoding='utf-8')
+
+    def fixture_task(self, task_id='WI-001'):
+        return next(t for t in self.payload['tasks'] if t['id'] == task_id)
 
     def run_cli(self, *args):
         with patch.object(sys, 'argv', ['pool.py', *args]), redirect_stdout(io.StringIO()):
@@ -221,6 +231,94 @@ class PoolEventsAndNextTests(PoolTests):
         self.assertIn('tools/review/make-prompt.py', calls[1])
 
 
+class ApproveGateTests(unittest.TestCase):
+    """WI-062 (T13): approve reads the review's `## Acceptance` and refuses unless every criterion has an accepted verdict."""
+    tearDown = PoolTests.tearDown
+    run_cli, write, fixture_task, task, queue_claim = PoolTests.run_cli, PoolTests.write, PoolTests.fixture_task, PoolTests.task, PoolTests.queue_claim
+
+    def setUp(self):
+        PoolTests.setUp(self)
+        self.fixture_task()['acceptance'] = ['Criterion one works', 'Criterion two measured', 'Criterion three gated']
+        self.write()
+        self.queue_claim()
+        self.run_cli('review', 'WI-001', '--evidence', 'result.md')
+
+    def approve_with(self, text):
+        (pool.WORKSPACE / 'gate-review.md').write_text(text, encoding='utf-8')
+        self.run_cli('approve', 'WI-001', '--reviewer', 'gate', '--evidence', 'gate-review.md', '--evidence', 'result.md')
+
+    def refused(self, text, *fragments):
+        with self.assertRaises(ValueError) as caught:
+            self.approve_with(text)
+        self.assertEqual(self.task()['status'], 'review')
+        self.assertNotIn('reviewer', self.task())
+        for fragment in fragments:
+            self.assertIn(fragment, str(caught.exception))
+        return str(caught.exception)
+
+    def rows(self, *verdicts):
+        return review_text(self.fixture_task(), list(verdicts))
+
+    def test_all_pass_approves(self):
+        self.approve_with(self.rows('PASS — check.ps1 exit 0', '**PASS** `test_x` OK', 'PASS: logs/a.txt'))
+        t = self.task()
+        self.assertEqual((t['status'], t['reviewer']), ('done', 'gate'))
+        self.assertEqual(t['evidence'], ['result.md', 'gate-review.md'])
+
+    def test_exceptions_with_reason_approve(self):
+        self.approve_with(self.rows('PASS — ok', 'NEMĚŘENO VÝJIMKA: no GPU on the runner, user 2026-12-01', 'VÝJIMKA: replaced by WI-099 — follow-ups.md'))
+        self.assertEqual(self.task()['status'], 'done')
+
+    def test_one_fail_is_refused_and_named(self):
+        self.refused(self.rows('PASS — ok', 'FAIL — linkStatus="rejected"', 'PASS — ok'), 'criterion 2/3', 'Criterion two measured', 'FAIL')
+
+    def test_unmeasured_without_exception_is_refused(self):
+        self.refused(self.rows('PASS — ok', 'NEMĚŘENO — observations: 0', 'PASS — ok'), 'criterion 2/3', 'NEMĚŘENO without VÝJIMKA')
+        self.refused(self.rows('PASS — ok', 'PASS — ok', 'NEMĚŘENO VÝJIMKA:'), 'criterion 3/3', 'without a reason')
+
+    def test_missing_section_is_refused(self):
+        self.refused(review_text(self.fixture_task(), section=False), "no '## Acceptance' section", 'review-template WI-001')
+        self.refused('Reviewer confirmed acceptance in fixture', "no '## Acceptance' section")
+
+    def test_row_count_must_match_criteria(self):
+        self.refused(self.rows('PASS — ok', 'PASS — ok'), '2 rows, task_pool.json has 3 criteria', 'criterion 3/3 has no row: Criterion three gated')
+        self.refused(self.rows('PASS — ok', 'PASS — ok', 'PASS — ok', 'PASS — extra'), '4 rows, task_pool.json has 3 criteria')
+
+    def test_verdict_must_lead_and_pass_needs_evidence(self):
+        self.refused(self.rows('PASS — ok', 'looks fine ✔', 'PASS — ok'), 'criterion 2/3', 'does not start with')
+        self.refused(self.rows('PASS — ok', 'PASS', 'PASS — ok'), 'criterion 2/3', 'PASS without evidence')
+
+    def test_order_and_unfilled_template_are_refused(self):
+        text = '## Acceptance\n1. PASS — a\n3. PASS — c\n2. PASS — b\n'
+        self.refused(text, 'criterion 2/3', 'numbered 3')
+        out = io.StringIO()
+        with patch.object(sys, 'argv', ['pool.py', 'review-template', 'WI-001']), redirect_stdout(out):
+            pool.main()
+        template = out.getvalue()
+        self.assertIn('2. <<verdikt>> — „Criterion two measured“', template)
+        self.refused(template, 'criterion 1/3', 'unfilled template placeholder')
+        filled = template.replace('<<verdikt>>', 'PASS').replace('<<příkaz + výsledek nebo cesta>>', 'fixture exit 0')
+        self.approve_with(filled)   # the rest of the template (verdict line, gates) is free text, not gated
+        self.assertEqual(self.task()['status'], 'done')
+
+    def test_comments_and_continuation_lines_are_not_rows(self):
+        text = ('## Acceptance\n<!-- 1. FAIL — commented out\n- FAIL -->\n'
+                '1. PASS — first\n   - sub-bullet of the evidence\n2. PASS — second\n   continuation\n- PASS — third\n### Detail\nprose\n')
+        self.approve_with(text)
+        self.assertEqual(self.task()['status'], 'done')
+
+    def test_the_review_is_the_first_evidence(self):
+        (pool.WORKSPACE / 'gate-review.md').write_text(self.rows('PASS — a', 'PASS — b', 'PASS — c'), encoding='utf-8')
+        with self.assertRaises(ValueError):
+            self.run_cli('approve', 'WI-001', '--reviewer', 'gate', '--evidence', 'result.md', '--evidence', 'gate-review.md')
+        self.assertEqual(self.task()['status'], 'review')
+
+    def test_done_tickets_are_not_rechecked(self):
+        self.approve_with(self.rows('PASS — a', 'PASS — b', 'PASS — c'))
+        (pool.WORKSPACE / 'gate-review.md').write_text('old free-form review, no Acceptance section', encoding='utf-8')
+        self.assertEqual(pool.check(pool.load())['WI-001']['status'], 'done')   # validate does not read review content
+
+
 def git_run(cwd, *args):
     subprocess.run(['git', '-C', str(cwd), '-c', 'user.name=t', '-c', 'user.email=t@example.com', *args], check=True, capture_output=True)
 
@@ -248,6 +346,7 @@ class PoolFromWorktreeTests(unittest.TestCase):
 
     run_cli = PoolTests.run_cli
     write = PoolTests.write
+    fixture_task = PoolTests.fixture_task
     task = PoolTests.task
     queue_claim = PoolTests.queue_claim
 
@@ -290,13 +389,14 @@ class PoolFromWorktreeTests(unittest.TestCase):
         self.queue_claim()
         self.commit('agent_pool/out/report.md', 'committed evidence')
         self.run_cli('review', 'WI-001', '--evidence', 'agent_pool/out/report.md')
-        self.commit('agent_pool/out/review.md', 'acceptance review')
+        review = review_text(self.fixture_task())
+        self.commit('agent_pool/out/review.md', review)   # passes the acceptance gate (read from the branch blob) ...
         with self.assertRaises(ValueError):
-            self.run_cli('approve', 'WI-001', '--reviewer', 'r', '--evidence', 'agent_pool/out/review.md')
+            self.run_cli('approve', 'WI-001', '--reviewer', 'r', '--evidence', 'agent_pool/out/review.md')   # ... but done needs it merged
         self.assertEqual(self.task()['status'], 'review')
         (self.main / 'agent_pool' / 'out').mkdir()   # simulate the merge
-        for rel in ('report.md', 'review.md'):
-            (self.main / 'agent_pool' / 'out' / rel).write_text('merged', encoding='utf-8')
+        for rel, text in (('report.md', 'merged'), ('review.md', review)):
+            (self.main / 'agent_pool' / 'out' / rel).write_text(text, encoding='utf-8')
         self.run_cli('approve', 'WI-001', '--reviewer', 'r', '--evidence', 'agent_pool/out/review.md')
         self.assertEqual(self.task()['status'], 'done')
         self.assertNotIn('evidence_branch', self.task())

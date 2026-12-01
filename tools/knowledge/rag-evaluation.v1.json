@@ -578,6 +578,37 @@
         "wiki/entity/workshop.md",
         "agent_pool/shared/reviews/WI-053.md"
       ]
+    },
+    {
+      "id": "memory-layer-cleanup-cz",
+      "query": "úklid paměťové vrstvy: duplicitní pravidla a rozpory v AGENTS.md, skillech a PD-xxx",
+      "top": 5,
+      "expectedAny": [
+        "wiki/concept/memory-layer-hygiene.md",
+        ".claude/skills/wi-cleanup/SKILL.md"
+      ],
+      "expectedSkill": "wi-cleanup"
+    },
+    {
+      "id": "memory-layer-audit-en",
+      "query": "memory layer audit duplicate rule owner",
+      "top": 5,
+      "expectedAny": [
+        "tools/knowledge/audit-memory-layer.py",
+        ".claude/skills/wi-cleanup/SKILL.md",
+        "wiki/concept/memory-layer-hygiene.md"
+      ],
+      "expectedSkill": "wi-cleanup"
+    },
+    {
+      "id": "memory-layer-agy-skills-json",
+      "query": "kdo hlídá, že .agents/skills.json odpovídá skillům v .claude/skills (agy skill karty)",
+      "top": 5,
+      "expectedAny": [
+        "wiki/concept/memory-layer-hygiene.md",
+        ".claude/skills/wi-orchestrator/references/runner-agy.md",
+        "wiki/entity/agent-skills.md"
+      ]
     }
   ]
 }
