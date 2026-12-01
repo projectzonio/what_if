@@ -72,4 +72,4 @@
 | [WI-066](tasks/WI-066.md) | todo | P1 | W3 | claude/sonnet | WI-065 | Dílna: dashboard jako herní obrazovka (bez prohlížeče) |
 | [WI-067](tasks/WI-067.md) | done | P1 | W3 | claude/sonnet | WI-055 | run-lab preflight pro -Upstream zonio: IP v .env, readiness app, diagnóza „odmítá připojení“ |
 | [WI-068](tasks/WI-068.md) | done | P2 | W3 | claude/sonnet | — | Znalostní vrstva: oprava indexace (Unity cesta, rust/.mjs/research), isStale code-graphu, eval Code graph, rozdělení workshop.md |
-| [WI-069](tasks/WI-069.md) | review | P1 | W3 | claude/sonnet | — | Push místo pull: brief-graph-check.py / make-prompt.py vypíšou dopad vlastněných cest (code-graph, reviews, follow-ups) |
+| [WI-069](tasks/WI-069.md) | in_progress | P1 | W3 | claude/sonnet | — | Push místo pull: brief-graph-check.py / make-prompt.py vypíšou dopad vlastněných cest (code-graph, reviews, follow-ups) |

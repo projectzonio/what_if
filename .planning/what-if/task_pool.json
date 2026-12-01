@@ -3216,7 +3216,14 @@
       "preferred_model": "sonnet",
       "write_scope": "engine-unity/WhatIf/Assets/Scripts/Workshop/ZonioModels.cs, engine-unity/WhatIf/Assets/Scripts/Workshop/ZonioWorkshopClient.cs, engine-unity/WhatIf/Assets/Scripts/Workshop/WorkshopClient.cs, engine-unity/WhatIf/Assets/Scripts/Workshop/ZonioUnitAssembler.cs, engine-unity/WhatIf/Assets/Scripts/Workshop/Console/Commands/Values*.cs, tools/whatif-workshop/oracle/console-values*.json, engine-unity/WhatIf/Assets/Scripts/Workshop/Console/ConsoleCommands.cs, engine-unity/WhatIf/Assets/Scripts/Workshop/Console/ConsoleView.cs, engine-unity/WhatIf/Assets/Scripts/Workshop/Console/ConsoleRegistry.cs",
       "risks": "GPU (Unity build + přehrávač); jen jeden GPU ticket naráz. Závislost na WI-064 odebrána 2026-12-02 (verdikt uživatele A: odblokovat); server z větve agent/claude/WI-064, WI-065 merge až po WI-064 done.",
-      "evidence": []
+      "evidence": [],
+      "dispatch": {
+        "job_id": "20261201T223531361657Z_WI-065",
+        "agent": "claude",
+        "model": "sonnet",
+        "status": "pending",
+        "created_at": "2026-12-01T22:35:31Z"
+      }
     },
     {
       "id": "WI-066",
@@ -3360,7 +3367,7 @@
       "title": "Push místo pull: brief-graph-check.py / make-prompt.py vypíšou dopad vlastněných cest (code-graph, reviews, follow-ups)",
       "phase": "W3",
       "priority": "P1",
-      "status": "review",
+      "status": "in_progress",
       "dependencies": [],
       "role": "Implementation",
       "effort": "M",
@@ -3382,19 +3389,34 @@
       "preferred_model": "sonnet",
       "write_scope": "tools/knowledge/brief-graph-check.py, tools/knowledge/test_brief_graph_check.py, tools/review/make-prompt.py, tools/review/test_make_prompt.py, tools/knowledge/fixtures/impact/**",
       "risks": "code-graph-cs.js je lexikální (Unity callbacky, reflexe a eventy nejsou hrany) — výpis to musí říct, ne tvářit se úplně.",
-      "evidence": [
-        "agent_pool/agents/claude/outbox/20261201T213818339847Z_WI-069.md"
-      ],
       "dispatch": {
         "job_id": "20261201T213818339847Z_WI-069",
         "agent": "claude",
         "model": "sonnet",
-        "status": "complete",
+        "status": "running",
         "created_at": "2026-12-01T21:38:18Z",
         "started_at": "2026-12-01T21:40:28Z",
-        "completed_at": "2026-12-01T21:47:08Z"
+        "reworked_at": "2026-12-01T22:35:18Z"
       },
-      "evidence_branch": "agent/claude/WI-069"
+      "history": [
+        {
+          "at": "2026-12-01T22:35:18Z",
+          "reason": "FAIL acc. 1: C# callers are name-only false positives (edge.to = all same-named symbols); filter per brief Rework 1",
+          "dispatch": {
+            "job_id": "20261201T213818339847Z_WI-069",
+            "agent": "claude",
+            "model": "sonnet",
+            "status": "complete",
+            "created_at": "2026-12-01T21:38:18Z",
+            "started_at": "2026-12-01T21:40:28Z",
+            "completed_at": "2026-12-01T21:47:08Z"
+          },
+          "evidence": [
+            "agent_pool/agents/claude/outbox/20261201T213818339847Z_WI-069.md"
+          ],
+          "rework": true
+        }
+      ]
     }
   ],
   "pool_path": "agent_pool",
