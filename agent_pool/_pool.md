@@ -4,11 +4,13 @@ Generováno z task_pool.json. Queue není spuštěný OS proces.
 
 ## Stav
 
-{"done": 59, "blocked": 2, "review": 3, "todo": 3}
+{"done": 59, "blocked": 2, "review": 3, "todo": 5}
 
 ## Ready (volné)
 
 - WI-064 — Dílna server: per-unit telemetrie z fw-lab + POST /v0/zonio/units/{id}/control (WI-057 A)
+- WI-068 — Znalostní vrstva: oprava indexace (Unity cesta, rust/.mjs/research), isStale code-graphu, eval Code graph, rozdělení workshop.md
+- WI-069 — Push místo pull: brief-graph-check.py / make-prompt.py vypíšou dopad vlastněných cest (code-graph, reviews, follow-ups)
 
 ## Rezervace / práce / review / blokery
 

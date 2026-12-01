@@ -1,6 +1,6 @@
 # What If — task index
 
-67 ticketů. Stavy a dependencies: `task_pool.json`; tento index i tickety generuje `python agent_pool/scripts/pool.py render`.
+69 ticketů. Stavy a dependencies: `task_pool.json`; tento index i tickety generuje `python agent_pool/scripts/pool.py render`.
 
 | Ticket | Stav | P | Fáze | Agent/model | Dependencies | Název |
 |---|---|---|---|---|---|---|
@@ -71,3 +71,5 @@
 | [WI-065](tasks/WI-065.md) | todo | P1 | W3 | claude/sonnet | WI-064, WI-056 | Dílna klient: příjem per-unit telemetrie, štítek jednotky a //values (WI-057 B) |
 | [WI-066](tasks/WI-066.md) | todo | P1 | W3 | claude/sonnet | WI-065 | Dílna: dashboard jako herní obrazovka (bez prohlížeče) |
 | [WI-067](tasks/WI-067.md) | review | P1 | W3 | claude/sonnet | WI-055 | run-lab preflight pro -Upstream zonio: IP v .env, readiness app, diagnóza „odmítá připojení“ |
+| [WI-068](tasks/WI-068.md) | todo | P2 | W3 | claude/sonnet | — | Znalostní vrstva: oprava indexace (Unity cesta, rust/.mjs/research), isStale code-graphu, eval Code graph, rozdělení workshop.md |
+| [WI-069](tasks/WI-069.md) | todo | P1 | W3 | claude/sonnet | — | Push místo pull: brief-graph-check.py / make-prompt.py vypíšou dopad vlastněných cest (code-graph, reviews, follow-ups) |
