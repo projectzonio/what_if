@@ -156,6 +156,8 @@ namespace WhatIf.Workshop.Client
                 Handler = c => c.Run(RunTp(c))
             });
 
+            DashCommands.Register(r);
+
             return r;
         }
 
