@@ -168,3 +168,7 @@
 ## 2026-12-02 — WI-080: model trati v2
 
 - [[workshop-kart-track]]: sekce „Model v2“ — `GenerateV2`, `data/workshop/kart-track.v2.json`, 3 mimoúrovňová křížení, úrovně 0/4,5/9 m, bariéry tyres/guardrail, mosty s pilíři, náhled `kart-track-preview.py`. RAG případ `wi080-kart-track-v2`.
+
+## 2026-12-02 — WI-081: trať v2 v Unity
+
+- [[workshop-kart-track]]: sekce „Unity v2“ — StreamingAssets `Track/kart-track.v2.json`, `GenerateV2` bez fallbacku na v1, mosty, pilíře, sloupce pneumatik, svodidla, kolize 1,2 m na mostě, `player.log` počty, oracle `kart-track-walk` na v2. RAG případ `wi081-kart-track-v2-unity`.
