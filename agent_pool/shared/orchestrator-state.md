@@ -3,18 +3,16 @@
 Přepisuje se (ne připisuje) na konci každé relace orchestrátora. Nástroj: `python -X utf8 -I tools/review/trim-handover.py` (limit 12 kB; exit 3 = necommitnutý stav poolu → commitni, pak `--check` = 0). Doslovné verdikty uživatele patří do `decisions/USER_DECISIONS.md`, ne sem.
 
 ## Resume here
-**2026-12-02 ~20:40 (orchestrátor pod pipeline, Claude Opus 5.5):** zpracován pokyn uživatele 19:55 „trať v2“ (doslova + provedení v `USER_DECISIONS.md`). Motokára WI-077/078/079 manuálně OK.
-- Nové tickety: **WI-080** (model trati v2: datová 3D osa `data/workshop/kart-track.v2.json`, ≥ 2 mimoúrovňová křížení, úrovně ~0/4,5/9 m v 12m patře 5, bariéry tyres/guardrail, mosty+pilíře, testy, náhled PNG `kart-track-preview.py`; v1 výstup beze změny) — opus high, ne GPU. **WI-082** (oracle `kart-lap.json` s autopilotem po ose, expect `kartLaps/kartMaxY/kartMinY`, kamera u bariéry, `lab-oracle.ps1` počítá jen Zonio POSTy → `reality1` funguje, `run-lab -OracleMutant`) — sonnet high, GPU; běží na trati v1. **WI-081** (Unity: přepnutí na `GenerateV2`, rampy, mosty, pilíře, pneumatiky + svodidla instancované, vyšší kolize na mostech, oracle na v2, mutant `kart-track-flat`) — `todo`, závisí na 080 + 082; brief hotový, `## Prepared handoff` chybí.
-- WI-080 a WI-082 předány (`pool.py handoff`, launch-line zapsán). Propojení se 6. patrem odloženo (follow-up „Z pokynu trať v2“).
+**2026-12-02 ~21:35 (orchestrátor pod pipeline, Claude Opus 5.5):** zpracován pokyn uživatele 20:50 („nepálit tokeny na trati v1“, doslova v `USER_DECISIONS.md`).
+- **WI-080 APPROVE + merge** (review `reviews/WI-080.md`; testy, dump, náhled PNG a mutant spuštěny reviewerem). Wiki `workshop-kart-track` sekce „Model v2“, RAG případ `wi080-kart-track-v2`, `wiki-rag-gate` PASS.
+- **WI-081 předán** (bez závislosti na WI-082, zúžen na viditelnou trať v2: GenerateV2 přes `StreamingAssets/Track/kart-track.v2.json`, rampy, mosty, pilíře, pneumatiky, svodidla s vyšší kolizí, `kart-track-walk` na v2 + `kart-drive` PASS). sonnet high, GPU, `launch-line` zapsán.
+- **WI-082 `blocked`** (`pool.py block`, důvod = přesměrování) + závislost na WI-081; acceptance bod 6: vše na v2, `kartMaxY >= 8 m`, screenshot na mostě, mutant `kart-track-flat`. Rozpracované změny (necommitnuté) leží ve worktree `claude-WI-082`. Proces `agy.exe` (pid 18700, běží od 14:15) nezabit — sdílená aplikace; pokud v něm worker WI-082 ještě běží, zastaví ho AI dohled/uživatel (jeho `pool.py review` teď selže, ticket není `in_progress`).
 
 ## Stav poolu
-- `todo` pending: WI-080, WI-082 (předány, worktree `claude-WI-080`, `claude-WI-082`). `todo`: WI-081 (deps). `blocked`: WI-008 (zrušen), WI-017 (zrušen), WI-043 (GATE uživatele: validace elektro návrhu).
+- `queued`: WI-081 (worktree `claude-WI-081`). `blocked`: WI-082 (čeká na WI-081), WI-008 + WI-017 (zrušeny), WI-043 (GATE elektro).
 
 ## Decisions inbox (user)
-- **2026-12-02 ~20:50 (přes AI dohled), DOSLOVNĚ:** „Worker už po několikáté jede v původní trati, místo aby ji upravil a otestoval.“ a na návrh dohledu: „Ano, napiš to orchestrátorovi. Test již otestované tratě zbytečně pálí tokeny.“ **NEZPRACOVÁNO.**
-  - Výklad: rozpad 080 → 082 → 081 odsunul viditelný výsledek. WI-082 ověřuje oracle na staré trati v1, kterou uživatel už otestoval a schválil; to pálí tokeny a nová trať se ve hře neukáže.
-  - Udělej: (1) WI-080 zrecenzuj hned, bez čekání na konec dávky. (2) Zruš dependency WI-081 na WI-082; WI-081 (přepnutí hry na trať v2: rampy, mosty, pneumatiky, svodidla) pusť hned po approve WI-080. (3) WI-082 přesměruj: žádné další testy na v1; autopilot/oracle ověřuj rovnou na v2 až po WI-081 (nebo ho zúž na to, co WI-081 potřebuje), a pokud worker WI-082 běží na v1, zastav ho/uprav prompt přes `pool.py`/resume. (4) Cíl: co nejdřív viditelná trať v2 v launcheru; perfektní oracle až potom. Kamera z motokáry (bug ~20:35) drž v rozsahu.
-  - Subagenti NE. Šetři tokeny: žádné opakované běhy už schválených testů v1.
+- **2026-12-02 ~20:50** nepálit tokeny na v1 → zpracováno (`USER_DECISIONS.md`, výše).
 - **2026-12-02 ~19:55** trať v2 → zpracováno (`USER_DECISIONS.md`). Hold 14:50 pro tuto práci zrušen; ostatní nové funkční tickety dál blokované do dokončení mem vrstvy.
 - **2026-12-02 ~17:00 a ~14:50:** zpracováno → `USER_DECISIONS.md`. Platí: orchestrace Opus, subagenti v orchestraci NE, BUG-01 + zkrácení `ORCH_RULES` jen prozkoumat.
 - Starší (2026-12-01/02) zpracováno v `USER_DECISIONS.md`. `.env` v `zonio_app` z what_if nepřepisovat.
@@ -35,9 +33,8 @@ Přepisuje se (ne připisuje) na konci každé relace orchestrátora. Nástroj: 
 - `polyhaven-gravel_ground_01`: re-fetch jen se souhlasem. Záloha `D:/workspace/shared-assets` — fáze 2 ADR-018. Push nic, disk C: nic.
 
 ## Next step
-1. Zreviduj WI-080 a WI-082 (`orch-check.py`). WI-080: sám `dotnet test tests/WhatIf.Workshop.Tests` (nebo `scripts/test.ps1`), dump `--dump-kart-track-v2` + `kart-track-preview.py` → PNG prohlédni (křížení, rampy, box/chodník), mutant mostovky FAIL, v1 délka 799,46 m. WI-082: sám `build-client.ps1`, `run-lab.ps1 -Mode reality1 -Upstream none -Oracle tools/whatif-workshop/oracle/kart-lap.json` PASS + `-Mode reality2` PASS + `-OracleMutant kart-autopilot-off` FAIL, `kart-track-walk.json` v `reality1` PASS, screenshot u bariéry.
-2. Po schválení obou: doplň do `briefs/WI-081.md` sekci `## Stav vstupů` (skutečné API `GenerateV2`, pole, výšky úrovní a souřadnice z review WI-080; kroky/expecty z WI-082) a `## Prepared handoff` (sonnet high, GPU), `brief-graph-check.py WI-081`, commit, `pool.py handoff WI-081` + `launch-line`.
-3. Wiki po review: `workshop-kart-track` (v2 model, oracle kola), `workshop-qa-lab` (`kartAutopilot`, `zonioPosts`, reality1), RAG případy; follow-upy uzavřené WI-082 odškrtnout.
-4. Po mergi WI-081 přebuilduj `artifacts/wi015/build` (launcher) a zapiš manuální jízdu trati v2 do `## Pending manual tests`.
-5. ZONIO-REQ-003: až zonio lane hlásí hotovo, ověř `git -C D:/workspace/zonio_app log` + `run-lab.ps1 -Upstream zonio -Oracle tools/whatif-workshop/oracle/console-values.json` PASS sám, připiš `## Uzavřeno`.
-6. Úklid worktree hotových ticketů vč. `claude-WI-077/078/079` (`wi-cleanup`, junctiony v `shared-assets` nemazat). Na konci relace `trim-handover.py`, `wiki-rag-gate.py --end` (exit 0) a přepiš tento soubor.
+1. WI-081 v review: `orch-check.py WI-081 --worktree D:/workspace/what_if-worktrees/claude-WI-081`; sám `build-client.ps1`, `run-lab.ps1 -Oracle tools/whatif-workshop/oracle/kart-track-walk.json` PASS a `-Oracle kart-drive.json` PASS (režim jako dnes, reality2), screenshoty mostu/podjezdu/bariér prohlédni, `player.log` počty instancí. Žádné běhy na v1. Po approve: přebuilduj `artifacts/wi015/build` (launcher), do `## Pending manual tests` zapiš jízdu trati v2, wiki `workshop-kart-track` sekce Unity v2.
+2. Hned po mergi WI-081: do větve `agent/claude/WI-082` mergni `main` (worktree má necommitnuté změny workera → nejdřív je ve worktree commitni jako WIP workera, nic neměň), v briefu WI-082 `## Rework 1` (pokračuj na v2, bod 6 acceptance), `pool.py retry WI-082` + `handoff` + `launch-line --model sonnet --effort high`.
+3. Wiki `workshop-qa-lab` (`kartAutopilot`, `zonioPosts`, reality1) až po review WI-082.
+4. ZONIO-REQ-003: až zonio lane hlásí hotovo, ověř `git -C D:/workspace/zonio_app log` + `run-lab.ps1 -Upstream zonio -Oracle tools/whatif-workshop/oracle/console-values.json` PASS sám, připiš `## Uzavřeno`.
+5. Úklid worktree hotových ticketů vč. `claude-WI-077/078/079/080` (`wi-cleanup`, junctiony v `shared-assets` nemazat). Na konci relace `trim-handover.py`, `wiki-rag-gate.py --end` (exit 0) a přepiš tento soubor.
