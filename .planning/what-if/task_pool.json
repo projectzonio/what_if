@@ -4025,7 +4025,7 @@
     {
       "phase": "W1",
       "priority": "P1",
-      "status": "review",
+      "status": "done",
       "preferred_agent": "claude",
       "id": "WI-082",
       "title": "Oracle celé kolo motokárou (autopilot po ose trati), kamera u bariéry, lab reality1 s výtahem",
@@ -4095,9 +4095,11 @@
         }
       ],
       "evidence": [
-        "agent_pool/agents/claude/outbox/20261202T193712372525Z_WI-082.md"
+        "agent_pool/agents/claude/outbox/20261202T193712372525Z_WI-082.md",
+        "agent_pool/shared/reviews/WI-082.md"
       ],
-      "evidence_branch": "agent/claude/WI-082"
+      "reviewer": "claude-opus-orchestrator",
+      "reviewed_at": "2026-12-02T22:12:38Z"
     },
     {
       "phase": "W1",

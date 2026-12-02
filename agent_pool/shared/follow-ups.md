@@ -162,7 +162,7 @@
 
 ## Z review WI-066 (2026-12-02)
 - Oracle `console-dash.json` pod `-Upstream none` končí INVALID RUN na `waitReady`, stav offline obrazovky neověří. Reviewer ověřil ad-hoc scénářem (`claude-WI-066/artifacts/tmp/review-dash-offline.json`: `requires ["reality1"]`, `//dash`, `text(…/Body/BannerText)~UPSTREAM OFFLINE`, Esc). Commitnout jako `tools/whatif-workshop/oracle/console-dash-offline.json` (regrese), nejlépe s dalším ticketem na dashboardu.
-- `run-lab.ps1 -OracleMutant` má `ValidateSet` bez mutantů WI-065/066 (`values-ignore-telemetry`, `dash-empty`); ty jdou jen přes env `WHATIF_ORACLE_MUTANT`. Sjednotit (rozšířit `ValidateSet`, nebo ho zrušit a nechat validaci klientu).
+- ~~`run-lab.ps1 -OracleMutant` má `ValidateSet` bez mutantů WI-065/066 (`values-ignore-telemetry`, `dash-empty`); ty jdou jen přes env `WHATIF_ORACLE_MUTANT`. Sjednotit (rozšířit `ValidateSet`, nebo ho zrušit a nechat validaci klientu).~~ **Uzavřeno WI-082 (2026-12-02)**, review `agent_pool/shared/reviews/WI-082.md`.
 - `compile-check.ps1` leží v `tools/game-unity/`, worker WI-066 ho hledal v `tools/whatif-workshop/` a bránu vynechal. Doplnit cestu do skillu `wi-worker`/`wi-qa` (brány Unity ticketu).
 - Main checkout po merge Unity ticketu: `artifacts/wi015/build` je zastaralý → `zonio-preflight-selftest` FAIL 44/45 (znovu 2026-12-02 po WI-066; vyřešeno kopií buildu z worktree se stejným otiskem). Stejná příčina jako follow-up výše (selftest závislý na buildu).
 
@@ -180,7 +180,7 @@
 
 ## Z review WI-077 / WI-078 (2026-12-02)
 - `scripts/test.ps1` globuje jen `tools/assets/test_*.py`; `tools/assets/blender/test_kart_model.py` a `test_veg_lab_species.py` nejsou v `check.ps1` (WI-077 outbox).
-- `lab-oracle.ps1:73-80`: `expectUpstream: none` v `reality1` odmítne běh jako INVALID, když klient poslal POST — i `POST /v0/elevator/request` (ne Zonio). `kart-track-walk.json` proto běží `-Mode reality2`. Rozlišit Zonio POSTy od výtahu (WI-078 outbox).
+- ~~`lab-oracle.ps1:73-80`: `expectUpstream: none` v `reality1` odmítne běh jako INVALID, když klient poslal POST — i `POST /v0/elevator/request` (ne Zonio). `kart-track-walk.json` proto běží `-Mode reality2`. Rozlišit Zonio POSTy od výtahu (WI-078 outbox).~~ **Uzavřeno WI-082 (2026-12-02)**, review `agent_pool/shared/reviews/WI-082.md`.
 - Brief/acceptance WI-078 a WI-079 píšou `run-lab.ps1 -Scenario`; skutečný parametr je `-Oracle <cesta>` (opravit v šablonách briefů).
 - Oracle krok `elevator` volá `ElevatorPanel.Go` (panel je IMGUI `OnGUI`, raycast klik nejde); podmínkou je aktivní panel = hráč v dosahu dveří. Skutečný klik by chtěl uGUI panel.
 
@@ -190,7 +190,7 @@
 - `handling.default.json` motokáry: `suspension.naturalFrequencyHz 4.5`, `dampingRatio 0.65` (placeholder, nezměřeno) — kvůli dření `COL_body` o podlahu při 1,8 Hz.
 
 ## Z review WI-079 kolo 2 (2026-12-02)
-- Oracle `kart-drive.json` jede jen rovně (`hold W` 4,2 s); v 5 s narazí do bariéry 1. zatáčky a kolizní sféra `CameraRig` přitáhne kameru nad motokáru. Kamera u bariéry + oracle se zatáčením (celé kolo).
+- ~~Oracle `kart-drive.json` jede jen rovně (`hold W` 4,2 s); v 5 s narazí do bariéry 1. zatáčky a kolizní sféra `CameraRig` přitáhne kameru nad motokáru. Kamera u bariéry + oracle se zatáčením (celé kolo).~~ **Uzavřeno WI-082 (2026-12-02)**, review `agent_pool/shared/reviews/WI-082.md`.
 - `WorkshopKartBridge.TryEnterKart` čte `camera.default.json` (`LoadDefaultLocations`) při každém nasednutí → načíst jednou.
 
 ## Z pokynu trať v2 (2026-12-02 ~20:30)
