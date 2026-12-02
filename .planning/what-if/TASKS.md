@@ -1,6 +1,6 @@
 # What If — task index
 
-73 ticketů. Stavy a dependencies: `task_pool.json`; tento index i tickety generuje `python agent_pool/scripts/pool.py render`.
+74 ticketů. Stavy a dependencies: `task_pool.json`; tento index i tickety generuje `python agent_pool/scripts/pool.py render`.
 
 | Ticket | Stav | P | Fáze | Agent/model | Dependencies | Název |
 |---|---|---|---|---|---|---|
@@ -77,3 +77,4 @@
 | [WI-071](tasks/WI-071.md) | done | P2 | W3 | claude/sonnet | — | Znalostní vrstva: holý název C# symbolu vrátí zdrojový .cs v top 5; test-zonio-preflight v test.ps1 |
 | [WI-072](tasks/WI-072.md) | todo | P2 | W3 | claude/sonnet | WI-065 | Dílna: jednotka Zonio se staví na slot, ne na (0,0,0); screenshot štítku v oraclu |
 | [WI-073](tasks/WI-073.md) | todo | P2 | W3 | claude/sonnet | — | Dílna QA: měření a lab odmítnou build starší než zdroj (otisk zdrojů z build-client.ps1) |
+| [WI-074](tasks/WI-074.md) | todo | P2 | W3 | claude/sonnet | — | check.ps1: časový test RG-207 SurfaceSector.Sample bez falešných pádů pod souběžnou zátěží (rozpočet 1,5 ms beze změny) |

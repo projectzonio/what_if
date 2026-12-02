@@ -3607,7 +3607,41 @@
       ],
       "preferred_model": "sonnet",
       "write_scope": "tools/whatif-workshop/build-client.ps1, tools/whatif-workshop/env.ps1, tools/whatif-workshop/build-stamp.ps1, tools/whatif-workshop/run-lab.ps1, tools/whatif-workshop/measure-reality1.ps1, tools/whatif-workshop/measure-reality1-assembly.ps1, tools/whatif-workshop/test-build-stamp.ps1, scripts/test.ps1, .claude/skills/wi-qa/SKILL.md",
-      "risks": "Hash nad celým Assets by zahrnul soubory, které build mění (Workshop.unity) — proto jen skripty/asmdef. Jeden Unity build pro ověření (GPU krátce)."
+      "risks": "Hash nad celým Assets by zahrnul soubory, které build mění (Workshop.unity) — proto jen skripty/asmdef. Jeden Unity build pro ověření (GPU krátce).",
+      "dispatch": {
+        "job_id": "20261202T014611971747Z_WI-073",
+        "agent": "claude",
+        "model": "sonnet",
+        "status": "pending",
+        "created_at": "2026-12-02T01:46:11Z"
+      }
+    },
+    {
+      "phase": "W3",
+      "priority": "P2",
+      "status": "todo",
+      "preferred_agent": "claude",
+      "evidence": [],
+      "id": "WI-074",
+      "title": "check.ps1: časový test RG-207 SurfaceSector.Sample bez falešných pádů pod souběžnou zátěží (rozpočet 1,5 ms beze změny)",
+      "dependencies": [],
+      "role": "Implementation",
+      "effort": "XS",
+      "goal": "RG-207 `SurfaceSector.Sample median <= 1.5 ms` (tests/WhatIf.Planet.Surface.Tests/Program.cs:285-301) padá při souběžném check.ps1 (4 runnery naráz) a běžících workerech: WI-033, WI-039 (1,606 ms), WI-071 (1,849 ms); samostatně projde. Rozpočet zůstává, mění se jen odolnost měření.",
+      "scope": [
+        "tests/WhatIf.Planet.Surface.Tests/Program.cs, jen blok RG-207 timing."
+      ],
+      "acceptance": [
+        "Práh 1,5 ms beze změny; měření se opakuje až 3× (každé = medián 100 vzorků po warm-upu) a test projde, když aspoň jeden medián <= 1,5 ms; výstup vypíše všechny mediány (detail řádku Check). Hrubá regrese (všechny 3 > 1,5 ms) dál FAIL.",
+        "Ověření odolnosti: 3× check.ps1 za sebou při souběžném zatížení (např. druhý dotnet test běh / build-rag-index ve smyčce), RG-207 PASS ve všech; mediány do outboxu. Mutant: dočasně práh 0,01 ms → FAIL (necommitnout).",
+        "check.ps1, verify-hygiene.ps1, branch-scope.py exit 0."
+      ],
+      "verification": [
+        "Orchestrátor sám: check.ps1 pod souběžnou zátěží, mutant prahu."
+      ],
+      "preferred_model": "sonnet",
+      "write_scope": "tests/WhatIf.Planet.Surface.Tests/Program.cs",
+      "risks": "Nesmí zakrýt skutečnou regresi (proto min ze 3 mediánů, ne vyšší práh)."
     }
   ],
   "pool_path": "agent_pool",
