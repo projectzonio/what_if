@@ -9,8 +9,15 @@ namespace WhatIf.Workshop.Client
     public sealed class WorkshopMaterials
     {
         public readonly Material Slab, Ceiling, Column, Core, DoorPanel, DoorFrame, Stair, Facade, Ground, Asphalt, Barrier, Pit, Walkway;
+        public readonly Material Tire, Guardrail, TyreStripeRed, TyreStripeWhite, BridgeDeck;
 
-        public WorkshopMaterials(Shader shader)
+        public WorkshopMaterials(
+            Shader shader,
+            Material tire = null,
+            Material guardrail = null,
+            Material stripeRed = null,
+            Material stripeWhite = null,
+            Material bridgeDeck = null)
         {
             Slab = Make(shader, new Color(0.55f, 0.55f, 0.57f));
             Ceiling = Make(shader, new Color(0.82f, 0.82f, 0.84f));
@@ -25,16 +32,23 @@ namespace WhatIf.Workshop.Client
             Barrier = Make(shader, new Color(0.82f, 0.24f, 0.18f));
             Pit = Make(shader, new Color(0.36f, 0.42f, 0.50f));
             Walkway = Make(shader, new Color(0.88f, 0.78f, 0.28f));
+
+            // Clone tire.mat so instancing can be enabled without mutating the read-only asset in Assets/Materials/Car/.
+            Tire = tire != null ? new Material(tire) { enableInstancing = true } : Make(shader, new Color(0.10f, 0.10f, 0.11f));
+            Guardrail = guardrail != null ? guardrail : Make(shader, new Color(0.72f, 0.74f, 0.77f), 0.75f, 0.55f);
+            TyreStripeRed = stripeRed != null ? stripeRed : Make(shader, new Color(0.82f, 0.16f, 0.14f));
+            TyreStripeWhite = stripeWhite != null ? stripeWhite : Make(shader, new Color(0.90f, 0.90f, 0.90f));
+            BridgeDeck = bridgeDeck != null ? bridgeDeck : Make(shader, new Color(0.46f, 0.48f, 0.52f));
         }
 
-        static Material Make(Shader s, Color c)
+        static Material Make(Shader s, Color c, float metallic = 0f, float smoothness = 0f)
         {
             var m = new Material(s);
             // URP/Lit property names; harmless when a property does not exist on the shader.
             m.SetColor("_BaseColor", c);
             m.SetColor("_Color", c);
-            m.SetFloat("_Smoothness", 0f);
-            m.SetFloat("_Metallic", 0f);
+            m.SetFloat("_Smoothness", smoothness);
+            m.SetFloat("_Metallic", metallic);
             return m;
         }
     }
