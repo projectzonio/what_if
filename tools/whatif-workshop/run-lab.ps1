@@ -38,6 +38,7 @@ param(
     [ValidateSet('debug', 'info', 'warn', 'error')]
     [string]$LogLevel = 'info',           # server request log and client UI log
     [switch]$NoBuild,
+    [switch]$AllowStaleBuild,
     [switch]$MockReadOnly,                # run mock-zonio-upstream.mjs with MOCK_READONLY=1
     [string]$RepoRoot = '',               # default: the repo this script lives in
     [string]$ZonioEnvPath = '',           # optional override for zonio_app .env (WI-067 preflight)
@@ -57,6 +58,8 @@ function Get-UpstreamHealthUrl([string]$UpstreamKind, [string]$VizBaseUrl) {
 
 if ($FunctionsOnly) { return }
 
+. (Join-Path $PSScriptRoot 'build-stamp.ps1')
+
 if (-not $RepoRoot) { $RepoRoot = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path }
 $zonioRoot = 'D:\workspace\zonio_app'
 $zonioStackScript = Join-Path $zonioRoot 'tools\stack\zonio-stack.js'
@@ -67,6 +70,9 @@ $serverDll = Join-Path $RepoRoot 'artifacts\bin\WhatIf.Workshop.Server\release\W
 $dataDir = Join-Path $RepoRoot 'data\workshop'
 $modFile = if ($Mode -eq 'reality1') { Join-Path $dataDir 'modules.reality1.v0.json' } else { Join-Path $dataDir 'modules.v0.json' }
 if (-not $Exe) { $Exe = Join-Path $RepoRoot 'artifacts\wi015\build\WhatIfWorkshop.exe' }
+$buildDir = Split-Path -Parent $Exe
+$exeExists = Test-Path $Exe
+$stampCheck = if ($exeExists) { Test-ClientBuildStamp -Root $RepoRoot -BuildDir $buildDir } else { $null }
 $isOracle = [bool]$Oracle
 if ($isOracle) { $Oracle = (Resolve-Path $Oracle).Path; $Windowed = $true }
 if (-not $Preset) { $Preset = if ($isOracle) { 'none' } else { 'weather-contact-light' } }
@@ -106,7 +112,8 @@ $plan = @(
     "  Ports:      server $srvBase | upstream $vizBase (prefix /ai/v1) | Zonio app https://127.0.0.1:3000 (zonio only)",
     ("  Server:     dotnet $serverDll --port $ServerPort --state-dir $stateDir --data-dir $dataDir --modules-file $modFile" + $(if ($Mode -eq 'reality1') { " --zonio-upstream-url $vizBase --zonio-upstream-prefix /ai/v1" } else { '' }) + " --log-dir $RunDir --log-level $LogLevel" + $(if ($DashboardUrl) { " --zonio-dashboard-url $DashboardUrl" } else { '' })),
     "  Preset:     $Preset   Floor: $Floor",
-    "  Client:     $Exe (exists=$(Test-Path $Exe)) -logFile $playerLog (UI log player.ui.log) ${Resolution} windowed=$($Windowed.IsPresent)",
+    "  Client:     $Exe (exists=$exeExists) -logFile $playerLog (UI log player.ui.log) ${Resolution} windowed=$($Windowed.IsPresent)",
+    "  BuildStamp: $(if (-not $exeExists) { 'skipped (client not built)' } elseif ($stampCheck.status -eq 'ok') { "$($stampCheck.expectedStamp) ok" } elseif ($AllowStaleBuild) { "stale-allowed ($($stampCheck.status))" } else { "$($stampCheck.status) (expected $($stampCheck.expectedStamp))" })",
     "  Oracle:     $(if ($isOracle) { "$Oracle mutant=$(if ($OracleMutant) { $OracleMutant } else { '-' }) timeout=${OracleTimeoutS}s -> lab-oracle.ps1 -> $RunDir\oracle-result.json" } else { '-' })",
     "  Logs:       $serverLog | $(Join-Path $RunDir 'player.ui.log') | $playerLog | server.out.log | upstream logs",
     "  TEMP:       $tempDir (PD-007)",
@@ -115,6 +122,15 @@ $plan = @(
 $zonioPreflightScript = Join-Path $PSScriptRoot 'zonio-preflight.ps1'
 if ($DryRun) {
     $plan
+    if ($exeExists -and $stampCheck.status -ne 'ok') {
+        $stampMsg = Format-ClientBuildStampMessage $stampCheck
+        if ($AllowStaleBuild) {
+            Write-Warning "[lab] $stampMsg"
+        } else {
+            Write-Host $stampMsg
+            exit 3
+        }
+    }
     if ($Mode -eq 'reality1' -and $Upstream -eq 'zonio') {
         $pfArgs = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $zonioPreflightScript, '-Phase', 'env', '-DryRun')
         if ($ZonioEnvPath) { $pfArgs += @('-EnvPath', $ZonioEnvPath) }
@@ -151,6 +167,7 @@ function Wait-Until([scriptblock]$Cond, [int]$Tries = 40, [int]$SleepMs = 250) {
 $info = [ordered]@{
     schema = 'wi055-lab-run-1'; runId = $runId; runDir = $RunDir; mode = $Mode; upstream = $Upstream; mockReadOnly = $MockReadOnly.IsPresent; vizPort = $VizPort; serverPort = $ServerPort
     preset = $Preset; oracle = $Oracle; oracleMutant = $OracleMutant; exe = $Exe; startedUtc = (Get-Date).ToUniversalTime().ToString('o')
+    buildStamp = $null; buildStampHash = $null; buildStampActual = $null; buildStampChanged = @()
     upstreamReady = $false; serverReady = $false; started = @(); notes = @(); playerExit = $null; playerTimedOut = $false
 }
 function Save-Info { $info | ConvertTo-Json -Depth 5 | Set-Content -Encoding utf8 (Join-Path $RunDir 'run-info.json') }
@@ -167,6 +184,27 @@ $exitCode = 0
 Save-Info
 
 try {
+    # 0. Build stamp check (WI-073)
+    $info.buildStampHash = $stampCheck.expectedStamp
+    $info.buildStampActual = $stampCheck.actualStamp
+    $info.buildStampChanged = @($stampCheck.changedFiles)
+    if ($stampCheck.status -eq 'ok') {
+        $info.buildStamp = 'ok'
+        Write-Host "[lab] Build stamp: $($stampCheck.expectedStamp) ok"
+    }
+    elseif ($AllowStaleBuild) {
+        $info.buildStamp = 'stale-allowed'
+        $stampMsg = Format-ClientBuildStampMessage $stampCheck
+        $info.notes += "WARNING: $stampMsg"
+        Write-Warning "[lab] $stampMsg"
+    }
+    else {
+        $info.buildStamp = $stampCheck.status
+        Save-Info
+        throw (Format-ClientBuildStampMessage $stampCheck)
+    }
+    Save-Info
+
     # 1. Upstream (Reality 1 only)
     if ($Mode -eq 'reality1' -and $Upstream -eq 'none') {
         if (Test-TcpPort '127.0.0.1' $VizPort) { throw "-Upstream none but $vizBase is listening: the run would not be 'without upstream'. Stop it or choose -VizPort." }
