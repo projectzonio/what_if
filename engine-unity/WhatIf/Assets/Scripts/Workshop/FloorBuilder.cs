@@ -8,7 +8,7 @@ namespace WhatIf.Workshop.Client
     /// <summary>One flat-colour material per element type (WI-015: low-poly, "jeden materiál na typ"). Built at run time from one shader reference serialized in the scene.</summary>
     public sealed class WorkshopMaterials
     {
-        public readonly Material Slab, Ceiling, Column, Core, DoorPanel, DoorFrame, Stair, Facade, Ground;
+        public readonly Material Slab, Ceiling, Column, Core, DoorPanel, DoorFrame, Stair, Facade, Ground, Asphalt, Barrier, Pit, Walkway;
 
         public WorkshopMaterials(Shader shader)
         {
@@ -21,6 +21,10 @@ namespace WhatIf.Workshop.Client
             Stair = Make(shader, new Color(0.25f, 0.65f, 0.35f));
             Facade = Make(shader, new Color(0.62f, 0.70f, 0.78f));
             Ground = Make(shader, new Color(0.30f, 0.42f, 0.28f));
+            Asphalt = Make(shader, new Color(0.18f, 0.19f, 0.21f));
+            Barrier = Make(shader, new Color(0.82f, 0.24f, 0.18f));
+            Pit = Make(shader, new Color(0.36f, 0.42f, 0.50f));
+            Walkway = Make(shader, new Color(0.88f, 0.78f, 0.28f));
         }
 
         static Material Make(Shader s, Color c)
@@ -84,7 +88,7 @@ namespace WhatIf.Workshop.Client
         public const float DoorWidth = 2.0f, DoorHeight = 2.4f, FrameThickness = 0.30f, FrameDepth = 0.12f;   // návrh, nezměřeno (vizuální rozměry dveří)
         public const float FacadeThickness = 0.3f, WindowSill = 1.0f, WindowHeadroom = 1.0f;
 
-        public static GameObject Build(BuildingDef header, FloorDef floor, WorkshopMaterials mats)
+        public static GameObject Build(BuildingDef header, FloorDef floor, WorkshopMaterials mats, KartTrackDef track = null)
         {
             var root = new GameObject("Floor " + floor.index + " (" + floor.bandId + ")");
             float W = (float)header.width, D = (float)header.depth;
@@ -135,6 +139,7 @@ namespace WhatIf.Workshop.Client
             AddWall(wall, new Vector3(W * 0.5f, e + h * 0.5f, D - t * 0.5f), new Vector3(W, h, t));
             AddWall(wall, new Vector3(t * 0.5f, e + h * 0.5f, D * 0.5f), new Vector3(t, h, D));
             AddWall(wall, new Vector3(W - t * 0.5f, e + h * 0.5f, D * 0.5f), new Vector3(t, h, D));
+            if (track != null) KartTrackBuilder.Build(root, floor, track, mats);
             return root;
         }
 

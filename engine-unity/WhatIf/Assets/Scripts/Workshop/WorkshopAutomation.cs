@@ -439,10 +439,11 @@ namespace WhatIf.Workshop.Client
         IEnumerator Oracle()
         {
             var o = Boot.Options;
+            string activeMutant = !string.IsNullOrEmpty(o.OracleMutant) ? o.OracleMutant : (Environment.GetEnvironmentVariable("WHATIF_ORACLE_MUTANT") ?? "");
             var result = new OracleClientResult
             {
                 scenarioFile = o.OracleScenario ?? "",
-                mutant = o.OracleMutant ?? "",
+                mutant = activeMutant,
                 startedUtc = DateTime.UtcNow.ToString("o", CultureInfo.InvariantCulture),
                 serverLog = o.OracleServerLog ?? "",
                 playerLog = o.PlayerLogFile ?? "",
@@ -476,7 +477,7 @@ namespace WhatIf.Workshop.Client
             {
                 result.scenario = sc.name ?? "";
                 WorkshopUiLog.Info("oracle", "start scenario=" + sc.name + " file=" + o.OracleScenario + " steps=" + sc.steps.Length
-                    + " mutant=" + (string.IsNullOrEmpty(o.OracleMutant) ? "-" : o.OracleMutant) + " out=" + _oracleOut);
+                    + " mutant=" + (string.IsNullOrEmpty(activeMutant) ? "-" : activeMutant) + " out=" + _oracleOut);
                 float t0 = Time.realtimeSinceStartup;
                 for (int i = 0; i < sc.steps.Length; i++)
                 {
@@ -560,6 +561,8 @@ namespace WhatIf.Workshop.Client
                 case "key": StepKey(st); yield return null; break;
                 case "type": StepType(st); yield return null; break;
                 case "teleport": StepTeleport(st); yield return null; yield return null; break;
+                case "walk": yield return StepWalk(st); break;
+                case "elevator": StepElevator(st); yield return null; break;
                 case "expect": yield return StepExpect(st); break;
                 case "wait": yield return new WaitForSecondsRealtime(Mathf.Max(0f, st.timeoutS)); _stepDetail = "waited " + st.timeoutS.ToString("F1", CultureInfo.InvariantCulture) + " s"; break;
                 case "screenshot":
@@ -589,7 +592,8 @@ namespace WhatIf.Workshop.Client
 
             // let the panels build their lists from the first units snapshot before anything is clicked
             yield return new WaitForSecondsRealtime(1f);
-            if (!ApplyMutant(Boot.Options.OracleMutant, out string md)) { _stepOutcome = StepOutcome.Invalid; _stepDetail = md; yield break; }
+            string activeMutant = !string.IsNullOrEmpty(Boot.Options.OracleMutant) ? Boot.Options.OracleMutant : (Environment.GetEnvironmentVariable("WHATIF_ORACLE_MUTANT") ?? "");
+            if (!ApplyMutant(activeMutant, out string md)) { _stepOutcome = StepOutcome.Invalid; _stepDetail = md; yield break; }
             _baseUnits = Boot.Zonio != null ? ActiveUnits() : 0;
             _baseLinks = Boot.Zonio != null ? ActiveLinks() : 0;
             var s = Boot.Zonio != null ? Boot.Zonio.LatestState : null;
@@ -651,7 +655,16 @@ namespace WhatIf.Workshop.Client
                 var rt = img.rectTransform; rt.anchorMin = Vector2.zero; rt.anchorMax = Vector2.one; rt.offsetMin = Vector2.zero; rt.offsetMax = Vector2.zero;
                 detail = "MUTANT cover-popup applied (invisible blocker over the screen)";
             }
-            else { detail = "unknown mutant '" + mutant + "' (spawn-broken | cover-popup; old names create-no-listener | cover-build-panel)"; return false; }
+            else if (mutant == "kart-track-none")
+            {
+                Boot.SuppressKartTrack = true;
+                detail = "MUTANT kart-track-none applied (KartTrack will not be built)";
+            }
+            else if (mutant == "placement-ignore-slot" || mutant == "values-ignore-telemetry" || mutant == "dash-empty" || mutant == "empty-data")
+            {
+                detail = "MUTANT " + mutant + " delegated via WHATIF_ORACLE_MUTANT";
+            }
+            else { detail = "unknown mutant '" + mutant + "' (spawn-broken | cover-popup | kart-track-none; old names create-no-listener | cover-build-panel)"; return false; }
             WorkshopUiLog.Warn("oracle", detail);
             return true;
         }
@@ -716,6 +729,46 @@ namespace WhatIf.Workshop.Client
             float y = Boot.Floor != null ? (float)Boot.Floor.elevation : 0f;
             Boot.Walker.Teleport(new Vector3(st.x, y, st.z), st.yaw, st.pitch);
             _stepDetail = "teleport (" + st.x.ToString("F1", CultureInfo.InvariantCulture) + "," + st.z.ToString("F1", CultureInfo.InvariantCulture) + ") yaw=" + st.yaw.ToString("F0", CultureInfo.InvariantCulture);
+        }
+
+        /// <summary>Oracle step <c>walk</c>: walks the player using CharacterController collision toward (x, z) until within 0.35 m or timeout.</summary>
+        IEnumerator StepWalk(OracleStepDef st)
+        {
+            float timeout = st.timeoutS > 0f ? st.timeoutS : 15f;
+            var target = new Vector2(st.x, st.z);
+            Boot.Walker.AutoWalkTarget = target;
+            float t0 = Time.realtimeSinceStartup;
+            while (Time.realtimeSinceStartup - t0 < timeout)
+            {
+                Vector3 p = Boot.Walker.Feet;
+                if (Vector2.Distance(new Vector2(p.x, p.z), target) <= 0.35f)
+                {
+                    Boot.Walker.AutoWalkTarget = null;
+                    _stepDetail = "walked to (" + p.x.ToString("F2", CultureInfo.InvariantCulture) + "," + p.z.ToString("F2", CultureInfo.InvariantCulture) + ")";
+                    yield break;
+                }
+                yield return null;
+            }
+            Boot.Walker.AutoWalkTarget = null;
+            Vector3 end = Boot.Walker.Feet;
+            _stepOutcome = StepOutcome.Fail;
+            _stepDetail = "walk to (" + st.x.ToString("F1", CultureInfo.InvariantCulture) + "," + st.z.ToString("F1", CultureInfo.InvariantCulture)
+                + ") timed out at (" + end.x.ToString("F2", CultureInfo.InvariantCulture) + "," + end.z.ToString("F2", CultureInfo.InvariantCulture) + ")";
+        }
+
+        /// <summary>Oracle step <c>elevator</c>: rides the nearest elevator in reach through ElevatorPanel.Go(floor).</summary>
+        void StepElevator(OracleStepDef st)
+        {
+            if (Boot.Panel == null || Boot.Panel.Shaft == null)
+            {
+                _stepOutcome = StepOutcome.Fail;
+                _stepDetail = "elevator panel not active (player not within door reach)";
+                return;
+            }
+            MarkClick();
+            Boot.Panel.Target = st.floor;
+            Boot.Panel.Go(st.floor);
+            _stepDetail = "elevator " + Boot.Panel.Shaft.id + " -> floor " + st.floor;
         }
 
         static long FileLength(string path)
@@ -902,6 +955,8 @@ namespace WhatIf.Workshop.Client
                 case "inputText": return CmpStr(Boot.Console != null ? Boot.Console.InputText : "", op, val, out actual);
                 case "consolePending": return CmpInt(Boot.Console != null ? Boot.Console.Pending : int.MinValue, op, val, out actual);
                 case "commands": return CmpInt(Boot.Console != null ? Boot.Console.CommandsRun : int.MinValue, op, val, out actual);
+                case "floor": return CmpInt(Boot.CurrentIndex, op, val, out actual);
+                case "kartTrack": return CmpStr(Boot.CurrentTrack != null ? "true" : "false", op, val, out actual);
                 case "popup":
                     {
                         if (Boot.Console == null) { actual = "no console"; return -1; }
@@ -940,6 +995,25 @@ namespace WhatIf.Workshop.Client
                         actual = hit ? "found" : "not in " + tail.Length + " new bytes";
                         return hit ? 1 : 0;
                     }
+            }
+            if (key.StartsWith("posInRect(", StringComparison.Ordinal) && key.EndsWith(")", StringComparison.Ordinal))
+            {
+                string inner = key.Substring(10, key.Length - 11);
+                string[] parts = inner.Split(',');
+                if (parts.Length != 4
+                    || !float.TryParse(parts[0].Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out float rx0)
+                    || !float.TryParse(parts[1].Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out float rz0)
+                    || !float.TryParse(parts[2].Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out float rx1)
+                    || !float.TryParse(parts[3].Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out float rz1))
+                {
+                    actual = "invalid posInRect(x0,z0,x1,z1)";
+                    return -1;
+                }
+                Vector3 p = Boot.Walker.Feet;
+                bool inside = p.x >= rx0 && p.x <= rx1 && p.z >= rz0 && p.z <= rz1;
+                int res = CmpStr(inside ? "true" : "false", op, val, out actual);
+                actual = (inside ? "true" : "false") + " at (" + p.x.ToString("F2", CultureInfo.InvariantCulture) + "," + p.z.ToString("F2", CultureInfo.InvariantCulture) + ")";
+                return res;
             }
             if (key.StartsWith("text(", StringComparison.Ordinal) && key.EndsWith(")", StringComparison.Ordinal))
             {
@@ -1013,7 +1087,8 @@ namespace WhatIf.Workshop.Client
         public string note = "";
         public string key = "";      // WI-056 step "key"
         public string text = "";     // WI-056 step "type"
-        public float x, z, yaw, pitch;   // WI-056 step "teleport"
+        public float x, z, yaw, pitch;   // WI-056 step "teleport" / WI-078 step "walk"
+        public int floor;                // WI-078 step "elevator"
     }
 
     [Serializable]

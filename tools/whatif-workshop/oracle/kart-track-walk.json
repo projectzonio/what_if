@@ -1,0 +1,88 @@
+{
+  "schema": "wi055-oracle-1",
+  "name": "kart-track-walk",
+  "description": "WI-078: Player starts on floor 0, walks to elevator e1, rides to floor 5 via ElevatorPanel, walks along the marked walkway from the elevator landing through the pit-box doorway into the pit box, and captures 3 screenshots (elevator walkway view, pit box, straight with barriers).",
+  "expectUpstream": "none",
+  "timeoutS": 180,
+  "requires": [],
+  "steps": [
+    {
+      "type": "waitReady",
+      "timeoutS": 90
+    },
+    {
+      "type": "walk",
+      "x": 66.0,
+      "z": 49.0,
+      "timeoutS": 8,
+      "note": "Walk from spawn into e1 elevator door reach (<= 2 m)"
+    },
+    {
+      "type": "elevator",
+      "floor": 5,
+      "note": "Select floor 5 on ElevatorPanel"
+    },
+    {
+      "type": "expect",
+      "timeoutS": 15,
+      "checks": [
+        "floor=5",
+        "kartTrack=true"
+      ]
+    },
+    {
+      "type": "teleport",
+      "x": 66.0,
+      "z": 49.5,
+      "yaw": 160,
+      "pitch": 8,
+      "note": "Look south from elevator e1 landing along walkway toward pit box"
+    },
+    {
+      "type": "screenshot",
+      "name": "01-elevator-walkway"
+    },
+    {
+      "type": "walk",
+      "x": 66.0,
+      "z": 46.5,
+      "timeoutS": 8
+    },
+    {
+      "type": "walk",
+      "x": 80.0,
+      "z": 46.5,
+      "timeoutS": 10
+    },
+    {
+      "type": "walk",
+      "x": 80.0,
+      "z": 16.5,
+      "timeoutS": 15,
+      "note": "Walk through pit-box north doorway into pit box"
+    },
+    {
+      "type": "expect",
+      "timeoutS": 5,
+      "checks": [
+        "posInRect(68,13.5,92,19.5)=true"
+      ]
+    },
+    {
+      "type": "screenshot",
+      "name": "02-pitbox"
+    },
+    {
+      "type": "teleport",
+      "x": 80.0,
+      "z": 9.0,
+      "yaw": 90,
+      "pitch": 5,
+      "note": "View along south straight with left/right barriers and pit gap"
+    },
+    {
+      "type": "screenshot",
+      "name": "03-straight-barriers"
+    }
+  ]
+}

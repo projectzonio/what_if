@@ -15,6 +15,7 @@ namespace WhatIf.Workshop.Client
 
         public Transform Head;
         public Camera Cam;
+        public Vector2? AutoWalkTarget;
         CharacterController _cc;
         float _yaw, _pitch, _vy;
 
@@ -82,7 +83,18 @@ namespace WhatIf.Workshop.Client
             }
 
             Vector2 mv = Vector2.zero; bool run = false;
-            if (InputEnabled && !consoleHolds)
+            if (AutoWalkTarget.HasValue)
+            {
+                Vector2 diff = AutoWalkTarget.Value - new Vector2(transform.position.x, transform.position.z);
+                if (diff.sqrMagnitude > 0.04f)
+                {
+                    _yaw = Mathf.Atan2(diff.x, diff.y) * Mathf.Rad2Deg;
+                    _pitch = 0f;
+                    mv = Vector2.up;
+                    run = true;
+                }
+            }
+            else if (InputEnabled && !consoleHolds)
             {
                 if (Cursor.lockState == CursorLockMode.Locked)
                 {
