@@ -433,9 +433,31 @@ function excerptFor(chunk, termWeights, maxChars = DEFAULT_EXCERPT_CHARS) {
   };
 }
 
+// Symbol-name rule (WI-071): a bare type name typed as the query ("ZonioControlClient")
+// is a request for its definition, but BM25 prefers task/brief prose that repeats
+// the word. When the whole query is 1-2 tokens and one is a type/record/enum name
+// in the C# code graph (case-insensitive), chunks of the defining file that overlap
+// the definition lines get SYMBOL_RANK_BONUS. Value is a proposal, unmeasured
+// beyond the eval suite (about the size of a top BM25 score, 9-11).
+const SYMBOL_RANK_BONUS = 12;
+const SYMBOL_TYPE_KINDS = new Set(['class', 'struct', 'interface', 'enum', 'record']);
+function symbolDefinitionRanges(symbolGraph, query) {
+  if (!symbolGraph || !Array.isArray(symbolGraph.symbols)) return null;
+  const words = String(query).split(/[^A-Za-z0-9_]+/).filter(Boolean);
+  if (words.length < 1 || words.length > 2) return null;
+  const wanted = new Set(words.map((w) => w.toLowerCase()));
+  const byFile = new Map();
+  for (const sym of symbolGraph.symbols) {
+    if (!SYMBOL_TYPE_KINDS.has(sym.kind) || !wanted.has(String(sym.name).toLowerCase())) continue;
+    if (!byFile.has(sym.file)) byFile.set(sym.file, []);
+    byFile.get(sym.file).push([sym.line, sym.endLine || sym.line]);
+  }
+  return byFile.size ? byFile : null;
+}
+
 function search(ragIndex, query, top, {
   graph = true, maxPerSource = 2, filters = {},
-  excerptChars = DEFAULT_EXCERPT_CHARS,
+  excerptChars = DEFAULT_EXCERPT_CHARS, symbolGraph = null,
 } = {}) {
   const queryTokens = queryTokensOf(query);
   // termWeights includes every typed token (weight 1) plus cross-language/
@@ -465,8 +487,15 @@ function search(ragIndex, query, top, {
 
   const foldedQuery = asciiFold(query);
   const boostPaths = graph ? aliasMatchedPaths(buildGraphLookups(ragIndex.graph), query) : null;
+  const symbolRanges = symbolDefinitionRanges(symbolGraph, query);
   for (let docId = 0; docId < ragIndex.chunks.length; docId += 1) {
     const chunk = ragIndex.chunks[docId];
+    const ranges = symbolRanges && symbolRanges.get(chunk.sourcePath);
+    if (ranges && ranges.some(([a, z]) => chunk.startLine <= z && chunk.endLine >= a)) {
+      scores.set(docId, (scores.get(docId) || 0) + SYMBOL_RANK_BONUS);
+      if (!explanations.has(docId)) explanations.set(docId, []);
+      explanations.get(docId).push('symbol:definition');
+    }
     const haystack = asciiFold(`${chunk.sourcePath} ${chunk.section} ${chunk.text}`);
     if (haystack.includes(foldedQuery)) scores.set(docId, (scores.get(docId) || 0) + 1.5);
     if (boostPaths && boostPaths.has(chunk.sourcePath)) {
@@ -1087,8 +1116,9 @@ async function main() {
     console.log(`Warning: RAG index is stale (${staleBecause}). Rebuild: node tools/knowledge/build-rag-index.js`);
   }
   const excerptChars = args.excerptChars === undefined ? DEFAULT_EXCERPT_CHARS : args.excerptChars;
+  const symbolGraph = args.graph ? (loadFreshGraph().graph || null) : null;
   const results = search(ragIndex, args.query, args.top, {
-    graph: args.graph,
+    graph: args.graph, symbolGraph,
     filters: { status: args.status, knowledgeType: args.knowledgeType },
     excerptChars,
   });
@@ -1127,5 +1157,5 @@ if (require.main === module) {
 module.exports = {
   search, tokenize, queryTokensOf, graphNeighbors, buildGraphLookups,
   czechStem, expandQueryTerms, loadSynonymIndex, EXPANSION_WEIGHT,
-  excerptFor, DEFAULT_EXCERPT_CHARS, codeGraphCards, skillCards,
+  excerptFor, DEFAULT_EXCERPT_CHARS, codeGraphCards, search, symbolDefinitionRanges, skillCards,
 };

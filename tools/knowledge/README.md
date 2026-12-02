@@ -122,3 +122,6 @@ zamčení po zabitém procesu se smaže (pid + start procesu). Ověřeno: build/
 
 Další krok: #5–#7 (pool.py, heredoc, karta v AGENTS.md) — mimo tento běh. Wiki zatím jen tam, kde fakt nejde dát do nástroje
 (pasti KN5, rozsah determinismu). Unity ověření #1 po merge hotovo (orchestrátor 2026-10-11, df86eef): Game/Bench/Camera/Kn5 build → `git status` čistý, regrese pass (`agent_pool/agents/claude/logs/second-brain-orchestrator-integration.txt`).
+
+### Holý název C# typu (WI-071, 2026-12-02)
+Dotaz o 1-2 slovech, z nichž jedno je (bez ohledu na velikost písmen) název `class/struct/interface/enum/record` v `latest-code-graph.json`, dá chunkům definujícího souboru, které se překrývají s řádky definice (`symbols[].line..endLine`), bonus `SYMBOL_RANK_BONUS = 12` (`rag-query.js`, výpis `symbol:definition`). Důvod: BM25 jinak upřednostní tasky/briefy, které slovo opakují (`ZonioControlClient` mělo `.cs` mimo top 5). Metody a delší dotazy se nemění. Hodnota 12 je návrh, nezměřeno mimo eval suite (77 původních případů beze změny, 4 nové `symbol-name-*` = 81). Test: `python -X utf8 -I tools/knowledge/test_rag_symbol_rank.py`.
