@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Text;
 using UnityEngine;
 
@@ -186,10 +187,54 @@ namespace WhatIf.Workshop.Client
             ActiveDupontWireCount = 0;
         }
 
+        static SlotDef FindSlot(FloorDef floor, string slotId)
+        {
+            if (floor == null || floor.slots == null || string.IsNullOrEmpty(slotId)) return null;
+            for (int i = 0; i < floor.slots.Length; i++)
+            {
+                var s = floor.slots[i];
+                if (s != null && string.Equals(s.id, slotId, StringComparison.Ordinal)) return s;
+            }
+            return null;
+        }
+
+        static Vector3 ResolveUnitPosition(ZonioUnitDescriptor u, FloorDef floor, bool ignoreSlot, out SlotDef matchedSlot, out bool insideSlot)
+        {
+            const double EdgeMarginM = 0.5; // návrh, nezměřeno: clearance from slot edges/columns
+            matchedSlot = FindSlot(floor, u.placement.slotId);
+            Vector3 rawPos = new Vector3((float)u.placement.x, (float)u.placement.y, (float)u.placement.z);
+            Vector3 pos;
+            if (ignoreSlot || matchedSlot == null)
+            {
+                pos = rawPos;
+            }
+            else
+            {
+                bool hasInterior = matchedSlot.width > EdgeMarginM * 2.0 && matchedSlot.depth > EdgeMarginM * 2.0;
+                bool rawInInterior = hasInterior
+                    && u.placement.x >= matchedSlot.x + EdgeMarginM && u.placement.x <= matchedSlot.x + matchedSlot.width - EdgeMarginM
+                    && u.placement.z >= matchedSlot.z + EdgeMarginM && u.placement.z <= matchedSlot.z + matchedSlot.depth - EdgeMarginM;
+                pos = rawInInterior
+                    ? new Vector3((float)u.placement.x, (float)floor.elevation, (float)u.placement.z)
+                    : new Vector3((float)(matchedSlot.x + matchedSlot.width * 0.5), (float)floor.elevation, (float)(matchedSlot.z + matchedSlot.depth * 0.5));
+            }
+            insideSlot = matchedSlot != null
+                && pos.x > matchedSlot.x && pos.x < matchedSlot.x + matchedSlot.width
+                && pos.z > matchedSlot.z && pos.z < matchedSlot.z + matchedSlot.depth;
+            return pos;
+        }
+
         void Rebuild(int floorIndex)
         {
             ClearVisuals();
             if (_root == null || Zonio == null) return;
+
+            bool ignoreSlotMutant = string.Equals(Environment.GetEnvironmentVariable("WHATIF_ORACLE_MUTANT"), "placement-ignore-slot", StringComparison.Ordinal);
+            if (ignoreSlotMutant)
+            {
+                WorkshopUiLog.Warn("oracle", "MUTANT placement-ignore-slot active");
+            }
+            FloorDef floor = Boot != null ? Boot.Floor : null;
 
             var units = Zonio.Units;
             for (int i = 0; i < units.Count; i++)
@@ -197,7 +242,7 @@ namespace WhatIf.Workshop.Client
                 var u = units[i];
                 if (u == null || u.placement == null || u.placement.floorIndex != floorIndex) continue;
 
-                Vector3 pos = new Vector3((float)u.placement.x, (float)u.placement.y, (float)u.placement.z);
+                Vector3 pos = ResolveUnitPosition(u, floor, ignoreSlotMutant, out var matchedSlot, out bool insideSlot);
                 Quaternion rot = Quaternion.Euler(0f, (float)u.placement.yawDeg, 0f);
                 bool isRemoved = string.Equals(u.lifecycleState, "removed", StringComparison.OrdinalIgnoreCase);
 
@@ -215,6 +260,15 @@ namespace WhatIf.Workshop.Client
                 {
                     _builder?.BuildUnit(u, Zonio.BoardCatalog, unitGo.transform, _terminalPositions);
                     _floorUnitPos[u.unitId] = pos;
+                    if (matchedSlot != null)
+                    {
+                        WorkshopUiLog.Info("ui",
+                            "unit pos " + u.unitId + " slot=" + matchedSlot.id
+                            + " pos=(" + pos.x.ToString("F2", CultureInfo.InvariantCulture) + "," + pos.y.ToString("F2", CultureInfo.InvariantCulture) + "," + pos.z.ToString("F2", CultureInfo.InvariantCulture) + ")"
+                            + " slotRect=[" + matchedSlot.x.ToString("F2", CultureInfo.InvariantCulture) + ".." + (matchedSlot.x + matchedSlot.width).ToString("F2", CultureInfo.InvariantCulture)
+                            + "," + matchedSlot.z.ToString("F2", CultureInfo.InvariantCulture) + ".." + (matchedSlot.z + matchedSlot.depth).ToString("F2", CultureInfo.InvariantCulture) + "]"
+                            + " inside=" + (insideSlot ? "true" : "false"));
+                    }
                 }
 
                 var lblGo = new GameObject("Label");

@@ -1,0 +1,228 @@
+{
+  "schema": "wi055-oracle-1",
+  "name": "console-values-light",
+  "description": "WI-072 (replaces console-values-unreadable after ZONIO-REQ-001): //spawn light, //control {lastUnit} button press -> label and //values show relay ON with quality ok; second button press -> relay OFF; //remove. -Upstream none must give INVALID RUN.",
+  "timeoutS": 300,
+  "requires": [
+    "reality1",
+    "upstreamLive",
+    "canAssemble"
+  ],
+  "steps": [
+    {
+      "type": "waitReady",
+      "timeoutS": 90
+    },
+    {
+      "type": "key",
+      "key": "Return",
+      "note": "Enter opens the console"
+    },
+    {
+      "type": "expect",
+      "timeoutS": 3,
+      "checks": [
+        "consoleOpen=true",
+        "cursor=unlocked",
+        "uiLog~console open"
+      ]
+    },
+    {
+      "type": "type",
+      "text": "//spawn light"
+    },
+    {
+      "type": "key",
+      "key": "Return"
+    },
+    {
+      "type": "expect",
+      "timeoutS": 60,
+      "checks": [
+        "uiLog~console exec //spawn light",
+        "lastPostStatus>=200",
+        "lastPostStatus<=299",
+        "serverLog~POST /v0/zonio/units status=2",
+        "requestOperation~create",
+        "requestStatus=confirmed",
+        "unitsDelta=1",
+        "chat~OK u_",
+        "chat~light f0-"
+      ]
+    },
+    {
+      "type": "expect",
+      "timeoutS": 30,
+      "note": "light publishes initial state (OFF) via WS zonio-unit-telemetry",
+      "checks": [
+        "uiLog~unit label ",
+        "uiLog~relay "
+      ]
+    },
+    {
+      "type": "type",
+      "text": "//control {lastUnit} button press"
+    },
+    {
+      "type": "key",
+      "key": "Return"
+    },
+    {
+      "type": "expect",
+      "timeoutS": 15,
+      "checks": [
+        "uiLog~console exec //control",
+        "lastPostStatus>=200",
+        "lastPostStatus<=299",
+        "serverLog~/control status=2",
+        "chat~OK control u_",
+        "chat~HTTP 200",
+        "uiLog~control u_"
+      ]
+    },
+    {
+      "type": "expect",
+      "timeoutS": 30,
+      "note": "first button press toggles relay to ON",
+      "checks": [
+        "uiLog~unit label ",
+        "uiLog~relay ON"
+      ]
+    },
+    {
+      "type": "screenshot",
+      "name": "01-light-on"
+    },
+    {
+      "type": "type",
+      "text": "//values {lastUnit}"
+    },
+    {
+      "type": "key",
+      "key": "Return"
+    },
+    {
+      "type": "expect",
+      "timeoutS": 5,
+      "checks": [
+        "popupOpen=true",
+        "popup~Jednotka:",
+        "popup~light",
+        "popup~Telemetrie: ok",
+        "popup~relay = ON",
+        "chat~OK values u_"
+      ]
+    },
+    {
+      "type": "screenshot",
+      "name": "02-values-light-on"
+    },
+    {
+      "type": "key",
+      "key": "Escape"
+    },
+    {
+      "type": "expect",
+      "timeoutS": 3,
+      "checks": [
+        "popupOpen=false"
+      ]
+    },
+    {
+      "type": "type",
+      "text": "//control {lastUnit} button press"
+    },
+    {
+      "type": "key",
+      "key": "Return"
+    },
+    {
+      "type": "expect",
+      "timeoutS": 15,
+      "checks": [
+        "uiLog~console exec //control",
+        "lastPostStatus>=200",
+        "lastPostStatus<=299",
+        "serverLog~/control status=2",
+        "chat~OK control u_",
+        "chat~HTTP 200"
+      ]
+    },
+    {
+      "type": "expect",
+      "timeoutS": 30,
+      "note": "second button press toggles relay back to OFF",
+      "checks": [
+        "uiLog~unit label ",
+        "uiLog~relay OFF"
+      ]
+    },
+    {
+      "type": "screenshot",
+      "name": "03-light-off"
+    },
+    {
+      "type": "type",
+      "text": "//values {lastUnit}"
+    },
+    {
+      "type": "key",
+      "key": "Return"
+    },
+    {
+      "type": "expect",
+      "timeoutS": 5,
+      "checks": [
+        "popupOpen=true",
+        "popup~Jednotka:",
+        "popup~light",
+        "popup~Telemetrie: ok",
+        "popup~relay = OFF",
+        "chat~OK values u_"
+      ]
+    },
+    {
+      "type": "key",
+      "key": "Escape"
+    },
+    {
+      "type": "expect",
+      "timeoutS": 3,
+      "checks": [
+        "popupOpen=false"
+      ]
+    },
+    {
+      "type": "type",
+      "text": "//remove {lastUnit}"
+    },
+    {
+      "type": "key",
+      "key": "Return"
+    },
+    {
+      "type": "expect",
+      "timeoutS": 60,
+      "checks": [
+        "serverLog~/remove status=2",
+        "requestOperation~remove",
+        "requestStatus=confirmed",
+        "unitsDelta=0",
+        "linksDelta=0",
+        "chat~OK odebráno u_"
+      ]
+    },
+    {
+      "type": "key",
+      "key": "Escape"
+    },
+    {
+      "type": "expect",
+      "timeoutS": 3,
+      "checks": [
+        "consoleOpen=false",
+        "cursor=locked"
+      ]
+    }
+  ]
+}
