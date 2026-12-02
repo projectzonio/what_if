@@ -84,11 +84,11 @@
 2. **Odstranění závislosti `zonio-preflight-selftest` na `artifacts/wi015/build` (`BUG-08`):**
    - V `tools/whatif-workshop/test-zonio-preflight.ps1:70-78, 204-207` předávat `-Exe` na testovací stub/neexistující cestu (nebo v `run-lab.ps1 -DryRun` při chybějícím stampu na cizím buildu hlásit varování místo exit `3`, pokud testuje jen preflight env/parametry), aby `scripts/check.ps1` na `main` nepadal `44/45` jen kvůli neaktuálnímu git-ignored `artifacts/wi015/build`.
 3. **Pořadí kontroly build stampu před zamčením slotu (`BUG-09`):**
-   - V `measure-reality1.ps1` a `measure-reality1-assembly.ps1` přesunout `Assert-BuildStamp` před `Use-NotebookSlot`, aby zamítnutí starého buildu nezanechalo `.git/nightracer-slot.lock`.
+   - V `tools/whatif-workshop/measure-reality1.ps1:12-25`, `measure-reality1-assembly.ps1:13-26` a `env.ps1:3-5` (`Use-NotebookSlot`) oddělit zjištění cest (`$script:Root`, `$script:Exe`) a `Test-ClientBuildStamp` před převzetí `.git/nightracer-slot.lock`, aby zamítnutí starého buildu nezanechalo zámek viset.
 4. **Regresní offline scénář (`BUG-10`):**
    - Přidat `tools/whatif-workshop/oracle/console-dash-offline.json` (podle ad-hoc scénáře z WI-066: `requires: ["reality1"]`, `//dash`, kontrola `text(…/Body/BannerText)~UPSTREAM OFFLINE`, `Esc`) a otestovat pod `-Upstream none` / bez `waitReady` na živý upstream.
-5. **Oprava flaky testu `ZonioObserverTests.cs:142` (`BUG-14`):**
-   - Nahradit časový `Sleep`/timeout pevnou synchronizací na událost/stav observeru, aby test nepadal při souběžném `dotnet build` (`CURSOR_EVICTED … resync=False`).
+5. **Oprava flaky testu `ZonioObserverTests.cs:139-149` (`BUG-14`):**
+   - Nahradit křehký timeout `5000` ms v `WaitForStateAsync` (`tests/WhatIf.Workshop.Server.Tests/ZonioObserverTests.cs:139`) delším nebo event-driven čekáním na synchronizaci observeru, aby test nepadal při souběžném `dotnet build` (`CURSOR_EVICTED … resync=False`).
 6. **Doplnění skillů `.claude/skills/wi-qa/SKILL.md` a `.claude/skills/wi-worker/SKILL.md` (`BUG-06`, `BUG-11`, `BUG-12`):**
    - Do `wi-qa/SKILL.md`:
      - Přidat sekci **Jednopříkazový smoke / outcome běh pro reviewera (PD-009)**: worker dodá kompletní scénář `tools/whatif-workshop/oracle/<feature>.json` + přesný příkaz `run-lab.ps1` včetně mutantů; orchestrátor neskládá server/klienta z ručních `Invoke-WebRequest` smyček v chatu, ale spustí jeden příkaz (ideálně přes subagenta `wi-qa-run` po odblokování `ZONIO-REQ-002`).

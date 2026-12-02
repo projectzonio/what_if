@@ -39,7 +39,7 @@
 - **Dopad:** Veškerý průzkum, ověřování citací, rozbor logů i běhy QA oraclu probíhají v hlavním kontextu Opus `high` a nafukují ho na `140k–213k` tokenů. *(Pozn.: dle `zonio_app/tools/agents/usage-guard.js:145` subagent šetří kontext a týdenní váženou cenu, ale 5h okno může počítat inference 1:1 — proto delegovat jen objemnější průzkum/verifikaci, ne triviální jednočtení.)*
 
 ### BUG-03: Drobení rutinních kontrol do desítek samostatných `Bash`/`PowerShell` inferencí
-- **Kde:** workflow `wi-orchestrator` (`SKILL.md` §0, §1, §4) + absence složených gate skriptů v `tools/review/` a `tools/knowledge/`.
+- **Kde:** `.claude/skills/wi-orchestrator/SKILL.md:23-28, 34-40, 53-57` + absence složených gate skriptů v `tools/review/` a `tools/knowledge/`.
 - **Nález:** Orchestrátor volal `Bash` (`645×`) a `PowerShell` (`89×`) po jednom úkonu (`pool.py status`, `pool.py next`, `branch-scope.py`, `check.ps1`, `verify-hygiene.ps1`, `git merge-tree`, `trim-handover.py`, `audit-memory-layer.py`, `22×` `cat` na dočasné výstupy v `Temp/claude/...`). Navíc `end_handover` běží až v maximálně nafouknutém kontextu (`130k–213k`), takže `7,6 %` inferencí dělá `11,7 %` odhadované ceny.
 - **Dopad:** Průměrně ~`61` inferencí na jednu relaci orchestrátora (špičky `86`, `91`, `125`) a kvadraticky rostoucí `cache_read` (`90,33M`).
 
@@ -73,17 +73,17 @@
 - **Dopad:** Falešné selhání `check.ps1` na `main` při každém merge Unity ticketu a zbytečné opravné tahy orchestrátora.
 
 ### BUG-09: `measure-reality1*.ps1` kontrolují build stamp až po zamčení slotu notebooku
-- **Kde:** `tools/whatif-workshop/measure-reality1.ps1:14` (a `measure-reality1-assembly.ps1`); `agent_pool/shared/follow-ups.md:155`.
-- **Nález:** Kontrola `whatif-build-stamp.json` běží až po `Use-NotebookSlot`. Výjimka na zastaralém buildu nechá viset `.git/nightracer-slot.lock` do dalšího běhu.
+- **Kde:** `tools/whatif-workshop/env.ps1:3-5` (`Use-NotebookSlot` + `Assert-NoMeasureLock`), `tools/whatif-workshop/measure-reality1.ps1:12-25`, `tools/whatif-workshop/measure-reality1-assembly.ps1:13-26`; `agent_pool/shared/follow-ups.md:155`.
+- **Nález:** Oba měřicí skripty dot-sourcují `env.ps1` (ř. `12` / `13`), což na `env.ps1:4` okamžitě převezme `.git/nightracer-slot.lock`, ještě před voláním `Test-ClientBuildStamp` (`measure-reality1.ps1:15-25`, `measure-reality1-assembly.ps1:16-26`). Výjimka na zastaralém buildu nechá zámek viset do dalšího běhu.
 - **Dopad:** Zbytečné zamykání a falešné „stale lock“ stavy při QA měřeních.
 
 ### BUG-10: `oracle/console-dash.json` pod `-Upstream none` neověří offline obrazovku
-- **Kde:** `tools/whatif-workshop/oracle/console-dash.json`, `.claude/skills/wi-qa/SKILL.md:29`, `agent_pool/shared/follow-ups.md:164`, `agent_pool/shared/orchestrator-state.md:7`.
-- **Nález:** `console-dash.json` končí pod `-Upstream none` jako `INVALID RUN` už v `waitReady`, takže offline banner `UPSTREAM OFFLINE` neověřuje. V review WI-066 ho orchestrátor musel obcházet ad-hoc scénářem.
+- **Kde:** `tools/whatif-workshop/oracle/console-dash.json:6-15`, `.claude/skills/wi-qa/SKILL.md:29`, `agent_pool/shared/follow-ups.md:164`, `agent_pool/shared/orchestrator-state.md:7`.
+- **Nález:** `console-dash.json` má `requires: ["reality1", "upstreamLive", "canAssemble"]` a krok `waitReady` (`:6-15`), takže pod `-Upstream none` končí `INVALID RUN` a offline banner `UPSTREAM OFFLINE` neověří. V review WI-066 ho orchestrátor musel obcházet ad-hoc scénářem.
 - **Dopad:** Regrese offline stavu dashboardu není pokrytá stálým oracle scénářem.
 
 ### BUG-11: V `wi-qa` a `wi-worker` chybí cesta k `tools/game-unity/compile-check.ps1`
-- **Kde:** `.claude/skills/wi-qa/SKILL.md`, `.claude/skills/wi-worker/SKILL.md`, `agent_pool/shared/follow-ups.md:166`.
+- **Kde:** `.claude/skills/wi-qa/SKILL.md:17-22`, `.claude/skills/wi-worker/SKILL.md:25, 34`, `agent_pool/shared/follow-ups.md:166`.
 - **Nález:** Skript leží v `tools/game-unity/compile-check.ps1`, ale worker WI-066 ho hledal v `tools/whatif-workshop/` a bránu vynechal.
 - **Dopad:** Vynechaná kompilační brána u Unity ticketů a nutnost zásahu reviewerem.
 
@@ -101,8 +101,8 @@
 - **Nález:** `module.exports` obsahuje `search` dvakrát (ř. `1158` a `1160`).
 
 ### BUG-14: Flaky časový test `ZonioObserverTests.cs:142` pod zátěží CPU
-- **Kde:** `tests/WhatIf.Workshop.Server.Tests/ZonioObserverTests.cs:142`; `agent_pool/shared/follow-ups.md:131`.
-- **Nález:** Test čeká na pevný časový interval místo události, takže při souběžném buildu/zátěži padá (`CURSOR_EVICTED … resync=False`) a vyžaduje opakování `check.ps1` orchestrátorem.
+- **Kde:** `tests/WhatIf.Workshop.Server.Tests/ZonioObserverTests.cs:139-149` (`WaitForStateAsync(..., 5000)` + `check("CURSOR_EVICTED ...", ...)` na ř. `142`); `agent_pool/shared/follow-ups.md:131`.
+- **Nález:** Test čeká pevným timeoutem `5000` ms (`WaitForStateAsync` na ř. `139`), takže při souběžném `dotnet build` / zátěži CPU občas vyprší dřív (`CURSOR_EVICTED … resync=False`) a vyžaduje opakování `check.ps1` orchestrátorem.
 
 ---
 
