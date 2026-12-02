@@ -3915,7 +3915,7 @@
     {
       "phase": "W1",
       "priority": "P1",
-      "status": "in_progress",
+      "status": "review",
       "preferred_agent": "claude",
       "id": "WI-079",
       "title": "Motokára ve hře: import whatif-kart, lak body_paint z race_game, spawn v boxech, nasednutí od výtahu, jízda po trati",
@@ -3947,10 +3947,11 @@
         "job_id": "20261202T164312625879Z_WI-079",
         "agent": "claude",
         "model": "sonnet",
-        "status": "running",
+        "status": "complete",
         "created_at": "2026-12-02T16:43:12Z",
         "started_at": "2026-12-02T16:46:29Z",
-        "reworked_at": "2026-12-02T17:52:07Z"
+        "reworked_at": "2026-12-02T17:52:07Z",
+        "completed_at": "2026-12-02T18:06:19Z"
       },
       "history": [
         {
@@ -3970,7 +3971,11 @@
           ],
           "rework": true
         }
-      ]
+      ],
+      "evidence": [
+        "agent_pool/agents/claude/outbox/20261202T164312625879Z_WI-079.md"
+      ],
+      "evidence_branch": "agent/claude/WI-079"
     }
   ],
   "pool_path": "agent_pool",
