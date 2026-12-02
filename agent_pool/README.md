@@ -12,6 +12,7 @@ agent_pool/
   shared/reviews/              acceptance review orchestrátora
   shared/orchestrator-state.md předání orchestrace (## Resume here, ## Decisions inbox, ## Next step)
   shared/follow-ups.md         nálezy bez ticketu
+  shared/requests/             požadavky do jiných repozitářů (ZONIO-REQ-xxx; postup v README.md tam)
   agents/claude/{inbox,outbox,state,logs,memory}
   scripts/pool.py              status, rezervace, lifecycle, validace, next, handoff
 ```

@@ -17,3 +17,8 @@
 
 ## Hotovo, když
 `run-lab.ps1 -Upstream viz` + `telemetry-check.ps1` (what_if) ukáže u `light` po `button press` relay ON/OFF s `telemetryQuality=ok`. Reviewer what_if to spustí sám (PD-009) a pak WI-064 schválí.
+
+## Uzavřeno 2026-12-02 (orchestrátor what_if)
+- **Zonio:** simulace `8aadd31` (tap `mountInstance()` zachytí `[SEC] crypto v2, deviceId 0x…` → `inst.deviceId`, `decodeForDisplay` zkusí deviceId vlastníka, pak 0), `de94804` (stejná mezera v `link-bridge.mjs` a `world/mqtt-output-binding.mjs`). Zonio wiki `wiki/concept/crypto-protocol-v2-chip-id-nonce.md` § „FW Twin Lab MQTT tap“ (zonio_app `5b30ee2`, `c373457`). Obojí na HEAD simulace `436eca8` (`git merge-base --is-ancestor 8aadd31 HEAD`).
+- **Výsledkový test (reviewer sám):** `telemetry-check.ps1 -CheckStale` ve worktree WI-064 → exit 0 `VERDICT PASS` (`light relay OFF -> ON; quality=ok`, weather `temp=25.5 ok`, stale 13,3 s). WI-064 schválen (`agent_pool/shared/reviews/WI-064.md`).
+- **Dopady zpět:** weather je v labu dnes v28 (crypto v2) a parser ho čte; light v4 (`8280b9b`) zrušil vlastní `<base>/presence|lux` a lab `link-bridge` radar→light je s v4 mrtvý (zonio wiki, otevřené u nich) — relevantní pro tickety, které linkují světlo (WI-066/WI-072 brief). Postup požadavků: `agent_pool/shared/requests/README.md`.

@@ -1,6 +1,7 @@
 ---
 type: concept
 sources:
+  - agent_pool/shared/requests/README.md
   - tools/knowledge/export-sessions.js
   - tools/knowledge/rag-query.js
   - tools/review/README.md
@@ -15,7 +16,7 @@ sources:
   - tools/zonio-lab/test-reality1-live.ps1
   - experiments/zonio-lab-ab/REALITY1-LIVE-E2E.md
   - agent_pool/shared/reviews/WI-044.md
-updated: 2026-11-27
+updated: 2026-12-02
 last_verified: 2026-10-19
 status: implemented
 aliases:
@@ -70,3 +71,4 @@ Cesty jsou Windows absolutní; `Z` = `D:\workspace\zonio_app\tools`.
 - **Obsidian konvence** wiki: [[obsidian-wiki-conventions]].
 - **Audit instrukcí** (`Z\audits\instruction-duplicate-audit.js` — normalizované bloky, `Z\maintenance\lint-instruction-links.js` — existence cest v backtickách): myšlenky převzaté do `tools/knowledge/audit-memory-layer.py` (WI-054), kód ne; what_if navíc zná vlastníka pravidla, rozpory hodnot a INVALID RUN ([[memory-layer-hygiene]]).
 - **Pojmenovaní subagenti** (`D:\workspace\zonio_app\.claude\agents\zonio-explore.md`, `zonio-verify.md`): vzor pro `.claude/agents/wi-explore.md` a `wi-verify.md` (PD-008).
+- **Požadavky do `zonio_app` (ZONIO-REQ):** what_if do Zonia nezapisuje; změnu, na které stojí ticket, popíše požadavek v `agent_pool/shared/requests/` (postup `agent_pool/shared/requests/README.md`, první případ ZONIO-REQ-001 fw-lab crypto v2 → [[workshop-units]]).

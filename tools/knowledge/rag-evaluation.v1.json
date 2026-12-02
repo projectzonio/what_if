@@ -827,6 +827,17 @@
         "agent_pool/shared/reviews/WI-074.md"
       ],
       "top": 5
+    },
+    {
+      "id": "wi064-unit-telemetry",
+      "query": "telemetrie jednotky telemetryQuality unreadable stale zonio-unit-telemetry control button press fw-lab crypto v2 ZONIO-REQ",
+      "expectedAny": [
+        "wiki/entity/workshop-units.md",
+        "tools/whatif-workshop/telemetry-check.ps1",
+        "agent_pool/shared/reviews/WI-064.md",
+        "src/WhatIf.Workshop.Server/ZonioTelemetry.cs"
+      ],
+      "top": 5
     }
   ]
 }

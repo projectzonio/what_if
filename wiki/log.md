@@ -128,3 +128,7 @@
 ## 2026-12-02 — WI-074 review (orchestrátor)
 
 - [[what-if-planet-surface]]: sekce „Časový test `SurfaceSector.Sample` v `check.ps1`“ (až 3 mediány, řádek `INFO RG-207`, práh 1,5 ms návrh, nezměřeno); `sources:` + review WI-074; backlink z [[workflow-tools]]. RAG případ `wi074-rg207-retry`.
+
+## 2026-12-02 — WI-064 review, ZONIO-REQ-001 uzavřen (orchestrátor)
+
+- [[workshop-units]]: sekce „Per-unit telemetrie a ovládání jednotky (`WI-064`)“ a „Požadavky do zonio_app (ZONIO-REQ)“; `sources:` + `ZonioTelemetry.cs`, `ZonioTelemetryTests.cs`, `telemetry-check.ps1`, review WI-064, `agent_pool/shared/requests/README.md`, ZONIO-REQ-001, PROTOCOL-v0. Backlinky z [[workshop-console]], [[workshop-qa-lab]], [[external-tools-zonio]]. RAG případ `wi064-unit-telemetry`.

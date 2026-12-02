@@ -14,7 +14,14 @@ sources:
   - data/workshop/zonio-boards.v0.json
   - src/WhatIf.Workshop.Server/ZonioBoardCatalog.cs
   - tests/WhatIf.Workshop.Server.Tests/ZonioBoardCatalogTests.cs
-updated: 2026-12-01
+  - src/WhatIf.Workshop.Server/ZonioTelemetry.cs
+  - tests/WhatIf.Workshop.Server.Tests/ZonioTelemetryTests.cs
+  - tools/whatif-workshop/telemetry-check.ps1
+  - agent_pool/shared/reviews/WI-064.md
+  - agent_pool/shared/requests/README.md
+  - agent_pool/shared/requests/ZONIO-REQ-001-fw-lab-tap-deviceid.md
+  - architecture/workshop/PROTOCOL-v0.md
+updated: 2026-12-02
 status: provisional
 aliases:
   - zonio-unit-bridge
@@ -22,6 +29,10 @@ aliases:
   - katalog desek
   - board-catalog
   - obousměrné jednotky
+  - telemetrie jednotky
+  - zonio-unit-telemetry
+  - telemetry-check
+  - ZONIO-REQ
 ---
 
 # Dílna: obousměrné jednotky Zonio (most, katalog desek)
@@ -33,3 +44,13 @@ Součást [[workshop]] (rozcestník); rozdělení `WI-068`.
 
 - **Obousměrná vrstva v `WhatIf.Workshop.Server` (Krok 2, `WI-038`):** role `zonio-unit-bridge` (`"http-bridge-v1"`, aktivní pouze v `data/workshop/modules.reality1.v0.json`; Realita 2 vrací `404 zonio-observer-disabled`, absence bridge `404 zonio-unit-bridge-disabled`). `ZonioUnitRegistry` se napojuje na `ZonioReadObserver.PollObservedAsync`, probuje `/api/families` (jen při výchozím prefixu `/ai/v1`) nebo `<prefix>/families` a při `404`/`405` nastavuje `capabilities.canAssemble = false` (`501 write-upstream-readonly` při zachované čtecí větvi), rekonstruuje `units[]`/`links[]` s deterministickým umístěním sim-first jednotek na patře `0` a posílá `WS zonio-units-delta` (throttle `250 ms` / `4 Hz` — „návrh, nezměřeno“; při `NEW_RUN`/`CURSOR_EVICTED` okamžité `resetRequired = true`). `ZonioControlClient` + `ZonioRequestStore` obsluhují `GET /v0/zonio/units`, `POST /v0/zonio/units`, `POST /v0/zonio/units/{unitId}/remove`, `POST /v0/zonio/links`, `GET /v0/zonio/requests/{requestId}` + `WS zonio-request-status` s `idempotencyKey` (`^[A-Za-z0-9_.:-]{1,128}$` + SHA-256 kanonického těla -> `200` replay / `409` mismatch), `expectedRunId` (`409 run-mismatch`), kontrolou slotu (`409 slot-occupied`), atomickou perzistencí `zonio-units.v0.json` + `zonio-assembly-requests.v0.json` (retence `1000`, timeout `45 s` — „návrh, nezměřeno“), kill/restart obnovou proti prvnímu `snapshot` bez tichého opakování `fw.mount` a `403` pojistkami (`gate.configcmd.real`, `x-fwtwin-hw-token`, MAC mimo `AA:BB:CC:DD:EE:`, `base_topic` mimo `zonio/sim/...` nebo `> 63` B UTF-8). `src/WhatIf.Workshop/**` zůstává beze změny, `0` NuGet balíčků; opravena poznámka v `PROTOCOL-v0.md:5` a vše ověřeno v `ZonioUnitBridgeTests.cs`.
 - **Katalog desek/periferií a DTO (Krok 1, `WI-051`):** `data/workshop/zonio-boards.v0.json` pokrývá všech 6 SoC z `zrfw` (`esp32`, `esp32c3`, `esp32c6`, `esp32s3`, `esp8266`, `esp32s2`), `12` breakout modulů, `2` protoboardy (`breadboard-400`, `perfboard-50x70`) s roztečí `2,54 mm` a `18` mapování `familyBindings` (`dimensionsProvisional: true`, `notes` s označením `provisional` / `navrh, nezměřeno`). `ZonioBoardCatalog` (`src/WhatIf.Workshop.Server/ZonioBoardCatalog.cs`) validuje unikátnost ID/pinů a formát svorky `<unitId>:pin:<pinId>` (`FormatTerminalUid`), `WorkshopServerHost` vystavuje `GET /v0/zonio/board-catalog` (`200` v Realitě 1, `404 zonio-observer-disabled` v Realitě 2); `ProtocolModels.cs` a `ZonioModels.cs` zrcadlí `JsonUtility`-kompatibilní DTO bez `Dictionary`, ověřeno v `ZonioBoardCatalogTests.cs` + `compile-check.ps1`.
+
+## Per-unit telemetrie a ovládání jednotky (`WI-064`)
+- **Zdroj:** fw-lab `/ai/v1/events` `mqtt.publish` `data.plain` (bez MQTT klienta, bez NuGet — `research/claude/wi057-zonio-unit-telemetry.md` §3.1). Parser `ZonioTelemetry.cs` pro `weather`, `weather_c3`, `light`, `blind`, `contact_c3`, `ambient_light`; deskriptor jednotky nese `values[]`, `actuators[]`, `telemetryQuality` (`ok|stale|fault|unreadable`) a `lastTelemetryUtc`. Nečitelný payload je `unreadable`, nikdy `0`; `stale` po 15 s bez vzorku (návrh; přechod změřen 11,7 s a 13,3 s). Kontrakt: `architecture/workshop/PROTOCOL-v0.md` § 4 bod 6 a § 5.
+- **Ovládání:** `POST /v0/zonio/units/{unitId}/control` `{idempotencyKey, command}` → `/ai/v1/control` `fw.control` (např. `bme temp 25.5`, `button press`); request log ho zapisuje. Klient (konzole `//control`, `//values`) je [[workshop-console]] (`WI-065`).
+- **WS `zonio-unit-telemetry`:** jen při změně otisku hodnot/kvality, max 1× / 250 ms / jednotku; změřeno (review WI-064, 30 s) max 1 zpráva/s, min. mezera 1991 ms — limit dává kadence upstreamu, kódový throttle se živě neuplatní (bez unit testu, follow-up). Vzorek neposílá `zonio-units-delta`.
+- **Výsledkový test bez Unity:** `tools/whatif-workshop/telemetry-check.ps1` (spustí nebo připojí viz :4175 a server :5280, postaví `weather` + `light`, PASS / FAIL / INVALID RUN do `telemetry-result.json`); patří k [[workshop-qa-lab]].
+- **Crypto v2:** do 2026-12-02 byly `light`, `blind`, `contact_c3`, `ambient_light` (a weather od v28) `unreadable`, protože fw-lab tap dešifroval s deviceId 0. Oprava v `zonio_app` (simulace `8aadd31`, link-bridge a world binding `de94804`) přišla přes požadavek ZONIO-REQ-001; `wi057-zonio-unit-telemetry.md:67` („všech 6 rodin čitelných“) platí až od ní.
+
+## Požadavky do zonio_app (ZONIO-REQ)
+what_if do `zonio_app` nezapisuje. Když ticket stojí na změně v Zoniu, orchestrátor napíše požadavek do `agent_pool/shared/requests/` a zonio relace ho vyřídí ve svém repu; postup (formát, předání, uzavření výsledkovým testem what_if) vlastní `agent_pool/shared/requests/README.md`. První případ ZONIO-REQ-001 (2026-12-01 → 2026-12-02) odblokoval `WI-064` → `WI-065` → `WI-066`/`WI-072`. Zonio stranu (crypto v2, twiny, light v4) popisuje zonio wiki `wiki/concept/crypto-protocol-v2-chip-id-nonce.md`; nástroje Zonia používané z what_if: [[external-tools-zonio]].

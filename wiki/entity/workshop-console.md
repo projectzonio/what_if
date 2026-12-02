@@ -1,6 +1,7 @@
 ---
 type: entity
 sources:
+  - agent_pool/shared/reviews/WI-064.md
   - engine-unity/WhatIf/Assets/Scripts/Workshop/Console/ConsoleRegistry.cs
   - engine-unity/WhatIf/Assets/Scripts/Workshop/Console/ConsoleActions.cs
   - engine-unity/WhatIf/Assets/Scripts/Workshop/Console/ConsoleCommands.cs
@@ -13,7 +14,7 @@ sources:
   - tools/whatif-workshop/oracle/console-readonly.json
   - agent_pool/shared/reviews/WI-056.md
   - agent_pool/shared/reviews/WI-067.md
-updated: 2026-12-01
+updated: 2026-12-02
 status: implemented
 aliases:
   - konzole Dílny
@@ -47,3 +48,4 @@ Součást [[workshop]]; QA postup [[agent-skills]] (skill `wi-qa`).
 ## Preflight `-Upstream zonio` (WI-067, v reworku)
 - `tools/whatif-workshop/zonio-preflight.ps1`: fáze `env` porovná host z `MQTT_BROKER_URL` v `zonio_app/vanilla_v1.11/.env` s lokálními IPv4 (nesoulad = INVALID RUN + `sync-bench-ip.js --dry-run` / `--ip`), fáze `post` klasifikuje TCP/TLS/401/403/ready do `preflight.json`. `.env` nikdy nepřepisuje.
 - Past (měřeno 2026-12-01): Windows vrací `ConnectionRefused` na zavřený loopback port až po ~2,05 s — sonda s timeoutem 2000 ms hlásí mylně `timeout` (týká se i serverového `DashboardProbe`).
+- **Data pro `//values` a `//control` (`WI-064`):** telemetrie a `POST /v0/zonio/units/{id}/control` na serveru — [[workshop-units]] § Per-unit telemetrie; od ZONIO-REQ-001 (2026-12-02) jsou čitelné i crypto v2 rodiny (`light`, `blind`, `contact_c3`, `ambient_light`), takže scénář `console-values-unreadable.json` s `light` už `unreadable` neukáže.
