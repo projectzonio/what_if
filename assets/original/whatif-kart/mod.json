@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 0,
+  "draft": true,
+  "id": "whatif-kart",
+  "type": "car",
+  "name": "What If original racing kart",
+  "version": "0.1.0",
+  "author": "Gemini 4 Hydrogen High (agent claude) for the What If owner, ticket WI-077",
+  "license": {
+    "origin": "original",
+    "note": "Procedurally generated from scratch by tools/assets/blender/kart_model.py; see PROVENANCE.json. No third-party input."
+  },
+  "intendedUse": {
+    "personal": true,
+    "noncommercial": true,
+    "redistribution": false
+  },
+  "provenance": "PROVENANCE.json",
+  "vehicle": "vehicle.json"
+}

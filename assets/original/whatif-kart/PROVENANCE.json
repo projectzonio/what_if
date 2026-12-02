@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "asset_id": "whatif-kart",
+  "title": "What If original procedural racing kart (WI-077)",
+  "author": "Gemini 4 Hydrogen High (agent claude) for the What If owner, ticket WI-077",
+  "origin": "original",
+  "created_on": "2026-12-02",
+  "generator": "tools/assets/blender/kart_model.py",
+  "generator_version": "1.0.0",
+  "tools": [
+    "Blender 5.2.2 LTS (bpy, bmesh, glTF 2.0 exporter)",
+    "Python 3.13.13 (standard library)",
+    "tools/assets/blender/kart_model.py v1.0.0"
+  ],
+  "source_files": [],
+  "third_party_inputs": [],
+  "rights_note": "All geometry, materials and vehicle parameters are procedurally generated from scratch by kart_model.py; no external model, texture, scan, KN5 or brand reference was used."
+}
