@@ -26,5 +26,9 @@
   "aero": {
     "dragArea": 0.42,
     "downforceArea": 0.0
+  },
+  "suspension": {
+    "naturalFrequencyHz": 4.5,
+    "dampingRatio": 0.65
   }
 }

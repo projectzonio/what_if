@@ -121,7 +121,19 @@ namespace WhatIf.Workshop.Client
                 GUI.Label(new Rect(20, 14, 880, 172), _hudContent, _small);
                 bool consoleOpen = Boot.Console != null && Boot.Console.IsOpen;
                 if (Boot.Phase == WorkshopBootstrap.PhaseKind.Ready && Boot.Panel != null && Boot.Panel.Shaft == null && !consoleOpen)
-                    GUI.Label(new Rect(vw * 0.5f - 300, VH - 60, 600, 40), _hintContent, _small);
+                {
+                    string kartHint = Boot.KartHost != null ? Boot.KartHost.HudHint : "";
+                    if (!string.IsNullOrEmpty(kartHint))
+                    {
+                        _hintContent.text = kartHint;
+                        GUI.Label(new Rect(vw * 0.5f - 320, VH - 60, 640, 40), _hintContent, _small);
+                    }
+                    else
+                    {
+                        _hintContent.text = "WASD chůze, Shift běh, myš; k dveřím výtahu = výběr patra";
+                        GUI.Label(new Rect(vw * 0.5f - 300, VH - 60, 600, 40), _hintContent, _small);
+                    }
+                }
             }
             EndScaled();
         }

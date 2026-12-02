@@ -559,6 +559,7 @@ namespace WhatIf.Workshop.Client
                     yield return null;
                     break;
                 case "key": StepKey(st); yield return null; break;
+                case "hold": yield return StepHold(st); break;
                 case "type": StepType(st); yield return null; break;
                 case "teleport": StepTeleport(st); yield return null; yield return null; break;
                 case "walk": yield return StepWalk(st); break;
@@ -660,6 +661,12 @@ namespace WhatIf.Workshop.Client
                 Boot.SuppressKartTrack = true;
                 detail = "MUTANT kart-track-none applied (KartTrack will not be built)";
             }
+            else if (mutant == "kart-enter-ignored")
+            {
+                if (Boot.KartHost == null) { detail = "mutant target missing: KartHost"; return false; }
+                Boot.KartHost.SetMutantEnterIgnored(true);
+                detail = "MUTANT kart-enter-ignored applied (F enter ignored)";
+            }
             else if (mutant == "placement-ignore-slot" || mutant == "values-ignore-telemetry" || mutant == "dash-empty" || mutant == "empty-data")
             {
                 detail = "MUTANT " + mutant + " delegated via WHATIF_ORACLE_MUTANT";
@@ -684,11 +691,22 @@ namespace WhatIf.Workshop.Client
         /// <summary>Oracle step <c>key</c>: one key to the console, through the same <see cref="ConsoleView.HandleKey"/> the keyboard uses. Marks the baselines like a click (a command is the action).</summary>
         void StepKey(OracleStepDef st)
         {
-            var con = Boot.Console;
-            if (con == null) { _stepOutcome = StepOutcome.Invalid; _stepDetail = "no console in this client"; return; }
             KeyCode k;
             try { k = (KeyCode)Enum.Parse(typeof(KeyCode), st.key ?? "", true); }
             catch (ArgumentException) { _stepOutcome = StepOutcome.Invalid; _stepDetail = "unknown key '" + st.key + "'"; return; }
+
+            var con = Boot.Console;
+            if (k == KeyCode.F && Boot.KartHost != null && Boot.KartHost.HasKart && (con == null || !con.IsOpen))
+            {
+                MarkClick();
+                bool ok = Boot.KartHost.IsDriving ? Boot.KartHost.TryExitKart() : Boot.KartHost.TryEnterKart();
+                _stepDetail = "kart key F " + (ok ? "handled" : "ignored") + " (driving=" + Boot.KartHost.IsDriving + ", near=" + Boot.KartHost.IsNearKart + ")";
+                if (st.expectBlocked && ok) { _stepOutcome = StepOutcome.Fail; _stepDetail = "expected kart F to be ignored, it succeeded"; }
+                else if (!st.expectBlocked && !ok) { _stepOutcome = StepOutcome.Fail; _stepDetail = "kart F ignored (near=" + Boot.KartHost.IsNearKart + ")"; }
+                return;
+            }
+
+            if (con == null) { _stepOutcome = StepOutcome.Invalid; _stepDetail = "no console in this client"; return; }
             MarkClick();
             string before = "open=" + con.IsOpen + " popup=" + con.PopupOpen;
             bool used = con.HandleKey(k);
@@ -957,6 +975,9 @@ namespace WhatIf.Workshop.Client
                 case "commands": return CmpInt(Boot.Console != null ? Boot.Console.CommandsRun : int.MinValue, op, val, out actual);
                 case "floor": return CmpInt(Boot.CurrentIndex, op, val, out actual);
                 case "kartTrack": return CmpStr(Boot.CurrentTrack != null ? "true" : "false", op, val, out actual);
+                case "driving": return CmpStr(Boot.KartHost != null && Boot.KartHost.IsDriving ? "true" : "false", op, val, out actual);
+                case "kartStuck": return CmpStr(Boot.KartHost != null && Boot.KartHost.StuckTriggered ? "true" : "false", op, val, out actual);
+                case "kartDistance": return CmpFloat(Boot.KartHost != null ? Boot.KartHost.DistanceAlongTrackMeters : float.NaN, op, val, out actual);
                 case "popup":
                     {
                         if (Boot.Console == null) { actual = "no console"; return -1; }
@@ -1045,6 +1066,41 @@ namespace WhatIf.Workshop.Client
             bool ok = op == "=" ? a == b : op == "!=" ? a != b : op == ">=" ? a >= b : op == "<=" ? a <= b : false;
             if (op == "~") { actual = "~ is not defined for numbers"; return -1; }
             return ok ? 1 : 0;
+        }
+
+        static int CmpFloat(float a, string op, string val, out string actual)
+        {
+            actual = float.IsNaN(a) ? "(no kart)" : a.ToString("F2", CultureInfo.InvariantCulture);
+            if (!float.TryParse(val, NumberStyles.Float, CultureInfo.InvariantCulture, out float b)) { actual = "value '" + val + "' is not a number"; return -1; }
+            if (float.IsNaN(a)) return 0;
+            if (op == "~") { actual = "~ is not defined for numbers"; return -1; }
+            bool ok = op == "=" ? Mathf.Approximately(a, b) : op == "!=" ? !Mathf.Approximately(a, b) : op == ">=" ? a >= b : op == "<=" ? a <= b : false;
+            return ok ? 1 : 0;
+        }
+
+        IEnumerator StepHold(OracleStepDef st)
+        {
+            if (Boot.KartHost == null) { _stepOutcome = StepOutcome.Invalid; _stepDetail = "no KartHost in this client"; yield break; }
+            string raw = st.key ?? "";
+            string[] parts = raw.Split(new[] { '+', ',' }, StringSplitOptions.RemoveEmptyEntries);
+            if (parts.Length == 0) { _stepOutcome = StepOutcome.Invalid; _stepDetail = "hold requires key"; yield break; }
+            var keys = new KeyCode[parts.Length];
+            for (int i = 0; i < parts.Length; i++)
+            {
+                if (!Enum.TryParse(parts[i].Trim(), true, out keys[i]))
+                {
+                    _stepOutcome = StepOutcome.Invalid;
+                    _stepDetail = "unknown key '" + parts[i].Trim() + "'";
+                    yield break;
+                }
+            }
+            for (int i = 0; i < keys.Length; i++) Boot.KartHost.SetHeldKey(keys[i], true);
+            float dur = Mathf.Max(0f, st.timeoutS);
+            float t0 = Time.realtimeSinceStartup;
+            while (Time.realtimeSinceStartup - t0 < dur) yield return null;
+            for (int i = 0; i < keys.Length; i++) Boot.KartHost.SetHeldKey(keys[i], false);
+            _stepDetail = "held " + raw + " for " + dur.ToString("F2", CultureInfo.InvariantCulture) + " s (dist="
+                + Boot.KartHost.DistanceAlongTrackMeters.ToString("F2", CultureInfo.InvariantCulture) + "m, stuck=" + Boot.KartHost.StuckTriggered + ")";
         }
 
         static int CmpStr(string a, string op, string val, out string actual)

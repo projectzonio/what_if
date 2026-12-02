@@ -26,6 +26,8 @@ namespace WhatIf.Workshop.Client
         public BuildingDef Header;      // header only: floors[] without columns / slots
         public FloorDef Floor;          // the one floor that exists
         public KartTrackDef CurrentTrack { get; private set; }
+        public IKartHost KartHost;
+        public event Action<FloorDef, KartTrackDef> FloorShown;
         public bool SuppressKartTrack;
         public PhaseKind Phase = PhaseKind.Connecting;
         public string ErrorText = "";
@@ -152,6 +154,7 @@ namespace WhatIf.Workshop.Client
             Floor = floor;
             CurrentTrack = !SuppressKartTrack && IsKartTrackFloor(floor) ? KartTrackGenerator.Generate(Header, floor) : null;
             _floorGo = FloorBuilder.Build(Header, floor, _mats, CurrentTrack);
+            if (FloorShown != null) FloorShown(floor, CurrentTrack);
         }
 
         static bool IsKartTrackFloor(FloorDef floor)
