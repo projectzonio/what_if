@@ -25,6 +25,7 @@ foreach ($t in (Get-ChildItem (Join-Path $script:RepoRoot 'tools/assets') -Filte
 }
 $runners += @{ Name = 'wait-run-selftest'; Cmd = 'powershell'; Args = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', 'tools/review/test_wait_run.ps1') }
 $runners += @{ Name = 'zonio-preflight-selftest'; Cmd = 'powershell'; Args = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', 'tools/whatif-workshop/test-zonio-preflight.ps1') }   # WI-071: 37 hermetic checks (WI-067)
+$runners += @{ Name = 'build-stamp-selftest'; Cmd = 'powershell'; Args = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', 'tools/whatif-workshop/test-build-stamp.ps1') }   # WI-073: hermetic build-stamp checks
 if ((Test-Path (Join-Path $script:RepoRoot 'rust/Cargo.toml')) -and (Test-Path 'D:\tools\rust\cargo\bin\cargo.exe')) {   # D: windows-gnu toolchain (same values as D:\tools\rust\env.ps1); the rustup in C:\Users has no linker
     $env:RUSTUP_HOME = 'D:\tools\rust\rustup'; $env:CARGO_HOME = 'D:\tools\rust\cargo'; $env:PATH = 'D:\tools\rust\cargo\bin;' + $env:PATH
 }

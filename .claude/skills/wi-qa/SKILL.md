@@ -41,3 +41,4 @@ One line = `<UTC ISO ms> <LEVEL> <category> <text>`, same shape on server (`src/
 - `-Upstream none` refuses to start when something listens on `-VizPort` (the run would not be "without upstream").
 - `mock-zonio-upstream.mjs` reads its port only from `MOCK_ZONIO_PORT` (line 4); run-lab sets it.
 - Windows: a TCP connect to a closed loopback port answers as `timeout` after ~2 s, not "refused" (measured in the server tests, WI-055).
+- Měření/oracle na buildu bez shodného otisku (`whatif-build-stamp.json`) = INVALID RUN; `-AllowStaleBuild` jen pro diagnózu, nikdy jako důkaz acceptance (WI-073).
