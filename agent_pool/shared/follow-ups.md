@@ -145,3 +145,10 @@
 - Holé názvy symbolů v `rag-query` → WI-071; `test-zonio-preflight.ps1` do `scripts/test.ps1` → WI-071.
 - Po merge WI-065: `oracle/console-basic.json:43` (zástupný text `//values`); `console-values-unreadable.json` po opravě ZONIO-REQ-001 nahradit scénářem „light ok“.
 - WI-066: závislost na WI-065 ponechána (potřebuje klientské DTO telemetrie z WI-065); WI-065 se merguje až po WI-064 `done`.
+
+## Z review WI-070/WI-071 (2026-12-02)
+- `--workshop-measure` (`frametime.json`) vypisuje `gc_gen0_collections` = `gc_gen1_collections` = `gc_gen2_collections` ve všech bězích (např. 20/20/20, 94/94/94) — podezřelý výpis (stejná proměnná?), ne fyzika; najít místo zápisu v `engine-unity/WhatIf/Assets/Scripts/Workshop/**` a opravit.
+- Měřicí skripty (`measure-reality1*.ps1`, `run-lab.ps1 -NoBuild`) neověří, že build je novější než zdroj: WI-070 měřil `Assembly-CSharp.dll` 02:04 proti `WorkshopHud.cs` 02:11. Varování/odmítnutí při `Assembly-CSharp.dll` starším než nejnovější `.cs` v `engine-unity/WhatIf/Assets/Scripts/Workshop/**`; řádek do `wi-qa`.
+- Flaky časový práh `WhatIf.Planet.Surface.Tests` `SurfaceSector.Sample median <= 1.5 ms` (1,849 ms při souběžné zátěži, outbox WI-071) — práh pod zátěží, nebo opakovat měření.
+- Nit: `tools/knowledge/rag-query.js` `module.exports` uvádí `search` dvakrát.
+- `ElevatorPanel` s aktivním panelem (u dveří) nezměřen (gen0/P95) — po WI-072 (jednotka na slotu) přidat do měření teleport ke dveřím.

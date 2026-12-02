@@ -3471,10 +3471,11 @@
     {
       "phase": "W3",
       "priority": "P2",
-      "status": "review",
+      "status": "done",
       "preferred_agent": "claude",
       "evidence": [
-        "agent_pool/agents/claude/outbox/20261202T005611387414Z_WI-070.md"
+        "agent_pool/agents/claude/outbox/20261202T005611387414Z_WI-070.md",
+        "agent_pool/shared/reviews/WI-070.md"
       ],
       "id": "WI-070",
       "title": "Dílna HUD: bez per-frame alokací v OnGUI a nápověda nepřekrývá konzoli",
@@ -3506,7 +3507,8 @@
         "started_at": "2026-12-02T00:57:22Z",
         "completed_at": "2026-12-02T01:22:37Z"
       },
-      "evidence_branch": "agent/claude/WI-070"
+      "reviewer": "claude-opus-orchestrator",
+      "reviewed_at": "2026-12-02T01:39:15Z"
     },
     {
       "phase": "W3",

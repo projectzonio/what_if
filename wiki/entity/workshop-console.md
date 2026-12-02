@@ -42,6 +42,7 @@ Součást [[workshop]]; QA postup [[agent-skills]] (skill `wi-qa`).
 - Scénáře `tools/whatif-workshop/oracle/console-{basic,keys-errors,links,readonly,reality2,beacon}.json`; mutant `create-no-listener` (= rozbitý `//spawn`, alias `spawn-broken`) musí dát FAIL, `-Upstream none` INVALID RUN.
 - Read-only běh (T19): mock `MOCK_READONLY=1` na portu 4175 + `run-lab.ps1 -Upstream viz` (přepínač `-MockReadOnly` přidává WI-067 rework).
 - Limit: oracle neposílá OS klávesy — reálné psaní ověřuje uživatel.
+- Výkon: konzole **není** zdrojem gen0 kolekcí (WI-065 bisect); byl jím IMGUI text HUD, opraveno WI-070 ([[workshop-client]] § HUD). Od WI-070 se spodní nápověda HUD při otevřené konzoli nekreslí.
 
 ## Preflight `-Upstream zonio` (WI-067, v reworku)
 - `tools/whatif-workshop/zonio-preflight.ps1`: fáze `env` porovná host z `MQTT_BROKER_URL` v `zonio_app/vanilla_v1.11/.env` s lokálními IPv4 (nesoulad = INVALID RUN + `sync-bench-ip.js --dry-run` / `--ip`), fáze `post` klasifikuje TCP/TLS/401/403/ready do `preflight.json`. `.env` nikdy nepřepisuje.

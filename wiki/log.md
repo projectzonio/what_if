@@ -116,3 +116,7 @@
 ## 2026-12-02 — WI-071 review (orchestrátor)
 
 - [[rag-knowledge-tools]]: sekce „Holý název C# typu → definující soubor“ (`SYMBOL_RANK_BONUS`, `symbol:definition`); `sources:` + `test_rag_symbol_rank.py`, review WI-071. RAG případ `wi071-symbol-rank-rule`.
+
+## 2026-12-02 — WI-070 review (orchestrátor)
+
+- [[workshop-client]]: sekce „HUD bez alokací za snímek“ (zdroj gen0 `WorkshopHud.OnGUI`, cache `GUIContent`, nápověda skrytá při otevřené konzoli; A/B/A reviewera −79 % gen0). RAG případ `wi070-hud-gen0`.

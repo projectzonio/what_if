@@ -797,6 +797,16 @@
         "tools/knowledge/README.md"
       ],
       "top": 5
+    },
+    {
+      "id": "wi070-hud-gen0",
+      "query": "HUD bez alokací za snímek useGUILayout GUIContent zdroj gen0",
+      "expectedAny": [
+        "wiki/entity/workshop-client.md",
+        "engine-unity/WhatIf/Assets/Scripts/Workshop/WorkshopHud.cs",
+        "agent_pool/shared/reviews/WI-070.md"
+      ],
+      "top": 5
     }
   ]
 }
