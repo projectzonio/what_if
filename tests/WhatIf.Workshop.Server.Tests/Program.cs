@@ -49,6 +49,7 @@ internal static class Program
         await TestLiveServerEndpointsWebSocketPersistenceAndModuleSwapAsync(repoRoot);
         await ZonioObserverTests.RunAllAsync(repoRoot, Check);
         await ZonioUnitBridgeTests.RunAllAsync(repoRoot, Check);
+        await ZonioTelemetryTests.RunAllAsync(repoRoot, Check);
         await ZonioBoardCatalogTests.RunAllAsync(repoRoot, Check);
         await RequestLogDashboardTests.RunAllAsync(repoRoot, Check);
         await LogTailTests.RunAllAsync(repoRoot, Check);

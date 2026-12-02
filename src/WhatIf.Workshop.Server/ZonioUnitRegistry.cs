@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Text.Json;
@@ -25,6 +26,12 @@ public sealed class ZonioUnitRegistry : IAsyncDisposable
     private readonly Dictionary<string, string> _exitReasonByInstanceId = new(StringComparer.Ordinal);
     private readonly HashSet<string> _consoleInstanceIds = new(StringComparer.Ordinal);
     private readonly HashSet<string> _configGateMqttReadyInstanceIds = new(StringComparer.Ordinal);
+    // WI-064 telemetry: in memory only (a persisted value would be a lie after a restart)
+    private readonly Dictionary<string, ZonioTelemetry.UnitState> _telemetry = new(StringComparer.Ordinal);
+    private readonly HashSet<string> _faultInstanceIds = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, string> _telemetryFingerprint = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, long> _telemetryBroadcastMs = new(StringComparer.Ordinal);
+    private DateTime? _offlineSinceUtc;
 
     private ZonioUnitFamilyDef[] _families = Array.Empty<ZonioUnitFamilyDef>();
     private ZonioCapabilities _capabilities = new();
@@ -129,7 +136,7 @@ public sealed class ZonioUnitRegistry : IAsyncDisposable
     {
         lock (_gate)
         {
-            return _units.TryGetValue(unitId, out ZonioUnitDescriptor? u) ? ZonioRequestStore.CloneUnit(u) : null;
+            return _units.TryGetValue(unitId, out ZonioUnitDescriptor? u) ? CloneWithTelemetryLocked(u) : null;
         }
     }
 
@@ -185,7 +192,7 @@ public sealed class ZonioUnitRegistry : IAsyncDisposable
 
             EmitDeltaLocked(
                 resetRequired: false,
-                upsertedUnits: new[] { ZonioRequestStore.CloneUnit(desc) },
+                upsertedUnits: new[] { CloneWithTelemetryLocked(desc) },
                 removedUnitIds: Array.Empty<string>(),
                 upsertedLinks: Array.Empty<ZonioUnitLinkDef>(),
                 removedLinkIds: Array.Empty<string>(),
@@ -299,6 +306,8 @@ public sealed class ZonioUnitRegistry : IAsyncDisposable
                 _capabilities.canLinkHome = false;
                 _capabilities.upstreamKind = "offline";
                 _capabilities.rejectReason = "upstream-offline";
+                _offlineSinceUtc ??= _clock.UtcNow;
+                EmitTelemetryChangesLocked();
             }
             return;
         }
@@ -327,6 +336,10 @@ public sealed class ZonioUnitRegistry : IAsyncDisposable
                 _unitIdBySimInstanceId.Clear();
                 _units.Clear();
                 _links.Clear();
+                _telemetry.Clear();
+                _faultInstanceIds.Clear();
+                _telemetryFingerprint.Clear();
+                _telemetryBroadcastMs.Clear();
             }
 
             if (!string.IsNullOrWhiteSpace(obs.EventsJson))
@@ -351,7 +364,14 @@ public sealed class ZonioUnitRegistry : IAsyncDisposable
                 ApplySnapshotJsonLocked(obs.SnapshotJson, obs.RunId, obs.IsNewRun, nowUtc, recoveredNotifications);
             }
 
+            _offlineSinceUtc = null;
+            if (!string.IsNullOrWhiteSpace(obs.EventsJson))
+            {
+                ApplyTelemetryEventsJsonLocked(obs.EventsJson);
+            }
+
             ComputeAndEmitDeltaLocked(prevUnits, prevLinks, resetRequired: obs.IsNewRun || obs.CursorEvicted || runChanged, nowUtc);
+            EmitTelemetryChangesLocked();
         }
 
         for (int i = 0; i < recoveredNotifications.Count; i++)
@@ -800,7 +820,7 @@ public sealed class ZonioUnitRegistry : IAsyncDisposable
         {
             if (!prevUnits.TryGetValue(kv.Key, out ZonioUnitDescriptor? prev) || !UnitEquals(prev, kv.Value))
             {
-                upsertedUnits.Add(ZonioRequestStore.CloneUnit(kv.Value));
+                upsertedUnits.Add(CloneWithTelemetryLocked(kv.Value));
             }
         }
         foreach (string prevId in prevUnits.Keys)
@@ -880,6 +900,160 @@ public sealed class ZonioUnitRegistry : IAsyncDisposable
         _ = Task.Run(() => _eventHub.BroadcastZonioUnitsDeltaAsync(msg));
     }
 
+    // WI-064 --------------------------------------------------------------------------------------------------------------------
+
+    private ZonioUnitDescriptor CloneWithTelemetryLocked(ZonioUnitDescriptor u)
+    {
+        ZonioUnitDescriptor c = ZonioRequestStore.CloneUnit(u);
+        if (_telemetry.TryGetValue(u.unitId, out ZonioTelemetry.UnitState? st))
+        {
+            st.Fill(c, st.Quality(c.family, c.lifecycleState, IsFaultInstanceLocked(c), _clock.UtcNow, OfflineForLocked()));
+        }
+        else
+        {
+            c.telemetryQuality = IsFaultInstanceLocked(c) || string.Equals(c.lifecycleState, "fault", StringComparison.Ordinal)
+                ? ZonioTelemetryQuality.Fault
+                : ZonioTelemetryQuality.Stale;
+        }
+        return c;
+    }
+
+    private bool IsFaultInstanceLocked(ZonioUnitDescriptor u) =>
+        !string.IsNullOrEmpty(u.simInstanceId) && _faultInstanceIds.Contains(u.simInstanceId);
+
+    private TimeSpan? OfflineForLocked() => _offlineSinceUtc.HasValue ? _clock.UtcNow - _offlineSinceUtc.Value : null;
+
+    private ZonioUnitDescriptor? FindUnitByTopicLocked(string topic, out string sub)
+    {
+        sub = "";
+        ZonioUnitDescriptor? best = null;
+        foreach (ZonioUnitDescriptor u in _units.Values)
+        {
+            if (string.IsNullOrEmpty(u.baseTopic) || string.Equals(u.lifecycleState, "removed", StringComparison.Ordinal))
+            {
+                continue;
+            }
+            string? s = ZonioTelemetry.SubTopic(u.baseTopic, topic);
+            if (s != null && (best == null || u.baseTopic.Length > best.baseTopic.Length))
+            {
+                best = u;
+                sub = s;
+            }
+        }
+        return best;
+    }
+
+    // Second pass over the poll's events (the snapshot has been applied, so every unit's baseTopic is known).
+    private void ApplyTelemetryEventsJsonLocked(string eventsJson)
+    {
+        try
+        {
+            using JsonDocument doc = JsonDocument.Parse(eventsJson);
+            if (!doc.RootElement.TryGetProperty("events", out JsonElement arr) || arr.ValueKind != JsonValueKind.Array)
+            {
+                return;
+            }
+            DateTime now = _clock.UtcNow;
+            foreach (JsonElement evt in arr.EnumerateArray())
+            {
+                string kind = GetString(evt, "kind");
+                JsonElement data = evt.TryGetProperty("data", out JsonElement d) && d.ValueKind == JsonValueKind.Object ? d : default;
+                if (string.Equals(kind, "fw.exit", StringComparison.Ordinal))
+                {
+                    string instId = data.ValueKind == JsonValueKind.Object ? GetString(data, "instanceId") : "";
+                    if (string.IsNullOrWhiteSpace(instId))
+                    {
+                        instId = GetString(evt, "entity");
+                    }
+                    bool failed = (TryGetInt(data, "code", out int code) && code != 0)
+                        || (data.ValueKind == JsonValueKind.Object && !string.IsNullOrEmpty(GetString(data, "error")));
+                    if (failed && !string.IsNullOrWhiteSpace(instId))
+                    {
+                        _faultInstanceIds.Add(instId);
+                    }
+                    continue;
+                }
+                if (!string.Equals(kind, "mqtt.publish", StringComparison.Ordinal) || data.ValueKind != JsonValueKind.Object)
+                {
+                    continue;
+                }
+                string topic = GetString(data, "topic");
+                ZonioUnitDescriptor? unit = FindUnitByTopicLocked(topic, out string sub);
+                if (unit == null || !ZonioTelemetry.IsSupportedFamily(unit.family) || !ZonioTelemetry.IsModelledSubTopic(unit.family, sub))
+                {
+                    continue;
+                }
+
+                string tsText = GetString(evt, "tsWall");
+                DateTime sampleUtc = DateTime.TryParse(tsText, CultureInfo.InvariantCulture, DateTimeStyles.AdjustToUniversal | DateTimeStyles.AssumeUniversal, out DateTime ts)
+                    ? ts
+                    : now;
+                if (string.IsNullOrEmpty(tsText))
+                {
+                    tsText = WorkshopProtocol.FormatUtc(sampleUtc);
+                }
+
+                if (!_telemetry.TryGetValue(unit.unitId, out ZonioTelemetry.UnitState? st))
+                {
+                    st = new ZonioTelemetry.UnitState();
+                    _telemetry[unit.unitId] = st;
+                }
+
+                // plain == null: fw-lab could not decode the payload (enc "binary", or longer than its 300-char cap) -> unreadable, never a value.
+                string? plain = data.TryGetProperty("plain", out JsonElement pl) && pl.ValueKind == JsonValueKind.String ? pl.GetString() : null;
+                ZonioTelemetry.ParseOutcome outcome = ZonioTelemetry.TryParse(unit.family, sub, plain, tsText, out ZonioTelemetry.ParseResult res);
+                if (outcome == ZonioTelemetry.ParseOutcome.Parsed)
+                {
+                    st.Apply(res, sampleUtc, tsText);
+                }
+                else
+                {
+                    st.UnreadableSeen = true;
+                }
+            }
+        }
+        catch (JsonException)
+        {
+        }
+    }
+
+    // One lightweight message per unit whose telemetry (values/actuators/quality) changed; max 1 per DeltaThrottleMs per unit.
+    private void EmitTelemetryChangesLocked()
+    {
+        long nowMs = Environment.TickCount64;
+        foreach (KeyValuePair<string, ZonioTelemetry.UnitState> kv in _telemetry)
+        {
+            if (!_units.TryGetValue(kv.Key, out ZonioUnitDescriptor? u))
+            {
+                continue;
+            }
+            ZonioUnitDescriptor c = CloneWithTelemetryLocked(u);
+            string fp = ZonioTelemetry.Fingerprint(c);
+            if (_telemetryFingerprint.TryGetValue(kv.Key, out string? prev) && string.Equals(prev, fp, StringComparison.Ordinal))
+            {
+                continue;
+            }
+            if (_telemetryBroadcastMs.TryGetValue(kv.Key, out long last) && nowMs - last < DeltaThrottleMs)
+            {
+                continue; // throttled: fingerprint stays old, so the next poll sends it
+            }
+            _telemetryFingerprint[kv.Key] = fp;
+            _telemetryBroadcastMs[kv.Key] = nowMs;
+            var msg = new ZonioUnitTelemetryEventMessage
+            {
+                protocol = WorkshopProtocol.Version,
+                type = "zonio-unit-telemetry",
+                runId = _currentRunId,
+                unitId = c.unitId,
+                telemetryQuality = c.telemetryQuality,
+                lastTelemetryUtc = c.lastTelemetryUtc,
+                values = c.values,
+                actuators = c.actuators
+            };
+            _ = Task.Run(() => _eventHub.BroadcastZonioUnitTelemetryAsync(msg));
+        }
+    }
+
     private ZonioUnitDescriptor[] SortedUnitsLocked()
     {
         var keys = new List<string>(_units.Keys);
@@ -887,7 +1061,7 @@ public sealed class ZonioUnitRegistry : IAsyncDisposable
         var arr = new ZonioUnitDescriptor[keys.Count];
         for (int i = 0; i < keys.Count; i++)
         {
-            arr[i] = ZonioRequestStore.CloneUnit(_units[keys[i]]);
+            arr[i] = CloneWithTelemetryLocked(_units[keys[i]]);
         }
         return arr;
     }

@@ -13,6 +13,7 @@ public interface IZonioUnitBridge : IAsyncDisposable
     Task<ZonioControlOutcome> CreateUnitAsync(string rawBody, string? hwTokenHeader, CancellationToken ct);
     Task<ZonioControlOutcome> RemoveUnitAsync(string unitId, string rawBody, string? hwTokenHeader, CancellationToken ct);
     Task<ZonioControlOutcome> LinkAsync(string rawBody, string? hwTokenHeader, CancellationToken ct);
+    Task<ZonioControlOutcome> ControlUnitAsync(string unitId, string rawBody, string? hwTokenHeader, CancellationToken ct);
     Task OnPollObservedAsync(ZonioReadObserver.ZonioPollObservation obs, CancellationToken ct);
 }
 
@@ -20,6 +21,7 @@ public sealed class ZonioControlOutcome
 {
     public int StatusCode { get; init; }
     public ZonioAssemblyRequestResponse? Response { get; init; }
+    public ZonioUnitControlResponse? ControlResponse { get; init; }
     public ErrorResponse? Error { get; init; }
 }
 
@@ -31,6 +33,12 @@ public sealed class ZonioControlClient : IZonioUnitBridge
     public const int ProvisioningTimeoutMs = 45000; // navrh, nezmereno (contract §5.3)
 
     private static readonly Regex IdempotencyKeyRegex = new(@"^[A-Za-z0-9_.:-]{1,128}$", RegexOptions.Compiled);
+    // fw.control commands seen in zonio_app graph_*.json "controls": "button press", "bme temp 25.5", "veml lux 50", "wifi down", "fault 1"
+    private static readonly Regex ControlCommandRegex = new(@"^[A-Za-z0-9][A-Za-z0-9 ._:+-]{0,63}$", RegexOptions.Compiled);
+    private const int MaxRememberedControls = 512; // navrh, nezmereno
+    private readonly object _controlGate = new();
+    private readonly Dictionary<string, (string Hash, ZonioUnitControlResponse Response)> _controlByKey = new(StringComparer.Ordinal);
+    private readonly Queue<string> _controlKeyOrder = new();
 
     private readonly ZonioObserverOptions _options;
     private readonly ZonioRequestStore _store;
@@ -300,6 +308,146 @@ public sealed class ZonioControlClient : IZonioUnitBridge
             return Task.FromResult(new ZonioControlOutcome { StatusCode = 202, Response = accepted });
         }
     }
+
+    // POST /v0/zonio/units/{unitId}/control {idempotencyKey, command} -> upstream /ai/v1/control {action:"fw.control", instanceId, command} (WI-064).
+    // Synchronous: 200 means the upstream accepted the command; the physical effect is observed in the unit's telemetry, not in this answer.
+    public async Task<ZonioControlOutcome> ControlUnitAsync(string unitId, string rawBody, string? hwTokenHeader, CancellationToken ct)
+    {
+        JsonDocument doc;
+        try
+        {
+            doc = JsonDocument.Parse(string.IsNullOrWhiteSpace(rawBody) ? "{}" : rawBody);
+        }
+        catch (JsonException ex)
+        {
+            return Fail(400, "invalid-json", ex.Message);
+        }
+
+        using (doc)
+        {
+            if (doc.RootElement.ValueKind != JsonValueKind.Object)
+            {
+                return Fail(400, "invalid-json", "Request body must be a JSON object.");
+            }
+            ZonioControlOutcome? secErr = ValidateSecurity(doc.RootElement, hwTokenHeader);
+            if (secErr != null)
+            {
+                return secErr;
+            }
+            if (!_registry.GetCapabilities().canAssemble)
+            {
+                return Fail(501, "write-upstream-readonly", "Zonio upstream is read-only or offline (capabilities.canAssemble == false).");
+            }
+
+            ZonioUnitControlRequest? req;
+            try
+            {
+                req = JsonSerializer.Deserialize<ZonioUnitControlRequest>(doc.RootElement.GetRawText(), WorkshopProtocol.JsonOptions);
+            }
+            catch (JsonException ex)
+            {
+                return Fail(400, "invalid-json", ex.Message);
+            }
+            if (req == null || string.IsNullOrWhiteSpace(req.idempotencyKey) || !IdempotencyKeyRegex.IsMatch(req.idempotencyKey))
+            {
+                return Fail(400, "invalid-idempotency-key", "idempotencyKey must match ^[A-Za-z0-9_.:-]{1,128}$.");
+            }
+            string command = (req.command ?? "").Trim();
+            if (!ControlCommandRegex.IsMatch(command))
+            {
+                return Fail(400, "invalid-command", "command must match ^[A-Za-z0-9][A-Za-z0-9 ._:+-]{0,63}$ (e.g. \"button press\", \"bme temp 25.5\").");
+            }
+
+            string reqHash = ZonioRequestStore.ComputeCanonicalSha256(
+                JsonSerializer.Serialize(new { unitId, command }, WorkshopProtocol.JsonOptions));
+            lock (_controlGate)
+            {
+                if (_controlByKey.TryGetValue(req.idempotencyKey, out var prev))
+                {
+                    if (!string.Equals(prev.Hash, reqHash, StringComparison.Ordinal))
+                    {
+                        return Fail(409, "idempotency-key-mismatch", $"idempotencyKey '{req.idempotencyKey}' was already used with a different payload.");
+                    }
+                    ZonioUnitControlResponse replay = CloneControlResponse(prev.Response);
+                    replay.replayed = true;
+                    return new ZonioControlOutcome { StatusCode = 200, ControlResponse = replay };
+                }
+            }
+
+            string currentRunId = _registry.GetCurrentRunId();
+            if (!string.IsNullOrWhiteSpace(req.expectedRunId) && !string.Equals(req.expectedRunId, currentRunId, StringComparison.Ordinal))
+            {
+                return Fail(409, "run-mismatch", $"expectedRunId '{req.expectedRunId}' does not match current runId '{currentRunId}'.");
+            }
+            ZonioUnitDescriptor? unit = _registry.FindUnit(unitId);
+            if (unit == null || string.Equals(unit.lifecycleState, "removed", StringComparison.Ordinal))
+            {
+                return Fail(404, "unit-not-found", $"Active unit '{unitId}' was not found.");
+            }
+            if (string.IsNullOrWhiteSpace(unit.simInstanceId))
+            {
+                return Fail(409, "unit-not-bound", $"Unit '{unitId}' has no simInstanceId yet (still reserved).");
+            }
+
+            int status;
+            try
+            {
+                (status, JsonDocument? upstreamDoc) = await PostControlAsync(
+                    GetApiBase(),
+                    new { action = "fw.control", instanceId = unit.simInstanceId, command, idempotencyKey = req.idempotencyKey },
+                    ct);
+                upstreamDoc?.Dispose();
+            }
+            catch (OperationCanceledException) when (ct.IsCancellationRequested)
+            {
+                throw;
+            }
+            catch (Exception ex) when (ex is HttpRequestException || ex is TaskCanceledException)
+            {
+                return Fail(502, "upstream-unreachable", "fw.control could not reach the Zonio upstream: " + ex.Message);
+            }
+            if (status < 200 || status >= 300)
+            {
+                return Fail(status == 404 ? 404 : 502, "fw-control-failed", $"Upstream fw.control for instance '{unit.simInstanceId}' failed (HTTP {status}).");
+            }
+
+            var response = new ZonioUnitControlResponse
+            {
+                protocol = WorkshopProtocol.Version,
+                runId = currentRunId,
+                unitId = unit.unitId,
+                simInstanceId = unit.simInstanceId,
+                command = command,
+                idempotencyKey = req.idempotencyKey,
+                status = "sent",
+                replayed = false,
+                sentUtc = WorkshopProtocol.FormatUtc(_clock.UtcNow)
+            };
+            lock (_controlGate)
+            {
+                _controlByKey[req.idempotencyKey] = (reqHash, response);
+                _controlKeyOrder.Enqueue(req.idempotencyKey);
+                while (_controlKeyOrder.Count > MaxRememberedControls)
+                {
+                    _controlByKey.Remove(_controlKeyOrder.Dequeue());
+                }
+            }
+            return new ZonioControlOutcome { StatusCode = 200, ControlResponse = CloneControlResponse(response) };
+        }
+    }
+
+    private static ZonioUnitControlResponse CloneControlResponse(ZonioUnitControlResponse r) => new()
+    {
+        protocol = r.protocol,
+        runId = r.runId,
+        unitId = r.unitId,
+        simInstanceId = r.simInstanceId,
+        command = r.command,
+        idempotencyKey = r.idempotencyKey,
+        status = r.status,
+        replayed = r.replayed,
+        sentUtc = r.sentUtc
+    };
 
     public Task<ZonioControlOutcome> LinkAsync(string rawBody, string? hwTokenHeader, CancellationToken ct)
     {
