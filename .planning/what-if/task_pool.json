@@ -3828,7 +3828,7 @@
     {
       "phase": "W1",
       "priority": "P1",
-      "status": "todo",
+      "status": "review",
       "preferred_agent": "claude",
       "id": "WI-077",
       "title": "Motokára v Blenderu: deterministický headless skript, balíček assets/original/whatif-kart (glb + vehicle.json + handling), rendery",
@@ -3857,14 +3857,20 @@
         "job_id": "20261202T155315027562Z_WI-077",
         "agent": "claude",
         "model": "opus",
-        "status": "pending",
-        "created_at": "2026-12-02T15:53:15Z"
-      }
+        "status": "complete",
+        "created_at": "2026-12-02T15:53:15Z",
+        "started_at": "2026-12-02T15:56:23Z",
+        "completed_at": "2026-12-02T16:25:12Z"
+      },
+      "evidence": [
+        "agent_pool/agents/claude/outbox/20261202T155315027562Z_WI-077.md"
+      ],
+      "evidence_branch": "agent/claude/WI-077"
     },
     {
       "phase": "W1",
       "priority": "P1",
-      "status": "todo",
+      "status": "review",
       "preferred_agent": "claude",
       "id": "WI-078",
       "title": "Motokárová trať v what_if Unity: KartTrack z WI-017 do main, KartTrackBuilder na patře 5, cesta od výtahu k boxům",
@@ -3892,9 +3898,15 @@
         "job_id": "20261202T155317890166Z_WI-078",
         "agent": "claude",
         "model": "sonnet",
-        "status": "pending",
-        "created_at": "2026-12-02T15:53:17Z"
-      }
+        "status": "complete",
+        "created_at": "2026-12-02T15:53:17Z",
+        "started_at": "2026-12-02T15:56:22Z",
+        "completed_at": "2026-12-02T16:26:50Z"
+      },
+      "evidence": [
+        "agent_pool/agents/claude/outbox/20261202T155317890166Z_WI-078.md"
+      ],
+      "evidence_branch": "agent/claude/WI-078"
     },
     {
       "phase": "W1",
