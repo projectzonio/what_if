@@ -17,6 +17,7 @@ namespace WhatIf.Workshop.Client
         string HudHint { get; }
         bool TryEnterKart();
         bool TryExitKart();
+        bool TryGetKartBoundsCenter(out Vector3 worldCenter);
         void SetMutantEnterIgnored(bool ignored);
         void SetHeldKey(KeyCode key, bool down);
         void ReleaseAllHeldKeys();

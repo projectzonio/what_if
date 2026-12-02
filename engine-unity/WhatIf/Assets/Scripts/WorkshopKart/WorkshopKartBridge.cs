@@ -285,6 +285,34 @@ namespace WhatIf.Workshop.Kart
             _totalArcLen = _cumLen[n];
         }
 
+        public bool TryGetKartBoundsCenter(out Vector3 worldCenter)
+        {
+            if (_kartGo == null)
+            {
+                worldCenter = Vector3.zero;
+                return false;
+            }
+            Renderer[] renderers = _kartGo.GetComponentsInChildren<Renderer>();
+            bool hasBounds = false;
+            Bounds combined = default;
+            for (int i = 0; i < renderers.Length; i++)
+            {
+                Renderer r = renderers[i];
+                if (r == null || !r.enabled) continue;
+                if (!hasBounds)
+                {
+                    combined = r.bounds;
+                    hasBounds = true;
+                }
+                else
+                {
+                    combined.Encapsulate(r.bounds);
+                }
+            }
+            worldCenter = hasBounds ? combined.center : _kartGo.transform.position;
+            return true;
+        }
+
         public void SetMutantEnterIgnored(bool ignored) => _mutantEnterIgnored = ignored;
         public void SetHeldKey(KeyCode key, bool down) => _kb?.Set(key, down);
         public void ReleaseAllHeldKeys() => _kb?.ReleaseAll();
@@ -311,6 +339,12 @@ namespace WhatIf.Workshop.Kart
                 cam.transform.SetParent(null, true);
                 _rig = cam.GetComponent<CameraRig>();
                 if (_rig == null) _rig = cam.gameObject.AddComponent<CameraRig>();
+                CameraSettings kartCam = CameraSettingsLoader.LoadDefaultLocations().Settings.Clone();
+                kartCam.chase.offset = new Vector3(0f, 1.3f, -3.2f);
+                kartCam.chase.lookAtHeight = 0.45f;
+                kartCam.freeLook.offset = new Vector3(0f, 1.3f, -3.2f);
+                kartCam.freeLook.lookAtHeight = 0.45f;
+                _rig.Configure(kartCam);
                 _rig.enabled = true;
                 _rig.Attach(_kartGo.transform);
             }

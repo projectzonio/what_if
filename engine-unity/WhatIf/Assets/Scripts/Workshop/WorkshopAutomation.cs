@@ -978,6 +978,21 @@ namespace WhatIf.Workshop.Client
                 case "driving": return CmpStr(Boot.KartHost != null && Boot.KartHost.IsDriving ? "true" : "false", op, val, out actual);
                 case "kartStuck": return CmpStr(Boot.KartHost != null && Boot.KartHost.StuckTriggered ? "true" : "false", op, val, out actual);
                 case "kartDistance": return CmpFloat(Boot.KartHost != null ? Boot.KartHost.DistanceAlongTrackMeters : float.NaN, op, val, out actual);
+                case "kartOnScreen":
+                    {
+                        Camera cam = Camera.main;
+                        bool onScreen = false;
+                        string vpInfo = "(no kart/cam)";
+                        if (cam != null && Boot.KartHost != null && Boot.KartHost.TryGetKartBoundsCenter(out Vector3 center))
+                        {
+                            Vector3 vp = cam.WorldToViewportPoint(center);
+                            onScreen = vp.z > 0f && vp.x >= 0.2f && vp.x <= 0.8f && vp.y >= 0.2f && vp.y <= 0.8f;
+                            vpInfo = string.Format(CultureInfo.InvariantCulture, "vp=({0:F2},{1:F2},{2:F2})", vp.x, vp.y, vp.z);
+                        }
+                        int res = CmpStr(onScreen ? "true" : "false", op, val, out actual);
+                        actual = (onScreen ? "true" : "false") + " " + vpInfo;
+                        return res;
+                    }
                 case "popup":
                     {
                         if (Boot.Console == null) { actual = "no console"; return -1; }

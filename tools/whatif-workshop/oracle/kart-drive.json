@@ -49,12 +49,19 @@
       "note": "Walk through pit-box doorway to the kart"
     },
     {
+      "type": "walk",
+      "x": 78.5,
+      "z": 17.5,
+      "timeoutS": 8,
+      "note": "Walk to vantage point within 2.5 m enter reach"
+    },
+    {
       "type": "teleport",
       "x": 78.5,
       "z": 17.5,
       "yaw": 125,
       "pitch": 12,
-      "note": "Frame kart in body_paint inside pit box within 2.5 m enter reach"
+      "note": "Orient view at walk endpoint toward kart in body_paint"
     },
     {
       "type": "screenshot",
@@ -87,8 +94,15 @@
     {
       "type": "hold",
       "key": "W",
-      "timeoutS": 5.0,
+      "timeoutS": 4.2,
       "note": "Accelerate along south straight"
+    },
+    {
+      "type": "expect",
+      "timeoutS": 5,
+      "checks": [
+        "kartOnScreen=true"
+      ]
     },
     {
       "type": "screenshot",
