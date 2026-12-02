@@ -371,3 +371,8 @@ Doslova: „1. Ano, opět logická věc, kterou měl orchestrátor pustit. 2. Ch
 
 - Doslova (přes AI dohled): „A“. Kontext otázky (review WI-064): A = zonio lane upraví fw-lab tap na deviceId instance; B = server dešifruje sám; C = změna acceptance (light = `unreadable`).
 - Provedení (orchestrátor 2026-12-02 ~01:30, ne slova uživatele): požadavek `agent_pool/shared/requests/ZONIO-REQ-001-fw-lab-tap-deviceid.md`; acceptance WI-064 beze změny (zůstává `review` do živého PASS light); WI-065 odblokován — závislost na WI-064 odebrána, server předmergován z větve `agent/claude/WI-064`, WI-065 se merguje až po WI-064.
+
+## Pokyn uživatele 2026-12-02 ~12:30 (integrace dnešní zonio workflow)
+
+- Doslova (přes AI dohled): „Zásah na straně zonia byl hlubší než se čekalo. Nejsem u pc. Aktivuj pipeline, kromě této session všechny agenty restartuj. Supervizora zapni s promptem: projdi zonio transcripty dneška, pro tuhle workflow je povolení spawnout zonio agenta. Dnešní zonio workflow potřebujeme integrovat do pipeline.“
+- Provedení (orchestrátor 2026-12-02 ~13:30, ne slova uživatele): prošlo 6 zonio relací (07:36–10:36): ZONIO-REQ-001 (tap, link-bridge, world binding), twiny na nejnovějším FW (pool `fw-twins-up-to-date-20261202` u nich), migrace peer linků na `topic@chip`, light v4. Zonio agent **nespawnut** — oprava už byla hotová a v `zonio_app` nebylo co zapsat (supervizor navíc subagenty zakazuje). Integrace: postup požadavků `agent_pool/shared/requests/README.md` (vlastník), ZONIO-REQ-001 uzavřen výsledkovým testem what_if, WI-064 a WI-065 schváleny, WI-066 předán, WI-072 připraven; dopady (weather v28, light v4) v briefech a `follow-ups.md`.
