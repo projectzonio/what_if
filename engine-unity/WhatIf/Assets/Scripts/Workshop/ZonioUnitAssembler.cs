@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Text;
 using UnityEngine;
 
 namespace WhatIf.Workshop.Client
@@ -29,10 +30,36 @@ namespace WhatIf.Workshop.Client
         Font _font;
 
         int _lastUnitsVersion = -1;
+        int _lastTelemetryVersion = -1;
         int _lastCatalogVersion = -1;
         int _lastFloorIndex = int.MinValue;
 
         readonly List<GameObject> _spawned = new List<GameObject>();
+
+        // WI-065: the label of a unit shows its telemetry. A telemetry message rewrites ONLY these texts (no board rebuild, no per-frame work).
+        sealed class UnitLabel
+        {
+            public string UnitId;
+            public TextMesh Mesh;
+            public string BaseText;          // name + lifecycle + slot (changes only with a units delta, which rebuilds)
+            public string LastText = "";
+            public float LogDue;             // realtime of the next allowed UI log line for this label
+            public bool LogPending;
+        }
+        readonly List<UnitLabel> _labels = new List<UnitLabel>();
+        readonly StringBuilder _sb = new StringBuilder(160);
+        const float LabelLogMinIntervalS = 1f;   // navrh, nezmereno: ambient_light publishes ~5x/s, one UI log line per label per second is enough for a reviewer
+
+        /// <summary>Text currently shown on the label of <paramref name="unitId"/> (lines joined by a newline); false when the unit has no label on this floor.</summary>
+        public bool TryGetLabelText(string unitId, out string text)
+        {
+            for (int i = 0; i < _labels.Count; i++)
+            {
+                if (string.Equals(_labels[i].UnitId, unitId, StringComparison.Ordinal)) { text = _labels[i].LastText; return true; }
+            }
+            text = "";
+            return false;
+        }
         readonly Dictionary<string, Vector3> _floorUnitPos = new Dictionary<string, Vector3>(StringComparer.Ordinal);
         readonly Dictionary<string, Vector3> _terminalPositions = new Dictionary<string, Vector3>(StringComparer.Ordinal);
 
@@ -86,6 +113,61 @@ namespace WhatIf.Workshop.Client
                 _lastCatalogVersion = Zonio.BoardCatalogVersion;
                 _lastFloorIndex = floorIdx;
                 Rebuild(floorIdx);
+                _lastTelemetryVersion = Zonio.TelemetryVersion;
+            }
+            else if (Zonio.TelemetryVersion != _lastTelemetryVersion)
+            {
+                _lastTelemetryVersion = Zonio.TelemetryVersion;
+                RefreshLabels(false);
+            }
+            FlushLabelLog();
+        }
+
+        ZonioUnitDescriptor FindUnit(string unitId)
+        {
+            var units = Zonio.Units;
+            for (int i = 0; i < units.Count; i++)
+                if (units[i] != null && string.Equals(units[i].unitId, unitId, StringComparison.Ordinal)) return units[i];
+            return null;
+        }
+
+        /// <summary>Rewrites the label texts whose telemetry changed. Allocates only when a label text really changes (event time), never per frame.</summary>
+        void RefreshLabels(bool initial)
+        {
+            for (int i = 0; i < _labels.Count; i++)
+            {
+                var l = _labels[i];
+                var u = FindUnit(l.UnitId);
+                if (u == null || l.Mesh == null) continue;
+                bool removed = string.Equals(u.lifecycleState, "removed", StringComparison.OrdinalIgnoreCase);
+                _sb.Length = 0;
+                _sb.Append(l.BaseText);
+                string q = ZonioTelemetryText.QualityOf(u);
+                if (!removed)
+                {
+                    _sb.Append('\n');
+                    ZonioTelemetryText.AppendLabelBlock(_sb, u);
+                }
+                string text = _sb.ToString();
+                if (string.Equals(text, l.LastText, StringComparison.Ordinal)) continue;
+                l.LastText = text;
+                l.Mesh.text = text;
+                l.Mesh.color = removed ? new Color(0.7f, 0.7f, 0.7f) : (Color)ZonioTelemetryText.ColorOf(q);
+                l.LogPending = true;
+                if (initial) l.LogDue = 0f;
+            }
+        }
+
+        // One UI log line per label text change, at most one per second per label, but the LAST change is never lost (the oracle reads the log).
+        void FlushLabelLog()
+        {
+            for (int i = 0; i < _labels.Count; i++)
+            {
+                var l = _labels[i];
+                if (!l.LogPending || Time.realtimeSinceStartup < l.LogDue) continue;
+                l.LogPending = false;
+                l.LogDue = Time.realtimeSinceStartup + LabelLogMinIntervalS;
+                WorkshopUiLog.Info("ui", "unit label " + l.UnitId + ": " + l.LastText.Replace("\n", " | "));
             }
         }
 
@@ -96,6 +178,7 @@ namespace WhatIf.Workshop.Client
                 if (_spawned[i] != null) Destroy(_spawned[i]);
             }
             _spawned.Clear();
+            _labels.Clear();
             _floorUnitPos.Clear();
             _terminalPositions.Clear();
             ActiveUnitVisualCount = 0;
@@ -136,19 +219,23 @@ namespace WhatIf.Workshop.Client
 
                 var lblGo = new GameObject("Label");
                 lblGo.transform.SetParent(unitGo.transform, false);
-                lblGo.transform.localPosition = new Vector3(0f, isRemoved ? 0.55f : 0.85f, 0f);
+                lblGo.transform.localPosition = new Vector3(0f, isRemoved ? 0.45f : 0.72f, 0f);
                 var tm = lblGo.AddComponent<TextMesh>();
                 tm.font = _font;
                 tm.fontSize = 32;
                 tm.characterSize = 0.045f;
-                tm.anchor = TextAnchor.MiddleCenter;
+                tm.anchor = TextAnchor.LowerCenter;      // grows upwards when telemetry lines are added
                 tm.alignment = TextAlignment.Center;
                 tm.color = isRemoved ? new Color(0.7f, 0.7f, 0.7f) : Color.white;
                 string label = string.IsNullOrEmpty(u.displayLabel) ? u.family : u.displayLabel;
-                tm.text = label + "\n[" + (u.lifecycleState ?? "") + "] " + (u.placement.slotId ?? "");
+                string baseText = label + "\n[" + (u.lifecycleState ?? "") + "] " + (u.placement.slotId ?? "");
+                tm.text = baseText;
+                _labels.Add(new UnitLabel { UnitId = u.unitId, Mesh = tm, BaseText = baseText, LastText = baseText });
 
                 ActiveUnitVisualCount++;
             }
+
+            RefreshLabels(true);
 
             var links = Zonio.Links;
             for (int i = 0; i < links.Count; i++)

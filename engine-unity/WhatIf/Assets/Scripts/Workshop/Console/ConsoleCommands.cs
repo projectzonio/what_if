@@ -120,13 +120,22 @@ namespace WhatIf.Workshop.Client
                 Handler = c => c.Run(RunAssign(c))
             });
 
-            // //values <jednotka>: poslední známé hodnoty jednotky. Per-unit telemetrie zatím není (WI-057), vypíše se, co je.
+            // //values <jednotka>: per-unit telemetrie (kvalita, čas, metriky, aktuátory) + popis jednotky.
             r.Register(new ConsoleCommand
             {
                 Name = "values", Usage = "<jednotka>", MinArgs = 1, MaxArgs = 1, NeedsZonio = true,
                 Summary = "poslední hodnoty jednotky (popup)",
-                Detail = "Dokud nevznikne telemetrie po jednotkách (WI-057), je to popis jednotky z katalogu + poslední hodnoty celého labu.",
+                Detail = "Vypíše popis jednotky, kvalitu telemetrie (ok/stale/unreadable/fault), čas, metriky a aktuátory. Při jiné kvalitě než ok neukazuje neplatnou hodnotu jako 0.",
                 Handler = Values
+            });
+
+            // //control <jednotka> <fw příkaz…>: jeden fw.control příkaz jednotce (WI-064 POST /v0/zonio/units/{id}/control); účinek se ukáže v telemetrii (štítek, //values).
+            r.Register(new ConsoleCommand
+            {
+                Name = "control", Usage = "<jednotka> <příkaz…>", MinArgs = 2, NeedsZonio = true,
+                Summary = "pošle jednotce fw příkaz (např. bme temp 22.5)",
+                Detail = "Příkaz = zbytek řádku, např. //control u_ab12 bme temp 22.5 nebo button press. Odpověď ukáže HTTP stav serveru; změna se pak objeví v telemetrii (štítek jednotky, //values). Odmítne: neznámou jednotku, read-only upstream, příkaz, který server nepřijme.",
+                Handler = c => c.Run(RunControl(c))
             });
 
             // //log [n] [client|server]: posledních n řádků logu (výchozí 20, nejvýš 200) v popupu; bez zdroje klient i server.
@@ -318,6 +327,50 @@ namespace WhatIf.Workshop.Client
             c.Report(r);
         }
 
+        /// <summary>
+        /// //control: POST /v0/zonio/units/{id}/control through <see cref="ZonioWorkshopClient.ControlUnit"/>. The outcome (HTTP status + server answer or error)
+        /// goes to the chat AND to the UI log ("http" category): a refused or lost command must never be silent (brief WI-065 rework 1).
+        /// </summary>
+        static IEnumerator RunControl(ConsoleCall c)
+        {
+            // needAssemble=false: a read-only upstream is the server's call (it answers with the reason, shown below), not a client-side guess
+            string gate = c.Actions.GateError(false);
+            if (gate != null) { c.Err(gate); yield break; }
+            string err;
+            var u = c.Actions.FindUnit(c.Args[0], out err);
+            if (u == null) { c.Err(err); yield break; }
+            string cmd = string.Join(" ", c.Args, 1, c.Args.Length - 1).Trim();
+            if (cmd.Length == 0) { c.Err("control: chybí příkaz (např. bme temp 22.5)"); yield break; }
+
+            HttpResult<ZonioUnitControlResponse> res = null;
+            bool posted = false;
+            c.Zonio.ControlUnit(u.unitId, cmd, x => { res = x; posted = true; });
+            float t0 = Time.realtimeSinceStartup;
+            while (!posted && Time.realtimeSinceStartup - t0 < ControlTimeoutS) yield return null;
+
+            if (!posted || res == null)
+            {
+                WorkshopUiLog.Warn("http", "control " + u.unitId + " \"" + cmd + "\" no answer after " + ControlTimeoutS.ToString("F0") + " s");
+                c.Err("control " + u.unitId + ": server neodpověděl do " + ControlTimeoutS.ToString("F0") + " s");
+                yield break;
+            }
+            if (!res.Ok)
+            {
+                string why = res.Error ?? "(bez textu)";
+                WorkshopUiLog.Warn("http", "control " + u.unitId + " \"" + cmd + "\" HTTP " + res.Status + " " + why);
+                c.Err("control " + u.unitId + " \"" + cmd + "\": HTTP " + res.Status + " " + why);
+                yield break;
+            }
+            var b = res.Body;
+            string line = u.unitId + " \"" + cmd + "\": HTTP " + res.Status + " " + b.status + (b.replayed ? " (replayed)" : "")
+                + (string.IsNullOrEmpty(b.sentUtc) ? "" : " " + b.sentUtc) + (string.IsNullOrEmpty(b.idempotencyKey) ? "" : " key=" + b.idempotencyKey);
+            WorkshopUiLog.Info("http", "control " + line);
+            c.View.Remember(u.unitId, "", "");
+            c.Ok("control " + line + " (účinek v telemetrii)");
+        }
+
+        public const float ControlTimeoutS = 15f;       // návrh, nezměřeno
+
         static void Values(ConsoleCall c)
         {
             string gate = c.Actions.GateError(false);
@@ -336,15 +389,74 @@ namespace WhatIf.Workshop.Client
                 "Změněno:    " + (string.IsNullOrEmpty(u.updatedUtc) ? "-" : u.updatedUtc)
             };
             if (!string.IsNullOrEmpty(u.schemaError)) lines.Add("Schema:     " + u.schemaError);
-            var s = c.Zonio.LatestState;
+
+            string q = ZonioTelemetryText.QualityOf(u);
+            string ts = string.IsNullOrEmpty(u.lastTelemetryUtc) ? "-" : u.lastTelemetryUtc;
             lines.Add("");
-            lines.Add("Telemetrie jednotky zatím není (WI-057). Poslední hodnoty celého labu (ne této jednotky):");
-            if (s != null)
-                lines.Add("  PWM " + s.pwmPct.ToString("F1", CultureInfo.InvariantCulture) + " %   Lux " + s.measuredLux.ToString("F0", CultureInfo.InvariantCulture)
-                    + "   Koruna " + s.canopyTempC.ToString("F1", CultureInfo.InvariantCulture) + " C   Okolí " + s.ambientTempC.ToString("F1", CultureInfo.InvariantCulture) + " C   kvalita " + s.sampleQuality);
-            else lines.Add("  (lab zatím neposlal stav)");
+            lines.Add("Telemetrie: " + ZonioTelemetryText.QualityWord(q) + "   čas " + ts);
+            var sb = new StringBuilder(96);
+            if (q == ZonioTelemetryQuality.Unreadable)
+            {
+                lines.Add("  data jsou nečitelná (unreadable) — žádná hodnota se neukazuje (nikdy 0).");
+            }
+            else if (q == ZonioTelemetryQuality.Fault)
+            {
+                lines.Add("  porucha jednotky (fault) — žádná hodnota se neukazuje (nikdy 0).");
+            }
+            else
+            {
+                if (q == ZonioTelemetryQuality.Stale)
+                    lines.Add("  pozor: zastaralá data (stale) — poslední známé hodnoty:");
+                if (u.values == null || u.values.Length == 0)
+                {
+                    lines.Add("  (zatím žádné metriky)");
+                }
+                else
+                {
+                    for (int i = 0; i < u.values.Length; i++)
+                    {
+                        var m = u.values[i];
+                        if (m == null) continue;
+                        sb.Length = 0;
+                        sb.Append("  ").Append(m.key).Append(" = ");
+                        ZonioTelemetryText.AppendMetricValue(sb, m);
+                        if (!string.IsNullOrEmpty(m.updatedUtc)) sb.Append("   (").Append(m.updatedUtc).Append(')');
+                        lines.Add(sb.ToString());
+                    }
+                }
+                if (u.actuators != null && u.actuators.Length > 0)
+                {
+                    lines.Add("Aktuátory:");
+                    for (int i = 0; i < u.actuators.Length; i++)
+                    {
+                        var a = u.actuators[i];
+                        if (a == null) continue;
+                        sb.Length = 0;
+                        sb.Append("  ");
+                        ZonioTelemetryText.AppendActuator(sb, a);
+                        if (a.controllable) sb.Append("  [ovladatelné]");
+                        lines.Add(sb.ToString());
+                    }
+                }
+            }
+
             c.Popup("//values " + u.unitId, lines);
-            c.Ok("values " + u.unitId + ": telemetrie jednotky zatím není (WI-057), ukazuji, co je (okno)");
+            sb.Length = 0;
+            sb.Append("values ").Append(u.unitId).Append(": ").Append(ZonioTelemetryText.QualityWord(q));
+            if ((q == ZonioTelemetryQuality.Ok || q == ZonioTelemetryQuality.Stale) && u.values != null && u.values.Length > 0)
+            {
+                int shown = 0;
+                for (int i = 0; i < u.values.Length && shown < 3; i++)
+                {
+                    var m = u.values[i];
+                    if (m == null) continue;
+                    sb.Append(shown == 0 ? "  " : ", ").Append(m.key).Append('=');
+                    ZonioTelemetryText.AppendMetricValue(sb, m);
+                    shown++;
+                }
+            }
+            sb.Append(" (okno)");
+            c.Ok(sb.ToString());
         }
 
         static IEnumerator RunLog(ConsoleCall c)

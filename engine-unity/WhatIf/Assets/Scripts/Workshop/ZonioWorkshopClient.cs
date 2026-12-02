@@ -37,6 +37,8 @@ namespace WhatIf.Workshop.Client
         public int StateVersion { get; private set; }
         public int SeriesVersion { get; private set; }
         public int UnitsVersion { get; private set; }
+        /// <summary>Bumped by every WS zonio-unit-telemetry that changed a known unit. Telemetry never bumps <see cref="UnitsVersion"/>: boards are not rebuilt for a value.</summary>
+        public int TelemetryVersion { get; private set; }
         public int BoardCatalogVersion { get; private set; }
         public int RequestsVersion { get; private set; }
         public ZonioBoardCatalogResponse BoardCatalog { get; private set; }
@@ -56,9 +58,15 @@ namespace WhatIf.Workshop.Client
         public void Begin(WorkshopClient client)
         {
             Client = client;
+            if (string.Equals(Environment.GetEnvironmentVariable(OracleMutantEnv), OracleMutantValue, StringComparison.Ordinal))
+            {
+                DisableTelemetryForOracle = true;
+                WorkshopUiLog.Warn("ui", "MUTANT " + OracleMutantValue + " applied (the WS zonio-unit-telemetry handler ignores every message)");
+            }
             Client.OnZonioState += HandleWsZonioState;
             Client.OnZonioUnitsDelta += HandleWsUnitsDelta;
             Client.OnZonioRequestStatus += HandleWsRequestStatus;
+            Client.OnZonioUnitTelemetry += HandleWsUnitTelemetry;
             Client.OnWebSocketReconnected += HandleWsReconnected;
             if (_pollRoutine == null) _pollRoutine = StartCoroutine(PollLoop());
         }
@@ -70,6 +78,7 @@ namespace WhatIf.Workshop.Client
                 Client.OnZonioState -= HandleWsZonioState;
                 Client.OnZonioUnitsDelta -= HandleWsUnitsDelta;
                 Client.OnZonioRequestStatus -= HandleWsRequestStatus;
+                Client.OnZonioUnitTelemetry -= HandleWsUnitTelemetry;
                 Client.OnWebSocketReconnected -= HandleWsReconnected;
             }
         }
@@ -217,6 +226,22 @@ namespace WhatIf.Workshop.Client
             StartCoroutine(PostAssemblyRoutine("/v0/zonio/links", JsonUtility.ToJson(req), onDone));
         }
 
+        /// <summary>
+        /// POST /v0/zonio/units/{id}/control: sends one fw.control command (e.g. "bme temp 30") to the unit. 200 = the upstream accepted it; the effect shows up
+        /// later in the unit's telemetry (WI-064). <paramref name="onDone"/> gets the raw result (Error set on a non-2xx).
+        /// </summary>
+        public void ControlUnit(string unitId, string command, Action<HttpResult<ZonioUnitControlResponse>> onDone = null)
+        {
+            if (!Reality1Enabled || Client == null || string.IsNullOrEmpty(unitId) || string.IsNullOrEmpty(command)) return;
+            var req = new ZonioUnitControlRequest
+            {
+                idempotencyKey = GenerateIdempotencyKey(0, "ctl-" + unitId),
+                command = command,
+                expectedRunId = _currentRunId ?? ""
+            };
+            StartCoroutine(Client.Post<ZonioUnitControlResponse>("/v0/zonio/units/" + Uri.EscapeDataString(unitId) + "/control", JsonUtility.ToJson(req), r => onDone?.Invoke(r)));
+        }
+
         public void QueryRequestStatus(string requestId, Action<HttpResult<ZonioAssemblyRequestResponse>> onDone = null)
         {
             if (!Reality1Enabled || Client == null || string.IsNullOrEmpty(requestId)) return;
@@ -356,6 +381,36 @@ namespace WhatIf.Workshop.Client
             CatalogRevision = delta.catalogRevision;
             UnitsVersion++;
         }
+
+        /// <summary>
+        /// Applies the telemetry of one unit in place (arrays of the message are adopted, nothing is copied). Unknown unit: ignored, the units snapshot/delta that
+        /// introduces it carries its telemetry. A message of another run is ignored (the NEW_RUN path re-reads the units).
+        /// </summary>
+        void HandleWsUnitTelemetry(ZonioUnitTelemetryEventMessage msg)
+        {
+            if (!Reality1Enabled || msg == null || string.IsNullOrEmpty(msg.unitId)) return;
+            if (!string.IsNullOrEmpty(msg.runId) && !string.IsNullOrEmpty(UnitsRunId) && !string.Equals(msg.runId, UnitsRunId, StringComparison.Ordinal)) return;
+            if (DisableTelemetryForOracle) return;
+            for (int i = 0; i < _units.Count; i++)
+            {
+                var u = _units[i];
+                if (!string.Equals(u.unitId, msg.unitId, StringComparison.Ordinal)) continue;
+                u.telemetryQuality = string.IsNullOrEmpty(msg.telemetryQuality) ? ZonioTelemetryQuality.Stale : msg.telemetryQuality;
+                u.lastTelemetryUtc = msg.lastTelemetryUtc ?? "";
+                u.values = msg.values ?? Array.Empty<ZonioTelemetryMetric>();
+                u.actuators = msg.actuators ?? Array.Empty<ZonioActuatorState>();
+                TelemetryVersion++;
+                return;
+            }
+        }
+
+        /// <summary>
+        /// Oracle mutant (test-the-test, WI-065): the telemetry handler ignores every message, so //values and the label keep what the units snapshot said.
+        /// Set in Begin() by the environment variable WHATIF_ORACLE_MUTANT=values-ignore-telemetry (the owned paths cannot extend run-lab.ps1 -OracleMutant, see the outbox).
+        /// </summary>
+        public static bool DisableTelemetryForOracle;
+        public const string OracleMutantEnv = "WHATIF_ORACLE_MUTANT";
+        public const string OracleMutantValue = "values-ignore-telemetry";
 
         void HandleWsRequestStatus(ZonioRequestStatusEventMessage msg)
         {

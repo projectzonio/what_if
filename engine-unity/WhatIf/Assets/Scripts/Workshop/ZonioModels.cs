@@ -1,4 +1,6 @@
 using System;
+using System.Text;
+using UnityEngine;
 
 namespace WhatIf.Workshop.Client
 {
@@ -128,6 +130,78 @@ namespace WhatIf.Workshop.Client
         public string idempotencyKey = "";
         public ZonioUnitPlacement placement = new ZonioUnitPlacement();
         public string updatedUtc = "";
+        // WI-064/065: per-unit telemetry (server ProtocolModels.cs ZonioUnitDescriptor). Read hasNum before numValue: a metric that was not read is absent, never 0.
+        public ZonioTelemetryMetric[] values = Array.Empty<ZonioTelemetryMetric>();
+        public ZonioActuatorState[] actuators = Array.Empty<ZonioActuatorState>();
+        public string telemetryQuality = ZonioTelemetryQuality.Stale;
+        public string lastTelemetryUtc = "";
+    }
+
+    public static class ZonioTelemetryQuality
+    {
+        public const string Ok = "ok";
+        public const string Stale = "stale";
+        public const string Fault = "fault";
+        public const string Unreadable = "unreadable";
+    }
+
+    [Serializable]
+    public sealed class ZonioTelemetryMetric
+    {
+        public string key = "";
+        public double numValue;          // meaningful ONLY when hasNum == true
+        public string textValue = "";    // "ON", "open", "true" ... (only when hasNum == false)
+        public bool hasNum;
+        public string unit = "";
+        public string sourceTopic = "";
+        public string updatedUtc = "";
+    }
+
+    [Serializable]
+    public sealed class ZonioActuatorState
+    {
+        public string id = "";           // relay | blind | pwm
+        public string state = "";
+        public double level;             // 0..100, meaningful only when hasLevel
+        public bool hasLevel;
+        public bool controllable;
+    }
+
+    /// <summary>WS /v0/events type "zonio-unit-telemetry" (server ProtocolModels.cs ZonioUnitTelemetryEventMessage): the full telemetry state of ONE unit, no board rebuild.</summary>
+    [Serializable]
+    public sealed class ZonioUnitTelemetryEventMessage
+    {
+        public string protocol = "v0";
+        public string type = "zonio-unit-telemetry";
+        public string runId = "";
+        public string unitId = "";
+        public string telemetryQuality = ZonioTelemetryQuality.Stale;
+        public string lastTelemetryUtc = "";
+        public ZonioTelemetryMetric[] values = Array.Empty<ZonioTelemetryMetric>();
+        public ZonioActuatorState[] actuators = Array.Empty<ZonioActuatorState>();
+    }
+
+    /// <summary>POST /v0/zonio/units/{id}/control (WI-064): the command goes to fw.control upstream; the effect shows up in telemetry, not in the answer.</summary>
+    [Serializable]
+    public sealed class ZonioUnitControlRequest
+    {
+        public string idempotencyKey = "";
+        public string command = "";
+        public string expectedRunId = "";
+    }
+
+    [Serializable]
+    public sealed class ZonioUnitControlResponse
+    {
+        public string protocol = "v0";
+        public string runId = "";
+        public string unitId = "";
+        public string simInstanceId = "";
+        public string command = "";
+        public string idempotencyKey = "";
+        public string status = "sent";
+        public bool replayed;
+        public string sentUtc = "";
     }
 
     [Serializable]
@@ -371,6 +445,108 @@ namespace WhatIf.Workshop.Client
         public PeripheralModuleSpec[] modules = Array.Empty<PeripheralModuleSpec>();
         public ProtoBoardSpec[] protoBoards = Array.Empty<ProtoBoardSpec>();
         public ZonioBoardFamilyBinding[] familyBindings = Array.Empty<ZonioBoardFamilyBinding>();
+    }
+
+    /// <summary>
+    /// One place that turns unit telemetry into text (unit label and //values use it), so a quality can never be shown differently in the two.
+    /// Rule (WI-064 DTO): a metric with hasNum == false has NO number, textValue is shown instead; a quality other than ok never shows a number as current,
+    /// and nothing here ever prints a number that was not read (no "0" for missing).
+    /// </summary>
+    public static class ZonioTelemetryText
+    {
+        static readonly System.Globalization.CultureInfo Inv = System.Globalization.CultureInfo.InvariantCulture;
+
+        public static string QualityOf(ZonioUnitDescriptor u)
+        {
+            string q = u != null ? u.telemetryQuality : null;
+            return string.IsNullOrEmpty(q) ? ZonioTelemetryQuality.Stale : q;
+        }
+
+        /// <summary>Human wording of a quality, the English key stays in brackets so the log and the oracle can grep it.</summary>
+        public static string QualityWord(string q)
+        {
+            switch (q)
+            {
+                case ZonioTelemetryQuality.Ok: return "ok";
+                case ZonioTelemetryQuality.Stale: return "zastaralé (stale)";
+                case ZonioTelemetryQuality.Unreadable: return "nečitelné (unreadable)";
+                case ZonioTelemetryQuality.Fault: return "porucha (fault)";
+                default: return "neznámá kvalita (" + q + ")";
+            }
+        }
+
+        public static int CountValues(ZonioUnitDescriptor u) { return u != null && u.values != null ? u.values.Length : 0; }
+
+        /// <summary>"25.5 °C", "ON" ... or "?" when the metric carries neither a number nor a text.</summary>
+        public static void AppendMetricValue(StringBuilder sb, ZonioTelemetryMetric m)
+        {
+            if (m.hasNum)
+            {
+                sb.Append(m.numValue.ToString("0.##", Inv));
+                if (!string.IsNullOrEmpty(m.unit)) sb.Append(' ').Append(m.unit);
+            }
+            else if (!string.IsNullOrEmpty(m.textValue)) sb.Append(m.textValue);
+            else sb.Append('?');
+        }
+
+        public static void AppendActuator(StringBuilder sb, ZonioActuatorState a)
+        {
+            sb.Append(a.id);
+            if (!string.IsNullOrEmpty(a.state)) sb.Append(' ').Append(a.state);
+            if (a.hasLevel) sb.Append(' ').Append(a.level.ToString("0.##", Inv)).Append(" %");
+        }
+
+        /// <summary>Colour of the unit label per quality (ok white, stale yellow, unreadable orange, fault red).</summary>
+        public static Color32 ColorOf(string q)
+        {
+            switch (q)
+            {
+                case ZonioTelemetryQuality.Ok: return new Color32(255, 255, 255, 255);
+                case ZonioTelemetryQuality.Stale: return new Color32(255, 214, 90, 255);
+                case ZonioTelemetryQuality.Unreadable: return new Color32(255, 150, 60, 255);
+                case ZonioTelemetryQuality.Fault: return new Color32(255, 90, 80, 255);
+                default: return new Color32(190, 190, 190, 255);
+            }
+        }
+
+        /// <summary>
+        /// Short text for the unit label under the name: numeric metrics two per line (at most 4), a quality line when not ok.
+        /// unreadable / fault never print a value; stale prints the last known one under a "zastaralé" header.
+        /// </summary>
+        public static void AppendLabelBlock(StringBuilder sb, ZonioUnitDescriptor u)
+        {
+            string q = QualityOf(u);
+            if (q == ZonioTelemetryQuality.Unreadable) { sb.Append("[NEČITELNÉ] bez hodnoty"); return; }
+            if (q == ZonioTelemetryQuality.Fault) { sb.Append("[PORUCHA] bez hodnoty"); return; }
+            var vals = u != null ? u.values : null;
+            int shown = 0;
+            if (vals != null)
+            {
+                for (int i = 0; i < vals.Length && shown < 4; i++)
+                {
+                    var m = vals[i];
+                    if (m == null || !m.hasNum) continue;
+                    if (shown == 0 && q == ZonioTelemetryQuality.Stale) sb.Append("[zastaralé] ");
+                    else if (shown > 0) sb.Append((shown & 1) == 0 ? '\n' : ' ').Append(' ');
+                    sb.Append(m.key).Append(' ');
+                    AppendMetricValue(sb, m);
+                    shown++;
+                }
+                if (shown < 4)
+                {
+                    for (int i = 0; i < vals.Length && shown < 4; i++)
+                    {
+                        var m = vals[i];
+                        if (m == null || m.hasNum || string.IsNullOrEmpty(m.textValue) || m.textValue == "true" || m.textValue == "false") continue;
+                        if (shown == 0 && q == ZonioTelemetryQuality.Stale) sb.Append("[zastaralé] ");
+                        else if (shown > 0) sb.Append((shown & 1) == 0 ? '\n' : ' ').Append(' ');
+                        sb.Append(m.key).Append(' ').Append(m.textValue);
+                        shown++;
+                    }
+                }
+            }
+            if (shown == 0) sb.Append(q == ZonioTelemetryQuality.Ok ? "[ok] bez hodnot" : "[zastaralé] bez dat");
+        }
     }
 
     /// <summary>

@@ -1,0 +1,200 @@
+{
+  "schema": "wi055-oracle-1",
+  "name": "console-values",
+  "description": "WI-065 acceptance path (rework 1): //spawn weather, wait for the live WS zonio-unit-telemetry on the unit label, //control {lastUnit} bme temp 18.5 (POST /v0/zonio/units/{id}/control through the console), wait until the label shows temp 18.5, //values {lastUnit} shows temp = 18.5 with quality ok + hum + pres, //log 5 popup wrapping, //remove. Mutant (WHATIF_ORACLE_MUTANT=values-ignore-telemetry) must FAIL; -Upstream none must give INVALID RUN.",
+  "timeoutS": 300,
+  "requires": [
+    "reality1",
+    "upstreamLive",
+    "canAssemble"
+  ],
+  "steps": [
+    {
+      "type": "waitReady",
+      "timeoutS": 90
+    },
+    {
+      "type": "key",
+      "key": "Return",
+      "note": "Enter opens the console"
+    },
+    {
+      "type": "expect",
+      "timeoutS": 3,
+      "checks": [
+        "consoleOpen=true",
+        "cursor=unlocked",
+        "uiLog~console open"
+      ]
+    },
+    {
+      "type": "type",
+      "text": "//spawn weather"
+    },
+    {
+      "type": "key",
+      "key": "Return"
+    },
+    {
+      "type": "expect",
+      "timeoutS": 60,
+      "checks": [
+        "uiLog~console exec //spawn weather",
+        "lastPostStatus>=200",
+        "lastPostStatus<=299",
+        "serverLog~POST /v0/zonio/units status=2",
+        "requestOperation~create",
+        "requestStatus=confirmed",
+        "unitsDelta=1",
+        "chat~OK u_",
+        "chat~weather f0-"
+      ]
+    },
+    {
+      "type": "expect",
+      "timeoutS": 30,
+      "note": "weather publishes every ~5 s; WS zonio-unit-telemetry updates the 3D unit label",
+      "checks": [
+        "uiLog~unit label ",
+        "uiLog~temp "
+      ]
+    },
+    {
+      "type": "screenshot",
+      "name": "01-label-default"
+    },
+    {
+      "type": "type",
+      "text": "//control {lastUnit} bme temp 18.5"
+    },
+    {
+      "type": "key",
+      "key": "Return"
+    },
+    {
+      "type": "expect",
+      "timeoutS": 15,
+      "note": "server control path: console -> ZonioWorkshopClient.ControlUnit -> POST /v0/zonio/units/{id}/control; the answer (HTTP status) is in the chat and the UI log",
+      "checks": [
+        "uiLog~console exec //control",
+        "lastPostStatus>=200",
+        "lastPostStatus<=299",
+        "serverLog~/control status=2",
+        "chat~OK control u_",
+        "chat~HTTP 200",
+        "uiLog~control u_"
+      ]
+    },
+    {
+      "type": "expect",
+      "timeoutS": 45,
+      "note": "the changed value (18.5; the viz weather default is 22.5 - measured 2026-12-02 run 20261202-011023 - so a label that shows 18.5 proves the control path; the check includes the unit sign because the control log line also contains temp 18.5 without it) must arrive via WS zonio-unit-telemetry on the unit label",
+      "checks": [
+        "uiLog~unit label ",
+        "uiLog~temp 18.5 °C"
+      ]
+    },
+    {
+      "type": "screenshot",
+      "name": "02-label-after-control"
+    },
+    {
+      "type": "type",
+      "text": "//values {lastUnit}"
+    },
+    {
+      "type": "key",
+      "key": "Return"
+    },
+    {
+      "type": "expect",
+      "timeoutS": 5,
+      "checks": [
+        "popupOpen=true",
+        "popup~Jednotka:",
+        "popup~weather",
+        "popup~Telemetrie: ok",
+        "popup~temp = 18.5",
+        "popup~temp =",
+        "popup~hum =",
+        "popup~pres =",
+        "chat~OK values"
+      ]
+    },
+    {
+      "type": "screenshot",
+      "name": "03-values-popup"
+    },
+    {
+      "type": "key",
+      "key": "Escape"
+    },
+    {
+      "type": "expect",
+      "timeoutS": 3,
+      "checks": [
+        "popupOpen=false"
+      ]
+    },
+    {
+      "type": "type",
+      "text": "//log 5"
+    },
+    {
+      "type": "key",
+      "key": "Return"
+    },
+    {
+      "type": "expect",
+      "timeoutS": 10,
+      "checks": [
+        "popupOpen=true",
+        "popupTitle~//log 5",
+        "popup~== klient:",
+        "chat~OK log"
+      ]
+    },
+    {
+      "type": "screenshot",
+      "name": "04-log-popup"
+    },
+    {
+      "type": "key",
+      "key": "Escape"
+    },
+    {
+      "type": "type",
+      "text": "//remove {lastUnit}"
+    },
+    {
+      "type": "key",
+      "key": "Return"
+    },
+    {
+      "type": "expect",
+      "timeoutS": 60,
+      "checks": [
+        "serverLog~/remove status=2",
+        "requestOperation~remove",
+        "requestStatus=confirmed",
+        "unitsDelta=0",
+        "linksDelta=0",
+        "chat~OK odebráno u_"
+      ]
+    },
+    {
+      "type": "key",
+      "key": "Escape",
+      "note": "Esc closes the console and gives the cursor back to the walker"
+    },
+    {
+      "type": "expect",
+      "timeoutS": 3,
+      "checks": [
+        "consoleOpen=false",
+        "cursor=locked",
+        "uiLog~console close"
+      ]
+    }
+  ]
+}
