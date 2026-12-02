@@ -3584,9 +3584,11 @@
     {
       "phase": "W3",
       "priority": "P2",
-      "status": "todo",
+      "status": "review",
       "preferred_agent": "claude",
-      "evidence": [],
+      "evidence": [
+        "agent_pool/agents/claude/outbox/20261202T014611971747Z_WI-073.md"
+      ],
       "id": "WI-073",
       "title": "Dílna QA: měření a lab odmítnou build starší než zdroj (otisk zdrojů z build-client.ps1)",
       "dependencies": [],
@@ -3612,16 +3614,21 @@
         "job_id": "20261202T014611971747Z_WI-073",
         "agent": "claude",
         "model": "sonnet",
-        "status": "pending",
-        "created_at": "2026-12-02T01:46:11Z"
-      }
+        "status": "complete",
+        "created_at": "2026-12-02T01:46:11Z",
+        "started_at": "2026-12-02T01:48:13Z",
+        "completed_at": "2026-12-02T02:02:54Z"
+      },
+      "evidence_branch": "agent/claude/WI-073"
     },
     {
       "phase": "W3",
       "priority": "P2",
-      "status": "todo",
+      "status": "review",
       "preferred_agent": "claude",
-      "evidence": [],
+      "evidence": [
+        "agent_pool/agents/claude/outbox/20261202T014704642261Z_WI-074.md"
+      ],
       "id": "WI-074",
       "title": "check.ps1: časový test RG-207 SurfaceSector.Sample bez falešných pádů pod souběžnou zátěží (rozpočet 1,5 ms beze změny)",
       "dependencies": [],
@@ -3646,9 +3653,12 @@
         "job_id": "20261202T014704642261Z_WI-074",
         "agent": "claude",
         "model": "sonnet",
-        "status": "pending",
-        "created_at": "2026-12-02T01:47:04Z"
-      }
+        "status": "complete",
+        "created_at": "2026-12-02T01:47:04Z",
+        "started_at": "2026-12-02T01:48:03Z",
+        "completed_at": "2026-12-02T02:00:22Z"
+      },
+      "evidence_branch": "agent/claude/WI-074"
     }
   ],
   "pool_path": "agent_pool",
