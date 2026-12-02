@@ -523,6 +523,7 @@ namespace WhatIf.Workshop.Client
             result.uiLog = WorkshopUiLog.FilePath ?? "";
             result.clicks = WorkshopUiLog.ClickCount;
             result.posts = WorkshopUiLog.PostCount;
+            result.zonioPosts = WorkshopUiLog.ZonioPostCount;
             result.baselineUnits = _baseUnits;
             result.baselineLinks = _baseLinks;
             result.finalUnits = Boot.Zonio != null ? ActiveUnits() : -1;
@@ -560,6 +561,7 @@ namespace WhatIf.Workshop.Client
                     break;
                 case "key": StepKey(st); yield return null; break;
                 case "hold": yield return StepHold(st); break;
+                case "kartAutopilot": yield return StepKartAutopilot(st); break;
                 case "type": StepType(st); yield return null; break;
                 case "teleport": StepTeleport(st); yield return null; yield return null; break;
                 case "walk": yield return StepWalk(st); break;
@@ -667,11 +669,27 @@ namespace WhatIf.Workshop.Client
                 Boot.KartHost.SetMutantEnterIgnored(true);
                 detail = "MUTANT kart-enter-ignored applied (F enter ignored)";
             }
+            else if (mutant == "kart-autopilot-off")
+            {
+                _mutantAutopilotOff = true;
+                detail = "MUTANT kart-autopilot-off applied (the kartAutopilot step does nothing)";
+            }
+            else if (mutant == "kart-camera-wide")
+            {
+                if (!(Boot.KartHost is IKartAutopilotHost mh)) { detail = "mutant target missing: kart host"; return false; }
+                mh.SetMutantWideCameraSphere(true);
+                detail = "MUTANT kart-camera-wide applied (kart camera collision sphere 0.35 m, as before WI-082)";
+            }
+            else if (mutant == "kart-track-flat")
+            {
+                Boot.FlattenKartTrack = true;
+                detail = "MUTANT kart-track-flat applied (all centerlineY = 0, no bridges, no barriers)";
+            }
             else if (mutant == "placement-ignore-slot" || mutant == "values-ignore-telemetry" || mutant == "dash-empty" || mutant == "empty-data")
             {
                 detail = "MUTANT " + mutant + " delegated via WHATIF_ORACLE_MUTANT";
             }
-            else { detail = "unknown mutant '" + mutant + "' (spawn-broken | cover-popup | kart-track-none; old names create-no-listener | cover-build-panel)"; return false; }
+            else { detail = "unknown mutant '" + mutant + "' (spawn-broken | cover-popup | kart-track-none | kart-track-flat | kart-enter-ignored | kart-autopilot-off | kart-camera-wide | placement-ignore-slot | values-ignore-telemetry | dash-empty; old names create-no-listener | cover-build-panel | empty-data)"; return false; }
             WorkshopUiLog.Warn("oracle", detail);
             return true;
         }
@@ -977,6 +995,16 @@ namespace WhatIf.Workshop.Client
                 case "kartTrack": return CmpStr(Boot.CurrentTrack != null ? "true" : "false", op, val, out actual);
                 case "driving": return CmpStr(Boot.KartHost != null && Boot.KartHost.IsDriving ? "true" : "false", op, val, out actual);
                 case "kartStuck": return CmpStr(Boot.KartHost != null && Boot.KartHost.StuckTriggered ? "true" : "false", op, val, out actual);
+                case "kartLaps": return CmpInt(Boot.KartHost is IKartAutopilotHost lh && Boot.KartHost.HasKart ? lh.LapsCompleted : int.MinValue, op, val, out actual);
+                case "kartCamDistance":
+                    {
+                        Camera cam = Camera.main;
+                        float dist = float.NaN;
+                        if (cam != null && Boot.KartHost != null && Boot.KartHost.TryGetKartBoundsCenter(out Vector3 kc)) dist = Vector3.Distance(cam.transform.position, kc);
+                        return CmpFloat(dist, op, val, out actual);
+                    }
+                case "kartMaxY": return CmpFloat(KartYRelativeToFloor(true), op, val, out actual);
+                case "kartMinY": return CmpFloat(KartYRelativeToFloor(false), op, val, out actual);
                 case "kartDistance": return CmpFloat(Boot.KartHost != null ? Boot.KartHost.DistanceAlongTrackMeters : float.NaN, op, val, out actual);
                 case "kartOnScreen":
                     {
@@ -1093,6 +1121,66 @@ namespace WhatIf.Workshop.Client
             return ok ? 1 : 0;
         }
 
+        bool _mutantAutopilotOff;
+
+        /// <summary>Highest / lowest kart Y since the last enter, relative to the floor surface (m); NaN without a kart. WI-081 uses it for the overpass.</summary>
+        float KartYRelativeToFloor(bool max)
+        {
+            if (!(Boot.KartHost is IKartAutopilotHost h) || !Boot.KartHost.HasKart || Boot.Floor == null) return float.NaN;
+            float y = max ? h.KartMaxY : h.KartMinY;
+            return float.IsNaN(y) ? float.NaN : y - (float)Boot.Floor.elevation;
+        }
+
+        /// <summary>
+        /// Oracle step <c>kartAutopilot</c> (WI-082): the kart drives itself along the track centerline (the player has no such control, only the oracle).
+        /// Ends when <c>laps</c> laps are completed (the lap is the track length +-5 %) or the distance along the track reaches <c>distance</c> m;
+        /// <c>action: "release"</c> switches the autopilot off at once (manual <c>hold</c> steps drive again); <c>pauseAtEnd</c> brakes the kart to a standstill at the end (autopilot stays engaged, so a screenshot shows a standing kart); without it the autopilot keeps driving.
+        /// FAIL on stuck (&lt; 0.5 m/s for 3 s, the same detector as a manual drive) and on <c>timeoutS</c>.
+        /// </summary>
+        IEnumerator StepKartAutopilot(OracleStepDef st)
+        {
+            if (_mutantAutopilotOff) { _stepDetail = "MUTANT kart-autopilot-off: step did nothing"; yield break; }
+            var h = Boot.KartHost as IKartAutopilotHost;
+            if (h == null || !Boot.KartHost.HasKart) { _stepOutcome = StepOutcome.Invalid; _stepDetail = "no kart autopilot in this client"; yield break; }
+            if (!Boot.KartHost.IsDriving) { _stepOutcome = StepOutcome.Invalid; _stepDetail = "kartAutopilot needs a driving kart (enter with F first)"; yield break; }
+            if (st.action == "release")
+            {
+                h.SetAutopilot(false, false);   // the kart is the player's again (oracle holds / keys steer it)
+                _stepDetail = "autopilot released at dist=" + Boot.KartHost.DistanceAlongTrackMeters.ToString("F1", CultureInfo.InvariantCulture) + " m";
+                yield break;
+            }
+            if (st.laps <= 0 && st.distance <= 0f) { _stepOutcome = StepOutcome.Invalid; _stepDetail = "kartAutopilot needs laps >= 1 or distance > 0"; yield break; }
+            h.SetAutopilot(true, false);
+            float t0 = Time.realtimeSinceStartup;
+            float timeout = st.timeoutS > 0f ? st.timeoutS : 120f;
+            var ci = CultureInfo.InvariantCulture;
+            while (true)
+            {
+                bool lapsDone = st.laps > 0 && h.LapsCompleted >= st.laps;
+                bool distDone = st.distance > 0f && Boot.KartHost.DistanceAlongTrackMeters >= st.distance;
+                if (lapsDone || distDone) break;
+                if (!Boot.KartHost.IsDriving) { _stepOutcome = StepOutcome.Invalid; _stepDetail = "kart left driving during the autopilot"; yield break; }
+                if (Boot.KartHost.StuckTriggered)
+                {
+                    h.SetAutopilot(true, true);
+                    _stepOutcome = StepOutcome.Fail;
+                    _stepDetail = "kart stuck: dist=" + Boot.KartHost.DistanceAlongTrackMeters.ToString("F1", ci) + " m laps=" + h.LapsCompleted + " speed=" + Boot.KartHost.KartSpeedMetersPerSec.ToString("F2", ci);
+                    yield break;
+                }
+                if (Time.realtimeSinceStartup - t0 > timeout)
+                {
+                    h.SetAutopilot(true, true);
+                    _stepOutcome = StepOutcome.Fail;
+                    _stepDetail = "autopilot timeout " + timeout.ToString("F0", ci) + " s: dist=" + Boot.KartHost.DistanceAlongTrackMeters.ToString("F1", ci) + " m of " + h.TrackLengthMeters.ToString("F1", ci) + " laps=" + h.LapsCompleted;
+                    yield break;
+                }
+                yield return null;
+            }
+            if (st.pauseAtEnd) h.SetAutopilot(true, true);
+            _stepDetail = "autopilot done in " + (Time.realtimeSinceStartup - t0).ToString("F1", ci) + " s: dist=" + Boot.KartHost.DistanceAlongTrackMeters.ToString("F1", ci)
+                + " m laps=" + h.LapsCompleted + " track=" + h.TrackLengthMeters.ToString("F1", ci) + " m" + (st.pauseAtEnd ? " (paused)" : "");
+        }
+
         IEnumerator StepHold(OracleStepDef st)
         {
             if (Boot.KartHost == null) { _stepOutcome = StepOutcome.Invalid; _stepDetail = "no KartHost in this client"; yield break; }
@@ -1160,6 +1248,26 @@ namespace WhatIf.Workshop.Client
         public string text = "";     // WI-056 step "type"
         public float x, z, yaw, pitch;   // WI-056 step "teleport" / WI-078 step "walk"
         public int floor;                // WI-078 step "elevator"
+        public int laps;                 // WI-082 step "kartAutopilot": complete this many laps
+        public float distance;           // WI-082 step "kartAutopilot": or reach this distance along the track (m)
+        public bool pauseAtEnd;          // WI-082 step "kartAutopilot": brake to a standstill at the end
+    }
+
+    /// <summary>
+    /// WI-082: oracle-only autopilot of the kart, implemented by <c>WorkshopKartBridge</c> in <c>Assembly-CSharp</c>. A separate interface next to <see cref="IKartHost"/>
+    /// (the bridge implements both), so the oracle can ask for laps and heights without changing the WI-079 contract.
+    /// </summary>
+    public interface IKartAutopilotHost
+    {
+        bool AutopilotOn { get; }
+        int LapsCompleted { get; }
+        float TrackLengthMeters { get; }
+        float KartMaxY { get; }
+        float KartMinY { get; }
+        /// <summary>on=false releases the controls; pause=true brakes to a standstill while engaged.</summary>
+        void SetAutopilot(bool on, bool pause);
+        /// <summary>Oracle mutant kart-camera-wide: the kart camera keeps the default 0.35 m collision sphere (the pre-WI-082 behaviour).</summary>
+        void SetMutantWideCameraSphere(bool on);
     }
 
     [Serializable]
@@ -1191,6 +1299,7 @@ namespace WhatIf.Workshop.Client
         public string playerLog = "";
         public int clicks;
         public int posts;
+        public int zonioPosts;           // WI-082: POSTs to /v0/zonio/... only (posts also counts local ones such as /v0/elevator/request)
         public int baselineUnits;
         public int baselineLinks;
         public int finalUnits;

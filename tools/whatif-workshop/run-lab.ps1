@@ -32,7 +32,8 @@ param(
     [string]$RunDir = '',                 # default <repo>/artifacts/workshop-lab/runs/<runId> (git-ignored)
     [string]$Oracle = '',                 # scenario JSON (tools/whatif-workshop/oracle/*.json)
     # Any client mutant name (WI-076). Arg mutants (WorkshopAutomation.ApplyMutant): create-no-listener, cover-build-panel, spawn-broken, cover-popup;
-    # env-only mutants (read via WHATIF_ORACLE_MUTANT): placement-ignore-slot, values-ignore-telemetry, dash-empty (alias empty-data). Unknown name: the client reports it readably.
+    # every other name (also kart-track-none, kart-enter-ignored, kart-autopilot-off) reaches the client via WHATIF_ORACLE_MUTANT; no ValidateSet here (WI-082: the client
+    # validates, so a new mutant needs no edit of this script). Unknown name: the client reports it readably (INVALID RUN).
     [string]$OracleMutant = '',
     [int]$OracleTimeoutS = 300,           # whole client run; exceeded = player killed, INVALID RUN
     [string]$DashboardUrl = '',           # server --zonio-dashboard-url (default of the server: https://localhost:3000/home.html)
