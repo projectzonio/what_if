@@ -3626,11 +3626,8 @@
     {
       "phase": "W3",
       "priority": "P2",
-      "status": "review",
+      "status": "in_progress",
       "preferred_agent": "claude",
-      "evidence": [
-        "agent_pool/agents/claude/outbox/20261202T014704642261Z_WI-074.md"
-      ],
       "id": "WI-074",
       "title": "check.ps1: časový test RG-207 SurfaceSector.Sample bez falešných pádů pod souběžnou zátěží (rozpočet 1,5 ms beze změny)",
       "dependencies": [],
@@ -3655,12 +3652,30 @@
         "job_id": "20261202T014704642261Z_WI-074",
         "agent": "claude",
         "model": "sonnet",
-        "status": "complete",
+        "status": "running",
         "created_at": "2026-12-02T01:47:04Z",
         "started_at": "2026-12-02T01:48:03Z",
-        "completed_at": "2026-12-02T02:00:22Z"
+        "reworked_at": "2026-12-02T02:18:21Z"
       },
-      "evidence_branch": "agent/claude/WI-074"
+      "history": [
+        {
+          "at": "2026-12-02T02:18:21Z",
+          "reason": "Medians not printed on PASS (Check detail only on FAIL) and no medians from controlled load in outbox; add always-printed INFO line, re-verify 3x check.ps1 under load",
+          "dispatch": {
+            "job_id": "20261202T014704642261Z_WI-074",
+            "agent": "claude",
+            "model": "sonnet",
+            "status": "complete",
+            "created_at": "2026-12-02T01:47:04Z",
+            "started_at": "2026-12-02T01:48:03Z",
+            "completed_at": "2026-12-02T02:00:22Z"
+          },
+          "evidence": [
+            "agent_pool/agents/claude/outbox/20261202T014704642261Z_WI-074.md"
+          ],
+          "rework": true
+        }
+      ]
     }
   ],
   "pool_path": "agent_pool",
