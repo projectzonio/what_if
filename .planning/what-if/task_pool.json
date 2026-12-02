@@ -4005,7 +4005,14 @@
         "Orchestrátor sám: Workshop testy, mutant, náhled PNG prohlédnut."
       ],
       "risks": "Ruční návrh trasy v omezeném půdorysu 160×120 s jádrem; v1 se nesmí změnit (Unity ho do WI-081 kreslí).",
-      "write_scope": "src/WhatIf.Workshop/KartTrack.cs, src/WhatIf.Workshop/KartTrackV2.cs, tests/WhatIf.Workshop.Tests/**, data/workshop/kart-track.v2.json, tools/whatif-workshop/kart-track-preview.py"
+      "write_scope": "src/WhatIf.Workshop/KartTrack.cs, src/WhatIf.Workshop/KartTrackV2.cs, tests/WhatIf.Workshop.Tests/**, data/workshop/kart-track.v2.json, tools/whatif-workshop/kart-track-preview.py",
+      "dispatch": {
+        "job_id": "20261202T193705272071Z_WI-080",
+        "agent": "claude",
+        "model": "opus",
+        "status": "pending",
+        "created_at": "2026-12-02T19:37:05Z"
+      }
     },
     {
       "phase": "W1",
@@ -4033,7 +4040,14 @@
         "Orchestrátor sám: kart-lap v obou režimech, mutant, kart-track-walk reality1, screenshot."
       ],
       "risks": "GPU. Autopilot na malé motokáře s arcade-u2 může oscilovat; ladí se jen parametry autopilota, ne handling.",
-      "write_scope": "engine-unity/WhatIf/Assets/Scripts/WorkshopKart/**, engine-unity/WhatIf/Assets/Scripts/Workshop/WorkshopAutomation.cs, engine-unity/WhatIf/Assets/Scripts/Workshop/WorkshopUiLog.cs, tools/whatif-workshop/lab-oracle.ps1, tools/whatif-workshop/run-lab.ps1, tools/whatif-workshop/oracle/kart-lap.json"
+      "write_scope": "engine-unity/WhatIf/Assets/Scripts/WorkshopKart/**, engine-unity/WhatIf/Assets/Scripts/Workshop/WorkshopAutomation.cs, engine-unity/WhatIf/Assets/Scripts/Workshop/WorkshopUiLog.cs, tools/whatif-workshop/lab-oracle.ps1, tools/whatif-workshop/run-lab.ps1, tools/whatif-workshop/oracle/kart-lap.json",
+      "dispatch": {
+        "job_id": "20261202T193712372525Z_WI-082",
+        "agent": "claude",
+        "model": "sonnet",
+        "status": "pending",
+        "created_at": "2026-12-02T19:37:12Z"
+      }
     },
     {
       "phase": "W1",

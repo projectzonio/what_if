@@ -1,0 +1,11 @@
+{
+  "id": "20261202T193712372525Z_WI-082",
+  "status": "pending",
+  "agent": "claude",
+  "kind": "task",
+  "task": "WI-082",
+  "title": "Oracle celé kolo motokárou (autopilot po ose trati), kamera u bariéry, lab reality1 s výtahem",
+  "created_at": "2026-12-02T19:37:12Z",
+  "timeout_minutes": 120,
+  "model": "sonnet"
+}
