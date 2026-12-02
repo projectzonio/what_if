@@ -3,22 +3,23 @@
 Přepisuje se (ne připisuje) na konci každé relace orchestrátora. Nástroj: `python -X utf8 -I tools/review/trim-handover.py` (limit 12 kB; exit 3 = necommitnutý stav poolu → commitni, pak `--check` = 0). Doslovné verdikty uživatele patří do `decisions/USER_DECISIONS.md`, ne sem.
 
 ## Resume here
-**2026-12-02 ~04:10 (orchestrátor pod pipeline, Claude Opus 5.5; dávka WI-074 rework 1):**
-- **WI-074 → done** (merge `7f64b47`, approve `5588ab7`, review `agent_pool/shared/reviews/WI-074.md`): reviewer sám `check.ps1` pod souběžnou zátěží (smyčka Surface.Tests 200 s, 89 iterací) → 45/45, `INFO RG-207 Sample medians=1,196 ms (attempt 1/3)`; mutant 0,01 → FAIL `0,475;0,476;0,437 ms (attempt 3/3)`, vráceno; hygiene 0, branch-scope PASS. Wiki [[what-if-planet-surface]] § Časový test (návrh, nezměřeno), backlink [[workflow-tools]], RAG `wi074-rg207-retry` (eval 85/85). Follow-up `follow-ups.md:152` uzavřen.
-- Hook supervizoru blokuje PowerShell joby (i jen název cmdletu v textu příkazu) → souběžnou zátěž při review pouštět jako samoukončovací smyčku (`while ((Get-Date) -lt $end)`) přes `run_in_background`, `check.ps1` v popředí.
-- `pool.py next`: nic připraveno → žádný handoff, oba sloty prázdné. Follow-up `follow-ups.md:155` (otisk před slotem) záměrně bez ticketu: malý dopad, ověření jen s notebookem.
+**2026-12-02 ~13:30 (orchestrátor pod pipeline, Claude Opus 5.5; dávka WI-017/WI-064/WI-065 + pokyn uživatele 12:30 „integrovat zonio workflow“):**
+- **ZONIO-REQ-001 uzavřen:** zonio opravilo tap (simulace `8aadd31`) + link-bridge/world binding (`de94804`); postup požadavků do jiných repo nově vlastní `agent_pool/shared/requests/README.md` (rejstřík tam). Zonio agent nespawnut (nebylo co zapsat). Doslova + provedení: `decisions/USER_DECISIONS.md` § 2026-12-02 ~12:30.
+- **WI-064 → done** (merge `2f629c8`, approve `5b6cb99`): reviewer sám `telemetry-check.ps1 -CheckStale` živě PASS (light OFF→ON ok, weather 25.5 ok, stale 13,3 s); WS změřen vlastním skriptem (max 1 zpráva/s/jednotku, min. mezera 1991 ms, 0× `zonio-units-delta`). PROTOCOL-v0 § 4 bod 6 + § 5 doplněn. Wiki [[workshop-units]] (telemetrie + ZONIO-REQ), RAG `wi064-unit-telemetry`.
+- **WI-065 → done** (předmerge main `d850834`, approve `d7af226`): build + check 45/45, `console-values.json` PASS (screenshot popupu 18.5 °C), mutant FAIL, none INVALID RUN. `console-values-unreadable.json` teď FAIL (light čitelný) → nahrazení ve WI-072. `console-basic.json:43` opraven (main PASS 37/37). Wiki [[workshop-console]], RAG `wi065-values-control` (eval 87/87).
+- Main checkout: klient přestavěn s otiskem (`artifacts/wi015/build`, stamp `b46733e2…`); bez něj padal `zonio-preflight-selftest` (follow-up).
+- **WI-066 předán** (sonnet high, GPU; ownership + `ConsoleCommands.cs` jen registrace `//dash`). **WI-072** brief hotový (`agent_pool/shared/briefs/WI-072.md`, scope + `console-values-light.json`), `next` = WAIT jen kvůli jednomu GPU jobu.
+- WI-017 beze změny (stopka uživatele 2026-11-28).
 
 ## Stav poolu
-- Nic `in_progress`. `review`: WI-065 (PASS, čeká na WI-064), WI-064 (čeká na ZONIO-REQ-001), WI-017 (stopka uživatele 2026-11-28).
-- Čeká na závislost: WI-066, WI-072 (obě WI-065).
+- `in_progress`/queued: WI-066 (handoff 2026-12-02 ~13:30, worktree `claude-WI-066`).
+- `review`: WI-017 (stopka uživatele 2026-11-28).
+- `todo`: WI-072 (připraven, čeká na GPU slot po WI-066).
 - `blocked`: WI-008 (zrušen), WI-043 (GATE uživatele: validace elektro návrhu; rozpad E1–E4 z WI-058 §4 až po ní).
 
 ## Decisions inbox (user)
-- **2026-12-02 ~12:30, uživatel (přes AI dohled), doslova: "Zásah na straně zonia byl hlubší než se čekalo. Nejsem u pc. Aktivuj pipeline, kromě této session všechny agenty restartuj. Supervizora zapni s promptem: projdi zonio transcripty dneška, pro tuhle workflow je povolení spawnout zonio agenta. Dnešní zonio workflow potřebujeme integrovat do pipeline."**
-  - Výklad: (1) projdi dnešní transcripty `C:/Users/Lukas/.claude/projects/D--workspace-zonio-app/*.jsonl` (6 relací, 2026-12-02 08:15-12:15; nástroje `wi-knowledge`, čti odzadu/jen shrnutí, ne celé) a zjisti, co se v zonio udělalo kolem ZONIO-REQ-001 (fw-lab tap deviceid, crypto v2) a co dalšího.
-  - (2) UPŘESNĚ (uživatel 12:45, doslova: "To povolení je ve významu povolení v mem vrstvě, orchestrátor ani supervizor tuto možnost nevyužili - to je předmětem promptu."): povolení spawnout zonio agenta má být zapsáno jako pravidlo v paměťové vrstvě (AGENTS/PD/skill `wi-orchestrator`), ne jednorázová výjimka. Možnost zatím nevyužil orchestrátor ani supervizor; zjisti z transcriptů proč (what_if čte zonio_app jen read-only, ZONIO-REQ-001 čekal na uživatele) a pravidlo navrhni/zapiš (wi-cleanup: jediný vlastník pravidla).
-  - (3) Cíl: dnešní zonio workflow integrovat do pipeline (ticket/skill/doc, odblokovat WI-064 → WI-065 → WI-066/WI-072 po ověření telemetry-check). Jedna dávka, rozhodnutí patřící uživateli sbírej do jednoho bloku (PD-001).
-- **2026-12-01 ~22:50, uživatel (přes AI dohled), doslova: "A".** Zpracováno: ZONIO-REQ-001 + WI-065 odblokován. Doslova v `decisions/USER_DECISIONS.md`.
+- **2026-12-02 ~12:30 (integrace zonio workflow):** zpracováno (výše; `USER_DECISIONS.md`).
+- **2026-12-01 ~22:50 „A“:** zpracováno (ZONIO-REQ-001 uzavřen 2026-12-02).
 - **2026-12-01 ~21:00/21:10 (GraphRAG):** zpracováno (WI-068, WI-069 done).
 - **2026-12-01 ~16:10/16:20 (směr Dílny):** zpracováno (`USER_DECISIONS.md` § „směr Dílny“). `.env` v `zonio_app` z what_if nepřepisovat; IP přepisuje uživatel (`sync-bench-ip.js`).
 - **2026-12-01 16:05:** orchestraci vede okno supervizoru, ruční relace jen AI dohled.
@@ -26,18 +27,18 @@ Přepisuje se (ne připisuje) na konci každé relace orchestrátora. Nástroj: 
 
 ## Pending manual tests
 - WI-017 (stopka uživatele 2026-11-28) — nic na něm nezávisí.
-- WI-056 (done): reálná klávesnice v Dílně — Enter/F1 otevře konzoli, psaní, Esc zavře, kurzor se vrátí. Od WI-070 navíc: při otevřené konzoli zmizí spodní nápověda WASD, po zavření se vrátí.
+- WI-056 (done): reálná klávesnice v Dílně — Enter/F1 otevře konzoli, psaní, Esc zavře, kurzor se vrátí; při otevřené konzoli zmizí spodní nápověda WASD.
+- WI-065 (done): `//spawn weather`, `//control <unit> bme temp 18.5`, `//values <unit>` — hodnoty v popupu (štítek uvidíš až po WI-072).
 
 ## Pending from the user
-- ZONIO-REQ-001 předat zonio lane (oprava ve `zonio_app`, z what_if read-only) — blokuje WI-064 → WI-065 → WI-066/WI-072.
 - Validace elektro návrhu (GATE WI-043) + otázky jedním blokem: WI-057 §7, WI-058 §5, WI-059 §5 (baterie `per_inverter` vs `shared_virtual`; autorita PV s Home Sim; role `SolaxSimulatorV5`), WI-060 §6.
-- Informace: WI-065 acceptance 1 vedena jako VÝJIMKA (štítek není ve screenshotu, jednotka na `(0,0,0)`; oprava WI-072). Námitka uživatele → vrátit.
-- `zonio_app/vanilla_v1.11/.env` `MQTT_BROKER_URL=192.168.1.100` vs. Wi-Fi `172.20.10.5` → živý `run-lab -Upstream zonio` končí `env_ip_mismatch`; přepis `sync-bench-ip.js --ip <ip>` dělá uživatel.
-- `fw_twin_weather_c3.exe` chybí v `zonio_app/simulace/fw_twin_cpp/build` (info pro zonio lane).
+- Informace: WI-065 acceptance 1 vedena jako VÝJIMKA (štítek mimo záběr, jednotka na `(0,0,0)`; oprava WI-072). Námitka uživatele → vrátit.
+- `zonio_app/vanilla_v1.11/.env` `MQTT_BROKER_URL=192.168.1.100` vs. Wi-Fi → živý `run-lab -Upstream zonio` končí `env_ip_mismatch`; přepis `sync-bench-ip.js --ip <ip>` dělá uživatel (`-Upstream viz` funguje).
 - `polyhaven-gravel_ground_01`: re-fetch jen se souhlasem. Záloha `D:/workspace/shared-assets` — fáze 2 ADR-018. Push nic, disk C: nic.
 
 ## Next step
-1. Po opravě ZONIO-REQ-001 (dá vědět uživatel/AI dohled): WI-064 rework — živý `telemetry-check.ps1` (light ON/OFF `ok`) + throttle WS acc. 4; merge + approve, PROTOCOL-v0, wiki `workshop-units.md`, oprava `research/claude/wi057-zonio-unit-telemetry.md:67`. Pak hned **merge + approve WI-065** (review hotová; předmergovat `main` — od té doby WI-070 `WorkshopHud.cs`/`ElevatorPanel.cs`, WI-073 otisk buildu: před oracle **`build-client.ps1`**, jinak INVALID RUN — a zopakovat check + oracle), oprava `console-basic.json:43`, uvolnit WI-066 a WI-072 (sdílí ConsoleActions/registr — zkontroluj ownership). Po WI-072 změřit `ElevatorPanel` u dveří.
-2. WI-043 rozpad (E1/E2/E-FVE/E-SOLAX/E3/E4) až po validaci uživatele; zdroje WI-058 §4, WI-059 §4, WI-060 §5.
-3. Follow-upy (`agent_pool/shared/follow-ups.md`): otisk před slotem v `measure-reality1*` (`:155`), flaky `ZonioObserverTests.cs:142` a `DashboardProbe` až po merge WI-064, retained zprávy fw-lab, nit `rag-query.js` dvojí `search`, úklid worktree hotových ticketů (WI-054..063, WI-067..071, WI-073, WI-074; `wi-cleanup`, junctiony v `shared-assets` nemazat — `git worktree remove` na junction smaže cíl).
-4. Na konci relace `trim-handover.py` (exit 3 = commitni pool) a přepiš tento soubor.
+1. Po doběhnutí WI-066: review podle briefu (build-client, oracle `console-dash.json` živě, mutant, none, A/B/A `measure-reality1.ps1`), pak **handoff WI-072** (`pool.py next` → START, `pool.py handoff WI-072`, `launch-line … WI-072 --model sonnet --effort medium`). Pokud WI-066 skončí `blocked`, rozhodni podle briefu a WI-072 předej hned.
+2. Po WI-072: review (`console-values.json` se screenshotem štítku uvnitř budovy, `console-values-light.json` PASS), změřit `ElevatorPanel` u dveří (`follow-ups.md`).
+3. WI-043 rozpad (E1/E2/E-FVE/E-SOLAX/E3/E4) až po validaci uživatele; zdroje WI-058 §4, WI-059 §4, WI-060 §5.
+4. Follow-upy (`agent_pool/shared/follow-ups.md` § „Z review WI-064 / WI-065 kolo 2“): selftest závislý na `artifacts/wi015/build`, throttle bez unit testu, retained zprávy fw-lab, otisk před slotem v `measure-reality1*`, nit `rag-query.js`, úklid worktree hotových ticketů (WI-054..065, WI-067..071, WI-073, WI-074; `wi-cleanup`, junctiony v `shared-assets` nemazat — `git worktree remove` na junction smaže cíl).
+5. Na konci relace `trim-handover.py` (exit 3 = commitni pool) a přepiš tento soubor.
