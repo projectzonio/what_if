@@ -22,7 +22,7 @@ aliases:
 
 # whatif-kart — procedurální motokára (WI-077)
 
-Původní model závodní motokáry z headless Blenderu 5.2 (`tools/assets/blender/kart_model.py`), balíček `assets/original/whatif-kart` ve stejném kontraktu jako `nr-placeholder-car` (uzly `body_LOD0..2`, `wheel_FL/FR/RL/RR`, `steering_wheel`, `COL_body`; glTF +Y nahoru, předek +Z, metry). Pokyn uživatele 2026-12-02 ~17:00 (motokára v Blenderu, lak z race_game, spawn na dráze, přístup výtahem); trať je [[workshop]] § trať (WI-078), hra WI-079.
+Původní model závodní motokáry z headless Blenderu 5.2 (`tools/assets/blender/kart_model.py`), balíček `assets/original/whatif-kart` ve stejném kontraktu jako `nr-placeholder-car` (uzly `body_LOD0..2`, `wheel_FL/FR/RL/RR`, `steering_wheel`, `COL_body`; glTF +Y nahoru, předek +Z, metry). Pokyn uživatele 2026-12-02 ~17:00 (motokára v Blenderu, lak z race_game, spawn na dráze, přístup výtahem); trať je [[workshop-kart-track]] (WI-078), hra WI-079.
 
 ## Jak postavit a ověřit
 - Build: `"D:\Program Files\Blender Foundation\Blender 5.2\blender.exe" --factory-startup -b --python tools/assets/blender/kart_model.py -- --out <dir> [--render <dir>] [--verify]` (TEMP na D:, PD-007; cesty skript `.resolve()`-uje — relativní cesta v Blenderu jednou zapsala na C:).

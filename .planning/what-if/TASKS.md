@@ -81,5 +81,5 @@
 | [WI-075](tasks/WI-075.md) | done | P2 | W3 | claude/sonnet | — | Nástroje orchestrátora: orch-check.py (pre-review) + wiki-rag-gate.py (post-approve), oprava šablony review promptu a rag-query exportu |
 | [WI-076](tasks/WI-076.md) | done | P2 | W3 | claude/sonnet | — | QA nástroje Dílny: -OracleMutant sjednocen, selftest bez artifacts/wi015/build, zámek slotu až po build stampu, oracle console-dash-offline, flaky ZonioObserverTests, skill wi-qa/wi-worker |
 | [WI-077](tasks/WI-077.md) | done | P1 | W1 | claude/opus | — | Motokára v Blenderu: deterministický headless skript, balíček assets/original/whatif-kart (glb + vehicle.json + handling), rendery |
-| [WI-078](tasks/WI-078.md) | review | P1 | W1 | claude/sonnet | — | Motokárová trať v what_if Unity: KartTrack z WI-017 do main, KartTrackBuilder na patře 5, cesta od výtahu k boxům |
+| [WI-078](tasks/WI-078.md) | done | P1 | W1 | claude/sonnet | — | Motokárová trať v what_if Unity: KartTrack z WI-017 do main, KartTrackBuilder na patře 5, cesta od výtahu k boxům |
 | [WI-079](tasks/WI-079.md) | todo | P1 | W1 | claude/sonnet | WI-077, WI-078 | Motokára ve hře: import whatif-kart, lak body_paint z race_game, spawn v boxech, nasednutí od výtahu, jízda po trati |

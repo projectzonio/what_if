@@ -92,6 +92,7 @@ Stránka měla > 80 `sources:` a retrieval ořezává zdroje na stránku (`SOURC
 - [[workshop-client]] — Unity klient, Zonio panel, 3D desky a Dupont vodiče (`WI-015`, `WI-032`, `WI-040`, `WI-050`..`WI-053`).
 - [[workshop-zonio-lab]] — A/B runner, rozšíření HTTP rozhraní, živý E2E (`WI-029`, `WI-031`, `WI-034`, `WI-036`, `WI-039`, `WI-044`, `WI-046`).
 - [[workshop-qa-lab]] — QA lab, per-unit telemetrie, preflight (`WI-055`, `WI-057`, `WI-067`).
+- [[workshop-kart-track]] — motokárová trať na patře 5, boxy, chůze od výtahu (`WI-078`); motokára [[whatif-kart]] (`WI-077`).
 - [[workshop-console]] — příkazová konzole (`WI-056`); [[workshop-dashboard]] — herní dashboard `//dash` (`WI-066`); [[workshop-elektro]] — elektro vrstva (`WI-041`, `WI-042`).
 
 

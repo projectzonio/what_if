@@ -3872,7 +3872,7 @@
     {
       "phase": "W1",
       "priority": "P1",
-      "status": "review",
+      "status": "done",
       "preferred_agent": "claude",
       "id": "WI-078",
       "title": "Motokárová trať v what_if Unity: KartTrack z WI-017 do main, KartTrackBuilder na patře 5, cesta od výtahu k boxům",
@@ -3906,9 +3906,11 @@
         "completed_at": "2026-12-02T16:26:50Z"
       },
       "evidence": [
-        "agent_pool/agents/claude/outbox/20261202T155317890166Z_WI-078.md"
+        "agent_pool/agents/claude/outbox/20261202T155317890166Z_WI-078.md",
+        "agent_pool/shared/reviews/WI-078.md"
       ],
-      "evidence_branch": "agent/claude/WI-078"
+      "reviewer": "claude-opus-orchestrator",
+      "reviewed_at": "2026-12-02T16:42:17Z"
     },
     {
       "phase": "W1",

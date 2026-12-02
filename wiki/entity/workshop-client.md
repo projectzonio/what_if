@@ -43,6 +43,8 @@ aliases:
 
 Součást [[workshop]] (rozcestník); rozdělení `WI-068`.
 
+Motokárová trať na patře 5 (`KartTrackBuilder`, `WI-078`): [[workshop-kart-track]].
+
 ## Unity klient (WI-015, v race_game, schválen 2026-11-24)
 - Kód je v repu race_game (merge `9146628d`): `engine-unity/NightRacer/Assets/Scripts/Workshop/` (namespace `WhatIf.Workshop.Client`, asmdef bez `Assembly-CSharp`, jediná reference `WhatIf.Workshop.dll`), scéna `Assets/Scenes/Workshop.unity`, builder `Assets/Editor/WorkshopBuilder.cs`. Tento repo nese jen evidenci (`agent_pool/shared/reviews/WI-015.md`).
 - Třídy: `WorkshopClient` (HTTP přes `UnityWebRequest` + `JsonUtility` do DTO z DLL, WebSocket `/v0/events` s reconnectem), `FloorBuilder` (jedna mesh a materiál na typ prvku, kreslí jen aktuální patro), `WorkshopWalker` (WASD + myš), `ElevatorPanel` (dosah `TeleportElevator.DefaultDoorReachMeters` = 2 m, `POST /v0/elevator/request`), `WorkshopHud` (patro, pás, výška, hodiny; bez serveru celoobrazovková chyba, žádný offline režim).

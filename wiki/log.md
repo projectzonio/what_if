@@ -155,3 +155,8 @@
 ## 2026-12-02 — WI-076: QA nástroje Dílny
 
 - [[workshop-qa-lab]]: `-OracleMutant` bez `ValidateSet` (env `WHATIF_ORACLE_MUTANT` + arg), selftest preflightu bez buildu (`-AllowStaleBuild`), stamp před slotem v `measure-reality1*`, offline scénář `console-dash-offline.json` s `expectUpstream: none` v `lab-oracle.ps1`, `WaitForStateAsync` 20 s; skill `wi-qa`. RAG případ `wi076-offline-oracle`.
+
+## 2026-12-02 — WI-077 / WI-078: motokára a trať
+
+- [[whatif-kart]]: procedurální motokára z headless Blenderu 5.2, deterministický glb (normalizace po exportu), balíček `assets/original/whatif-kart`. RAG případ `wi077-kart-model`.
+- [[workshop-kart-track]]: trať na patře 5 v what_if Unity, box uvnitř smyčky, chodník od výtahu infieldem, oracle `kart-track-walk.json` + nové kroky `walk`/`elevator`/`posInRect` ([[workshop-qa-lab]]). RAG případ `wi078-kart-track`.

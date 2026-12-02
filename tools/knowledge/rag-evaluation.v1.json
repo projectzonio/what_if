@@ -899,6 +899,16 @@
         "agent_pool/shared/reviews/WI-077.md"
       ],
       "top": 5
+    },
+    {
+      "id": "wi078-kart-track",
+      "query": "motokárová trať patro 5 boxy chodník od výtahu KartTrackBuilder kart-track-walk oracle",
+      "expectedAny": [
+        "wiki/entity/workshop-kart-track.md",
+        "src/WhatIf.Workshop/KartTrack.cs",
+        "agent_pool/shared/reviews/WI-078.md"
+      ],
+      "top": 5
     }
   ]
 }
