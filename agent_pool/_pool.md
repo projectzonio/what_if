@@ -4,10 +4,11 @@ Generováno z task_pool.json. Queue není spuštěný OS proces.
 
 ## Stav
 
-{"done": 65, "blocked": 2, "review": 3, "todo": 2}
+{"done": 65, "blocked": 2, "review": 3, "todo": 3}
 
 ## Ready (volné)
 
+- WI-073 — Dílna QA: měření a lab odmítnou build starší než zdroj (otisk zdrojů z build-client.ps1)
 
 ## Rezervace / práce / review / blokery
 

@@ -124,10 +124,10 @@
 - Kosmetika mimo ownership WI-056: `WorkshopOptions.cs` `--zonio-dashboard-url` v klientu bez účinku; `WorkshopUiLog.cs:24` zmiňuje `Application.OpenURL`.
 - `architecture/workshop/PROTOCOL-v0.md` nezná `GET /v0/log/tail` ani `GET /v0/zonio/dashboard` (WI-055 nález 5) → doplnit s WI-064 (server).
 - Serverový `DashboardProbe` (`WorkshopServerHost.cs`) hlásí zavřený loopback port jako `timeout` (`dash probe … addresses=[::1]:timeout,[127.0.0.1]:timeout` v `server-requests.log`); Windows vrací `ConnectionRefused` až po ~2,05 s (měřeno 2026-12-01, review WI-067) → stejná oprava jako WI-067 Rework 1 (poznámka v briefu WI-064).
-- gen0 GC kolekce s konzolí +30 % (A/B/A 2026-12-01: 85/98 vs main 66/75 za 35 s, `measure-reality1.ps1`) → najít per-frame alokaci v `ConsoleView.cs`/`ConsoleRegistry.cs` (WI-065).
+- [x] (WI-070: zdroj `WorkshopHud.OnGUI`, −79 %) gen0 GC kolekce s konzolí +30 % (A/B/A 2026-12-01: 85/98 vs main 66/75 za 35 s, `measure-reality1.ps1`) → najít per-frame alokaci v `ConsoleView.cs`/`ConsoleRegistry.cs` (WI-065).
 
 ## Z review WI-067 (2026-12-02)
-- `tools/whatif-workshop/test-zonio-preflight.ps1` (37 kontrol) zapojit do `scripts/test.ps1` (WI-067 ho nevlastnil).
+- [x] (WI-071) `tools/whatif-workshop/test-zonio-preflight.ps1` (37 kontrol) zapojit do `scripts/test.ps1` (WI-067 ho nevlastnil).
 - Flaky `tests/WhatIf.Workshop.Server.Tests/ZonioObserverTests.cs:142` (`CURSOR_EVICTED … resync=False`) pod zátěží CPU (souběžný dotnet build); 2. běh check 40/40 → test nečekat na čas, ale na událost.
 
 ## Z review WI-064 (2026-12-02, ticket čeká na uživatele)
@@ -148,7 +148,7 @@
 
 ## Z review WI-070/WI-071 (2026-12-02)
 - [x] (bez ticketu) `frametime.json` má `gc_gen0` = `gc_gen1` = `gc_gen2` ve všech bězích: kód je správně (`WorkshopAutomation.cs:352-376`, `GC.CollectionCount(0/1/2)`), Unity Boehm GC není generační, takže čísla = počet kolekcí celkem. Při příští změně měřicího kódu sloučit do jednoho `gc_collections` (nebo poznámka v JSON).
-- Měřicí skripty (`measure-reality1*.ps1`, `run-lab.ps1 -NoBuild`) neověří, že build je novější než zdroj: WI-070 měřil `Assembly-CSharp.dll` 02:04 proti `WorkshopHud.cs` 02:11. Varování/odmítnutí při `Assembly-CSharp.dll` starším než nejnovější `.cs` v `engine-unity/WhatIf/Assets/Scripts/Workshop/**`; řádek do `wi-qa`.
+- [→ WI-073] Měřicí skripty (`measure-reality1*.ps1`, `run-lab.ps1 -NoBuild`) neověří, že build je novější než zdroj: WI-070 měřil `Assembly-CSharp.dll` 02:04 proti `WorkshopHud.cs` 02:11. Varování/odmítnutí při `Assembly-CSharp.dll` starším než nejnovější `.cs` v `engine-unity/WhatIf/Assets/Scripts/Workshop/**`; řádek do `wi-qa`.
 - Flaky časový práh `WhatIf.Planet.Surface.Tests` `SurfaceSector.Sample median <= 1.5 ms` (1,849 ms při souběžné zátěži, outbox WI-071) — práh pod zátěží, nebo opakovat měření.
 - Nit: `tools/knowledge/rag-query.js` `module.exports` uvádí `search` dvakrát.
 - `ElevatorPanel` s aktivním panelem (u dveří) nezměřen (gen0/P95) — po WI-072 (jednotka na slotu) přidat do měření teleport ke dveřím.
