@@ -3,13 +3,13 @@
 Přepisuje se (ne připisuje) na konci každé relace orchestrátora. Nástroj: `python -X utf8 -I tools/review/trim-handover.py` (limit 12 kB; exit 3 = necommitnutý stav poolu → commitni, pak `--check` = 0). Doslovné verdikty uživatele patří do `decisions/USER_DECISIONS.md`, ne sem.
 
 ## Resume here
-**2026-12-02 ~22:15 (orchestrátor pod pipeline, Claude Opus 5.5):**
-- **WI-081 APPROVE + merge `807d53a`** (review `reviews/WI-081.md`; reviewer sám: build, `kart-track-walk` PASS 18/18, `kart-drive` PASS 20/20 v reality2, 5 screenshotů prohlédnuto, `player.log` počty). Launcher `artifacts/wi015/build` přebuildován na `main` (stamp `88f59d05…`). Wiki `workshop-kart-track` sekce „Unity v2“, RAG případ `wi081-kart-track-v2-unity`.
-- **WI-082 vrácen na v2:** WIP workera commitnut beze změny (`fcefdf5`), mergnut `main`, brief `## Návrat po WI-081` (autopilot s oknem indexů kvůli křížením, `kartMaxY` relativně k podlaze, mutant `kart-track-flat` přes příznak ve `WorkshopBootstrap.cs` — přidán do `write_scope`), `retry` + `handoff`, `launch-line` sonnet high, GPU.
-- Decisions inbox 21:20 (WI-082 nejel znovu na v1) tím zpracován.
+**2026-12-02 ~22:45 (orchestrátor pod pipeline, Claude Opus 5.5):**
+- **WI-082 Rework 1** (brief `## Rework 1`): acceptance bod 6 FAIL — mutant `kart-track-flat` padá na `walk` (krok 6), ne na `kartMaxY`; reflexe na `_floorGo`/`_mats` místo příznaku ve `WorkshopBootstrap.cs`. Oprava: příznak `FlattenKartTrack` = trať bez výšky **a bez bariér**, mutant ho jen nastaví; čeká FAIL na kroku 19 `kartMaxY>=8.0`.
+- Reviewer sám ověřil a platí: `orch-check` 5/5, `build-client.ps1` exit 0 (stamp `9d4f0108…`), `kart-lap.json` reality1 `-Upstream none` PASS 34/34 (`claude-WI-082/artifacts/workshop-lab/runs/20261202-223649-kart-lap`: kolo 776,6/816,8 m, `kartMaxY` 9,01, `zonioPosts=0`), screenshoty most/zatáčka/bariéra prohlédnuty — celá motokára zezadu. Neověřeno sám: reality2, `kart-autopilot-off`, `kart-track-walk` reality1, `console-values` (worker: PASS/FAIL/PASS/INVALID jako před).
+- `pool.py rework` + `make-prompt.py rework` + `launch-line` sonnet high, GPU. `main` mergnut do větve (brief s Rework 1 ve worktree).
 
 ## Stav poolu
-- `todo` (handoff, čeká na supervizora): WI-082 (worktree `claude-WI-082`). `blocked`: WI-008 + WI-017 (zrušeny), WI-043 (GATE elektro). `pool.py next`: nic dalšího připraveno.
+- `in_progress` (rework 1, čeká na supervizora): WI-082 (worktree `claude-WI-082`, prompt `prompts/WI-082-rework.md`). `blocked`: WI-008 + WI-017 (zrušeny), WI-043 (GATE elektro). `pool.py next`: nic dalšího připraveno.
 
 ## Decisions inbox (user)
 - **2026-12-02 ~21:20 (přes AI dohled), DOSLOVNĚ:** „worker jede už 3. jízdu staré trati, orchestrátor ho nekiknul“ a „Ano, připiš to“. **Zpracováno 22:15:** WI-082 pokračuje jen na v2 po WI-081 (brief `## Návrat po WI-081`).
@@ -35,6 +35,6 @@ Přepisuje se (ne připisuje) na konci každé relace orchestrátora. Nástroj: 
 - `polyhaven-gravel_ground_01`: re-fetch jen se souhlasem. Záloha `D:/workspace/shared-assets` — fáze 2 ADR-018. Push nic, disk C: nic.
 
 ## Next step
-1. WI-082 v review: `orch-check.py WI-082 --worktree D:/workspace/what_if-worktrees/claude-WI-082`; sám `build-client.ps1`, `run-lab.ps1 -Mode reality1 -Upstream none -Oracle tools/whatif-workshop/oracle/kart-lap.json` PASS, totéž `reality2`, `-OracleMutant kart-autopilot-off` FAIL, `-OracleMutant kart-track-flat` FAIL na `kartMaxY`, `kart-track-walk.json` v reality1 PASS, `console-values.json -Upstream none` stejné jako před; screenshot na mostě a u bariéry prohlédni. Po approve: wiki `workshop-qa-lab` (`kartAutopilot`, `zonioPosts`, reality1) a `whatif-kart`; přebuilduj launcher.
+1. WI-082 po reworku: `orch-check.py WI-082 --worktree D:/workspace/what_if-worktrees/claude-WI-082`; sám `build-client.ps1`, `run-lab.ps1 -Mode reality2 -Upstream none -Oracle tools/whatif-workshop/oracle/kart-lap.json` PASS, `-OracleMutant kart-track-flat` FAIL na `kartMaxY`, `-OracleMutant kart-autopilot-off` FAIL, `kart-track-walk.json` reality1 PASS, `console-values.json -Upstream none` = INVALID RUN jako před; reality1 `kart-lap` znovu jen když rework sáhne mimo mutant. Approve → wiki `workshop-qa-lab` (`kartAutopilot`, `zonioPosts`, reality1, mutanty) a `whatif-kart` (autopilot, kamera 0,05 m), RAG případ, přebuildovat launcher `artifacts/wi015/build` na `main`, follow-upy `follow-ups.md:165/:183/:193` uzavřít.
 2. ZONIO-REQ-003: až zonio lane hlásí hotovo, ověř `git -C D:/workspace/zonio_app log` + `run-lab.ps1 -Upstream zonio -Oracle tools/whatif-workshop/oracle/console-values.json` PASS sám, připiš `## Uzavřeno`.
 3. Úklid worktree hotových ticketů vč. `claude-WI-077/078/079/080/081` (`wi-cleanup`, junctiony v `shared-assets` nemazat). Na konci relace `trim-handover.py`, `wiki-rag-gate.py --end` (exit 0) a přepiš tento soubor.
