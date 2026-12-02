@@ -4051,7 +4051,7 @@
         "Orchestrátor sám: kart-lap v obou režimech, mutant, kart-track-walk reality1, screenshot."
       ],
       "risks": "GPU. Autopilot na malé motokáře s arcade-u2 může oscilovat; ladí se jen parametry autopilota, ne handling.",
-      "write_scope": "engine-unity/WhatIf/Assets/Scripts/WorkshopKart/**, engine-unity/WhatIf/Assets/Scripts/Workshop/WorkshopAutomation.cs, engine-unity/WhatIf/Assets/Scripts/Workshop/WorkshopUiLog.cs, tools/whatif-workshop/lab-oracle.ps1, tools/whatif-workshop/run-lab.ps1, tools/whatif-workshop/oracle/kart-lap.json",
+      "write_scope": "engine-unity/WhatIf/Assets/Scripts/WorkshopKart/**, engine-unity/WhatIf/Assets/Scripts/Workshop/WorkshopAutomation.cs, engine-unity/WhatIf/Assets/Scripts/Workshop/WorkshopUiLog.cs, tools/whatif-workshop/lab-oracle.ps1, tools/whatif-workshop/run-lab.ps1, tools/whatif-workshop/oracle/kart-lap.json, engine-unity/WhatIf/Assets/Scripts/Workshop/WorkshopBootstrap.cs",
       "dispatch": {
         "job_id": "20261202T193712372525Z_WI-082",
         "agent": "claude",
