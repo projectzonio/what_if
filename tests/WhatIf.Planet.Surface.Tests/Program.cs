@@ -305,8 +305,10 @@ WhatIf.Planet.Surface.Tests.PlanetPhenologyTests.Run(Check);
         if (medians[^1] <= 1.5) break;
     }
     bool medOk = medians[^1] <= 1.5;
+    string mediansStr = string.Join(";", medians.ConvertAll(m => m.ToString("F3")));
     Check("RG-207: V2 SurfaceSector.Sample median <= 1.5 ms", medOk,
-        $"median={string.Join(";", medians.ConvertAll(m => m.ToString("F3")))} ms (attempt {medians.Count}/3)");
+        $"median={mediansStr} ms (attempt {medians.Count}/3)");
+    Console.WriteLine($"INFO RG-207 Sample medians={mediansStr} ms (attempt {medians.Count}/3, threshold 1.5)");
 }
 
 Console.WriteLine(failures == 0 ? "ALL PASSED" : failures + " FAILED");
