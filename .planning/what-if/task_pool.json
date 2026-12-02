@@ -3982,7 +3982,7 @@
     {
       "phase": "W1",
       "priority": "P1",
-      "status": "todo",
+      "status": "review",
       "preferred_agent": "claude",
       "id": "WI-080",
       "title": "Trať v2 (model): 3D osa s nadjezdy a podjezdy přes celou výšku patra 5, typy bariér, data kart-track.v2.json, testy, náhled PNG",
@@ -4010,14 +4010,20 @@
         "job_id": "20261202T193705272071Z_WI-080",
         "agent": "claude",
         "model": "opus",
-        "status": "pending",
-        "created_at": "2026-12-02T19:37:05Z"
-      }
+        "status": "complete",
+        "created_at": "2026-12-02T19:37:05Z",
+        "started_at": "2026-12-02T19:40:40Z",
+        "completed_at": "2026-12-02T19:59:14Z"
+      },
+      "evidence": [
+        "agent_pool/agents/claude/outbox/20261202T193705272071Z_WI-080.md"
+      ],
+      "evidence_branch": "agent/claude/WI-080"
     },
     {
       "phase": "W1",
       "priority": "P1",
-      "status": "todo",
+      "status": "in_progress",
       "preferred_agent": "claude",
       "id": "WI-082",
       "title": "Oracle celé kolo motokárou (autopilot po ose trati), kamera u bariéry, lab reality1 s výtahem",
@@ -4045,8 +4051,9 @@
         "job_id": "20261202T193712372525Z_WI-082",
         "agent": "claude",
         "model": "sonnet",
-        "status": "pending",
-        "created_at": "2026-12-02T19:37:12Z"
+        "status": "running",
+        "created_at": "2026-12-02T19:37:12Z",
+        "started_at": "2026-12-02T19:40:37Z"
       }
     },
     {

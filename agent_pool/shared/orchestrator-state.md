@@ -11,6 +11,10 @@ Přepisuje se (ne připisuje) na konci každé relace orchestrátora. Nástroj: 
 - `todo` pending: WI-080, WI-082 (předány, worktree `claude-WI-080`, `claude-WI-082`). `todo`: WI-081 (deps). `blocked`: WI-008 (zrušen), WI-017 (zrušen), WI-043 (GATE uživatele: validace elektro návrhu).
 
 ## Decisions inbox (user)
+- **2026-12-02 ~20:50 (přes AI dohled), DOSLOVNĚ:** „Worker už po několikáté jede v původní trati, místo aby ji upravil a otestoval.“ a na návrh dohledu: „Ano, napiš to orchestrátorovi. Test již otestované tratě zbytečně pálí tokeny.“ **NEZPRACOVÁNO.**
+  - Výklad: rozpad 080 → 082 → 081 odsunul viditelný výsledek. WI-082 ověřuje oracle na staré trati v1, kterou uživatel už otestoval a schválil; to pálí tokeny a nová trať se ve hře neukáže.
+  - Udělej: (1) WI-080 zrecenzuj hned, bez čekání na konec dávky. (2) Zruš dependency WI-081 na WI-082; WI-081 (přepnutí hry na trať v2: rampy, mosty, pneumatiky, svodidla) pusť hned po approve WI-080. (3) WI-082 přesměruj: žádné další testy na v1; autopilot/oracle ověřuj rovnou na v2 až po WI-081 (nebo ho zúž na to, co WI-081 potřebuje), a pokud worker WI-082 běží na v1, zastav ho/uprav prompt přes `pool.py`/resume. (4) Cíl: co nejdřív viditelná trať v2 v launcheru; perfektní oracle až potom. Kamera z motokáry (bug ~20:35) drž v rozsahu.
+  - Subagenti NE. Šetři tokeny: žádné opakované běhy už schválených testů v1.
 - **2026-12-02 ~19:55** trať v2 → zpracováno (`USER_DECISIONS.md`). Hold 14:50 pro tuto práci zrušen; ostatní nové funkční tickety dál blokované do dokončení mem vrstvy.
 - **2026-12-02 ~17:00 a ~14:50:** zpracováno → `USER_DECISIONS.md`. Platí: orchestrace Opus, subagenti v orchestraci NE, BUG-01 + zkrácení `ORCH_RULES` jen prozkoumat.
 - Starší (2026-12-01/02) zpracováno v `USER_DECISIONS.md`. `.env` v `zonio_app` z what_if nepřepisovat.
