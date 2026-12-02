@@ -129,6 +129,15 @@ namespace WhatIf.Workshop.Client
                 Handler = Values
             });
 
+            // //control <jednotka> <fw příkaz…>: jeden fw.control příkaz jednotce (WI-064 POST /v0/zonio/units/{id}/control); účinek se ukáže v telemetrii (štítek, //values).
+            r.Register(new ConsoleCommand
+            {
+                Name = "control", Usage = "<jednotka> <příkaz…>", MinArgs = 2, NeedsZonio = true,
+                Summary = "pošle jednotce fw příkaz (např. bme temp 22.5)",
+                Detail = "Příkaz = zbytek řádku, např. //control u_ab12 bme temp 22.5 nebo button press. Odpověď ukáže HTTP stav serveru; změna se pak objeví v telemetrii (štítek jednotky, //values). Odmítne: neznámou jednotku, read-only upstream, příkaz, který server nepřijme.",
+                Handler = c => c.Run(RunControl(c))
+            });
+
             // //log [n] [client|server]: posledních n řádků logu (výchozí 20, nejvýš 200) v popupu; bez zdroje klient i server.
             r.Register(new ConsoleCommand
             {
@@ -317,6 +326,50 @@ namespace WhatIf.Workshop.Client
             yield return c.Actions.Assign(c.Args[0], c.Args[1], r);
             c.Report(r);
         }
+
+        /// <summary>
+        /// //control: POST /v0/zonio/units/{id}/control through <see cref="ZonioWorkshopClient.ControlUnit"/>. The outcome (HTTP status + server answer or error)
+        /// goes to the chat AND to the UI log ("http" category): a refused or lost command must never be silent (brief WI-065 rework 1).
+        /// </summary>
+        static IEnumerator RunControl(ConsoleCall c)
+        {
+            // needAssemble=false: a read-only upstream is the server's call (it answers with the reason, shown below), not a client-side guess
+            string gate = c.Actions.GateError(false);
+            if (gate != null) { c.Err(gate); yield break; }
+            string err;
+            var u = c.Actions.FindUnit(c.Args[0], out err);
+            if (u == null) { c.Err(err); yield break; }
+            string cmd = string.Join(" ", c.Args, 1, c.Args.Length - 1).Trim();
+            if (cmd.Length == 0) { c.Err("control: chybí příkaz (např. bme temp 22.5)"); yield break; }
+
+            HttpResult<ZonioUnitControlResponse> res = null;
+            bool posted = false;
+            c.Zonio.ControlUnit(u.unitId, cmd, x => { res = x; posted = true; });
+            float t0 = Time.realtimeSinceStartup;
+            while (!posted && Time.realtimeSinceStartup - t0 < ControlTimeoutS) yield return null;
+
+            if (!posted || res == null)
+            {
+                WorkshopUiLog.Warn("http", "control " + u.unitId + " \"" + cmd + "\" no answer after " + ControlTimeoutS.ToString("F0") + " s");
+                c.Err("control " + u.unitId + ": server neodpověděl do " + ControlTimeoutS.ToString("F0") + " s");
+                yield break;
+            }
+            if (!res.Ok)
+            {
+                string why = res.Error ?? "(bez textu)";
+                WorkshopUiLog.Warn("http", "control " + u.unitId + " \"" + cmd + "\" HTTP " + res.Status + " " + why);
+                c.Err("control " + u.unitId + " \"" + cmd + "\": HTTP " + res.Status + " " + why);
+                yield break;
+            }
+            var b = res.Body;
+            string line = u.unitId + " \"" + cmd + "\": HTTP " + res.Status + " " + b.status + (b.replayed ? " (replayed)" : "")
+                + (string.IsNullOrEmpty(b.sentUtc) ? "" : " " + b.sentUtc) + (string.IsNullOrEmpty(b.idempotencyKey) ? "" : " key=" + b.idempotencyKey);
+            WorkshopUiLog.Info("http", "control " + line);
+            c.View.Remember(u.unitId, "", "");
+            c.Ok("control " + line + " (účinek v telemetrii)");
+        }
+
+        public const float ControlTimeoutS = 15f;       // návrh, nezměřeno
 
         static void Values(ConsoleCall c)
         {
