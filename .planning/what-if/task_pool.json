@@ -3915,7 +3915,7 @@
     {
       "phase": "W1",
       "priority": "P1",
-      "status": "todo",
+      "status": "review",
       "preferred_agent": "claude",
       "id": "WI-079",
       "title": "Motokára ve hře: import whatif-kart, lak body_paint z race_game, spawn v boxech, nasednutí od výtahu, jízda po trati",
@@ -3942,7 +3942,20 @@
         "Orchestrátor sám: run-lab kart-drive PASS + mutant FAIL, screenshoty, compile-check."
       ],
       "risks": "GPU. Arcade plugin může na hmotnost ~160 kg a kola r 0,13 m reagovat nestabilně: ladí se handling.default.json motokáry (vlastník WI-077 předá, WI-079 smí upravit jen handling hodnoty a zdůvodnit).",
-      "write_scope": "engine-unity/WhatIf/Assets/Scripts/WorkshopKart/**, engine-unity/WhatIf/Assets/Scripts/Workshop/**, engine-unity/WhatIf/Assets/Models/whatif-kart/**, engine-unity/WhatIf/Assets/Prefabs/WhatIfKart.prefab, engine-unity/WhatIf/Assets/Editor/WorkshopBuilder.cs, engine-unity/WhatIf/Assets/Scenes/Workshop.unity, assets/original/whatif-kart/handling.default.json, tools/whatif-workshop/oracle/kart-drive.json"
+      "write_scope": "engine-unity/WhatIf/Assets/Scripts/WorkshopKart/**, engine-unity/WhatIf/Assets/Scripts/Workshop/**, engine-unity/WhatIf/Assets/Models/whatif-kart/**, engine-unity/WhatIf/Assets/Prefabs/WhatIfKart.prefab, engine-unity/WhatIf/Assets/Editor/WorkshopBuilder.cs, engine-unity/WhatIf/Assets/Scenes/Workshop.unity, assets/original/whatif-kart/handling.default.json, tools/whatif-workshop/oracle/kart-drive.json",
+      "dispatch": {
+        "job_id": "20261202T164312625879Z_WI-079",
+        "agent": "claude",
+        "model": "sonnet",
+        "status": "complete",
+        "created_at": "2026-12-02T16:43:12Z",
+        "started_at": "2026-12-02T16:46:29Z",
+        "completed_at": "2026-12-02T17:42:46Z"
+      },
+      "evidence": [
+        "agent_pool/agents/claude/outbox/20261202T164312625879Z_WI-079.md"
+      ],
+      "evidence_branch": "agent/claude/WI-079"
     }
   ],
   "pool_path": "agent_pool",
