@@ -1,7 +1,7 @@
 {
   "schema": "wi055-oracle-1",
   "name": "console-values",
-  "description": "WI-065 acceptance path (rework 1): //spawn weather, wait for the live WS zonio-unit-telemetry on the unit label, //control {lastUnit} bme temp 18.5 (POST /v0/zonio/units/{id}/control through the console), wait until the label shows temp 18.5, //values {lastUnit} shows temp = 18.5 with quality ok + hum + pres, //log 5 popup wrapping, //remove. Mutant (WHATIF_ORACLE_MUTANT=values-ignore-telemetry) must FAIL; -Upstream none must give INVALID RUN.",
+  "description": "WI-065 + WI-072 acceptance path: //spawn weather (inside slot rect, UI log unit pos + inside=true), teleport to unit, wait for live WS zonio-unit-telemetry on the unit label, //control {lastUnit} bme temp 18.5, wait until label shows temp 18.5 °C (screenshot), //values {lastUnit} shows temp = 18.5 with quality ok + hum + pres, //log 5, //remove. Mutants (values-ignore-telemetry, placement-ignore-slot) must FAIL; -Upstream none must give INVALID RUN.",
   "timeoutS": 300,
   "requires": [
     "reality1",
@@ -47,8 +47,18 @@
         "requestStatus=confirmed",
         "unitsDelta=1",
         "chat~OK u_",
-        "chat~weather f0-"
+        "chat~weather f0-",
+        "uiLog~unit pos ",
+        "uiLog~inside=true"
       ]
+    },
+    {
+      "type": "teleport",
+      "x": 4.0,
+      "z": 1.5,
+      "yaw": 0,
+      "pitch": 12,
+      "note": "stand 2.5 m south of f0-s0 center (4,0,4) inside the building, facing the unit board and its label"
     },
     {
       "type": "expect",
