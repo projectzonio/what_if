@@ -112,3 +112,7 @@
 ## 2026-12-02 — WI-069 review (orchestrátor)
 
 - [[rag-knowledge-tools]]: sekce „Impact vlastněných cest“ (`brief-graph-check.py` Impact, `make-prompt.py` vkládá do promptu, filtr víceznačných hran namespace/projekt); `sources:` + testy a fixtura. [[review-tools]]: odkaz. RAG případ `wi069-impact-owned-paths`.
+
+## 2026-12-02 — WI-071 review (orchestrátor)
+
+- [[rag-knowledge-tools]]: sekce „Holý název C# typu → definující soubor“ (`SYMBOL_RANK_BONUS`, `symbol:definition`); `sources:` + `test_rag_symbol_rank.py`, review WI-071. RAG případ `wi071-symbol-rank-rule`.

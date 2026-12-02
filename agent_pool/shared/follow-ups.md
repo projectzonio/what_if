@@ -95,7 +95,7 @@
 - [→ ADR-018, WI-063] (WI-061 mimo rozsah) race_game cesty, které nejsou KN5: `experiments/core-lang-ab/run_ab.py:65` (`race_game/.git`) navíc k vegetaci a OSM výše.
 
 ## Z review WI-054 (2026-12-01)
-- `scripts/test.ps1` nespouští `tests/knowledge` (`test_audit_memory_layer.py`, 12 testů); přidat do smyčky Python testů (`scripts/**` nebyl ve write scope WI-054).
+- [x] (smyčka `tests/knowledge` od WI-062, ověřeno review WI-071) `scripts/test.ps1` nespouští `tests/knowledge` (`test_audit_memory_layer.py`, 12 testů); přidat do smyčky Python testů (`scripts/**` nebyl ve write scope WI-054).
 - Případ do `tools/knowledge/rag-evaluation.v1.json` pro `memory-layer-hygiene` / `wi-cleanup` / `.agents/skills.json`.
 - `tools/review/make-prompt.py` vkládá do promptů celý odstavec o zdrojích (kopie PD-002): rozhodnout, zda ponechat (samostatnost promptu), nebo nahradit odkazem.
 - Po schválení WI-055 doplnit do `wi-orchestrator` odkaz na skill `wi-qa`.

@@ -3511,10 +3511,11 @@
     {
       "phase": "W3",
       "priority": "P2",
-      "status": "review",
+      "status": "done",
       "preferred_agent": "claude",
       "evidence": [
-        "agent_pool/agents/claude/outbox/20261202T005614064503Z_WI-071.md"
+        "agent_pool/agents/claude/outbox/20261202T005614064503Z_WI-071.md",
+        "agent_pool/shared/reviews/WI-071.md"
       ],
       "id": "WI-071",
       "title": "Znalostní vrstva: holý název C# symbolu vrátí zdrojový .cs v top 5; test-zonio-preflight v test.ps1",
@@ -3546,7 +3547,8 @@
         "started_at": "2026-12-02T00:57:18Z",
         "completed_at": "2026-12-02T01:12:39Z"
       },
-      "evidence_branch": "agent/claude/WI-071"
+      "reviewer": "claude-opus-orchestrator",
+      "reviewed_at": "2026-12-02T01:27:51Z"
     },
     {
       "phase": "W3",

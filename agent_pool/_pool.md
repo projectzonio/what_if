@@ -4,7 +4,7 @@ Generováno z task_pool.json. Queue není spuštěný OS proces.
 
 ## Stav
 
-{"done": 63, "blocked": 2, "review": 5, "todo": 2}
+{"done": 64, "blocked": 2, "review": 4, "todo": 2}
 
 ## Ready (volné)
 
@@ -17,4 +17,3 @@ Generováno z task_pool.json. Queue není spuštěný OS proces.
 - WI-064: review / complete / claude —
 - WI-065: review / complete / claude —
 - WI-070: review / complete / claude —
-- WI-071: review / complete / claude —

@@ -74,5 +74,5 @@
 | [WI-068](tasks/WI-068.md) | done | P2 | W3 | claude/sonnet | — | Znalostní vrstva: oprava indexace (Unity cesta, rust/.mjs/research), isStale code-graphu, eval Code graph, rozdělení workshop.md |
 | [WI-069](tasks/WI-069.md) | done | P1 | W3 | claude/sonnet | — | Push místo pull: brief-graph-check.py / make-prompt.py vypíšou dopad vlastněných cest (code-graph, reviews, follow-ups) |
 | [WI-070](tasks/WI-070.md) | review | P2 | W3 | claude/sonnet | — | Dílna HUD: bez per-frame alokací v OnGUI a nápověda nepřekrývá konzoli |
-| [WI-071](tasks/WI-071.md) | review | P2 | W3 | claude/sonnet | — | Znalostní vrstva: holý název C# symbolu vrátí zdrojový .cs v top 5; test-zonio-preflight v test.ps1 |
+| [WI-071](tasks/WI-071.md) | done | P2 | W3 | claude/sonnet | — | Znalostní vrstva: holý název C# symbolu vrátí zdrojový .cs v top 5; test-zonio-preflight v test.ps1 |
 | [WI-072](tasks/WI-072.md) | todo | P2 | W3 | claude/sonnet | WI-065 | Dílna: jednotka Zonio se staví na slot, ne na (0,0,0); screenshot štítku v oraclu |

@@ -787,6 +787,16 @@
       "expectedAny": [
         "src/WhatIf.WorldGen/Alignment.cs"
       ]
+    },
+    {
+      "id": "wi071-symbol-rank-rule",
+      "query": "holý název C# typu bonus definující soubor symbol definition",
+      "expectedAny": [
+        "wiki/entity/rag-knowledge-tools.md",
+        "tools/knowledge/rag-query.js",
+        "tools/knowledge/README.md"
+      ],
+      "top": 5
     }
   ]
 }
