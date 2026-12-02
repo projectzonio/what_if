@@ -160,3 +160,7 @@
 
 - [[whatif-kart]]: procedurální motokára z headless Blenderu 5.2, deterministický glb (normalizace po exportu), balíček `assets/original/whatif-kart`. RAG případ `wi077-kart-model`.
 - [[workshop-kart-track]]: trať na patře 5 v what_if Unity, box uvnitř smyčky, chodník od výtahu infieldem, oracle `kart-track-walk.json` + nové kroky `walk`/`elevator`/`posInRect` ([[workshop-qa-lab]]). RAG případ `wi078-kart-track`.
+
+## 2026-12-02 — WI-079: motokára ve hře
+
+- [[whatif-kart]]: sekce „Ve hře“ — `WorkshopKartBridge`, F nasednout, arcade-u2, kamera motokáry, oracle `kart-drive.json` + `kartOnScreen`. RAG případ `wi079-kart-drive`.

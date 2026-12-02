@@ -3915,7 +3915,7 @@
     {
       "phase": "W1",
       "priority": "P1",
-      "status": "review",
+      "status": "done",
       "preferred_agent": "claude",
       "id": "WI-079",
       "title": "Motokára ve hře: import whatif-kart, lak body_paint z race_game, spawn v boxech, nasednutí od výtahu, jízda po trati",
@@ -3973,9 +3973,11 @@
         }
       ],
       "evidence": [
-        "agent_pool/agents/claude/outbox/20261202T164312625879Z_WI-079.md"
+        "agent_pool/agents/claude/outbox/20261202T164312625879Z_WI-079.md",
+        "agent_pool/shared/reviews/WI-079.md"
       ],
-      "evidence_branch": "agent/claude/WI-079"
+      "reviewer": "claude-opus-orchestrator",
+      "reviewed_at": "2026-12-02T18:16:19Z"
     }
   ],
   "pool_path": "agent_pool",

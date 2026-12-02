@@ -21,7 +21,7 @@ aliases:
 
 # Motokárová trať v Dílně (WI-078)
 
-Trať na patře 5 (pás `karting`, `data/workshop/building.skyscraper.v0.json`) v what_if Unity, port WI-017 (what_if `d962464` model, race_game `4c63ba2b` builder). Součást [[workshop]]; klient [[workshop-client]]; motokára [[whatif-kart]] (WI-077), jízda WI-079.
+Trať na patře 5 (pás `karting`, `data/workshop/building.skyscraper.v0.json`) v what_if Unity, port WI-017 (what_if `d962464` model, race_game `4c63ba2b` builder). Součást [[workshop]]; klient [[workshop-client]]; motokára [[whatif-kart]] (WI-077), jízda WI-079 (`WorkshopKartBridge`, oracle `kart-drive.json`).
 
 ## Model (`src/WhatIf.Workshop/KartTrack.cs`)
 - `KartTrackGenerator.Generate(BuildingDef, FloorDef)` → `KartTrackDef`: středová čára vzorkovaná ≤ 2 m, šířka 6 m, délka 799,46 m, `pitBox` (x 68..92, z 13,5..19,5, spawn (80, 16,5)), `pitEntryWidth` 3 m, `walkwayX/Z` od podesty výtahu `e1` (66, 49,5) k boxu.

@@ -188,3 +188,7 @@
 - `tools/whatif-workshop/build-client.ps1` nebalí physics plugin `arcade-u2`; dnes to dělá `WorkshopBuilder.BuildPlayer()` přes `package-plugins.ps1 -Ids arcade-u2`. Přesunout do `build-client.ps1` (jedno místo pro build).
 - `WorkshopKartBridge` loguje `WORKSHOP KART diag` každých 0,5 s v jízdě → za `--workshop-log-level debug`.
 - `handling.default.json` motokáry: `suspension.naturalFrequencyHz 4.5`, `dampingRatio 0.65` (placeholder, nezměřeno) — kvůli dření `COL_body` o podlahu při 1,8 Hz.
+
+## Z review WI-079 kolo 2 (2026-12-02)
+- Oracle `kart-drive.json` jede jen rovně (`hold W` 4,2 s); v 5 s narazí do bariéry 1. zatáčky a kolizní sféra `CameraRig` přitáhne kameru nad motokáru. Kamera u bariéry + oracle se zatáčením (celé kolo).
+- `WorkshopKartBridge.TryEnterKart` čte `camera.default.json` (`LoadDefaultLocations`) při každém nasednutí → načíst jednou.

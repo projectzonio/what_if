@@ -10,6 +10,12 @@ sources:
   - tools/car-asset/validate_variant.py
   - tools/car-asset/build_car.py
   - agent_pool/shared/reviews/WI-077.md
+  - engine-unity/WhatIf/Assets/Scripts/WorkshopKart/WorkshopKartBridge.cs
+  - engine-unity/WhatIf/Assets/Scripts/WorkshopKart/WorkshopKartVisuals.cs
+  - engine-unity/WhatIf/Assets/Scripts/Workshop/IKartHost.cs
+  - engine-unity/WhatIf/Assets/Prefabs/WhatIfKart.prefab
+  - tools/whatif-workshop/oracle/kart-drive.json
+  - agent_pool/shared/reviews/WI-079.md
 updated: 2026-12-02
 status: implemented
 aliases:
@@ -20,7 +26,7 @@ aliases:
   - Blender motokára
 ---
 
-# whatif-kart — procedurální motokára (WI-077)
+# whatif-kart — procedurální motokára (WI-077, ve hře WI-079)
 
 Původní model závodní motokáry z headless Blenderu 5.2 (`tools/assets/blender/kart_model.py`), balíček `assets/original/whatif-kart` ve stejném kontraktu jako `nr-placeholder-car` (uzly `body_LOD0..2`, `wheel_FL/FR/RL/RR`, `steering_wheel`, `COL_body`; glTF +Y nahoru, předek +Z, metry). Pokyn uživatele 2026-12-02 ~17:00 (motokára v Blenderu, lak z race_game, spawn na dráze, přístup výtahem); trať je [[workshop-kart-track]] (WI-078), hra WI-079.
 
@@ -34,6 +40,13 @@ Původní model závodní motokáry z headless Blenderu 5.2 (`tools/assets/blend
 - `vehicle.json`: 160 kg s jezdcem, `suspensionRestLengthM 0.14` (aby pružina ArcadeU2 nesla, `attachmentBody.y = r + rest`), zadní náhon, řízená přední, `maxSteerAngleRad 0.45`. `handling.default.json` = 1 převod, brzdy jen vzadu, vše „placeholder, nezměřeno“; WI-079 smí ladit jen tento soubor.
 - Materiálové sloty podle jmen race_game: `body_paint` (lak, Unity smoothness 0,55 z `GameBuilder.cs:132`), `trim_dark`, `tire`, `rim`, `seat`, `chrome`, `number_plate` (bez loga).
 - `steering_wheel`: pivot na ose sloupku, lokální +Z = osa sloupku → točit kolem lokální Z.
+
+## Ve hře (WI-079)
+- Import `engine-unity/WhatIf/Assets/Models/whatif-kart/` přes `WorkshopBuilder.cs` (stejně jako `nr-placeholder-car`), prefab `Assets/Prefabs/WhatIfKart.prefab`; slot `body_paint` → `Assets/Materials/Car/body_paint.mat` (URP Lit, lak z race_game), nic z KN5 (D-045).
+- Most `Assets/Scripts/WorkshopKart/WorkshopKartBridge.cs` (Assembly-CSharp; rozhraní `Workshop/IKartHost.cs`): spawn v `pitBox` trati [[workshop-kart-track]] přes `VehicleData` + stávající plugin `arcade-u2`, kontrola rozvoru/rozchodu do 1 mm (log `WORKSHOP KART geoCheck`). `WorkshopKartVisuals.cs` točí kola a volant.
+- Ovládání: **F** nasednout/vystoupit do ~2 m (E = řazení `shiftUp` v `input.default.json`), WASD/šipky, R reset, C kamera; HUD podle režimu.
+- Kamera: vlastní `CameraSettings` motokáry (chase/freeLook offset y 1,3 / z −3,2, `lookAtHeight` 0,45 — návrh, nezměřeno); `camera.default.json` je pro auto 4,5 m (Rework 1).
+- Výsledkový test: `run-lab.ps1 -Mode reality2 -Upstream none -Oracle tools/whatif-workshop/oracle/kart-drive.json` (výtah → box → F → `hold W` → `kartDistance>=50` po ose trati → `kartOnScreen=true`), mutant `kart-enter-ignored` FAIL; lab [[workshop-qa-lab]]. Review `agent_pool/shared/reviews/WI-079.md`.
 
 ## Souvislosti
 - Unity základ jízdy: [[what-if-unity-vehicle-base]]. Původ a licence: `PROVENANCE.json` (`origin original`, `third_party_inputs: []`, žádný KN5 — D-045).

@@ -909,6 +909,16 @@
         "agent_pool/shared/reviews/WI-078.md"
       ],
       "top": 5
+    },
+    {
+      "id": "wi079-kart-drive",
+      "query": "motokára ve hře nasednout F WorkshopKartBridge kamera motokáry kart-drive oracle kartOnScreen",
+      "expectedAny": [
+        "wiki/entity/whatif-kart.md",
+        "engine-unity/WhatIf/Assets/Scripts/WorkshopKart/WorkshopKartBridge.cs",
+        "agent_pool/shared/reviews/WI-079.md"
+      ],
+      "top": 5
     }
   ]
 }
