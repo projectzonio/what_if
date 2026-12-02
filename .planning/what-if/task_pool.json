@@ -874,7 +874,7 @@
       "title": "Dílna: motokárová hala v Unity (trať 800 m v hale bez sloupů, auto, měření m5)",
       "phase": "W1",
       "priority": "P1",
-      "status": "review",
+      "status": "blocked",
       "dependencies": [
         "WI-013",
         "WI-014",
@@ -902,7 +902,7 @@
         "job_id": "20261124T104104623998Z_WI-017",
         "agent": "claude",
         "model": "sonnet",
-        "status": "complete",
+        "status": "blocked",
         "created_at": "2026-11-24T10:41:04Z",
         "started_at": "2026-11-24T10:50:00Z",
         "reworked_at": "2026-11-24T22:50:30Z",
@@ -930,7 +930,8 @@
       "evidence": [
         "agent_pool/agents/claude/outbox/20261124T104104623998Z_WI-017.md"
       ],
-      "evidence_branch": "agent/claude/WI-017"
+      "evidence_branch": "agent/claude/WI-017",
+      "block_reason": "ZRUŠENO/NAHRAZENO orchestrátorem 2026-12-02 ~17:20: verdikt jízdy uživatele 2026-11-28 = neschválit; pokyn uživatele 2026-12-02 ~17:00 (motokára, spawn na dráze, výtah) řeší WI-077..079 v what_if Unity (klient od WI-027). Kód větví agent/claude/WI-017 přebírá WI-078. Neobnovovat."
     },
     {
       "id": "WI-018",
@@ -3823,6 +3824,95 @@
       ],
       "reviewer": "claude-opus-orchestrator",
       "reviewed_at": "2026-12-02T15:01:29Z"
+    },
+    {
+      "phase": "W1",
+      "priority": "P1",
+      "status": "todo",
+      "preferred_agent": "claude",
+      "id": "WI-077",
+      "title": "Motokára v Blenderu: deterministický headless skript, balíček assets/original/whatif-kart (glb + vehicle.json + handling), rendery",
+      "dependencies": [],
+      "role": "Implementation",
+      "effort": "M",
+      "preferred_model": "opus",
+      "goal": "Pokyn uživatele 2026-12-02 ~17:00: „založ tickety pro agy- vytvoření motokáry v blenderu. Ať vypadá hezky, ve hře použít lak z /race_game, motokáru spawnout na dráze a přístup z výtahu.“ Model motokáry (vzhledově pěkný, vlastní, bez cizích assetů) ve stejném balíčkovém kontraktu jako nr-placeholder-car, aby ho Unity načetlo stávající cestou VehicleData.",
+      "scope": [
+        "tools/assets/blender/kart_model.py (Blender 5.2 headless), assets/original/whatif-kart/**, tools/car-asset (jen registrace id + validace)."
+      ],
+      "acceptance": [
+        "Reviewer sám spustí blender.exe --factory-startup -b --python tools/assets/blender/kart_model.py -- --out <tmp> dvakrát; oba glb mají stejný SHA-256 jako commitnutý assets/original/whatif-kart/whatif-kart.glb (determinismus).",
+        "Kontrakt balíčku: uzly body_LOD0..2, wheel_FL/FR/RL/RR (pivot ve středu náboje), steering_wheel, COL_body; sloty materiálů body_paint, trim_dark, tire, rim, seat (+ případně chrome/number_plate); tools/car-asset/validate.py (nebo validate_variant.py) na whatif-kart exit 0.",
+        "Rozměry motokáry: délka 1,7–1,9 m, šířka ≤ 1,4 m, rozvor 1,0–1,1 m, poloměr kol 0,12–0,15 m (orientační hodnoty, ne měření); vehicle.json má kola a rozvor shodné s glb do 1 mm (stejná kontrola jako SmokeTest); LOD0 ≤ 20 000 trojúhelníků (návrh, nezměřeno na UHD).",
+        "Vzhled: 4 rendery (3/4 zepředu, bok, shora, 3/4 zezadu) v outboxu; orchestrátor je prohlédne; hrubé bedny bez zaoblení, chybějící sedačka/volant/nárazníky/bočnice = FAIL. Konečný verdikt vzhledu dá uživatel (manuální test).",
+        "PROVENANCE.json: origin original, nástroje s verzí, third_party_inputs prázdné; žádný KN5 ani cizí model (D-045).",
+        "check.ps1, verify-hygiene.ps1, branch-scope.py exit 0."
+      ],
+      "verification": [
+        "Orchestrátor sám: 2× headless build + SHA-256, validate.py, prohlídka renderů."
+      ],
+      "risks": "Blender 5.2 jen headless přes shell (D:/Program Files/Blender Foundation/Blender 5.2/blender.exe), žádné MCP. glTF exportér Blenderu nemusí být bajtově deterministický: pak post-process (tools/assets/blender/gltf_np.py) nebo hash přes normalizovaný JSON+bin, popiš v outboxu.",
+      "write_scope": "tools/assets/blender/kart_model.py, tools/assets/blender/test_kart_model.py, assets/original/whatif-kart/**, tools/car-asset/build_car.py, tools/car-asset/validate.py, tools/car-asset/validate_variant.py, tools/car-asset/vehicle_data.py"
+    },
+    {
+      "phase": "W1",
+      "priority": "P1",
+      "status": "todo",
+      "preferred_agent": "claude",
+      "id": "WI-078",
+      "title": "Motokárová trať v what_if Unity: KartTrack z WI-017 do main, KartTrackBuilder na patře 5, cesta od výtahu k boxům",
+      "dependencies": [],
+      "role": "Implementation",
+      "effort": "M",
+      "preferred_model": "sonnet",
+      "goal": "Pokyn uživatele 2026-12-02 ~17:00: „založ tickety pro agy- vytvoření motokáry v blenderu. Ať vypadá hezky, ve hře použít lak z /race_game, motokáru spawnout na dráze a přístup z výtahu.“ Trať z WI-017 (rework 1, what_if větev agent/claude/WI-017, race_game větev agent/claude/WI-017) přenést do what_if (Unity klient je od WI-027 v engine-unity/WhatIf), aby se na ni dalo dojet výtahem a dojít k boxům.",
+      "scope": [
+        "src/WhatIf.Workshop/KartTrack.cs + testy, engine-unity/WhatIf Workshop KartTrackBuilder, FloorBuilder/Bootstrap úprava pro patro 5, oracle scénář kart-track-walk.json."
+      ],
+      "acceptance": [
+        "KartTrack.cs z what_if větve agent/claude/WI-017 (d962464, vzorkování ≤ 2 m, Generate(BuildingDef, FloorDef)) v main s testy: determinismus, uzavřenost, šířka 6 m, max segment ≤ 2 m, žádné samopřekřížení, nekříží jádro ani obvod; délka vypsána.",
+        "Unity: KartTrackBuilder (port z race_game větve WI-017 4c63ba2b do engine-unity/WhatIf/Assets/Scripts/Workshop, asmdef WhatIf.Workshop.Client bez Assembly-CSharp/Kn5/NightRacer) kreslí asfalt, bariéry, boxy a kolize jen na patře s pásem karting; mezera bariéry jen v rozsahu boxu; délky bariér a mezery v player.log.",
+        "Cesta od dveří výtahu na patře 5 k boxům bez přelézání bariéry (průchod nebo podchod, řešení zdůvodni v outboxu); test v modelu: úsečka/polyline cesty nekříží bariéru.",
+        "Výsledkový test (PD-009), reviewer spustí sám: run-lab.ps1 -Upstream none -Scenario kart-track-walk.json → PASS: start na patře 0, výtah na patro 5 cestou hráče (ElevatorPanel), chůze/teleport k boxům, expect pozice v boxu, screenshoty (boxy, rovinka s bariérami, pohled od výtahu); mutant (např. bez trati) FAIL.",
+        "compile-check.ps1 0 chyb, build-client.ps1 OK, check.ps1, verify-hygiene.ps1, branch-scope.py exit 0; grep Kn5|NightRacer|Assembly-CSharp v Assets/Scripts/Workshop = 0."
+      ],
+      "verification": [
+        "Orchestrátor sám: testy WhatIf.Workshop.Tests, run-lab kart-track-walk PASS + mutant FAIL, prohlídka screenshotů."
+      ],
+      "risks": "GPU (Unity build + přehrávač). Tvar trati se nemění (verdikt jízdy 2026-11-28 o zatáčkách a nadjezdech = pozdější ticket). Auto/motokára tu ještě není (WI-079).",
+      "write_scope": "src/WhatIf.Workshop/KartTrack.cs, tests/WhatIf.Workshop.Tests/**, engine-unity/WhatIf/Assets/Scripts/Workshop/**, engine-unity/WhatIf/Assets/Scenes/Workshop.unity, engine-unity/WhatIf/Assets/Editor/WorkshopBuilder.cs, tools/whatif-workshop/oracle/kart-track-walk.json"
+    },
+    {
+      "phase": "W1",
+      "priority": "P1",
+      "status": "todo",
+      "preferred_agent": "claude",
+      "id": "WI-079",
+      "title": "Motokára ve hře: import whatif-kart, lak body_paint z race_game, spawn v boxech, nasednutí od výtahu, jízda po trati",
+      "dependencies": [
+        "WI-077",
+        "WI-078"
+      ],
+      "role": "Implementation",
+      "effort": "M",
+      "preferred_model": "sonnet",
+      "goal": "Pokyn uživatele 2026-12-02 ~17:00: „založ tickety pro agy- vytvoření motokáry v blenderu. Ať vypadá hezky, ve hře použít lak z /race_game, motokáru spawnout na dráze a přístup z výtahu.“ Spojit model z WI-077 a trať z WI-078: motokára stojí v boxech, hráč přijede výtahem, dojde k ní, nasedne a jede.",
+      "scope": [
+        "engine-unity/WhatIf: import glb + prefab, materiály z Assets/Materials/Car (body_paint), most WorkshopKart (Assembly-CSharp) se spawnem přes VehicleData, nasednutí/vystoupení, HUD, oracle kart-drive.json."
+      ],
+      "acceptance": [
+        "Motokára (whatif-kart z WI-077) stojí v boxu na patře 5 po příjezdu výtahem; nasednutí klávesou u motokáry (E nebo F, zdůvodni), vystoupení zpět do chůze; HUD v jízdě a v chůzi odpovídá režimu.",
+        "Karoserie používá lak z race_game: materiál body_paint (URP Lit, Assets/Materials/Car/body_paint.mat, smoothness 0,55 jako race_game GameBuilder.cs:132), ne Kn5Lit ani nic z KN5 (D-045); ostatní sloty trim_dark/tire/rim.",
+        "Fyzika přes stávající plugin a VehicleData z vehicle.json/handling motokáry (bez nového pluginu); SmokeTest-like kontrola rozvoru a rozchodu do 1 mm.",
+        "Výsledkový test (PD-009), reviewer sám: run-lab.ps1 -Upstream none -Scenario kart-drive.json → PASS: patro 0 → výtah na 5 → k motokáře → nasednout → plyn N s → expect ujetá vzdálenost po ose trati ≥ 50 m, bez uváznutí; screenshot motokáry v laku z boxu a z jízdy; mutant (nasednutí ignorováno) FAIL.",
+        "Manuální jízda uživatele zařazena do Pending manual tests (spuštění z local_tools/workshop-lab, floor 0 → výtah).",
+        "compile-check.ps1 0 chyb, build-client.ps1 OK, check.ps1, verify-hygiene.ps1, branch-scope.py exit 0."
+      ],
+      "verification": [
+        "Orchestrátor sám: run-lab kart-drive PASS + mutant FAIL, screenshoty, compile-check."
+      ],
+      "risks": "GPU. Arcade plugin může na hmotnost ~160 kg a kola r 0,13 m reagovat nestabilně: ladí se handling.default.json motokáry (vlastník WI-077 předá, WI-079 smí upravit jen handling hodnoty a zdůvodnit).",
+      "write_scope": "engine-unity/WhatIf/Assets/Scripts/WorkshopKart/**, engine-unity/WhatIf/Assets/Scripts/Workshop/**, engine-unity/WhatIf/Assets/Models/whatif-kart/**, engine-unity/WhatIf/Assets/Prefabs/WhatIfKart.prefab, engine-unity/WhatIf/Assets/Editor/WorkshopBuilder.cs, engine-unity/WhatIf/Assets/Scenes/Workshop.unity, assets/original/whatif-kart/handling.default.json, tools/whatif-workshop/oracle/kart-drive.json"
     }
   ],
   "pool_path": "agent_pool",

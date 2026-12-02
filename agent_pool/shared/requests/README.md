@@ -13,3 +13,4 @@ Vlastník postupu. what_if do `D:/workspace/zonio_app` nezapisuje (AGENTS.md, ZO
 | ID | Pro | Blokovalo | Stav |
 | --- | --- | --- | --- |
 | ZONIO-REQ-001 | fw-lab tap crypto v2 deviceId | WI-064 → WI-065 → WI-066/WI-072 | uzavřeno 2026-12-02 (simulace `8aadd31`, `de94804`; review `reviews/WI-064.md`) |
+| ZONIO-REQ-003 | IP brokeru v `.env` při spuštění Dílny z `local_tools` (zonio agent, `sync-bench-ip.js`) | spuštění uživatelem s `upstream: zonio`, `run-lab -Upstream zonio` | otevřeno 2026-12-02, předat zonio lane |

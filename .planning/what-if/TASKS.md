@@ -1,6 +1,6 @@
 # What If — task index
 
-76 ticketů. Stavy a dependencies: `task_pool.json`; tento index i tickety generuje `python agent_pool/scripts/pool.py render`.
+79 ticketů. Stavy a dependencies: `task_pool.json`; tento index i tickety generuje `python agent_pool/scripts/pool.py render`.
 
 | Ticket | Stav | P | Fáze | Agent/model | Dependencies | Název |
 |---|---|---|---|---|---|---|
@@ -20,7 +20,7 @@
 | [WI-014](tasks/WI-014.md) | done | P0 | W1 | claude/sonnet | WI-013 | Dílna: localhost server WhatIf.Workshop.Server (HTTP + WebSocket, protokol v0) |
 | [WI-015](tasks/WI-015.md) | done | P1 | W1 | claude/sonnet | WI-013, WI-014 | Dílna: Unity scéna v race_game (holá patra z modelu, výtah-teleport přes server) |
 | [WI-016](tasks/WI-016.md) | done | P1 | W1 | claude/sonnet | — | Dílna: obří mrakodrap ve velkoměstě Planety 2.0 — dimenze, hratelnost a limity enginu (research) |
-| [WI-017](tasks/WI-017.md) | review | P1 | W1 | claude/sonnet | WI-013, WI-014, WI-015 | Dílna: motokárová hala v Unity (trať 800 m v hale bez sloupů, auto, měření m5) |
+| [WI-017](tasks/WI-017.md) | blocked | P1 | W1 | claude/sonnet | WI-013, WI-014, WI-015 | Dílna: motokárová hala v Unity (trať 800 m v hale bez sloupů, auto, měření m5) |
 | [WI-018](tasks/WI-018.md) | done | P0 | M1 | claude/sonnet | WI-001 | Rework blokátoru 1 (B1) jen z research/gpt: autorita interakce mezi fyzikálními ostrovy |
 | [WI-019](tasks/WI-019.md) | done | P0 | M1 | claude/sonnet | WI-001 | Rework blokátoru 3 (B3) jen z research/gpt: aktivace mutací a závislé fyzikální reprezentace |
 | [WI-020](tasks/WI-020.md) | done | P0 | M0 | claude/sonnet | WI-001 | Rework balíku rozhodnutí uživatele (USER_DECISIONS) jen z research/gpt |
@@ -80,3 +80,6 @@
 | [WI-074](tasks/WI-074.md) | done | P2 | W3 | claude/sonnet | — | check.ps1: časový test RG-207 SurfaceSector.Sample bez falešných pádů pod souběžnou zátěží (rozpočet 1,5 ms beze změny) |
 | [WI-075](tasks/WI-075.md) | done | P2 | W3 | claude/sonnet | — | Nástroje orchestrátora: orch-check.py (pre-review) + wiki-rag-gate.py (post-approve), oprava šablony review promptu a rag-query exportu |
 | [WI-076](tasks/WI-076.md) | done | P2 | W3 | claude/sonnet | — | QA nástroje Dílny: -OracleMutant sjednocen, selftest bez artifacts/wi015/build, zámek slotu až po build stampu, oracle console-dash-offline, flaky ZonioObserverTests, skill wi-qa/wi-worker |
+| [WI-077](tasks/WI-077.md) | todo | P1 | W1 | claude/opus | — | Motokára v Blenderu: deterministický headless skript, balíček assets/original/whatif-kart (glb + vehicle.json + handling), rendery |
+| [WI-078](tasks/WI-078.md) | todo | P1 | W1 | claude/sonnet | — | Motokárová trať v what_if Unity: KartTrack z WI-017 do main, KartTrackBuilder na patře 5, cesta od výtahu k boxům |
+| [WI-079](tasks/WI-079.md) | todo | P1 | W1 | claude/sonnet | WI-077, WI-078 | Motokára ve hře: import whatif-kart, lak body_paint z race_game, spawn v boxech, nasednutí od výtahu, jízda po trati |
