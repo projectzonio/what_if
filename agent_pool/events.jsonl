@@ -365,3 +365,5 @@
 {"ts": "2026-12-02T19:40:38Z", "task": "WI-082", "from": "queued", "to": "in_progress", "agent": "claude", "job_id": "20261202T193712372525Z_WI-082", "cmd": "claim"}
 {"ts": "2026-12-02T19:40:41Z", "task": "WI-080", "from": "queued", "to": "in_progress", "agent": "claude", "job_id": "20261202T193705272071Z_WI-080", "cmd": "claim"}
 {"ts": "2026-12-02T19:59:14Z", "task": "WI-080", "from": "in_progress", "to": "review", "agent": "claude", "job_id": "20261202T193705272071Z_WI-080", "cmd": "review"}
+{"ts": "2026-12-02T20:20:07Z", "task": "WI-080", "from": "review", "to": "done", "agent": "claude", "job_id": "20261202T193705272071Z_WI-080", "cmd": "approve"}
+{"ts": "2026-12-02T20:22:02Z", "task": "WI-082", "from": "in_progress", "to": "blocked", "agent": "claude", "job_id": "20261202T193712372525Z_WI-082", "cmd": "block"}
