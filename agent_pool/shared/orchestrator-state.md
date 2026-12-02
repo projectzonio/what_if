@@ -14,6 +14,10 @@ Přepisuje se (ne připisuje) na konci každé relace orchestrátora. Nástroj: 
 - `blocked`: WI-008 (zrušen), WI-043 (GATE uživatele: validace elektro návrhu; rozpad E1–E4 z WI-058 §4 až po ní).
 
 ## Decisions inbox (user)
+- **2026-12-02 ~12:30, uživatel (přes AI dohled), doslova: "Zásah na straně zonia byl hlubší než se čekalo. Nejsem u pc. Aktivuj pipeline, kromě této session všechny agenty restartuj. Supervizora zapni s promptem: projdi zonio transcripty dneška, pro tuhle workflow je povolení spawnout zonio agenta. Dnešní zonio workflow potřebujeme integrovat do pipeline."**
+  - Výklad: (1) projdi dnešní transcripty `C:/Users/Lukas/.claude/projects/D--workspace-zonio-app/*.jsonl` (6 relací, 2026-12-02 08:15-12:15; nástroje `wi-knowledge`, čti odzadu/jen shrnutí, ne celé) a zjisti, co se v zonio udělalo kolem ZONIO-REQ-001 (fw-lab tap deviceid, crypto v2) a co dalšího.
+  - (2) UPŘESNĚ (uživatel 12:45, doslova: "To povolení je ve významu povolení v mem vrstvě, orchestrátor ani supervizor tuto možnost nevyužili - to je předmětem promptu."): povolení spawnout zonio agenta má být zapsáno jako pravidlo v paměťové vrstvě (AGENTS/PD/skill `wi-orchestrator`), ne jednorázová výjimka. Možnost zatím nevyužil orchestrátor ani supervizor; zjisti z transcriptů proč (what_if čte zonio_app jen read-only, ZONIO-REQ-001 čekal na uživatele) a pravidlo navrhni/zapiš (wi-cleanup: jediný vlastník pravidla).
+  - (3) Cíl: dnešní zonio workflow integrovat do pipeline (ticket/skill/doc, odblokovat WI-064 → WI-065 → WI-066/WI-072 po ověření telemetry-check). Jedna dávka, rozhodnutí patřící uživateli sbírej do jednoho bloku (PD-001).
 - **2026-12-01 ~22:50, uživatel (přes AI dohled), doslova: "A".** Zpracováno: ZONIO-REQ-001 + WI-065 odblokován. Doslova v `decisions/USER_DECISIONS.md`.
 - **2026-12-01 ~21:00/21:10 (GraphRAG):** zpracováno (WI-068, WI-069 done).
 - **2026-12-01 ~16:10/16:20 (směr Dílny):** zpracováno (`USER_DECISIONS.md` § „směr Dílny“). `.env` v `zonio_app` z what_if nepřepisovat; IP přepisuje uživatel (`sync-bench-ip.js`).
