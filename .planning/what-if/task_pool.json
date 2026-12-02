@@ -3494,7 +3494,14 @@
       ],
       "preferred_model": "sonnet",
       "write_scope": "engine-unity/WhatIf/Assets/Scripts/Workshop/WorkshopHud.cs, engine-unity/WhatIf/Assets/Scripts/Workshop/ElevatorPanel.cs",
-      "risks": "Zdroj gen0 nemusí být v HUD (pak jen měření). GPU (Unity build, měření)."
+      "risks": "Zdroj gen0 nemusí být v HUD (pak jen měření). GPU (Unity build, měření).",
+      "dispatch": {
+        "job_id": "20261202T005611387414Z_WI-070",
+        "agent": "claude",
+        "model": "sonnet",
+        "status": "pending",
+        "created_at": "2026-12-02T00:56:11Z"
+      }
     },
     {
       "phase": "W3",
@@ -3522,7 +3529,14 @@
       ],
       "preferred_model": "sonnet",
       "write_scope": "tools/knowledge/rag-query.js, tools/knowledge/build-rag-index.js, tools/knowledge/_lib/**, tools/knowledge/rag-evaluation.v1.json, tools/knowledge/test_rag_symbol_rank.py, tools/knowledge/fixtures/symbol-rank/**, tools/knowledge/README.md, scripts/test.ps1",
-      "risks": "Bonus pro soubor nesmí přebít obsahové dotazy (proto evaluace všech případů)."
+      "risks": "Bonus pro soubor nesmí přebít obsahové dotazy (proto evaluace všech případů).",
+      "dispatch": {
+        "job_id": "20261202T005614064503Z_WI-071",
+        "agent": "claude",
+        "model": "sonnet",
+        "status": "pending",
+        "created_at": "2026-12-02T00:56:14Z"
+      }
     },
     {
       "phase": "W3",

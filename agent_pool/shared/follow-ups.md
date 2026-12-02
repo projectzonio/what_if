@@ -138,3 +138,10 @@
 - Holé názvy symbolů (`ZonioControlClient`, `WorkshopBootstrap`) nevrací zdrojový `.cs` v top 5 `rag-query` (vyhrají briefy WI-038/046) — textový ranking, případně bonus pro soubor, jehož název = dotaz.
 - ZONIO-REQ-001 (`agent_pool/shared/requests/ZONIO-REQ-001-fw-lab-tap-deviceid.md`): fw-lab tap dešifruje crypto v2 s deviceId instance; `zonio_app` nemá pool v pool-supervisoru → předává uživatel / AI dohled. Po opravě: WI-064 živý `telemetry-check.ps1` (light) + měření throttle WS (acc. 4) v jednom kole.
 - WI-065 má server z neschválené větve `agent/claude/WI-064` (verdikt A „odblokuj“): WI-065 mergovat až po WI-064 `done`.
+
+## Z review WI-065 rework 1 / WI-069 (2026-12-02)
+- Řádek gen0 z WI-056 (`ConsoleView.cs`/`ConsoleRegistry.cs`) vyvrácen bisectem WI-065 (konzole zdroj není) → měření a oprava HUD = WI-070.
+- HUD nápověda přes vstup konzole → WI-070. Jednotka na `(0,0,0)` místo slotu → WI-072 (po WI-065).
+- Holé názvy symbolů v `rag-query` → WI-071; `test-zonio-preflight.ps1` do `scripts/test.ps1` → WI-071.
+- Po merge WI-065: `oracle/console-basic.json:43` (zástupný text `//values`); `console-values-unreadable.json` po opravě ZONIO-REQ-001 nahradit scénářem „light ok“.
+- WI-066: závislost na WI-065 ponechána (potřebuje klientské DTO telemetrie z WI-065); WI-065 se merguje až po WI-064 `done`.

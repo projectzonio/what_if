@@ -8,8 +8,6 @@ Generováno z task_pool.json. Queue není spuštěný OS proces.
 
 ## Ready (volné)
 
-- WI-070 — Dílna HUD: bez per-frame alokací v OnGUI a nápověda nepřekrývá konzoli
-- WI-071 — Znalostní vrstva: holý název C# symbolu vrátí zdrojový .cs v top 5; test-zonio-preflight v test.ps1
 
 ## Rezervace / práce / review / blokery
 
@@ -18,3 +16,5 @@ Generováno z task_pool.json. Queue není spuštěný OS proces.
 - WI-043: blocked / — / — — GATE uživatele (2026-11-27 ~13:30): čeká na dokončení research ticketů WI-041 a WI-042 a následnou ruční validaci návrhu uživatelem (elektrikář z povolání).
 - WI-064: review / complete / claude —
 - WI-065: review / complete / claude —
+- WI-070: todo / pending / claude —
+- WI-071: todo / pending / claude —
