@@ -36,6 +36,7 @@ namespace WhatIf.Workshop.Client
         public IKartHost KartHost;
         public event Action<FloorDef, KartTrackDef> FloorShown;
         public bool SuppressKartTrack;
+        public bool FlattenKartTrack;
         public PhaseKind Phase = PhaseKind.Connecting;
         public string ErrorText = "";
         public string Status = "";
@@ -161,6 +162,18 @@ namespace WhatIf.Workshop.Client
             Floor = floor;
             CurrentTrack = !SuppressKartTrack && IsKartTrackFloor(floor) ? LoadAndGenerateTrackV2(floor) : null;
             _floorGo = FloorBuilder.Build(Header, floor, _mats, CurrentTrack);
+            if (FlattenKartTrack && _floorGo != null)
+            {
+                Transform trackRoot = _floorGo.transform.Find("KartTrack");
+                if (trackRoot != null)
+                {
+                    foreach (string name in new[] { "TrackTyreStacks", "TrackBarrierColliders", "TrackGuardrails" })
+                    {
+                        Transform child = trackRoot.Find(name);
+                        if (child != null) UnityEngine.Object.DestroyImmediate(child.gameObject);
+                    }
+                }
+            }
             if (FloorShown != null) FloorShown(floor, CurrentTrack);
         }
 
@@ -179,7 +192,14 @@ namespace WhatIf.Workshop.Client
                 Debug.LogError("WORKSHOP KART v2 layout invalid or empty (no fallback to v1): " + path);
                 return null;
             }
-            return KartTrackGenerator.GenerateV2(Header, floor, layout);
+            var track = KartTrackGenerator.GenerateV2(Header, floor, layout);
+            if (track != null && FlattenKartTrack)
+            {
+                if (track.centerlineY != null)
+                    for (int i = 0; i < track.centerlineY.Length; i++) track.centerlineY[i] = 0f;
+                track.bridges = Array.Empty<KartBridgeDef>();
+            }
+            return track;
         }
 
         static bool IsKartTrackFloor(FloorDef floor)

@@ -682,9 +682,8 @@ namespace WhatIf.Workshop.Client
             }
             else if (mutant == "kart-track-flat")
             {
-                Boot.FloorShown += OnFloorShownFlatTrack;
-                if (Boot.CurrentTrack != null && Boot.Floor != null) OnFloorShownFlatTrack(Boot.Floor, Boot.CurrentTrack);
-                detail = "MUTANT kart-track-flat applied (all centerlineY = 0, no bridges)";
+                Boot.FlattenKartTrack = true;
+                detail = "MUTANT kart-track-flat applied (all centerlineY = 0, no bridges, no barriers)";
             }
             else if (mutant == "placement-ignore-slot" || mutant == "values-ignore-telemetry" || mutant == "dash-empty" || mutant == "empty-data")
             {
@@ -1123,24 +1122,6 @@ namespace WhatIf.Workshop.Client
         }
 
         bool _mutantAutopilotOff;
-
-        void OnFloorShownFlatTrack(FloorDef floor, KartTrackDef track)
-        {
-            if (track == null || floor == null) return;
-            if (track.centerlineY != null)
-                for (int i = 0; i < track.centerlineY.Length; i++) track.centerlineY[i] = 0f;
-            track.bridges = Array.Empty<KartBridgeDef>();
-            var flags = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
-            var floorGo = typeof(WorkshopBootstrap).GetField("_floorGo", flags)?.GetValue(Boot) as GameObject;
-            var mats = typeof(WorkshopBootstrap).GetField("_mats", flags)?.GetValue(Boot) as WorkshopMaterials;
-            if (floorGo != null && mats != null)
-            {
-                Transform old = floorGo.transform.Find("KartTrack");
-                if (old != null) UnityEngine.Object.DestroyImmediate(old.gameObject);
-                KartTrackBuilder.Build(floorGo, floor, track, mats);
-                WorkshopUiLog.Warn("oracle", "MUTANT kart-track-flat rebuilt KartTrack with y=0");
-            }
-        }
 
         /// <summary>Highest / lowest kart Y since the last enter, relative to the floor surface (m); NaN without a kart. WI-081 uses it for the overpass.</summary>
         float KartYRelativeToFloor(bool max)
