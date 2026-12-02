@@ -3,16 +3,14 @@
 Přepisuje se (ne připisuje) na konci každé relace orchestrátora. Nástroj: `python -X utf8 -I tools/review/trim-handover.py` (limit 12 kB; exit 3 = necommitnutý stav poolu → commitni, pak `--check` = 0). Doslovné verdikty uživatele patří do `decisions/USER_DECISIONS.md`, ne sem.
 
 ## Resume here
-**2026-12-02 ~16:00 (orchestrátor pod pipeline, Claude Opus 5.5, effort medium = TEST uživatele; dávka WI-075 + WI-076):**
-- **WI-075 → done** (merge `28f3f21`, review `agent_pool/shared/reviews/WI-075.md`). Reviewer sám: `orch-check.py WI-075` 5/5 (check 47/47, hygiene, scope, merge-tree), `orch-check.py WI-076 --skip-check` 4/4, mutant „brána vrátí 1 → wrapper PASS“ chycen oběma testy, `wiki-rag-gate.py --end` na main 5/5 (eval 90/90, audit PASS). **Od teď review = `orch-check.py WI-0xx --worktree <wt>`, konec dávky = `wiki-rag-gate.py --end`** (skill `wi-orchestrator` §1/§4).
-- Skill `wi-orchestrator` §2.4 opraven orchestrátorem po approve: pod supervizorem je handover prompt soubor, prompty se nevypisují.
-- **WI-076 → rework 1** (sonnet medium, GPU, `SPUŠTĚNÍ` zapsán; prompt `agent_pool/shared/prompts/WI-076-rework.md`; main sloučen do větve `586cf3b`). Důvod: `console-dash-offline.json` pod `-Upstream none` celkově INVALID RUN (`lab-oracle.ps1:63`) → design `expectUpstream: "none"` (pravidla a–c + testy v briefu § Rework 1, `lab-oracle.ps1` přidán do ownership); chybí `compile-check.ps1`, celý `check.ps1` s přejmenovaným `artifacts/wi015/build`, 3× check pod souběžným `dotnet build`; nit duplicitní `$script:Root/Art/Exe` v `env.ps1`. Ověřeno už teď: diff, scope, screenshot `01-dash-offline.png` (banner UPSTREAM OFFLINE viditelný).
-- Pokyn uživatele 14:50 zapsán doslova do `USER_DECISIONS.md`. **Nové tickety se nevydávají** (mem vrstva má přednost) — proto po review nic nového nepředáno.
-- Test effort medium (pozorování, ne měření): review obou ticketů proběhl bez zbytečných kroků, výsledkové testy spuštěny; počet inferencí/kontext nezměřen — změř `loop-stats.py --session <id>` této relace vs. relace 2026-12-02 ~15:00 (high).
+**2026-12-02 ~16:05 (orchestrátor pod pipeline, Claude Opus 5.5, effort medium = TEST uživatele; review WI-076 rework 1):**
+- **WI-076 → done** (merge do main, approve commit `14bb9ef`, review `agent_pool/shared/reviews/WI-076.md`). Reviewer sám: ve worktree `console-dash-offline.json` `-Upstream none` PASS exit 0 (offline výjimka v checks), `dash-empty` FAIL 1, na viz INVALID RUN 3, `console-dash.json` viz PASS 24 kroků; na main `placement-ignore-slot` na `console-values.json` FAIL 1; poškozený stamp → oba `measure-reality1*` exit 1 bez slot locku; `compile-check.ps1` 0; `check.ps1` s přejmenovaným `artifacts/wi015/build` 47/47 a pod smyčkou 8× `dotnet build` 47/47. Řádek 7 (`build-client.ps1`) jako VÝJIMKA — rework nemění Unity, stamp ok. `artifacts/wi015/build` v main je aktuální (stamp `f655bd82…` ok), obnova netřeba.
+- `orch-check` ve worktree padal jen na DUP z main `a84ba8d`, opraveno už `953b107`.
+- Wiki `workshop-qa-lab.md` (expectUpstream, review v `sources:`), `log.md`, RAG případ `wi076-offline-oracle`; follow-up „stamp až po slotu“ označen vyřešený.
+- **Nové tickety nevydány** (pokyn uživatele 14:50: mem vrstva má přednost); `pool.py next` = žádný připravený.
 
 ## Stav poolu
-- `in_progress` (rework, čeká na spuštění supervizorem): WI-076.
-- `review`: WI-017 (stopka uživatele 2026-11-28).
+- `in_progress`: žádný. `review`: WI-017 (stopka uživatele 2026-11-28).
 - `todo`: žádný. `blocked`: WI-008 (zrušen), WI-043 (GATE uživatele: validace elektro návrhu).
 
 ## Decisions inbox (user)
@@ -35,7 +33,7 @@ Přepisuje se (ne připisuje) na konci každé relace orchestrátora. Nástroj: 
 - `polyhaven-gravel_ground_01`: re-fetch jen se souhlasem. Záloha `D:/workspace/shared-assets` — fáze 2 ADR-018. Push nic, disk C: nic.
 
 ## Next step
-1. Po doběhnutí WI-076 rework 1: `orch-check.py WI-076 --worktree D:/workspace/what_if-worktrees/claude-WI-076`; sám spusť `build-client.ps1` (pak `git checkout -- engine-unity/WhatIf/Assets/Scenes/Workshop.unity`), `run-lab -Upstream none -Oracle …/console-dash-offline.json` → PASS exit 0, totéž `-OracleMutant dash-empty` → FAIL, `-Upstream viz` s offline scénářem → INVALID RUN, `console-dash.json` na viz PASS, `-OracleMutant placement-ignore-slot` na `console-values.json` FAIL, `compile-check.ps1` 0, check s přejmenovaným `artifacts/wi015/build` PASS, measure skript se starým stampem → chyba bez `.git/nightracer-slot.lock`. Po merge obnov `artifacts/wi015/build` v main. Druhý rework = změň mechanismus.
-2. Nové funkční tickety NEVYDÁVEJ (pokyn 14:50). Kandidáti na později: placement na střed slotu + krok oraclu „teleport k `{lastUnit}`“ (`follow-ups.md` § WI-072), `ElevatorPanel`, rozpad WI-043.
-3. Follow-upy: `follow-ups.md` § WI-064/065/066/072 a § „Z review WI-075 / WI-076“; úklid worktree hotových ticketů (WI-054..075 kromě 017; `wi-cleanup`, junctiony v `shared-assets` nemazat — `git worktree remove` na junction smaže cíl).
+1. Čekej na pokyn uživatele k mem vrstvě (viz Pending from the user): po něm napiš ticket/request; do té doby nové funkční tickety NEVYDÁVEJ (pokyn 14:50). Kandidáti na později: placement na střed slotu + krok oraclu „teleport k `{lastUnit}`“ (`follow-ups.md` § WI-072), `ElevatorPanel`, rozpad WI-043.
+2. Follow-upy: `follow-ups.md` § WI-064/065/066/072 a § „Z review WI-075 / WI-076“ (flaky `unitsDelta` po offline běhu, osiřelý slot lock po `build-client.ps1`); úklid worktree hotových ticketů (WI-054..076 kromě 017; `wi-cleanup`, junctiony v `shared-assets` nemazat — `git worktree remove` na junction smaže cíl).
+3. Test effort medium: porovnej `loop-stats.py --session <id>` relací 2026-12-02 ~15:00 (high), ~16:00 a ~16:05 (medium).
 4. Na konci relace `trim-handover.py`, `wiki-rag-gate.py --end` (exit 0) a přepiš tento soubor.
