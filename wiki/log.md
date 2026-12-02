@@ -108,3 +108,7 @@
 ## 2026-12-02 — WI-068 review (orchestrátor)
 
 - [[rag-knowledge-tools]]: sekce o indexaci (Unity cesta, `rust/`, `research/` …), `isStale` + `loadFreshGraph`, `expectedCodeCard`; pozor na jmennou resoluci hran (WI-069 Rework 1). RAG případ `wi068-code-graph-freshness`.
+
+## 2026-12-02 — WI-069 review (orchestrátor)
+
+- [[rag-knowledge-tools]]: sekce „Impact vlastněných cest“ (`brief-graph-check.py` Impact, `make-prompt.py` vkládá do promptu, filtr víceznačných hran namespace/projekt); `sources:` + testy a fixtura. [[review-tools]]: odkaz. RAG případ `wi069-impact-owned-paths`.

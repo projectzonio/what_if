@@ -3392,7 +3392,7 @@
       "title": "Push místo pull: brief-graph-check.py / make-prompt.py vypíšou dopad vlastněných cest (code-graph, reviews, follow-ups)",
       "phase": "W3",
       "priority": "P1",
-      "status": "review",
+      "status": "done",
       "dependencies": [],
       "role": "Implementation",
       "effort": "M",
@@ -3462,9 +3462,11 @@
         }
       ],
       "evidence": [
-        "agent_pool/agents/claude/outbox/20261201T213818339847Z_WI-069.md"
+        "agent_pool/agents/claude/outbox/20261201T213818339847Z_WI-069.md",
+        "agent_pool/shared/reviews/WI-069.md"
       ],
-      "evidence_branch": "agent/claude/WI-069"
+      "reviewer": "claude-opus-orchestrator",
+      "reviewed_at": "2026-12-02T00:43:41Z"
     }
   ],
   "pool_path": "agent_pool",

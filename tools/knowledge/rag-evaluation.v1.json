@@ -746,6 +746,15 @@
         "tools/knowledge/code-graph-cs.js"
       ],
       "top": 5
+    },
+    {
+      "id": "wi069-impact-owned-paths",
+      "query": "impact vlastněných cest volající mimo ownership do promptu víceznačné hrany namespace BCL",
+      "expectedAny": [
+        "wiki/entity/rag-knowledge-tools.md",
+        "tools/knowledge/brief-graph-check.py"
+      ],
+      "top": 5
     }
   ]
 }

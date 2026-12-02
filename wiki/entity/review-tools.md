@@ -2,8 +2,8 @@
 type: entity
 sources:
   - tools/review/
-updated: 2026-11-02
-last_verified: 2026-11-02
+updated: 2026-12-02
+last_verified: 2026-12-02
 status: implemented
 aliases:
   - review tools
@@ -34,3 +34,7 @@ Jen stdlib Pythonu, read-only kontroly, které nahradily skripty na míru každ�
 - Pool příkazy (`pool.py`) jsou v [[workflow-tools]], ne tady.
 
 Související: [[agent-skills]], `unity-notebook-runs` (race_game).
+
+## Impact v promptu (WI-069, 2026-12-02)
+
+`make-prompt.py start|rework` vkládá sekci Impact z `brief-graph-check.py` (volající mimo ownership, související review, otevřené follow-upy) — popis a pravidla filtru víceznačných hran v [[rag-knowledge-tools]].
