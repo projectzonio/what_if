@@ -148,7 +148,8 @@
 
 ## Z review WI-070/WI-071 (2026-12-02)
 - [x] (bez ticketu) `frametime.json` má `gc_gen0` = `gc_gen1` = `gc_gen2` ve všech bězích: kód je správně (`WorkshopAutomation.cs:352-376`, `GC.CollectionCount(0/1/2)`), Unity Boehm GC není generační, takže čísla = počet kolekcí celkem. Při příští změně měřicího kódu sloučit do jednoho `gc_collections` (nebo poznámka v JSON).
-- [→ WI-073] Měřicí skripty (`measure-reality1*.ps1`, `run-lab.ps1 -NoBuild`) neověří, že build je novější než zdroj: WI-070 měřil `Assembly-CSharp.dll` 02:04 proti `WorkshopHud.cs` 02:11. Varování/odmítnutí při `Assembly-CSharp.dll` starším než nejnovější `.cs` v `engine-unity/WhatIf/Assets/Scripts/Workshop/**`; řádek do `wi-qa`.
+- [x] (WI-073 done 2026-12-02) Měřicí skripty (`measure-reality1*.ps1`, `run-lab.ps1 -NoBuild`) neověří, že build je novější než zdroj: WI-070 měřil `Assembly-CSharp.dll` 02:04 proti `WorkshopHud.cs` 02:11. Varování/odmítnutí při `Assembly-CSharp.dll` starším než nejnovější `.cs` v `engine-unity/WhatIf/Assets/Scripts/Workshop/**`; řádek do `wi-qa`.
 - [→ WI-074] Flaky časový práh `WhatIf.Planet.Surface.Tests` `SurfaceSector.Sample median <= 1.5 ms` (1,849 ms při souběžné zátěži, outbox WI-071) — práh pod zátěží, nebo opakovat měření.
 - Nit: `tools/knowledge/rag-query.js` `module.exports` uvádí `search` dvakrát.
 - `ElevatorPanel` s aktivním panelem (u dveří) nezměřen (gen0/P95) — po WI-072 (jednotka na slotu) přidat do měření teleport ke dveřím.
+- `measure-reality1*.ps1` ověřují otisk buildu (WI-073) až po `env.ps1` → `Use-NotebookSlot`; throw na starém buildu i úspěšný běh nechá `.git/nightracer-slot.lock`, další běh ho uklidí jako „stale (process gone)“ (review WI-073). Návrh: otisk ověřit před převzetím slotu; uvolnění slotu je společné s race_game `measure-lock.ps1` (nevlastní what_if sám — ověřit).
