@@ -3942,7 +3942,14 @@
         "Orchestrátor sám: run-lab kart-drive PASS + mutant FAIL, screenshoty, compile-check."
       ],
       "risks": "GPU. Arcade plugin může na hmotnost ~160 kg a kola r 0,13 m reagovat nestabilně: ladí se handling.default.json motokáry (vlastník WI-077 předá, WI-079 smí upravit jen handling hodnoty a zdůvodnit).",
-      "write_scope": "engine-unity/WhatIf/Assets/Scripts/WorkshopKart/**, engine-unity/WhatIf/Assets/Scripts/Workshop/**, engine-unity/WhatIf/Assets/Models/whatif-kart/**, engine-unity/WhatIf/Assets/Prefabs/WhatIfKart.prefab, engine-unity/WhatIf/Assets/Editor/WorkshopBuilder.cs, engine-unity/WhatIf/Assets/Scenes/Workshop.unity, assets/original/whatif-kart/handling.default.json, tools/whatif-workshop/oracle/kart-drive.json"
+      "write_scope": "engine-unity/WhatIf/Assets/Scripts/WorkshopKart/**, engine-unity/WhatIf/Assets/Scripts/Workshop/**, engine-unity/WhatIf/Assets/Models/whatif-kart/**, engine-unity/WhatIf/Assets/Prefabs/WhatIfKart.prefab, engine-unity/WhatIf/Assets/Editor/WorkshopBuilder.cs, engine-unity/WhatIf/Assets/Scenes/Workshop.unity, assets/original/whatif-kart/handling.default.json, tools/whatif-workshop/oracle/kart-drive.json",
+      "dispatch": {
+        "job_id": "20261202T164312625879Z_WI-079",
+        "agent": "claude",
+        "model": "sonnet",
+        "status": "pending",
+        "created_at": "2026-12-02T16:43:12Z"
+      }
     }
   ],
   "pool_path": "agent_pool",
