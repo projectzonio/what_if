@@ -3828,7 +3828,7 @@
     {
       "phase": "W1",
       "priority": "P1",
-      "status": "review",
+      "status": "done",
       "preferred_agent": "claude",
       "id": "WI-077",
       "title": "Motokára v Blenderu: deterministický headless skript, balíček assets/original/whatif-kart (glb + vehicle.json + handling), rendery",
@@ -3863,9 +3863,11 @@
         "completed_at": "2026-12-02T16:25:12Z"
       },
       "evidence": [
-        "agent_pool/agents/claude/outbox/20261202T155315027562Z_WI-077.md"
+        "agent_pool/agents/claude/outbox/20261202T155315027562Z_WI-077.md",
+        "agent_pool/shared/reviews/WI-077.md"
       ],
-      "evidence_branch": "agent/claude/WI-077"
+      "reviewer": "claude-opus-orchestrator",
+      "reviewed_at": "2026-12-02T16:33:48Z"
     },
     {
       "phase": "W1",
