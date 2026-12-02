@@ -19,8 +19,5 @@ if ((Get-Variable -Name RequireClientBuildStamp -ValueOnly -ErrorAction Silently
 Use-NotebookSlot "$((Split-Path (Resolve-Path "$PSScriptRoot/../..") -Leaf)) unity"
 Assert-NoMeasureLock
 $script:UnityExe = 'D:/Program Files/Unity/Hub/Editor/6000.3.26f1/Editor/Unity.exe'
-$script:Root = (Resolve-Path "$PSScriptRoot/../..").Path
 $script:Project = Join-Path $script:Root 'engine-unity/WhatIf'
-$script:Art = Join-Path $script:Root 'artifacts/wi015'
-$script:Exe = Join-Path $script:Art 'build/WhatIfWorkshop.exe'
 New-Item -ItemType Directory -Force "$script:Art/logs" | Out-Null

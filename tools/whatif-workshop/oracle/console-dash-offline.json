@@ -1,7 +1,8 @@
 {
   "schema": "wi055-oracle-1",
   "name": "console-dash-offline",
-  "description": "WI-076 (follow-up from the WI-066 review): run with -Upstream none. //dash opens the in-game dashboard in its offline state: header 'Upstream: offline' and the banner 'UPSTREAM OFFLINE'; screenshot; Esc closes dashboard and console and restores the locked cursor. Companion of console-dash.json (live state). Without upstream lab-oracle.ps1 downgrades the overall verdict to INVALID RUN ('PASS without upstream is impossible for a Reality 1 scenario', lab-oracle.ps1:63): the client-side result in oracle-result.json is what this scenario proves, see the WI-076 outbox for the proposed lab-oracle change.",
+  "description": "WI-076 (follow-up from the WI-066 review): run with -Upstream none (expectUpstream=none). //dash opens the in-game dashboard in its offline state: header 'Upstream: offline' and the banner 'UPSTREAM OFFLINE'; screenshot; Esc closes dashboard and console and restores the locked cursor. Companion of console-dash.json (live state).",
+  "expectUpstream": "none",
   "timeoutS": 180,
   "requires": [
     "reality1"

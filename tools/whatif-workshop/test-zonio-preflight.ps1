@@ -212,7 +212,7 @@ foreach ($m in @('placement-ignore-slot', 'values-ignore-telemetry', 'dash-empty
 }
 
 
-# 8. lab-oracle.ps1 reality2 + upstream=none -> PASS (whereas reality1 + upstream=none -> INVALID RUN)
+# 8. lab-oracle.ps1 reality2 + upstream=none -> PASS (whereas reality1 + upstream=none -> INVALID RUN), plus expectUpstream=none rules (WI-076)
 $labOracle = Join-Path $PSScriptRoot 'lab-oracle.ps1'
 foreach ($modeCase in @(@{ mode = 'reality2'; expect = 0 }, @{ mode = 'reality1'; expect = 3 })) {
     $oDir = Join-Path $tmpRoot "oracle-$($modeCase.mode)"
@@ -226,6 +226,31 @@ foreach ($modeCase in @(@{ mode = 'reality2'; expect = 0 }, @{ mode = 'reality1'
     '2026-12-01 http  GET /v0/health' | Set-Content -Encoding utf8 (Join-Path $oDir 'server-requests.log')
     $oOut = & powershell -NoProfile -ExecutionPolicy Bypass -File $labOracle -RunDir $oDir 2>&1 | Out-String
     Assert-True ($LASTEXITCODE -eq $modeCase.expect) "lab-oracle $($modeCase.mode) + upstream=none exits $($modeCase.expect) (got $LASTEXITCODE)"
+}
+
+$scWithExpect = Join-Path $tmpRoot 'sc-expect-none.json'
+@{ schema = 'wi055-oracle-1'; name = 'sc-expect-none'; expectUpstream = 'none'; steps = @() } | ConvertTo-Json | Set-Content -Encoding utf8 $scWithExpect
+$scNoExpect = Join-Path $tmpRoot 'sc-no-expect.json'
+@{ schema = 'wi055-oracle-1'; name = 'sc-no-expect'; steps = @() } | ConvertTo-Json | Set-Content -Encoding utf8 $scNoExpect
+$offlineCases = @(
+    @{ name = 'expect-none-upstream-none'; sc = $scWithExpect; upstream = 'none'; posts = 0; expect = 0 },
+    @{ name = 'no-expect-upstream-none'; sc = $scNoExpect; upstream = 'none'; posts = 0; expect = 3 },
+    @{ name = 'expect-none-upstream-viz'; sc = $scWithExpect; upstream = 'viz'; posts = 0; expect = 3 },
+    @{ name = 'expect-none-posts-gt0'; sc = $scWithExpect; upstream = 'none'; posts = 1; expect = 3 }
+)
+foreach ($oc in $offlineCases) {
+    $oDir = Join-Path $tmpRoot "oracle-$($oc.name)"
+    if (Test-Path $oDir) { Remove-Item -Recurse -Force $oDir }
+    New-Item -ItemType Directory -Force $oDir | Out-Null
+    @{ verdict = 'PASS'; reason = 'ok'; scenario = $oc.name; scenarioFile = $oc.sc; posts = $oc.posts; steps = @() } | ConvertTo-Json -Depth 4 | Set-Content -Encoding utf8 (Join-Path $oDir 'oracle-client.json')
+    @{ mode = 'reality1'; upstream = $oc.upstream; oracle = $oc.sc; notes = @(); playerTimedOut = $false } | ConvertTo-Json | Set-Content -Encoding utf8 (Join-Path $oDir 'run-info.json')
+    'placeholder' | Set-Content -Encoding utf8 (Join-Path $oDir 'oracle-final.png')
+    'placeholder' | Set-Content -Encoding utf8 (Join-Path $oDir 'player.log')
+    '2026-12-01 ui    dashboard open' | Set-Content -Encoding utf8 (Join-Path $oDir 'player.ui.log')
+    $srvLog = if ($oc.posts -gt 0) { '2026-12-01 http  POST /v0/zonio/units' } else { '2026-12-01 http  GET /v0/health' }
+    $srvLog | Set-Content -Encoding utf8 (Join-Path $oDir 'server-requests.log')
+    $oOut = & powershell -NoProfile -ExecutionPolicy Bypass -File $labOracle -RunDir $oDir 2>&1 | Out-String
+    Assert-True ($LASTEXITCODE -eq $oc.expect) "lab-oracle $($oc.name) exits $($oc.expect) (got $LASTEXITCODE)"
 }
 
 # 9. zonio_app .env untouched

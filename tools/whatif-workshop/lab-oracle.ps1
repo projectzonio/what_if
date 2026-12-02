@@ -47,6 +47,17 @@ elseif ($clientVerdict -notin @('PASS', 'FAIL', 'INVALID RUN')) {
     $verdict = 'INVALID RUN'; $reason = "unknown client verdict '$clientVerdict'"
 }
 
+$scenarioFilePath = Get-Prop $client 'scenarioFile' (Get-Prop $info 'oracle' '')
+$scenarioJson = if ($scenarioFilePath) { Read-Json $scenarioFilePath } else { $null }
+$expectUpstream = [string](Get-Prop $scenarioJson 'expectUpstream' '')
+$upstream = [string](Get-Prop $info 'upstream' '')
+$runMode = [string](Get-Prop $info 'mode' 'reality1')
+
+if ($verdict -in @('PASS', 'FAIL') -and $expectUpstream -eq 'none' -and $upstream -ne 'none') {
+    $verdict = 'INVALID RUN'
+    $reason = "offline scenario run with live upstream ($upstream)"
+}
+
 if ($verdict -eq 'PASS') {
     if ($missing.Count -gt 0) { $verdict = 'INVALID RUN'; $reason = "evidence missing: $($missing -join ', ')" }
 }
@@ -59,8 +70,19 @@ if ($verdict -eq 'PASS') {
     $srvPosts = @(Select-Lines $paths.serverLog ' http  POST ' 1000).Count
     $checks += "client POSTs=$clientPosts, server log POST lines=$srvPosts"
     if ($verdict -eq 'PASS' -and $clientPosts -gt 0 -and $srvPosts -eq 0) { $verdict = 'INVALID RUN'; $reason = "client PASS with $clientPosts POST(s) but the server log has none" }
-    $runMode = Get-Prop $info 'mode' 'reality1'
-    if ($verdict -eq 'PASS' -and $runMode -eq 'reality1' -and (Get-Prop $info 'upstream' '') -eq 'none') { $verdict = 'INVALID RUN'; $reason = 'PASS without upstream is impossible for a Reality 1 scenario' }
+    if ($verdict -eq 'PASS' -and $runMode -eq 'reality1' -and $upstream -eq 'none') {
+        if ($expectUpstream -eq 'none') {
+            if ($clientPosts -gt 0) {
+                $verdict = 'INVALID RUN'
+                $reason = "offline scenario (expectUpstream=none) sent $clientPosts POST(s)"
+            } else {
+                $checks += 'offline exception: expectUpstream=none, upstream=none, posts=0'
+            }
+        } else {
+            $verdict = 'INVALID RUN'
+            $reason = 'PASS without upstream is impossible for a Reality 1 scenario'
+        }
+    }
 }
 
 $evidence = @()

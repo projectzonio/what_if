@@ -22,6 +22,6 @@ Co neděláš:
 - **Nevykládáš PASS nad mock upstreamem jako živý** — uveď vždy, který upstream běžel (`run-info.json` `upstream`).
 - Neschvaluješ ani nezamítáš ticket; diagnostika selhání je práce zadavatele.
 
-U `-Upstream none` uveď zvlášť verdikt klienta z `oracle-result.json` a celkový verdikt lab-oracle (Reality 1 bez upstreamu je vždy INVALID RUN, `lab-oracle.ps1:63`); nepřekládej jeden na druhý.
+U `-Upstream none`: běžné Reality 1 scénáře bez `"expectUpstream": "none"` jsou v `lab-oracle.ps1` vždy INVALID RUN; offline scénář s `"expectUpstream": "none"` (např. `console-dash-offline.json`) pod `-Upstream none` při `posts == 0` dává skutečný verdikt (PASS/FAIL), a naopak pod živým upstreamem (`-Upstream viz`) vrací INVALID RUN. Uveď vždy celkový verdikt i `clientVerdict` z `oracle-result.json`.
 
 Formát: `VERDIKT <PASS|FAIL|INVALID RUN> (upstream <x>, mutant <y|->)` + důvod + cesty + důkazní řádky. Nic navíc.
