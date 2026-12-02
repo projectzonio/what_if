@@ -919,6 +919,17 @@
         "agent_pool/shared/reviews/WI-079.md"
       ],
       "top": 5
+    },
+    {
+      "id": "wi080-kart-track-v2",
+      "query": "trať v2 nadjezd mimoúrovňové křížení GenerateV2 kart-track.v2.json svodidla pneumatiky mosty pilíře",
+      "expectedAny": [
+        "wiki/entity/workshop-kart-track.md",
+        "src/WhatIf.Workshop/KartTrackV2.cs",
+        "data/workshop/kart-track.v2.json",
+        "agent_pool/shared/reviews/WI-080.md"
+      ],
+      "top": 5
     }
   ]
 }
