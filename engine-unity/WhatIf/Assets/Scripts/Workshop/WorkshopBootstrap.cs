@@ -1,5 +1,6 @@
 using System;
 using System.Collections;
+using System.IO;
 using UnityEngine;
 
 namespace WhatIf.Workshop.Client
@@ -15,6 +16,12 @@ namespace WhatIf.Workshop.Client
 
         [Tooltip("Shader of the one-material-per-type floor materials; serialized so the player build keeps it.")]
         public Shader LitShader;
+        [Tooltip("Read-only car tire material (Assets/Materials/Car/tire.mat) for track tyre barriers.")]
+        public Material TireMaterial;
+        public Material GuardrailMaterial;
+        public Material TyreStripeRedMaterial;
+        public Material TyreStripeWhiteMaterial;
+        public Material BridgeDeckMaterial;
 
         public WorkshopOptions Options;
         public WorkshopClient Client;
@@ -50,7 +57,7 @@ namespace WhatIf.Workshop.Client
             Client.Configure(Options);
             ErrorText = "Připojuji se k " + Options.Server + " ...";
             if (LitShader == null) LitShader = Shader.Find("Universal Render Pipeline/Lit");
-            _mats = new WorkshopMaterials(LitShader);
+            _mats = new WorkshopMaterials(LitShader, TireMaterial, GuardrailMaterial, TyreStripeRedMaterial, TyreStripeWhiteMaterial, BridgeDeckMaterial);
 
             var cam = Camera.main;
             var walkerGo = new GameObject("Walker");
@@ -152,9 +159,27 @@ namespace WhatIf.Workshop.Client
         {
             if (_floorGo != null) UnityEngine.Object.Destroy(_floorGo);
             Floor = floor;
-            CurrentTrack = !SuppressKartTrack && IsKartTrackFloor(floor) ? KartTrackGenerator.Generate(Header, floor) : null;
+            CurrentTrack = !SuppressKartTrack && IsKartTrackFloor(floor) ? LoadAndGenerateTrackV2(floor) : null;
             _floorGo = FloorBuilder.Build(Header, floor, _mats, CurrentTrack);
             if (FloorShown != null) FloorShown(floor, CurrentTrack);
+        }
+
+        KartTrackDef LoadAndGenerateTrackV2(FloorDef floor)
+        {
+            string path = Path.Combine(Application.streamingAssetsPath, "Track", "kart-track.v2.json");
+            if (!File.Exists(path))
+            {
+                Debug.LogError("WORKSHOP KART v2 layout file missing (no fallback to v1): " + path);
+                return null;
+            }
+            string json = File.ReadAllText(path);
+            var layout = JsonUtility.FromJson<KartTrackLayoutDef>(json);
+            if (layout == null || layout.points == null || layout.points.Length < 4)
+            {
+                Debug.LogError("WORKSHOP KART v2 layout invalid or empty (no fallback to v1): " + path);
+                return null;
+            }
+            return KartTrackGenerator.GenerateV2(Header, floor, layout);
         }
 
         static bool IsKartTrackFloor(FloorDef floor)
