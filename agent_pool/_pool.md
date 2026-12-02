@@ -4,10 +4,12 @@ Generováno z task_pool.json. Queue není spuštěný OS proces.
 
 ## Stav
 
-{"done": 76, "blocked": 3}
+{"done": 76, "blocked": 3, "todo": 3}
 
 ## Ready (volné)
 
+- WI-080 — Trať v2 (model): 3D osa s nadjezdy a podjezdy přes celou výšku patra 5, typy bariér, data kart-track.v2.json, testy, náhled PNG
+- WI-082 — Oracle celé kolo motokárou (autopilot po ose trati), kamera u bariéry, lab reality1 s výtahem
 
 ## Rezervace / práce / review / blokery
 

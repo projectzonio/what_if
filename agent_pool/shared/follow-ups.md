@@ -192,3 +192,6 @@
 ## Z review WI-079 kolo 2 (2026-12-02)
 - Oracle `kart-drive.json` jede jen rovně (`hold W` 4,2 s); v 5 s narazí do bariéry 1. zatáčky a kolizní sféra `CameraRig` přitáhne kameru nad motokáru. Kamera u bariéry + oracle se zatáčením (celé kolo).
 - `WorkshopKartBridge.TryEnterKart` čte `camera.default.json` (`LoadDefaultLocations`) při každém nasednutí → načíst jednou.
+
+## Z pokynu trať v2 (2026-12-02 ~20:30)
+- Propojení trati se 6. patrem (rampa/spirála přes strop, výška stropu, výtah, kolize se střelnicí) — uživatel „klidně propojit 2 patra“ (volitelné); v2 zůstává na 12m patře 5. Ticket až po WI-081 a na pokyn.
