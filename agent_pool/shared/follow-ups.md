@@ -165,3 +165,10 @@
 - `run-lab.ps1 -OracleMutant` má `ValidateSet` bez mutantů WI-065/066 (`values-ignore-telemetry`, `dash-empty`); ty jdou jen přes env `WHATIF_ORACLE_MUTANT`. Sjednotit (rozšířit `ValidateSet`, nebo ho zrušit a nechat validaci klientu).
 - `compile-check.ps1` leží v `tools/game-unity/`, worker WI-066 ho hledal v `tools/whatif-workshop/` a bránu vynechal. Doplnit cestu do skillu `wi-worker`/`wi-qa` (brány Unity ticketu).
 - Main checkout po merge Unity ticketu: `artifacts/wi015/build` je zastaralý → `zonio-preflight-selftest` FAIL 44/45 (znovu 2026-12-02 po WI-066; vyřešeno kopií buildu z worktree se stejným otiskem). Stejná příčina jako follow-up výše (selftest závislý na buildu).
+
+## Z review WI-072 (2026-12-02)
+- Placement v datech je roh slotu: `ZonioWorkshopClient.CreateUnit` (`engine-unity/WhatIf/Assets/Scripts/Workshop/ZonioWorkshopClient.cs:148-157`) i `ZonioUnitRegistry.AssignDeterministicFloor0PlacementLocked` (`src/WhatIf.Workshop.Server/ZonioUnitRegistry.cs:781-790`) ukládají `x = slot.x, z = slot.z`. WI-072 to obchází jen při kreslení (`ZonioUnitAssembler.ResolveUnitPosition`). Sjednotit na střed slotu (klient + server + unit test), případně normalizaci v `ZonioControlClient.CreateUnitAsync`; návrh v outboxu WI-072 § „Pro orchestrátora“.
+- `console-values.json`: teleport napevno na `f0-s0` (4, 1.5). Dokud `//spawn` vybírá první volný slot na prázdném labu, platí; robustnější je krok „teleport k jednotce `{lastUnit}`“ (nový typ kroku v `lab-oracle`/`WorkshopAutomation`).
+- `console-values-light.json` nemá teleport ke světlu, screenshoty jednotku neukazují (důkaz je UI log + popup). Doplnit teleport spolu s předchozím bodem.
+- `-OracleMutant` stále bez `placement-ignore-slot` (viz § WI-066).
+

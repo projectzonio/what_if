@@ -21,6 +21,8 @@ sources:
   - agent_pool/shared/requests/README.md
   - agent_pool/shared/requests/ZONIO-REQ-001-fw-lab-tap-deviceid.md
   - architecture/workshop/PROTOCOL-v0.md
+  - agent_pool/shared/reviews/WI-072.md
+  - engine-unity/WhatIf/Assets/Scripts/Workshop/ZonioUnitAssembler.cs
 updated: 2026-12-02
 status: provisional
 aliases:
@@ -54,3 +56,6 @@ Součást [[workshop]] (rozcestník); rozdělení `WI-068`.
 
 ## Požadavky do zonio_app (ZONIO-REQ)
 what_if do `zonio_app` nezapisuje. Když ticket stojí na změně v Zoniu, orchestrátor napíše požadavek do `agent_pool/shared/requests/` a zonio relace ho vyřídí ve svém repu; postup (formát, předání, uzavření výsledkovým testem what_if) vlastní `agent_pool/shared/requests/README.md`. První případ ZONIO-REQ-001 (2026-12-01 → 2026-12-02) odblokoval `WI-064` → `WI-065` → `WI-066`/`WI-072`. Zonio stranu (crypto v2, twiny, light v4) popisuje zonio wiki `wiki/concept/crypto-protocol-v2-chip-id-nonce.md`; nástroje Zonia používané z what_if: [[external-tools-zonio]].
+
+## Placement a slot (`WI-072`)
+`placement.x/z` v deskriptoru je roh slotu, ne střed: tak ho posílá klient (`ZonioWorkshopClient.CreateUnit`) i serverové umístění (`ZonioUnitRegistry.AssignDeterministicFloor0PlacementLocked`); pro `f0-s0` vychází `(0,0,0)` ve fasádě. Klient při kreslení přepočítá na střed slotu podle `placement.slotId` (`ZonioUnitAssembler.ResolveUnitPosition`), viz [[workshop-console]] § WI-072. Sjednocení dat (střed slotu na serveru i v `CreateUnit`) je follow-up (`agent_pool/shared/follow-ups.md` § „Z review WI-072“).

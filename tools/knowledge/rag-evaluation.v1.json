@@ -858,6 +858,16 @@
         "engine-unity/WhatIf/Assets/Scripts/Workshop/Dashboard/ZonioDashboardScreen.cs"
       ],
       "top": 5
+    },
+    {
+      "id": "wi072-slot-placement",
+      "query": "jednotka Zonio na (0,0,0) mimo budovu placement roh slotu střed slotu štítek screenshot teleport",
+      "expectedAny": [
+        "agent_pool/shared/reviews/WI-072.md",
+        "wiki/entity/workshop-console.md",
+        "wiki/entity/workshop-units.md"
+      ],
+      "top": 5
     }
   ]
 }

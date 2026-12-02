@@ -140,3 +140,8 @@
 ## 2026-12-02 — WI-066 review (orchestrátor)
 
 - Nová stránka [[workshop-dashboard]] (`//dash`, `ZonioDashboardScreen.cs`, `DashCommands.cs`, oracle `console-dash.json`, review WI-066). Backlinky z [[workshop-console]] a [[workshop]]; index. RAG případ `wi066-dash`.
+
+## 2026-12-02 — WI-072 review (orchestrátor)
+
+- [[workshop-console]]: odstavec „Jednotka na slotu + štítek v záběru (`WI-072`)“, oprava zmínek o `console-values-unreadable.json`; `sources:` + review WI-072, `console-values-light.json`.
+- [[workshop-units]]: sekce „Placement a slot (`WI-072`)“; `sources:` + review WI-072, `ZonioUnitAssembler.cs`; index. RAG případ `wi072-slot-placement`.
