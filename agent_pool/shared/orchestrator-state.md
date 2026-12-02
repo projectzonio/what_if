@@ -20,6 +20,11 @@ Přepisuje se (ne připisuje) na konci každé relace orchestrátora. Nástroj: 
 - `blocked`: WI-008 (zrušen), WI-043 (GATE uživatele: validace elektro návrhu; rozpad E1–E4 z WI-058 §4 až po ní).
 
 ## Decisions inbox (user)
+- **2026-12-02 ~14:50, uživatel (přes AI dohled), doslova: "Předej orchestrátorovi research/claude/orchestrator-qa-tools-plan-20261202.md - předchozí cleanup mem vrstvy nebyl dostatečný. Změnu workflow doporučuji prozkoumat- pro orchestraci preferuji Oppus (můžeme otestovat Oppus medium). Ohledně subagentů v orchestrační session- testovali jsme a bylo to drahé. Oppus si nastavil Sonnet na high, což bylo ve 4-5 paralelních agentech s 80-100k kontextem dost drahé. Nové tickety nech zablokovat, mem vrstva má přednost."**
+  - Výklad: (1) zpracuj plán `research/claude/orchestrator-qa-tools-plan-20261202.md` (Fáze 0 = ZONIO-REQ-002 podle `requests/README.md`, Fáze 1 = ticket nástrojů, buglist BUG-01..14); mem vrstva (wi-cleanup, jediný vlastník pravidla, `audit-memory-layer.py`) má PŘEDNOST před novými tickety.
+  - (2) Orchestrace: Opus; supervisor.json nastaven na `orchestrator.model=opus`, `effort=medium` jako TEST (porovnej počet inferencí/kontext/kvalitu review s `high`, výsledek zapiš).
+  - (3) Subagenti v orchestrační session: NE (zkoušeno, drahé: Opus nastavil Sonnet high, 4-5 paralelních agentů s 80-100k kontextem). Plán BUG-02 (odblokovat read-only subagenty, změna ORCH_RULES/denyTools Agent) NEIMPLEMENTUJ ani nežádej v ZONIO-REQ-002; pokud subagent, jen s pevným modelem/effortem v definici a jednotlivě. BUG-01 (lehčí profil, kvótové vyvažování) a BUG-05 (zkrácení ORCH_RULES) zkoumej.
+  - (4) Nové tickety nevydávej: ty `todo` (WI-072) drž `blocked`, dokud nebude mem vrstva hotová; uvolnění jen na pokyn uživatele.
 - **2026-12-02 ~12:30 (integrace zonio workflow):** zpracováno (`USER_DECISIONS.md`).
 - **2026-12-01 ~22:50 „A“:** zpracováno (ZONIO-REQ-001 uzavřen 2026-12-02).
 - **2026-12-01 ~16:10/16:20 (směr Dílny):** zpracováno. `.env` v `zonio_app` z what_if nepřepisovat; IP přepisuje uživatel (`sync-bench-ip.js`).

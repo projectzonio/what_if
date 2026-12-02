@@ -3719,7 +3719,7 @@
     {
       "phase": "W3",
       "priority": "P2",
-      "status": "review",
+      "status": "done",
       "preferred_agent": "claude",
       "id": "WI-075",
       "title": "Nástroje orchestrátora: orch-check.py (pre-review) + wiki-rag-gate.py (post-approve), oprava šablony review promptu a rag-query exportu",
@@ -3753,9 +3753,11 @@
         "completed_at": "2026-12-02T14:06:41Z"
       },
       "evidence": [
-        "agent_pool/agents/claude/outbox/20261202T134904144588Z_WI-075.md"
+        "agent_pool/agents/claude/outbox/20261202T134904144588Z_WI-075.md",
+        "agent_pool/shared/reviews/WI-075.md"
       ],
-      "evidence_branch": "agent/claude/WI-075"
+      "reviewer": "claude-opus-orchestrator",
+      "reviewed_at": "2026-12-02T14:17:54Z"
     },
     {
       "phase": "W3",
