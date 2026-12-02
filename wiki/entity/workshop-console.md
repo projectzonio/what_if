@@ -18,6 +18,7 @@ sources:
   - tools/whatif-workshop/oracle/console-values.json
   - engine-unity/WhatIf/Assets/Scripts/Workshop/ZonioModels.cs
   - engine-unity/WhatIf/Assets/Scripts/Workshop/ZonioUnitAssembler.cs
+  - engine-unity/WhatIf/Assets/Scripts/Workshop/Console/Commands/DashCommands.cs
 updated: 2026-12-02
 status: implemented
 aliases:
@@ -40,7 +41,7 @@ Součást [[workshop]]; QA postup [[agent-skills]] (skill `wi-qa`).
 - **Kód:** `Console/ConsoleRegistry.cs` (registr, parser s uvozovkami, předalokovaný chat buffer), `ConsoleActions.cs` (jediná servisní vrstva spawn/remove/link/unlink/assign), `ConsoleCommands.cs` (handlery; popis u handleru čte i `//help`), `ConsoleView.cs` (uGUI, popup, kurzor, události Zonia do chatu).
 - **Příkazy:** `//help [příkaz]`, `//status`, `//units`, `//spawn <rodina> [slot]`, `//remove <jednotka>` (nejdřív odebere `link_bridge` vazby jednotky), `//link`, `//unlink`, `//assign <jednotka> <home zařízení>` (`home_binding` → `home.bind`; bez HomeBridge „nepodporováno upstreamem“), `//values <jednotka>` (do WI-064/065 jen descriptor + „Telemetrie jednotky zatím není (WI-057)“), `//log [n] [client|server]`, `//tp <patro>`.
 - **Odpovědi:** každý příkaz vrátí řádek `OK …` nebo `ERR <důvod>` (např. `ERR read-only: write-upstream-readonly (upstream soak-readonly)`); Realita 2 odmítá Zonio příkazy „Realita 2: Zonio lab není aktivní“.
-- **Zrušeno:** pravé panely `ZonioBuildPanel`/`ZonioHudPanel` (soubory smazány), `Application.OpenURL` v klientu; dashboard bude herní obrazovka (WI-066).
+- **Zrušeno:** pravé panely `ZonioBuildPanel`/`ZonioHudPanel` (soubory smazány), `Application.OpenURL` v klientu; dashboard je herní obrazovka `//dash` (WI-066, [[workshop-dashboard]]).
 - **Server:** `GET /v0/log/tail?n=` (`LogTailEndpoint.cs`, 1..500 řádků request logu, jen název souboru, ne cesta).
 - **Maják labu:** `ZonioLabBeacon.cs` má popisek „stav labu“ (ne meteostanice).
 

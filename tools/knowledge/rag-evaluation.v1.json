@@ -848,6 +848,16 @@
         "tools/whatif-workshop/oracle/console-values.json"
       ],
       "top": 5
+    },
+    {
+      "id": "wi066-dash",
+      "query": "herní dashboard //dash bez prohlížeče ZonioDashboardScreen karty jednotek kvalita telemetrie offline",
+      "expectedAny": [
+        "wiki/entity/workshop-dashboard.md",
+        "agent_pool/shared/reviews/WI-066.md",
+        "engine-unity/WhatIf/Assets/Scripts/Workshop/Dashboard/ZonioDashboardScreen.cs"
+      ],
+      "top": 5
     }
   ]
 }

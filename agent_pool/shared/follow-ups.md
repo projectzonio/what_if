@@ -159,3 +159,9 @@
 - Nit: kódový throttle `zonio-unit-telemetry` 250 ms (`ZonioUnitRegistry.DeltaThrottleMs`) nemá unit test a živě se neuplatní (kadence upstreamu ~2 s, review WI-064). Test s fake clockem při další změně registru.
 - Retained zprávy fw-lab u nové jednotky stejného `<family>/<n>` (outbox WI-064, neměřeno) — trvá.
 - Zonio (jen informace, ne náš zápis): lab `link-bridge` radar→light je s light v4 mrtvý (zonio wiki `crypto-protocol-v2-chip-id-nonce.md`); `worlds/grow-tent-mvp.json` opraven u nich (`242a654`). Týká se what_if, až Dílna bude linkovat světlo na radar (`POST /v0/zonio/links` `link_bridge`).
+
+## Z review WI-066 (2026-12-02)
+- Oracle `console-dash.json` pod `-Upstream none` končí INVALID RUN na `waitReady`, stav offline obrazovky neověří. Reviewer ověřil ad-hoc scénářem (`claude-WI-066/artifacts/tmp/review-dash-offline.json`: `requires ["reality1"]`, `//dash`, `text(…/Body/BannerText)~UPSTREAM OFFLINE`, Esc). Commitnout jako `tools/whatif-workshop/oracle/console-dash-offline.json` (regrese), nejlépe s dalším ticketem na dashboardu.
+- `run-lab.ps1 -OracleMutant` má `ValidateSet` bez mutantů WI-065/066 (`values-ignore-telemetry`, `dash-empty`); ty jdou jen přes env `WHATIF_ORACLE_MUTANT`. Sjednotit (rozšířit `ValidateSet`, nebo ho zrušit a nechat validaci klientu).
+- `compile-check.ps1` leží v `tools/game-unity/`, worker WI-066 ho hledal v `tools/whatif-workshop/` a bránu vynechal. Doplnit cestu do skillu `wi-worker`/`wi-qa` (brány Unity ticketu).
+- Main checkout po merge Unity ticketu: `artifacts/wi015/build` je zastaralý → `zonio-preflight-selftest` FAIL 44/45 (znovu 2026-12-02 po WI-066; vyřešeno kopií buildu z worktree se stejným otiskem). Stejná příčina jako follow-up výše (selftest závislý na buildu).

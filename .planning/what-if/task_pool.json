@@ -3259,7 +3259,7 @@
       "title": "Dílna: dashboard jako herní obrazovka (bez prohlížeče)",
       "phase": "W3",
       "priority": "P1",
-      "status": "review",
+      "status": "done",
       "dependencies": [
         "WI-065"
       ],
@@ -3283,7 +3283,8 @@
       "write_scope": "engine-unity/WhatIf/Assets/Scripts/Workshop/Dashboard/**, engine-unity/WhatIf/Assets/Scripts/Workshop/Console/Commands/Dash*.cs, tools/whatif-workshop/oracle/console-dash*.json, engine-unity/WhatIf/Assets/Scripts/Workshop/Console/ConsoleCommands.cs",
       "risks": "Rozsah obrazovky (co přesně ukazuje dashboard Zonio app) — návrh v briefu, odchylky do outboxu. GPU.",
       "evidence": [
-        "agent_pool/agents/claude/outbox/20261202T125000Z_WI-066.md"
+        "agent_pool/agents/claude/outbox/20261202T125000Z_WI-066.md",
+        "agent_pool/shared/reviews/WI-066.md"
       ],
       "dispatch": {
         "job_id": "20261202T123031086510Z_WI-066",
@@ -3294,7 +3295,8 @@
         "started_at": "2026-12-02T12:32:06Z",
         "completed_at": "2026-12-02T12:50:07Z"
       },
-      "evidence_branch": "agent/claude/WI-066"
+      "reviewer": "claude-opus-orchestrator",
+      "reviewed_at": "2026-12-02T13:05:05Z"
     },
     {
       "id": "WI-067",

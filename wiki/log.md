@@ -136,3 +136,7 @@
 ## 2026-12-02 — WI-065 review kolo 2 (orchestrátor)
 
 - [[workshop-console]]: odstavec „`//values` a `//control` v klientu (`WI-065`)“; `sources:` + review WI-065, `console-values.json`, `ZonioModels.cs`, `ZonioUnitAssembler.cs`. RAG případ `wi065-values-control`.
+
+## 2026-12-02 — WI-066 review (orchestrátor)
+
+- Nová stránka [[workshop-dashboard]] (`//dash`, `ZonioDashboardScreen.cs`, `DashCommands.cs`, oracle `console-dash.json`, review WI-066). Backlinky z [[workshop-console]] a [[workshop]]; index. RAG případ `wi066-dash`.
