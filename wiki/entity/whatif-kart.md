@@ -16,6 +16,8 @@ sources:
   - engine-unity/WhatIf/Assets/Prefabs/WhatIfKart.prefab
   - tools/whatif-workshop/oracle/kart-drive.json
   - agent_pool/shared/reviews/WI-079.md
+  - agent_pool/shared/reviews/WI-082.md
+  - tools/whatif-workshop/oracle/kart-lap.json
 updated: 2026-12-02
 status: implemented
 aliases:
@@ -47,6 +49,7 @@ Původní model závodní motokáry z headless Blenderu 5.2 (`tools/assets/blend
 - Ovládání: **F** nasednout/vystoupit do ~2 m (E = řazení `shiftUp` v `input.default.json`), WASD/šipky, R reset, C kamera; HUD podle režimu.
 - Kamera: vlastní `CameraSettings` motokáry (chase/freeLook offset y 1,3 / z −3,2, `lookAtHeight` 0,45 — návrh, nezměřeno); `camera.default.json` je pro auto 4,5 m (Rework 1).
 - Výsledkový test: `run-lab.ps1 -Mode reality2 -Upstream none -Oracle tools/whatif-workshop/oracle/kart-drive.json` (výtah → box → F → `hold W` → `kartDistance>=50` po ose trati → `kartOnScreen=true`), mutant `kart-enter-ignored` FAIL; lab [[workshop-qa-lab]]. Review `agent_pool/shared/reviews/WI-079.md`.
+- **Autopilot a kamera (WI-082):** `WorkshopKartBridge.SetAutopilot` — pure-pursuit po `centerlineX/Z` trati [[workshop-kart-track]], bod 6–8 m před motokárou (`AutopilotLookaheadMinM/MaxM`, návrh, nezměřeno), nejbližší index osy hledá jen v okně ±20 m kolem posledního (trať se kříží sama se sebou X1–X3). Zapíná ho jen oracle krok `kartAutopilot`, hráč ne. Kamera motokáry: kolizní sféra 0,05 m místo 0,35 m (`CameraRig` je jen ke čtení a castuje proti všemu kromě vrstvy Car — výchozí sféra se u nízké bariéry vedle motokáry dotkla a vytáhla kameru nad ni); `camera.default.json` se čte jednou (`_kartCam`). Kolo celé trati v2: `oracle/kart-lap.json`, review `agent_pool/shared/reviews/WI-082.md`.
 
 ## Souvislosti
 - Unity základ jízdy: [[what-if-unity-vehicle-base]]. Původ a licence: `PROVENANCE.json` (`origin original`, `third_party_inputs: []`, žádný KN5 — D-045).

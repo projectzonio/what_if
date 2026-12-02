@@ -172,3 +172,8 @@
 ## 2026-12-02 — WI-081: trať v2 v Unity
 
 - [[workshop-kart-track]]: sekce „Unity v2“ — StreamingAssets `Track/kart-track.v2.json`, `GenerateV2` bez fallbacku na v1, mosty, pilíře, sloupce pneumatik, svodidla, kolize 1,2 m na mostě, `player.log` počty, oracle `kart-track-walk` na v2. RAG případ `wi081-kart-track-v2-unity`.
+
+## 2026-12-02 — WI-082: kolo motokárou v oraclu, kamera u bariéry, reality1 offline
+
+- [[workshop-qa-lab]]: krok `kartAutopilot`, expecty `kartLaps`/`kartMaxY`/`kartMinY`, scénář `kart-lap.json` (reality1 i reality2), mutanty `kart-autopilot-off`/`kart-track-flat`/`kart-camera-wide`, `zonioPosts` v `lab-oracle.ps1`.
+- [[whatif-kart]]: autopilot pure-pursuit s oknem ±20 m (křížení X1–X3), kolizní sféra kamery 0,05 m, `camera.default.json` jednou. RAG případ `wi082-kart-lap-autopilot`.

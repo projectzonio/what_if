@@ -940,6 +940,16 @@
         "agent_pool/shared/reviews/WI-081.md"
       ],
       "top": 5
+    },
+    {
+      "id": "wi082-kart-lap-autopilot",
+      "query": "oracle kartAutopilot kolo motokárou kartMaxY mutant kart-track-flat zonioPosts reality1",
+      "expectedAny": [
+        "wiki/entity/workshop-qa-lab.md",
+        "tools/whatif-workshop/oracle/kart-lap.json",
+        "agent_pool/shared/reviews/WI-082.md"
+      ],
+      "top": 5
     }
   ]
 }
