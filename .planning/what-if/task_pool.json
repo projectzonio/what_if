@@ -4065,7 +4065,7 @@
     {
       "phase": "W1",
       "priority": "P1",
-      "status": "review",
+      "status": "done",
       "preferred_agent": "claude",
       "id": "WI-081",
       "title": "Trať v2 v Unity: rampy, mosty s pilíři, podjezdy, sloupce pneumatik a svodidla místo zdí (viditelná v launcheru)",
@@ -4102,9 +4102,11 @@
         "completed_at": "2026-12-02T20:50:50Z"
       },
       "evidence": [
-        "agent_pool/agents/claude/outbox/20261202T205100Z_WI-081.md"
+        "agent_pool/agents/claude/outbox/20261202T205100Z_WI-081.md",
+        "agent_pool/shared/reviews/WI-081.md"
       ],
-      "evidence_branch": "agent/claude/WI-081"
+      "reviewer": "claude-opus-orchestrator",
+      "reviewed_at": "2026-12-02T21:05:02Z"
     }
   ],
   "pool_path": "agent_pool",
