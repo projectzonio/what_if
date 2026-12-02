@@ -41,7 +41,7 @@ Brief each one with the criterion, the boundary (read-only, nothing on C:), what
 1. `pool.py next` -> START/WAIT (capacity: PD-005, `next` counts it). Do not list the shared `agent_pool/agents/claude/memory/MEMORY.md` as owned.
 2. In the brief commit `### Exact write ownership` (paths from the acceptance — never trimmed so that `next` says START) and `## Prepared handoff — <date>`; fill `### Knowledge pointers` with `python -X utf8 tools/knowledge/brief-graph-check.py WI-0xx`.
 3. `pool.py handoff WI-0xx` (queue + worktree + `make-prompt.py start`; launches nothing).
-4. Final message: for every released ticket the folder to open and the prompt text in a code block. A prompt file alone is not a handover.
+4. Handover of the prompt: under the pool-supervisor the prompt file `agent_pool/shared/prompts/WI-0xx.md` is the handover (the supervisor launches it; do not print prompts). Only in a manual session (user launches workers): the folder to open and the prompt text in a code block in the final message.
 5. **Model and effort with every prompt (user, 2026-11-25):** right after `pool.py handoff` / `rework` (handoff rewrites the prompt file) run `node D:/workspace/zonio_app/tools/agents/pool-supervisor.js launch-line --project D:/workspace/what_if <ticket> --model sonnet|opus [--effort low|medium|high|xhigh|max]` and repeat its output next to the prompt. Leave the runner to the supervisor (`--runner auto`); force `--runner claude|agy` only with a reason in the brief, `--gpu yes` for a measurement that needs the notebook: `references/runner-agy.md`.
 6. Who launches: AGENTS.md (worker launch preference).
 
