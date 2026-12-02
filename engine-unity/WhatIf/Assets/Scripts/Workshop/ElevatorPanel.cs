@@ -1,3 +1,5 @@
+using System;
+using System.Text;
 using UnityEngine;
 
 namespace WhatIf.Workshop.Client
@@ -13,6 +15,17 @@ namespace WhatIf.Workshop.Client
         public ShaftDef Shaft;          // nearest elevator door in reach, null = panel hidden
         public int Target;
         bool _typing;
+
+        // Cached IMGUI labels to avoid per-frame string/GUIContent allocations while standing at an elevator door (WI-070).
+        readonly StringBuilder _sb = new StringBuilder(128);
+        readonly GUIContent _titleContent = new GUIContent();
+        readonly GUIContent _targetContent = new GUIContent();
+        readonly GUIContent _hintContent = new GUIContent("číslice = zadat, šipky nahoru/dolů = ±1, PgUp/PgDn = ±10, Home/End, Enter = jet");
+        string _lastShaftId;
+        int _lastFloor = int.MinValue;
+        int _lastTarget = int.MinValue;
+        bool _lastTyping;
+        int _lastFloorCount = int.MinValue;
 
         public static float DoorReach { get { return (float)TeleportElevator.DefaultDoorReachMeters; } }
 
@@ -62,17 +75,46 @@ namespace WhatIf.Workshop.Client
             return best;
         }
 
+        void UpdateLabelsIfNeeded()
+        {
+            string shaftId = Shaft.id ?? "";
+            int currentFloor = Boot.CurrentIndex;
+            int floorCount = Boot.FloorCount;
+
+            if (!string.Equals(shaftId, _lastShaftId, StringComparison.Ordinal) || currentFloor != _lastFloor)
+            {
+                _lastShaftId = shaftId;
+                _lastFloor = currentFloor;
+                _sb.Clear();
+                _sb.Append("Výtah ").Append(shaftId).Append("   (patro teď: ").Append(currentFloor).Append(')');
+                _titleContent.text = _sb.ToString();
+            }
+
+            if (Target != _lastTarget || _typing != _lastTyping || floorCount != _lastFloorCount)
+            {
+                _lastTarget = Target;
+                _lastTyping = _typing;
+                _lastFloorCount = floorCount;
+                _sb.Clear();
+                _sb.Append("Cílové patro:  ").Append(Target);
+                if (_typing) _sb.Append('_');
+                _sb.Append("   (0..").Append(floorCount - 1).Append(')');
+                _targetContent.text = _sb.ToString();
+            }
+        }
+
         void OnGUI()
         {
             if (Shaft == null) return;
+            UpdateLabelsIfNeeded();
             WorkshopHud.BeginScaled();
             var area = new Rect(WorkshopHud.VW * 0.5f - 400f, WorkshopHud.VH - 230f, 800f, 190f);
             GUI.Box(area, GUIContent.none);
             GUILayout.BeginArea(area);
             GUILayout.Space(8f);
-            GUILayout.Label("Výtah " + Shaft.id + "   (patro teď: " + Boot.CurrentIndex + ")", WorkshopHud.Big);
-            GUILayout.Label("Cílové patro:  " + Target + (_typing ? "_" : "") + "   (0.." + (Boot.FloorCount - 1) + ")", WorkshopHud.Huge);
-            GUILayout.Label("číslice = zadat, šipky nahoru/dolů = ±1, PgUp/PgDn = ±10, Home/End, Enter = jet", WorkshopHud.Small);
+            GUILayout.Label(_titleContent, WorkshopHud.Big);
+            GUILayout.Label(_targetContent, WorkshopHud.Huge);
+            GUILayout.Label(_hintContent, WorkshopHud.Small);
             GUILayout.EndArea();
             WorkshopHud.EndScaled();
         }
