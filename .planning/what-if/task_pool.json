@@ -4025,7 +4025,7 @@
     {
       "phase": "W1",
       "priority": "P1",
-      "status": "blocked",
+      "status": "todo",
       "preferred_agent": "claude",
       "id": "WI-082",
       "title": "Oracle celé kolo motokárou (autopilot po ose trati), kamera u bariéry, lab reality1 s výtahem",
@@ -4051,16 +4051,29 @@
         "Orchestrátor sám: kart-lap v obou režimech, mutant, kart-track-walk reality1, screenshot."
       ],
       "risks": "GPU. Autopilot na malé motokáře s arcade-u2 může oscilovat; ladí se jen parametry autopilota, ne handling.",
-      "write_scope": "engine-unity/WhatIf/Assets/Scripts/WorkshopKart/**, engine-unity/WhatIf/Assets/Scripts/Workshop/WorkshopAutomation.cs, engine-unity/WhatIf/Assets/Scripts/Workshop/WorkshopUiLog.cs, tools/whatif-workshop/lab-oracle.ps1, tools/whatif-workshop/run-lab.ps1, tools/whatif-workshop/oracle/kart-lap.json",
+      "write_scope": "engine-unity/WhatIf/Assets/Scripts/WorkshopKart/**, engine-unity/WhatIf/Assets/Scripts/Workshop/WorkshopAutomation.cs, engine-unity/WhatIf/Assets/Scripts/Workshop/WorkshopUiLog.cs, tools/whatif-workshop/lab-oracle.ps1, tools/whatif-workshop/run-lab.ps1, tools/whatif-workshop/oracle/kart-lap.json, engine-unity/WhatIf/Assets/Scripts/Workshop/WorkshopBootstrap.cs",
       "dispatch": {
-        "job_id": "20261202T193712372525Z_WI-082",
+        "job_id": "20261202T210603514122Z_WI-082",
         "agent": "claude",
         "model": "sonnet",
-        "status": "blocked",
-        "created_at": "2026-12-02T19:37:12Z",
-        "started_at": "2026-12-02T19:40:37Z"
+        "status": "pending",
+        "created_at": "2026-12-02T21:06:03Z"
       },
-      "block_reason": "Přesměrováno uživatelem 2026-12-02 ~20:50: žádné další testy na trati v1. STOP: commitni rozpracované změny na větvi, nespouštěj další lab běhy. Pokračuje po WI-081 (trať v2 ve hře): autopilot/kart-lap/kartMaxY/mutanty rovnou na v2."
+      "history": [
+        {
+          "at": "2026-12-02T21:06:02Z",
+          "reason": "WI-081 done (trať v2 ve hře); pokračuj jen na v2 podle briefu, sekce Návrat po WI-081",
+          "dispatch": {
+            "job_id": "20261202T193712372525Z_WI-082",
+            "agent": "claude",
+            "model": "sonnet",
+            "status": "cancelled",
+            "created_at": "2026-12-02T19:37:12Z",
+            "started_at": "2026-12-02T19:40:37Z"
+          },
+          "evidence": []
+        }
+      ]
     },
     {
       "phase": "W1",

@@ -393,3 +393,7 @@ Doslova: „1. Ano, opět logická věc, kterou měl orchestrátor pustit. 2. Ch
 ## Pokyn uživatele 2026-12-02 ~20:50 (přes AI dohled; nepálit tokeny na trati v1)
 - Doslova: „Worker už po několikáté jede v původní trati, místo aby ji upravil a otestoval.“ a na návrh dohledu: „Ano, napiš to orchestrátorovi. Test již otestované tratě zbytečně pálí tokeny.“
 - Provedení (orchestrátor 2026-12-02 ~21:30, ne slova uživatele): WI-080 zrecenzován a schválen hned. WI-081 bez závislosti na WI-082, zúžen na viditelnou trať v2 ve hře (walk + drive oracle, screenshoty), předán (sonnet high, GPU). WI-082 `pool.py block` + závislost na WI-081; kart-lap/kartMaxY/mutant `kart-track-flat` přesunuty do WI-082 a poběží jen na v2. Rozpracované změny WI-082 zůstávají na jeho větvi. Proces agy nezabit (sdílená aplikace od 14:15, nejde přiřadit jen k WI-082).
+
+## Pokyn uživatele 2026-12-02 ~21:20 (přes AI dohled; worker WI-082 zastaven)
+- Doslova: „worker jede už 3. jízdu staré trati, orchestrátor ho nekiknul“ a „Ano, připiš to“.
+- Provedení (dohled 21:16: worker WI-082 zastaven `pool-supervisor.js stop`; orchestrátor 2026-12-02 ~22:15, ne slova uživatele): WI-081 schválen a zmergován, trať v2 je ve hře a v launcheru. WIP workera WI-082 commitnut beze změny, do větve mergnut `main`, WI-082 vrácen (`retry` + `handoff`) výhradně na trať v2 (brief `## Návrat po WI-081`). Běhy na v1 už nejsou možné — v1 ve hře není.

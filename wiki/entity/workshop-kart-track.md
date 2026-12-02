@@ -6,7 +6,9 @@ sources:
   - data/workshop/kart-track.v2.json
   - tools/whatif-workshop/kart-track-preview.py
   - agent_pool/shared/reviews/WI-080.md
-  - agent_pool/shared/briefs/WI-081.md
+  - agent_pool/shared/reviews/WI-081.md
+  - engine-unity/WhatIf/Assets/Scripts/Workshop/WorkshopBootstrap.cs
+  - engine-unity/WhatIf/Assets/Editor/WorkshopBuilder.cs
   - engine-unity/WhatIf/Assets/Scripts/Workshop/KartTrackBuilder.cs
   - engine-unity/WhatIf/Assets/Scripts/Workshop/FloorBuilder.cs
   - tools/whatif-workshop/oracle/kart-track-walk.json
@@ -23,6 +25,8 @@ aliases:
   - pit box
   - kart-track-walk
   - trať v2
+  - svodidla
+  - sloupce pneumatik
   - GenerateV2
   - kart-track.v2
   - nadjezd
@@ -50,8 +54,14 @@ Trať na patře 5 (pás `karting`, `data/workshop/building.skyscraper.v0.json`) 
 - `KartTrackDef` rozšířen zpětně kompatibilně: `centerlineY`, `leftBarriers/rightBarriers` (`tyres` ~0,70 m / `guardrail` ~0,75 m; y > 1 m vždy guardrail), `bridges[]` s pilíři, `levels[]`. v1 (`Generate`, 799,46 m) beze změny.
 - Výsledek: 817,96 m, úrovně 0 / 4,5 / 9 m v 12m patře (strop 11,7 m, rezerva 2,7 m), 3 mimoúrovňová křížení (X1 9,0/0,0, X2 9,0/4,5, X3 8,1/2,1), max sklon 10,84 %, box na místě v1, chodník pod bridge-2 (volno 3,9 m). Všechny konstanty „návrh, nezměřeno“ do jízdy v Unity.
 - Testy `TestKartTrackV2`, dump `--dump-kart-track-v2 <out.json>`, mutant `--mutant-lower-bridge` (FAIL), náhled PNG `tools/whatif-workshop/kart-track-preview.py --input <dump> --out-dir <dir>` (půdorys s výškou + profil y(s) se stropem). Review: `agent_pool/shared/reviews/WI-080.md`.
-- Unity stavba v2 (rampy, mosty, pilíře, pneumatiky, svodidla, StreamingAssets `Track/kart-track.v2.json`): WI-081. Oracle celého kola s autopilotem na v2: WI-082 (po WI-081). Motokára: [[whatif-kart]].
+- Unity stavba v2: sekce níže (WI-081). Oracle celého kola s autopilotem na v2: WI-082 (po WI-081). Motokára: [[whatif-kart]].
+
+## Unity v2 (WI-081, review `agent_pool/shared/reviews/WI-081.md`)
+- Ve hře je **jen v2**: `WorkshopBuilder.EnsureTrackStreamingAssets()` kopíruje `data/workshop/kart-track.v2.json` do `Assets/StreamingAssets/Track/kart-track.v2.json` (git-ignored, při `Setup`/`SetupAndBuild`/`BuildPlayer`); `WorkshopBootstrap.LoadAndGenerateTrackV2` volá `GenerateV2`, chybějící/neplatný soubor = `Debug.LogError`, žádný návrat k v1. `SuppressKartTrack` (mutant `kart-track-none`) funguje dál.
+- `KartTrackBuilder`: 3D asfalt podle `centerlineX/Y/Z` s `MeshCollider`; mostovky 0,6 m + přesah 0,55 m pro svodidlo, 12hranné pilíře; sloupce pneumatik (jeden mesh 4 pneumatik, pásky červená/bílá, `StaticBatchingUtility.Combine`), W-svodidla se sloupky po 2 m; spojitý neviditelný collider bariér 0,75 m, na vyvýšených úsecích (y > 1 m) 1,20 m. Materiály `Assets/Materials/Track/` (`guardrail_metal`, `tyre_stripe_red/white`, `bridge_deck`); `Materials/Car/tire.mat` jen klonován. Rozměry „návrh, nezměřeno“.
+- `player.log`: `WORKSHOP KART v2 built: length=817.96m bridges=2 pillars=54 tyreStacks=611 guardrailPosts=602 barrierObjects=613 estimatedDrawCalls=10` (drawcally odhad z kódu, ne profiler).
+- Oracle `kart-track-walk.json` na v2: e1 → pod `bridge-2` → box `(80, 18)`, 5 screenshotů (`01-walkway-under-bridge`, `02-pitbox`, `03-straight-barriers`, `04-overpass-ground`, `05-bridge-guardrails`); `kart-drive.json` beze změny PASS. Reviewer sám PASS v `reality2`.
 
 ## Mezery
 - Propojení s 6. patrem (prostup stropem) — follow-up, na pokyn.
-- Jízda po rampách a mostech nezměřená do WI-081/WI-082.
+- Jízda po rampách a přes mosty (kolo, `kartMaxY`) nezměřená do WI-082.
