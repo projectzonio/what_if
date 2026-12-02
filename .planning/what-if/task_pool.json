@@ -3762,7 +3762,7 @@
     {
       "phase": "W3",
       "priority": "P2",
-      "status": "in_progress",
+      "status": "review",
       "preferred_agent": "claude",
       "id": "WI-076",
       "title": "QA nástroje Dílny: -OracleMutant sjednocen, selftest bez artifacts/wi015/build, zámek slotu až po build stampu, oracle console-dash-offline, flaky ZonioObserverTests, skill wi-qa/wi-worker",
@@ -3792,10 +3792,11 @@
         "job_id": "20261202T134906300371Z_WI-076",
         "agent": "claude",
         "model": "sonnet",
-        "status": "running",
+        "status": "complete",
         "created_at": "2026-12-02T13:49:06Z",
         "started_at": "2026-12-02T13:50:13Z",
-        "reworked_at": "2026-12-02T14:19:40Z"
+        "reworked_at": "2026-12-02T14:19:40Z",
+        "completed_at": "2026-12-02T14:46:35Z"
       },
       "history": [
         {
@@ -3815,7 +3816,11 @@
           ],
           "rework": true
         }
-      ]
+      ],
+      "evidence": [
+        "agent_pool/agents/claude/outbox/20261202T134906300371Z_WI-076.md"
+      ],
+      "evidence_branch": "agent/claude/WI-076"
     }
   ],
   "pool_path": "agent_pool",
