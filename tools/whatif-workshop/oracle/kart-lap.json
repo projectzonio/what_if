@@ -120,6 +120,26 @@
     },
     {
       "type": "kartAutopilot",
+      "distance": 310.0,
+      "pauseAtEnd": true,
+      "timeoutS": 90,
+      "note": "Drive up the ramp onto the 9 m bridge for the overpass screenshot"
+    },
+    {
+      "type": "expect",
+      "timeoutS": 5,
+      "checks": [
+        "kartMaxY>=8.0",
+        "kartOnScreen=true",
+        "kartStuck=false"
+      ]
+    },
+    {
+      "type": "screenshot",
+      "name": "02b-bridge"
+    },
+    {
+      "type": "kartAutopilot",
       "laps": 1,
       "pauseAtEnd": true,
       "timeoutS": 240,
@@ -131,7 +151,7 @@
       "checks": [
         "kartLaps>=1",
         "kartStuck=false",
-        "kartMaxY<=1.0",
+        "kartMaxY>=8.0",
         "kartMinY>=-0.5",
         "kartOnScreen=true"
       ]
@@ -142,10 +162,10 @@
     },
     {
       "type": "kartAutopilot",
-      "distance": 857.0,
+      "distance": 875.0,
       "pauseAtEnd": true,
       "timeoutS": 60,
-      "note": "Second pass of the south straight (track length + 57 m), stop 20 m before the first corner barrier"
+      "note": "Second pass of the south straight (v2 track length ~818 m + 57 m), stop before the first corner barrier"
     },
     {
       "type": "kartAutopilot",
