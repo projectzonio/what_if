@@ -755,6 +755,38 @@
         "tools/knowledge/brief-graph-check.py"
       ],
       "top": 5
+    },
+    {
+      "id": "symbol-name-zonio-control-client",
+      "query": "ZonioControlClient",
+      "top": 5,
+      "expectedAny": [
+        "src/WhatIf.Workshop.Server/ZonioControlClient.cs"
+      ]
+    },
+    {
+      "id": "symbol-name-workshop-bootstrap",
+      "query": "WorkshopBootstrap",
+      "top": 5,
+      "expectedAny": [
+        "engine-unity/WhatIf/Assets/Scripts/Workshop/WorkshopBootstrap.cs"
+      ]
+    },
+    {
+      "id": "symbol-name-console-view",
+      "query": "ConsoleView",
+      "top": 5,
+      "expectedAny": [
+        "engine-unity/WhatIf/Assets/Scripts/Workshop/Console/ConsoleView.cs"
+      ]
+    },
+    {
+      "id": "symbol-name-alignment-builder-worldgen",
+      "query": "AlignmentBuilder",
+      "top": 5,
+      "expectedAny": [
+        "src/WhatIf.WorldGen/Alignment.cs"
+      ]
     }
   ]
 }
