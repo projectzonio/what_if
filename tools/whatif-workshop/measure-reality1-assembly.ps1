@@ -10,20 +10,8 @@ param(
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 
+$RequireClientBuildStamp = $true   # env.ps1 checks the build stamp before taking the slot lock (WI-076)
 . "$PSScriptRoot/env.ps1"
-if (-not (Test-Path $script:Exe)) { throw "player not built: $script:Exe (run build-client.ps1)" }
-. "$PSScriptRoot/build-stamp.ps1"
-$stampCheck = Test-ClientBuildStamp -Root $script:Root -BuildDir (Split-Path -Parent $script:Exe)
-if ($stampCheck.status -eq 'ok') {
-    "Build stamp: $($stampCheck.expectedStamp) ok"
-}
-elseif ($AllowStaleBuild) {
-    Write-Warning (Format-ClientBuildStampMessage $stampCheck)
-    "Build stamp: $($stampCheck.expectedStamp) stale-allowed ($($stampCheck.status))"
-}
-else {
-    throw (Format-ClientBuildStampMessage $stampCheck)
-}
 
 $art = Join-Path $script:Root 'artifacts/wi040'
 $tempDir = Join-Path $script:Root 'artifacts/tmp/temp'

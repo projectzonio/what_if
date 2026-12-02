@@ -68,12 +68,12 @@ if ($localIp) {
 }
 
 # 3. run-lab.ps1 -DryRun -Upstream zonio with mismatch vs match
-$dlBadOut = & powershell -NoProfile -ExecutionPolicy Bypass -File $runLab -DryRun -Upstream zonio -ZonioEnvPath $mismatchEnv 2>&1 | Out-String
+$dlBadOut = & powershell -NoProfile -ExecutionPolicy Bypass -File $runLab -DryRun -AllowStaleBuild -Upstream zonio -ZonioEnvPath $mismatchEnv 2>&1 | Out-String
 $dlBadCode = $LASTEXITCODE
 Assert-True ($dlBadCode -eq 3) "run-lab -DryRun -Upstream zonio mismatch exits 3 (got $dlBadCode)"
 Assert-True ($dlBadOut -match '192\.0\.2\.100' -and $dlBadOut -match 'sync-bench-ip\.js') 'run-lab -DryRun mismatch prints IP and sync-bench-ip.js'
 
-$dlOkOut = & powershell -NoProfile -ExecutionPolicy Bypass -File $runLab -DryRun -Upstream zonio -ZonioEnvPath $loopbackEnv 2>&1 | Out-String
+$dlOkOut = & powershell -NoProfile -ExecutionPolicy Bypass -File $runLab -DryRun -AllowStaleBuild -Upstream zonio -ZonioEnvPath $loopbackEnv 2>&1 | Out-String
 $dlOkCode = $LASTEXITCODE
 Assert-True ($dlOkCode -eq 0) "run-lab -DryRun -Upstream zonio match exits 0 (got $dlOkCode)"
 
@@ -201,10 +201,16 @@ foreach ($ro in @($false, $true)) {
 
 $dummyOracle = Join-Path $tmpRoot 'dummy-oracle.json'
 '{"name":"dummy","steps":[]}' | Set-Content -Encoding utf8 $dummyOracle
-$roDryOut = & powershell -NoProfile -ExecutionPolicy Bypass -File $runLab -DryRun -Upstream mock -MockReadOnly -Oracle $dummyOracle -OracleMutant spawn-broken 2>&1 | Out-String
+$roDryOut = & powershell -NoProfile -ExecutionPolicy Bypass -File $runLab -DryRun -AllowStaleBuild -Upstream mock -MockReadOnly -Oracle $dummyOracle -OracleMutant spawn-broken 2>&1 | Out-String
 Assert-True ($LASTEXITCODE -eq 0 -and $roDryOut -match 'MOCK_READONLY=1' -and $roDryOut -match 'mutant=spawn-broken') 'run-lab -DryRun accepts -MockReadOnly and -OracleMutant spawn-broken'
-$cpDryOut = & powershell -NoProfile -ExecutionPolicy Bypass -File $runLab -DryRun -Upstream mock -Oracle $dummyOracle -OracleMutant cover-popup 2>&1 | Out-String
+$cpDryOut = & powershell -NoProfile -ExecutionPolicy Bypass -File $runLab -DryRun -AllowStaleBuild -Upstream mock -Oracle $dummyOracle -OracleMutant cover-popup 2>&1 | Out-String
 Assert-True ($LASTEXITCODE -eq 0 -and $cpDryOut -match 'mutant=cover-popup') 'run-lab -DryRun accepts -OracleMutant cover-popup'
+# WI-076: env-only mutants pass -OracleMutant (no ValidateSet); the selftest does not depend on artifacts/wi015/build (-AllowStaleBuild in every DryRun above)
+foreach ($m in @('placement-ignore-slot', 'values-ignore-telemetry', 'dash-empty')) {
+    $mOut = & powershell -NoProfile -ExecutionPolicy Bypass -File $runLab -DryRun -AllowStaleBuild -Upstream mock -Oracle $dummyOracle -OracleMutant $m 2>&1 | Out-String
+    Assert-True ($LASTEXITCODE -eq 0 -and $mOut -match "mutant=$m") "run-lab -DryRun accepts -OracleMutant $m"
+}
+
 
 # 8. lab-oracle.ps1 reality2 + upstream=none -> PASS (whereas reality1 + upstream=none -> INVALID RUN)
 $labOracle = Join-Path $PSScriptRoot 'lab-oracle.ps1'

@@ -1,0 +1,66 @@
+{
+  "schema": "wi055-oracle-1",
+  "name": "console-dash-offline",
+  "description": "WI-076 (follow-up from the WI-066 review): run with -Upstream none. //dash opens the in-game dashboard in its offline state: header 'Upstream: offline' and the banner 'UPSTREAM OFFLINE'; screenshot; Esc closes dashboard and console and restores the locked cursor. Companion of console-dash.json (live state). Without upstream lab-oracle.ps1 downgrades the overall verdict to INVALID RUN ('PASS without upstream is impossible for a Reality 1 scenario', lab-oracle.ps1:63): the client-side result in oracle-result.json is what this scenario proves, see the WI-076 outbox for the proposed lab-oracle change.",
+  "timeoutS": 180,
+  "requires": [
+    "reality1"
+  ],
+  "steps": [
+    {
+      "type": "waitReady",
+      "timeoutS": 90
+    },
+    {
+      "type": "key",
+      "key": "Return",
+      "note": "Enter opens the console"
+    },
+    {
+      "type": "expect",
+      "timeoutS": 3,
+      "checks": [
+        "consoleOpen=true",
+        "cursor=unlocked"
+      ]
+    },
+    {
+      "type": "type",
+      "text": "//dash"
+    },
+    {
+      "type": "key",
+      "key": "Return"
+    },
+    {
+      "type": "expect",
+      "timeoutS": 5,
+      "note": "Offline dashboard: upstream state and the banner are shown",
+      "checks": [
+        "uiLog~console exec //dash",
+        "uiLog~dashboard open",
+        "cursor=unlocked",
+        "text(DashboardCanvas/Backdrop/Header/UpstreamText)~Upstream: offline",
+        "text(DashboardCanvas/Backdrop/Body/BannerText)~UPSTREAM OFFLINE"
+      ]
+    },
+    {
+      "type": "screenshot",
+      "name": "01-dash-offline"
+    },
+    {
+      "type": "key",
+      "key": "Escape",
+      "note": "Esc closes dashboard and console and restores locked cursor"
+    },
+    {
+      "type": "expect",
+      "timeoutS": 3,
+      "checks": [
+        "consoleOpen=false",
+        "cursor=locked",
+        "uiLog~dashboard close"
+      ]
+    }
+  ]
+}

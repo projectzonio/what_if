@@ -31,7 +31,8 @@ param(
     [switch]$DryRun,
     [string]$RunDir = '',                 # default <repo>/artifacts/workshop-lab/runs/<runId> (git-ignored)
     [string]$Oracle = '',                 # scenario JSON (tools/whatif-workshop/oracle/*.json)
-    [ValidateSet('', 'create-no-listener', 'cover-build-panel', 'spawn-broken', 'cover-popup')]
+    # Any client mutant name (WI-076). Arg mutants (WorkshopAutomation.ApplyMutant): create-no-listener, cover-build-panel, spawn-broken, cover-popup;
+    # env-only mutants (read via WHATIF_ORACLE_MUTANT): placement-ignore-slot, values-ignore-telemetry, dash-empty (alias empty-data). Unknown name: the client reports it readably.
     [string]$OracleMutant = '',
     [int]$OracleTimeoutS = 300,           # whole client run; exceeded = player killed, INVALID RUN
     [string]$DashboardUrl = '',           # server --zonio-dashboard-url (default of the server: https://localhost:3000/home.html)
@@ -343,7 +344,11 @@ try {
         '-screen-width', $resParts[0], '-screen-height', $resParts[1], '-screen-fullscreen', $(if ($Windowed) { '0' } else { '1' }))
     if ($isOracle) {
         $cargs += @('--oracle-scenario', "`"$Oracle`"", '--oracle-out', "`"$RunDir`"", '--oracle-server-log', "`"$serverLog`"")
-        if ($OracleMutant) { $cargs += @('--oracle-mutant', $OracleMutant) }
+        if ($OracleMutant) {
+            # env is read by ZonioUnitAssembler/ZonioWorkshopClient/ZonioDashboardScreen; the arg only by WorkshopAutomation.ApplyMutant (it rejects env-only names as INVALID)
+            $env:WHATIF_ORACLE_MUTANT = $OracleMutant
+            if ($OracleMutant -in @('create-no-listener', 'cover-build-panel', 'spawn-broken', 'cover-popup')) { $cargs += @('--oracle-mutant', $OracleMutant) }
+        }
     }
     Write-Host "[lab] starting WhatIfWorkshop.exe $(if ($isOracle) { '(oracle)' } else { '(close with Alt+F4)' })"
     $player = Start-Process $Exe -ArgumentList $cargs -WindowStyle Normal -PassThru

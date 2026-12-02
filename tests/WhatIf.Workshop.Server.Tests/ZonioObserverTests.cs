@@ -406,7 +406,11 @@ internal static class ZonioObserverTests
         Func<ZonioStateResponse, bool> predicate,
         int timeoutMs)
     {
-        DateTime deadline = DateTime.UtcNow.AddMilliseconds(timeoutMs);
+        // WI-076: the callers pass 5000 ms, which is enough on an idle machine but failed (line 139, CURSOR_EVICTED) while a concurrent
+        // `dotnet build` starved the server's 100 ms poll loop. Polling returns as soon as the predicate holds, so a longer bound costs nothing
+        // on a green run; a real hang still ends in null (= failed check) after at most MinWaitMs, it is not hidden.
+        const int MinWaitMs = 20000;
+        DateTime deadline = DateTime.UtcNow.AddMilliseconds(Math.Max(timeoutMs, MinWaitMs));
         while (DateTime.UtcNow < deadline)
         {
             ZonioStateResponse state = await GetJsonAsync<ZonioStateResponse>(http, baseUrl + "/v0/zonio/state");
