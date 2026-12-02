@@ -4,7 +4,7 @@ Generováno z task_pool.json. Queue není spuštěný OS proces.
 
 ## Stav
 
-{"done": 77, "blocked": 4, "todo": 1}
+{"done": 77, "blocked": 4, "review": 1}
 
 ## Ready (volné)
 
@@ -15,4 +15,4 @@ Generováno z task_pool.json. Queue není spuštěný OS proces.
 - WI-017: blocked / blocked / claude — ZRUŠENO/NAHRAZENO orchestrátorem 2026-12-02 ~17:20: verdikt jízdy uživatele 2026-11-28 = neschválit; pokyn uživatele 2026-12-02 ~17:00 (motokára, spawn na dráze, výtah) řeší WI-077..079 v what_if Unity (klient od WI-027). Kód větví agent/claude/WI-017 přebírá WI-078. Neobnovovat.
 - WI-043: blocked / — / — — GATE uživatele (2026-11-27 ~13:30): čeká na dokončení research ticketů WI-041 a WI-042 a následnou ruční validaci návrhu uživatelem (elektrikář z povolání).
 - WI-082: blocked / blocked / claude — Přesměrováno uživatelem 2026-12-02 ~20:50: žádné další testy na trati v1. STOP: commitni rozpracované změny na větvi, nespouštěj další lab běhy. Pokračuje po WI-081 (trať v2 ve hře): autopilot/kart-lap/kartMaxY/mutanty rovnou na v2.
-- WI-081: todo / pending / claude —
+- WI-081: review / complete / claude —
