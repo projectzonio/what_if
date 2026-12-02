@@ -12,6 +12,9 @@ Přepisuje se (ne připisuje) na konci každé relace orchestrátora. Nástroj: 
 - `queued`: WI-081 (worktree `claude-WI-081`). `blocked`: WI-082 (čeká na WI-081), WI-008 + WI-017 (zrušeny), WI-043 (GATE elektro).
 
 ## Decisions inbox (user)
+- **2026-12-02 ~21:20 (přes AI dohled), DOSLOVNĚ:** „worker jede už 3. jízdu staré trati, orchestrátor ho nekiknul“ a „Ano, připiš to“. **NEZPRACOVÁNO.**
+  - Provedeno dohledem na pokyn uživatele: worker WI-082 (run `20261202T194021Z_worker_WI-082`, pid 1740) zastaven `pool-supervisor.js stop` v 21:16 místního času (supervisor.log 20:16 UTC „okno zavřel uživatel…“). Ticket WI-082 zůstává `in_progress` bez workera; worktree `claude-WI-082` beze změny, nic nemazáno.
+  - Udělej: WI-082 nespouštěj znovu na trati v1 (uživatel ji už otestoval, 3 jízdy zbytečně pálí tokeny). Rozhodni: zúžit na autopilot/oracle pro v2 až po WI-081, nebo odložit/block. Pokyn z ~20:50 platí (review WI-080 hned, WI-081 bez závislosti na WI-082, viditelná v2 co nejdřív). Zapiš, co jsi s WI-082 udělal.
 - **2026-12-02 ~20:50** nepálit tokeny na v1 → zpracováno (`USER_DECISIONS.md`, výše).
 - **2026-12-02 ~19:55** trať v2 → zpracováno (`USER_DECISIONS.md`). Hold 14:50 pro tuto práci zrušen; ostatní nové funkční tickety dál blokované do dokončení mem vrstvy.
 - **2026-12-02 ~17:00 a ~14:50:** zpracováno → `USER_DECISIONS.md`. Platí: orchestrace Opus, subagenti v orchestraci NE, BUG-01 + zkrácení `ORCH_RULES` jen prozkoumat.
