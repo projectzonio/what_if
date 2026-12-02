@@ -1,0 +1,174 @@
+{
+  "schema": "wi055-oracle-1",
+  "name": "console-dash",
+  "description": "WI-066 acceptance path: //spawn weather, //control {lastUnit} bme temp 18.5, //dash opens fullscreen in-game dashboard showing upstream live state, unit family, telemetry quality ok, and temp = 18.5 °C; screenshot; Esc closes dashboard and console and restores locked cursor. Mutant (WHATIF_ORACLE_MUTANT=dash-empty) must FAIL; -Upstream none must give INVALID RUN.",
+  "timeoutS": 300,
+  "requires": [
+    "reality1",
+    "upstreamLive",
+    "canAssemble"
+  ],
+  "steps": [
+    {
+      "type": "waitReady",
+      "timeoutS": 90
+    },
+    {
+      "type": "key",
+      "key": "Return",
+      "note": "Enter opens the console"
+    },
+    {
+      "type": "expect",
+      "timeoutS": 3,
+      "checks": [
+        "consoleOpen=true",
+        "cursor=unlocked",
+        "uiLog~console open"
+      ]
+    },
+    {
+      "type": "type",
+      "text": "//spawn weather"
+    },
+    {
+      "type": "key",
+      "key": "Return"
+    },
+    {
+      "type": "expect",
+      "timeoutS": 60,
+      "checks": [
+        "uiLog~console exec //spawn weather",
+        "lastPostStatus>=200",
+        "lastPostStatus<=299",
+        "serverLog~POST /v0/zonio/units status=2",
+        "requestOperation~create",
+        "requestStatus=confirmed",
+        "unitsDelta=1",
+        "chat~OK u_",
+        "chat~weather f0-"
+      ]
+    },
+    {
+      "type": "expect",
+      "timeoutS": 30,
+      "note": "Wait for live WS zonio-unit-telemetry on the unit",
+      "checks": [
+        "uiLog~unit label ",
+        "uiLog~temp "
+      ]
+    },
+    {
+      "type": "type",
+      "text": "//control {lastUnit} bme temp 18.5"
+    },
+    {
+      "type": "key",
+      "key": "Return"
+    },
+    {
+      "type": "expect",
+      "timeoutS": 15,
+      "checks": [
+        "uiLog~console exec //control",
+        "lastPostStatus>=200",
+        "lastPostStatus<=299",
+        "serverLog~/control status=2",
+        "chat~OK control u_"
+      ]
+    },
+    {
+      "type": "expect",
+      "timeoutS": 45,
+      "note": "Confirm 18.5 °C arrived via WS zonio-unit-telemetry before opening dashboard",
+      "checks": [
+        "uiLog~unit label ",
+        "uiLog~temp 18.5 °C"
+      ]
+    },
+    {
+      "type": "type",
+      "text": "//dash"
+    },
+    {
+      "type": "key",
+      "key": "Return"
+    },
+    {
+      "type": "expect",
+      "timeoutS": 5,
+      "note": "Fullscreen dashboard is open and displays upstream live state, unit family, telemetry quality and live value",
+      "checks": [
+        "uiLog~console exec //dash",
+        "uiLog~dashboard open",
+        "cursor=unlocked",
+        "text(DashboardCanvas/Backdrop/Header/UpstreamText)~Upstream: live",
+        "text(DashboardCanvas/Backdrop/Header/SummaryText)~Jednotek:",
+        "text(DashboardCanvas/Backdrop/Body/UnitsGrid/Card_0/HeaderText)~weather",
+        "text(DashboardCanvas/Backdrop/Body/UnitsGrid/Card_0/QualityText)~Telemetrie: ok",
+        "text(DashboardCanvas/Backdrop/Body/UnitsGrid/Card_0/ValuesText)~temp = 18.5 °C"
+      ]
+    },
+    {
+      "type": "screenshot",
+      "name": "01-dashboard"
+    },
+    {
+      "type": "key",
+      "key": "Escape",
+      "note": "Esc closes dashboard and console and restores locked cursor"
+    },
+    {
+      "type": "expect",
+      "timeoutS": 3,
+      "checks": [
+        "consoleOpen=false",
+        "cursor=locked",
+        "uiLog~dashboard close"
+      ]
+    },
+    {
+      "type": "key",
+      "key": "Return",
+      "note": "Reopen console to clean up the spawned unit"
+    },
+    {
+      "type": "expect",
+      "timeoutS": 3,
+      "checks": [
+        "consoleOpen=true"
+      ]
+    },
+    {
+      "type": "type",
+      "text": "//remove {lastUnit}"
+    },
+    {
+      "type": "key",
+      "key": "Return"
+    },
+    {
+      "type": "expect",
+      "timeoutS": 60,
+      "checks": [
+        "requestOperation~remove",
+        "requestStatus=confirmed",
+        "unitsDelta=0",
+        "chat~OK odebráno u_"
+      ]
+    },
+    {
+      "type": "key",
+      "key": "Escape"
+    },
+    {
+      "type": "expect",
+      "timeoutS": 3,
+      "checks": [
+        "consoleOpen=false",
+        "cursor=locked"
+      ]
+    }
+  ]
+}
