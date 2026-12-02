@@ -145,3 +145,9 @@
 
 - [[workshop-console]]: odstavec „Jednotka na slotu + štítek v záběru (`WI-072`)“, oprava zmínek o `console-values-unreadable.json`; `sources:` + review WI-072, `console-values-light.json`.
 - [[workshop-units]]: sekce „Placement a slot (`WI-072`)“; `sources:` + review WI-072, `ZonioUnitAssembler.cs`; index. RAG případ `wi072-slot-placement`.
+
+## 2026-12-02 — WI-075: orchestrační brány `orch-check.py` a `wiki-rag-gate.py`
+
+- [[review-tools]]: přidán `orch-check.py` + `test_orch_check.py` (pre-review wrapper, `TEMP` na D:, tabulka ≤ 20 řádků + konec outboxu).
+- [[rag-knowledge-tools]]: přidán `wiki-rag-gate.py` + `test_wiki_rag_gate.py` (dávková brána lint/build/eval, `--end` + audit/trim).
+- [[agent-skills]]: `wi-orchestrator` přepnut na oba wrappery, `wiki-rag-gate.py` jednou na konci dávky, kontextový strop ~120k (návrh, nezměřeno); opravy `orchestrator-review.md` (bez vypisování startovacích promptů) a `rag-query.js` (duplicitní `search`). RAG případ `wi075-orch-gates`.

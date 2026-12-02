@@ -19,6 +19,8 @@ sources:
   - agent_pool/shared/reviews/WI-069.md
   - tools/knowledge/test_rag_symbol_rank.py
   - agent_pool/shared/reviews/WI-071.md
+  - tools/knowledge/wiki-rag-gate.py
+  - tools/knowledge/test_wiki_rag_gate.py
 updated: 2026-12-02
 last_verified: 2026-12-02
 status: implemented
@@ -41,6 +43,7 @@ node tools\knowledge\rag-query.js --query "<dotaz>" --top 8   # první krok mís
 node tools\knowledge\code-graph-cs.js <Symbol>                # volající/volaní C# symbolu
 node tools\knowledge\lint-wiki.js --write-report              # integrita wiki
 python -X utf8 tools\knowledge\evaluate_rag.py                # regrese vyhledávání
+python -X utf8 -I tools\knowledge\wiki-rag-gate.py [--end]    # sloučená dávková brána (lint, build, eval; --end navíc audit-memory + trim-handover --check)
 ```
 
 ## Co vrací a co ne

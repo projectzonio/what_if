@@ -868,6 +868,17 @@
         "wiki/entity/workshop-units.md"
       ],
       "top": 5
+    },
+    {
+      "id": "wi075-orch-gates",
+      "query": "orch-check.py wiki-rag-gate.py pre-review brána dávková kontrola wiki RAG",
+      "expectedAny": [
+        "wiki/entity/review-tools.md",
+        "wiki/entity/rag-knowledge-tools.md",
+        "tools/review/orch-check.py",
+        "tools/knowledge/wiki-rag-gate.py"
+      ],
+      "top": 5
     }
   ]
 }

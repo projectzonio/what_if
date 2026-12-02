@@ -1157,5 +1157,5 @@ if (require.main === module) {
 module.exports = {
   search, tokenize, queryTokensOf, graphNeighbors, buildGraphLookups,
   czechStem, expandQueryTerms, loadSynonymIndex, EXPANSION_WEIGHT,
-  excerptFor, DEFAULT_EXCERPT_CHARS, codeGraphCards, search, symbolDefinitionRanges, skillCards,
+  excerptFor, DEFAULT_EXCERPT_CHARS, codeGraphCards, symbolDefinitionRanges, skillCards,
 };

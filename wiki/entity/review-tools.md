@@ -2,6 +2,8 @@
 type: entity
 sources:
   - tools/review/
+  - tools/review/orch-check.py
+  - tools/review/test_orch_check.py
 updated: 2026-12-02
 last_verified: 2026-12-02
 status: implemented
@@ -24,6 +26,7 @@ Jen stdlib Pythonu, read-only kontroly, které nahradily skripty na míru každ�
 | `manual-test.py` | fronta ručních jízd: `new`, `run RG-0xx` (jízda → otázky → další jízda → souhrn), `--runs-file`, OS metriky a screenshoty automaticky; návod `agent_pool/shared/manual-tests/README.md` |
 | `branch-scope.py` | porovná diff větve s `### Exact write ownership` briefu: dotčené read-only cesty = fail, nezařazené = warn |
 | `make-prompt.py` | startovací prompty (vlastní orchestrátor) |
+| `orch-check.py` | sloučená pre-review brána (`pool.py status`, `branch-scope`, `merge-tree`, `verify-hygiene`, `check.ps1` s `TEMP` na D:, konec outboxu; log `<wt>/artifacts/tmp/orch-check-<ticket>.log`) |
 
 ## Pasti
 
