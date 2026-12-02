@@ -83,6 +83,6 @@
 | [WI-077](tasks/WI-077.md) | done | P1 | W1 | claude/opus | — | Motokára v Blenderu: deterministický headless skript, balíček assets/original/whatif-kart (glb + vehicle.json + handling), rendery |
 | [WI-078](tasks/WI-078.md) | done | P1 | W1 | claude/sonnet | — | Motokárová trať v what_if Unity: KartTrack z WI-017 do main, KartTrackBuilder na patře 5, cesta od výtahu k boxům |
 | [WI-079](tasks/WI-079.md) | done | P1 | W1 | claude/sonnet | WI-077, WI-078 | Motokára ve hře: import whatif-kart, lak body_paint z race_game, spawn v boxech, nasednutí od výtahu, jízda po trati |
-| [WI-080](tasks/WI-080.md) | todo | P1 | W1 | claude/opus | — | Trať v2 (model): 3D osa s nadjezdy a podjezdy přes celou výšku patra 5, typy bariér, data kart-track.v2.json, testy, náhled PNG |
-| [WI-082](tasks/WI-082.md) | todo | P1 | W1 | claude/sonnet | — | Oracle celé kolo motokárou (autopilot po ose trati), kamera u bariéry, lab reality1 s výtahem |
-| [WI-081](tasks/WI-081.md) | todo | P1 | W1 | claude/sonnet | WI-080, WI-082 | Trať v2 v Unity: rampy, mosty s pilíři, podjezdy, sloupce pneumatik a svodidla místo zdí, kolo motokárou přes nadjezd |
+| [WI-080](tasks/WI-080.md) | done | P1 | W1 | claude/opus | — | Trať v2 (model): 3D osa s nadjezdy a podjezdy přes celou výšku patra 5, typy bariér, data kart-track.v2.json, testy, náhled PNG |
+| [WI-082](tasks/WI-082.md) | blocked | P1 | W1 | claude/sonnet | WI-081 | Oracle celé kolo motokárou (autopilot po ose trati), kamera u bariéry, lab reality1 s výtahem |
+| [WI-081](tasks/WI-081.md) | done | P1 | W1 | claude/sonnet | WI-080 | Trať v2 v Unity: rampy, mosty s pilíři, podjezdy, sloupce pneumatik a svodidla místo zdí (viditelná v launcheru) |

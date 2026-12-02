@@ -1,0 +1,11 @@
+{
+  "id": "20261202T193705272071Z_WI-080",
+  "status": "complete",
+  "agent": "claude",
+  "kind": "task",
+  "task": "WI-080",
+  "title": "Trať v2 (model): 3D osa s nadjezdy a podjezdy přes celou výšku patra 5, typy bariér, data kart-track.v2.json, testy, náhled PNG",
+  "created_at": "2026-12-02T19:37:05Z",
+  "timeout_minutes": 120,
+  "model": "opus"
+}

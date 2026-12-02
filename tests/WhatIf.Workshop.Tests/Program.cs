@@ -46,8 +46,58 @@ internal static class Program
         return elevator.Request(request);
     }
 
-    private static int Main()
+    private sealed class KartTrackV2Dump
     {
+        public float buildingWidth;
+        public float buildingDepth;
+        public float clearHeightMeters;
+        public float coreX;
+        public float coreZ;
+        public float coreWidth;
+        public float coreDepth;
+        public float elevatorX;
+        public float elevatorZ;
+        public KartTrackDef track = new KartTrackDef();
+        public KartTrackV2Analysis analysis = new KartTrackV2Analysis();
+    }
+
+    private static int Main(string[] args)
+    {
+        string dumpOutPath = null;
+        string customV2Path = null;
+        bool mutantLowerBridge = false;
+
+        for (int i = 0; i < args.Length; i++)
+        {
+            if (args[i] == "--dump-kart-track-v2" && i + 1 < args.Length)
+            {
+                dumpOutPath = args[++i];
+            }
+            else if (args[i] == "--kart-track-v2" && i + 1 < args.Length)
+            {
+                customV2Path = args[++i];
+            }
+            else if (args[i] == "--mutant-lower-bridge")
+            {
+                mutantLowerBridge = true;
+            }
+        }
+
+        if (!string.IsNullOrWhiteSpace(dumpOutPath))
+        {
+            DumpKartTrackV2(dumpOutPath, customV2Path);
+            return 0;
+        }
+
+        if (mutantLowerBridge || !string.IsNullOrWhiteSpace(customV2Path))
+        {
+            TestKartTrackV2(customV2Path, mutantLowerBridge);
+            Console.WriteLine(_failures == 0
+                ? "ALL WhatIf.Workshop.Tests (KartTrackV2) PASSED"
+                : $"FAILED {_failures} check(s)");
+            return _failures == 0 ? 0 : 1;
+        }
+
         TestProjectConstraintsAndJsonDtos();
         TestDefaultSkyscraperAndDeterminism();
         TestOffGridCoreGeometry();
@@ -57,6 +107,7 @@ internal static class Program
         TestTeleportElevator();
         TestSystemClock();
         TestKartTrack();
+        TestKartTrackV2();
 
         Console.WriteLine(_failures == 0
             ? "ALL WhatIf.Workshop.Tests PASSED"
@@ -121,7 +172,14 @@ internal static class Program
             typeof(ElevatorRequest),
             typeof(ElevatorResult),
             typeof(PitBoxDef),
-            typeof(KartTrackDef)
+            typeof(KartTrackDef),
+            typeof(KartControlPointDef),
+            typeof(KartTrackLayoutDef),
+            typeof(KartPillarDef),
+            typeof(KartBridgeDef),
+            typeof(KartTrackLevelDef),
+            typeof(KartTrackCrossingDef),
+            typeof(KartTrackV2Analysis)
         };
         bool allSerializablePublicFieldsOnly = true;
         string badDto = "";
@@ -945,7 +1003,187 @@ internal static class Program
             walkwayEndpointsOk && minWalkTrackDist > t1.width * 0.5f + 0.5f && minWalkWallDist > 0.5f,
             $"endpoints={walkwayEndpointsOk} minTrackDist={minWalkTrackDist:F2} minPitWallDist={minWalkWallDist:F2}");
 
+        Check("KartTrack v1 output unchanged (799.46 m, empty v2 arrays)",
+            Math.Abs(t1.lengthMeters - 799.46f) < 0.05f
+            && t1.centerlineY.Length == 0
+            && t1.leftBarriers.Length == 0
+            && t1.rightBarriers.Length == 0
+            && t1.bridges.Length == 0
+            && t1.levels.Length == 0,
+            $"len={t1.lengthMeters:F2}");
+
         Console.WriteLine($"INFO KartTrack lengthMeters={t1.lengthMeters:F2} minWall={minWallDist:F2} minCore={minCoreDist:F2} minNonAdj={minNonAdjDist:F2}");
+    }
+
+    private static void LoadKartTrackV2Context(
+        string customLayoutPath,
+        out BuildingDef building,
+        out FloorDef hall,
+        out KartTrackLayoutDef layout)
+    {
+        string repoRoot = FindRepoRoot();
+        var jsonOpts = new JsonSerializerOptions { IncludeFields = true };
+        string buildingPath = Path.Combine(repoRoot, "data", "workshop", "building.skyscraper.v0.json");
+        BuildingSpec spec = JsonSerializer.Deserialize<BuildingSpec>(File.ReadAllText(buildingPath), jsonOpts);
+        building = BuildingGenerator.Generate(spec);
+        hall = null;
+        foreach (FloorDef f in building.floors)
+        {
+            if (f.bandId == "karting") { hall = f; break; }
+        }
+        string layoutPath = string.IsNullOrWhiteSpace(customLayoutPath)
+            ? Path.Combine(repoRoot, "data", "workshop", "kart-track.v2.json")
+            : Path.GetFullPath(customLayoutPath);
+        layout = JsonSerializer.Deserialize<KartTrackLayoutDef>(File.ReadAllText(layoutPath), jsonOpts);
+    }
+
+    private static void DumpKartTrackV2(string outPath, string customLayoutPath)
+    {
+        LoadKartTrackV2Context(customLayoutPath, out BuildingDef building, out FloorDef hall, out KartTrackLayoutDef layout);
+        if (hall == null) throw new InvalidOperationException("Skyscraper has no karting floor.");
+        KartTrackDef track = KartTrackGenerator.GenerateV2(building, hall, layout);
+        KartTrackV2Analysis analysis = KartTrackGenerator.AnalyzeV2(building, hall, track, layout.deckThickness);
+
+        ShaftDef e1 = null;
+        foreach (ShaftDef s in building.core.shafts)
+        {
+            if (s.kind == ShaftKinds.Elevator && (s.id == "e1" || e1 == null))
+            {
+                e1 = s;
+                if (s.id == "e1") break;
+            }
+        }
+
+        var dump = new KartTrackV2Dump
+        {
+            buildingWidth = (float)building.width,
+            buildingDepth = (float)building.depth,
+            clearHeightMeters = analysis.clearHeightMeters,
+            coreX = (float)building.core.x,
+            coreZ = (float)building.core.z,
+            coreWidth = (float)building.core.width,
+            coreDepth = (float)building.core.depth,
+            elevatorX = e1 != null ? (float)e1.landingX : 0f,
+            elevatorZ = e1 != null ? (float)e1.landingZ : 0f,
+            track = track,
+            analysis = analysis
+        };
+
+        string fullOut = Path.GetFullPath(outPath);
+        string dir = Path.GetDirectoryName(fullOut);
+        if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
+        var writeOpts = new JsonSerializerOptions { IncludeFields = true, WriteIndented = true };
+        File.WriteAllText(fullOut, JsonSerializer.Serialize(dump, writeOpts));
+        Console.WriteLine($"DUMP KartTrackV2 wrote {fullOut} (len={track.lengthMeters:F2}m, crossings={analysis.crossingCount}, bridges={track.bridges.Length})");
+    }
+
+    private static void TestKartTrackV2(string customLayoutPath = null, bool mutantLowerBridge = false)
+    {
+        LoadKartTrackV2Context(customLayoutPath, out BuildingDef building, out FloorDef hall, out KartTrackLayoutDef layout);
+        Check("KartTrackV2 skyscraper has karting floor", hall != null, $"floor={hall?.index}");
+        if (hall == null) return;
+
+        if (mutantLowerBridge && layout.points != null)
+        {
+            foreach (KartControlPointDef pt in layout.points)
+            {
+                if (pt.y >= 8.0f) pt.y -= 2.0f;
+            }
+        }
+
+        KartTrackDef t1 = KartTrackGenerator.GenerateV2(building, hall, layout);
+        KartTrackDef t2 = KartTrackGenerator.GenerateV2(building, hall, layout);
+
+        bool same = t1.centerlineX.Length == t2.centerlineX.Length
+            && t1.centerlineY.Length == t2.centerlineY.Length
+            && t1.centerlineZ.Length == t2.centerlineZ.Length
+            && t1.leftBarriers.Length == t2.leftBarriers.Length
+            && t1.rightBarriers.Length == t2.rightBarriers.Length
+            && t1.bridges.Length == t2.bridges.Length
+            && Math.Abs(t1.lengthMeters - t2.lengthMeters) < 1e-4f;
+        for (int i = 0; same && i < t1.centerlineX.Length; i++)
+        {
+            if (Math.Abs(t1.centerlineX[i] - t2.centerlineX[i]) > 1e-5f
+                || Math.Abs(t1.centerlineY[i] - t2.centerlineY[i]) > 1e-5f
+                || Math.Abs(t1.centerlineZ[i] - t2.centerlineZ[i]) > 1e-5f
+                || t1.leftBarriers[i] != t2.leftBarriers[i]
+                || t1.rightBarriers[i] != t2.rightBarriers[i])
+            {
+                same = false;
+            }
+        }
+        Check("KartTrackV2 deterministic", same, $"len1={t1.lengthMeters:F2}, len2={t2.lengthMeters:F2}");
+
+        int n = t1.centerlineX.Length;
+        bool closed = n >= 16
+            && Math.Abs(t1.centerlineX[0] - t1.centerlineX[n - 1]) < 1e-5f
+            && Math.Abs(t1.centerlineY[0] - t1.centerlineY[n - 1]) < 1e-5f
+            && Math.Abs(t1.centerlineZ[0] - t1.centerlineZ[n - 1]) < 1e-5f;
+        Check("KartTrackV2 closed 3D loop & width 6 m", closed && Math.Abs(t1.width - 6f) < 1e-5f,
+            $"points={n}, width={t1.width:F2}");
+
+        KartTrackV2Analysis a = KartTrackGenerator.AnalyzeV2(building, hall, t1, layout.deckThickness);
+
+        Check("KartTrackV2 length >= 800 m", a.lengthMeters >= KartTrackV2Defaults.MinTrackLengthMeters,
+            $"len={a.lengthMeters:F2}");
+        Check("KartTrackV2 max segment <= 2 m", a.maxSegmentLength3DMeters <= 2f + 1e-4f,
+            $"maxSeg2D={a.maxSegmentLength2DMeters:F3} maxSeg3D={a.maxSegmentLength3DMeters:F3}");
+        Check("KartTrackV2 crossings >= 2", a.crossingCount >= 2,
+            $"crossings={a.crossingCount}");
+        Check("KartTrackV2 crossings height diff >= 3.6 m & no same-level intersection",
+            a.crossingCount >= 2 && a.sameLevelIntersections == 0
+            && a.minCrossingHeightDiffMeters >= KartTrackV2Defaults.MinCrossingHeightDiffMeters - 1e-4f,
+            $"minDiff={a.minCrossingHeightDiffMeters:F2} sameLevelX={a.sameLevelIntersections}");
+        Check("KartTrackV2 same-level non-adj clearance >= 8.2 m",
+            a.minSameLevelNonAdjDistMeters >= KartTrackV2Defaults.MinSameLevelCenterlineClearanceMeters - 1e-3f,
+            $"minSameLevelNonAdj={a.minSameLevelNonAdjDistMeters:F2}");
+        Check("KartTrackV2 grade <= 12 %", a.maxGrade <= KartTrackV2Defaults.MaxGrade + 1e-4f,
+            $"maxGrade={a.maxGrade * 100f:F2}%");
+        Check("KartTrackV2 vertical curve radius >= 60 m",
+            a.minVerticalRadiusMeters >= KartTrackV2Defaults.MinVerticalCurveRadiusMeters - 0.1f,
+            $"minRv={a.minVerticalRadiusMeters:F2}m");
+        Check("KartTrackV2 upper level (~9 m) & ceiling headroom >= 2.5 m",
+            a.maxTrackY >= 8.5f && a.minCeilingClearanceMeters >= KartTrackV2Defaults.MinCeilingClearanceMeters - 1e-4f,
+            $"maxY={a.maxTrackY:F2} clearH={a.clearHeightMeters:F2} headroom={a.minCeilingClearanceMeters:F2}");
+        Check("KartTrackV2 perimeter & core clearances >= 5.5 m",
+            a.minWallDistMeters >= KartTrackV2Defaults.MinWallCoreClearanceMeters - 1e-4f
+            && a.minCoreDistMeters >= KartTrackV2Defaults.MinWallCoreClearanceMeters - 1e-4f,
+            $"minWall={a.minWallDistMeters:F2} minCore={a.minCoreDistMeters:F2}");
+        Check("KartTrackV2 barriers valid, tyres+guardrail present, y > 1 m uses guardrail",
+            a.allElevatedUseGuardrail && a.hasBothBarrierTypes,
+            $"elevGuardrail={a.allElevatedUseGuardrail} bothTypes={a.hasBothBarrierTypes}");
+
+        int totalPillars = 0;
+        foreach (KartBridgeDef br in t1.bridges) totalPillars += br.pillars != null ? br.pillars.Length : 0;
+        Check("KartTrackV2 bridges & pillars off lower asphalt, walkway, core, walls",
+            t1.bridges.Length >= 2 && totalPillars > 0
+            && a.minPillarLowerTrackDistMeters >= t1.width * 0.5f + KartTrackV2Defaults.DefaultPillarRadiusMeters + 0.3f
+            && a.minPillarWalkwayDistMeters >= KartTrackV2Defaults.WalkwayWidthMeters * 0.5f + KartTrackV2Defaults.DefaultPillarRadiusMeters + 0.3f
+            && a.minPillarCoreDistMeters >= KartTrackV2Defaults.DefaultPillarRadiusMeters + 0.3f
+            && a.minPillarWallDistMeters >= KartTrackV2Defaults.DefaultPillarRadiusMeters + 0.3f,
+            $"bridges={t1.bridges.Length} pillars={totalPillars} minTrack={a.minPillarLowerTrackDistMeters:F2} minWalk={a.minPillarWalkwayDistMeters:F2}");
+
+        Check("KartTrackV2 walkway clear of ground track, pit walls & >= 2.5 m under bridges",
+            a.walkwayEndpointsOk
+            && a.minWalkwayGroundTrackDistMeters > t1.width * 0.5f + 0.5f
+            && a.minWalkwayPitWallDistMeters > 0.5f
+            && a.minBridgeWalkwayClearanceMeters >= KartTrackV2Defaults.WalkwayBridgeClearanceMeters - 1e-4f,
+            $"endpoints={a.walkwayEndpointsOk} minGround={a.minWalkwayGroundTrackDistMeters:F2} minPitWall={a.minWalkwayPitWallDistMeters:F2} bridgeClear={a.minBridgeWalkwayClearanceMeters:F2}");
+
+        PitBoxDef pit = t1.pitBox;
+        bool pitAtV1 = pit != null
+            && Math.Abs(pit.x - 68f) < 1e-3f && Math.Abs(pit.z - 13.5f) < 1e-3f
+            && Math.Abs(pit.width - 24f) < 1e-3f && Math.Abs(pit.depth - 6f) < 1e-3f
+            && Math.Abs(pit.spawnX - 80f) < 1e-3f && Math.Abs(pit.spawnZ - 16.5f) < 1e-3f;
+        Check("KartTrackV2 pitBox stays at v1 ground position", pitAtV1,
+            $"pit=({pit?.x:F1},{pit?.z:F1},{pit?.width:F1}x{pit?.depth:F1}) spawn=({pit?.spawnX:F1},{pit?.spawnZ:F1})");
+
+        string levelsStr = "";
+        foreach (KartTrackLevelDef lv in t1.levels)
+        {
+            levelsStr += $"{lv.name}({lv.elevationMeters:F1}m)={lv.lengthMeters:F1}m ";
+        }
+        Console.WriteLine($"INFO KartTrackV2 lengthMeters={a.lengthMeters:F2} crossings={a.crossingCount} maxGrade={a.maxGrade * 100f:F2}% minRv={a.minVerticalRadiusMeters:F1}m {levelsStr.Trim()}");
     }
 
     private static float SegmentDistance(float ax, float az, float bx, float bz, float cx, float cz, float dx, float dz)

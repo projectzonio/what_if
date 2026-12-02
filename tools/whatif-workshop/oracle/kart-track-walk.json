@@ -1,7 +1,7 @@
 {
   "schema": "wi055-oracle-1",
   "name": "kart-track-walk",
-  "description": "WI-078: Player starts on floor 0, walks to elevator e1, rides to floor 5 via ElevatorPanel, walks along the marked walkway from the elevator landing through the pit-box doorway into the pit box, and captures 3 screenshots (elevator walkway view, pit box, straight with barriers).",
+  "description": "WI-078 / WI-081: Player starts on floor 0, walks to elevator e1, rides to floor 5 via ElevatorPanel, walks along the marked walkway under bridge-2 through the pit-box doorway into the pit box, and captures screenshots of the v2 track (walkway under bridge, pit box, ground view of overpass, guardrails on bridge).",
   "expectUpstream": "none",
   "timeoutS": 180,
   "requires": [],
@@ -32,15 +32,23 @@
     },
     {
       "type": "teleport",
+      "x": 80.0,
+      "z": 45.0,
+      "yaw": 180,
+      "pitch": -3,
+      "note": "Walkway looking south under bridge-2 (z=34, y=4.5m) toward pit box"
+    },
+    {
+      "type": "screenshot",
+      "name": "01-walkway-under-bridge"
+    },
+    {
+      "type": "teleport",
       "x": 66.0,
       "z": 49.5,
       "yaw": 160,
       "pitch": 8,
-      "note": "Look south from elevator e1 landing along walkway toward pit box"
-    },
-    {
-      "type": "screenshot",
-      "name": "01-elevator-walkway"
+      "note": "Return to e1 landing before walking the full path"
     },
     {
       "type": "walk",
@@ -57,9 +65,9 @@
     {
       "type": "walk",
       "x": 80.0,
-      "z": 16.5,
+      "z": 18.0,
       "timeoutS": 15,
-      "note": "Walk through pit-box north doorway into pit box"
+      "note": "Walk along walkway under bridge-2 and through pit-box north doorway into pit box"
     },
     {
       "type": "expect",
@@ -77,12 +85,36 @@
       "x": 80.0,
       "z": 9.0,
       "yaw": 90,
-      "pitch": 5,
-      "note": "View along south straight with left/right barriers and pit gap"
+      "pitch": 4,
+      "note": "South straight with tyre stacks on left, guardrail on right, pit gap"
     },
     {
       "type": "screenshot",
       "name": "03-straight-barriers"
+    },
+    {
+      "type": "teleport",
+      "x": 120.0,
+      "z": 15.0,
+      "yaw": 310,
+      "pitch": -8,
+      "note": "Ground view looking northwest at bridge-2 overpass, pillars, and guardrails"
+    },
+    {
+      "type": "screenshot",
+      "name": "04-overpass-ground"
+    },
+    {
+      "type": "teleport",
+      "x": 75.0,
+      "z": 74.0,
+      "yaw": 345,
+      "pitch": -12,
+      "note": "Distant view north of core looking at upper bridge (y=9m) guardrails and pillars"
+    },
+    {
+      "type": "screenshot",
+      "name": "05-bridge-guardrails"
     }
   ]
 }

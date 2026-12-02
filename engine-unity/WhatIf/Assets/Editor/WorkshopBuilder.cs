@@ -26,6 +26,8 @@ public static class WorkshopBuilder
         try
         {
             EnsureKartStreamingAssets();
+            EnsureTrackStreamingAssets();
+            EnsureTrackMaterials();
             BuildKartPrefab();
             BuildScene();
             AssetDatabase.SaveAssets();
@@ -46,6 +48,45 @@ public static class WorkshopBuilder
             if (!File.Exists(src)) throw new FileNotFoundException("Missing kart asset file: " + src, src);
             File.Copy(src, Path.Combine(dstDir, f), true);
         }
+    }
+
+    static void EnsureTrackStreamingAssets()
+    {
+        string src = Path.GetFullPath(Path.Combine(Application.dataPath, "../../../data/workshop/kart-track.v2.json"));
+        if (!File.Exists(src)) throw new FileNotFoundException("Missing kart track v2 layout: " + src, src);
+        string dstDir = Path.Combine(Application.streamingAssetsPath, "Track");
+        Directory.CreateDirectory(dstDir);
+        File.Copy(src, Path.Combine(dstDir, "kart-track.v2.json"), true);
+    }
+
+    static void EnsureTrackMaterials()
+    {
+        const string dir = "Assets/Materials/Track";
+        Directory.CreateDirectory(dir);
+        Shader lit = Shader.Find("Universal Render Pipeline/Lit");
+        if (lit == null) throw new Exception("shader 'Universal Render Pipeline/Lit' not found");
+
+        EnsureTrackMat(dir + "/guardrail_metal.mat", lit, new Color(0.72f, 0.74f, 0.77f), 0.75f, 0.55f);
+        EnsureTrackMat(dir + "/tyre_stripe_red.mat", lit, new Color(0.82f, 0.16f, 0.14f), 0f, 0.15f);
+        EnsureTrackMat(dir + "/tyre_stripe_white.mat", lit, new Color(0.90f, 0.90f, 0.90f), 0f, 0.15f);
+        EnsureTrackMat(dir + "/bridge_deck.mat", lit, new Color(0.46f, 0.48f, 0.52f), 0f, 0.05f);
+    }
+
+    static Material EnsureTrackMat(string path, Shader lit, Color color, float metallic, float smoothness)
+    {
+        var mat = AssetDatabase.LoadAssetAtPath<Material>(path);
+        if (mat == null)
+        {
+            mat = new Material(lit);
+            AssetDatabase.CreateAsset(mat, path);
+        }
+        mat.SetColor("_BaseColor", color);
+        mat.SetColor("_Color", color);
+        mat.SetFloat("_Metallic", metallic);
+        mat.SetFloat("_Smoothness", smoothness);
+        mat.enableInstancing = true;
+        EditorUtility.SetDirty(mat);
+        return mat;
     }
 
     static Transform FindDeep(Transform root, string name)
@@ -175,6 +216,12 @@ public static class WorkshopBuilder
         var boot = bootGo.AddComponent<WorkshopBootstrap>();
         boot.LitShader = Shader.Find("Universal Render Pipeline/Lit");
         if (boot.LitShader == null) throw new Exception("shader 'Universal Render Pipeline/Lit' not found");
+        boot.TireMaterial = AssetDatabase.LoadAssetAtPath<Material>("Assets/Materials/Car/tire.mat");
+        if (boot.TireMaterial == null) throw new Exception("Read-only car tire material not found: Assets/Materials/Car/tire.mat");
+        boot.GuardrailMaterial = AssetDatabase.LoadAssetAtPath<Material>("Assets/Materials/Track/guardrail_metal.mat");
+        boot.TyreStripeRedMaterial = AssetDatabase.LoadAssetAtPath<Material>("Assets/Materials/Track/tyre_stripe_red.mat");
+        boot.TyreStripeWhiteMaterial = AssetDatabase.LoadAssetAtPath<Material>("Assets/Materials/Track/tyre_stripe_white.mat");
+        boot.BridgeDeckMaterial = AssetDatabase.LoadAssetAtPath<Material>("Assets/Materials/Track/bridge_deck.mat");
 
         var kartBridge = bootGo.AddComponent<WorkshopKartBridge>();
         kartBridge.Boot = boot;
@@ -216,6 +263,7 @@ public static class WorkshopBuilder
     static bool BuildPlayer()
     {
         EnsureKartStreamingAssets();
+        EnsureTrackStreamingAssets();
         string outDir = CmdArg("-buildOut", "../../artifacts/wi015/build");
         var opts = new BuildPlayerOptions
         {
@@ -236,6 +284,8 @@ public static class WorkshopBuilder
         try
         {
             EnsureKartStreamingAssets();
+            EnsureTrackStreamingAssets();
+            EnsureTrackMaterials();
             BuildKartPrefab();
             BuildScene();
             AssetDatabase.SaveAssets();

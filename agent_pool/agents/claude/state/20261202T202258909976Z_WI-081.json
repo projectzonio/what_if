@@ -1,0 +1,11 @@
+{
+  "id": "20261202T202258909976Z_WI-081",
+  "status": "complete",
+  "agent": "claude",
+  "kind": "task",
+  "task": "WI-081",
+  "title": "Trať v2 v Unity: rampy, mosty s pilíři, podjezdy, sloupce pneumatik a svodidla místo zdí (viditelná v launcheru)",
+  "created_at": "2026-12-02T20:22:58Z",
+  "timeout_minutes": 120,
+  "model": "sonnet"
+}

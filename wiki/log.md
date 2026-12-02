@@ -164,3 +164,7 @@
 ## 2026-12-02 — WI-079: motokára ve hře
 
 - [[whatif-kart]]: sekce „Ve hře“ — `WorkshopKartBridge`, F nasednout, arcade-u2, kamera motokáry, oracle `kart-drive.json` + `kartOnScreen`. RAG případ `wi079-kart-drive`.
+
+## 2026-12-02 — WI-080: model trati v2
+
+- [[workshop-kart-track]]: sekce „Model v2“ — `GenerateV2`, `data/workshop/kart-track.v2.json`, 3 mimoúrovňová křížení, úrovně 0/4,5/9 m, bariéry tyres/guardrail, mosty s pilíři, náhled `kart-track-preview.py`. RAG případ `wi080-kart-track-v2`.

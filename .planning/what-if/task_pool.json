@@ -3982,7 +3982,7 @@
     {
       "phase": "W1",
       "priority": "P1",
-      "status": "todo",
+      "status": "done",
       "preferred_agent": "claude",
       "id": "WI-080",
       "title": "Trať v2 (model): 3D osa s nadjezdy a podjezdy přes celou výšku patra 5, typy bariér, data kart-track.v2.json, testy, náhled PNG",
@@ -4005,67 +4005,108 @@
         "Orchestrátor sám: Workshop testy, mutant, náhled PNG prohlédnut."
       ],
       "risks": "Ruční návrh trasy v omezeném půdorysu 160×120 s jádrem; v1 se nesmí změnit (Unity ho do WI-081 kreslí).",
-      "write_scope": "src/WhatIf.Workshop/KartTrack.cs, src/WhatIf.Workshop/KartTrackV2.cs, tests/WhatIf.Workshop.Tests/**, data/workshop/kart-track.v2.json, tools/whatif-workshop/kart-track-preview.py"
+      "write_scope": "src/WhatIf.Workshop/KartTrack.cs, src/WhatIf.Workshop/KartTrackV2.cs, tests/WhatIf.Workshop.Tests/**, data/workshop/kart-track.v2.json, tools/whatif-workshop/kart-track-preview.py",
+      "dispatch": {
+        "job_id": "20261202T193705272071Z_WI-080",
+        "agent": "claude",
+        "model": "opus",
+        "status": "complete",
+        "created_at": "2026-12-02T19:37:05Z",
+        "started_at": "2026-12-02T19:40:40Z",
+        "completed_at": "2026-12-02T19:59:14Z"
+      },
+      "evidence": [
+        "agent_pool/agents/claude/outbox/20261202T193705272071Z_WI-080.md",
+        "agent_pool/shared/reviews/WI-080.md"
+      ],
+      "reviewer": "claude-opus-orchestrator",
+      "reviewed_at": "2026-12-02T20:20:07Z"
     },
     {
       "phase": "W1",
       "priority": "P1",
-      "status": "todo",
+      "status": "blocked",
       "preferred_agent": "claude",
       "id": "WI-082",
       "title": "Oracle celé kolo motokárou (autopilot po ose trati), kamera u bariéry, lab reality1 s výtahem",
-      "dependencies": [],
+      "dependencies": [
+        "WI-081"
+      ],
       "role": "Implementation",
       "effort": "M",
       "preferred_model": "sonnet",
       "goal": "Pokyn uživatele 2026-12-02 ~19:55: „Motokáry fungují. Trať bych chtěl s nadjezdy, podjezdy, využít celou výšku patra, klidně propojit 2 patra. Místo zdí umístit nízké sloupce pneumatik, svodidla...“ Předpoklad ověření trati v2 cestou hráče: oracle musí objet celé kolo a běžet v reality1 i reality2.",
       "scope": [
-        "WorkshopKart (autopilot jen pro automatizaci, kamera u bariéry), WorkshopAutomation krok kartAutopilot + expect kartLaps/kartMaxY/kartMinY, WorkshopUiLog zonioPosts, lab-oracle.ps1, run-lab.ps1 mutanty, oracle kart-lap.json."
+        "WorkshopKart (autopilot jen pro automatizaci, kamera u bariéry), WorkshopAutomation krok kartAutopilot + expect kartLaps/kartMaxY/kartMinY, WorkshopUiLog zonioPosts, lab-oracle.ps1, run-lab.ps1 mutanty, oracle kart-lap.json. Po WI-081 na trati v2: kartMaxY, mutant kart-track-flat (z WI-081 přesunuto sem)."
       ],
       "acceptance": [
         "Krok kartAutopilot (přepis vstupu motokáry, pure-pursuit po centerlineX/Z, bez syntetických kláves) a expect kartLaps, kartMaxY, kartMinY v WorkshopAutomation.",
         "Výsledkový test (PD-009), reviewer sám: run-lab.ps1 -Mode reality1 -Upstream none -Oracle kart-lap.json PASS a totéž -Mode reality2 PASS (patro 0 → výtah 5 → motokára → F → 1 kolo, bez uváznutí); mutant kart-autopilot-off FAIL.",
         "Kamera u bariéry: screenshot v zatáčce s kartOnScreen=true ukazuje celou motokáru; camera.default.json se načítá jednou; Camera/** beze změny.",
         "lab-oracle.ps1 počítá u expectUpstream none jen Zonio POSTy (výtah ne): kart-track-walk.json v reality1 PASS; console-values.json -Upstream none výsledek před/po stejný a zapsaný; run-lab -OracleMutant přijme mutanty klienta.",
-        "compile-check.ps1 0 chyb, build-client.ps1 OK, check.ps1, verify-hygiene.ps1, branch-scope.py exit 0."
+        "compile-check.ps1 0 chyb, build-client.ps1 OK, check.ps1, verify-hygiene.ps1, branch-scope.py exit 0.",
+        "Vše výše ověřeno na trati v2 (po WI-081); kart-lap.json navíc expect kartMaxY >= horní úroveň − 1 m a screenshot motokáry na mostě; mutant kart-track-flat (všechna y = 0) → kart-lap FAIL na kartMaxY. Žádné nové běhy na v1."
       ],
       "verification": [
         "Orchestrátor sám: kart-lap v obou režimech, mutant, kart-track-walk reality1, screenshot."
       ],
       "risks": "GPU. Autopilot na malé motokáře s arcade-u2 může oscilovat; ladí se jen parametry autopilota, ne handling.",
-      "write_scope": "engine-unity/WhatIf/Assets/Scripts/WorkshopKart/**, engine-unity/WhatIf/Assets/Scripts/Workshop/WorkshopAutomation.cs, engine-unity/WhatIf/Assets/Scripts/Workshop/WorkshopUiLog.cs, tools/whatif-workshop/lab-oracle.ps1, tools/whatif-workshop/run-lab.ps1, tools/whatif-workshop/oracle/kart-lap.json"
+      "write_scope": "engine-unity/WhatIf/Assets/Scripts/WorkshopKart/**, engine-unity/WhatIf/Assets/Scripts/Workshop/WorkshopAutomation.cs, engine-unity/WhatIf/Assets/Scripts/Workshop/WorkshopUiLog.cs, tools/whatif-workshop/lab-oracle.ps1, tools/whatif-workshop/run-lab.ps1, tools/whatif-workshop/oracle/kart-lap.json",
+      "dispatch": {
+        "job_id": "20261202T193712372525Z_WI-082",
+        "agent": "claude",
+        "model": "sonnet",
+        "status": "blocked",
+        "created_at": "2026-12-02T19:37:12Z",
+        "started_at": "2026-12-02T19:40:37Z"
+      },
+      "block_reason": "Přesměrováno uživatelem 2026-12-02 ~20:50: žádné další testy na trati v1. STOP: commitni rozpracované změny na větvi, nespouštěj další lab běhy. Pokračuje po WI-081 (trať v2 ve hře): autopilot/kart-lap/kartMaxY/mutanty rovnou na v2."
     },
     {
       "phase": "W1",
       "priority": "P1",
-      "status": "todo",
+      "status": "done",
       "preferred_agent": "claude",
       "id": "WI-081",
-      "title": "Trať v2 v Unity: rampy, mosty s pilíři, podjezdy, sloupce pneumatik a svodidla místo zdí, kolo motokárou přes nadjezd",
+      "title": "Trať v2 v Unity: rampy, mosty s pilíři, podjezdy, sloupce pneumatik a svodidla místo zdí (viditelná v launcheru)",
       "dependencies": [
-        "WI-080",
-        "WI-082"
+        "WI-080"
       ],
       "role": "Implementation",
-      "effort": "L",
+      "effort": "M",
       "preferred_model": "sonnet",
-      "goal": "Pokyn uživatele 2026-12-02 ~19:55: „Motokáry fungují. Trať bych chtěl s nadjezdy, podjezdy, využít celou výšku patra, klidně propojit 2 patra. Místo zdí umístit nízké sloupce pneumatik, svodidla...“ Spojit model v2 (WI-080) a oracle kola (WI-082) ve hře.",
+      "goal": "Pokyn uživatele 2026-12-02 ~19:55: „Motokáry fungují. Trať bych chtěl s nadjezdy, podjezdy, využít celou výšku patra, klidně propojit 2 patra. Místo zdí umístit nízké sloupce pneumatik, svodidla...“ Pokyn uživatele 2026-12-02 ~20:50 (přes AI dohled): co nejdřív viditelná trať v2 ve hře, oracle kola až potom; nezávisí na WI-082.",
       "scope": [
-        "KartTrackBuilder 3D vozovka + mosty + pilíře + bariéry tyres/guardrail (instancované), přepnutí na GenerateV2, materiály Assets/Materials/Track, oracle kart-track-walk/kart-lap/kart-drive."
+        "WorkshopBootstrap → GenerateV2 s layoutem z StreamingAssets/Track/kart-track.v2.json (kopie z data/ ve WorkshopBuilder), KartTrackBuilder 3D vozovka + mosty + pilíře + bariéry tyres/guardrail (instancované), materiály Assets/Materials/Track, oracle kart-track-walk na v2. Bez WorkshopAutomation/WorkshopUiLog/WorkshopKart/kart-lap (WI-082)."
       ],
       "acceptance": [
-        "Patro 5 staví trať v2: jezditelné rampy bez schodů, mostovky s pilíři, podjezd průjezdný i průchozí; žádné souvislé zdi.",
+        "Patro 5 staví trať v2 (GenerateV2 + data/workshop/kart-track.v2.json přes StreamingAssets): jezditelné rampy bez schodů, mostovky s pilíři, podjezd průjezdný i průchozí; žádné souvislé zdi.",
         "Bariéry: nízké sloupce pneumatik a svodidla podle typu z modelu; na vyvýšených úsecích svodidla obě strany s vyšší kolizí (motokára nespadne); instancování, počty objektů/drawcallů v player.log.",
         "Chůze od výtahu po chodníku do boxu bez průchodu bariérou a bez propadnutí.",
-        "Výsledkový test (PD-009), reviewer sám: kart-lap.json s expect kartMaxY (horní úroveň − 1 m) PASS v reality1 i reality2, kart-track-walk.json a kart-drive.json PASS, mutant kart-track-flat FAIL; screenshoty mostu, podjezdu a bariér.",
+        "Výsledkový test (PD-009), reviewer sám: kart-track-walk.json na v2 PASS (screenshoty boxu, nadjezdu z přízemí, chodníku pod mostem) a kart-drive.json PASS; screenshoty mostu, podjezdu a bariér prohlédnuté. Kolo přes nadjezd (kart-lap, kartMaxY, mutant kart-track-flat, reality1) ověří WI-082 po tomto ticketu.",
         "Manuální jízda uživatele zařazena do Pending manual tests; launcher build obnoven po mergi.",
         "compile-check.ps1 0 chyb, build-client.ps1 OK, check.ps1, verify-hygiene.ps1, branch-scope.py exit 0."
       ],
       "verification": [
-        "Orchestrátor sám: lab běhy v obou režimech, mutant, screenshoty."
+        "Orchestrátor sám: build, kart-track-walk + kart-drive, screenshoty mostu/podjezdu/bariér."
       ],
       "risks": "GPU. Kolize motokáry na hraně rampy/mostu; počet instancí pneumatik (výkon).",
-      "write_scope": "engine-unity/WhatIf/Assets/Scripts/Workshop/**, engine-unity/WhatIf/Assets/Scripts/WorkshopKart/**, engine-unity/WhatIf/Assets/Materials/Track/**, engine-unity/WhatIf/Assets/Editor/WorkshopBuilder.cs, engine-unity/WhatIf/Assets/Scenes/Workshop.unity, tools/whatif-workshop/oracle/kart-track-walk.json, tools/whatif-workshop/oracle/kart-lap.json, tools/whatif-workshop/oracle/kart-drive.json"
+      "write_scope": "engine-unity/WhatIf/Assets/Scripts/Workshop/KartTrackBuilder.cs, engine-unity/WhatIf/Assets/Scripts/Workshop/FloorBuilder.cs, engine-unity/WhatIf/Assets/Scripts/Workshop/WorkshopBootstrap.cs, engine-unity/WhatIf/Assets/Materials/Track/**, engine-unity/WhatIf/Assets/Materials/Track.meta, engine-unity/WhatIf/Assets/StreamingAssets/Track/**, engine-unity/WhatIf/Assets/StreamingAssets/Track.meta, engine-unity/WhatIf/Assets/Editor/WorkshopBuilder.cs, engine-unity/WhatIf/Assets/Scenes/Workshop.unity, tools/whatif-workshop/oracle/kart-track-walk.json, tools/whatif-workshop/oracle/kart-drive.json",
+      "dispatch": {
+        "job_id": "20261202T202258909976Z_WI-081",
+        "agent": "claude",
+        "model": "sonnet",
+        "status": "complete",
+        "created_at": "2026-12-02T20:22:58Z",
+        "started_at": "2026-12-02T20:28:47Z",
+        "completed_at": "2026-12-02T20:50:50Z"
+      },
+      "evidence": [
+        "agent_pool/agents/claude/outbox/20261202T205100Z_WI-081.md",
+        "agent_pool/shared/reviews/WI-081.md"
+      ],
+      "reviewer": "claude-opus-orchestrator",
+      "reviewed_at": "2026-12-02T21:05:02Z"
     }
   ],
   "pool_path": "agent_pool",
