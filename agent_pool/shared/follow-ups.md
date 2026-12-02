@@ -172,3 +172,8 @@
 - `console-values-light.json` nemá teleport ke světlu, screenshoty jednotku neukazují (důkaz je UI log + popup). Doplnit teleport spolu s předchozím bodem.
 - `-OracleMutant` stále bez `placement-ignore-slot` (viz § WI-066).
 
+
+## Z review WI-075 / WI-076 (2026-12-02)
+- `orch-check.py`: brána `pool-status` je PASS, když `pool.py status` doběhne; nekontroluje, že ticket je v `review` (nit).
+- Flaky `console-dash.json` na viz: po offline běhu `dash-empty` v klientovi navíc jednotka `sim:i1` → `unitsDelta=2` (1. běh FAIL, 2. PASS; WI-076 outbox). Příčina neměřena (stav fw-lab viz vs. klient).
+- `build-client.ps1` pod `powershell -File` nechává osiřelý `.git/nightracer-slot.lock` (mrtvý pid); `Use-NotebookSlot` ho při dalším běhu nepozná jako mrtvý? Ověřit (WI-076 outbox).
