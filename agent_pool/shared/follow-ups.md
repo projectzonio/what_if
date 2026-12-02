@@ -177,3 +177,9 @@
 - `orch-check.py`: brána `pool-status` je PASS, když `pool.py status` doběhne; nekontroluje, že ticket je v `review` (nit).
 - Flaky `console-dash.json` na viz: po offline běhu `dash-empty` v klientovi navíc jednotka `sim:i1` → `unitsDelta=2` (1. běh FAIL, 2. PASS; WI-076 outbox). Příčina neměřena (stav fw-lab viz vs. klient).
 - `build-client.ps1` pod `powershell -File` nechává osiřelý `.git/nightracer-slot.lock` (mrtvý pid); `Use-NotebookSlot` ho při dalším běhu nepozná jako mrtvý? Ověřit (WI-076 outbox).
+
+## Z review WI-077 / WI-078 (2026-12-02)
+- `scripts/test.ps1` globuje jen `tools/assets/test_*.py`; `tools/assets/blender/test_kart_model.py` a `test_veg_lab_species.py` nejsou v `check.ps1` (WI-077 outbox).
+- `lab-oracle.ps1:73-80`: `expectUpstream: none` v `reality1` odmítne běh jako INVALID, když klient poslal POST — i `POST /v0/elevator/request` (ne Zonio). `kart-track-walk.json` proto běží `-Mode reality2`. Rozlišit Zonio POSTy od výtahu (WI-078 outbox).
+- Brief/acceptance WI-078 a WI-079 píšou `run-lab.ps1 -Scenario`; skutečný parametr je `-Oracle <cesta>` (opravit v šablonách briefů).
+- Oracle krok `elevator` volá `ElevatorPanel.Go` (panel je IMGUI `OnGUI`, raycast klik nejde); podmínkou je aktivní panel = hráč v dosahu dveří. Skutečný klik by chtěl uGUI panel.

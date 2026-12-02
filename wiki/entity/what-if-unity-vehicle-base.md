@@ -38,6 +38,8 @@ Importováno z `race_game` (`RG-237`) v `WI-027` (`agent_pool/shared/reviews/WI-
 - **Knihovny a testy (`src/NightRacer.*/`, `tests/NightRacer.*/`, `WhatIf.sln`):** `Audio`, `Nitro`, `Racing`, `Smoke`, `Streaming` a `Physics.{Harness,PluginHost,PluginManifest,Plugins.*,PluginTool,Sdk,StepTiming}` + `tools/racing/cli/NightRacer.Racing.Cli.csproj` a `tools/graphics-lab/tests`.
 - **Fixture a assety:** 4 vstupní fixture fyziky v `tools/physics-harness/fixtures/`, schémata `schemas/{physics,plugin}/`, audio banka `assets/original/sound/nrv6/nrv6.bank` (5,49 MB, výjimka v `scripts/verify-hygiene.ps1` pro `assets/original/<id>/*` s `PROVENANCE.json` do 10 MB).
 
+- **Motokára:** původní balíček `assets/original/whatif-kart` (WI-077) ve stejném kontraktu jako `nr-placeholder-car`: [[whatif-kart]].
+
 ## Nástroje a brány
 - **Kompilace Unity C# bez Unity editoru:** `tools/game-unity/compile-check.ps1` (výchozí projekt `engine-unity/WhatIf`, vyžaduje `-ScriptAssemblies`, např. z `race_game-worktrees/claude-RG-237/engine-unity/NightRacer/Library/ScriptAssemblies`). Ověřeno 4× (`0 error(s)`): plná, `-Retail`, `-Exclude 'Kn5/**,...'` a `-Exclude -Retail`.
 - **Lokální DLL Dílny:** `tools/whatif-workshop/sync-workshop-dll.ps1` sestavuje přímo `src/WhatIf.Workshop/WhatIf.Workshop.csproj` do `Assets/Plugins`.

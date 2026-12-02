@@ -889,6 +889,16 @@
         "agent_pool/shared/reviews/WI-076.md"
       ],
       "top": 5
+    },
+    {
+      "id": "wi077-kart-model",
+      "query": "motokára Blender kart_model.py whatif-kart deterministický glb SHA-256 normalize",
+      "expectedAny": [
+        "wiki/entity/whatif-kart.md",
+        "tools/assets/blender/kart_model.py",
+        "agent_pool/shared/reviews/WI-077.md"
+      ],
+      "top": 5
     }
   ]
 }
