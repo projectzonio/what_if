@@ -3584,10 +3584,11 @@
     {
       "phase": "W3",
       "priority": "P2",
-      "status": "review",
+      "status": "done",
       "preferred_agent": "claude",
       "evidence": [
-        "agent_pool/agents/claude/outbox/20261202T014611971747Z_WI-073.md"
+        "agent_pool/agents/claude/outbox/20261202T014611971747Z_WI-073.md",
+        "agent_pool/shared/reviews/WI-073.md"
       ],
       "id": "WI-073",
       "title": "Dílna QA: měření a lab odmítnou build starší než zdroj (otisk zdrojů z build-client.ps1)",
@@ -3619,7 +3620,8 @@
         "started_at": "2026-12-02T01:48:13Z",
         "completed_at": "2026-12-02T02:02:54Z"
       },
-      "evidence_branch": "agent/claude/WI-073"
+      "reviewer": "claude-opus-orchestrator",
+      "reviewed_at": "2026-12-02T02:14:16Z"
     },
     {
       "phase": "W3",

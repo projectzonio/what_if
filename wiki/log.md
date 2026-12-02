@@ -120,3 +120,7 @@
 ## 2026-12-02 — WI-070 review (orchestrátor)
 
 - [[workshop-client]]: sekce „HUD bez alokací za snímek“ (zdroj gen0 `WorkshopHud.OnGUI`, cache `GUIContent`, nápověda skrytá při otevřené konzoli; A/B/A reviewera −79 % gen0). RAG případ `wi070-hud-gen0`.
+
+## 2026-12-02 — WI-073 review (orchestrátor)
+
+- [[workshop-qa-lab]]: odstavec „Otisk zdrojů klienta“ (`build-stamp.ps1`, `whatif-build-stamp.json`, INVALID RUN na starém buildu, `-AllowStaleBuild`); `sources:` + `build-stamp.ps1`, `test-build-stamp.ps1`, `build-client.ps1`, `measure-reality1.ps1`, review WI-073. RAG případ `wi073-build-stamp`.
