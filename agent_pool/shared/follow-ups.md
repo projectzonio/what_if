@@ -183,3 +183,8 @@
 - `lab-oracle.ps1:73-80`: `expectUpstream: none` v `reality1` odmítne běh jako INVALID, když klient poslal POST — i `POST /v0/elevator/request` (ne Zonio). `kart-track-walk.json` proto běží `-Mode reality2`. Rozlišit Zonio POSTy od výtahu (WI-078 outbox).
 - Brief/acceptance WI-078 a WI-079 píšou `run-lab.ps1 -Scenario`; skutečný parametr je `-Oracle <cesta>` (opravit v šablonách briefů).
 - Oracle krok `elevator` volá `ElevatorPanel.Go` (panel je IMGUI `OnGUI`, raycast klik nejde); podmínkou je aktivní panel = hráč v dosahu dveří. Skutečný klik by chtěl uGUI panel.
+
+## Z review WI-079 kolo 1 (2026-12-02)
+- `tools/whatif-workshop/build-client.ps1` nebalí physics plugin `arcade-u2`; dnes to dělá `WorkshopBuilder.BuildPlayer()` přes `package-plugins.ps1 -Ids arcade-u2`. Přesunout do `build-client.ps1` (jedno místo pro build).
+- `WorkshopKartBridge` loguje `WORKSHOP KART diag` každých 0,5 s v jízdě → za `--workshop-log-level debug`.
+- `handling.default.json` motokáry: `suspension.naturalFrequencyHz 4.5`, `dampingRatio 0.65` (placeholder, nezměřeno) — kvůli dření `COL_body` o podlahu při 1,8 Hz.
