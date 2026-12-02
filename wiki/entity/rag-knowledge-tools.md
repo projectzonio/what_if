@@ -11,8 +11,16 @@ sources:
   - tools/knowledge/_lib/project-root.js
   - tools/knowledge/test_rag_staleness.py
   - agent_pool/shared/reviews/WI-068.md
-updated: 2026-11-03
-last_verified: 2026-11-03
+  - tools/knowledge/brief-graph-check.py
+  - tools/knowledge/test_brief_graph_check.py
+  - tools/knowledge/fixtures/impact/code-graph.json
+  - tools/review/make-prompt.py
+  - tools/review/test_make_prompt.py
+  - agent_pool/shared/reviews/WI-069.md
+  - tools/knowledge/test_rag_symbol_rank.py
+  - agent_pool/shared/reviews/WI-071.md
+updated: 2026-12-02
+last_verified: 2026-12-02
 status: implemented
 aliases:
   - rag
@@ -80,6 +88,19 @@ Souvisí: [[obsidian-wiki-conventions]], [[external-tools-zonio]],
 - `evaluate_rag.py` umí `expectedCodeCard` (podřetězec symbolu Code graph karty); případy `wi068-code-card-*`.
 - Pozor: hrany grafu jsou resolvované **jen podle jména** (`edge.to` = všechny symboly toho jména) — nástroj, který z nich odvozuje „volající“, musí víceznačné hrany odfiltrovat (review WI-069, Rework 1).
 - Stránka Dílny je rozdělená: [[workshop]] (rozcestník) → [[workshop-client]], [[workshop-server]], [[workshop-site]], [[workshop-units]], [[workshop-zonio-lab]], [[workshop-qa-lab]].
+
+## Impact vlastněných cest — push místo pull (WI-069, 2026-12-02)
+
+- `brief-graph-check.py WI-0xx [--impact-only]` vypíše sekci **Impact**: C# volající mimo `### Exact write ownership` (`path:řádek`, ≤ 15 souborů), související `reviews/*.md` a otevřené položky `follow-ups.md`, které vlastněné cesty zmiňují. Výstup je deterministický (2 běhy bajtově shodné); limity 15 / 25 řádků / 2200 znaků jsou návrh, nezměřeno.
+- `make-prompt.py start|rework` sekci vloží do startovacího promptu (nad limit jen odkaz na brief); ticket bez C# cest dostane větu, že graf pro jazyk neexistuje. Chybějící/zastaralý `latest-code-graph.json` → řádek **MISSING/STALE**, ne tiché prázdno.
+- Filtr víceznačných hran (`find_cs_callers`): cíl **s namespace** se počítá jen když soubor volajícího na namespace odkazuje (`using`, `namespace`, kvalifikace); cíl **bez namespace** jen když je celé `edge.to` vlastněné a volající je ve stejném projektovém adresáři (první dva segmenty cesty). Ostatní jdou do souhrnného řádku „N souborů se shodou jména“. Důvod: graf nezná BCL, takže `Encoding.UTF8.GetString(...)` vypadal jako volání vlastněného `GetString` (review [[review-tools]] WI-069 Rework 1).
+- Testy: `test_brief_graph_check.py` (8, fixtura `tools/knowledge/fixtures/impact/**` včetně `BclGetStringCaller.cs`), `test_make_prompt.py` (3). HTTP/WS, reflexe a Unity callbacky graf nevidí — prázdný výpis neznamená „nikdo to nevolá“.
+
+## Holý název C# typu → definující soubor (WI-071, 2026-12-02)
+
+- Dotaz o 1–2 slovech, z nichž jedno je (bez ohledu na velikost písmen) název `class/struct/interface/enum/record` v `latest-code-graph.json`, dá chunkům definujícího `.cs`, které se překrývají s řádky definice, bonus `SYMBOL_RANK_BONUS = 12` (`rag-query.js` `symbolDefinitionRanges`, ve výpisu `Matched: symbol:definition`). Metody a delší dotazy bonus nedostanou; hodnota 12 je návrh, nezměřeno mimo eval suite.
+- Důvod: BM25 upřednostnil tasky/briefy, které jméno opakují (`ZonioControlClient` měl `.cs` mimo top 5). Ověřeno v review: `ZonioControlClient`, `WorkshopBootstrap`, `ConsoleView`, `AlignmentBuilder` → definující soubor #1. Případy `symbol-name-*`, test `test_rag_symbol_rank.py` (syntetický index přímo do `search()`).
+- Stejný ticket přidal do `scripts/test.ps1` runner `zonio-preflight-selftest` ([[workshop-qa-lab]] preflight, WI-067; běží v `check.ps1`).
 
 ## Runtime graf scény (RG-125, 2026-11-03)
 

@@ -95,7 +95,7 @@
 - [→ ADR-018, WI-063] (WI-061 mimo rozsah) race_game cesty, které nejsou KN5: `experiments/core-lang-ab/run_ab.py:65` (`race_game/.git`) navíc k vegetaci a OSM výše.
 
 ## Z review WI-054 (2026-12-01)
-- `scripts/test.ps1` nespouští `tests/knowledge` (`test_audit_memory_layer.py`, 12 testů); přidat do smyčky Python testů (`scripts/**` nebyl ve write scope WI-054).
+- [x] (smyčka `tests/knowledge` od WI-062, ověřeno review WI-071) `scripts/test.ps1` nespouští `tests/knowledge` (`test_audit_memory_layer.py`, 12 testů); přidat do smyčky Python testů (`scripts/**` nebyl ve write scope WI-054).
 - Případ do `tools/knowledge/rag-evaluation.v1.json` pro `memory-layer-hygiene` / `wi-cleanup` / `.agents/skills.json`.
 - `tools/review/make-prompt.py` vkládá do promptů celý odstavec o zdrojích (kopie PD-002): rozhodnout, zda ponechat (samostatnost promptu), nebo nahradit odkazem.
 - Po schválení WI-055 doplnit do `wi-orchestrator` odkaz na skill `wi-qa`.
@@ -124,10 +124,10 @@
 - Kosmetika mimo ownership WI-056: `WorkshopOptions.cs` `--zonio-dashboard-url` v klientu bez účinku; `WorkshopUiLog.cs:24` zmiňuje `Application.OpenURL`.
 - `architecture/workshop/PROTOCOL-v0.md` nezná `GET /v0/log/tail` ani `GET /v0/zonio/dashboard` (WI-055 nález 5) → doplnit s WI-064 (server).
 - Serverový `DashboardProbe` (`WorkshopServerHost.cs`) hlásí zavřený loopback port jako `timeout` (`dash probe … addresses=[::1]:timeout,[127.0.0.1]:timeout` v `server-requests.log`); Windows vrací `ConnectionRefused` až po ~2,05 s (měřeno 2026-12-01, review WI-067) → stejná oprava jako WI-067 Rework 1 (poznámka v briefu WI-064).
-- gen0 GC kolekce s konzolí +30 % (A/B/A 2026-12-01: 85/98 vs main 66/75 za 35 s, `measure-reality1.ps1`) → najít per-frame alokaci v `ConsoleView.cs`/`ConsoleRegistry.cs` (WI-065).
+- [x] (WI-070: zdroj `WorkshopHud.OnGUI`, −79 %) gen0 GC kolekce s konzolí +30 % (A/B/A 2026-12-01: 85/98 vs main 66/75 za 35 s, `measure-reality1.ps1`) → najít per-frame alokaci v `ConsoleView.cs`/`ConsoleRegistry.cs` (WI-065).
 
 ## Z review WI-067 (2026-12-02)
-- `tools/whatif-workshop/test-zonio-preflight.ps1` (37 kontrol) zapojit do `scripts/test.ps1` (WI-067 ho nevlastnil).
+- [x] (WI-071) `tools/whatif-workshop/test-zonio-preflight.ps1` (37 kontrol) zapojit do `scripts/test.ps1` (WI-067 ho nevlastnil).
 - Flaky `tests/WhatIf.Workshop.Server.Tests/ZonioObserverTests.cs:142` (`CURSOR_EVICTED … resync=False`) pod zátěží CPU (souběžný dotnet build); 2. běh check 40/40 → test nečekat na čas, ale na událost.
 
 ## Z review WI-064 (2026-12-02, ticket čeká na uživatele)
@@ -138,3 +138,18 @@
 - Holé názvy symbolů (`ZonioControlClient`, `WorkshopBootstrap`) nevrací zdrojový `.cs` v top 5 `rag-query` (vyhrají briefy WI-038/046) — textový ranking, případně bonus pro soubor, jehož název = dotaz.
 - ZONIO-REQ-001 (`agent_pool/shared/requests/ZONIO-REQ-001-fw-lab-tap-deviceid.md`): fw-lab tap dešifruje crypto v2 s deviceId instance; `zonio_app` nemá pool v pool-supervisoru → předává uživatel / AI dohled. Po opravě: WI-064 živý `telemetry-check.ps1` (light) + měření throttle WS (acc. 4) v jednom kole.
 - WI-065 má server z neschválené větve `agent/claude/WI-064` (verdikt A „odblokuj“): WI-065 mergovat až po WI-064 `done`.
+
+## Z review WI-065 rework 1 / WI-069 (2026-12-02)
+- Řádek gen0 z WI-056 (`ConsoleView.cs`/`ConsoleRegistry.cs`) vyvrácen bisectem WI-065 (konzole zdroj není) → měření a oprava HUD = WI-070.
+- HUD nápověda přes vstup konzole → WI-070. Jednotka na `(0,0,0)` místo slotu → WI-072 (po WI-065).
+- Holé názvy symbolů v `rag-query` → WI-071; `test-zonio-preflight.ps1` do `scripts/test.ps1` → WI-071.
+- Po merge WI-065: `oracle/console-basic.json:43` (zástupný text `//values`); `console-values-unreadable.json` po opravě ZONIO-REQ-001 nahradit scénářem „light ok“.
+- WI-066: závislost na WI-065 ponechána (potřebuje klientské DTO telemetrie z WI-065); WI-065 se merguje až po WI-064 `done`.
+
+## Z review WI-070/WI-071 (2026-12-02)
+- [x] (bez ticketu) `frametime.json` má `gc_gen0` = `gc_gen1` = `gc_gen2` ve všech bězích: kód je správně (`WorkshopAutomation.cs:352-376`, `GC.CollectionCount(0/1/2)`), Unity Boehm GC není generační, takže čísla = počet kolekcí celkem. Při příští změně měřicího kódu sloučit do jednoho `gc_collections` (nebo poznámka v JSON).
+- [x] (WI-073 done 2026-12-02) Měřicí skripty (`measure-reality1*.ps1`, `run-lab.ps1 -NoBuild`) neověří, že build je novější než zdroj: WI-070 měřil `Assembly-CSharp.dll` 02:04 proti `WorkshopHud.cs` 02:11. Varování/odmítnutí při `Assembly-CSharp.dll` starším než nejnovější `.cs` v `engine-unity/WhatIf/Assets/Scripts/Workshop/**`; řádek do `wi-qa`.
+- [x] (WI-074 done 2026-12-02) Flaky časový práh `WhatIf.Planet.Surface.Tests` `SurfaceSector.Sample median <= 1.5 ms` (1,849 ms při souběžné zátěži, outbox WI-071) — práh pod zátěží, nebo opakovat měření.
+- Nit: `tools/knowledge/rag-query.js` `module.exports` uvádí `search` dvakrát.
+- `ElevatorPanel` s aktivním panelem (u dveří) nezměřen (gen0/P95) — po WI-072 (jednotka na slotu) přidat do měření teleport ke dveřím.
+- `measure-reality1*.ps1` ověřují otisk buildu (WI-073) až po `env.ps1` → `Use-NotebookSlot`; throw na starém buildu i úspěšný běh nechá `.git/nightracer-slot.lock`, další běh ho uklidí jako „stale (process gone)“ (review WI-073). Návrh: otisk ověřit před převzetím slotu; uvolnění slotu je společné s race_game `measure-lock.ps1` (nevlastní what_if sám — ověřit).

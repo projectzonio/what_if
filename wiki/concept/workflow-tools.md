@@ -50,7 +50,7 @@ Hledání: [[rag-knowledge-tools]]. Postupy: [[orchestration-workflow]].
 
 | úkon | nástroj |
 | --- | --- |
-| lint, build, všechny testy | `scripts/check.ps1` (`WhatIf.sln`, `tests/*`, Python testy, cargo test když existuje `rust/`) |
+| lint, build, všechny testy | `scripts/check.ps1` (`WhatIf.sln`, `tests/*`, Python testy, cargo test když existuje `rust/`; runnery 4 naráz — časový test RG-207 proto opakuje medián až 3×, [[what-if-planet-surface]]) |
 | hygiena repa (binárky, > 1 MB, UI zbytky v research/) | `scripts/verify-hygiene.ps1` |
 | test poolu (27 testů) | `python -X utf8 agent_pool/scripts/test_pool.py` |
 

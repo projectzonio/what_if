@@ -10,4 +10,9 @@ if (-not $BuildOut) { $BuildOut = Join-Path $script:Art 'build' }
 $a = @('-batchmode', '-nographics', '-projectPath', $script:Project, '-executeMethod', 'WorkshopBuilder.SetupAndBuild', '-logFile', "$script:Art/logs/build.log", '-buildOut', $BuildOut)
 $p = Start-Process $script:UnityExe -ArgumentList $a -PassThru -Wait
 "unity batch WorkshopBuilder.SetupAndBuild exit=$($p.ExitCode)"
+if ($p.ExitCode -eq 0) {
+    . "$PSScriptRoot/build-stamp.ps1"
+    $stampInfo = Write-ClientBuildStamp -Root $script:Root -BuildDir $BuildOut
+    "build stamp: $($stampInfo.stamp) -> $($stampInfo.stampPath)"
+}
 exit $p.ExitCode

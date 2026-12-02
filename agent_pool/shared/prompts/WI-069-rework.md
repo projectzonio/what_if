@@ -1,4 +1,4 @@
-SPUŠTĚNÍ: model=sonnet effort=medium runner=auto | claude --model sonnet --effort medium | agy --model gemini-4-hydrogen-medium
+SPUŠTĚNÍ: model=opus effort=high runner=auto | claude --model opus --effort high | agy --model gemini-4-hydrogen-high
 Rework WI-069 podle agent_pool/shared/briefs/WI-069.md (sekce "Prepared handoff" a případný oddíl rework / review nálezů). Worktree D:/workspace/what_if-worktrees/claude-WI-069. Ticket je už vrácený do in_progress (`pool.py rework`) na stejném jobu; queue ani claim nespouštěj. Orchestrátor do větve sloučil main, takže brief s novým oddílem máš ve worktree.
 Postup a pasti: skill `wi-worker`. Zdroje a jejich pořadí: PD-002 v `.planning/what-if/docs/decisions.md` (přečti ho; kopie pravidla tu záměrně není). Každé tvrzení se zdrojem, čísla jsou "návrh, nezměřeno".
 

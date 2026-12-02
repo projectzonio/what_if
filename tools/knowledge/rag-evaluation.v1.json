@@ -746,6 +746,87 @@
         "tools/knowledge/code-graph-cs.js"
       ],
       "top": 5
+    },
+    {
+      "id": "wi069-impact-owned-paths",
+      "query": "impact vlastněných cest volající mimo ownership do promptu víceznačné hrany namespace BCL",
+      "expectedAny": [
+        "wiki/entity/rag-knowledge-tools.md",
+        "tools/knowledge/brief-graph-check.py"
+      ],
+      "top": 5
+    },
+    {
+      "id": "symbol-name-zonio-control-client",
+      "query": "ZonioControlClient",
+      "top": 5,
+      "expectedAny": [
+        "src/WhatIf.Workshop.Server/ZonioControlClient.cs"
+      ]
+    },
+    {
+      "id": "symbol-name-workshop-bootstrap",
+      "query": "WorkshopBootstrap",
+      "top": 5,
+      "expectedAny": [
+        "engine-unity/WhatIf/Assets/Scripts/Workshop/WorkshopBootstrap.cs"
+      ]
+    },
+    {
+      "id": "symbol-name-console-view",
+      "query": "ConsoleView",
+      "top": 5,
+      "expectedAny": [
+        "engine-unity/WhatIf/Assets/Scripts/Workshop/Console/ConsoleView.cs"
+      ]
+    },
+    {
+      "id": "symbol-name-alignment-builder-worldgen",
+      "query": "AlignmentBuilder",
+      "top": 5,
+      "expectedAny": [
+        "src/WhatIf.WorldGen/Alignment.cs"
+      ]
+    },
+    {
+      "id": "wi071-symbol-rank-rule",
+      "query": "holý název C# typu bonus definující soubor symbol definition",
+      "expectedAny": [
+        "wiki/entity/rag-knowledge-tools.md",
+        "tools/knowledge/rag-query.js",
+        "tools/knowledge/README.md"
+      ],
+      "top": 5
+    },
+    {
+      "id": "wi070-hud-gen0",
+      "query": "HUD bez alokací za snímek useGUILayout GUIContent zdroj gen0",
+      "expectedAny": [
+        "wiki/entity/workshop-client.md",
+        "engine-unity/WhatIf/Assets/Scripts/Workshop/WorkshopHud.cs",
+        "agent_pool/shared/reviews/WI-070.md"
+      ],
+      "top": 5
+    },
+    {
+      "id": "wi073-build-stamp",
+      "query": "otisk zdrojů klienta whatif-build-stamp.json stale build INVALID RUN",
+      "expectedAny": [
+        "wiki/entity/workshop-qa-lab.md",
+        "tools/whatif-workshop/build-stamp.ps1",
+        "agent_pool/shared/reviews/WI-073.md"
+      ],
+      "top": 5
+    },
+    {
+      "id": "wi074-rg207-retry",
+      "query": "RG-207 SurfaceSector.Sample median 1.5 ms falešný pád pod souběžnou zátěží opakování 3 pokusy",
+      "expectedAny": [
+        "wiki/entity/what-if-planet-surface.md",
+        "tests/WhatIf.Planet.Surface.Tests/Program.cs",
+        "agent_pool/shared/reviews/WI-074.md"
+      ],
+      "top": 5
     }
   ]
 }

@@ -1,6 +1,6 @@
 # What If — task index
 
-69 ticketů. Stavy a dependencies: `task_pool.json`; tento index i tickety generuje `python agent_pool/scripts/pool.py render`.
+74 ticketů. Stavy a dependencies: `task_pool.json`; tento index i tickety generuje `python agent_pool/scripts/pool.py render`.
 
 | Ticket | Stav | P | Fáze | Agent/model | Dependencies | Název |
 |---|---|---|---|---|---|---|
@@ -67,9 +67,14 @@
 | [WI-061](tasks/WI-061.md) | done | P1 | W3 | claude/sonnet | — | Odebrat KN5 (NightRacer only) z what_if bez dopadu na race_game |
 | [WI-062](tasks/WI-062.md) | done | P0 | W3 | claude/sonnet | — | Review brány: approve jen s verdiktem ke každému acceptance kritériu, kontrola necommitnutého stavu poolu, tests/knowledge v test.ps1 |
 | [WI-063](tasks/WI-063.md) | done | P1 | W3 | claude/sonnet | — | Sdílené úložiště dat (ADR-018, fáze 1): D:/workspace/shared-assets přes junctiony, resolver store_paths.py, konec cest do race_game |
-| [WI-064](tasks/WI-064.md) | review | P1 | W3 | claude/sonnet | WI-055 | Dílna server: per-unit telemetrie z fw-lab + POST /v0/zonio/units/{id}/control (WI-057 A) |
-| [WI-065](tasks/WI-065.md) | in_progress | P1 | W3 | claude/sonnet | WI-056 | Dílna klient: příjem per-unit telemetrie, štítek jednotky a //values (WI-057 B) |
+| [WI-064](tasks/WI-064.md) | done | P1 | W3 | claude/sonnet | WI-055 | Dílna server: per-unit telemetrie z fw-lab + POST /v0/zonio/units/{id}/control (WI-057 A) |
+| [WI-065](tasks/WI-065.md) | review | P1 | W3 | claude/sonnet | WI-056 | Dílna klient: příjem per-unit telemetrie, štítek jednotky a //values (WI-057 B) |
 | [WI-066](tasks/WI-066.md) | todo | P1 | W3 | claude/sonnet | WI-065 | Dílna: dashboard jako herní obrazovka (bez prohlížeče) |
 | [WI-067](tasks/WI-067.md) | done | P1 | W3 | claude/sonnet | WI-055 | run-lab preflight pro -Upstream zonio: IP v .env, readiness app, diagnóza „odmítá připojení“ |
 | [WI-068](tasks/WI-068.md) | done | P2 | W3 | claude/sonnet | — | Znalostní vrstva: oprava indexace (Unity cesta, rust/.mjs/research), isStale code-graphu, eval Code graph, rozdělení workshop.md |
-| [WI-069](tasks/WI-069.md) | in_progress | P1 | W3 | claude/sonnet | — | Push místo pull: brief-graph-check.py / make-prompt.py vypíšou dopad vlastněných cest (code-graph, reviews, follow-ups) |
+| [WI-069](tasks/WI-069.md) | done | P1 | W3 | claude/sonnet | — | Push místo pull: brief-graph-check.py / make-prompt.py vypíšou dopad vlastněných cest (code-graph, reviews, follow-ups) |
+| [WI-070](tasks/WI-070.md) | done | P2 | W3 | claude/sonnet | — | Dílna HUD: bez per-frame alokací v OnGUI a nápověda nepřekrývá konzoli |
+| [WI-071](tasks/WI-071.md) | done | P2 | W3 | claude/sonnet | — | Znalostní vrstva: holý název C# symbolu vrátí zdrojový .cs v top 5; test-zonio-preflight v test.ps1 |
+| [WI-072](tasks/WI-072.md) | todo | P2 | W3 | claude/sonnet | WI-065 | Dílna: jednotka Zonio se staví na slot, ne na (0,0,0); screenshot štítku v oraclu |
+| [WI-073](tasks/WI-073.md) | done | P2 | W3 | claude/sonnet | — | Dílna QA: měření a lab odmítnou build starší než zdroj (otisk zdrojů z build-client.ps1) |
+| [WI-074](tasks/WI-074.md) | done | P2 | W3 | claude/sonnet | — | check.ps1: časový test RG-207 SurfaceSector.Sample bez falešných pádů pod souběžnou zátěží (rozpočet 1,5 ms beze změny) |

@@ -108,3 +108,23 @@
 ## 2026-12-02 — WI-068 review (orchestrátor)
 
 - [[rag-knowledge-tools]]: sekce o indexaci (Unity cesta, `rust/`, `research/` …), `isStale` + `loadFreshGraph`, `expectedCodeCard`; pozor na jmennou resoluci hran (WI-069 Rework 1). RAG případ `wi068-code-graph-freshness`.
+
+## 2026-12-02 — WI-069 review (orchestrátor)
+
+- [[rag-knowledge-tools]]: sekce „Impact vlastněných cest“ (`brief-graph-check.py` Impact, `make-prompt.py` vkládá do promptu, filtr víceznačných hran namespace/projekt); `sources:` + testy a fixtura. [[review-tools]]: odkaz. RAG případ `wi069-impact-owned-paths`.
+
+## 2026-12-02 — WI-071 review (orchestrátor)
+
+- [[rag-knowledge-tools]]: sekce „Holý název C# typu → definující soubor“ (`SYMBOL_RANK_BONUS`, `symbol:definition`); `sources:` + `test_rag_symbol_rank.py`, review WI-071. RAG případ `wi071-symbol-rank-rule`.
+
+## 2026-12-02 — WI-070 review (orchestrátor)
+
+- [[workshop-client]]: sekce „HUD bez alokací za snímek“ (zdroj gen0 `WorkshopHud.OnGUI`, cache `GUIContent`, nápověda skrytá při otevřené konzoli; A/B/A reviewera −79 % gen0). RAG případ `wi070-hud-gen0`.
+
+## 2026-12-02 — WI-073 review (orchestrátor)
+
+- [[workshop-qa-lab]]: odstavec „Otisk zdrojů klienta“ (`build-stamp.ps1`, `whatif-build-stamp.json`, INVALID RUN na starém buildu, `-AllowStaleBuild`); `sources:` + `build-stamp.ps1`, `test-build-stamp.ps1`, `build-client.ps1`, `measure-reality1.ps1`, review WI-073. RAG případ `wi073-build-stamp`.
+
+## 2026-12-02 — WI-074 review (orchestrátor)
+
+- [[what-if-planet-surface]]: sekce „Časový test `SurfaceSector.Sample` v `check.ps1`“ (až 3 mediány, řádek `INFO RG-207`, práh 1,5 ms návrh, nezměřeno); `sources:` + review WI-074; backlink z [[workflow-tools]]. RAG případ `wi074-rg207-retry`.

@@ -6,6 +6,7 @@ sources:
   - engine-unity/WhatIf/Assets/Scripts/Workshop/WorkshopBootstrap.cs
   - engine-unity/WhatIf/Assets/Scripts/Workshop/WorkshopClient.cs
   - engine-unity/WhatIf/Assets/Scripts/Workshop/WorkshopHud.cs
+  - engine-unity/WhatIf/Assets/Scripts/Workshop/ElevatorPanel.cs
   - engine-unity/WhatIf/Assets/Scripts/Workshop/WorkshopOptions.cs
   - engine-unity/WhatIf/Assets/Scripts/Workshop/WorkshopAutomation.cs
   - engine-unity/WhatIf/Assets/Scripts/Workshop/WorkshopWalker.cs
@@ -26,7 +27,8 @@ sources:
   - architecture/workshop/ZONIO-3D-BOARDS-PERIPHERALS.md
   - engine-unity/WhatIf/Assets/Scripts/Workshop/ZonioBoardMeshBuilder.cs
   - engine-unity/WhatIf/Assets/Scripts/Workshop/ZonioDupontWireRenderer.cs
-updated: 2026-12-01
+  - agent_pool/shared/reviews/WI-070.md
+updated: 2026-12-02
 status: provisional
 aliases:
   - Dílna Unity klient
@@ -34,6 +36,7 @@ aliases:
   - ZonioUnitAssembler
   - ZonioBoardMeshBuilder
   - Dupont vodiče
+  - WorkshopHud gen0
 ---
 
 # Dílna: Unity klient, Zonio panel a 3D desky
@@ -54,3 +57,9 @@ Součást [[workshop]] (rozcestník); rozdělení `WI-068`.
 - **Inventář desek/periferií a návrh parametrické 3D knihovny (`WI-050`, `architecture/workshop/ZONIO-3D-BOARDS-PERIPHERALS.md`):** inventář všech 6 aktivních SoC adresářů v `D:/workspace/zonio_app/fw/zrfw` (`ESP32`, `esp32c3`, `esp32c6`, `esp32s3`, `esp8266`, `exp32s2` — překlep v `zonio_app`), mapování na `viz/graph_*.json` a profilů desek z `espressif-board-capabilities.v1.json` + `zonio_app/wiki/` s rozlišením oficiální desky (`esp32-c6-devkitc-1-v1.2`, pro `hatchery` `provisional-board-match`) od profilů třetích stran (`lolin-s2-mini-project-profile` s GPIO26–32 obsazenými PSRAM/flash, `esp32-c3-super-mini-project-profile` bez odhadnutého headeru a s jediným I2C `Wire` sdíleným s `GPIO9` BOOT) a fallbacků (`Wemos D1 mini`, `S3 DevKit`, `ESP32-WROOM`). Navrhuje 4 třídy procedurálních 3D komponent (`BoardModelSpec`, `PeripheralModuleSpec`, `ProtoBoardSpec` s mřížkou `2,54 mm`, `DupontWireSpec` napojitelný na `ZonioUnitLinkDef`), `JsonUtility`-kompatibilní DTO s unikátním ID svorky `<unitId>:pin:<pinId>` sladěným s `ElectroTerminalDef` (`[[workshop-elektro]]`) a rozpad na 3 implementační tickety (`BoardCatalog` + DTO, Unity generátor desek/modulů/protoboardů, Dupont vodiče); všechny odhadnuté rozměry a `VisualScale` vůči `ZonioDesk3D` jsou „návrh, nezměřeno“.
 - **Procedurální 3D generátor desek, modulů a protoboardů v Unity (Krok 2, `WI-052`):** `ZonioWorkshopClient.FetchBoardCatalogRoutine()` stahuje `GET /v0/zonio/board-catalog` jen v Realitě 1 (v Realitě 2 se nevolá, při `404`/chybě bezpečný fallback). `ZonioBoardMeshBuilder` (`VisualScale = 8.0f`, rozměry `návrh, nezměřeno`) předalokovává sdílený cube/cylinder mesh a sdílené materiály (`ShadowCastingMode.Off`, bez koliderů, úklid v `Dispose()`), staví `BoardModelSpec` (DPS podle `pcbColorHex`, `usb-c`/`micro-usb` na `-Z`, `RF_Shield` na `+Z`, stavová LED podle `lifecycleState`, `BootButton`, pinové lišty `2,54 mm`), `PeripheralModuleSpec` a `ProtoBoardSpec` a počítá světové souřadnice svorek `<unitId>:pin:<pinId>` / `<unitId>:<subComponentId>:pin:<pinId>` přístupné přes `ZonioUnitAssembler.TryGetTerminalPosition`; `ZonioDesk3D` přidává na `Tabletop` montážní podložku `AssemblyPad` a dokovací zónu (`DeskSurfaceY = 0.82f`, `návrh, nezměřeno`). V `measure-reality1.ps1` (1080p `i3-1215U`/UHD): patro 0 `P95 = 3.006 ms`, patro 5 `P95 = 2.731 ms`, `PeakWorkingSet64 = 315.0 MB` (`writeCount = 0`); `measure-reality1-assembly.ps1` ověřil `board-catalog -> 200` a `createStatus`/`removeStatus = confirmed`, ale narazil na `linkStatus = rejected` kvůli chybějícímu `link.create` v `mock-zonio-upstream.mjs` po `WI-046` (řeší navazující `WI-053`).
 - **Dupont vodiče a plné ověření sestavení (Krok 3, `WI-053`):** `ZonioDupontWireRenderer` (`IDisposable`, sdílený cube/cylinder mesh a předalokované signální materiály, `ShadowCastingMode.Off`, bez koliderů, rozměry a `DefaultSegments = 10` `návrh, nezměřeno`) vykresluje deterministické `DupontWireSpec` kvadratické Bézierovy oblouky s M/F koncovkami uvnitř jednotky (deska `<unitId>:pin:<pinId>` <-> moduly / napájecí lišty protoboardu `<unitId>:<subComponentId>:pin:<pinId>`) i mezi jednotkami na patře pro `ZonioUnitLinkDef` (`hatchery_c6` -> `pwm_tester_s2`, signál + `gnd`) při zachování `Link_<linkId>` a `ActiveLinkVisualCount`; `ZonioUnitAssembler` vystavuje `ActiveDupontWireCount` a `ZonioBuildPanel` jej zobrazuje v `_capText` (`| Wires: <N>`) při zachování skrytí v Realitě 2. `tools/whatif-workshop/mock-zonio-upstream.mjs` nově obsluhuje `link.create` a `link.remove`, takže kompletní 1080p `measure-reality1-assembly.ps1` prošel se všemi 5 kroky (`createStatus`/`linkStatus`/`removeStatus = confirmed`, `NEW_RUN` `run_002`, Realita 2 `enabled=false`, patro 0 `P95 = 3.049 ms`, patro 5 `P95 = 2.593 ms`, `PeakWorkingSet64 = 317.45 MB`) a `measure-reality1.ps1` (`writeCount = 0`, `3.007` / `2.555 ms`, `313.73 MB`).
+
+## HUD bez alokací za snímek a nápověda pod konzolí (WI-070, 2026-12-02)
+- **Zdroj gen0 byl `WorkshopHud.OnGUI`, ne konzole:** bisect (dočasný přepínač) HUD OFF 23/23 gen0 kolekcí (patro 0/5) proti 72/88; `ElevatorPanel.OnGUI` beze změny (hráč na spawnu je mimo dosah dveří). Vyvrací podezření z [[workshop-console]] (WI-056 +30 % gen0).
+- `WorkshopHud`: `useGUILayout = false` (jen pevné `Rect`), text v poli `GUIContent` přestavěný jen při změně patra/pásu/výšky/WS/`LastClockUtc`/`Boot.Status` (`UpdateHudTextIfNeeded`); `ElevatorPanel` obdobně (`UpdateLabelsIfNeeded`). Spodní nápověda „WASD …“ se nekreslí při `Boot.Console.IsOpen`.
+- Změřeno reviewerem (A/B/A, jedno okno, 1080p i3-1215U/UHD): gen0 main 94/113 a 96/111 → větev 20/23 (−79 %); P95 3.190/2.856 ms proti 3.391–3.240/2.847–2.973 ms (bez regrese). Oracle `console-basic.json` PASS 37/37. Review `agent_pool/shared/reviews/WI-070.md`.
+- Pasti: build musí odpovídat zdroji (worker WI-070 měřil build starší než poslední úpravu; od WI-073 to hlídá otisk `whatif-build-stamp.json` — `run-lab`/`measure-reality1*` na starém buildu = INVALID RUN, [[workshop-qa-lab]] § Otisk); `gc_gen0/1/2_collections` jsou v `frametime.json` vždy stejné — Unity Boehm GC není generační, číslo = kolekce celkem (`WorkshopAutomation.cs:352-376`). Viz [[workshop-qa-lab]].

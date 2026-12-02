@@ -3150,7 +3150,7 @@
       "title": "Dílna server: per-unit telemetrie z fw-lab + POST /v0/zonio/units/{id}/control (WI-057 A)",
       "phase": "W3",
       "priority": "P1",
-      "status": "review",
+      "status": "done",
       "dependencies": [
         "WI-055"
       ],
@@ -3175,7 +3175,8 @@
       "write_scope": "src/WhatIf.Workshop.Server/**, tests/WhatIf.Workshop.Server.Tests/**, tools/whatif-workshop/telemetry-check.ps1",
       "risks": "WorkshopServerHost.cs sdílí s WI-056 (log tail) — jiné endpointy, merge řeší orchestrátor.",
       "evidence": [
-        "agent_pool/agents/claude/outbox/20261201T210428124713Z_WI-064.md"
+        "agent_pool/agents/claude/outbox/20261201T210428124713Z_WI-064.md",
+        "agent_pool/shared/reviews/WI-064.md"
       ],
       "dispatch": {
         "job_id": "20261201T210428124713Z_WI-064",
@@ -3186,14 +3187,15 @@
         "started_at": "2026-12-01T21:05:40Z",
         "completed_at": "2026-12-01T21:24:54Z"
       },
-      "evidence_branch": "agent/claude/WI-064"
+      "reviewer": "claude-opus-orchestrator",
+      "reviewed_at": "2026-12-02T12:12:33Z"
     },
     {
       "id": "WI-065",
       "title": "Dílna klient: příjem per-unit telemetrie, štítek jednotky a //values (WI-057 B)",
       "phase": "W3",
       "priority": "P1",
-      "status": "in_progress",
+      "status": "review",
       "dependencies": [
         "WI-056"
       ],
@@ -3220,10 +3222,11 @@
         "job_id": "20261201T223531361657Z_WI-065",
         "agent": "claude",
         "model": "sonnet",
-        "status": "running",
+        "status": "complete",
         "created_at": "2026-12-01T22:35:31Z",
         "started_at": "2026-12-01T22:36:48Z",
-        "reworked_at": "2026-12-02T00:03:43Z"
+        "reworked_at": "2026-12-02T00:03:43Z",
+        "completed_at": "2026-12-02T00:39:07Z"
       },
       "history": [
         {
@@ -3243,7 +3246,11 @@
           ],
           "rework": true
         }
-      ]
+      ],
+      "evidence": [
+        "agent_pool/agents/claude/outbox/20261201T223531361657Z_WI-065_rework1.md"
+      ],
+      "evidence_branch": "agent/claude/WI-065"
     },
     {
       "id": "WI-066",
@@ -3387,7 +3394,7 @@
       "title": "Push místo pull: brief-graph-check.py / make-prompt.py vypíšou dopad vlastněných cest (code-graph, reviews, follow-ups)",
       "phase": "W3",
       "priority": "P1",
-      "status": "in_progress",
+      "status": "done",
       "dependencies": [],
       "role": "Implementation",
       "effort": "M",
@@ -3413,10 +3420,11 @@
         "job_id": "20261201T213818339847Z_WI-069",
         "agent": "claude",
         "model": "sonnet",
-        "status": "running",
+        "status": "complete",
         "created_at": "2026-12-01T21:38:18Z",
         "started_at": "2026-12-01T21:40:28Z",
-        "reworked_at": "2026-12-02T00:03:43Z"
+        "reworked_at": "2026-12-02T00:03:43Z",
+        "completed_at": "2026-12-02T00:14:55Z"
       },
       "history": [
         {
@@ -3454,7 +3462,229 @@
           ],
           "rework": true
         }
-      ]
+      ],
+      "evidence": [
+        "agent_pool/agents/claude/outbox/20261201T213818339847Z_WI-069.md",
+        "agent_pool/shared/reviews/WI-069.md"
+      ],
+      "reviewer": "claude-opus-orchestrator",
+      "reviewed_at": "2026-12-02T00:43:41Z"
+    },
+    {
+      "phase": "W3",
+      "priority": "P2",
+      "status": "done",
+      "preferred_agent": "claude",
+      "evidence": [
+        "agent_pool/agents/claude/outbox/20261202T005611387414Z_WI-070.md",
+        "agent_pool/shared/reviews/WI-070.md"
+      ],
+      "id": "WI-070",
+      "title": "Dílna HUD: bez per-frame alokací v OnGUI a nápověda nepřekrývá konzoli",
+      "dependencies": [],
+      "role": "Implementation",
+      "effort": "S",
+      "goal": "Najít a odstranit zdroj gen0 GC v Dílně mimo konzoli (WI-065 bisect: konzole zdrojem není; podezřelý WorkshopHud.OnGUI / ElevatorPanel.OnGUI, hypotéza neměřeno) a skrýt spodní nápovědu HUD při otevřené konzoli (follow-up WI-056).",
+      "scope": [
+        "engine-unity Workshop: WorkshopHud.cs, ElevatorPanel.cs; měření measure-reality1.ps1 A/B/A."
+      ],
+      "acceptance": [
+        "Bisect s dočasným (necommitnutým) přepínačem změří, zda WorkshopHud.OnGUI / ElevatorPanel.OnGUI zvyšují gen0 (measure-reality1.ps1, jedno okno, čísla v outboxu); je-li zdrojem, text HUD se staví jen při změně stavu (cache) a A/B/A (A = main, B = větev) ukáže gen0 B < A v patře 0 i 5; není-li, outbox to doloží měřením a kód HUD se mění jen podle bodu 2.",
+        "Spodní nápověda HUD (WASD …) se při otevřené konzoli (ConsoleView.IsOpen) nekreslí; screenshot z oracle běhu console-basic.json na -Upstream viz s otevřenou konzolí bez překryvu vstupního řádku.",
+        "P95 measure-reality1.ps1 bez regrese > 10 % proti A ve stejném okně (práh návrh, nezměřeno).",
+        "build-client.ps1, check.ps1, verify-hygiene.ps1, branch-scope.py exit 0."
+      ],
+      "verification": [
+        "Orchestrátor sám spustí console-basic.json na živém viz, prohlédne screenshot a porovná A/B/A z outboxu s jedním vlastním během B."
+      ],
+      "preferred_model": "sonnet",
+      "write_scope": "engine-unity/WhatIf/Assets/Scripts/Workshop/WorkshopHud.cs, engine-unity/WhatIf/Assets/Scripts/Workshop/ElevatorPanel.cs",
+      "risks": "Zdroj gen0 nemusí být v HUD (pak jen měření). GPU (Unity build, měření).",
+      "dispatch": {
+        "job_id": "20261202T005611387414Z_WI-070",
+        "agent": "claude",
+        "model": "sonnet",
+        "status": "complete",
+        "created_at": "2026-12-02T00:56:11Z",
+        "started_at": "2026-12-02T00:57:22Z",
+        "completed_at": "2026-12-02T01:22:37Z"
+      },
+      "reviewer": "claude-opus-orchestrator",
+      "reviewed_at": "2026-12-02T01:39:15Z"
+    },
+    {
+      "phase": "W3",
+      "priority": "P2",
+      "status": "done",
+      "preferred_agent": "claude",
+      "evidence": [
+        "agent_pool/agents/claude/outbox/20261202T005614064503Z_WI-071.md",
+        "agent_pool/shared/reviews/WI-071.md"
+      ],
+      "id": "WI-071",
+      "title": "Znalostní vrstva: holý název C# symbolu vrátí zdrojový .cs v top 5; test-zonio-preflight v test.ps1",
+      "dependencies": [],
+      "role": "Implementation",
+      "effort": "S",
+      "goal": "rag-query na dotaz = holý název symbolu (ZonioControlClient, WorkshopBootstrap) vrací v top 5 briefy WI-038/046 místo definujícího .cs (follow-up review WI-068/069); test-zonio-preflight.ps1 (37 kontrol, WI-067) neběží v check.ps1.",
+      "scope": [
+        "tools/knowledge ranking (rag-query.js / build-rag-index.js) + evaluační případy; scripts/test.ps1 runner."
+      ],
+      "acceptance": [
+        "Dotaz rovný názvu C# typu, který je v code-graphu, vrátí definující .cs v top 5: nové případy v rag-evaluation.v1.json aspoň pro ZonioControlClient, WorkshopBootstrap, ConsoleView a jeden typ mimo Dílnu; evaluate_rag.py všechny případy pass (žádná regrese).",
+        "Test jednotky pro nové pravidlo rankingu (fixtura nebo existující test) a popis pravidla v tools/knowledge/README.md.",
+        "scripts/test.ps1 spouští tools/whatif-workshop/test-zonio-preflight.ps1 jako runner; check.ps1 exit 0 s o jeden runner víc.",
+        "check.ps1, verify-hygiene.ps1, branch-scope.py exit 0."
+      ],
+      "verification": [
+        "Orchestrátor sám spustí evaluate_rag.py, rag-query na 4 názvy a check.ps1."
+      ],
+      "preferred_model": "sonnet",
+      "write_scope": "tools/knowledge/rag-query.js, tools/knowledge/build-rag-index.js, tools/knowledge/_lib/**, tools/knowledge/rag-evaluation.v1.json, tools/knowledge/test_rag_symbol_rank.py, tools/knowledge/fixtures/symbol-rank/**, tools/knowledge/README.md, scripts/test.ps1",
+      "risks": "Bonus pro soubor nesmí přebít obsahové dotazy (proto evaluace všech případů).",
+      "dispatch": {
+        "job_id": "20261202T005614064503Z_WI-071",
+        "agent": "claude",
+        "model": "sonnet",
+        "status": "complete",
+        "created_at": "2026-12-02T00:56:14Z",
+        "started_at": "2026-12-02T00:57:18Z",
+        "completed_at": "2026-12-02T01:12:39Z"
+      },
+      "reviewer": "claude-opus-orchestrator",
+      "reviewed_at": "2026-12-02T01:27:51Z"
+    },
+    {
+      "phase": "W3",
+      "priority": "P2",
+      "status": "todo",
+      "preferred_agent": "claude",
+      "evidence": [],
+      "id": "WI-072",
+      "title": "Dílna: jednotka Zonio se staví na slot, ne na (0,0,0); screenshot štítku v oraclu",
+      "dependencies": [
+        "WI-065"
+      ],
+      "role": "Implementation",
+      "effort": "S",
+      "goal": "//spawn posílá placement.x/z = roh slotu a server drží (0,0,0) pro f0-s0; jednotka se kreslí mimo budovu a štítek není v žádném záběru (outbox WI-065 rework 1). Opravit převod slot → placement → svět a doplnit do console-values.json teleport + screenshot štítku.",
+      "scope": [
+        "engine-unity Workshop: ZonioUnitAssembler / ConsoleActions spawn, oracle console-values.json; server jen čtení."
+      ],
+      "acceptance": [
+        "Po //spawn weather je deska jednotky uvnitř obdélníku slotu (SlotDef x..x+width, z..z+depth) v souřadnicích budovy; důkaz v UI logu (pozice) a screenshot štítku z oracle console-values.json (krok teleport k jednotce).",
+        "Mutant (placement ignoruje slot) FAIL; -Upstream none INVALID RUN.",
+        "build-client.ps1, check.ps1, verify-hygiene.ps1, branch-scope.py exit 0."
+      ],
+      "verification": [
+        "Orchestrátor sám spustí console-values.json na živém viz a prohlédne screenshot štítku."
+      ],
+      "preferred_model": "sonnet",
+      "write_scope": "engine-unity/WhatIf/Assets/Scripts/Workshop/ZonioUnitAssembler.cs, engine-unity/WhatIf/Assets/Scripts/Workshop/Console/ConsoleActions.cs, tools/whatif-workshop/oracle/console-values.json",
+      "risks": "Příčina může být na serveru (placement) — pak outbox a navazující ticket. GPU."
+    },
+    {
+      "phase": "W3",
+      "priority": "P2",
+      "status": "done",
+      "preferred_agent": "claude",
+      "evidence": [
+        "agent_pool/agents/claude/outbox/20261202T014611971747Z_WI-073.md",
+        "agent_pool/shared/reviews/WI-073.md"
+      ],
+      "id": "WI-073",
+      "title": "Dílna QA: měření a lab odmítnou build starší než zdroj (otisk zdrojů z build-client.ps1)",
+      "dependencies": [],
+      "role": "Implementation",
+      "effort": "S",
+      "goal": "Review WI-070: worker měřil A/B/A na buildu, jehož Assembly-CSharp.dll (02:04) byl starší než poslední úprava WorkshopHud.cs (02:11) — čísla nebyla důkazem finálního kódu a reviewer musel přebuildovat. build-client.ps1 zapíše otisk (SHA-256) klientských zdrojů vedle exe; run-lab.ps1 a measure-reality1*.ps1 ho přepočítají a při neshodě skončí INVALID RUN / chybou se jménem změněného souboru.",
+      "scope": [
+        "tools/whatif-workshop build/measure/lab skripty + hermetický test + runner v scripts/test.ps1; řádek do skillu wi-qa."
+      ],
+      "acceptance": [
+        "build-client.ps1 zapíše do adresáře buildu soubor s otiskem (SHA-256 přes setříděné relativní cesty + obsah) zdrojů klienta (engine-unity/WhatIf/Assets/Scripts/**, Assets/Editor/**, *.asmdef, src/WhatIf.Workshop/**/*.cs; bez Workshop.unity, který build mění) a git HEAD; čas výpočtu v outboxu.",
+        "run-lab.ps1 (i s -NoBuild a -DryRun), measure-reality1.ps1 a measure-reality1-assembly.ps1 otisk před spuštěním klienta ověří: shoda = pokračuje a zapíše otisk do run-info/výstupu; neshoda nebo chybějící otisk = run-lab INVALID RUN (exit 3), measure skript throw; hláška jmenuje aspoň jeden změněný soubor a příkaz build-client.ps1. Přepínač -AllowStaleBuild jen s varováním v run-info.",
+        "Hermetický test tools/whatif-workshop/test-build-stamp.ps1 (scratch v artifacts/tmp, bez Unity): shoda, změna .cs, nový .cs, chybějící otisk, změna Workshop.unity bez vlivu; runner v scripts/test.ps1.",
+        "Reviewer sám: build-client.ps1, run-lab.ps1 -DryRun projde; přidá komentář do WorkshopHud.cs bez buildu → run-lab -DryRun INVALID RUN se jménem souboru; check.ps1, verify-hygiene.ps1, branch-scope.py exit 0."
+      ],
+      "verification": [
+        "Orchestrátor sám: build-client.ps1, run-lab -DryRun (shoda), úprava .cs bez buildu (INVALID RUN), check.ps1."
+      ],
+      "preferred_model": "sonnet",
+      "write_scope": "tools/whatif-workshop/build-client.ps1, tools/whatif-workshop/env.ps1, tools/whatif-workshop/build-stamp.ps1, tools/whatif-workshop/run-lab.ps1, tools/whatif-workshop/measure-reality1.ps1, tools/whatif-workshop/measure-reality1-assembly.ps1, tools/whatif-workshop/test-build-stamp.ps1, scripts/test.ps1, .claude/skills/wi-qa/SKILL.md",
+      "risks": "Hash nad celým Assets by zahrnul soubory, které build mění (Workshop.unity) — proto jen skripty/asmdef. Jeden Unity build pro ověření (GPU krátce).",
+      "dispatch": {
+        "job_id": "20261202T014611971747Z_WI-073",
+        "agent": "claude",
+        "model": "sonnet",
+        "status": "complete",
+        "created_at": "2026-12-02T01:46:11Z",
+        "started_at": "2026-12-02T01:48:13Z",
+        "completed_at": "2026-12-02T02:02:54Z"
+      },
+      "reviewer": "claude-opus-orchestrator",
+      "reviewed_at": "2026-12-02T02:14:16Z"
+    },
+    {
+      "phase": "W3",
+      "priority": "P2",
+      "status": "done",
+      "preferred_agent": "claude",
+      "id": "WI-074",
+      "title": "check.ps1: časový test RG-207 SurfaceSector.Sample bez falešných pádů pod souběžnou zátěží (rozpočet 1,5 ms beze změny)",
+      "dependencies": [],
+      "role": "Implementation",
+      "effort": "XS",
+      "goal": "RG-207 `SurfaceSector.Sample median <= 1.5 ms` (tests/WhatIf.Planet.Surface.Tests/Program.cs:285-301) padá při souběžném check.ps1 (4 runnery naráz) a běžících workerech: WI-033, WI-039 (1,606 ms), WI-071 (1,849 ms); samostatně projde. Rozpočet zůstává, mění se jen odolnost měření.",
+      "scope": [
+        "tests/WhatIf.Planet.Surface.Tests/Program.cs, jen blok RG-207 timing."
+      ],
+      "acceptance": [
+        "Práh 1,5 ms beze změny; měření se opakuje až 3× (každé = medián 100 vzorků po warm-upu) a test projde, když aspoň jeden medián <= 1,5 ms; výstup vypíše všechny mediány (detail řádku Check). Hrubá regrese (všechny 3 > 1,5 ms) dál FAIL.",
+        "Ověření odolnosti: 3× check.ps1 za sebou při souběžném zatížení (např. druhý dotnet test běh / build-rag-index ve smyčce), RG-207 PASS ve všech; mediány do outboxu. Mutant: dočasně práh 0,01 ms → FAIL (necommitnout).",
+        "check.ps1, verify-hygiene.ps1, branch-scope.py exit 0."
+      ],
+      "verification": [
+        "Orchestrátor sám: check.ps1 pod souběžnou zátěží, mutant prahu."
+      ],
+      "preferred_model": "sonnet",
+      "write_scope": "tests/WhatIf.Planet.Surface.Tests/Program.cs",
+      "risks": "Nesmí zakrýt skutečnou regresi (proto min ze 3 mediánů, ne vyšší práh).",
+      "dispatch": {
+        "job_id": "20261202T014704642261Z_WI-074",
+        "agent": "claude",
+        "model": "sonnet",
+        "status": "complete",
+        "created_at": "2026-12-02T01:47:04Z",
+        "started_at": "2026-12-02T01:48:03Z",
+        "reworked_at": "2026-12-02T02:18:21Z",
+        "completed_at": "2026-12-02T02:30:52Z"
+      },
+      "history": [
+        {
+          "at": "2026-12-02T02:18:21Z",
+          "reason": "Medians not printed on PASS (Check detail only on FAIL) and no medians from controlled load in outbox; add always-printed INFO line, re-verify 3x check.ps1 under load",
+          "dispatch": {
+            "job_id": "20261202T014704642261Z_WI-074",
+            "agent": "claude",
+            "model": "sonnet",
+            "status": "complete",
+            "created_at": "2026-12-02T01:47:04Z",
+            "started_at": "2026-12-02T01:48:03Z",
+            "completed_at": "2026-12-02T02:00:22Z"
+          },
+          "evidence": [
+            "agent_pool/agents/claude/outbox/20261202T014704642261Z_WI-074.md"
+          ],
+          "rework": true
+        }
+      ],
+      "evidence": [
+        "agent_pool/agents/claude/outbox/20261202T014704642261Z_WI-074.md",
+        "agent_pool/shared/reviews/WI-074.md"
+      ],
+      "reviewer": "claude-opus-orchestrator",
+      "reviewed_at": "2026-12-02T02:35:49Z"
     }
   ],
   "pool_path": "agent_pool",
