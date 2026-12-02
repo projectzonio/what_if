@@ -132,3 +132,7 @@
 ## 2026-12-02 — WI-064 review, ZONIO-REQ-001 uzavřen (orchestrátor)
 
 - [[workshop-units]]: sekce „Per-unit telemetrie a ovládání jednotky (`WI-064`)“ a „Požadavky do zonio_app (ZONIO-REQ)“; `sources:` + `ZonioTelemetry.cs`, `ZonioTelemetryTests.cs`, `telemetry-check.ps1`, review WI-064, `agent_pool/shared/requests/README.md`, ZONIO-REQ-001, PROTOCOL-v0. Backlinky z [[workshop-console]], [[workshop-qa-lab]], [[external-tools-zonio]]. RAG případ `wi064-unit-telemetry`.
+
+## 2026-12-02 — WI-065 review kolo 2 (orchestrátor)
+
+- [[workshop-console]]: odstavec „`//values` a `//control` v klientu (`WI-065`)“; `sources:` + review WI-065, `console-values.json`, `ZonioModels.cs`, `ZonioUnitAssembler.cs`. RAG případ `wi065-values-control`.

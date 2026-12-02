@@ -838,6 +838,16 @@
         "src/WhatIf.Workshop.Server/ZonioTelemetry.cs"
       ],
       "top": 5
+    },
+    {
+      "id": "wi065-values-control",
+      "query": "konzole //values //control štítek jednotky telemetrie ZonioTelemetryText TelemetryVersion bme temp 18.5",
+      "expectedAny": [
+        "wiki/entity/workshop-console.md",
+        "agent_pool/shared/reviews/WI-065.md",
+        "tools/whatif-workshop/oracle/console-values.json"
+      ],
+      "top": 5
     }
   ]
 }
