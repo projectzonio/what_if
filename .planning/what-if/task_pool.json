@@ -3195,7 +3195,7 @@
       "title": "Dílna klient: příjem per-unit telemetrie, štítek jednotky a //values (WI-057 B)",
       "phase": "W3",
       "priority": "P1",
-      "status": "review",
+      "status": "done",
       "dependencies": [
         "WI-056"
       ],
@@ -3248,9 +3248,11 @@
         }
       ],
       "evidence": [
-        "agent_pool/agents/claude/outbox/20261201T223531361657Z_WI-065_rework1.md"
+        "agent_pool/agents/claude/outbox/20261201T223531361657Z_WI-065_rework1.md",
+        "agent_pool/shared/reviews/WI-065.md"
       ],
-      "evidence_branch": "agent/claude/WI-065"
+      "reviewer": "claude-opus-orchestrator",
+      "reviewed_at": "2026-12-02T12:24:19Z"
     },
     {
       "id": "WI-066",
@@ -3278,7 +3280,7 @@
       ],
       "preferred_agent": "claude",
       "preferred_model": "sonnet",
-      "write_scope": "engine-unity/WhatIf/Assets/Scripts/Workshop/Dashboard/**, engine-unity/WhatIf/Assets/Scripts/Workshop/Console/Commands/Dash*.cs, tools/whatif-workshop/oracle/console-dash*.json",
+      "write_scope": "engine-unity/WhatIf/Assets/Scripts/Workshop/Dashboard/**, engine-unity/WhatIf/Assets/Scripts/Workshop/Console/Commands/Dash*.cs, tools/whatif-workshop/oracle/console-dash*.json, engine-unity/WhatIf/Assets/Scripts/Workshop/Console/ConsoleCommands.cs",
       "risks": "Rozsah obrazovky (co přesně ukazuje dashboard Zonio app) — návrh v briefu, odchylky do outboxu. GPU.",
       "evidence": []
     },
@@ -3580,7 +3582,7 @@
         "Orchestrátor sám spustí console-values.json na živém viz a prohlédne screenshot štítku."
       ],
       "preferred_model": "sonnet",
-      "write_scope": "engine-unity/WhatIf/Assets/Scripts/Workshop/ZonioUnitAssembler.cs, engine-unity/WhatIf/Assets/Scripts/Workshop/Console/ConsoleActions.cs, tools/whatif-workshop/oracle/console-values.json",
+      "write_scope": "engine-unity/WhatIf/Assets/Scripts/Workshop/ZonioUnitAssembler.cs, engine-unity/WhatIf/Assets/Scripts/Workshop/Console/ConsoleActions.cs, tools/whatif-workshop/oracle/console-values.json, tools/whatif-workshop/oracle/console-values-unreadable.json, tools/whatif-workshop/oracle/console-values-light.json",
       "risks": "Příčina může být na serveru (placement) — pak outbox a navazující ticket. GPU."
     },
     {

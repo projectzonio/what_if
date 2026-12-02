@@ -143,7 +143,7 @@
 - Řádek gen0 z WI-056 (`ConsoleView.cs`/`ConsoleRegistry.cs`) vyvrácen bisectem WI-065 (konzole zdroj není) → měření a oprava HUD = WI-070.
 - HUD nápověda přes vstup konzole → WI-070. Jednotka na `(0,0,0)` místo slotu → WI-072 (po WI-065).
 - Holé názvy symbolů v `rag-query` → WI-071; `test-zonio-preflight.ps1` do `scripts/test.ps1` → WI-071.
-- Po merge WI-065: `oracle/console-basic.json:43` (zástupný text `//values`); `console-values-unreadable.json` po opravě ZONIO-REQ-001 nahradit scénářem „light ok“.
+- [x] (orchestrátor 2026-12-02, po merge WI-065) `oracle/console-basic.json:43` → `popup~Telemetrie`, na main PASS 37/37. `console-values-unreadable.json` → `console-values-light.json` v rámci WI-072.
 - WI-066: závislost na WI-065 ponechána (potřebuje klientské DTO telemetrie z WI-065); WI-065 se merguje až po WI-064 `done`.
 
 ## Z review WI-070/WI-071 (2026-12-02)
@@ -153,3 +153,9 @@
 - Nit: `tools/knowledge/rag-query.js` `module.exports` uvádí `search` dvakrát.
 - `ElevatorPanel` s aktivním panelem (u dveří) nezměřen (gen0/P95) — po WI-072 (jednotka na slotu) přidat do měření teleport ke dveřím.
 - `measure-reality1*.ps1` ověřují otisk buildu (WI-073) až po `env.ps1` → `Use-NotebookSlot`; throw na starém buildu i úspěšný běh nechá `.git/nightracer-slot.lock`, další běh ho uklidí jako „stale (process gone)“ (review WI-073). Návrh: otisk ověřit před převzetím slotu; uvolnění slotu je společné s race_game `measure-lock.ps1` (nevlastní what_if sám — ověřit).
+
+## Z review WI-064 / WI-065 kolo 2, ZONIO-REQ-001 (2026-12-02)
+- `zonio-preflight-selftest` (`test-zonio-preflight.ps1:74-78`, `:205-207`) závisí na stavu `artifacts/wi015/build`: exe bez `whatif-build-stamp.json` (build před WI-073) → `run-lab -DryRun` exit 3 a check na main FAIL 44/45 (změřeno 2026-12-02 na main; po `build-client.ps1` 45/45). Návrh: selftest předá neexistující `-Exe`, nebo `-DryRun` hlásí stav otisku bez exit 3.
+- Nit: kódový throttle `zonio-unit-telemetry` 250 ms (`ZonioUnitRegistry.DeltaThrottleMs`) nemá unit test a živě se neuplatní (kadence upstreamu ~2 s, review WI-064). Test s fake clockem při další změně registru.
+- Retained zprávy fw-lab u nové jednotky stejného `<family>/<n>` (outbox WI-064, neměřeno) — trvá.
+- Zonio (jen informace, ne náš zápis): lab `link-bridge` radar→light je s light v4 mrtvý (zonio wiki `crypto-protocol-v2-chip-id-nonce.md`); `worlds/grow-tent-mvp.json` opraven u nich (`242a654`). Týká se what_if, až Dílna bude linkovat světlo na radar (`POST /v0/zonio/links` `link_bridge`).

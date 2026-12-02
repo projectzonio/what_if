@@ -40,7 +40,7 @@
 
     { "type": "type", "text": "//values {lastUnit}", "note": "the id of the unit just built, as the chat printed it" },
     { "type": "key", "key": "Return" },
-    { "type": "expect", "timeoutS": 5, "checks": [ "popupOpen=true", "popup~Jednotka:", "popup~weather", "popup~Telemetrie jednotky zatím není (WI-057)", "chat~OK values" ] },
+    { "type": "expect", "timeoutS": 5, "checks": [ "popupOpen=true", "popup~Jednotka:", "popup~weather", "popup~Telemetrie", "chat~OK values" ] },
     { "type": "screenshot", "name": "05-values-popup" },
     { "type": "key", "key": "Escape" },
 
