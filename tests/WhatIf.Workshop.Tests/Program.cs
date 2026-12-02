@@ -56,6 +56,7 @@ internal static class Program
         TestModuleRegistrySwappingAndErrors();
         TestTeleportElevator();
         TestSystemClock();
+        TestKartTrack();
 
         Console.WriteLine(_failures == 0
             ? "ALL WhatIf.Workshop.Tests PASSED"
@@ -118,7 +119,9 @@ internal static class Program
             typeof(ModuleBinding),
             typeof(ModuleSelection),
             typeof(ElevatorRequest),
-            typeof(ElevatorResult)
+            typeof(ElevatorResult),
+            typeof(PitBoxDef),
+            typeof(KartTrackDef)
         };
         bool allSerializablePublicFieldsOnly = true;
         string badDto = "";
@@ -789,6 +792,179 @@ internal static class Program
     private static bool Near(double a, double b)
     {
         return Math.Abs(a - b) < 1e-7;
+    }
+
+    private static void TestKartTrack()
+    {
+        string jsonPath = Path.Combine(FindRepoRoot(), "data", "workshop", "building.skyscraper.v0.json");
+        BuildingSpec spec = JsonSerializer.Deserialize<BuildingSpec>(
+            File.ReadAllText(jsonPath), new JsonSerializerOptions { IncludeFields = true });
+        BuildingDef building = BuildingGenerator.Generate(spec);
+        FloorDef hall = null;
+        foreach (FloorDef f in building.floors)
+        {
+            if (f.bandId == "karting") { hall = f; break; }
+        }
+        Check("Skyscraper has karting floor", hall != null, $"floor={hall?.index}");
+        if (hall == null) return;
+
+        KartTrackDef t1 = KartTrackGenerator.Generate(building, hall);
+        KartTrackDef t2 = KartTrackGenerator.Generate(building, hall);
+
+        bool same = t1.centerlineX.Length == t2.centerlineX.Length
+            && t1.centerlineZ.Length == t2.centerlineZ.Length
+            && Math.Abs(t1.lengthMeters - t2.lengthMeters) < 1e-4f;
+        for (int i = 0; same && i < t1.centerlineX.Length; i++)
+        {
+            if (Math.Abs(t1.centerlineX[i] - t2.centerlineX[i]) > 1e-5f
+                || Math.Abs(t1.centerlineZ[i] - t2.centerlineZ[i]) > 1e-5f)
+            {
+                same = false;
+            }
+        }
+        Check("KartTrack deterministic", same, $"len1={t1.lengthMeters:F2}, len2={t2.lengthMeters:F2}");
+
+        int n = t1.centerlineX.Length;
+        bool closed = n >= 16
+            && Math.Abs(t1.centerlineX[0] - t1.centerlineX[n - 1]) < 1e-5f
+            && Math.Abs(t1.centerlineZ[0] - t1.centerlineZ[n - 1]) < 1e-5f;
+        Check("KartTrack closed loop & width 6 m", closed && Math.Abs(t1.width - 6f) < 1e-5f, $"points={n}, width={t1.width:F2}");
+
+        float minClearance = t1.width * 0.5f + t1.barrierHeight + KartTrackGenerator.DefaultExtraClearanceMeters;
+        float minWallDist = float.MaxValue;
+        float minCoreDist = float.MaxValue;
+        double cx0 = building.core.x, cz0 = building.core.z;
+        double cx1 = cx0 + building.core.width, cz1 = cz0 + building.core.depth;
+
+        for (int i = 0; i < n; i++)
+        {
+            float x = t1.centerlineX[i], z = t1.centerlineZ[i];
+            float dw = Math.Min(Math.Min(x, (float)building.width - x), Math.Min(z, (float)building.depth - z));
+            if (dw < minWallDist) minWallDist = dw;
+
+            float dxCore = (float)Math.Max(0.0, Math.Max(cx0 - x, x - cx1));
+            float dzCore = (float)Math.Max(0.0, Math.Max(cz0 - z, z - cz1));
+            float dCore = (float)Math.Sqrt(dxCore * dxCore + dzCore * dzCore);
+            if (dCore < minCoreDist) minCoreDist = dCore;
+        }
+        Check("KartTrack perimeter clearance >= 5.5 m", minWallDist >= minClearance - 1e-4f, $"minWall={minWallDist:F2}");
+        Check("KartTrack core clearance >= 5.5 m", minCoreDist >= minClearance - 1e-4f, $"minCore={minCoreDist:F2}");
+
+        int segCount = n - 1;
+        float[] cumLen = new float[n];
+        float maxSegLen = 0f;
+        for (int i = 0; i < segCount; i++)
+        {
+            float dx = t1.centerlineX[i + 1] - t1.centerlineX[i];
+            float dz = t1.centerlineZ[i + 1] - t1.centerlineZ[i];
+            float segLen = (float)Math.Sqrt(dx * dx + dz * dz);
+            if (segLen > maxSegLen) maxSegLen = segLen;
+            cumLen[i + 1] = cumLen[i] + segLen;
+        }
+        Check("KartTrack max segment <= 2 m", maxSegLen <= 2f + 1e-4f, $"maxSeg={maxSegLen:F3}");
+
+        float totalArc = cumLen[segCount];
+        float minNonAdjDist = float.MaxValue;
+        for (int i = 0; i < segCount; i++)
+        {
+            float si = 0.5f * (cumLen[i] + cumLen[i + 1]);
+            for (int j = i + 1; j < segCount; j++)
+            {
+                float sj = 0.5f * (cumLen[j] + cumLen[j + 1]);
+                float arcDiff = Math.Min(sj - si, totalArc - (sj - si));
+                if (arcDiff <= 12f) continue;
+                float d = SegmentDistance(
+                    t1.centerlineX[i], t1.centerlineZ[i], t1.centerlineX[i + 1], t1.centerlineZ[i + 1],
+                    t1.centerlineX[j], t1.centerlineZ[j], t1.centerlineX[j + 1], t1.centerlineZ[j + 1]);
+                if (d < minNonAdjDist) minNonAdjDist = d;
+            }
+        }
+        Check("KartTrack no self-intersection (non-adj > width)", minNonAdjDist > t1.width, $"minNonAdj={minNonAdjDist:F2}");
+
+        var noCoreBuilding = new BuildingDef { id = building.id, width = building.width, depth = building.depth, core = null };
+        KartTrackDef tNoCore = KartTrackGenerator.Generate(noCoreBuilding, hall);
+        Check("KartTrack supports null building.core", tNoCore != null && tNoCore.lengthMeters > 100f, $"{tNoCore?.lengthMeters:F2}");
+
+        PitBoxDef pit = t1.pitBox;
+        bool pitInsideHall = pit.x >= minClearance - 1e-4f && pit.z >= minClearance - 1e-4f
+            && pit.x + pit.width <= (float)building.width - minClearance + 1e-4f
+            && pit.z + pit.depth <= (float)building.depth - minClearance + 1e-4f;
+        bool spawnInPit = pit.spawnX >= pit.x && pit.spawnX <= pit.x + pit.width
+            && pit.spawnZ >= pit.z && pit.spawnZ <= pit.z + pit.depth;
+        Check("KartTrack pitBox inside hall & spawn inside pitBox", pitInsideHall && spawnInPit,
+            $"pit=({pit.x:F1},{pit.z:F1},{pit.width:F1}x{pit.depth:F1}) spawn=({pit.spawnX:F1},{pit.spawnZ:F1})");
+
+        ShaftDef e1 = null;
+        foreach (ShaftDef s in building.core.shafts)
+        {
+            if (s.kind == ShaftKinds.Elevator && (s.id == "e1" || e1 == null))
+            {
+                e1 = s;
+                if (s.id == "e1") break;
+            }
+        }
+        bool hasWalkway = e1 != null && t1.walkwayX != null && t1.walkwayX.Length >= 2 && t1.walkwayX.Length == t1.walkwayZ.Length;
+        bool walkwayEndpointsOk = hasWalkway
+            && Math.Abs(t1.walkwayX[0] - (float)e1.landingX) < 1e-3f
+            && Math.Abs(t1.walkwayZ[0] - (float)e1.landingZ) < 1e-3f
+            && t1.walkwayX[t1.walkwayX.Length - 1] >= pit.x && t1.walkwayX[t1.walkwayX.Length - 1] <= pit.x + pit.width
+            && t1.walkwayZ[t1.walkwayZ.Length - 1] >= pit.z && t1.walkwayZ[t1.walkwayZ.Length - 1] <= pit.z + pit.depth;
+
+        float minWalkTrackDist = float.MaxValue;
+        float minWalkWallDist = float.MaxValue;
+        if (hasWalkway)
+        {
+            float doorHalf = t1.pitEntryWidth * 0.5f;
+            float doorCenter = pit.spawnX;
+            float gateZ = pit.z + pit.depth;
+            (float x0, float z0, float x1, float z1)[] pitWalls =
+            {
+                (pit.x, gateZ, Math.Max(pit.x, doorCenter - doorHalf), gateZ),
+                (Math.Min(pit.x + pit.width, doorCenter + doorHalf), gateZ, pit.x + pit.width, gateZ),
+                (pit.x, pit.z - t1.barrierHeight, pit.x, gateZ),
+                (pit.x + pit.width, pit.z - t1.barrierHeight, pit.x + pit.width, gateZ)
+            };
+            for (int w = 0; w < t1.walkwayX.Length - 1; w++)
+            {
+                float wx0 = t1.walkwayX[w], wz0 = t1.walkwayZ[w];
+                float wx1 = t1.walkwayX[w + 1], wz1 = t1.walkwayZ[w + 1];
+                for (int i = 0; i < segCount; i++)
+                {
+                    float d = SegmentDistance(wx0, wz0, wx1, wz1,
+                        t1.centerlineX[i], t1.centerlineZ[i], t1.centerlineX[i + 1], t1.centerlineZ[i + 1]);
+                    if (d < minWalkTrackDist) minWalkTrackDist = d;
+                }
+                foreach (var pw in pitWalls)
+                {
+                    float d = SegmentDistance(wx0, wz0, wx1, wz1, pw.x0, pw.z0, pw.x1, pw.z1);
+                    if (d < minWalkWallDist) minWalkWallDist = d;
+                }
+            }
+        }
+        Check("KartTrack walkway from elevator landing to pitBox crosses no track/barrier",
+            walkwayEndpointsOk && minWalkTrackDist > t1.width * 0.5f + 0.5f && minWalkWallDist > 0.5f,
+            $"endpoints={walkwayEndpointsOk} minTrackDist={minWalkTrackDist:F2} minPitWallDist={minWalkWallDist:F2}");
+
+        Console.WriteLine($"INFO KartTrack lengthMeters={t1.lengthMeters:F2} minWall={minWallDist:F2} minCore={minCoreDist:F2} minNonAdj={minNonAdjDist:F2}");
+    }
+
+    private static float SegmentDistance(float ax, float az, float bx, float bz, float cx, float cz, float dx, float dz)
+    {
+        float minD = PointSegmentDistance(ax, az, cx, cz, dx, dz);
+        minD = Math.Min(minD, PointSegmentDistance(bx, bz, cx, cz, dx, dz));
+        minD = Math.Min(minD, PointSegmentDistance(cx, cz, ax, az, bx, bz));
+        minD = Math.Min(minD, PointSegmentDistance(dx, dz, ax, az, bx, bz));
+        return minD;
+    }
+
+    private static float PointSegmentDistance(float px, float pz, float ax, float az, float bx, float bz)
+    {
+        float vx = bx - ax, vz = bz - az;
+        float lenSq = vx * vx + vz * vz;
+        float t = lenSq > 1e-9f ? Math.Clamp(((px - ax) * vx + (pz - az) * vz) / lenSq, 0f, 1f) : 0f;
+        float qx = ax + vx * t - px;
+        float qz = az + vz * t - pz;
+        return (float)Math.Sqrt(qx * qx + qz * qz);
     }
 
     private static string FindRepoRoot()

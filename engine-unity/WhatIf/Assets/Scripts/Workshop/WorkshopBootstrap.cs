@@ -25,6 +25,8 @@ namespace WhatIf.Workshop.Client
         public ElevatorPanel Panel;
         public BuildingDef Header;      // header only: floors[] without columns / slots
         public FloorDef Floor;          // the one floor that exists
+        public KartTrackDef CurrentTrack { get; private set; }
+        public bool SuppressKartTrack;
         public PhaseKind Phase = PhaseKind.Connecting;
         public string ErrorText = "";
         public string Status = "";
@@ -148,7 +150,21 @@ namespace WhatIf.Workshop.Client
         {
             if (_floorGo != null) UnityEngine.Object.Destroy(_floorGo);
             Floor = floor;
-            _floorGo = FloorBuilder.Build(Header, floor, _mats);
+            CurrentTrack = !SuppressKartTrack && IsKartTrackFloor(floor) ? KartTrackGenerator.Generate(Header, floor) : null;
+            _floorGo = FloorBuilder.Build(Header, floor, _mats, CurrentTrack);
+        }
+
+        static bool IsKartTrackFloor(FloorDef floor)
+        {
+            if (floor == null || floor.slots == null) return false;
+            for (int i = 0; i < floor.slots.Length; i++)
+            {
+                var kinds = floor.slots[i] != null ? floor.slots[i].allowedKinds : null;
+                if (kinds == null) continue;
+                for (int j = 0; j < kinds.Length; j++)
+                    if (kinds[j] == "kart_track") return true;
+            }
+            return false;
         }
 
         /// <summary>Feet at the landing of <paramref name="s"/> on <paramref name="floor"/>, facing the door.</summary>
