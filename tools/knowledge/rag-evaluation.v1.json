@@ -807,6 +807,16 @@
         "agent_pool/shared/reviews/WI-070.md"
       ],
       "top": 5
+    },
+    {
+      "id": "wi073-build-stamp",
+      "query": "otisk zdrojů klienta whatif-build-stamp.json stale build INVALID RUN",
+      "expectedAny": [
+        "wiki/entity/workshop-qa-lab.md",
+        "tools/whatif-workshop/build-stamp.ps1",
+        "agent_pool/shared/reviews/WI-073.md"
+      ],
+      "top": 5
     }
   ]
 }
