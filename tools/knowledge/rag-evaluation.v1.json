@@ -817,6 +817,16 @@
         "agent_pool/shared/reviews/WI-073.md"
       ],
       "top": 5
+    },
+    {
+      "id": "wi074-rg207-retry",
+      "query": "RG-207 SurfaceSector.Sample median 1.5 ms falešný pád pod souběžnou zátěží opakování 3 pokusy",
+      "expectedAny": [
+        "wiki/entity/what-if-planet-surface.md",
+        "tests/WhatIf.Planet.Surface.Tests/Program.cs",
+        "agent_pool/shared/reviews/WI-074.md"
+      ],
+      "top": 5
     }
   ]
 }

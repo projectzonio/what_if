@@ -11,8 +11,9 @@ sources:
   - .planning/what-if/docs/what-if-planet-surface.md
   - .planning/what-if/docs/what-if-planet-surface.csv
   - .planning/what-if/docs/race_game-lane-history/reviews/RG-168.md
-updated: 2026-11-12
-last_verified: 2026-11-12
+  - agent_pool/shared/reviews/WI-074.md
+updated: 2026-12-02
+last_verified: 2026-12-02
 status: provisional
 aliases:
   - planet surface
@@ -22,6 +23,8 @@ aliases:
   - jezera planety
   - lesy planety
   - oceán
+  - RG-207 timing
+  - Sample median 1.5 ms
 ---
 
 # What If: povrchová vrstva planety (RG-168)
@@ -41,5 +44,10 @@ Planetární povrch pro projekt What If ([[what-if-planet-engine]]): **čistá d
 ## Výsledek RG-168 (3 seedy, orchestrátor přepočítal)
 - Pevnina 32,0 %, 9-12 kontinentů >= 1e6 km², největší 26-51 % souše; les 22-27 % souše (Forest >= 0,5); jezera 6,8-8,9 / 10 000 km² souše; únik z jezer 0; max |dh| mezi vrcholy ~4 m: pobřeží 0,05 m, břeh jezera 2,1 m, souš 0,43 m (limit 4 m); s1 seamless/deterministické 0 bitů; paměť 0,06 MiB.
 - Nálezy: pobřeží je **ploché a hladké** (max výška do 100 m od břehu 0,2-1,0 m, detail pod ~4 km jen z 3oktávového vlnění); souš většinou nížina (hory jen místy) — `LowlandM`/`MountainStart` v `SurfaceParams` mění všechny seedy. Běh experimentu 364 s (brief chtěl ~2 min).
+
+## Časový test `SurfaceSector.Sample` v `check.ps1` (WI-074)
+- `tests/WhatIf.Planet.Surface.Tests/Program.cs` blok RG-207 timing: warm-up 15, 100 vzorků (seed 404), medián; **až 3 pokusy**, projde při prvním mediánu <= 1,5 ms, všechny 3 nad prahem = FAIL. Mediány vždy v řádku `INFO RG-207 Sample medians=… ms (attempt n/3, threshold 1.5)` (log `artifacts/tmp/test-logs/WhatIf.Planet.Surface.Tests.log`), při FAIL i v detailu `Check`.
+- Důvod: runnery `check.ps1` běží 4 naráz a jeden medián padal falešně (1,501–1,849 ms při souběžné zátěži, samostatně ~0,5–0,7 ms). Pod řízenou zátěží 1,1–1,45 ms na 1. pokus — těsně pod prahem.
+- Práh 1,5 ms (race_game RG-207) je **návrh, nezměřeno** na cílovém HW; při změně prahu upravit obě podmínky i text řádku INFO. Review WI-074: `agent_pool/shared/reviews/WI-074.md`; brána `check.ps1`: [[workflow-tools]].
 
 Souvisí: [[what-if-planet-engine]], [[worldgen]], `streaming-sectors` (race_game).

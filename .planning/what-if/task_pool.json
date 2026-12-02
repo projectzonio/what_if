@@ -3626,7 +3626,7 @@
     {
       "phase": "W3",
       "priority": "P2",
-      "status": "review",
+      "status": "done",
       "preferred_agent": "claude",
       "id": "WI-074",
       "title": "check.ps1: časový test RG-207 SurfaceSector.Sample bez falešných pádů pod souběžnou zátěží (rozpočet 1,5 ms beze změny)",
@@ -3678,9 +3678,11 @@
         }
       ],
       "evidence": [
-        "agent_pool/agents/claude/outbox/20261202T014704642261Z_WI-074.md"
+        "agent_pool/agents/claude/outbox/20261202T014704642261Z_WI-074.md",
+        "agent_pool/shared/reviews/WI-074.md"
       ],
-      "evidence_branch": "agent/claude/WI-074"
+      "reviewer": "claude-opus-orchestrator",
+      "reviewed_at": "2026-12-02T02:35:49Z"
     }
   ],
   "pool_path": "agent_pool",
