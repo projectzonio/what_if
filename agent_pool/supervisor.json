@@ -1,6 +1,8 @@
 {
   "orchestrator": {
-    "runner": "auto"
+    "runner": "auto",
+    "model": "opus",
+    "effort": "medium"
   },
   "worker": {
     "runner": "auto"

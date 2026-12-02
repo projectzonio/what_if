@@ -10,8 +10,8 @@ sources:
   - .claude/agents/wi-verify.md
   - .claude/skills/wi-qa/SKILL.md
   - .claude/agents/wi-qa-run.md
-updated: 2026-12-01
-last_verified: 2026-12-01
+updated: 2026-12-02
+last_verified: 2026-12-02
 status: implemented
 aliases:
   - skilly
@@ -33,7 +33,7 @@ skill cituje v `sources`). Router se nepoužívá, karta je jen navigace ve výs
 
 | skill | kdy | související wiki |
 | --- | --- | --- |
-| `wi-orchestrator` | převzetí orchestrace, review ticketu, approve, uvolnění ticketů, rework, handover, zpracování GPT výstupu, zdroje čtené odzadu | [[orchestration-workflow]], [[workflow-tools]], [[source-precedence]] |
+| `wi-orchestrator` | převzetí orchestrace, review ticketu (`orch-check.py`), approve, dávková znalostní brána (`wiki-rag-gate.py`), uvolnění ticketů, rework, handover, zpracování GPT výstupu, zdroje čtené odzadu | [[orchestration-workflow]], [[workflow-tools]], [[source-precedence]] |
 | `wi-worker` | práce na ticketu ve worktree: claim, výzkumný/architektonický výstup s citacemi, outbox, `pool.py review` | [[orchestration-workflow]], [[agent-harness-traps]], [[research-evidence]] |
 | `wi-knowledge` | RAG/graf/karty, transcripty (`export-sessions.js --session`), zápis wiki a skillu, evaluace | [[rag-knowledge-tools]], [[obsidian-wiki-conventions]] |
 | `wi-cleanup` | úklid paměťové vrstvy: rozpory, duplicity, mrtvé cesty, bajty převzetí; přesun pravidla k vlastníkovi | [[memory-layer-hygiene]] |

@@ -3719,7 +3719,7 @@
     {
       "phase": "W3",
       "priority": "P2",
-      "status": "todo",
+      "status": "done",
       "preferred_agent": "claude",
       "id": "WI-075",
       "title": "Nástroje orchestrátora: orch-check.py (pre-review) + wiki-rag-gate.py (post-approve), oprava šablony review promptu a rag-query exportu",
@@ -3742,12 +3742,27 @@
       ],
       "preferred_model": "sonnet",
       "write_scope": "tools/review/orch-check.py, tools/review/test_orch_check.py, tools/knowledge/wiki-rag-gate.py, tools/knowledge/test_wiki_rag_gate.py, tools/knowledge/rag-query.js, agent_pool/shared/prompts/orchestrator-review.md, .claude/skills/wi-orchestrator/SKILL.md, wiki/entity/agent-skills.md, wiki/concept/orchestration-workflow.md, wiki/entity/review-tools.md, wiki/entity/rag-knowledge-tools.md, wiki/log.md, tools/knowledge/rag-evaluation.v1.json, tools/knowledge/memory-rules.v1.json",
-      "risks": "Pravidla supervizoru (zonio_app ORCH_RULES, zákaz subagentů) mimo rozsah — Fáze 0 čeká na uživatele. Wrapper nesmí skrýt selhání (exit kód + log)."
+      "risks": "Pravidla supervizoru (zonio_app ORCH_RULES, zákaz subagentů) mimo rozsah — Fáze 0 čeká na uživatele. Wrapper nesmí skrýt selhání (exit kód + log).",
+      "dispatch": {
+        "job_id": "20261202T134904144588Z_WI-075",
+        "agent": "claude",
+        "model": "sonnet",
+        "status": "complete",
+        "created_at": "2026-12-02T13:49:04Z",
+        "started_at": "2026-12-02T13:50:17Z",
+        "completed_at": "2026-12-02T14:06:41Z"
+      },
+      "evidence": [
+        "agent_pool/agents/claude/outbox/20261202T134904144588Z_WI-075.md",
+        "agent_pool/shared/reviews/WI-075.md"
+      ],
+      "reviewer": "claude-opus-orchestrator",
+      "reviewed_at": "2026-12-02T14:17:54Z"
     },
     {
       "phase": "W3",
       "priority": "P2",
-      "status": "todo",
+      "status": "review",
       "preferred_agent": "claude",
       "id": "WI-076",
       "title": "QA nástroje Dílny: -OracleMutant sjednocen, selftest bez artifacts/wi015/build, zámek slotu až po build stampu, oracle console-dash-offline, flaky ZonioObserverTests, skill wi-qa/wi-worker",
@@ -3772,7 +3787,20 @@
       ],
       "preferred_model": "sonnet",
       "write_scope": ".claude/skills/wi-qa/SKILL.md, .claude/skills/wi-worker/SKILL.md, .claude/agents/wi-qa-run.md, tools/whatif-workshop/run-lab.ps1, tools/whatif-workshop/test-zonio-preflight.ps1, tools/whatif-workshop/measure-reality1.ps1, tools/whatif-workshop/measure-reality1-assembly.ps1, tools/whatif-workshop/env.ps1, tools/whatif-workshop/oracle/console-dash-offline.json, tests/WhatIf.Workshop.Server.Tests/ZonioObserverTests.cs, wiki/entity/workshop-qa-lab.md",
-      "risks": "GPU (Unity build + přehrávač). Pokud offline scénář potřebuje změnu lab-oracle.ps1/WorkshopAutomation.cs (waitReady bez upstreamu), outbox — nevlastní je. Nesmí oslabit INVALID RUN ostatních scénářů."
+      "risks": "GPU (Unity build + přehrávač). Pokud offline scénář potřebuje změnu lab-oracle.ps1/WorkshopAutomation.cs (waitReady bez upstreamu), outbox — nevlastní je. Nesmí oslabit INVALID RUN ostatních scénářů.",
+      "dispatch": {
+        "job_id": "20261202T134906300371Z_WI-076",
+        "agent": "claude",
+        "model": "sonnet",
+        "status": "complete",
+        "created_at": "2026-12-02T13:49:06Z",
+        "started_at": "2026-12-02T13:50:13Z",
+        "completed_at": "2026-12-02T14:11:43Z"
+      },
+      "evidence": [
+        "agent_pool/agents/claude/outbox/20261202T134906300371Z_WI-076.md"
+      ],
+      "evidence_branch": "agent/claude/WI-076"
     }
   ],
   "pool_path": "agent_pool",
