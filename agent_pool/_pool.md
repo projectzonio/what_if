@@ -8,7 +8,6 @@ Generováno z task_pool.json. Queue není spuštěný OS proces.
 
 ## Ready (volné)
 
-- WI-074 — check.ps1: časový test RG-207 SurfaceSector.Sample bez falešných pádů pod souběžnou zátěží (rozpočet 1,5 ms beze změny)
 
 ## Rezervace / práce / review / blokery
 
@@ -18,3 +17,4 @@ Generováno z task_pool.json. Queue není spuštěný OS proces.
 - WI-064: review / complete / claude —
 - WI-065: review / complete / claude —
 - WI-073: todo / pending / claude —
+- WI-074: todo / pending / claude —

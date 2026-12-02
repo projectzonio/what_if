@@ -1,0 +1,11 @@
+{
+  "id": "20261202T014704642261Z_WI-074",
+  "status": "pending",
+  "agent": "claude",
+  "kind": "task",
+  "task": "WI-074",
+  "title": "check.ps1: časový test RG-207 SurfaceSector.Sample bez falešných pádů pod souběžnou zátěží (rozpočet 1,5 ms beze změny)",
+  "created_at": "2026-12-02T01:47:04Z",
+  "timeout_minutes": 120,
+  "model": "sonnet"
+}

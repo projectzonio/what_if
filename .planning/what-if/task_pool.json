@@ -3641,7 +3641,14 @@
       ],
       "preferred_model": "sonnet",
       "write_scope": "tests/WhatIf.Planet.Surface.Tests/Program.cs",
-      "risks": "Nesmí zakrýt skutečnou regresi (proto min ze 3 mediánů, ne vyšší práh)."
+      "risks": "Nesmí zakrýt skutečnou regresi (proto min ze 3 mediánů, ne vyšší práh).",
+      "dispatch": {
+        "job_id": "20261202T014704642261Z_WI-074",
+        "agent": "claude",
+        "model": "sonnet",
+        "status": "pending",
+        "created_at": "2026-12-02T01:47:04Z"
+      }
     }
   ],
   "pool_path": "agent_pool",
