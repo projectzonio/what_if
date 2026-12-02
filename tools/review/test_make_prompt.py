@@ -3,6 +3,7 @@ import importlib.util
 import json
 import os
 import pathlib
+import shutil
 import tempfile
 import unittest
 
@@ -30,6 +31,7 @@ class TestMakePrompt(unittest.TestCase):
         repo = self._make_temp_repo(
             "# WI-900\n### Exact write ownership\n- New or owned: `src/Core/**`\n\n## Prepared handoff\n- Worktree / branch: `D:/workspace/what_if-worktrees/claude-WI-900`\n"
         )
+        shutil.copytree(FIXTURES / "src", repo / "src")
         tracked = ["src/Core/OwnedService.cs", "src/Core/OwnedHelper.cs", "src/External/CallerA.cs", "src/External/CallerB.cs"]
         kw = dict(
             root=repo,
@@ -68,9 +70,12 @@ class TestMakePrompt(unittest.TestCase):
         repo = self._make_temp_repo(
             "# WI-900\n### Exact write ownership\n- New or owned: `src/Core/OwnedService.cs`\n\n## Prepared handoff\n"
         )
+        (repo / "src" / "Ext").mkdir(parents=True)
+        for i in range(15):
+            (repo / "src" / "Ext" / f"Caller{i:02d}.cs").write_text("using Fixtures.Core;\nclass C { void M() { S.Run(); } }\n", encoding="utf-8")
         big_graph = {
             "files": {},
-            "symbols": [{"id": "id1", "kind": "method", "name": "Run", "qname": "S.Run", "file": "src/Core/OwnedService.cs"}],
+            "symbols": [{"id": "id1", "kind": "method", "name": "Run", "qname": "Fixtures.Core.S.Run", "file": "src/Core/OwnedService.cs"}],
             "edges": [
                 {"from": f"src/Ext/Caller{i:02d}.cs#m", "toName": "Run", "type": "call", "file": f"src/Ext/Caller{i:02d}.cs", "line": i + 1, "to": ["id1"]}
                 for i in range(15)

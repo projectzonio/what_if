@@ -271,6 +271,21 @@ def _caller_references_ns(caller_file, ns, root, file_cache, ns_cache):
     return hit
 
 
+def _project_dir(path):
+    parts = [p for p in path.replace("\\", "/").split("/") if p]
+    if len(parts) >= 3:
+        return tuple(parts[:2])
+    if len(parts) == 2:
+        return (parts[0],)
+    return ()
+
+
+def _same_project_dir(caller_file, target_file):
+    c_dir = _project_dir(caller_file)
+    t_dir = _project_dir(target_file)
+    return bool(c_dir and c_dir == t_dir)
+
+
 def find_cs_callers(graph, owned_set, limit=MAX_IMPACT_ITEMS, root=ROOT, return_ambiguous=False):
     symbols = graph.get("symbols", [])
     owned_syms = {s["id"]: s for s in symbols if s.get("file") in owned_set}
@@ -289,13 +304,15 @@ def find_cs_callers(graph, owned_set, limit=MAX_IMPACT_ITEMS, root=ROOT, return_
         targets = [tid for tid in raw_to if tid in owned_syms]
         if not targets:
             continue
-        if len(targets) == len(raw_to):
-            matched_targets = targets
-        else:
-            matched_targets = [
-                tid for tid in targets
-                if _caller_references_ns(caller_file, sym_ns.get(tid, ""), root, file_cache, ns_cache)
-            ]
+        all_owned = len(targets) == len(raw_to)
+        matched_targets = []
+        for tid in targets:
+            ns = sym_ns.get(tid, "")
+            if ns:
+                if _caller_references_ns(caller_file, ns, root, file_cache, ns_cache):
+                    matched_targets.append(tid)
+            elif all_owned and _same_project_dir(caller_file, owned_syms[tid].get("file", "")):
+                matched_targets.append(tid)
         if not matched_targets:
             ambiguous_files.add(caller_file)
             continue

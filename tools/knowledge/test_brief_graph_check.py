@@ -82,7 +82,8 @@ class T(unittest.TestCase):
         self.assertIn("`src/External/CallerB.cs:25` (1 hran", out1)
         self.assertIn("`src/External/CallerWithUsing.cs:6` (1 hran", out1)
         self.assertNotIn("CallerWithoutUsing.cs", out1)
-        self.assertIn("1 souborů se shodou jména (víceznačné, nevypsáno).", out1)
+        self.assertNotIn("BclGetStringCaller.cs", out1)
+        self.assertIn("2 souborů se shodou jména (víceznačné, nevypsáno).", out1)
         self.assertLess(out1.index("CallerA.cs"), out1.index("CallerB.cs"))
         self.assertNotIn("OwnedHelper.cs", out1)
         self.assertIn("lexikální", out1)
@@ -127,21 +128,27 @@ class T(unittest.TestCase):
         self.assertIn("neexistuje", out)
 
         # Limit <= 15 callers
-        many_edges = [
-            {"from": f"src/Ext/C{i:02d}.cs#m", "toName": "Run", "type": "call", "file": f"src/Ext/C{i:02d}.cs", "line": i + 1, "to": ["id1"]}
-            for i in range(20)
-        ]
-        fake_graph = {
-            "files": {},
-            "symbols": [{"id": "id1", "kind": "method", "name": "Run", "qname": "S.Run", "file": "src/Core/OwnedService.cs"}],
-            "edges": many_edges,
-        }
-        callers, total = bgc.find_cs_callers(fake_graph, {"src/Core/OwnedService.cs"})
-        self.assertEqual(total, 20)
-        self.assertEqual(len(callers), 15)
+        with tempfile.TemporaryDirectory(dir=os.path.join(HERE, "..", "..", "artifacts", "tmp")) as td:
+            os.makedirs(os.path.join(td, "src", "Ext"), exist_ok=True)
+            for i in range(20):
+                with open(os.path.join(td, "src", "Ext", f"C{i:02d}.cs"), "w", encoding="utf-8") as fh:
+                    fh.write("using Fixtures.Core;\nclass C { void M() { S.Run(); } }\n")
+            many_edges = [
+                {"from": f"src/Ext/C{i:02d}.cs#m", "toName": "Run", "type": "call", "file": f"src/Ext/C{i:02d}.cs", "line": i + 1, "to": ["id1"]}
+                for i in range(20)
+            ]
+            fake_graph = {
+                "files": {},
+                "symbols": [{"id": "id1", "kind": "method", "name": "Run", "qname": "Fixtures.Core.S.Run", "file": "src/Core/OwnedService.cs"}],
+                "edges": many_edges,
+            }
+            callers, total = bgc.find_cs_callers(fake_graph, {"src/Core/OwnedService.cs"}, root=td)
+            self.assertEqual(total, 20)
+            self.assertEqual(len(callers), 15)
 
     def test_ambiguous_namespace_and_no_namespace_rules(self):
         with tempfile.TemporaryDirectory(dir=os.path.join(HERE, "..", "..", "artifacts", "tmp")) as td:
+            os.makedirs(os.path.join(td, "src", "Core"), exist_ok=True)
             os.makedirs(os.path.join(td, "src", "Ext"), exist_ok=True)
             with open(os.path.join(td, "src", "Ext", "Qualified.cs"), "w", encoding="utf-8") as fh:
                 fh.write("class Q { void M() { Alpha.Beta.Owned.Ping(); } }\n")
@@ -149,13 +156,20 @@ class T(unittest.TestCase):
                 fh.write("namespace Alpha.Beta {\n class S { void M() { Owned.Ping(); } }\n}\n")
             with open(os.path.join(td, "src", "Ext", "NoRef.cs"), "w", encoding="utf-8") as fh:
                 fh.write("using Other.Ns;\nclass N { void M() { Ping(); } }\n")
-            with open(os.path.join(td, "src", "Ext", "NoNsCaller.cs"), "w", encoding="utf-8") as fh:
+            with open(os.path.join(td, "src", "Ext", "BclGetString.cs"), "w", encoding="utf-8") as fh:
+                fh.write("using System.Text;\nclass B { string M(byte[] d) => Encoding.UTF8.GetString(d); }\n")
+            with open(os.path.join(td, "src", "Ext", "NoNsAmbig.cs"), "w", encoding="utf-8") as fh:
                 fh.write("namespace Alpha.Beta {\n class C { void M() { Program.Check(); } }\n}\n")
+            with open(os.path.join(td, "src", "Ext", "NoNsDiffProj.cs"), "w", encoding="utf-8") as fh:
+                fh.write("class D { void M() { Program.Check(); } }\n")
+            with open(os.path.join(td, "src", "Core", "NoNsSameProj.cs"), "w", encoding="utf-8") as fh:
+                fh.write("class P { void M() { Program.Check(); } }\n")
             graph = {
                 "files": {},
                 "symbols": [
                     {"id": "own_type", "kind": "class", "name": "Owned", "qname": "Alpha.Beta.Owned", "file": "src/Core/Owned.cs"},
                     {"id": "own_ping", "kind": "method", "name": "Ping", "qname": "Alpha.Beta.Owned.Ping", "file": "src/Core/Owned.cs"},
+                    {"id": "own_getstr", "kind": "method", "name": "GetString", "qname": "Alpha.Beta.Owned.GetString", "file": "src/Core/Owned.cs"},
                     {"id": "ext_ping", "kind": "method", "name": "Ping", "qname": "Other.Ns.Other.Ping", "file": "src/Ext/Other.cs"},
                     {"id": "own_nons", "kind": "method", "name": "Check", "qname": "Program.Check", "file": "src/Core/Program.cs"},
                     {"id": "ext_nons", "kind": "method", "name": "Check", "qname": "Program.Check", "file": "src/Ext/Program.cs"},
@@ -164,16 +178,21 @@ class T(unittest.TestCase):
                     {"from": "q", "toName": "Ping", "type": "call", "file": "src/Ext/Qualified.cs", "line": 1, "to": ["own_ping", "ext_ping"]},
                     {"from": "s", "toName": "Ping", "type": "call", "file": "src/Ext/SameNs.cs", "line": 2, "to": ["own_ping", "ext_ping"]},
                     {"from": "n", "toName": "Ping", "type": "call", "file": "src/Ext/NoRef.cs", "line": 2, "to": ["own_ping", "ext_ping"]},
-                    {"from": "c", "toName": "Check", "type": "call", "file": "src/Ext/NoNsCaller.cs", "line": 2, "to": ["own_nons", "ext_nons"]},
+                    {"from": "b", "toName": "GetString", "type": "call", "file": "src/Ext/BclGetString.cs", "line": 2, "to": ["own_getstr"]},
+                    {"from": "c", "toName": "Check", "type": "call", "file": "src/Ext/NoNsAmbig.cs", "line": 2, "to": ["own_nons", "ext_nons"]},
+                    {"from": "d", "toName": "Check", "type": "call", "file": "src/Ext/NoNsDiffProj.cs", "line": 1, "to": ["own_nons"]},
+                    {"from": "p", "toName": "Check", "type": "call", "file": "src/Core/NoNsSameProj.cs", "line": 1, "to": ["own_nons"]},
                 ],
             }
             callers, total, ambig = bgc.find_cs_callers(
                 graph, {"src/Core/Owned.cs", "src/Core/Program.cs"}, root=td, return_ambiguous=True
             )
             files = [c[0] for c in callers]
-            self.assertEqual(total, 2)
-            self.assertEqual(sorted(files), ["src/Ext/Qualified.cs", "src/Ext/SameNs.cs"])
-            self.assertEqual(ambig, 2)
+            self.assertEqual(total, 3)
+            self.assertEqual(sorted(files), ["src/Core/NoNsSameProj.cs", "src/Ext/Qualified.cs", "src/Ext/SameNs.cs"])
+            self.assertNotIn("src/Ext/BclGetString.cs", files)
+            self.assertNotIn("src/Ext/NoNsDiffProj.cs", files)
+            self.assertEqual(ambig, 4)
 
 
 if __name__ == "__main__":

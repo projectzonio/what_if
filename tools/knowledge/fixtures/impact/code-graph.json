@@ -36,6 +36,15 @@
       "endLine": 4
     },
     {
+      "id": "src/Core/OwnedService.cs#method:OwnedService.GetString@5",
+      "kind": "method",
+      "name": "GetString",
+      "qname": "Fixtures.Core.OwnedService.GetString",
+      "file": "src/Core/OwnedService.cs",
+      "line": 5,
+      "endLine": 5
+    },
+    {
       "id": "src/External/UnrelatedService.cs#method:UnrelatedService.Execute@3",
       "kind": "method",
       "name": "Execute",
@@ -98,6 +107,16 @@
       "to": [
         "src/Core/OwnedService.cs#method:OwnedService.Execute@4",
         "src/External/UnrelatedService.cs#method:UnrelatedService.Execute@3"
+      ]
+    },
+    {
+      "from": "src/External/BclGetStringCaller.cs#method:BclGetStringCaller.Decode@5",
+      "toName": "GetString",
+      "type": "call",
+      "file": "src/External/BclGetStringCaller.cs",
+      "line": 6,
+      "to": [
+        "src/Core/OwnedService.cs#method:OwnedService.GetString@5"
       ]
     }
   ]
