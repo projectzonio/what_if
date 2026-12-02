@@ -3573,9 +3573,11 @@
     {
       "phase": "W3",
       "priority": "P2",
-      "status": "todo",
+      "status": "review",
       "preferred_agent": "claude",
-      "evidence": [],
+      "evidence": [
+        "agent_pool/agents/claude/outbox/20261202T131252368551Z_WI-072.md"
+      ],
       "id": "WI-072",
       "title": "Dílna: jednotka Zonio se staví na slot, ne na (0,0,0); screenshot štítku v oraclu",
       "dependencies": [
@@ -3602,9 +3604,12 @@
         "job_id": "20261202T131252368551Z_WI-072",
         "agent": "claude",
         "model": "sonnet",
-        "status": "pending",
-        "created_at": "2026-12-02T13:12:52Z"
-      }
+        "status": "complete",
+        "created_at": "2026-12-02T13:12:52Z",
+        "started_at": "2026-12-02T13:14:21Z",
+        "completed_at": "2026-12-02T13:33:34Z"
+      },
+      "evidence_branch": "agent/claude/WI-072"
     },
     {
       "phase": "W3",
