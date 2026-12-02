@@ -68,12 +68,12 @@ if ($localIp) {
 }
 
 # 3. run-lab.ps1 -DryRun -Upstream zonio with mismatch vs match
-$dlBadOut = & powershell -NoProfile -ExecutionPolicy Bypass -File $runLab -DryRun -Upstream zonio -ZonioEnvPath $mismatchEnv 2>&1 | Out-String
+$dlBadOut = & powershell -NoProfile -ExecutionPolicy Bypass -File $runLab -DryRun -AllowStaleBuild -Upstream zonio -ZonioEnvPath $mismatchEnv 2>&1 | Out-String
 $dlBadCode = $LASTEXITCODE
 Assert-True ($dlBadCode -eq 3) "run-lab -DryRun -Upstream zonio mismatch exits 3 (got $dlBadCode)"
 Assert-True ($dlBadOut -match '192\.0\.2\.100' -and $dlBadOut -match 'sync-bench-ip\.js') 'run-lab -DryRun mismatch prints IP and sync-bench-ip.js'
 
-$dlOkOut = & powershell -NoProfile -ExecutionPolicy Bypass -File $runLab -DryRun -Upstream zonio -ZonioEnvPath $loopbackEnv 2>&1 | Out-String
+$dlOkOut = & powershell -NoProfile -ExecutionPolicy Bypass -File $runLab -DryRun -AllowStaleBuild -Upstream zonio -ZonioEnvPath $loopbackEnv 2>&1 | Out-String
 $dlOkCode = $LASTEXITCODE
 Assert-True ($dlOkCode -eq 0) "run-lab -DryRun -Upstream zonio match exits 0 (got $dlOkCode)"
 
@@ -201,12 +201,18 @@ foreach ($ro in @($false, $true)) {
 
 $dummyOracle = Join-Path $tmpRoot 'dummy-oracle.json'
 '{"name":"dummy","steps":[]}' | Set-Content -Encoding utf8 $dummyOracle
-$roDryOut = & powershell -NoProfile -ExecutionPolicy Bypass -File $runLab -DryRun -Upstream mock -MockReadOnly -Oracle $dummyOracle -OracleMutant spawn-broken 2>&1 | Out-String
+$roDryOut = & powershell -NoProfile -ExecutionPolicy Bypass -File $runLab -DryRun -AllowStaleBuild -Upstream mock -MockReadOnly -Oracle $dummyOracle -OracleMutant spawn-broken 2>&1 | Out-String
 Assert-True ($LASTEXITCODE -eq 0 -and $roDryOut -match 'MOCK_READONLY=1' -and $roDryOut -match 'mutant=spawn-broken') 'run-lab -DryRun accepts -MockReadOnly and -OracleMutant spawn-broken'
-$cpDryOut = & powershell -NoProfile -ExecutionPolicy Bypass -File $runLab -DryRun -Upstream mock -Oracle $dummyOracle -OracleMutant cover-popup 2>&1 | Out-String
+$cpDryOut = & powershell -NoProfile -ExecutionPolicy Bypass -File $runLab -DryRun -AllowStaleBuild -Upstream mock -Oracle $dummyOracle -OracleMutant cover-popup 2>&1 | Out-String
 Assert-True ($LASTEXITCODE -eq 0 -and $cpDryOut -match 'mutant=cover-popup') 'run-lab -DryRun accepts -OracleMutant cover-popup'
+# WI-076: env-only mutants pass -OracleMutant (no ValidateSet); the selftest does not depend on artifacts/wi015/build (-AllowStaleBuild in every DryRun above)
+foreach ($m in @('placement-ignore-slot', 'values-ignore-telemetry', 'dash-empty')) {
+    $mOut = & powershell -NoProfile -ExecutionPolicy Bypass -File $runLab -DryRun -AllowStaleBuild -Upstream mock -Oracle $dummyOracle -OracleMutant $m 2>&1 | Out-String
+    Assert-True ($LASTEXITCODE -eq 0 -and $mOut -match "mutant=$m") "run-lab -DryRun accepts -OracleMutant $m"
+}
 
-# 8. lab-oracle.ps1 reality2 + upstream=none -> PASS (whereas reality1 + upstream=none -> INVALID RUN)
+
+# 8. lab-oracle.ps1 reality2 + upstream=none -> PASS (whereas reality1 + upstream=none -> INVALID RUN), plus expectUpstream=none rules (WI-076)
 $labOracle = Join-Path $PSScriptRoot 'lab-oracle.ps1'
 foreach ($modeCase in @(@{ mode = 'reality2'; expect = 0 }, @{ mode = 'reality1'; expect = 3 })) {
     $oDir = Join-Path $tmpRoot "oracle-$($modeCase.mode)"
@@ -220,6 +226,31 @@ foreach ($modeCase in @(@{ mode = 'reality2'; expect = 0 }, @{ mode = 'reality1'
     '2026-12-01 http  GET /v0/health' | Set-Content -Encoding utf8 (Join-Path $oDir 'server-requests.log')
     $oOut = & powershell -NoProfile -ExecutionPolicy Bypass -File $labOracle -RunDir $oDir 2>&1 | Out-String
     Assert-True ($LASTEXITCODE -eq $modeCase.expect) "lab-oracle $($modeCase.mode) + upstream=none exits $($modeCase.expect) (got $LASTEXITCODE)"
+}
+
+$scWithExpect = Join-Path $tmpRoot 'sc-expect-none.json'
+@{ schema = 'wi055-oracle-1'; name = 'sc-expect-none'; expectUpstream = 'none'; steps = @() } | ConvertTo-Json | Set-Content -Encoding utf8 $scWithExpect
+$scNoExpect = Join-Path $tmpRoot 'sc-no-expect.json'
+@{ schema = 'wi055-oracle-1'; name = 'sc-no-expect'; steps = @() } | ConvertTo-Json | Set-Content -Encoding utf8 $scNoExpect
+$offlineCases = @(
+    @{ name = 'expect-none-upstream-none'; sc = $scWithExpect; upstream = 'none'; posts = 0; expect = 0 },
+    @{ name = 'no-expect-upstream-none'; sc = $scNoExpect; upstream = 'none'; posts = 0; expect = 3 },
+    @{ name = 'expect-none-upstream-viz'; sc = $scWithExpect; upstream = 'viz'; posts = 0; expect = 3 },
+    @{ name = 'expect-none-posts-gt0'; sc = $scWithExpect; upstream = 'none'; posts = 1; expect = 3 }
+)
+foreach ($oc in $offlineCases) {
+    $oDir = Join-Path $tmpRoot "oracle-$($oc.name)"
+    if (Test-Path $oDir) { Remove-Item -Recurse -Force $oDir }
+    New-Item -ItemType Directory -Force $oDir | Out-Null
+    @{ verdict = 'PASS'; reason = 'ok'; scenario = $oc.name; scenarioFile = $oc.sc; posts = $oc.posts; steps = @() } | ConvertTo-Json -Depth 4 | Set-Content -Encoding utf8 (Join-Path $oDir 'oracle-client.json')
+    @{ mode = 'reality1'; upstream = $oc.upstream; oracle = $oc.sc; notes = @(); playerTimedOut = $false } | ConvertTo-Json | Set-Content -Encoding utf8 (Join-Path $oDir 'run-info.json')
+    'placeholder' | Set-Content -Encoding utf8 (Join-Path $oDir 'oracle-final.png')
+    'placeholder' | Set-Content -Encoding utf8 (Join-Path $oDir 'player.log')
+    '2026-12-01 ui    dashboard open' | Set-Content -Encoding utf8 (Join-Path $oDir 'player.ui.log')
+    $srvLog = if ($oc.posts -gt 0) { '2026-12-01 http  POST /v0/zonio/units' } else { '2026-12-01 http  GET /v0/health' }
+    $srvLog | Set-Content -Encoding utf8 (Join-Path $oDir 'server-requests.log')
+    $oOut = & powershell -NoProfile -ExecutionPolicy Bypass -File $labOracle -RunDir $oDir 2>&1 | Out-String
+    Assert-True ($LASTEXITCODE -eq $oc.expect) "lab-oracle $($oc.name) exits $($oc.expect) (got $LASTEXITCODE)"
 }
 
 # 9. zonio_app .env untouched

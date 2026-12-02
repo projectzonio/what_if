@@ -22,6 +22,7 @@ Rules: `AGENTS.md`, `.planning/what-if/docs/decisions.md` (PD-xxx), your brief `
 - Out-of-scope bugs, ideas and user remarks go verbatim into the outbox section "Pro orchestrátora", not into the deliverable.
 - Technical decisions inside the brief: decide and justify in the outbox. Ask only for what PD-001 reserves to the user, collected at the end.
 - **Asking never blocks the pipeline** (user, 2026-11-11): if you cannot go on without an answer, write the question with options and your recommendation into the outbox, commit the work in progress and run `pool.py block WI-0xx --reason "<one sentence + outbox path>"`.
+- Player-visible result (Workshop UI, console, dashboard): outcome scenario + exact `run-lab.ps1` lines incl. mutants and `-Upstream none` in the outbox, how: skill `wi-qa`.
 - Code (C#/Rust/Python): tests next to the change; `scripts/check.ps1` before review. Raw run data > 1 MB stays local (commit a summary + SHA-256).
 
 ## Break the loop (user, 2026-11-03)
