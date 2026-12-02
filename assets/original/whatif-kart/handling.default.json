@@ -1,0 +1,30 @@
+{
+  "schemaVersion": 0,
+  "draft": true,
+  "note": "Placeholder kart handling data (WI-077), not measured. WI-079 may tune this file only.",
+  "engine": {
+    "idleRpm": 1800.0,
+    "redlineRpm": 12500.0,
+    "peakTorqueNm": 24.0,
+    "peakTorqueRpm": 9500.0,
+    "inertiaKgM2": 0.025
+  },
+  "transmission": {
+    "gearRatios": [
+      1.0
+    ],
+    "reverseRatio": 1.0,
+    "finalDrive": 4.2,
+    "drivelineEfficiency": 0.92,
+    "shiftTimeS": 0.05
+  },
+  "brakes": {
+    "maxTorqueNmFront": 0.0,
+    "maxTorqueNmRear": 260.0,
+    "handbrakeTorqueNmRear": 260.0
+  },
+  "aero": {
+    "dragArea": 0.42,
+    "downforceArea": 0.0
+  }
+}

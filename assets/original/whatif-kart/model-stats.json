@@ -1,0 +1,149 @@
+{
+  "schemaVersion": 0,
+  "meshes": {
+    "body_LOD0": {
+      "triangles": 11608,
+      "vertices": 7873,
+      "bounds_gltf_local": {
+        "min": [
+          -0.64,
+          0.04,
+          -0.893
+        ],
+        "max": [
+          0.64,
+          0.5025,
+          0.94
+        ]
+      }
+    },
+    "body_LOD1": {
+      "triangles": 4900,
+      "vertices": 5614,
+      "bounds_gltf_local": {
+        "min": [
+          -0.64,
+          0.04,
+          -0.893
+        ],
+        "max": [
+          0.64,
+          0.5015,
+          0.94
+        ]
+      }
+    },
+    "body_LOD2": {
+      "triangles": 2364,
+      "vertices": 3114,
+      "bounds_gltf_local": {
+        "min": [
+          -0.64,
+          0.04,
+          -0.88
+        ],
+        "max": [
+          0.64,
+          0.5015,
+          0.94
+        ]
+      }
+    },
+    "wheel_FL": {
+      "triangles": 1792,
+      "vertices": 1480,
+      "bounds_gltf_local": {
+        "min": [
+          -0.0625,
+          -0.135,
+          -0.135
+        ],
+        "max": [
+          0.0625,
+          0.135,
+          0.135
+        ]
+      }
+    },
+    "wheel_FR": {
+      "triangles": 1792,
+      "vertices": 1544,
+      "bounds_gltf_local": {
+        "min": [
+          -0.0625,
+          -0.135,
+          -0.135
+        ],
+        "max": [
+          0.0625,
+          0.135,
+          0.135
+        ]
+      }
+    },
+    "wheel_RL": {
+      "triangles": 1792,
+      "vertices": 1416,
+      "bounds_gltf_local": {
+        "min": [
+          -0.0975,
+          -0.135,
+          -0.135
+        ],
+        "max": [
+          0.0975,
+          0.135,
+          0.135
+        ]
+      }
+    },
+    "wheel_RR": {
+      "triangles": 1792,
+      "vertices": 1480,
+      "bounds_gltf_local": {
+        "min": [
+          -0.0975,
+          -0.135,
+          -0.135
+        ],
+        "max": [
+          0.0975,
+          0.135,
+          0.135
+        ]
+      }
+    },
+    "steering_wheel": {
+      "triangles": 1008,
+      "vertices": 692,
+      "bounds_gltf_local": {
+        "min": [
+          -0.156,
+          -0.1106,
+          -0.016
+        ],
+        "max": [
+          0.1559,
+          0.1568,
+          0.028
+        ]
+      }
+    },
+    "COL_body": {
+      "triangles": 48,
+      "vertices": 122,
+      "bounds_gltf_local": {
+        "min": [
+          -0.63,
+          0.05,
+          -0.88
+        ],
+        "max": [
+          0.63,
+          0.54,
+          0.94
+        ]
+      }
+    }
+  }
+}

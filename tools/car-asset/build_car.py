@@ -15,6 +15,7 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
 CARS = ("nr-placeholder-car", "nr-wide-car")  # RG-053: the second original car shows scaling without private data
+BLENDER_CARS = ("whatif-kart",)  # WI-077: built by tools/assets/blender/kart_model.py (Blender 5.2 headless)
 ASSET_REL = "assets/original/nr-placeholder-car"
 GLB_NAME = "nr-placeholder-car.glb"
 S = None

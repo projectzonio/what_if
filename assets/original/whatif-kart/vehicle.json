@@ -1,0 +1,111 @@
+{
+  "schemaVersion": 0,
+  "draft": true,
+  "note": "Original racing kart package (WI-077). 'spec' is the SDK v1 VehicleSpec fragment (camelCase members, SDK axes: +X right, +Y up, +Z forward, SI units, body frame origin on the ground under the kart centre).",
+  "spec": {
+    "id": "whatif-kart",
+    "massKg": 160.0,
+    "centerOfMassBody": {
+      "x": 0.0,
+      "y": 0.24,
+      "z": -0.08
+    },
+    "inertiaDiagonalKgM2": {
+      "x": 42.0,
+      "y": 58.0,
+      "z": 22.0
+    },
+    "maxSteerAngleRad": 0.45,
+    "wheels": [
+      {
+        "attachmentBody": {
+          "x": -0.52,
+          "y": 0.275,
+          "z": 0.54
+        },
+        "radiusM": 0.135,
+        "widthM": 0.125,
+        "suspensionRestLengthM": 0.14,
+        "suspensionTravelM": 0.08,
+        "steered": true,
+        "driven": false
+      },
+      {
+        "attachmentBody": {
+          "x": 0.52,
+          "y": 0.275,
+          "z": 0.54
+        },
+        "radiusM": 0.135,
+        "widthM": 0.125,
+        "suspensionRestLengthM": 0.14,
+        "suspensionTravelM": 0.08,
+        "steered": true,
+        "driven": false
+      },
+      {
+        "attachmentBody": {
+          "x": -0.52,
+          "y": 0.275,
+          "z": -0.51
+        },
+        "radiusM": 0.135,
+        "widthM": 0.195,
+        "suspensionRestLengthM": 0.14,
+        "suspensionTravelM": 0.08,
+        "steered": false,
+        "driven": true
+      },
+      {
+        "attachmentBody": {
+          "x": 0.52,
+          "y": 0.275,
+          "z": -0.51
+        },
+        "radiusM": 0.135,
+        "widthM": 0.195,
+        "suspensionRestLengthM": 0.14,
+        "suspensionTravelM": 0.08,
+        "steered": false,
+        "driven": true
+      }
+    ]
+  },
+  "wheelOrder": [
+    "FL",
+    "FR",
+    "RL",
+    "RR"
+  ],
+  "wheelbaseM": 1.05,
+  "trackWidthM": 1.04,
+  "model": {
+    "file": "whatif-kart.glb",
+    "axes": "glTF 2.0: right-handed, +Y up, metres, asset front = +Z. SDK/Unity x = -glTF x.",
+    "lods": [
+      {
+        "node": "body_LOD0",
+        "triangles": 11608
+      },
+      {
+        "node": "body_LOD1",
+        "triangles": 4900
+      },
+      {
+        "node": "body_LOD2",
+        "triangles": 2364
+      }
+    ],
+    "wheelNodes": {
+      "FL": "wheel_FL",
+      "FR": "wheel_FR",
+      "RL": "wheel_RL",
+      "RR": "wheel_RR"
+    },
+    "steeringWheelNode": "steering_wheel",
+    "colliderNode": "COL_body"
+  },
+  "handling": {
+    "file": "handling.default.json"
+  }
+}
