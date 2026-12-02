@@ -28,7 +28,8 @@ namespace WhatIf.Workshop.Kart
     /// wires <see cref="VehiclePhysicsAdapter"/> + <see cref="InputController"/> + <see cref="CameraRig"/>,
     /// and tracks progress along the track centerline.
     /// </summary>
-    public sealed class WorkshopKartBridge : MonoBehaviour, IKartHost
+    [DefaultExecutionOrder(-40)]   // after InputController (-100), before the adapter reads Input: the oracle autopilot overrides the pipeline's DriverInput
+    public sealed class WorkshopKartBridge : MonoBehaviour, IKartHost, IKartAutopilotHost
     {
         public const float EnterReachMeters = 2.5f;
         public const KeyCode ToggleKey = KeyCode.F;
@@ -55,11 +56,28 @@ namespace WhatIf.Workshop.Kart
         bool _mutantEnterIgnored;
         bool _walkerWasAuto;
 
+        // WI-082 oracle autopilot (pure pursuit along the centerline). Only the oracle step "kartAutopilot" switches it on; a player has no way to.
+        // All values are "navrh, nezmereno" until tuned in the lab.
+        public const float AutopilotMaxSpeedMps = 8f;
+        public const float AutopilotLookaheadMinM = 6f;
+        public const float AutopilotLookaheadMaxM = 8f;
+        bool _apOn, _apPause;
+        float _apWheelbase = 1f, _apMaxSteerRad = 0.5f;
+        bool _mutantWideCam;
+        CameraSettings _kartCam;   // camera.default.json is read once, not at every enter (follow-up WI-079 round 2)
+
         public bool HasKart => _kartGo != null;
         public bool IsDriving { get; private set; }
         public float DistanceAlongTrackMeters { get; private set; }
         public float KartSpeedMetersPerSec => _adapter != null && _adapter.Body != null ? _adapter.Body.linearVelocity.magnitude : 0f;
         public bool StuckTriggered { get; private set; }
+        public bool AutopilotOn => _apOn;
+        public float TrackLengthMeters => _totalArcLen;
+        /// <summary>Completed laps along the centerline: a lap is the track length +-5 % (the projection increments of <see cref="DistanceAlongTrackMeters"/>).</summary>
+        public int LapsCompleted => _totalArcLen > 1f ? Mathf.Max(0, Mathf.FloorToInt((DistanceAlongTrackMeters + 0.05f * _totalArcLen) / _totalArcLen)) : 0;
+        /// <summary>World Y of the kart body, extremes since the last enter (WI-081 overpass checks).</summary>
+        public float KartMaxY { get; private set; } = float.NaN;
+        public float KartMinY { get; private set; } = float.NaN;
 
         public bool IsNearKart
         {
@@ -168,6 +186,7 @@ namespace WhatIf.Workshop.Kart
             }
 
             WorkshopKartVisuals.Attach(_kartGo, load.Profile);
+            ReadSteeringGeometry(load.Profile.Spec);
 
             InputSettingsResult inRes = InputSettingsLoader.LoadDefaultLocations();
             _kb = new HybridKeyboardBackend();
@@ -187,6 +206,20 @@ namespace WhatIf.Workshop.Kart
             Debug.Log(string.Format(CultureInfo.InvariantCulture,
                 "WORKSHOP KART spawned id={0} plugin={1} pos=({2:F2},{3:F2},{4:F2}) yaw={5:F1}",
                 load.Profile.Spec.Id, choice.Id, spawnPos.x, spawnPos.y, spawnPos.z, track.pitBox.spawnYawDeg));
+        }
+
+        void ReadSteeringGeometry(VehicleSpec spec)
+        {
+            float fz = 0f, rz = 0f; int nf = 0, nr = 0;
+            if (spec != null && spec.Wheels != null)
+            {
+                foreach (WheelSpec w in spec.Wheels)
+                {
+                    if (w.Steered) { fz += w.AttachmentBody.Z; nf++; } else { rz += w.AttachmentBody.Z; nr++; }
+                }
+                if (spec.MaxSteerAngleRad > 0.05f) _apMaxSteerRad = spec.MaxSteerAngleRad;
+            }
+            if (nf > 0 && nr > 0) _apWheelbase = Mathf.Max(0.5f, Mathf.Abs(fz / nf - rz / nr));
         }
 
         static void WriteArcadeU2Handling(string kartDir, HandlingDto h)
@@ -339,27 +372,49 @@ namespace WhatIf.Workshop.Kart
                 cam.transform.SetParent(null, true);
                 _rig = cam.GetComponent<CameraRig>();
                 if (_rig == null) _rig = cam.gameObject.AddComponent<CameraRig>();
-                CameraSettings kartCam = CameraSettingsLoader.LoadDefaultLocations().Settings.Clone();
-                kartCam.chase.offset = new Vector3(0f, 1.3f, -3.2f);
-                kartCam.chase.lookAtHeight = 0.45f;
-                kartCam.freeLook.offset = new Vector3(0f, 1.3f, -3.2f);
-                kartCam.freeLook.lookAtHeight = 0.45f;
-                _rig.Configure(kartCam);
+                if (_kartCam == null) _kartCam = BuildKartCameraSettings();
+                _rig.Configure(_kartCam);
                 _rig.enabled = true;
                 _rig.Attach(_kartGo.transform);
             }
 
             if (_ctl != null) _ctl.enabled = true;
+            KartMaxY = KartMinY = float.NaN;
             _stuckTimer = 0f;
             StuckTriggered = false;
             Debug.Log("WORKSHOP KART entered");
             return true;
         }
 
+        public void SetMutantWideCameraSphere(bool on) { _mutantWideCam = on; _kartCam = null; }
+
+        CameraSettings BuildKartCameraSettings()
+        {
+            CameraSettings kartCam = CameraSettingsLoader.LoadDefaultLocations().Settings.Clone();
+            kartCam.chase.offset = new Vector3(0f, 1.3f, -3.2f);
+            kartCam.chase.lookAtHeight = 0.45f;
+            kartCam.freeLook.offset = new Vector3(0f, 1.3f, -3.2f);
+            kartCam.freeLook.lookAtHeight = 0.45f;
+            // Barriers hug the kart: the default 0.35 m sphere (from the pivot toward the camera) touches a barrier next to the kart and pulls the camera in above it.
+            // CameraRig casts against everything except the Car layer and is read-only here, so the kart profile uses the smallest allowed radius (0.05 m, CameraSettings.Validate).
+            float r = _mutantWideCam ? 0.35f : 0.05f;   // oracle mutant kart-camera-wide restores the default radius
+            kartCam.chase.collisionRadius = r;
+            kartCam.freeLook.collisionRadius = r;
+            return kartCam;
+        }
+
+        public void SetAutopilot(bool on, bool pause)
+        {
+            _apOn = on && IsDriving;
+            _apPause = pause;
+            if (!_apOn && _adapter != null) _adapter.Input = default;
+        }
+
         public bool TryExitKart()
         {
             if (!IsDriving) return false;
             IsDriving = false;
+            _apOn = false;
             if (_kb != null) _kb.ReleaseAll();
             if (_ctl != null) _ctl.enabled = false;
             if (_adapter != null) _adapter.Input = default;
@@ -411,8 +466,56 @@ namespace WhatIf.Workshop.Kart
             }
         }
 
+        void FixedUpdate()
+        {
+            if (!_apOn || !IsDriving || _adapter == null || _adapter.Body == null) return;
+            _adapter.Input = ComputeAutopilotInput();
+        }
+
+        /// <summary>Pure pursuit: aim at the centerline point 6-8 m ahead of the nearest vertex, steer by the bicycle-model angle, hold a speed cap that drops in curves.</summary>
+        DriverInput ComputeAutopilotInput()
+        {
+            var inp = default(DriverInput);
+            Transform tr = _kartGo.transform;
+            float speed = Vector3.Dot(_adapter.Body.linearVelocity, tr.forward);
+            if (_apPause) { inp.Brake = 1f; return inp; }
+            float look = Mathf.Clamp(AutopilotLookaheadMinM + 0.25f * Mathf.Abs(speed), AutopilotLookaheadMinM, AutopilotLookaheadMaxM);
+            if (!TryPointAhead(look, out Vector3 target)) { inp.Brake = 1f; return inp; }
+            Vector3 local = tr.InverseTransformPoint(target);
+            float alpha = Mathf.Atan2(local.x, Mathf.Max(0.01f, local.z));
+            float delta = Mathf.Atan(2f * _apWheelbase * Mathf.Sin(alpha) / look);
+            inp.Steer = Mathf.Clamp(delta / _apMaxSteerRad, -1f, 1f);
+            float vTarget = Mathf.Lerp(AutopilotMaxSpeedMps, 3.5f, Mathf.Clamp01(Mathf.Abs(alpha) / 0.6f));
+            if (speed < vTarget) inp.Throttle = Mathf.Clamp01((vTarget - speed) * 0.6f);
+            else inp.Brake = Mathf.Clamp01((speed - vTarget) * 0.4f);
+            return inp;
+        }
+
+        bool TryPointAhead(float lookaheadM, out Vector3 target)
+        {
+            target = default;
+            if (_cumLen == null || _track == null || !_hasNearest) return false;
+            int n = _cumLen.Length - 1;
+            float baseArc = _cumLen[_prevNearestIdx];
+            for (int k = 1; k <= n; k++)
+            {
+                int idx = (_prevNearestIdx + k) % n;
+                float a = _cumLen[idx] - baseArc;
+                if (a < 0f) a += _totalArcLen;
+                if (a >= lookaheadM || k == n)
+                {
+                    target = new Vector3(_track.centerlineX[idx], _adapter.Body.position.y, _track.centerlineZ[idx]);
+                    return true;
+                }
+            }
+            return false;
+        }
+
         void UpdateTrackProgress()
         {
+            float by = _adapter.Body.position.y;
+            if (float.IsNaN(KartMaxY) || by > KartMaxY) KartMaxY = by;
+            if (float.IsNaN(KartMinY) || by < KartMinY) KartMinY = by;
             if (_cumLen == null || _track == null || _track.centerlineX == null) return;
             Vector3 pos = _adapter.Body.position;
             float[] cx = _track.centerlineX;
@@ -455,9 +558,10 @@ namespace WhatIf.Workshop.Kart
                 if (_adapter.Contacts != null)
                     for (int i = 0; i < _adapter.Contacts.Length; i++) if (_adapter.Contacts[i].InContact) cCount++;
                 Debug.Log(string.Format(CultureInfo.InvariantCulture,
-                    "WORKSHOP KART diag pos=({0:F2},{1:F2},{2:F2}) vel={3:F2} thr={4:F2} str={5:F2} fz0={6:F1} len0={7:F3} drv2={8:F1} contacts={9} steps={10} dist={11:F2}",
+                    "WORKSHOP KART diag pos=({0:F2},{1:F2},{2:F2}) vel={3:F2} thr={4:F2} str={5:F2} fz0={6:F1} len0={7:F3} drv2={8:F1} contacts={9} steps={10} dist={11:F2} camPull={12} camGuard={13}",
                     pos.x, pos.y, pos.z, speed, _adapter.Input.Throttle, _adapter.Input.Steer, _lastFz, _lastLen, _lastDrive,
-                    cCount, _adapter.Stats.FixedSteps, DistanceAlongTrackMeters));
+                    cCount, _adapter.Stats.FixedSteps, DistanceAlongTrackMeters,
+                    _rig != null ? _rig.CollisionPullFrames : -1L, _rig != null ? _rig.GuardFrames : -1L));
             }
             if (speed >= 0.5f)
             {

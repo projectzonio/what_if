@@ -72,11 +72,14 @@ if ($verdict -eq 'PASS') {
     if ($verdict -eq 'PASS' -and $clientPosts -gt 0 -and $srvPosts -eq 0) { $verdict = 'INVALID RUN'; $reason = "client PASS with $clientPosts POST(s) but the server log has none" }
     if ($verdict -eq 'PASS' -and $runMode -eq 'reality1' -and $upstream -eq 'none') {
         if ($expectUpstream -eq 'none') {
-            if ($clientPosts -gt 0) {
+            # WI-082: only POSTs to the Zonio API (/v0/zonio/...) are upstream traffic; a local POST such as /v0/elevator/request is not.
+            # An older client without 'zonioPosts' falls back to the total.
+            $zonioPosts = [int](Get-Prop $client 'zonioPosts' $clientPosts)
+            if ($zonioPosts -gt 0) {
                 $verdict = 'INVALID RUN'
-                $reason = "offline scenario (expectUpstream=none) sent $clientPosts POST(s)"
+                $reason = "offline scenario (expectUpstream=none) sent $zonioPosts Zonio POST(s)"
             } else {
-                $checks += 'offline exception: expectUpstream=none, upstream=none, posts=0'
+                $checks += "offline exception: expectUpstream=none, upstream=none, zonioPosts=$zonioPosts (local posts=$clientPosts)"
             }
         } else {
             $verdict = 'INVALID RUN'

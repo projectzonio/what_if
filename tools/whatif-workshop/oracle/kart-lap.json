@@ -1,0 +1,205 @@
+{
+  "schema": "wi055-oracle-1",
+  "name": "kart-lap",
+  "description": "WI-082: Player starts on floor 0, rides elevator e1 to floor 5, walks to the kart, enters with F, leaves the pit box with the same open-loop holds as kart-drive, then the oracle autopilot (pure pursuit along the centerline, no synthetic keys) drives to the first barrier corner (screenshot with the whole kart on screen) and completes one full lap (track length +-5 %) without getting stuck; screenshot at the finish, exit with F. Mutant kart-autopilot-off must FAIL.",
+  "expectUpstream": "none",
+  "timeoutS": 420,
+  "requires": [],
+  "steps": [
+    {
+      "type": "waitReady",
+      "timeoutS": 90
+    },
+    {
+      "type": "walk",
+      "x": 66.0,
+      "z": 49.0,
+      "timeoutS": 8,
+      "note": "Walk to elevator e1 door reach"
+    },
+    {
+      "type": "elevator",
+      "floor": 5
+    },
+    {
+      "type": "expect",
+      "timeoutS": 15,
+      "checks": [
+        "floor=5",
+        "kartTrack=true"
+      ]
+    },
+    {
+      "type": "walk",
+      "x": 66.0,
+      "z": 46.5,
+      "timeoutS": 8
+    },
+    {
+      "type": "walk",
+      "x": 80.0,
+      "z": 46.5,
+      "timeoutS": 10
+    },
+    {
+      "type": "walk",
+      "x": 80.0,
+      "z": 18.0,
+      "timeoutS": 15,
+      "note": "Walk through pit-box doorway to the kart"
+    },
+    {
+      "type": "walk",
+      "x": 78.5,
+      "z": 17.5,
+      "timeoutS": 8,
+      "note": "Walk to vantage point within 2.5 m enter reach"
+    },
+    {
+      "type": "teleport",
+      "x": 78.5,
+      "z": 17.5,
+      "yaw": 125,
+      "pitch": 12,
+      "note": "Orient view at walk endpoint toward kart in body_paint"
+    },
+    {
+      "type": "screenshot",
+      "name": "01-pitbox-kart"
+    },
+    {
+      "type": "key",
+      "key": "F",
+      "note": "Enter kart"
+    },
+    {
+      "type": "expect",
+      "timeoutS": 5,
+      "checks": [
+        "driving=true"
+      ]
+    },
+    {
+      "type": "hold",
+      "key": "W+D",
+      "timeoutS": 1.45,
+      "note": "Steer right out of pit box onto south straight"
+    },
+    {
+      "type": "hold",
+      "key": "W+A",
+      "timeoutS": 1.03,
+      "note": "Straighten east along south straight"
+    },
+    {
+      "type": "expect",
+      "timeoutS": 5,
+      "checks": [
+        "driving=true"
+      ],
+      "note": "On the south straight, open-loop pit exit done"
+    },
+    {
+      "type": "kartAutopilot",
+      "distance": 74.0,
+      "pauseAtEnd": true,
+      "timeoutS": 60,
+      "note": "Pure pursuit along the centerline into the first corner, stop mid-corner for the screenshot (distance is measured from the pit exit, tuned in the lab)"
+    },
+    {
+      "type": "expect",
+      "timeoutS": 5,
+      "checks": [
+        "kartOnScreen=true",
+        "kartStuck=false"
+      ]
+    },
+    {
+      "type": "screenshot",
+      "name": "02-corner-barrier"
+    },
+    {
+      "type": "kartAutopilot",
+      "laps": 1,
+      "pauseAtEnd": true,
+      "timeoutS": 240,
+      "note": "Resume and finish one lap (track length +-5 %)"
+    },
+    {
+      "type": "expect",
+      "timeoutS": 5,
+      "checks": [
+        "kartLaps>=1",
+        "kartStuck=false",
+        "kartMaxY<=1.0",
+        "kartMinY>=-0.5",
+        "kartOnScreen=true"
+      ]
+    },
+    {
+      "type": "screenshot",
+      "name": "03-finish"
+    },
+    {
+      "type": "kartAutopilot",
+      "distance": 857.0,
+      "pauseAtEnd": true,
+      "timeoutS": 60,
+      "note": "Second pass of the south straight (track length + 57 m), stop 20 m before the first corner barrier"
+    },
+    {
+      "type": "kartAutopilot",
+      "action": "release",
+      "note": "Hand the controls back to the oracle keys"
+    },
+    {
+      "type": "hold",
+      "key": "W",
+      "timeoutS": 4.0,
+      "note": "Drive straight into the barrier of the first corner (the camera collision sphere touches it)"
+    },
+    {
+      "type": "expect",
+      "timeoutS": 5,
+      "checks": [
+        "kartOnScreen=true",
+        "kartCamDistance>=3.0"
+      ],
+      "note": "The chase camera stays behind the kart at the barrier"
+    },
+    {
+      "type": "screenshot",
+      "name": "04-at-barrier"
+    },
+    {
+      "type": "hold",
+      "key": "W+A",
+      "timeoutS": 2.0,
+      "note": "Scrape along the barrier at the first corner"
+    },
+    {
+      "type": "expect",
+      "timeoutS": 5,
+      "checks": [
+        "kartOnScreen=true",
+        "kartCamDistance>=3.0"
+      ]
+    },
+    {
+      "type": "screenshot",
+      "name": "05-scrape"
+    },
+    {
+      "type": "key",
+      "key": "F",
+      "note": "Exit kart back to walking"
+    },
+    {
+      "type": "expect",
+      "timeoutS": 5,
+      "checks": [
+        "driving=false"
+      ]
+    }
+  ]
+}

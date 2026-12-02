@@ -40,6 +40,8 @@ namespace WhatIf.Workshop.Client
         public static long LastPostStatus { get; private set; }
         public static string LastPostPath { get; private set; } = "";
         public static int PostCount { get; private set; }
+        /// <summary>POSTs to the Zonio API only (<c>/v0/zonio/...</c>), WI-082: local POSTs such as <c>/v0/elevator/request</c> are not upstream traffic, so an offline (<c>expectUpstream: none</c>) scenario may send them.</summary>
+        public static int ZonioPostCount { get; private set; }
         public static int ClickCount { get; private set; }
 
         static readonly object Gate = new object();
@@ -284,6 +286,7 @@ namespace WhatIf.Workshop.Client
             if (string.Equals(method, "POST", StringComparison.Ordinal))
             {
                 PostCount++;
+                if (path.StartsWith("/v0/zonio", StringComparison.Ordinal)) ZonioPostCount++;
                 LastPostStatus = status;
                 LastPostPath = path;
             }
