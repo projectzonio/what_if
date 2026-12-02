@@ -1,0 +1,11 @@
+{
+  "id": "20261202T155315027562Z_WI-077",
+  "status": "pending",
+  "agent": "claude",
+  "kind": "task",
+  "task": "WI-077",
+  "title": "Motokára v Blenderu: deterministický headless skript, balíček assets/original/whatif-kart (glb + vehicle.json + handling), rendery",
+  "created_at": "2026-12-02T15:53:15Z",
+  "timeout_minutes": 120,
+  "model": "opus"
+}
