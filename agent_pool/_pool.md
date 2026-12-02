@@ -4,10 +4,12 @@ Generováno z task_pool.json. Queue není spuštěný OS proces.
 
 ## Stav
 
-{"done": 63, "blocked": 2, "review": 3, "todo": 1}
+{"done": 63, "blocked": 2, "review": 3, "todo": 4}
 
 ## Ready (volné)
 
+- WI-070 — Dílna HUD: bez per-frame alokací v OnGUI a nápověda nepřekrývá konzoli
+- WI-071 — Znalostní vrstva: holý název C# symbolu vrátí zdrojový .cs v top 5; test-zonio-preflight v test.ps1
 
 ## Rezervace / práce / review / blokery
 

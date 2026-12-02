@@ -6,6 +6,7 @@ sources:
   - engine-unity/WhatIf/Assets/Scripts/Workshop/WorkshopBootstrap.cs
   - engine-unity/WhatIf/Assets/Scripts/Workshop/WorkshopClient.cs
   - engine-unity/WhatIf/Assets/Scripts/Workshop/WorkshopHud.cs
+  - engine-unity/WhatIf/Assets/Scripts/Workshop/ElevatorPanel.cs
   - engine-unity/WhatIf/Assets/Scripts/Workshop/WorkshopOptions.cs
   - engine-unity/WhatIf/Assets/Scripts/Workshop/WorkshopAutomation.cs
   - engine-unity/WhatIf/Assets/Scripts/Workshop/WorkshopWalker.cs

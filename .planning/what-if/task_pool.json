@@ -3467,6 +3467,91 @@
       ],
       "reviewer": "claude-opus-orchestrator",
       "reviewed_at": "2026-12-02T00:43:41Z"
+    },
+    {
+      "phase": "W3",
+      "priority": "P2",
+      "status": "todo",
+      "preferred_agent": "claude",
+      "evidence": [],
+      "id": "WI-070",
+      "title": "Dílna HUD: bez per-frame alokací v OnGUI a nápověda nepřekrývá konzoli",
+      "dependencies": [],
+      "role": "Implementation",
+      "effort": "S",
+      "goal": "Najít a odstranit zdroj gen0 GC v Dílně mimo konzoli (WI-065 bisect: konzole zdrojem není; podezřelý WorkshopHud.OnGUI / ElevatorPanel.OnGUI, hypotéza neměřeno) a skrýt spodní nápovědu HUD při otevřené konzoli (follow-up WI-056).",
+      "scope": [
+        "engine-unity Workshop: WorkshopHud.cs, ElevatorPanel.cs; měření measure-reality1.ps1 A/B/A."
+      ],
+      "acceptance": [
+        "Bisect s dočasným (necommitnutým) přepínačem změří, zda WorkshopHud.OnGUI / ElevatorPanel.OnGUI zvyšují gen0 (measure-reality1.ps1, jedno okno, čísla v outboxu); je-li zdrojem, text HUD se staví jen při změně stavu (cache) a A/B/A (A = main, B = větev) ukáže gen0 B < A v patře 0 i 5; není-li, outbox to doloží měřením a kód HUD se mění jen podle bodu 2.",
+        "Spodní nápověda HUD (WASD …) se při otevřené konzoli (ConsoleView.IsOpen) nekreslí; screenshot z oracle běhu console-basic.json na -Upstream viz s otevřenou konzolí bez překryvu vstupního řádku.",
+        "P95 measure-reality1.ps1 bez regrese > 10 % proti A ve stejném okně (práh návrh, nezměřeno).",
+        "build-client.ps1, check.ps1, verify-hygiene.ps1, branch-scope.py exit 0."
+      ],
+      "verification": [
+        "Orchestrátor sám spustí console-basic.json na živém viz, prohlédne screenshot a porovná A/B/A z outboxu s jedním vlastním během B."
+      ],
+      "preferred_model": "sonnet",
+      "write_scope": "engine-unity/WhatIf/Assets/Scripts/Workshop/WorkshopHud.cs, engine-unity/WhatIf/Assets/Scripts/Workshop/ElevatorPanel.cs",
+      "risks": "Zdroj gen0 nemusí být v HUD (pak jen měření). GPU (Unity build, měření)."
+    },
+    {
+      "phase": "W3",
+      "priority": "P2",
+      "status": "todo",
+      "preferred_agent": "claude",
+      "evidence": [],
+      "id": "WI-071",
+      "title": "Znalostní vrstva: holý název C# symbolu vrátí zdrojový .cs v top 5; test-zonio-preflight v test.ps1",
+      "dependencies": [],
+      "role": "Implementation",
+      "effort": "S",
+      "goal": "rag-query na dotaz = holý název symbolu (ZonioControlClient, WorkshopBootstrap) vrací v top 5 briefy WI-038/046 místo definujícího .cs (follow-up review WI-068/069); test-zonio-preflight.ps1 (37 kontrol, WI-067) neběží v check.ps1.",
+      "scope": [
+        "tools/knowledge ranking (rag-query.js / build-rag-index.js) + evaluační případy; scripts/test.ps1 runner."
+      ],
+      "acceptance": [
+        "Dotaz rovný názvu C# typu, který je v code-graphu, vrátí definující .cs v top 5: nové případy v rag-evaluation.v1.json aspoň pro ZonioControlClient, WorkshopBootstrap, ConsoleView a jeden typ mimo Dílnu; evaluate_rag.py všechny případy pass (žádná regrese).",
+        "Test jednotky pro nové pravidlo rankingu (fixtura nebo existující test) a popis pravidla v tools/knowledge/README.md.",
+        "scripts/test.ps1 spouští tools/whatif-workshop/test-zonio-preflight.ps1 jako runner; check.ps1 exit 0 s o jeden runner víc.",
+        "check.ps1, verify-hygiene.ps1, branch-scope.py exit 0."
+      ],
+      "verification": [
+        "Orchestrátor sám spustí evaluate_rag.py, rag-query na 4 názvy a check.ps1."
+      ],
+      "preferred_model": "sonnet",
+      "write_scope": "tools/knowledge/rag-query.js, tools/knowledge/build-rag-index.js, tools/knowledge/_lib/**, tools/knowledge/rag-evaluation.v1.json, tools/knowledge/test_rag_symbol_rank.py, tools/knowledge/fixtures/symbol-rank/**, tools/knowledge/README.md, scripts/test.ps1",
+      "risks": "Bonus pro soubor nesmí přebít obsahové dotazy (proto evaluace všech případů)."
+    },
+    {
+      "phase": "W3",
+      "priority": "P2",
+      "status": "todo",
+      "preferred_agent": "claude",
+      "evidence": [],
+      "id": "WI-072",
+      "title": "Dílna: jednotka Zonio se staví na slot, ne na (0,0,0); screenshot štítku v oraclu",
+      "dependencies": [
+        "WI-065"
+      ],
+      "role": "Implementation",
+      "effort": "S",
+      "goal": "//spawn posílá placement.x/z = roh slotu a server drží (0,0,0) pro f0-s0; jednotka se kreslí mimo budovu a štítek není v žádném záběru (outbox WI-065 rework 1). Opravit převod slot → placement → svět a doplnit do console-values.json teleport + screenshot štítku.",
+      "scope": [
+        "engine-unity Workshop: ZonioUnitAssembler / ConsoleActions spawn, oracle console-values.json; server jen čtení."
+      ],
+      "acceptance": [
+        "Po //spawn weather je deska jednotky uvnitř obdélníku slotu (SlotDef x..x+width, z..z+depth) v souřadnicích budovy; důkaz v UI logu (pozice) a screenshot štítku z oracle console-values.json (krok teleport k jednotce).",
+        "Mutant (placement ignoruje slot) FAIL; -Upstream none INVALID RUN.",
+        "build-client.ps1, check.ps1, verify-hygiene.ps1, branch-scope.py exit 0."
+      ],
+      "verification": [
+        "Orchestrátor sám spustí console-values.json na živém viz a prohlédne screenshot štítku."
+      ],
+      "preferred_model": "sonnet",
+      "write_scope": "engine-unity/WhatIf/Assets/Scripts/Workshop/ZonioUnitAssembler.cs, engine-unity/WhatIf/Assets/Scripts/Workshop/Console/ConsoleActions.cs, tools/whatif-workshop/oracle/console-values.json",
+      "risks": "Příčina může být na serveru (placement) — pak outbox a navazující ticket. GPU."
     }
   ],
   "pool_path": "agent_pool",
