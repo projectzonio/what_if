@@ -4025,7 +4025,7 @@
     {
       "phase": "W1",
       "priority": "P1",
-      "status": "review",
+      "status": "in_progress",
       "preferred_agent": "claude",
       "id": "WI-082",
       "title": "Oracle celé kolo motokárou (autopilot po ose trati), kamera u bariéry, lab reality1 s výtahem",
@@ -4056,10 +4056,10 @@
         "job_id": "20261202T210603514122Z_WI-082",
         "agent": "claude",
         "model": "sonnet",
-        "status": "complete",
+        "status": "running",
         "created_at": "2026-12-02T21:06:03Z",
         "started_at": "2026-12-02T21:10:00Z",
-        "completed_at": "2026-12-02T21:30:22Z"
+        "reworked_at": "2026-12-02T21:40:33Z"
       },
       "history": [
         {
@@ -4074,12 +4074,25 @@
             "started_at": "2026-12-02T19:40:37Z"
           },
           "evidence": []
+        },
+        {
+          "at": "2026-12-02T21:40:33Z",
+          "reason": "Acceptance 6 FAIL: kart-track-flat mutant fails on walk (step 6), not on kartMaxY; reflection instead of WorkshopBootstrap flag. Rest verified by reviewer (reality1 PASS 34/34).",
+          "dispatch": {
+            "job_id": "20261202T210603514122Z_WI-082",
+            "agent": "claude",
+            "model": "sonnet",
+            "status": "complete",
+            "created_at": "2026-12-02T21:06:03Z",
+            "started_at": "2026-12-02T21:10:00Z",
+            "completed_at": "2026-12-02T21:30:22Z"
+          },
+          "evidence": [
+            "agent_pool/agents/claude/outbox/20261202T193712372525Z_WI-082.md"
+          ],
+          "rework": true
         }
-      ],
-      "evidence": [
-        "agent_pool/agents/claude/outbox/20261202T193712372525Z_WI-082.md"
-      ],
-      "evidence_branch": "agent/claude/WI-082"
+      ]
     },
     {
       "phase": "W1",
