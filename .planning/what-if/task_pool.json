@@ -3471,9 +3471,11 @@
     {
       "phase": "W3",
       "priority": "P2",
-      "status": "todo",
+      "status": "review",
       "preferred_agent": "claude",
-      "evidence": [],
+      "evidence": [
+        "agent_pool/agents/claude/outbox/20261202T005611387414Z_WI-070.md"
+      ],
       "id": "WI-070",
       "title": "Dílna HUD: bez per-frame alokací v OnGUI a nápověda nepřekrývá konzoli",
       "dependencies": [],
@@ -3499,16 +3501,21 @@
         "job_id": "20261202T005611387414Z_WI-070",
         "agent": "claude",
         "model": "sonnet",
-        "status": "pending",
-        "created_at": "2026-12-02T00:56:11Z"
-      }
+        "status": "complete",
+        "created_at": "2026-12-02T00:56:11Z",
+        "started_at": "2026-12-02T00:57:22Z",
+        "completed_at": "2026-12-02T01:22:37Z"
+      },
+      "evidence_branch": "agent/claude/WI-070"
     },
     {
       "phase": "W3",
       "priority": "P2",
-      "status": "todo",
+      "status": "review",
       "preferred_agent": "claude",
-      "evidence": [],
+      "evidence": [
+        "agent_pool/agents/claude/outbox/20261202T005614064503Z_WI-071.md"
+      ],
       "id": "WI-071",
       "title": "Znalostní vrstva: holý název C# symbolu vrátí zdrojový .cs v top 5; test-zonio-preflight v test.ps1",
       "dependencies": [],
@@ -3534,9 +3541,12 @@
         "job_id": "20261202T005614064503Z_WI-071",
         "agent": "claude",
         "model": "sonnet",
-        "status": "pending",
-        "created_at": "2026-12-02T00:56:14Z"
-      }
+        "status": "complete",
+        "created_at": "2026-12-02T00:56:14Z",
+        "started_at": "2026-12-02T00:57:18Z",
+        "completed_at": "2026-12-02T01:12:39Z"
+      },
+      "evidence_branch": "agent/claude/WI-071"
     },
     {
       "phase": "W3",
