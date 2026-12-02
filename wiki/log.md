@@ -151,3 +151,7 @@
 - [[review-tools]]: přidán `orch-check.py` + `test_orch_check.py` (pre-review wrapper, `TEMP` na D:, tabulka ≤ 20 řádků + konec outboxu).
 - [[rag-knowledge-tools]]: přidán `wiki-rag-gate.py` + `test_wiki_rag_gate.py` (dávková brána lint/build/eval, `--end` + audit/trim).
 - [[agent-skills]]: `wi-orchestrator` přepnut na oba wrappery, `wiki-rag-gate.py` jednou na konci dávky, kontextový strop ~120k (návrh, nezměřeno); opravy `orchestrator-review.md` (bez vypisování startovacích promptů) a `rag-query.js` (duplicitní `search`). RAG případ `wi075-orch-gates`.
+
+## 2026-12-02 — WI-076: QA nástroje Dílny
+
+- [[workshop-qa-lab]]: `-OracleMutant` bez `ValidateSet` (env `WHATIF_ORACLE_MUTANT` + arg), selftest preflightu bez buildu (`-AllowStaleBuild`), stamp před slotem v `measure-reality1*`, offline scénář `console-dash-offline.json` s `expectUpstream: none` v `lab-oracle.ps1`, `WaitForStateAsync` 20 s; skill `wi-qa`. RAG případ `wi076-offline-oracle`.

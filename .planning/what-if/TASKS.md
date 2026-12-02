@@ -79,4 +79,4 @@
 | [WI-073](tasks/WI-073.md) | done | P2 | W3 | claude/sonnet | — | Dílna QA: měření a lab odmítnou build starší než zdroj (otisk zdrojů z build-client.ps1) |
 | [WI-074](tasks/WI-074.md) | done | P2 | W3 | claude/sonnet | — | check.ps1: časový test RG-207 SurfaceSector.Sample bez falešných pádů pod souběžnou zátěží (rozpočet 1,5 ms beze změny) |
 | [WI-075](tasks/WI-075.md) | done | P2 | W3 | claude/sonnet | — | Nástroje orchestrátora: orch-check.py (pre-review) + wiki-rag-gate.py (post-approve), oprava šablony review promptu a rag-query exportu |
-| [WI-076](tasks/WI-076.md) | review | P2 | W3 | claude/sonnet | — | QA nástroje Dílny: -OracleMutant sjednocen, selftest bez artifacts/wi015/build, zámek slotu až po build stampu, oracle console-dash-offline, flaky ZonioObserverTests, skill wi-qa/wi-worker |
+| [WI-076](tasks/WI-076.md) | done | P2 | W3 | claude/sonnet | — | QA nástroje Dílny: -OracleMutant sjednocen, selftest bez artifacts/wi015/build, zámek slotu až po build stampu, oracle console-dash-offline, flaky ZonioObserverTests, skill wi-qa/wi-worker |

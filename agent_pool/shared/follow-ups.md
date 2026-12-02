@@ -152,7 +152,7 @@
 - [x] (WI-074 done 2026-12-02) Flaky časový práh `WhatIf.Planet.Surface.Tests` `SurfaceSector.Sample median <= 1.5 ms` (1,849 ms při souběžné zátěži, outbox WI-071) — práh pod zátěží, nebo opakovat měření.
 - Nit: `tools/knowledge/rag-query.js` `module.exports` uvádí `search` dvakrát.
 - `ElevatorPanel` s aktivním panelem (u dveří) nezměřen (gen0/P95) — po WI-072 (jednotka na slotu) přidat do měření teleport ke dveřím.
-- `measure-reality1*.ps1` ověřují otisk buildu (WI-073) až po `env.ps1` → `Use-NotebookSlot`; throw na starém buildu i úspěšný běh nechá `.git/nightracer-slot.lock`, další běh ho uklidí jako „stale (process gone)“ (review WI-073). Návrh: otisk ověřit před převzetím slotu; uvolnění slotu je společné s race_game `measure-lock.ps1` (nevlastní what_if sám — ověřit).
+- **Vyřešeno WI-076 (review 2026-12-02: stamp před slotem, zámek nezůstane).** `measure-reality1*.ps1` ověřují otisk buildu (WI-073) až po `env.ps1` → `Use-NotebookSlot`; throw na starém buildu i úspěšný běh nechá `.git/nightracer-slot.lock`, další běh ho uklidí jako „stale (process gone)“ (review WI-073). Návrh: otisk ověřit před převzetím slotu; uvolnění slotu je společné s race_game `measure-lock.ps1` (nevlastní what_if sám — ověřit).
 
 ## Z review WI-064 / WI-065 kolo 2, ZONIO-REQ-001 (2026-12-02)
 - `zonio-preflight-selftest` (`test-zonio-preflight.ps1:74-78`, `:205-207`) závisí na stavu `artifacts/wi015/build`: exe bez `whatif-build-stamp.json` (build před WI-073) → `run-lab -DryRun` exit 3 a check na main FAIL 44/45 (změřeno 2026-12-02 na main; po `build-client.ps1` 45/45). Návrh: selftest předá neexistující `-Exe`, nebo `-DryRun` hlásí stav otisku bez exit 3.

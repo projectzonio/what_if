@@ -879,6 +879,16 @@
         "tools/knowledge/wiki-rag-gate.py"
       ],
       "top": 5
+    },
+    {
+      "id": "wi076-offline-oracle",
+      "query": "offline scénář expectUpstream none lab-oracle INVALID RUN upstream none dashboard UPSTREAM OFFLINE",
+      "expectedAny": [
+        "wiki/entity/workshop-qa-lab.md",
+        "tools/whatif-workshop/oracle/console-dash-offline.json",
+        "agent_pool/shared/reviews/WI-076.md"
+      ],
+      "top": 5
     }
   ]
 }
