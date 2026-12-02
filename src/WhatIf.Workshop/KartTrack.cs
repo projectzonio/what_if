@@ -33,6 +33,13 @@ namespace WhatIf.Workshop
         public float[] walkwayX = Array.Empty<float>();
         public float[] walkwayZ = Array.Empty<float>();
         public float pitEntryWidth = 3f;
+
+        // v2 extensions (WI-080, backward-compatible defaults for v1)
+        public float[] centerlineY = Array.Empty<float>();
+        public string[] leftBarriers = Array.Empty<string>();
+        public string[] rightBarriers = Array.Empty<string>();
+        public KartBridgeDef[] bridges = Array.Empty<KartBridgeDef>();
+        public KartTrackLevelDef[] levels = Array.Empty<KartTrackLevelDef>();
     }
 
     /// <summary>
@@ -40,7 +47,7 @@ namespace WhatIf.Workshop
     /// Produces a closed loop around the building core with a North-side serpentine to approach 800 m
     /// while respecting wall, core, and adjacent-segment clearances.
     /// </summary>
-    public static class KartTrackGenerator
+    public static partial class KartTrackGenerator
     {
         public const float DefaultWidthMeters = 6f;
         public const float DefaultBarrierHeightMeters = 1.5f;
