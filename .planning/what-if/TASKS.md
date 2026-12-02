@@ -68,7 +68,7 @@
 | [WI-062](tasks/WI-062.md) | done | P0 | W3 | claude/sonnet | — | Review brány: approve jen s verdiktem ke každému acceptance kritériu, kontrola necommitnutého stavu poolu, tests/knowledge v test.ps1 |
 | [WI-063](tasks/WI-063.md) | done | P1 | W3 | claude/sonnet | — | Sdílené úložiště dat (ADR-018, fáze 1): D:/workspace/shared-assets přes junctiony, resolver store_paths.py, konec cest do race_game |
 | [WI-064](tasks/WI-064.md) | review | P1 | W3 | claude/sonnet | WI-055 | Dílna server: per-unit telemetrie z fw-lab + POST /v0/zonio/units/{id}/control (WI-057 A) |
-| [WI-065](tasks/WI-065.md) | todo | P1 | W3 | claude/sonnet | WI-056 | Dílna klient: příjem per-unit telemetrie, štítek jednotky a //values (WI-057 B) |
+| [WI-065](tasks/WI-065.md) | in_progress | P1 | W3 | claude/sonnet | WI-056 | Dílna klient: příjem per-unit telemetrie, štítek jednotky a //values (WI-057 B) |
 | [WI-066](tasks/WI-066.md) | todo | P1 | W3 | claude/sonnet | WI-065 | Dílna: dashboard jako herní obrazovka (bez prohlížeče) |
 | [WI-067](tasks/WI-067.md) | done | P1 | W3 | claude/sonnet | WI-055 | run-lab preflight pro -Upstream zonio: IP v .env, readiness app, diagnóza „odmítá připojení“ |
 | [WI-068](tasks/WI-068.md) | done | P2 | W3 | claude/sonnet | — | Znalostní vrstva: oprava indexace (Unity cesta, rust/.mjs/research), isStale code-graphu, eval Code graph, rozdělení workshop.md |
