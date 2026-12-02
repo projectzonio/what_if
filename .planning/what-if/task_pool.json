@@ -3715,6 +3715,64 @@
       ],
       "reviewer": "claude-opus-orchestrator",
       "reviewed_at": "2026-12-02T02:35:49Z"
+    },
+    {
+      "phase": "W3",
+      "priority": "P2",
+      "status": "todo",
+      "preferred_agent": "claude",
+      "id": "WI-075",
+      "title": "Nástroje orchestrátora: orch-check.py (pre-review) + wiki-rag-gate.py (post-approve), oprava šablony review promptu a rag-query exportu",
+      "dependencies": [],
+      "role": "Implementation",
+      "effort": "S",
+      "goal": "Fáze 1 plánu research/claude/orchestrator-qa-tools-plan-20261202.md (BUG-03, BUG-04, BUG-05, BUG-13): jedna dávka orchestrátora dnes spotřebuje desítky inferencí na řetěz dílčích bran; sloučit pre-review a post-approve brány do dvou příkazů se stručným výstupem a plným logem na D:, opravit rozpor šablony review promptu s pravidly supervizoru (startovací prompty se nevypisují) a duplicitní export v rag-query.js.",
+      "scope": [
+        "tools/review/orch-check.py + test, tools/knowledge/wiki-rag-gate.py + test, rag-query.js export, agent_pool/shared/prompts/orchestrator-review.md, skill wi-orchestrator, wiki agent-skills/orchestration-workflow, RAG případ."
+      ],
+      "acceptance": [
+        "tools/review/orch-check.py <WI-0xx> [--worktree] [--skip-check] spustí stav ticketu (pool.py), branch-scope.py, git merge-tree vůči main, verify-hygiene.ps1, check.ps1 (TEMP/TMP procesu v <wt>/artifacts/tmp/temp) a vypíše konec outboxu; stdout = tabulka PASS/FAIL na ≤ 20 řádků + cesta k plnému logu <wt>/artifacts/tmp/orch-check-<ticket>.log; exit 0 jen když všechny brány PASS.",
+        "tools/knowledge/wiki-rag-gate.py spustí lint-wiki.js, build-rag-index.js, evaluate_rag.py (s --end navíc audit-memory-layer.py a trim-handover.py --check) a vypíše souhrn (lint fatal, rag-eval N/N, audit, trim bajty + exit kódy); exit != 0 při jakémkoli selhání.",
+        "Unit testy (unittest, bez sítě, bez C:) pro oba skripty: PASS, FAIL dílčí brány (exit != 0 + log zachycen v artifacts/tmp), TEMP mimo C:; mutant (dílčí brána vrátí 1, wrapper hlásí PASS) testy chytí.",
+        "orchestrator-review.md bez věty o vypisování startovacích promptů uživateli; rag-query.js module.exports bez duplicitního search; skill wi-orchestrator §1/§4 používá oba skripty, wiki-rag-gate jednou na konci dávky, kontextový strop ~120k (návrh, nezměřeno) před přípravou nové vlny; wiki + RAG případ.",
+        "check.ps1, verify-hygiene.ps1, audit-memory-layer.py, evaluate_rag.py, branch-scope.py exit 0; reviewer spustí orch-check.py a wiki-rag-gate.py sám na reálném ticketu/main."
+      ],
+      "verification": [
+        "Orchestrátor sám: orch-check.py na větvi WI-075, wiki-rag-gate.py --end na main po merge, mutant testů."
+      ],
+      "preferred_model": "sonnet",
+      "write_scope": "tools/review/orch-check.py, tools/review/test_orch_check.py, tools/knowledge/wiki-rag-gate.py, tools/knowledge/test_wiki_rag_gate.py, tools/knowledge/rag-query.js, agent_pool/shared/prompts/orchestrator-review.md, .claude/skills/wi-orchestrator/SKILL.md, wiki/entity/agent-skills.md, wiki/concept/orchestration-workflow.md, wiki/entity/review-tools.md, wiki/entity/rag-knowledge-tools.md, wiki/log.md, tools/knowledge/rag-evaluation.v1.json, tools/knowledge/memory-rules.v1.json",
+      "risks": "Pravidla supervizoru (zonio_app ORCH_RULES, zákaz subagentů) mimo rozsah — Fáze 0 čeká na uživatele. Wrapper nesmí skrýt selhání (exit kód + log)."
+    },
+    {
+      "phase": "W3",
+      "priority": "P2",
+      "status": "todo",
+      "preferred_agent": "claude",
+      "id": "WI-076",
+      "title": "QA nástroje Dílny: -OracleMutant sjednocen, selftest bez artifacts/wi015/build, zámek slotu až po build stampu, oracle console-dash-offline, flaky ZonioObserverTests, skill wi-qa/wi-worker",
+      "dependencies": [],
+      "role": "Implementation",
+      "effort": "M",
+      "goal": "Fáze 2 plánu research/claude/orchestrator-qa-tools-plan-20261202.md (BUG-06..BUG-12, BUG-14) a follow-upy z review WI-064/065/066/072: falešné pády check.ps1 na main (zonio-preflight-selftest závislý na git-ignored buildu), mutanti jen přes env, visící zámek slotu při zamítnutém buildu, chybějící regresní offline scénář dashboardu, flaky test observeru, skill wi-qa neodpovídá stavu po WI-064..074.",
+      "scope": [
+        "tools/whatif-workshop: run-lab.ps1, test-zonio-preflight.ps1, measure-reality1*.ps1, env.ps1, oracle/console-dash-offline.json; tests ZonioObserverTests.cs; skills wi-qa, wi-worker, agent wi-qa-run; wiki workshop-qa-lab."
+      ],
+      "acceptance": [
+        "run-lab.ps1 -OracleMutant přijme všechny mutanty klienta (values-ignore-telemetry, dash-empty, placement-ignore-slot a starší) nebo validaci nechá klientu; reviewer: -OracleMutant placement-ignore-slot na console-values.json FAIL stejně jako přes env WHATIF_ORACLE_MUTANT.",
+        "scripts/check.ps1 projde (zonio-preflight-selftest PASS) i bez aktuálního artifacts/wi015/build: reviewer přejmenuje build v checkoutu větve a spustí check; test-zonio-preflight.ps1 a test-build-stamp.ps1 PASS.",
+        "measure-reality1.ps1 a measure-reality1-assembly.ps1 kontrolují build stamp před převzetím zámku slotu; se zastaralým buildem skončí chybou a zámek po nich nezůstane (důkaz: běh se starým stampem + výpis zámku).",
+        "oracle/console-dash-offline.json: run-lab -Upstream none → PASS se screenshotem banneru UPSTREAM OFFLINE a Esc vrátí zamčený kurzor; mutant dash-empty (nebo jiný porušující) FAIL; console-dash.json na viz dál PASS.",
+        "ZonioObserverTests.cs bez křehkého 5000 ms čekání (event-driven nebo delší s odůvodněním); 3× check.ps1 pod souběžným dotnet build PASS.",
+        "wi-qa/SKILL.md: jednopříkazový outcome běh reviewera, compile-check.ps1 z tools/game-unity/ jako brána Unity ticketu (wi-worker jedním řádkem s odkazem), -OracleMutant vs env, offline scénáře, obnova artifacts/wi015/build po merge; wi-qa-run.md sladěn; audit-memory-layer.py exit 0.",
+        "build-client.ps1, compile-check.ps1, check.ps1, verify-hygiene.ps1, branch-scope.py exit 0."
+      ],
+      "verification": [
+        "Orchestrátor sám: console-dash-offline.json PASS + mutant FAIL, check.ps1 bez buildu, -OracleMutant placement-ignore-slot FAIL, measure skript se starým stampem bez visícího zámku."
+      ],
+      "preferred_model": "sonnet",
+      "write_scope": ".claude/skills/wi-qa/SKILL.md, .claude/skills/wi-worker/SKILL.md, .claude/agents/wi-qa-run.md, tools/whatif-workshop/run-lab.ps1, tools/whatif-workshop/test-zonio-preflight.ps1, tools/whatif-workshop/measure-reality1.ps1, tools/whatif-workshop/measure-reality1-assembly.ps1, tools/whatif-workshop/env.ps1, tools/whatif-workshop/oracle/console-dash-offline.json, tests/WhatIf.Workshop.Server.Tests/ZonioObserverTests.cs, wiki/entity/workshop-qa-lab.md",
+      "risks": "GPU (Unity build + přehrávač). Pokud offline scénář potřebuje změnu lab-oracle.ps1/WorkshopAutomation.cs (waitReady bez upstreamu), outbox — nevlastní je. Nesmí oslabit INVALID RUN ostatních scénářů."
     }
   ],
   "pool_path": "agent_pool",
