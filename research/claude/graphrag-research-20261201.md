@@ -1,5 +1,7 @@
 # Research: GraphRAG-lite a indexace závislostí napříč repozitáři (2026-12-01)
 
+> **Stav (doplněno 2026-12-03, orchestrátor; text níže je historický nález beze změny):** bod 3 o indexaci — překlep cesty Unity `What If`, `rust` mimo `DEFAULT_INPUTS`, `.mjs` mimo `TEXT_EXT` — je **opraven ve WI-068** (review `agent_pool/shared/reviews/WI-068.md` řádek 1 PASS, wiki `wiki/entity/rag-knowledge-tools.md` § Indexace a čerstvost code-graphu). Kódový graf dál pokrývá jen C# (WI-068 přidal jen čerstvost `.cs` grafu, ne hrany Rust/Python/JS).
+
 Zadání: ověřit, jestli agenti indexují závislosti, jestli používají GraphRAG nebo jen RAG/grep, a proč se opakují již vyřešené bugy.
 
 ## Shrnutí

@@ -1,5 +1,7 @@
 # World generator plan (RG-106)
 
+> **Historie z race_game (převzato 2026-11-16, PD-003; doplněno 2026-12-03):** plánovací text lane race_game (RG-xxx), ne účinný postup What If. Účinné: `AGENTS.md`, `.planning/what-if/docs/decisions.md` (PD-xxx), živý stav a plán: `python -X utf8 agent_pool/scripts/pool.py status` (kanonický `.planning/what-if/task_pool.json`), handover `agent_pool/shared/orchestrator-state.md`.
+
 > WI-061 (2026-12-01): KN5 is NightRacer only (user 2026-11-29, D-045). Passages below that mention KN5 maps, cars, the KN5 test player or `tools/kn5-unity` are race_game history of this lane (RG-1xx, kept as dated record); in What If none of them exists or is an input. The What If player is `WhatIfRunner` (`tools/whatif-viewer/run-player.ps1`), datasets are `osm` or `generator` only.
 
 Status: proposal for the user and the orchestrator, 2026-10-29. No ADR is changed here; section 6 holds drafts only. Planning ticket: no game code, no Unity run, no download.

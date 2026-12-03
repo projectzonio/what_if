@@ -2,13 +2,13 @@
 
 Registr architektonických rozhodnutí baseline. Stav a doporučení pocházejí z Final §7 (`research/gpt/final_for_orchestrator.md:802-826`) a z `architecture/MASTER_BASELINE.md` (MB) §4. Final uvádí, že ID PE nenahrazují původní identifikátory rozhodnutí v GPT dokumentech (`research/gpt/final_for_orchestrator.md:805`).
 
-- **Accepted-conditional** = Final „Conditional“: směr je přijatý jako základ za podmínek ve sloupci „Podmínka“. Formální přijetí ADR dělá jen uživatel (MB §4; `AGENTS.md`). Stav PE se tu nemění; rozhodnutí z 2026-11-24 (UD:5-19) se promítají do stavu ADR: ADR-001 Accepted (D-042), ADR-002 Accepted (D-042), ADR-008, ADR-010, ADR-013 Accepted pro rozhodnuté body.
+- **Accepted-conditional** = **převzatý stav GPT** (Final §7 „Conditional“, `research/gpt/final_for_orchestrator.md:802-826`): směr je základ baseline za podmínek ve sloupci „Podmínka“. **Není to formální přijetí ADR** — to dělá jen uživatel (MB §4; PD-001) a jeho stav je ve sloupci „ADR“ → `decisions/ADR/README.md`. Stav PE se tu nemění; rozhodnutí z 2026-11-24 (UD:5-19) se promítají do stavu ADR: ADR-001 Accepted (D-042), ADR-002 Accepted (D-042), ADR-008, ADR-010, ADR-013 Accepted pro rozhodnuté body.
 - **Needs research** = kontrakt chybí nebo existuje jen jako neověřený kandidát blokátoru.
 - **Rejected** žádné PE nemá. Zamítnuté varianty jsou v MB §4.1.
 - Validace V1–V8 podle MB §9 a Final §8 (`research/gpt/final_for_orchestrator.md:844-892`). Žádný scénář zatím neproběhl. Všechna čísla v podkladech jsou návrh, nezměřeno.
 - Blokátory: B1 `architecture/blockers/B1-cross-island-interaction.md`, B2 `…/B2-causal-recovery.md`, B3 `…/B3-mutation-activation.md`, B4 `…/B4-cross-domain-transitions.md`. Rozhodnutí uživatele: `decisions/USER_DECISIONS.md` (UD). Rejstřík rozhodnutí a rozporů: `decisions/DECISION_LOG.md` (WI-021).
 
-| PE | Název | Doporučení (Final §7) | Stav | ADR | Blokátor | Validace | Otevřené rozhodnutí uživatele | Podmínka | Zdroj |
+| PE | Název | Doporučení (Final §7) | Stav (převzatý z Final §7, ne přijetí ADR) | ADR | Blokátor | Validace | Otevřené rozhodnutí uživatele | Podmínka | Zdroj |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | PE-001 | Kanonická časová osa | Jedna logická osa na větev | Accepted-conditional | ADR-001, ADR-010 | – | V1 | – (USER-002/003 rozhodnuty, UD:10, UD:25; ADR-010 Accepted) | Čas serveru 1:1, jedna rychlost na sdílenou větev (Accepted); bez bublin, i v kampani (D-029) | Final:807; `:143-162` |
 | PE-002 | Reprezentace času | `i128 WorldInstant` | Accepted-conditional | ADR-001, ADR-002, ADR-012 | – | V1 | – (OQ-04 rozhodnut, UD:16; ADR-001 a ADR-002 Accepted, D-042) | `i128`, J2000 TT, q = 1/(1,44 × 10⁹) s; R1 uzavřen; vektory ERFA splněny (WI-026); přetečení a wire kód otevřené | Final:808; `:427-431` |

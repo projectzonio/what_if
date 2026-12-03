@@ -1,5 +1,7 @@
 # Buglist: efektivita orchestrátorů, QA skill (`wi-qa`) a nástroje (2026-12-02)
 
+> **Účinný verdikt (doplněno 2026-12-03, orchestrátor; buglist níže je historický beze změny):** **BUG-02 vyřazen** — orchestrace běží bez subagentů (PD-008; `decisions/USER_DECISIONS.md` 2026-12-02 ~14:50 a 2026-12-03, D-048, D-049). **BUG-01** a zkrácení `ORCH_RULES` (BUG-05) jen k průzkumu. Postup: `research/claude/orchestrator-qa-tools-plan-20261202.md` (verdikt v jeho záhlaví).
+
 - **Autor / zdroj:** Antigravity session `6f112d11-ae4c-4d8f-be2d-07a3a5294928` (2026-12-02 ~14:23 CET).
 - **Měřené období:** týden od `2026-11-29T03:00:00Z` do `2026-12-02T13:25:00Z`.
 - **Účel:** podklad pro detailní plán oprav (`research/claude/orchestrator-qa-tools-plan-20261202.md`), doplnění skillu `wi-qa` a upgrade nástrojů v `what_if` i `zonio_app` (přes `ZONIO-REQ`).

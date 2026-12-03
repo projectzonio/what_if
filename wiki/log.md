@@ -177,3 +177,8 @@
 
 - [[workshop-qa-lab]]: krok `kartAutopilot`, expecty `kartLaps`/`kartMaxY`/`kartMinY`, scénář `kart-lap.json` (reality1 i reality2), mutanty `kart-autopilot-off`/`kart-track-flat`/`kart-camera-wide`, `zonioPosts` v `lab-oracle.ps1`.
 - [[whatif-kart]]: autopilot pure-pursuit s oknem ±20 m (křížení X1–X3), kolizní sféra kamery 0,05 m, `camera.default.json` jednou. RAG případ `wi082-kart-lap-autopilot`.
+
+## 2026-12-03 — Paměťová vrstva: účinné pokyny uživatele 2026-12-03
+
+- [[memory-layer-hygiene]]: novější pokyn má přednost (původní záznam + účinný stav s datem); orchestrace přímo přes Opus bez subagentů (PD-008, D-048, D-049); runner volí pipeline podle limitů (`runner-agy.md`); hold PD-010; registr `contradicts` pro stará znění + pravidlo `hold` (12 pravidel).
+- [[agent-skills]], [[orchestration-workflow]], [[workshop]] (ovládání = konzole po WI-056), [[rag-knowledge-tools]] (nález GraphRAG → oprava WI-068; živý stav ticketu s `block_reason`), [[planetary-engine-research]] (ADR-017 bod 3 Accepted D-045). RAG případy `mem20261203-*` (top 1).

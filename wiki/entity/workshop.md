@@ -20,7 +20,7 @@ sources:
   - research/claude/wi042-elektro-mtp-hdo.md
   - decisions/USER_DECISIONS.md
   - decisions/DECISION_LOG.md
-updated: 2026-12-01
+updated: 2026-12-03
 status: provisional
 aliases:
   - dílna
@@ -37,6 +37,9 @@ aliases:
 # Dílna (Workshop): mrakodrap s holými patry ve velkoměstě Planety 2.0
 
 Fáze W1. Uživatel 2026-11-23: „Mrakodrap ve městě, trafostanice + generátory, rozvodná síť, datová síť, datacentrum... stačí holá patra“; týž den: „Mrakodrap chci obrovský, aby se vešela dráha na motokáru, střelnice, datacentrum.“ Stav: model (WI-013), localhost server (WI-014) a Unity klient (WI-015) hotové a schválené 2026-11-24, další je motokárová hala WI-017; velikost navrhl research WI-016 (schválen).
+
+## Ovládání dnes (po WI-056)
+Hráč ovládá Dílnu příkazovou konzolí vlevo dole (Enter/F1, `//help`, popupy) a herní obrazovkou `//dash` — [[workshop-console]], [[workshop-dashboard]]. Pravé panely (`ZonioBuildPanel`, `ZonioHudPanel`) jsou zrušené (uživatel 2026-12-01, WI-056); jejich popis v [[workshop-client]] je historie.
 
 ## Architektura (rozhodnuto 2026-11-23)
 - Model `src/WhatIf.Workshop` (`netstandard2.1`, bez balíčků a Unity typů) sdílí server i Unity jako DLL, stejně jako knihovny [[what-if-planet-runtime]].
@@ -89,7 +92,7 @@ Stránka měla > 80 `sources:` a retrieval ořezává zdroje na stránku (`SOURC
 - [[workshop-site]] — venkovní parcely (`WI-025`, `WI-047`).
 - [[workshop-server]] — server `WI-014` a čtecí vrstva Zonio Reality 1 (`WI-028`, `WI-030`, `WI-033`).
 - [[workshop-units]] — obousměrné jednotky, most `zonio-unit-bridge`, katalog desek (`WI-037`, `WI-038`, `WI-051`).
-- [[workshop-client]] — Unity klient, Zonio panel, 3D desky a Dupont vodiče (`WI-015`, `WI-032`, `WI-040`, `WI-050`..`WI-053`).
+- [[workshop-client]] — Unity klient, Zonio panel (historie, zrušen WI-056), 3D desky a Dupont vodiče (`WI-015`, `WI-032`, `WI-040`, `WI-050`..`WI-053`).
 - [[workshop-zonio-lab]] — A/B runner, rozšíření HTTP rozhraní, živý E2E (`WI-029`, `WI-031`, `WI-034`, `WI-036`, `WI-039`, `WI-044`, `WI-046`).
 - [[workshop-qa-lab]] — QA lab, per-unit telemetrie, preflight (`WI-055`, `WI-057`, `WI-067`).
 - [[workshop-kart-track]] — motokárová trať na patře 5, boxy, chůze od výtahu (`WI-078`); motokára [[whatif-kart]] (`WI-077`).

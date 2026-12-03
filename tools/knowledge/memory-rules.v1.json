@@ -68,16 +68,17 @@
     },
     {
       "id": "model-budget",
-      "title": "Model a rozpočet: Sonnet běžně, Opus jen kde ticket říká, Fable jen se svolením",
+      "title": "Model a rozpočet: orchestrátor přímo Opus (2026-12-02/03), workeři přes tickety (Sonnet, Fable jen se svolením)",
       "owner": ".planning/what-if/docs/decisions.md#PD-004",
       "signature": ["(?i)sonnet", "(?i)\\bopus\\b", "(?i)fable"],
       "allowed_pointers": ["AGENTS.md", ".claude/skills/wi-orchestrator/SKILL.md"]
     },
     {
       "id": "subagents",
-      "title": "Subagenti orchestrátora: model vždy připnutý (haiku/sonnet), jen čtou, verdikt nedelegovat",
+      "title": "Subagenti: orchestrace přímo, bez paralelních subagentů (účinný stav 2026-12-03, nahrazuje povolení 2026-11-29); hloubka přes ticket",
       "owner": ".planning/what-if/docs/decisions.md#PD-008",
       "signature": ["(?i)subagent", "(?i)haiku", "(?i)sonnet"],
+      "contradicts": ["(?i)delegate reads to pinned subagents", "(?i)subagent na průzkum", "(?i)Orchestrátor smí delegovat", "(?i)or through subagent `wi-qa-run`", "(?i)fan out read-only"],
       "allowed_pointers": ["AGENTS.md", ".claude/skills/wi-orchestrator/SKILL.md", ".claude/skills/wi-orchestrator/references/runner-claude.md", ".claude/agents/wi-explore.md", ".claude/agents/wi-verify.md", "wiki/entity/agent-skills.md"]
     },
     {
@@ -128,10 +129,18 @@
     },
     {
       "id": "runner",
-      "title": "Runner: Claude Code je výchozí, agy je volitelný podle limitů Claude (uživatel 2026-12-01); supervizor volí podle kvót, launch-line vypíše oba příkazy",
+      "title": "Runner: Claude Code / agy volí pipeline automaticky podle aktuálních limitů (uživatel 2026-12-03); volba runneru není model orchestrace",
       "owner": ".claude/skills/wi-orchestrator/references/runner-agy.md#Kdo volí runner",
       "signature": ["(?i)\\bagy\\b", "(?i)quota|kvót", "(?i)runner"],
+      "contradicts": ["(?i)Claude Code is the default", "(?i)Výchozí runner je", "(?i)Claude Code výchozí"],
       "allowed_pointers": [".claude/skills/wi-orchestrator/SKILL.md", ".claude/skills/wi-orchestrator/references/runner-claude.md"]
+    },
+    {
+      "id": "hold",
+      "title": "Hold: nový funkční ticket se nepředává, dokud není hotová paměťová vrstva a uživatel neuvolní (2026-12-02 ~14:50; výjimky jmenovitě)",
+      "owner": ".planning/what-if/docs/decisions.md#PD-010",
+      "signature": ["(?i)\\bhold\\b", "(?i)funkční|functional", "(?i)handoff"],
+      "allowed_pointers": ["AGENTS.md", ".claude/skills/wi-orchestrator/SKILL.md"]
     }
   ]
 }

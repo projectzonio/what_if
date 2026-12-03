@@ -10,8 +10,8 @@ sources:
   - .claude/agents/wi-verify.md
   - .claude/skills/wi-qa/SKILL.md
   - .claude/agents/wi-qa-run.md
-updated: 2026-12-02
-last_verified: 2026-12-02
+updated: 2026-12-03
+last_verified: 2026-12-03
 status: implemented
 aliases:
   - skilly
@@ -33,16 +33,17 @@ skill cituje v `sources`). Router se nepoužívá, karta je jen navigace ve výs
 
 | skill | kdy | související wiki |
 | --- | --- | --- |
-| `wi-orchestrator` | převzetí orchestrace, review ticketu (`orch-check.py`), approve, dávková znalostní brána (`wiki-rag-gate.py`), uvolnění ticketů, rework, handover, zpracování GPT výstupu, zdroje čtené odzadu | [[orchestration-workflow]], [[workflow-tools]], [[source-precedence]] |
+| `wi-orchestrator` | převzetí orchestrace, review ticketu (`orch-check.py`; výsledkový test přes `wi-qa`), approve, dávková znalostní brána (`wiki-rag-gate.py`), uvolnění ticketů (hold PD-010), rework, handover, zpracování GPT výstupu; práce přímo, bez subagentů (PD-008) | [[orchestration-workflow]], [[workflow-tools]], [[source-precedence]] |
 | `wi-worker` | práce na ticketu ve worktree: claim, výzkumný/architektonický výstup s citacemi, outbox, `pool.py review` | [[orchestration-workflow]], [[agent-harness-traps]], [[research-evidence]] |
 | `wi-knowledge` | RAG/graf/karty, transcripty (`export-sessions.js --session`), zápis wiki a skillu, evaluace | [[rag-knowledge-tools]], [[obsidian-wiki-conventions]] |
 | `wi-cleanup` | úklid paměťové vrstvy: rozpory, duplicity, mrtvé cesty, bajty převzetí; přesun pravidla k vlastníkovi | [[memory-layer-hygiene]] |
 | `wi-qa` | výsledkový test Dílny a herních ticketů (PD-009): `run-lab.ps1`, oracle cestou hráče, PASS/FAIL/INVALID RUN, šablona acceptance (WI-055) | [[workshop]], [[workshop-qa-lab]], [[workshop-console]], [[orchestration-workflow]] |
 
 Runner přílohy (co v Claude Code a v agy znamenají neutrální pokyny jádra):
-`.claude/skills/wi-orchestrator/references/runner-claude.md`, `runner-agy.md`.
+`.claude/skills/wi-orchestrator/references/runner-claude.md`, `runner-agy.md`; runner volí
+pipeline podle aktuálních limitů (`runner-agy.md` § Kdo volí runner).
 
-**Pojmenovaní subagenti:** pravidlo vlastní PD-008; definice `.claude/agents/` (`wi-explore`, `wi-verify`, `wi-qa-run` z WI-055).
+**Subagenti:** orchestrace běží bez nich (PD-008, účinný stav 2026-12-03); `wi-qa` výsledkový test spouští reviewer přímo. Definice `.claude/agents/` (`wi-explore`, `wi-verify`, `wi-qa-run`) zůstávají jako historie WI-054/WI-055, v orchestraci se nevolají.
 
 Skill `watch-the-watcher` (AI dohled nad pool-supervisorem) je v `D:/workspace/.claude/skills`, ne v repu.
 

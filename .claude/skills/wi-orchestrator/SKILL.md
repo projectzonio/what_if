@@ -1,11 +1,11 @@
 ---
 name: wi-orchestrator
-description: What If orchestrator loop (převzato z race_game rg-orchestrator, ADR-028) - take over orchestration, review a ticket in review, merge, approve, release the next tickets with start prompts, rewrite the handover, process GPT/external research, delegate reads to pinned subagents. Use for "převezmi orchestraci", "WI-0xx je ready k review", "uvolni tickety", "připrav startovací prompty", "rework WI-0xx", "zpracuj GPT výstup", "subagent na průzkum".
+description: What If orchestrator loop (převzato z race_game rg-orchestrator, ADR-028) - take over orchestration, review a ticket in review, merge, approve, release the next tickets with start prompts, rewrite the handover, process GPT/external research; works directly, no subagents (PD-008). Use for "převezmi orchestraci", "WI-0xx je ready k review", "uvolni tickety", "připrav startovací prompty", "rework WI-0xx", "zpracuj GPT výstup".
 ---
 
 # What If orchestrator — tested loop
 
-Rules: `AGENTS.md`, `.planning/what-if/docs/decisions.md` (PD-xxx, one owner per rule), `agent_pool/README.md`. Origin and history of the loop: `wiki/concept/orchestration-workflow.md`. Runner-specific how-to (tool names, background runs, waiting): `references/runner-claude.md`, `references/runner-agy.md`. Runners: Claude Code is the default, Claude and agy workers run in parallel (supervisor `routing.strategy: spread`); who picks and when to force one: `references/runner-agy.md` § Kdo volí runner. Acceptance is evidence in documents and tests; a ticket that changes player-visible behaviour or the Zonio integration also needs an outcome test the reviewer runs (PD-009; QA procedure: brief `agent_pool/shared/briefs/WI-055.md` until skill `wi-qa` exists).
+Rules: `AGENTS.md`, `.planning/what-if/docs/decisions.md` (PD-xxx, one owner per rule), `agent_pool/README.md`. Origin and history of the loop: `wiki/concept/orchestration-workflow.md`. Runner-specific how-to (tool names, background runs, waiting): `references/runner-claude.md`, `references/runner-agy.md`. Runner (Claude Code / agy): the pipeline picks it from current limits; when to force one: `references/runner-agy.md` § Kdo volí runner. Acceptance is evidence in documents and tests; a ticket that changes player-visible behaviour or the Zonio integration also needs an outcome test the reviewer runs (PD-009; procedure: skill `wi-qa`).
 
 ## Role (user, 2026-10-28)
 "Váš úkol je workerům pomoct, připravit úkol a potom zkontrolovat." The orchestrator is not a relay that turns a FAIL into a `## Rework N`.
@@ -17,7 +17,7 @@ Rules: `AGENTS.md`, `.planning/what-if/docs/decisions.md` (PD-xxx, one owner per
 ## What If specifics
 - Sources: PD-002 (only `research/gpt/`, read from the end). GPT output is a proposal; ADR status `Accepted` only after the user decided (`decisions/USER_DECISIONS.md`).
 - External GPT output enters through intake only (PD-006): the orchestrator copies it into `research/gpt/`, cleans UI junk with `python` one-offs and commits it as its own commit.
-- Model budget: PD-004; subagents: section below.
+- Model: PD-004 (orchestration runs directly on Opus; workers per ticket). Subagents: none in orchestration (PD-008).
 - `src/WhatIf.*` (planet engine, world generator) came from race_game: wiki `wiki/entity/what-if-planet-*.md`, history `.planning/what-if/docs/race_game-lane-history/`.
 
 ## 0. Takeover (≤ 5 tool calls)
@@ -26,10 +26,8 @@ Rules: `AGENTS.md`, `.planning/what-if/docs/decisions.md` (PD-xxx, one owner per
 3. Only when the handover is missing or contradicted: find the last orchestrator session with `node tools/knowledge/export-sessions.js` (skill `wi-knowledge`).
 4. `python -X utf8 tools/knowledge/audit-memory-layer.py`: FAIL → skill `wi-cleanup` (or a follow-up when it is not quick).
 
-## Subagents (PD-008)
-Rule: PD-008. Pinned agents: `.claude/agents/wi-explore.md` (haiku, read-only sweep → `path:line`), `.claude/agents/wi-verify.md` (sonnet, claim check). Read only; the verdict stays with the orchestrator.
-
-Brief each one with the criterion, the boundary (read-only, nothing on C:), what was tried, and an output limit. Workers run as their own sessions; a subagent as a worker died on session limits with unknown results (race_game 2026-10-21).
+## No subagents (PD-008)
+Orchestration works directly: reads, audits, claim checks and oracle runs happen in this session (PD-008, effective 2026-12-03; parallel subagents cost more than a direct run). Deeper research or repo-writing work goes through a ticket. Workers run as their own sessions; a subagent as a worker died on session limits with unknown results (race_game 2026-10-21).
 
 ## 1. Review one ticket
 1. Pre-review gates: `python -X utf8 -I tools/review/orch-check.py WI-0xx --worktree <wt>` (runs `pool.py status`, `branch-scope.py`, `git merge-tree --write-tree main agent/claude/WI-0xx`, `verify-hygiene.ps1`, `check.ps1` with `TEMP`/`TMP`/`TMPDIR` on D:, and prints the outbox tail; full log in `<worktree>/artifacts/tmp/orch-check-WI-0xx.log`; expected scope noise: pool projections, worker `MEMORY.md`, outbox; usual merge-tree conflict: `agent_pool/agents/claude/memory/MEMORY.md` -> keep both sides). Read the outbox (its first line names the runner): failures must be reported as failures. Outcome test (PD-009): run it yourself, whichever runner did the ticket; numbers from the worker's log are not a review (the WI-030..053 gap, `research/claude/env-gaps-20261129.md` §2).
@@ -38,6 +36,7 @@ Brief each one with the criterion, the boundary (read-only, nothing on C:), what
 4. **Knowledge update (the graph is the point):** after each ticket make sure a wiki page exists for each area touched and its `sources:` list the current files, with `[[wikilinks]]` both ways, `index.md` line, `log.md` entry, and a case in `rag-evaluation.v1.json`. Run `python -X utf8 -I tools/knowledge/wiki-rag-gate.py` **once at the end of the batch** (not after every single ticket); check `rag-query.js --query "<an owned path>" --top 8` returns the page under Graph neighbors.
 
 ## 2. Release next tickets (do not ask "mám připravit?")
+0. **Hold (PD-010):** while it is on, no new functional ticket gets a handoff, even when `next` says START; exceptions only those named in PD-010.
 1. `pool.py next` -> START/WAIT (capacity: PD-005, `next` counts it). Do not list the shared `agent_pool/agents/claude/memory/MEMORY.md` as owned.
 2. In the brief commit `### Exact write ownership` (paths from the acceptance — never trimmed so that `next` says START) and `## Prepared handoff — <date>`; fill `### Knowledge pointers` with `python -X utf8 tools/knowledge/brief-graph-check.py WI-0xx`.
 3. `pool.py handoff WI-0xx` (queue + worktree + `make-prompt.py start`; launches nothing).

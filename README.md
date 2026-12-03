@@ -4,9 +4,13 @@ Architektonický výzkum univerzální simulační platformy: jeden autoritativn
 
 **Fáze:** konsolidace architektury (Master Architecture Baseline) a práce nad převzatým planetárním enginem a world generatorem v C#. Jazyk autoritativního jádra je Rust (D-018); A/B test Rust vs C# (WI-022, D-031) režii neukázal (D-032). První crates jsou v `rust/` (WI-011). Pracovní stack: Rust (autoritativní runtime), Node.js (control plane), Unity (jen klient), Python (vědecká a validační vrstva).
 
-**Agentní workflow:** pool, tickety `WI-xxx`, skilly orchestrátor/worker a znalostní vrstva (wiki, RAG, GraphRAG-lite) převzaté z race_game 2026-11-16. Vstup pro agenty: `AGENTS.md`, `.planning/what-if/README.md`, `agent_pool/README.md`. Zdroje se čtou odzadu: `research/gpt/final_for_orchestrator.md` je nejvyšší vrstva.
+**Agentní workflow:** pool, tickety `WI-xxx`, skilly orchestrátor/worker a znalostní vrstva (wiki, RAG, GraphRAG-lite) převzaté z race_game 2026-11-16. Vstup pro agenty: `AGENTS.md`, `.planning/what-if/README.md`, `agent_pool/README.md`. Zdroje: PD-002 v `.planning/what-if/docs/decisions.md` (platí jen `research/gpt/`, `final_for_orchestrator.md` je nejvyšší vrstva).
 
-## Stav (2026-11-16)
+## Stav
+
+Živý stav ticketů a plán: `python -X utf8 agent_pool/scripts/pool.py status` a `pool.py next` (kanonický `.planning/what-if/task_pool.json`; přehled `.planning/what-if/TASKS.md` je generovaný), handover orchestrátora `agent_pool/shared/orchestrator-state.md`, rozhodnutí `decisions/USER_DECISIONS.md` a `decisions/DECISION_LOG.md`.
+
+### Historie: snímek 2026-11-16 (neaktualizuje se)
 
 | Krok | Stav |
 | --- | --- |
@@ -22,19 +26,21 @@ Architektonický výzkum univerzální simulační platformy: jeden autoritativn
 ## Struktura
 
 ```
-research/gpt/             jediný platný výzkum (final_for_orchestrator.md, gpt01..08.md); research/worker-0N smazán 2026-11-24
-research/gpt/             GPT-01..08 a final_for_orchestrator.md (integrované hodnocení, nejvyšší vrstva)
+research/gpt/             jediný platný výzkum: final_for_orchestrator.md (nejvyšší vrstva), gpt01..08.md; research/worker-0N smazán 2026-11-24 (PD-002)
+research/claude/          výzkumy a plány orchestrátora (datované; účinný verdikt v jejich záhlaví nebo v decisions/)
 architecture/             konsolidovaná architektura (po druhém auditu W10)
-integration/              graf závislostí, kontrakty rozhraní, integrační roadmapa
-decisions/ADR/            rozhodnutí ADR-001..016 (stavy: decisions/ADR/README.md)
-audit/                    audit W10, rejstřík rozporů, otevřené otázky, zdroje, zadání doplňků
+integration/              jen rejstřík ID (INT-/C-); vzniklo nad W01–W09, roadmapa je historie (PD-002)
+decisions/ADR/            rozhodnutí ADR-001..018 (stavy: decisions/ADR/README.md)
+audit/                    jen rejstřík ID (C-/NC-/OQ-): audit W10, rozpory, otevřené otázky (PD-002)
 src/ tests/ tools/        planetární engine a world generator (C#), experimenty, nástroje
-.planning/what-if/        backlog (task_pool.json), procesní rozhodnutí, historie z race_game
+.planning/what-if/        backlog (task_pool.json), procesní rozhodnutí PD-xxx, historie z race_game (docs/race_game-lane-history, plány RG-xxx)
 agent_pool/ wiki/         pool a znalostní vrstva (druhý mozek)
-.claude/skills/           wi-orchestrator, wi-worker, wi-knowledge
+.claude/skills/           wi-orchestrator, wi-worker, wi-knowledge, wi-cleanup, wi-qa (registr: wiki/entity/agent-skills.md)
 ```
 
-## Workery
+## Historie: výzkumné workery W01–W10 (2026-11)
+
+W01–W09 byly jen nástřel, jsou smazané a zakázané (PD-002); tabulka je jen historie názvů.
 
 | Worker | Oblast | Doplňující úkol (W10 §12) |
 | --- | --- | --- |
@@ -51,10 +57,9 @@ agent_pool/ wiki/         pool a znalostní vrstva (druhý mozek)
 
 ## Pravidla repa
 
-- `w0N-original.md` se obsahově nemění. Opravily se jen zbytky z kopírování z ChatGPT UI. Rozpory se řeší v `audit/CONFLICTS.md` a v doplňcích, ne přepisem originálu.
-- Rozpory mezi W01–W09 vznikly paralelní prací naslepo. Nejde o chybu autora.
+- Originály v `research/**` se obsahově nemění; integrace jde do nových souborů (`AGENTS.md`). Rozpory uvnitř `research/gpt` se hlásí, nemažou (PD-002).
 - Diagramy se píší jako ```` ```mermaid ```` bloky, GitHub je vykreslí.
-- Nový výzkum: zadání do `audit/`, výstup do `research/claude/` nebo `research/gpt/`, nové rozpory do `audit/CONFLICTS.md`.
+- Nový výzkum: přes ticket v poolu, výstup do `research/claude/` (externí GPT výstup do `research/gpt/`, PD-006); rozhodnutí do `decisions/`.
 
 ## Asset Library
 

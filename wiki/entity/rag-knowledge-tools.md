@@ -11,6 +11,7 @@ sources:
   - tools/knowledge/_lib/project-root.js
   - tools/knowledge/test_rag_staleness.py
   - agent_pool/shared/reviews/WI-068.md
+  - research/claude/graphrag-research-20261201.md
   - tools/knowledge/brief-graph-check.py
   - tools/knowledge/test_brief_graph_check.py
   - tools/knowledge/fixtures/impact/code-graph.json
@@ -21,8 +22,8 @@ sources:
   - agent_pool/shared/reviews/WI-071.md
   - tools/knowledge/wiki-rag-gate.py
   - tools/knowledge/test_wiki_rag_gate.py
-updated: 2026-12-02
-last_verified: 2026-12-02
+updated: 2026-12-03
+last_verified: 2026-12-03
 status: implemented
 aliases:
   - rag
@@ -86,6 +87,7 @@ Souvisí: [[obsidian-wiki-conventions]], [[external-tools-zonio]],
 
 ## Indexace a čerstvost code-graphu (WI-068, 2026-12-02)
 
+- **Historický nález → oprava:** `research/claude/graphrag-research-20261201.md` §Shrnutí bod 3 (141 ze 157 Unity skriptů mimo index, `rust` a `.mjs` chyběly) je opraven tady ve WI-068 (review `agent_pool/shared/reviews/WI-068.md`); hrany mezi jazyky (Rust/Python/JS) dál chybí.
 - `build-rag-index.js` indexuje `engine-unity/WhatIf/Assets/{Scripts,Editor}` (dřív chybná cesta `What If`), `rust/`, `research/`, `architecture/`, `decisions/`, `integration/` a `.mjs/.cjs`; `tools/knowledge/fixtures/` je ve SKIP indexu i code-graphu (fixtury nejsou korpus). Měřeno jednou: 5922 → 7334 chunků, build ~2,5 → ~2,9 s.
 - `code-graph-cs.js` `isStale` pozná změněný i **nový** `.cs`; `loadFreshGraph()` zastaralý/chybějící graf přestaví (~0,9 s / 371 souborů) a při selhání vrátí starý s varováním. `rag-query.js` hlásí přestavbu na stderr. Test `test_rag_staleness.py` nad `fixtures/staleness/` (kořen přes `WHATIF_CODE_GRAPH_ROOT`).
 - `evaluate_rag.py` umí `expectedCodeCard` (podřetězec symbolu Code graph karty); případy `wi068-code-card-*`.

@@ -2,7 +2,7 @@
 
 Ticket: `WI-037` (`agent_pool/shared/briefs/WI-037.md`).  
 Rozhodnutí: `D-019`, `D-029`, `D-038`, `D-043`, `D-044` bod 2 (`decisions/DECISION_LOG.md:49,59,68,73-74`; `decisions/USER_DECISIONS.md:290-295`).  
-ADR: `decisions/ADR/ADR-017-workshop-bidirectional-units.md` (směr `D-044` je `Accepted`, technický zápisový a synchronizační kontrakt níže je **`Proposed`** do ověření implementačními tickety).  
+ADR: `decisions/ADR/ADR-017-workshop-bidirectional-units.md` (směr `D-044` je `Accepted`; technický zápisový a synchronizační kontrakt níže je od 2026-11-29 **`Accepted`** — `D-045`, po sérii WI-038..053; prahy a timeouty zůstávají návrh, nezměřeno. Dříve: `Proposed` do ověření implementačními tickety).  
 Navazuje na čtecí baseline: `architecture/workshop/ZONIO-REALITY1-BASELINE.md` (`WI-028`, `WI-030`, `WI-032`, `WI-033`).
 
 > **Pravidlo nezměřených hodnot (`AGENTS.md`):** Veškerá prahová čísla, timeouty, periody, velikosti front a limity navržené v tomto kontraktu jsou **`návrh, nezměřeno`**, dokud je neověří benchmark nebo integrační brána.

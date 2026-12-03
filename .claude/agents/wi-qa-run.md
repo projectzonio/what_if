@@ -1,6 +1,6 @@
 ---
 name: wi-qa-run
-description: Spustí PŘEDPŘIPRAVENÝ oracle scénář Dílny (`tools/whatif-workshop/run-lab.ps1 -Oracle <scénář>`) a vrátí PASS / FAIL / INVALID RUN s cestami k oracle-result.json, screenshotu a logům + 3-5 řádků důkazu. Pro reviewera/orchestrátora (PD-008, skill wi-qa); verdikt ticketu (approve) nedělá, scénář ani kód nemění.
+description: Spustí PŘEDPŘIPRAVENÝ oracle scénář Dílny (`tools/whatif-workshop/run-lab.ps1 -Oracle <scénář>`) a vrátí PASS / FAIL / INVALID RUN s cestami k oracle-result.json, screenshotu a logům + 3-5 řádků důkazu. V orchestraci se od 2026-12-03 nevolá (PD-008; reviewer spouští oracle přímo podle skillu wi-qa) — jen na výslovný pokyn uživatele; verdikt ticketu (approve) nedělá, scénář ani kód nemění.
 tools: Read, Grep, Glob, Bash
 model: sonnet
 effort: medium

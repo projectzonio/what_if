@@ -11,7 +11,7 @@ sources:
   - tools/review/make-prompt.py
   - .claude/skills/wi-orchestrator/SKILL.md
   - .claude/skills/wi-worker/SKILL.md
-updated: 2026-10-24
+updated: 2026-12-03
 last_verified: 2026-10-24
 status: implemented
 aliases:
@@ -24,7 +24,6 @@ aliases:
   - rework ticketu
   - integrační build
   - ruční testy dávkou
-  - subagent workflow
 ---
 
 # Otestovaná workflow orchestrátor → uživatel → worker
@@ -56,6 +55,10 @@ Postup krok za krokem: skilly `rg-orchestrator` a `rg-worker`; pravidla: ADR-028
 - **Subagent jako worker** (2026-10-21, RG-081/082 s checkpointy přes `pool.py`): limit
   relace přerušil subagenta, výsledek nebyl známý, navazující worker musel začít z commitu.
   Uživatel se vrátil k „orchestrátor – user – worker" (2026-10-21 19:34).
+- **Paralelní subagenti v orchestraci** (What If 2026-11-29 … 12-02): pět paralelních
+  Sonnet High agentů s 60–120 k kontextu stálo za validaci dvou ticketů a release ≈ 14 USD,
+  přímý běh Opus High obvykle 4–7 USD (zkušenost uživatele, ne měření) → **účinný stav
+  2026-12-03: orchestrace přímo přes Opus, bez subagentů** (PD-008, D-048, D-049).
 - **Ptaní se po každém kroku**: ~70–75 % lidských turnů bylo mechanických (měření v
   `workflow-automation-plan.md`) → ADR-028.
 - **Paměť jako append log** (`MEMORY.md` 101 kB, 43 checkpointů): převzetí stálo ~25–30k

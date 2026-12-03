@@ -1,5 +1,7 @@
 # Detailní plán oprav: efektivita orchestrátorů, `wi-qa` a nástroje (2026-12-02)
 
+> **Účinný verdikt (doplněno 2026-12-03, orchestrátor; plán níže je historický návrh beze změny):** uživatel 2026-12-02 ~14:50 (`decisions/USER_DECISIONS.md`, D-048) a 2026-12-03 (D-049): orchestrace přímo přes Opus **bez subagentů** (PD-008) — **BUG-02** (odblokování subagentů) a všechny kroky plánu, které na něm stojí (`wi-qa-run`/`wi-verify`/`wi-explore` v orchestraci), jsou **vyřazené**; **BUG-01** a zkrácení `ORCH_RULES` jen k průzkumu; Fáze 1 a 2 = WI-075 a WI-076. Nové funkční tickety drží hold PD-010.
+
 - **Vstupní buglist:** `research/claude/orchestrator-qa-tools-buglist-20261202.md` (`BUG-01`..`BUG-14`).
 - **Zdrojová relace:** Antigravity `6f112d11-ae4c-4d8f-be2d-07a3a5294928`.
 - **Provedení:** orchestrátor `what_if` zpracuje body níže formou `ZONIO-REQ` (změny v `D:/workspace/zonio_app` dle `agent_pool/shared/requests/README.md`) a ticketů v `what_if` (`pool.py`). Úpravy nesmí porušit vlastnictví pravidel (`tools/knowledge/audit-memory-layer.py`, `memory-rules.v1.json`).

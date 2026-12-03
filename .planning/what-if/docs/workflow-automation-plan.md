@@ -1,5 +1,7 @@
 # Automatizace workflow: méně „user", víc nástrojů (návrh, 2026-10-22)
 
+> **Historie z race_game (převzato 2026-11-16, PD-003; doplněno 2026-12-03):** plánovací text lane race_game (RG-xxx), ne účinný postup What If. Účinné: `AGENTS.md`, `.planning/what-if/docs/decisions.md` (PD-xxx), živý stav a plán: `python -X utf8 agent_pool/scripts/pool.py status` (kanonický `.planning/what-if/task_pool.json`), handover `agent_pool/shared/orchestrator-state.md`.
+
 Status: **ACCEPTED 2026-10-22 (sekce 3, ADR-028)**; fáze 1 = ticket **RG-086**.
 Fáze 2–3 (pool, paměť) a fáze 4 (classifier) jsou zatím jen návrh bez ticketu;
 classifier se nestaví, dokud neprojdou fáze 1–3.

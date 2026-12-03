@@ -950,6 +950,71 @@
         "agent_pool/shared/reviews/WI-082.md"
       ],
       "top": 5
+    },
+    {
+      "id": "mem20261203-subagents",
+      "query": "subagenti v orchestraci",
+      "expectedAny": [
+        ".planning/what-if/docs/decisions.md",
+        "wiki/concept/memory-layer-hygiene.md"
+      ],
+      "top": 1
+    },
+    {
+      "id": "mem20261203-subagents-model",
+      "query": "subagenti orchestrátor model",
+      "expectedAny": [
+        "wiki/concept/orchestration-workflow.md",
+        ".planning/what-if/docs/decisions.md",
+        "wiki/concept/memory-layer-hygiene.md"
+      ],
+      "top": 1
+    },
+    {
+      "id": "mem20261203-runner",
+      "query": "kdo vybírá runner Claude nebo agy",
+      "expectedAny": [
+        ".claude/skills/wi-orchestrator/references/runner-agy.md"
+      ],
+      "top": 1
+    },
+    {
+      "id": "mem20261203-release-hold",
+      "query": "smím uvolnit a předat nový funkční ticket",
+      "expectedAny": [
+        ".planning/what-if/docs/decisions.md",
+        ".claude/skills/wi-orchestrator/SKILL.md"
+      ],
+      "top": 1
+    },
+    {
+      "id": "mem20261203-adr017",
+      "query": "stav ADR-017",
+      "expectedAny": [
+        "decisions/ADR/README.md",
+        "decisions/ADR/ADR-017-workshop-bidirectional-units.md",
+        "decisions/DECISION_LOG.md",
+        "wiki/concept/planetary-engine-research.md"
+      ],
+      "top": 1
+    },
+    {
+      "id": "mem20261203-sources-w01",
+      "query": "zdroje W01–W09",
+      "expectedAny": [
+        "wiki/decision/source-precedence.md",
+        ".planning/what-if/docs/decisions.md"
+      ],
+      "top": 1
+    },
+    {
+      "id": "mem20261203-wi017-reason",
+      "query": "proč je WI-017 blokovaný",
+      "expectedAny": [
+        "main:.planning/what-if/task_pool.json",
+        ".planning/what-if/task_pool.json"
+      ],
+      "top": 1
     }
   ]
 }

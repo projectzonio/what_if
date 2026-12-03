@@ -1,6 +1,6 @@
 # ZONIO-REQ-003 — IP brokeru v `.env` při spuštění Dílny z `local_tools` (zonio agent)
 
-- **Od:** orchestrátor what_if, 2026-12-02 ~17:15 (pokyn uživatele 2026-12-02 ~17:00, doslova v `agent_pool/shared/orchestrator-state.md` § Decisions inbox: „Dílnu chci zapínat z /local_tools a IP měl změnit zonio agent, má k tomu nástroje.“)
+- **Od:** orchestrátor what_if, 2026-12-02 ~17:15 (pokyn uživatele 2026-12-02 ~17:00, doslova v `decisions/USER_DECISIONS.md` § „Pokyn uživatele 2026-12-02 ~17:00“: „Dílnu chci zapínat z /local_tools a IP měl změnit zonio agent, má k tomu nástroje.“)
 - **Pro:** zonio lane (`D:/workspace/zonio_app`), zonio agent.
 - **Blokuje:** spuštění Dílny uživatelem přes `D:/workspace/what_if/local_tools/workshop-lab/Start-Workshop-Lab.cmd` s `upstream: zonio` (výchozí v `settings.json`) a výsledkové testy `run-lab.ps1 -Upstream zonio`. Žádný ticket v poolu na tom nestojí (`-Upstream viz` funguje).
 

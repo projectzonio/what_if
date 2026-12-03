@@ -1,5 +1,7 @@
 # Agent instructions
 
+> **Historie z race_game (převzato 2026-11-16, PD-003; doplněno 2026-12-03):** plánovací text lane race_game (RG-xxx), ne účinný postup What If. Účinné: `AGENTS.md`, `.planning/what-if/docs/decisions.md` (PD-xxx), živý stav a plán: `python -X utf8 agent_pool/scripts/pool.py status` (kanonický `.planning/what-if/task_pool.json`), handover `agent_pool/shared/orchestrator-state.md`.
+
 1. Read `README.md`, `docs/source-of-truth.md`, `docs/architecture.md`, `docs/gates.md`, `docs/decisions.md`.
 2. Inspect repo before changing; RG-001 is first ticket. Do not assume Unity/Godot project already exists.
 3. Read root `AGENTS.md` and `agent_pool/README.md`. Select a free ready task via pool CLI, queue it, add exact write paths/branch to its brief, then claim. Do not write status separately into Markdown.

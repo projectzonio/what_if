@@ -1,5 +1,7 @@
 # Git workflow, layout a build skeleton — RG-005
 
+> **Historie z race_game (převzato 2026-11-16, PD-003; doplněno 2026-12-03):** plánovací text lane race_game (RG-xxx), ne účinný postup What If. Účinné: `AGENTS.md`, `.planning/what-if/docs/decisions.md` (PD-xxx), živý stav a plán: `python -X utf8 agent_pool/scripts/pool.py status` (kanonický `.planning/what-if/task_pool.json`), handover `agent_pool/shared/orchestrator-state.md`.
+
 ## Layout
 
 ```text

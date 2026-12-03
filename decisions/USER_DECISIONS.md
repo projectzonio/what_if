@@ -341,6 +341,7 @@ Doslova: „1. Ano, opět logická věc, kterou měl orchestrátor pustit. 2. Ch
 - „1. Chci orchestrátorům povolit subagenty pro plnění orchestrace 2. založit cleanup (hledání rozporů a duplikací v mem vrstvě) a QA skilly/nástroje/agenty. Gemini pipeline ukázala nedostatky prostředí. Proveď research.“ → PD-008 (subagenti), WI-054 (cleanup), WI-055 (QA), PD-009 návrh (funkční akceptace), nálezy `research/claude/env-gaps-20261129.md`.
 - „Bylo málo místa na disku, provedli jsme úklid. Zálohu máme na githubu. what_if je již oddělené od NightRacer. Projekty navzájem sdílí společné funkce (bez kn5 personal use only částí).“
 - „Znalosti projektů si načti přes levnější agenty (sonnet a haiku podle náročnosti), hlubší research/práce přes ticket. A máme opravdu hodně nástrojů a znalostí s refactory a údržbou repa v /zonio_app“ → PD-008; zonio nástroje se používají na místě (env-gaps §4).
+- Upřesnění uživatele 2026-12-02 ~14:50 a 2026-12-03 (původní záznam výše zůstává): povolení subagentů v orchestraci nahrazeno — orchestrace přímo přes Opus bez paralelních subagentů (PD-008, D-048, D-049).
 
 ## Odpovědi uživatele 2026-11-29 (odpověď na decisions inbox)
 
@@ -353,6 +354,7 @@ Doslova: „1. Ano, opět logická věc, kterou měl orchestrátor pustit. 2. Ch
 - Doslova (relace WI-054): „směrování na agy byl dočasný bypass kvůli claude limitům. Agy je volitelné, podle claude limitů.“
 - Doslova (převzetí orchestrace): „Agy bylo vynucené dočasně, cíl je využívat agy a claude workery paralelně, ideálně vytvořit config pro supervizor, který bude vybírat workery dynamicky.“
 - Provedení (orchestrátor, ne slova uživatele): pool-supervisor `routing.strategy: spread` + `routing.slots` + `balanceMarginPct` (výchozí od 2026-12-01: prefer Claude, spread); `agent_pool/supervisor.json` what_if přepnut z agy-only na `auto`/`auto`, prefer `claude`, `spread`. Vlastník pravidla: `.claude/skills/wi-orchestrator/references/runner-agy.md` § Kdo volí runner.
+- Upřesnění uživatele 2026-12-03 (původní záznam výše zůstává): runner volí pipeline automaticky podle aktuálních limitů, pevný výchozí runner se neuvádí → oddíl „Pokyn uživatele 2026-12-03“, D-049.
 
 ## Odpovědi uživatele 2026-12-01 (T17, T22)
 
@@ -380,6 +382,7 @@ Doslova: „1. Ano, opět logická věc, kterou měl orchestrátor pustit. 2. Ch
 ## Pokyn uživatele 2026-12-02 ~14:50 (přes AI dohled; plán oprav orchestrátoru a QA)
 - Doslova: "Předej orchestrátorovi research/claude/orchestrator-qa-tools-plan-20261202.md - předchozí cleanup mem vrstvy nebyl dostatečný. Změnu workflow doporučuji prozkoumat- pro orchestraci preferuji Oppus (můžeme otestovat Oppus medium). Ohledně subagentů v orchestrační session- testovali jsme a bylo to drahé. Oppus si nastavil Sonnet na high, což bylo ve 4-5 paralelních agentech s 80-100k kontextem dost drahé. Nové tickety nech zablokovat, mem vrstva má přednost."
 - Provedení (orchestrátor 2026-12-02 ~16:00, ne slova uživatele): Fáze 1 a 2 plánu = WI-075 (schválen) a WI-076 (rework); `supervisor.json` `orchestrator.model=opus`, `effort=medium` jako test; subagenty v orchestraci nepoužívat, BUG-02 (odblokování subagentů) z Fáze 0 / ZONIO-REQ-002 vypuštěn; BUG-01 a zkrácení `ORCH_RULES` jen k prozkoumání; nové (funkční) tickety se nevydávají, dokud nebude mem vrstva hotová — uvolnění jen na pokyn uživatele.
+- Upřesnění uživatele 2026-12-03 (původní záznam výše zůstává): orchestrace přímo přes Opus bez paralelních subagentů, volba runneru pipeline podle aktuálních limitů → oddíl „Pokyn uživatele 2026-12-03“ níže. Účinný stav: PD-004, PD-008; hold: PD-010 (výjimky 17:00 a 19:55).
 
 ## Pokyn uživatele 2026-12-02 ~17:00 (přes AI dohled; motokára, local_tools, IP)
 - Doslova: „založ tickety pro agy- vytvoření motokáry v blenderu. Ať vypadá hezky, ve hře použít lak z /race_game, motokáru spawnout na dráze a přístup z výtahu. Dílnu chci zapínat z /local_tools a IP měl změnit zonio agent, má k tomu nástroje.“
@@ -397,3 +400,11 @@ Doslova: „1. Ano, opět logická věc, kterou měl orchestrátor pustit. 2. Ch
 ## Pokyn uživatele 2026-12-02 ~21:20 (přes AI dohled; worker WI-082 zastaven)
 - Doslova: „worker jede už 3. jízdu staré trati, orchestrátor ho nekiknul“ a „Ano, připiš to“.
 - Provedení (dohled 21:16: worker WI-082 zastaven `pool-supervisor.js stop`; orchestrátor 2026-12-02 ~22:15, ne slova uživatele): WI-081 schválen a zmergován, trať v2 je ve hře a v launcheru. WIP workera WI-082 commitnut beze změny, do větve mergnut `main`, WI-082 vrácen (`retry` + `handoff`) výhradně na trať v2 (brief `## Návrat po WI-081`). Běhy na v1 už nejsou možné — v1 ve hře není.
+
+## Pokyn uživatele 2026-12-03 (předání orchestrátorovi, úklid paměťové vrstvy)
+- Zdroj: předání uživatele `project-memory-cleanup-handoff-20261203` (auto-paměť Claude Code relace uživatele, mimo repo) a pokyn v relaci 2026-12-03: „Projdi report, validuj, proveď opravy mem vrstvy.“ Body níže jsou znění předání, ne doslovná slova uživatele.
+- (1) Novější pokyn uživatele má při rozporu ke stejné věci přednost; u vlastníka pravidla se vyznačí, které znění nahrazuje.
+- (2) Orchestrační relace používá přímo Opus, bez paralelních subagentů. Podle pozorování uživatele stála validace dvou ticketů a release dalších přibližně 14 USD při pěti paralelních Sonnet High agentech s kontextem 60–120 tisíc tokenů na agenta plus orchestrátor; obvyklý přímý běh přes Opus High 4–7 USD. Jde o zkušenost z konkrétní práce. Opus Medium v konfiguraci je test. Samostatní workeři pracují přes tickety.
+- (3) Runner Claude vs. agy vybírá pipeline podle aktuálních limitů, které sama odečítá. Odkazy na pevný default nebo pouhý fallback se zkrátí na odkaz na automatickou volbu pipeline. Volba runneru a model orchestrace jsou dvě různé věci.
+- (4) W01–W09 jsou smazané a podle PD-002 zakázané. Aktuální zdroje: GPT Final a GPT-01 až GPT-08 (návrhy architektury); audit a integrační dokumenty jen jako rejstřík ID; odkazy na smazané podklady v historických ticketech jsou překonané.
+- Provedení (orchestrátor 2026-12-03, ne slova uživatele): PD-004, PD-008 (účinný stav s datem, původní záznam ponechán), PD-002 (srovnané znění), PD-010 (hold z 2026-12-02 ~14:50 jako stálý záznam), `runner-agy.md` § Kdo volí runner; D-048, D-049 v `decisions/DECISION_LOG.md`.

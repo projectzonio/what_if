@@ -665,6 +665,12 @@ function poolStatusSource() {
   return { abs, raw, virtualPath: main ? `main:${POOL_REL}` : POOL_REL, hash: sha256(raw) };
 }
 
+// Czech word for the pool status, so that "proč je WI-0xx blokovaný" finds the live status chunk (2026-12-03).
+const STATUS_CS = {
+  blocked: 'blokovaný', done: 'hotový', review: 'v review', in_progress: 'rozpracovaný',
+  queued: 've frontě', ready: 'připravený', todo: 'čeká', cancelled: 'zrušený',
+};
+
 function poolStatusChunks(status) {
   if (!status) return [];
   let pool;
@@ -678,7 +684,8 @@ function poolStatusChunks(status) {
     const d = t.dispatch || {};
     const text = [
       `${t.id} — ${t.title}`,
-      `Stav (status, živě z main task_pool.json): ${t.status}`,
+      `Stav (status, živě z main task_pool.json): ${t.status}${STATUS_CS[t.status] ? ` (${STATUS_CS[t.status]})` : ''}`,
+      t.block_reason ? `Důvod blokace (block_reason): ${t.block_reason}` : null,
       `Fáze ${t.phase}, priorita ${t.priority}, agent ${t.preferred_agent}/${t.preferred_model}`,
       `Závislosti: ${(t.dependencies || []).join(', ') || '—'}`,
       d.job_id ? `Dispatch: ${d.status} (${d.job_id})` : null,

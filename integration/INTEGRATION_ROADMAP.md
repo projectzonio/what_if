@@ -1,5 +1,7 @@
 # Integrační roadmapa (zastaralé: jen rejstřík ID, zdroje zakázané)
 
+> **Historie (snímek 2026-11-16, doplněno 2026-12-03):** roadmapa vznikla nad zakázanými W01–W09 a auditem W10 (PD-002); slouží jen jako rejstřík ID. Účinný plán: živý stav a plán: `python -X utf8 agent_pool/scripts/pool.py status` (kanonický `.planning/what-if/task_pool.json`), handover `agent_pool/shared/orchestrator-state.md`; zdroje: `research/gpt/` (PD-002).
+
 Stav: **návrh v0.1** (2026-11-16). Vychází z W10 §8 (stages), §9 (validace), §12 (pořadí) a z doplňků kola 1.
 
 ## Fáze výzkumu (teď)

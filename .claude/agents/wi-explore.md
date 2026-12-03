@@ -1,6 +1,6 @@
 ---
 name: wi-explore
-description: Čtecí průzkum repa What If (read-only sweep) — najdi, kde co žije, kdo co volá, které soubory, briefy, wiki stránky a ID (WI-/PE-/INT-/C-/OQ-) se tématu týkají, jestli cesty existují. Vrací `path:line` s jednou větou, ne obsah. Mechanické čtení pro orchestrátora (PD-008); NEHODÍ se na audit rozporů ani úsudek o kvalitě (to je wi-verify).
+description: Čtecí průzkum repa What If (read-only sweep) — najdi, kde co žije, kdo co volá, které soubory, briefy, wiki stránky a ID (WI-/PE-/INT-/C-/OQ-) se tématu týkají, jestli cesty existují. Vrací `path:line` s jednou větou, ne obsah. V orchestraci se od 2026-12-03 nevolá (PD-008: orchestrace přímo, bez subagentů) — jen na výslovný pokyn uživatele; NEHODÍ se na audit rozporů ani úsudek o kvalitě (to je wi-verify).
 tools: Read, Grep, Glob, Bash
 model: haiku
 effort: low

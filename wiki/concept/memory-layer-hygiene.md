@@ -13,8 +13,8 @@ sources:
   - AGENTS.md
   - .planning/what-if/docs/decisions.md
   - research/claude/env-gaps-20261129.md
-updated: 2026-12-01
-last_verified: 2026-12-01
+updated: 2026-12-03
+last_verified: 2026-12-03
 status: implemented
 aliases:
   - paměťová vrstva
@@ -29,6 +29,7 @@ aliases:
   - vlastník pravidla
   - runner Claude agy
   - pojmenovaní subagenti
+  - subagenti v orchestraci
 ---
 
 # Hygiena paměťové vrstvy (jeden vlastník na pravidlo)
@@ -66,11 +67,11 @@ nerozumí. Uživatel 2026-11-29: „založit cleanup (hledání rozporů a dupli
 
 Jádro píše „nástroj pro zápis souborů“, „běh na pozadí s notifikací“. Co to znamená
 v konkrétním runneru: `.claude/skills/wi-orchestrator/references/runner-claude.md`
-(Write/Edit, `run_in_background`, Monitor, Agent) a `runner-agy.md` (skilly přes
-`.agents/skills.json`, žádní subagenti, `--conversation`). `runner-agy.md` § „Kdo volí runner“ je
-vlastník pravidla o runneru: Claude Code výchozí, agy volitelný podle limitů Claude
-(uživatel 2026-12-01); Claude a agy workery běží paralelně (pool-supervisor
-`routing.strategy: spread`).
+(Write/Edit, `run_in_background`, Monitor) a `runner-agy.md` (skilly přes
+`.agents/skills.json`, `--conversation`). `runner-agy.md` § „Kdo volí runner“ je
+vlastník pravidla o runneru: Claude Code / agy volí pipeline automaticky podle
+aktuálních limitů (uživatel 2026-12-03; dřívější „Claude výchozí, agy podle limitů“
+z 2026-12-01 je historie). Volba runneru není model orchestrace (PD-004).
 
 agy samo načítá `AGENTS.md` (hierarchicky ke kořeni repa) a skilly z `.agents/`;
 `.agents/skills.json` s cestou `.claude/skills` mu zpřístupní `wi-*` bez kopie. Ověřeno
@@ -78,12 +79,23 @@ agy samo načítá `AGENTS.md` (hierarchicky ke kořeni repa) a skilly z `.agent
 wi-orchestrator, wi-worker`, bez něj jen vestavěné skilly. `.claude/agents/` ani hooky
 Claude Code agy nečte.
 
-## Pojmenovaní subagenti (PD-008)
+## Subagenti (PD-008): orchestrace bez nich
 
-`.claude/agents/wi-explore.md` (haiku, read-only sweep → `path:line`) a
-`.claude/agents/wi-verify.md` (sonnet, POTVRZENO / VYVRÁCENO / NEOVĚŘITELNÉ). Model je
-připnutý ve frontmatteru; verdikt zůstává orchestrátorovi. Vzor: Zonio
-`.claude/agents/zonio-explore.md`, `zonio-verify.md` ([[external-tools-zonio]]).
+**Účinný stav 2026-12-03:** orchestrační relace pracuje přímo (Opus), bez paralelních
+subagentů; hloubka a práce do repa jdou přes ticket. Důvod (uživatel 2026-12-02 a
+2026-12-03, zkušenost, ne měření): pět paralelních Sonnet High agentů s 60–120 k kontextu
+stálo za validaci dvou ticketů ≈ 14 USD, přímý běh Opus High obvykle 4–7 USD.
+
+Historie: WI-054 zavedl `.claude/agents/wi-explore.md` a `wi-verify.md`, WI-055
+`wi-qa-run.md` (vzor Zonio, [[external-tools-zonio]]); definice a hook D-047 zůstávají,
+v orchestraci se nevolají.
+
+## Novější pokyn má přednost (2026-12-03)
+
+Při rozporu dvou pokynů uživatele ke stejné věci platí novější. Vlastník pravidla (PD-xxx)
+nechá původní záznam, připíše účinný stav s datem a řekne, co nahrazuje; kopie jinde jsou
+jen odkaz. Registr hlídá známá stará znění polem `contradicts` (subagenti, výchozí runner)
+a pravidlo `hold` (PD-010).
 
 ## Mimo rozsah auditu
 

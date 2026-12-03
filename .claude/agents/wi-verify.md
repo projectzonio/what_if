@@ -1,6 +1,6 @@
 ---
 name: wi-verify
-description: Ověření konkrétního tvrzení proti zdrojům What If — sedí citace `path:lines` výzkumného výstupu, čísla, existence cest, rozpor dvou kopií pravidla, tvrzení outboxu proti logu? Vrací POTVRZENO / VYVRÁCENO / NEOVĚŘITELNÉ s citací, needituje. Pro orchestrátora (PD-008); verdikt (approve, acceptance) zůstává jemu.
+description: Ověření konkrétního tvrzení proti zdrojům What If — sedí citace `path:lines` výzkumného výstupu, čísla, existence cest, rozpor dvou kopií pravidla, tvrzení outboxu proti logu? Vrací POTVRZENO / VYVRÁCENO / NEOVĚŘITELNÉ s citací, needituje. V orchestraci se od 2026-12-03 nevolá (PD-008: orchestrace přímo, bez subagentů) — jen na výslovný pokyn uživatele; verdikt (approve, acceptance) zůstává orchestrátorovi.
 tools: Read, Grep, Glob, Bash
 model: sonnet
 effort: high

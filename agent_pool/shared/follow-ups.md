@@ -1,7 +1,7 @@
 # What If — follow-ups (review findings without a ticket)
 
 ## Z review WI-055/WI-062 a směru Dílny (2026-12-01)
-- `wi-qa-run` subagent (`.claude/agents/wi-qa-run.md`) reviewer nespustil (supervizor zakázal subagenty v relaci) — jednou spustit v relaci, kde subagenti smí, a porovnat jeho verdikt s vlastním `run-lab.ps1 -Oracle` během.
+- ~~`wi-qa-run` subagent jednou spustit a porovnat s vlastním během~~ — **překonáno 2026-12-03:** orchestrace bez subagentů (PD-008), reviewer spouští oracle přímo (`wi-qa`).
 - WI-057 C (zařízení v místnosti, GPU) a D (interaktivní stůl, GPU) nemají ticket: čekají na otázky `research/claude/wi057-zonio-unit-telemetry.md` §7 (rodiny, Home Sim live/dry, blind `button press` vs. `position`); doporučené výchozí jsou v §7.
 - WI-043 (elektro) rozpad na E1/E2/E-FVE/E-SOLAX/E3/E4 + E-PM-01 z WI-058 §4 a WI-060 §5; otázky WI-058 §5 a WI-060 §6 sebrat do jednoho bloku pro uživatele.
 - Mutační skript brány approve (WI-062 outbox § Mutace) je jen v `artifacts/tmp` — případně trvale `agent_pool/scripts/mutate_gate.py`.
