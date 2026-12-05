@@ -4260,7 +4260,14 @@
           "dispatch": {},
           "evidence": []
         }
-      ]
+      ],
+      "dispatch": {
+        "job_id": "20261205T181010070344Z_WI-084",
+        "agent": "claude",
+        "model": "sonnet",
+        "status": "pending",
+        "created_at": "2026-12-05T18:10:10Z"
+      }
     },
     {
       "id": "WI-085",
@@ -4609,7 +4616,14 @@
       "preferred_agent": "claude",
       "preferred_model": "opus",
       "write_scope": "research/claude/wi095-elektro-r4-odpovedi-20261205.md. Brief: `agent_pool/shared/briefs/WI-095.md`.",
-      "risks": "Uživatel je elektrikář; chyba ve výkladu norem stojí jeho čas. Nic neimplementovat."
+      "risks": "Uživatel je elektrikář; chyba ve výkladu norem stojí jeho čas. Nic neimplementovat.",
+      "dispatch": {
+        "job_id": "20261205T181012876504Z_WI-095",
+        "agent": "claude",
+        "model": "opus",
+        "status": "pending",
+        "created_at": "2026-12-05T18:10:12Z"
+      }
     },
     {
       "id": "WI-096",
@@ -4637,7 +4651,14 @@
       "preferred_agent": "claude",
       "preferred_model": "sonnet",
       "write_scope": "research/claude/wi096-planmaker-konstrukce.md. Brief: `agent_pool/shared/briefs/WI-096.md`.",
-      "risks": ""
+      "risks": "",
+      "dispatch": {
+        "job_id": "20261205T181014824153Z_WI-096",
+        "agent": "claude",
+        "model": "sonnet",
+        "status": "pending",
+        "created_at": "2026-12-05T18:10:14Z"
+      }
     },
     {
       "id": "WI-097",

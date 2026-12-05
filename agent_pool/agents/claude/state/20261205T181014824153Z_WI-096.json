@@ -1,0 +1,11 @@
+{
+  "id": "20261205T181014824153Z_WI-096",
+  "status": "pending",
+  "agent": "claude",
+  "kind": "task",
+  "task": "WI-096",
+  "title": "Konstrukce (research): plan_maker — použít, portovat, nebo vyřadit pro stavební část What If",
+  "created_at": "2026-12-05T18:10:14Z",
+  "timeout_minutes": 120,
+  "model": "sonnet"
+}
