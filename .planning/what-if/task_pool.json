@@ -4187,7 +4187,14 @@
       "preferred_agent": "claude",
       "preferred_model": "sonnet",
       "write_scope": "`architecture/workshop/ZONIO-MQTT-DIAGNOSTIC.md`, `tools/whatif-workshop/oracle/zonio-mqtt-diag.json`. Brief: `agent_pool/shared/briefs/WI-083.md`.",
-      "risks": "Diagnostika je výzkum. Předání a spuštění se řeší samostatně. Čerstvý runtime výsledek je nezměřený. Hranice Zonio a způsob sběru důkazů jsou v briefu."
+      "risks": "Diagnostika je výzkum. Předání a spuštění se řeší samostatně. Čerstvý runtime výsledek je nezměřený. Hranice Zonio a způsob sběru důkazů jsou v briefu.",
+      "dispatch": {
+        "job_id": "20261205T155709609789Z_WI-083",
+        "agent": "claude",
+        "model": "sonnet",
+        "status": "pending",
+        "created_at": "2026-12-05T15:57:09Z"
+      }
     },
     {
       "id": "WI-084",
