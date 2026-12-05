@@ -84,6 +84,33 @@ namespace WhatIf.Workshop.Client
                 Handler = c => c.Run(RunSpawn(c))
             });
 
+            // //spawn_id <definitionId>: vyvolá předmět do ruky (held=true) a vrátí spawnId + revizi (WI-086).
+            r.Register(new ConsoleCommand
+            {
+                Name = "spawn_id", Usage = "<definitionId>", MinArgs = 1, MaxArgs = 1, NeedsZonio = true,
+                Summary = "vyvolá předmět podle definitionId do ruky (held)",
+                Detail = "Založí výskyt v držení bez obsazení slotu a vypíše spawnId i revizi. Pak zaměř slot a vystřel levým tlačítkem.",
+                Handler = c => c.Run(RunSpawnHeld(c))
+            });
+
+            // //grab <jednotka|spawnId>: vezme existující výskyt do ruky (WI-084/086).
+            r.Register(new ConsoleCommand
+            {
+                Name = "grab", Usage = "<jednotka|spawnId>", MinArgs = 1, MaxArgs = 1, NeedsZonio = true,
+                Summary = "vezme existující výskyt do ruky",
+                Detail = "Explicitní vyzvednutí existující jednotky (operation=grab) při zachování spawnId.",
+                Handler = c => c.Run(RunGrab(c))
+            });
+
+            // //release <jednotka|spawnId>: zruší držení a vrátí výskyt na předchozí slot (WI-084/086).
+            r.Register(new ConsoleCommand
+            {
+                Name = "release", Usage = "<jednotka|spawnId>", MinArgs = 1, MaxArgs = 1, NeedsZonio = true,
+                Summary = "zruší držení a vrátí výskyt na předchozí slot",
+                Detail = "Autoritativní release-hold přes serverovou revizi.",
+                Handler = c => c.Run(RunReleaseHold(c))
+            });
+
             // //remove <jednotka>: odebere jednotku i její vazby link_bridge (vazba na odebranou jednotku nezůstane viset - nález WI-055).
             r.Register(new ConsoleCommand
             {
@@ -298,6 +325,27 @@ namespace WhatIf.Workshop.Client
         {
             var r = new ActionResult();
             yield return c.Actions.Spawn(c.Args[0], c.Args.Length > 1 ? c.Args[1] : null, r);
+            c.Report(r);
+        }
+
+        static IEnumerator RunSpawnHeld(ConsoleCall c)
+        {
+            var r = new ActionResult();
+            yield return c.Actions.SpawnHeld(c.Args[0], r);
+            c.Report(r);
+        }
+
+        static IEnumerator RunGrab(ConsoleCall c)
+        {
+            var r = new ActionResult();
+            yield return c.Actions.MutatePlacement(c.Args[0], "grab", null, 0, r);
+            c.Report(r);
+        }
+
+        static IEnumerator RunReleaseHold(ConsoleCall c)
+        {
+            var r = new ActionResult();
+            yield return c.Actions.MutatePlacement(c.Args[0], "release-hold", null, 0, r);
             c.Report(r);
         }
 

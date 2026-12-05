@@ -241,6 +241,7 @@ namespace WhatIf.Workshop.Client
             {
                 var u = units[i];
                 if (u == null || u.placement == null || u.placement.floorIndex != floorIndex) continue;
+                if (string.Equals(u.placementState, "held", StringComparison.OrdinalIgnoreCase)) continue;
 
                 Vector3 pos = ResolveUnitPosition(u, floor, ignoreSlotMutant, out var matchedSlot, out bool insideSlot);
                 Quaternion rot = Quaternion.Euler(0f, (float)u.placement.yawDeg, 0f);
