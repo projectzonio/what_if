@@ -1060,10 +1060,11 @@
         ".planning/what-if/task_pool.json"
       ],
       "expectedSnippetAny": [
-        "WI-041/042 a R1–R3"
+        "elektro není validované"
       ],
       "forbiddenSnippetAny": [
-        "čeká na dokončení research ticketů WI-041 a WI-042"
+        "čeká na dokončení research ticketů WI-041 a WI-042",
+        "Stav validace je rozporný"
       ]
     },
     {

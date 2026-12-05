@@ -2291,12 +2291,12 @@
       "preferred_model": "sonnet",
       "write_scope": "",
       "risks": "GATE uživatele 2026-11-27: nezačínat žádnou elektro implementaci bez ručního potvrzení elektrikáře.",
-      "block_reason": "GATE elektro: WI-041/042 a R1–R3 (WI-057..060) jsou done. Stav validace je rozporný, rozhodne uživatel: USER_DECISIONS.md:314 „GATE prošel“ vs :299/:330 „blokováno do validace“. Dál otázky WI-057 §7, WI-058 §5, WI-059 §5, WI-060 §6, rozpad na E-tickety, PD-010 (2026-12-05).",
+      "block_reason": "GATE elektro: uživatel 2026-12-05 (D-050) „elektro není validované, zonio sim integrace není hotová- viz serie ticketů 083+“. Čeká na série WI-083+ a validaci uživatele (otázky WI-057 §7, WI-058 §5, WI-059 §5, WI-060 §6); pak rozpad na E-tickety; PD-010.",
       "evidence": [],
       "history": [
         {
           "at": "2026-12-05T14:15:54Z",
-          "reason": "block_reason updated: WI-041/WI-042 and R1-R3 done; validation state contradictory in USER_DECISIONS (:299/:314/:330), for the user (memory-layer audit 2026-12-05)"
+          "reason": "block_reason updated: WI-041/WI-042 and R1-R3 done; validation state contradictory in USER_DECISIONS (:299/:314/:330), for the user (memory-layer audit 2026-12-05); 2026-12-05 user answer D-050: electro not validated, waits for WI-083+"
         }
       ]
     },
