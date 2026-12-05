@@ -188,3 +188,7 @@
 - [[memory-layer-hygiene]]: hold PD-010 vynucuje `pool.py` (`execution_policy.hold`, `next` HOLD, `queue`/`handoff` odmítnou); audit cest pokrývá i `tools/knowledge/README.md` a [[rag-knowledge-tools]].
 - [[rag-knowledge-tools]]: frontmatter se do vraceného úryvku nedává (skóruje dál), chunky dokumentu s bannerem historie nesou `historical` + `statusNote`; směr A rozdělí ID v dotazu (`ADR-017`); `evaluate_rag.py` umí `expectedGraphNeighbourAny`, `expectedSnippetAny`, `forbiddenSnippetAny`, `snippetTop`. RAG případy `mem20261205-*`.
 - [[planetary-engine-research]] (ADR-010 bez bublin, D-029/D-040; zdroje ADR README a ADR-017), [[what-if-planet-engine]] (mandát z race_game → PD-001, otevřené).
+
+## 2026-12-05 — WI-083 schválen (Zonio MQTT diagnostika)
+
+- [[workshop-units]] § Živá diagnostika MQTT: FW přijímá jen crypto v2. ESP32 rodiny používají `deviceId = chipId << 8`, `light` přímo `chipId`. Zonio web padá na v1. Nezávislá sonda `zonio-mqtt-probe.mjs`. RAG případ `wi083-mqtt-deviceid`.

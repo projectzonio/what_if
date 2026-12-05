@@ -1119,6 +1119,15 @@
       "expectedSnippetAny": [
         "zonioPosts == 0"
       ]
+    },
+    {
+      "id": "wi083-mqtt-deviceid",
+      "query": "blind deviceId chipId << 8 getEfuseMac MQTT sonda crypto v2",
+      "top": 5,
+      "expectedAny": [
+        "wiki/entity/workshop-units.md",
+        "architecture/workshop/ZONIO-MQTT-DIAGNOSTIC.md"
+      ]
     }
   ]
 }

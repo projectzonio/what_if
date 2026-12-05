@@ -23,7 +23,11 @@ sources:
   - architecture/workshop/PROTOCOL-v0.md
   - agent_pool/shared/reviews/WI-072.md
   - engine-unity/WhatIf/Assets/Scripts/Workshop/ZonioUnitAssembler.cs
-updated: 2026-12-02
+  - architecture/workshop/ZONIO-MQTT-DIAGNOSTIC.md
+  - tools/whatif-workshop/zonio-mqtt-probe.mjs
+  - tools/whatif-workshop/oracle/zonio-mqtt-diag.json
+  - agent_pool/shared/reviews/WI-083.md
+updated: 2026-12-05
 status: provisional
 aliases:
   - zonio-unit-bridge
@@ -59,3 +63,11 @@ what_if do `zonio_app` nezapisuje. Když ticket stojí na změně v Zoniu, orche
 
 ## Placement a slot (`WI-072`)
 `placement.x/z` v deskriptoru je roh slotu, ne střed: tak ho posílá klient (`ZonioWorkshopClient.CreateUnit`) i serverové umístění (`ZonioUnitRegistry.AssignDeterministicFloor0PlacementLocked`); pro `f0-s0` vychází `(0,0,0)` ve fasádě. Klient při kreslení přepočítá na střed slotu podle `placement.slotId` (`ZonioUnitAssembler.ResolveUnitPosition`), viz [[workshop-console]] § WI-072. Sjednocení dat (střed slotu na serveru i v `CreateUnit`) je follow-up (`agent_pool/shared/follow-ups.md` § „Z review WI-072“).
+
+## Živá diagnostika MQTT (`WI-083`)
+Dokument `architecture/workshop/ZONIO-MQTT-DIAGNOSTIC.md` vychází z reprodukce od herního `//spawn` přes viz twin až po externí příkaz. Oracle je `zonio-mqtt-diag.json` (2× `light` + `blind`) a nezávislý klient je `tools/whatif-workshop/zonio-mqtt-probe.mjs`. Klient při každém běhu založí vlastní `runId` a stav v `artifacts/tmp/zonio-mqtt-probe/<runId>/`; když chybí instance nebo `deviceId`, skončí `INVALID RUN`. Zjištění:
+- FW přijme jen crypto v2. Plaintext i v1 (`deviceId = 0`) zahodí, přestože broker vrátí `PUBACK`. Broker ACK proto není potvrzením efektu.
+- `light` používá jako `deviceId` přímo `chipId`. ESP32 rodiny `blind_controller`, `hrv_controller` a `csi_node` ho berou z `getEfuseMac() >> 16`, a protože shim `Arduino.cpp:612` posouvá hodnotu o 24 bitů, vychází `chipId << 8`. Externí klient s `chipId` u `blind` selže, s `chipId << 8` projde (`SET n`, `STOP`).
+- Zonio web (`01b-crypto-layer.js`) bez řádku v `controllers.db` padá na v1, takže výstup sandboxového twinu je nečitelný.
+
+Hranici pro WI-084 a WI-085 určují §5–§7 dokumentu, opravy na straně Zonia ZONIO-REQ-003/004/005. Lab a oracle popisuje [[workshop-qa-lab]].

@@ -14,7 +14,7 @@ Vlastník postupu. what_if do `D:/workspace/zonio_app` nezapisuje (AGENTS.md, ZO
 | --- | --- | --- | --- |
 | ZONIO-REQ-001 | fw-lab tap crypto v2 deviceId | WI-064 → WI-065 → WI-066/WI-072 | uzavřeno 2026-12-02 (simulace `8aadd31`, `de94804`; review `reviews/WI-064.md`) |
 | ZONIO-REQ-003 | IP brokeru v `.env` při spuštění Dílny z `local_tools` (zonio agent, `sync-bench-ip.js`) | spuštění uživatelem s `upstream: zonio`, `run-lab -Upstream zonio` | otevřeno 2026-12-02, předat zonio lane |
-| [ZONIO-REQ-004](ZONIO-REQ-004-scoped-session-gate.md) | Scoped lifecycle a korelace Gate | WI-084 | připraveno, potvrdit mezeru ve WI-083 |
-| [ZONIO-REQ-005](ZONIO-REQ-005-mqtt-dashboard-discovery.md) | Zonio web a nezávislý MQTT dashboard | WI-085 | připraveno, rozsah po WI-083 |
+| [ZONIO-REQ-004](ZONIO-REQ-004-scoped-session-gate.md) | Scoped lifecycle a korelace Gate | WI-084 | mezera potvrzena WI-083 (2026-12-05), upřesněno; předat zonio lane |
+| [ZONIO-REQ-005](ZONIO-REQ-005-mqtt-dashboard-discovery.md) | Zonio web a nezávislý MQTT dashboard | WI-085 | mezera potvrzena WI-083 (2026-12-05), upřesněno vč. `deviceId = chipId << 8` u ESP32; předat zonio lane |
 | [ZONIO-REQ-006](ZONIO-REQ-006-touch-twin-mqtt.md) | Dotykový twin a MQTT vazba | WI-088 | připraveno k předání do Zonio lane |
 | [ZONIO-REQ-007](ZONIO-REQ-007-espnow-light-blind.md) | Nativní ESP-NOW pro světlo a žaluzii | WI-089 | připraveno, navazuje na ZONIO-REQ-006 |
