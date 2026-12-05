@@ -1,6 +1,6 @@
 # What If — task index
 
-94 ticketů. Stavy a dependencies: `task_pool.json`; tento index i tickety generuje `python agent_pool/scripts/pool.py render`.
+97 ticketů. Stavy a dependencies: `task_pool.json`; tento index i tickety generuje `python agent_pool/scripts/pool.py render`.
 
 | Ticket | Stav | P | Fáze | Agent/model | Dependencies | Název |
 |---|---|---|---|---|---|---|
@@ -87,14 +87,17 @@
 | [WI-082](tasks/WI-082.md) | done | P1 | W1 | claude/sonnet | WI-081 | Oracle celé kolo motokárou (autopilot po ose trati), kamera u bariéry, lab reality1 s výtahem |
 | [WI-081](tasks/WI-081.md) | done | P1 | W1 | claude/sonnet | WI-080 | Trať v2 v Unity: rampy, mosty s pilíři, podjezdy, sloupce pneumatik a svodidla místo zdí (viditelná v launcheru) |
 | [WI-083](tasks/WI-083.md) | done | P0 | W3 | claude/sonnet | WI-055, WI-056, WI-057, WI-064, WI-065, WI-072 | Dílna Zonio P0: živá reprodukce MQTT od herního spawnu po externí příkaz |
-| [WI-084](tasks/WI-084.md) | blocked | P0 | W3 | claude/sonnet | WI-083 | Dílna Zonio: trvalá identita výskytu, readiness, scoped lifecycle a Gate |
+| [WI-084](tasks/WI-084.md) | todo | P0 | W3 | claude/sonnet | WI-083 | Dílna Zonio: trvalá identita výskytu, revize a readiness (strana What If) |
 | [WI-085](tasks/WI-085.md) | blocked | P0 | W3 | claude/sonnet | WI-084 | Dílna Zonio P0: nezávislý MQTT dashboard a Zonio web na telefonu |
-| [WI-086](tasks/WI-086.md) | blocked | P1 | W3 | claude/sonnet | WI-084 | Dílna: Alt+G, spawn podle definice, držení a vystřelení předmětu |
-| [WI-087](tasks/WI-087.md) | blocked | P1 | W3 | claude/sonnet | WI-086 | Dílna: spawnovatelná okna, svítidla, žaluzie a montáž twinu |
+| [WI-086](tasks/WI-086.md) | todo | P1 | W3 | claude/sonnet | WI-084 | Dílna: Alt+G, spawn podle definice, držení a vystřelení předmětu |
+| [WI-087](tasks/WI-087.md) | todo | P1 | W3 | claude/sonnet | WI-086 | Dílna: spawnovatelná okna, svítidla, žaluzie a montáž twinu |
 | [WI-088](tasks/WI-088.md) | blocked | P1 | W3 | claude/sonnet | WI-085, WI-087 | Dílna Zonio: dotykový twin a klikací inspektor MQTT kanálů |
 | [WI-089](tasks/WI-089.md) | blocked | P1 | W3 | claude/sonnet | WI-088 | Dílna Zonio: nativní ESP-NOW vazby pro světlo a žaluzii |
 | [WI-090](tasks/WI-090.md) | blocked | P1 | W3 | claude/sonnet | WI-043, WI-053, WI-060, WI-087 | Dílna Elektro: trvalý kabel a autoritativní graf spínaného okruhu |
-| [WI-091](tasks/WI-091.md) | blocked | P1 | W3 | claude/sonnet | WI-090 | Dílna Elektro: herní spawn kabelů, konce a trasování |
-| [WI-092](tasks/WI-092.md) | blocked | P1 | W3 | claude/sonnet | WI-088, WI-091 | Dílna Elektro: účinek živého relé a kabelů na osvětlení prostoru |
-| [WI-093](tasks/WI-093.md) | blocked | P1 | W3 | claude/sonnet | WI-066, WI-085 | Dílna: hologram ve scéně s více dashboardy a správnou session |
-| [WI-094](tasks/WI-094.md) | blocked | P1 | W3 | claude/sonnet | WI-089, WI-092, WI-093 | Dílna Zonio: výsledková akceptace od Alt+G po telefon a MQTT |
+| [WI-091](tasks/WI-091.md) | todo | P1 | W3 | claude/sonnet | WI-090 | Dílna Elektro: herní spawn kabelů, konce a trasování |
+| [WI-092](tasks/WI-092.md) | todo | P1 | W3 | claude/sonnet | WI-088, WI-091 | Dílna Elektro: účinek živého relé a kabelů na osvětlení prostoru |
+| [WI-093](tasks/WI-093.md) | todo | P1 | W3 | claude/sonnet | WI-066, WI-085 | Dílna: hologram ve scéně s více dashboardy a správnou session |
+| [WI-094](tasks/WI-094.md) | todo | P1 | W3 | claude/sonnet | WI-089, WI-092, WI-093 | Dílna Zonio: výsledková akceptace od Alt+G po telefon a MQTT |
+| [WI-095](tasks/WI-095.md) | todo | P1 | W2 | claude/opus | WI-058, WI-059, WI-060 | Elektro R4 (research): zapracovat odpovědi elektrikáře 2026-12-05 (UPS, provoz zdrojů, Solax Ultra, TriplePower, autorita sim, Solax Cloud sim, průřezy) do návrhu R1–R3 |
+| [WI-096](tasks/WI-096.md) | todo | P2 | W2 | claude/sonnet | WI-060 | Konstrukce (research): plan_maker — použít, portovat, nebo vyřadit pro stavební část What If |
+| [WI-097](tasks/WI-097.md) | blocked | P0 | W3 | claude/sonnet | WI-084 | Dílna Zonio: pojmenovaná session, generace a korelace Gate (po ZONIO-REQ-004) |

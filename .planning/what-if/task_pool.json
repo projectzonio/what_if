@@ -2291,7 +2291,7 @@
       "preferred_model": "sonnet",
       "write_scope": "",
       "risks": "GATE uživatele 2026-11-27: nezačínat žádnou elektro implementaci bez ručního potvrzení elektrikáře.",
-      "block_reason": "GATE elektro: uživatel 2026-12-05 (D-050) „elektro není validované, zonio sim integrace není hotová- viz serie ticketů 083+“. Čeká na série WI-083+ a validaci uživatele (otázky WI-057 §7, WI-058 §5, WI-059 §5, WI-060 §6); pak rozpad na E-tickety; PD-010.",
+      "block_reason": "GATE elektro: odpovědi uživatele 2026-12-05 body 3–11 (D-051) se zapracují ve WI-095/WI-096; pak uživatel potvrdí validaci (bod 12 zatím bez odpovědi) a orchestrátor doplní scope a acceptance. PD-010 zrušen.",
       "evidence": [],
       "history": [
         {
@@ -4226,26 +4226,24 @@
     },
     {
       "id": "WI-084",
-      "title": "Dílna Zonio: trvalá identita výskytu, readiness, scoped lifecycle a Gate",
+      "title": "Dílna Zonio: trvalá identita výskytu, revize a readiness (strana What If)",
       "phase": "W3",
       "priority": "P0",
-      "status": "blocked",
+      "status": "todo",
       "dependencies": [
         "WI-083"
       ],
       "role": "Implementation",
       "effort": "M",
-      "goal": "Workshop backend eviduje stabilní `spawnId` a `unitId`, držení a polohu. Runtime vazbu potvrdí pro správnou session a generaci před označením `online`.",
+      "goal": "Workshop backend eviduje stabilní `spawnId` a `unitId`, držení a polohu a hlásí `online` až po skutečné publikaci FW správné generace. Pojmenované sessions a Gate: WI-097.",
       "scope": [
         "Odděl `definitionId` (typ), `spawnId` (výskyt), `unitId` (logická jednotka) a vazbu `sessionId`, generace, `simInstanceId`, chip ID a topic. Migruj původní uložené jednotky a zachovej `//spawn <rodina> [slot]`.",
         "Implementuj revize a idempotentní operace vytvoření, uchopení, umístění, přesunu a zrušení držení. Popsat a ověřit obnovu po odpojení hráče, ztracené odpovědi a restartu. Mount a zveřejnění u držené jednotky mohou začít před umístěním.",
-        "Odliš přijatý mount, MQTT readiness, potvrzený čitelný stav, `offline` a `fault`. Ověř čerstvost a generaci retained stavu, zpracuj nový běh a neznámý `evt_` kurzor obnovením ověřeného scoped snapshotu. Všechny operace mount/config/control/remove/snapshot/events směruj do konkrétní session a ošetři limit délky FW topicu. `default` pouze jako explicitní kompatibilní režim.",
-        "Gate před konfigurací páruj s potvrzeným twinem, syntetickou MAC, schématem a session. Potřebná změna Zonio rozhraní se řeší přes ZONIO-REQ-004. Seeded řez lze ověřit dříve, Gate rodiny vydat až po průchodu Gate scénářem."
+        "Odliš přijatý mount, MQTT readiness (první platná publikace FW), potvrzený čitelný stav, `offline` a `fault`. Ověř čerstvost a generaci retained stavu a zpracuj nový běh labu. Session zůstává explicitně `default` (kompatibilní režim); vazbu `sessionId` a generace ulož do modelu, směrování do pojmenované session, obnovu scoped snapshotu a Gate korelaci dodá WI-097 po ZONIO-REQ-004."
       ],
       "acceptance": [
         "`//spawn` vrátí vazbu výskytu a jednotky. Retry, souběh, přerušení držení a reload mají jednu položku a zachovají ID i revizi. Migrace již uložených slotů opakovaně přiřazuje stejný výskyt.",
-        "Spuštěný proces s chybějící, nečitelnou nebo starou publikací se nehlásí `online`. Hráč vidí konkrétní stav a důvod. Běh prokáže návrat po reconnectu a odmítnutí akce pro starou generaci.",
-        "Dvě jednotky stejné rodiny ve dvou sessions v živém labu dostanou odlišné vazby. Příkaz, odebrání ani telemetrie nezasáhnou druhou session. Gate důkaz zahrne současný mount stejné rodiny s opačným pořadím pending registrace a prokáže správnou cílovou MAC i skutečný FW efekt."
+        "Spuštěný proces s chybějící, nečitelnou nebo starou publikací se nehlásí `online`. Hráč vidí konkrétní stav a důvod. Běh prokáže návrat po reconnectu a odmítnutí akce pro starou generaci."
       ],
       "verification": [
         "Po dodání oracle spusť `powershell -NoProfile -ExecutionPolicy Bypass -File tools/whatif-workshop/run-lab.ps1 -Upstream viz -Oracle tools/whatif-workshop/oracle/zonio-spawn-identity.json`.",
@@ -4254,8 +4252,15 @@
       "preferred_agent": "claude",
       "preferred_model": "sonnet",
       "write_scope": "`src/WhatIf.Workshop.Server/ZonioUnitRegistry.cs`, `src/WhatIf.Workshop.Server/ZonioControlClient.cs`, `src/WhatIf.Workshop.Server/ProtocolModels.cs`, `src/WhatIf.Workshop.Server/WorkshopServerHost.cs`, `src/WhatIf.Workshop.Server/WorkshopSpawn*.cs`, `tests/WhatIf.Workshop.Server.Tests/WorkshopSpawn*.cs`, `tests/WhatIf.Workshop.Server.Tests/Program.cs`, `engine-unity/WhatIf/Assets/Scripts/Workshop/ZonioModels.cs*`, `engine-unity/WhatIf/Assets/Scripts/Workshop/ZonioWorkshopClient.cs*`, `engine-unity/WhatIf/Assets/Scripts/Workshop/Console/ConsoleActions.cs*`, `engine-unity/WhatIf/Assets/Scripts/Workshop/WorkshopAutomation.cs*`, `tools/whatif-workshop/oracle/zonio-spawn-identity.json`. Brief: `agent_pool/shared/briefs/WI-084.md`.",
-      "risks": "PD-010: nové funkční tickety čekají na pokyn uživatele k uvolnění. Po WI-083 ověř, zda scoped lifecycle a korelaci Gate pokrývají rozhraní již dostupná v Zonio. Při mezeře vyčkej na ZONIO-REQ-004. Čerstvý runtime výsledek je nezměřený. Hranice Zonio a způsob sběru důkazů jsou v briefu.",
-      "block_reason": "PD-010: nové funkční tickety čekají na pokyn uživatele k uvolnění. Po WI-083 ověř, zda scoped lifecycle a korelaci Gate pokrývají rozhraní již dostupná v Zonio. Při mezeře vyčkej na ZONIO-REQ-004."
+      "risks": "Rozděleno orchestrátorem 2026-12-05 (PD-010 zrušen, D-051): kritérium dvou sessions a Gate přešlo beze změny do WI-097, které čeká na ZONIO-REQ-004. Čerstvý runtime výsledek je nezměřený. Hranice Zonio a způsob sběru důkazů jsou v briefu.",
+      "history": [
+        {
+          "at": "2026-12-05T18:10:04Z",
+          "reason": "PD-010 zrušen (D-051); WI-084 rozdělen, sessions/Gate -> WI-097",
+          "dispatch": {},
+          "evidence": []
+        }
+      ]
     },
     {
       "id": "WI-085",
@@ -4288,15 +4293,15 @@
       "preferred_agent": "claude",
       "preferred_model": "sonnet",
       "write_scope": "`architecture/workshop/ZONIO-DASHBOARD-MQTT-CONTRACT.md`, `src/WhatIf.Workshop.Server/ZonioDashboard*.cs`, `src/WhatIf.Workshop.Server/WorkshopServerHost.cs`, `tests/WhatIf.Workshop.Server.Tests/ZonioDashboard*.cs`, `tests/WhatIf.Workshop.Server.Tests/Program.cs`, `tools/whatif-workshop/test-zonio-external-dashboards.ps1`, `tools/whatif-workshop/oracle/zonio-external-dashboards.json`. Brief: `agent_pool/shared/briefs/WI-085.md`.",
-      "risks": "PD-010: nové funkční tickety čekají na pokyn uživatele k uvolnění. Po WI-083 ověř nativní cestu. Pokud v ní zůstane mezera, čeká WI-085 na vyřízení ZONIO-REQ-005. Čerstvý runtime výsledek je nezměřený. Hranice Zonio a způsob sběru důkazů jsou v briefu.",
-      "block_reason": "PD-010: nové funkční tickety čekají na pokyn uživatele k uvolnění. Po WI-083 ověř nativní cestu. Pokud v ní zůstane mezera, čeká WI-085 na vyřízení ZONIO-REQ-005."
+      "risks": "Po WI-083 ověř nativní cestu. Pokud v ní zůstane mezera, čeká WI-085 na vyřízení ZONIO-REQ-005. Čerstvý runtime výsledek je nezměřený. Hranice Zonio a způsob sběru důkazů jsou v briefu.",
+      "block_reason": "Čeká na ZONIO-REQ-005 (mezera potvrzena WI-083) a WI-084."
     },
     {
       "id": "WI-086",
       "title": "Dílna: Alt+G, spawn podle definice, držení a vystřelení předmětu",
       "phase": "W3",
       "priority": "P1",
-      "status": "blocked",
+      "status": "todo",
       "dependencies": [
         "WI-084"
       ],
@@ -4319,15 +4324,14 @@
       "preferred_agent": "claude",
       "preferred_model": "sonnet",
       "write_scope": "`engine-unity/WhatIf/Assets/Scripts/Workshop/Placement/**`, `engine-unity/WhatIf/Assets/Scripts/Workshop/Placement.meta`, `engine-unity/WhatIf/Assets/Scripts/Workshop/Console/ConsoleActions.cs*`, `engine-unity/WhatIf/Assets/Scripts/Workshop/Console/ConsoleCommands.cs*`, `engine-unity/WhatIf/Assets/Scripts/Workshop/Console/ConsoleRegistry.cs*`, `engine-unity/WhatIf/Assets/Scripts/Workshop/WorkshopWalker.cs*`, `engine-unity/WhatIf/Assets/Scripts/Workshop/WorkshopBootstrap.cs*`, `engine-unity/WhatIf/Assets/Scripts/Workshop/WorkshopAutomation.cs*`, `engine-unity/WhatIf/Assets/Scripts/Workshop/FloorBuilder.cs*`, `engine-unity/WhatIf/Assets/Scripts/Workshop/ZonioUnitAssembler.cs*`, `engine-unity/WhatIf/Assets/Scripts/Workshop/ZonioWorkshopClient.cs*`, `src/WhatIf.Workshop.Server/WorkshopSpawn*.cs`, `src/WhatIf.Workshop.Server/WorkshopServerHost.cs`, `src/WhatIf.Workshop.Server/ProtocolModels.cs`, `tools/whatif-workshop/oracle/spawn-catalog-placement.json`. Brief: `agent_pool/shared/briefs/WI-086.md`.",
-      "risks": "PD-010: nové funkční tickety čekají na pokyn uživatele k uvolnění. Čerstvý runtime výsledek je nezměřený. Hranice Zonio a způsob sběru důkazů jsou v briefu.",
-      "block_reason": "PD-010: nové funkční tickety čekají na pokyn uživatele k uvolnění."
+      "risks": "Čerstvý runtime výsledek je nezměřený. Hranice Zonio a způsob sběru důkazů jsou v briefu."
     },
     {
       "id": "WI-087",
       "title": "Dílna: spawnovatelná okna, svítidla, žaluzie a montáž twinu",
       "phase": "W3",
       "priority": "P1",
-      "status": "blocked",
+      "status": "todo",
       "dependencies": [
         "WI-086"
       ],
@@ -4351,8 +4355,7 @@
       "preferred_agent": "claude",
       "preferred_model": "sonnet",
       "write_scope": "`engine-unity/WhatIf/Assets/Scripts/Workshop/Fixtures/**`, `engine-unity/WhatIf/Assets/Scripts/Workshop/Fixtures.meta`, `engine-unity/WhatIf/Assets/Scripts/Workshop/FloorBuilder.cs*`, `engine-unity/WhatIf/Assets/Scripts/Workshop/ZonioUnitAssembler.cs*`, `engine-unity/WhatIf/Assets/Scripts/Workshop/Placement/**`, `engine-unity/WhatIf/Assets/Scripts/Workshop/WorkshopAutomation.cs*`, `src/WhatIf.Workshop.Server/WorkshopSpawn*.cs`, `src/WhatIf.Workshop.Server/WorkshopServerHost.cs`, `src/WhatIf.Workshop.Server/ProtocolModels.cs`, `src/WhatIf.Workshop.Server/WorkshopMount*.cs`, `tests/WhatIf.Workshop.Server.Tests/WorkshopMount*.cs`, `tests/WhatIf.Workshop.Server.Tests/Program.cs`, `tools/whatif-workshop/oracle/zone-fixture-mounts.json`. Brief: `agent_pool/shared/briefs/WI-087.md`.",
-      "risks": "PD-010: nové funkční tickety čekají na pokyn uživatele k uvolnění. Čerstvý runtime výsledek je nezměřený. Hranice Zonio a způsob sběru důkazů jsou v briefu.",
-      "block_reason": "PD-010: nové funkční tickety čekají na pokyn uživatele k uvolnění."
+      "risks": "Čerstvý runtime výsledek je nezměřený. Hranice Zonio a způsob sběru důkazů jsou v briefu."
     },
     {
       "id": "WI-088",
@@ -4383,8 +4386,8 @@
       "preferred_agent": "claude",
       "preferred_model": "sonnet",
       "write_scope": "`engine-unity/WhatIf/Assets/Scripts/Workshop/Inspector/**`, `engine-unity/WhatIf/Assets/Scripts/Workshop/Inspector.meta`, `engine-unity/WhatIf/Assets/Scripts/Workshop/WorkshopBootstrap.cs*`, `engine-unity/WhatIf/Assets/Scripts/Workshop/WorkshopWalker.cs*`, `engine-unity/WhatIf/Assets/Scripts/Workshop/WorkshopAutomation.cs*`, `engine-unity/WhatIf/Assets/Scripts/Workshop/ZonioModels.cs*`, `engine-unity/WhatIf/Assets/Scripts/Workshop/ZonioWorkshopClient.cs*`, `src/WhatIf.Workshop.Server/ZonioLink*.cs`, `src/WhatIf.Workshop.Server/ZonioControlClient.cs`, `src/WhatIf.Workshop.Server/WorkshopServerHost.cs`, `src/WhatIf.Workshop.Server/ProtocolModels.cs`, `tests/WhatIf.Workshop.Server.Tests/ZonioLink*.cs`, `tests/WhatIf.Workshop.Server.Tests/Program.cs`, `tools/whatif-workshop/oracle/touch-mqtt-inspector.json`. Brief: `agent_pool/shared/briefs/WI-088.md`.",
-      "risks": "PD-010: nové funkční tickety čekají na pokyn uživatele k uvolnění. Čeká také na potvrzený kontrakt a živý důkaz ZONIO-REQ-006. Čerstvý runtime výsledek je nezměřený. Hranice Zonio a způsob sběru důkazů jsou v briefu.",
-      "block_reason": "PD-010: nové funkční tickety čekají na pokyn uživatele k uvolnění. Čeká také na potvrzený kontrakt a živý důkaz ZONIO-REQ-006."
+      "risks": "Čeká také na potvrzený kontrakt a živý důkaz ZONIO-REQ-006. Čerstvý runtime výsledek je nezměřený. Hranice Zonio a způsob sběru důkazů jsou v briefu.",
+      "block_reason": "Čeká také na potvrzený kontrakt a živý důkaz ZONIO-REQ-006."
     },
     {
       "id": "WI-089",
@@ -4414,8 +4417,8 @@
       "preferred_agent": "claude",
       "preferred_model": "sonnet",
       "write_scope": "`engine-unity/WhatIf/Assets/Scripts/Workshop/Inspector/**`, `engine-unity/WhatIf/Assets/Scripts/Workshop/WorkshopAutomation.cs*`, `engine-unity/WhatIf/Assets/Scripts/Workshop/ZonioModels.cs*`, `engine-unity/WhatIf/Assets/Scripts/Workshop/ZonioWorkshopClient.cs*`, `src/WhatIf.Workshop.Server/ZonioLink*.cs`, `src/WhatIf.Workshop.Server/ZonioControlClient.cs`, `src/WhatIf.Workshop.Server/WorkshopServerHost.cs`, `src/WhatIf.Workshop.Server/ProtocolModels.cs`, `tests/WhatIf.Workshop.Server.Tests/ZonioEspNow*.cs`, `tests/WhatIf.Workshop.Server.Tests/Program.cs`, `tools/whatif-workshop/oracle/touch-espnow-inspector.json`. Brief: `agent_pool/shared/briefs/WI-089.md`.",
-      "risks": "PD-010: nové funkční tickety čekají na pokyn uživatele k uvolnění. Čeká také na potvrzený kontrakt a živý důkaz ZONIO-REQ-007. Čerstvý runtime výsledek je nezměřený. Hranice Zonio a způsob sběru důkazů jsou v briefu.",
-      "block_reason": "PD-010: nové funkční tickety čekají na pokyn uživatele k uvolnění. Čeká také na potvrzený kontrakt a živý důkaz ZONIO-REQ-007."
+      "risks": "Čeká také na potvrzený kontrakt a živý důkaz ZONIO-REQ-007. Čerstvý runtime výsledek je nezměřený. Hranice Zonio a způsob sběru důkazů jsou v briefu.",
+      "block_reason": "Čeká také na potvrzený kontrakt a živý důkaz ZONIO-REQ-007."
     },
     {
       "id": "WI-090",
@@ -4448,15 +4451,15 @@
       "preferred_agent": "claude",
       "preferred_model": "sonnet",
       "write_scope": "`src/WhatIf.Workshop/Electro/**`, `src/WhatIf.Workshop.Server/WorkshopElectrical*.cs`, `src/WhatIf.Workshop.Server/WorkshopServerHost.cs`, `src/WhatIf.Workshop.Server/ProtocolModels.cs`, `tests/WhatIf.Workshop.Server.Tests/WorkshopElectrical*.cs`, `tests/WhatIf.Workshop.Server.Tests/Program.cs`, `tools/whatif-workshop/test-workshop-power-circuit.ps1`. Brief: `agent_pool/shared/briefs/WI-090.md`.",
-      "risks": "PD-010: nové funkční tickety čekají na pokyn uživatele k uvolnění. Před startem musí WI-043 projít elektro validací i implementační bránou. Čerstvý runtime výsledek je nezměřený. Hranice Zonio a způsob sběru důkazů jsou v briefu.",
-      "block_reason": "PD-010: nové funkční tickety čekají na pokyn uživatele k uvolnění. Před startem musí WI-043 projít elektro validací i implementační bránou."
+      "risks": "Před startem musí WI-043 projít elektro validací i implementační bránou. Čerstvý runtime výsledek je nezměřený. Hranice Zonio a způsob sběru důkazů jsou v briefu.",
+      "block_reason": "Před startem musí WI-043 projít elektro validací uživatele a implementační bránou."
     },
     {
       "id": "WI-091",
       "title": "Dílna Elektro: herní spawn kabelů, konce a trasování",
       "phase": "W3",
       "priority": "P1",
-      "status": "blocked",
+      "status": "todo",
       "dependencies": [
         "WI-090"
       ],
@@ -4479,15 +4482,14 @@
       "preferred_agent": "claude",
       "preferred_model": "sonnet",
       "write_scope": "`engine-unity/WhatIf/Assets/Scripts/Workshop/Electro/**`, `engine-unity/WhatIf/Assets/Scripts/Workshop/Electro.meta`, `engine-unity/WhatIf/Assets/Scripts/Workshop/ZonioDupontWireRenderer.cs*`, `engine-unity/WhatIf/Assets/Scripts/Workshop/Placement/**`, `engine-unity/WhatIf/Assets/Scripts/Workshop/WorkshopBootstrap.cs*`, `engine-unity/WhatIf/Assets/Scripts/Workshop/WorkshopAutomation.cs*`, `engine-unity/WhatIf/Assets/Scripts/Workshop/ZonioWorkshopClient.cs*`, `engine-unity/WhatIf/Assets/Scripts/Workshop/ZonioModels.cs*`, `tools/whatif-workshop/oracle/cable-placement.json`. Brief: `agent_pool/shared/briefs/WI-091.md`.",
-      "risks": "PD-010: nové funkční tickety čekají na pokyn uživatele k uvolnění. Čerstvý runtime výsledek je nezměřený. Hranice Zonio a způsob sběru důkazů jsou v briefu.",
-      "block_reason": "PD-010: nové funkční tickety čekají na pokyn uživatele k uvolnění."
+      "risks": "Čerstvý runtime výsledek je nezměřený. Hranice Zonio a způsob sběru důkazů jsou v briefu."
     },
     {
       "id": "WI-092",
       "title": "Dílna Elektro: účinek živého relé a kabelů na osvětlení prostoru",
       "phase": "W3",
       "priority": "P1",
-      "status": "blocked",
+      "status": "todo",
       "dependencies": [
         "WI-088",
         "WI-091"
@@ -4510,15 +4512,14 @@
       "preferred_agent": "claude",
       "preferred_model": "sonnet",
       "write_scope": "`engine-unity/WhatIf/Assets/Scripts/Workshop/Fixtures/**`, `engine-unity/WhatIf/Assets/Scripts/Workshop/Electro/**`, `engine-unity/WhatIf/Assets/Scripts/Workshop/WorkshopAutomation.cs*`, `engine-unity/WhatIf/Assets/Scripts/Workshop/ZonioModels.cs*`, `engine-unity/WhatIf/Assets/Scripts/Workshop/ZonioWorkshopClient.cs*`, `tools/whatif-workshop/oracle/live-powered-lights.json`. Brief: `agent_pool/shared/briefs/WI-092.md`.",
-      "risks": "PD-010: nové funkční tickety čekají na pokyn uživatele k uvolnění. Čerstvý runtime výsledek je nezměřený. Hranice Zonio a způsob sběru důkazů jsou v briefu.",
-      "block_reason": "PD-010: nové funkční tickety čekají na pokyn uživatele k uvolnění."
+      "risks": "Čerstvý runtime výsledek je nezměřený. Hranice Zonio a způsob sběru důkazů jsou v briefu."
     },
     {
       "id": "WI-093",
       "title": "Dílna: hologram ve scéně s více dashboardy a správnou session",
       "phase": "W3",
       "priority": "P1",
-      "status": "blocked",
+      "status": "todo",
       "dependencies": [
         "WI-066",
         "WI-085"
@@ -4542,15 +4543,14 @@
       "preferred_agent": "claude",
       "preferred_model": "sonnet",
       "write_scope": "`engine-unity/WhatIf/Assets/Scripts/Workshop/Dashboard/**`, `engine-unity/WhatIf/Assets/Scripts/Workshop/Console/Commands/DashCommands.cs*`, `engine-unity/WhatIf/Assets/Scripts/Workshop/Console/ConsoleCommands.cs*`, `engine-unity/WhatIf/Assets/Scripts/Workshop/WorkshopBootstrap.cs*`, `engine-unity/WhatIf/Assets/Scripts/Workshop/WorkshopWalker.cs*`, `engine-unity/WhatIf/Assets/Scripts/Workshop/WorkshopAutomation.cs*`, `engine-unity/WhatIf/Assets/Scripts/Workshop/ZonioModels.cs*`, `engine-unity/WhatIf/Assets/Scripts/Workshop/ZonioWorkshopClient.cs*`, `src/WhatIf.Workshop.Server/ZonioDashboard*.cs`, `src/WhatIf.Workshop.Server/WorkshopServerHost.cs`, `src/WhatIf.Workshop.Server/ProtocolModels.cs`, `tools/whatif-workshop/oracle/world-dashboard-index.json`. Brief: `agent_pool/shared/briefs/WI-093.md`.",
-      "risks": "PD-010: nové funkční tickety čekají na pokyn uživatele k uvolnění. Čerstvý runtime výsledek je nezměřený. Hranice Zonio a způsob sběru důkazů jsou v briefu.",
-      "block_reason": "PD-010: nové funkční tickety čekají na pokyn uživatele k uvolnění."
+      "risks": "Čerstvý runtime výsledek je nezměřený. Hranice Zonio a způsob sběru důkazů jsou v briefu."
     },
     {
       "id": "WI-094",
       "title": "Dílna Zonio: výsledková akceptace od Alt+G po telefon a MQTT",
       "phase": "W3",
       "priority": "P1",
-      "status": "blocked",
+      "status": "todo",
       "dependencies": [
         "WI-089",
         "WI-092",
@@ -4578,8 +4578,93 @@
       "preferred_agent": "claude",
       "preferred_model": "sonnet",
       "write_scope": "`engine-unity/WhatIf/Assets/Scripts/Workshop/WorkshopAutomation.cs*`, `tools/whatif-workshop/test-zonio-workshop-e2e.ps1`, `architecture/workshop/ZONIO-WORKSHOP-OUTCOME.md`, `tools/whatif-workshop/oracle/zonio-workshop-e2e.json`. Brief: `agent_pool/shared/briefs/WI-094.md`.",
-      "risks": "PD-010: nové funkční tickety čekají na pokyn uživatele k uvolnění. Čerstvý runtime výsledek je nezměřený. Hranice Zonio a způsob sběru důkazů jsou v briefu.",
-      "block_reason": "PD-010: nové funkční tickety čekají na pokyn uživatele k uvolnění."
+      "risks": "Čerstvý runtime výsledek je nezměřený. Hranice Zonio a způsob sběru důkazů jsou v briefu."
+    },
+    {
+      "id": "WI-095",
+      "title": "Elektro R4 (research): zapracovat odpovědi elektrikáře 2026-12-05 (UPS, provoz zdrojů, Solax Ultra, TriplePower, autorita sim, Solax Cloud sim, průřezy) do návrhu R1–R3",
+      "phase": "W2",
+      "priority": "P1",
+      "status": "todo",
+      "dependencies": [
+        "WI-058",
+        "WI-059",
+        "WI-060"
+      ],
+      "role": "Research",
+      "effort": "M",
+      "goal": "Jeden dokument, který nahradí dotčené části WI-058 §5, WI-059 §5 a WI-060 §6.2 podle odpovědí uživatele 3–10 (D-051), a připraví konkrétní otázky k validaci elektro pro WI-043 (bod 12).",
+      "scope": [
+        "research/claude/wi095-elektro-r4-odpovedi-20261205.md"
+      ],
+      "acceptance": [
+        "Pro každý bod 3–10 dokument cituje doslovnou odpověď, uvede dotčený `path:řádky` v WI-058/059/060, nové znění návrhu a dopad na tickety (WI-043, WI-090..092, zonio lane). Původní research soubory se nepřepisují.",
+        "Bod 9: verze Solax Cloud sim je ověřená ze zdroje v `D:/workspace/zonio_app` (read-only, `path:řádky`), nebo označená jako nenalezená; nic se nevymýšlí. Bod 8: dokument zapíše, že FVE/baterii počítá Zonio sim v Rust backendu (multi-inverter upgrade) a hra ji nesimuluje.",
+        "Bod 10: tabulka rozliší napěťové a proudové obvody před/za zkušební svorkovnicí a PE/PEN ukostření traf s průřezy a zdroji. Hodnota bez normy nebo bez výroku uživatele je označená `nezměřeno/neověřeno`.",
+        "Závěr: číslovaný seznam otázek k validaci pro uživatele (s výchozími odpověďmi) pouze tam, kde zůstávají 2+ řešení; seznam, co je po bodech 3–10 dané pro jádro WI-043."
+      ],
+      "verification": [
+        "Orchestrátor otevře nejméně 5 citací (`path:řádky`) a porovná je se zdrojem; každé číslo má zdroj."
+      ],
+      "preferred_agent": "claude",
+      "preferred_model": "opus",
+      "write_scope": "research/claude/wi095-elektro-r4-odpovedi-20261205.md. Brief: `agent_pool/shared/briefs/WI-095.md`.",
+      "risks": "Uživatel je elektrikář; chyba ve výkladu norem stojí jeho čas. Nic neimplementovat."
+    },
+    {
+      "id": "WI-096",
+      "title": "Konstrukce (research): plan_maker — použít, portovat, nebo vyřadit pro stavební část What If",
+      "phase": "W2",
+      "priority": "P2",
+      "status": "todo",
+      "dependencies": [
+        "WI-060"
+      ],
+      "role": "Research",
+      "effort": "S",
+      "goal": "Rozhodovací podklad k bodu 11 (D-051): zda a jak plan_maker (prototyp plánů a výpočtu materiálu) využít pro stavění domů, sítí a rozvodů ve What If.",
+      "scope": [
+        "research/claude/wi096-planmaker-konstrukce.md"
+      ],
+      "acceptance": [
+        "Inventura plan_makeru s citacemi `D:/workspace/zonio_app/simulace/plan_maker/**` (read-only): formát, moduly, výpočet materiálu, závislosti, licence/vlastnictví kódu, testy.",
+        "Porovnání se stavební a elektro vrstvou What If (WI-041 DTO, WI-060 mapování, autorita serveru, Unity jen klient) a doporučení jedné ze tří variant (použít jako nástroj / portovat části / vyřadit) s důvody a odhadem rozsahu jako relativní velikost, bez vymyšlených čísel.",
+        "Když zůstanou 2+ rovnocenné varianty, otázka pro uživatele s výchozí odpovědí; jinak návrh navazujících ticketů."
+      ],
+      "verification": [
+        "Orchestrátor otevře nejméně 5 citací a porovná je se zdrojem."
+      ],
+      "preferred_agent": "claude",
+      "preferred_model": "sonnet",
+      "write_scope": "research/claude/wi096-planmaker-konstrukce.md. Brief: `agent_pool/shared/briefs/WI-096.md`.",
+      "risks": ""
+    },
+    {
+      "id": "WI-097",
+      "title": "Dílna Zonio: pojmenovaná session, generace a korelace Gate (po ZONIO-REQ-004)",
+      "phase": "W3",
+      "priority": "P0",
+      "status": "blocked",
+      "dependencies": [
+        "WI-084"
+      ],
+      "role": "Implementation",
+      "effort": "M",
+      "goal": "Všechny operace jednotky (mount/config/control/remove/snapshot/events) jdou do konkrétní session a generace; Gate páruje pending MAC s potvrzeným twinem.",
+      "scope": [
+        "Původní rozsah WI-084 body 3–4 (session, scoped snapshot, neznámý `evt_` kurzor, limit FW topicu, Gate) nad rozhraním z ZONIO-REQ-004. Seeded řez lze ověřit dříve, Gate rodiny vydat až po průchodu Gate scénářem."
+      ],
+      "acceptance": [
+        "Dvě jednotky stejné rodiny ve dvou sessions v živém labu dostanou odlišné vazby. Příkaz, odebrání ani telemetrie nezasáhnou druhou session. Gate důkaz zahrne současný mount stejné rodiny s opačným pořadím pending registrace a prokáže správnou cílovou MAC i skutečný FW efekt."
+      ],
+      "verification": [
+        "`powershell -NoProfile -ExecutionPolicy Bypass -File tools/whatif-workshop/run-lab.ps1 -Upstream viz -Oracle tools/whatif-workshop/oracle/zonio-spawn-identity.json` (scénář sessions/Gate), mutant FAIL a `-Upstream none` INVALID RUN."
+      ],
+      "preferred_agent": "claude",
+      "preferred_model": "sonnet",
+      "write_scope": "Stejné soubory jako WI-084 (sekvenčně po něm). Brief: `agent_pool/shared/briefs/WI-084.md` + sekce WI-097 v `agent_pool/shared/briefs/WI-097.md`.",
+      "risks": "Čeká na vyřízení ZONIO-REQ-004 zonio lane.",
+      "block_reason": "Čeká na ZONIO-REQ-004 (scoped lifecycle a Gate v Zonio sim, předává uživatel/AI dohled zonio lane) a na WI-084."
     }
   ],
   "pool_path": "agent_pool",
@@ -4587,23 +4672,6 @@
     "mode": "manual_dispatch",
     "default_timeout_minutes": 120,
     "max_parallel_implementation_workers": 2,
-    "review_required": true,
-    "hold": {
-      "rule": "PD-010",
-      "since": "2026-12-02T14:50",
-      "roles": [
-        "Implementation",
-        "Architecture"
-      ],
-      "exceptions": [
-        "WI-077",
-        "WI-078",
-        "WI-079",
-        "WI-080",
-        "WI-081",
-        "WI-082"
-      ],
-      "note": "State of PD-010 only; the rule and its end live in .planning/what-if/docs/decisions.md. Lift: remove this key and record the user instruction in PD-010."
-    }
+    "review_required": true
   }
 }
