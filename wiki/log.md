@@ -218,3 +218,7 @@
 ## 2026-12-06 — WI-087 schválen
 
 - [[workshop-units]]: nová sekce okna, svítidla, žaluzie a montážní kotvy (sémantické ID otvoru, `WorkshopMountService`, `WorkshopFixtureManager`). `sources:` rozšířeny o mount/fixture soubory, oracle `zone-fixture-mounts.json` a review WI-087. RAG případ `wi087-fixture-mounts`.
+
+## 2026-12-06 — WI-099 schválen
+
+- [[workshop-units]]: nová sekce retry portu mock upstreamů (`MockUpstreamPort.cs`). `sources:` rozšířeny o helper a review WI-099. RAG případ `wi099-mock-upstream-port`.

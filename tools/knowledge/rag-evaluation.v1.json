@@ -1183,6 +1183,15 @@
         "wiki/entity/workshop-units.md",
         "src/WhatIf.Workshop.Server/WorkshopMountService.cs"
       ]
+    },
+    {
+      "id": "wi099-mock-upstream-port",
+      "query": "mock upstream HttpListenerException retry port testy MockUpstreamPort",
+      "top": 5,
+      "expectedAny": [
+        "wiki/entity/workshop-units.md",
+        "tests/WhatIf.Workshop.Server.Tests/MockUpstreamPort.cs"
+      ]
     }
   ]
 }

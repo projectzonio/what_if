@@ -3,11 +3,11 @@
 Přepisuje se (ne připisuje) na konci každé relace orchestrátora. Nástroj: `python -X utf8 -I tools/review/trim-handover.py` (limit 12 kB; exit 3 = necommitnutý stav poolu → commitni, pak `--check` = 0). Doslovné verdikty uživatele patří do `decisions/USER_DECISIONS.md`, ne sem.
 
 ## Resume here
-**2026-12-06 ~00:20 (Claude Opus, spuštěno supervizorem; review WI-087):**
-- **WI-087 schválen.** Merge `0392a8b`, review `agent_pool/shared/reviews/WI-087.md`. `orch-check` 5/5 (`check.ps1` 48/48), serverové testy reviewer 10× PASS, oracle `zone-fixture-mounts.json -Upstream viz` 3× PASS, mutanty `blind-ignore-stop` a `fixture-wrong-window` FAIL, `-Upstream none` INVALID RUN, regrese `spawn-catalog-placement` a `zonio-spawn-identity` PASS. Screenshoty před/po `STOP` odpovídají FW (pos 25 → závěs ~75 %, sousední okno beze změny). Wiki `workshop-units.md` má sekci WI-087, RAG případ `wi087-fixture-mounts`.
-- **WI-099 založen a předán** (sonnet/low, bez GPU): retry portu u mock upstreamů `ZonioTelemetryTests`/`ZonioUnitBridgeTests`/`ZonioObserverTests` (follow-up z WI-086/087). Acceptance: 30× testy bez FAIL a bez `HttpListenerException`.
-- Nálezy do `follow-ups.md`: oracle WI-087 po `STOP` neporovnává vizuál s potvrzenou polohou (přibalit k WI-089/WI-094) a zastaralý C# code graph.
-- Worktree WI-084, WI-086 a WI-087 jsou mergnuté a lze je odstranit. Adresáře WI-078/082 zůstaly (dlouhé cesty), WI-054..076 jsou dál zaregistrované.
+**2026-12-06 ~01:00 (Claude Opus, spuštěno supervizorem; review WI-099):**
+- **WI-099 schválen.** Merge `b5065b3`, review `agent_pool/shared/reviews/WI-099.md`. `orch-check` 5/5 (`check.ps1` 48/48), reviewer sám 30× `WhatIf.Workshop.Server.Tests` → 30/30 exit 0, 0× `FAIL`/`HttpListenerException`. Nový helper `tests/WhatIf.Workshop.Server.Tests/MockUpstreamPort.cs`; wiki `workshop-units.md` má sekci WI-099, RAG případ `wi099-mock-upstream-port`.
+- **Žádný další ticket k uvolnění:** `pool.py next` = no ready ticket. Pipeline stojí na uživateli a zonio lane (viz Pending from the user): bod 12 elektro (WI-043 → WI-090), ZONIO-REQ-004..007 (WI-097, WI-085/088/089 → WI-091..094), QK2–QK5 (konstrukce K0/K1).
+- Předchozí relace (WI-087, merge `0392a8b`): nález oracle `STOP` bez porovnání vizuálu je ve `follow-ups.md` (přibalit k WI-089/WI-094).
+- Worktree WI-084, WI-086, WI-087 a WI-099 jsou mergnuté a lze je odstranit. Adresáře WI-078/082 zůstaly (dlouhé cesty), WI-054..076 jsou dál zaregistrované.
 
 ### Zonio lookup ledger
 
@@ -18,7 +18,7 @@ Přepisuje se (ne připisuje) na konci každé relace orchestrátora. Nástroj: 
 | Živá shoda spawnu, klientů a FW | **MISS** pro aktuální běh. Handoff dokládá předchozí dílčí cesty. | Další retrieval spouští WI-083 s konkrétní session a rodinou, potom WI-084/WI-085 podle prvního selhání. Zvýraznění routeru použito pro volbu skillu, pracovní postup z `use-zonio-knowledge`, dotažení faktů ze zdrojů. |
 
 ## Stav poolu
-- Běží (předán ~00:20): WI-099. Další připravený není: WI-091..094 stojí na blokovaném řetězci (WI-085/088/089/090), WI-097/085 čekají na ZONIO-REQ-004/005.
+- Běží: nic. Připravený: žádný (WI-091..094 stojí na blokovaném řetězci WI-085/088/089/090; WI-097/085 čekají na ZONIO-REQ-004/005).
 - Blokované: WI-043 (bod 12), WI-085/088/089/097 (ZONIO-REQ-005/006/007/004), WI-090 (WI-043). WI-008 a WI-017 se nezměnily.
 
 ## Decisions inbox (user)
@@ -50,9 +50,8 @@ Přepisuje se (ne připisuje) na konci každé relace orchestrátora. Nástroj: 
 - `polyhaven-gravel_ground_01`: re-fetch jen se souhlasem. Záloha `D:/workspace/shared-assets` — fáze 2 ADR-018. Push nic, disk C: nic.
 
 ## Next step
-1. Zreviduj WI-099: `orch-check.py WI-099`, pak `WhatIf.Workshop.Server.Tests` sám 30× (TEMP na D:), grep `FAIL` a `HttpListenerException`. Zelené → merge a approve, wiki `workshop-units.md` (`sources:` jen pokud přibude `MockUpstreamPort.cs`).
-2. WI-097/085 uvolni až po uzavření ZONIO-REQ-004/005. Follow-up oracle `STOP` (WI-087) přibal do briefu WI-089 nebo WI-094, až se uvolní.
-3. Po odpovědích k bodu 12 (přijdou přes Decisions inbox): zapiš je do UD, D-xxx a briefu WI-043. Do scope WI-043 zapracuj WI-095 Z1/§6, WI-096 T1/T2 a R3 z WI-098, pak `pool.py retry WI-043` a handoff. Napiš nový ZONIO-REQ FVE multi-inverter (`follow-ups.md`).
-4. Po odpovědích QK2–QK5: napiš ADR konstrukce (K0) jako `Proposed`/`Accepted` podle verdiktu a založ K1 (`wi098` §3).
-5. Worktree WI-084/086/087 a starší WI-054..076 prověř (mergnuté, čisté → `git worktree remove`). Zbylé adresáře WI-078/082 smaž, až to půjde (dlouhé cesty).
-6. Na konci spusť `trim-handover.py` a `wiki-rag-gate.py --end`, pak tento soubor přepiš.
+1. Po odpovědích k bodu 12 (přijdou přes Decisions inbox): zapiš je do UD, D-xxx a briefu WI-043. Do scope WI-043 zapracuj WI-095 Z1/§6, WI-096 T1/T2 a R3 z WI-098, pak `pool.py retry WI-043` a handoff. Napiš nový ZONIO-REQ FVE multi-inverter (`follow-ups.md`).
+2. WI-097/085 uvolni až po uzavření ZONIO-REQ-004/005 (stav v `agent_pool/shared/requests/README.md`). Follow-up oracle `STOP` (WI-087) přibal do briefu WI-089 nebo WI-094, až se uvolní.
+3. Po odpovědích QK2–QK5: napiš ADR konstrukce (K0) jako `Proposed`/`Accepted` podle verdiktu a založ K1 (`wi098` §3).
+4. Worktree WI-084/086/087/099 a starší WI-054..076 prověř (mergnuté, čisté → `git worktree remove`). Zbylé adresáře WI-078/082 smaž, až to půjde (dlouhé cesty).
+5. Na konci spusť `trim-handover.py` a `wiki-rag-gate.py --end`, pak tento soubor přepiš.

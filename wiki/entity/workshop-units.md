@@ -16,6 +16,8 @@ sources:
   - tests/WhatIf.Workshop.Server.Tests/ZonioBoardCatalogTests.cs
   - src/WhatIf.Workshop.Server/ZonioTelemetry.cs
   - tests/WhatIf.Workshop.Server.Tests/ZonioTelemetryTests.cs
+  - tests/WhatIf.Workshop.Server.Tests/MockUpstreamPort.cs
+  - agent_pool/shared/reviews/WI-099.md
   - tools/whatif-workshop/telemetry-check.ps1
   - agent_pool/shared/reviews/WI-064.md
   - agent_pool/shared/requests/README.md
@@ -101,3 +103,6 @@ Past z Rework 1: `ZonioControlClient.ApplyPlacementIdentity` musí zapsat `spawn
 ## Okna, svítidla, žaluzie a montážní kotvy (`WI-087`)
 `WorkshopMountService.cs` odvozuje sémantické ID fasádního otvoru `gen:<buildingId>:opening:f<patro>:<zeď>:x<cx>:z<cz>` (formát podle `wi098` §2.3, slot `f{f}-s{n}` zůstává pro desky). Procedurální předměty: `window.facade.v0` (do otvoru, kotva `window_blind`), `luminaire.ceiling.v0` (kotva `luminaire_relay`, svorky `L_IN`, `L_SW`, `N`, `PE`), `touch_anchor.wall.v0` (kotva `wall_touch`). API `GET /v0/workshop/mounts`, `POST /v0/workshop/fixtures`, `.../{spawnId}/placement`, `.../{spawnId}/remove`, perzistence `zonio-fixtures.v0.json`. Chyby: 409 `opening-occupied`/`anchor-occupied`/`fixture-collision`/`has-dependents`, 422 `incompatible-target`. Odebrání okna se závislou žaluzií se odmítá, dokud ji hráč neodmontuje. Jednotky nesou `openingId`/`mountId`/`parentSpawnId`/`parentUnitId` (kopírují je `CloneUnit`/`CloneResponse`/`ClonePlacement`).
 Unity: `Fixtures/WorkshopFixtureManager.cs` kreslí okna, svítidla a žaluzii; poloha závěsu se interpoluje z potvrzené `position`/`target`/`motion`/`travel_ms` a při `IDLE` přebírá potvrzenou polohu FW, bez potvrzení se zastaví. `FloorBuilder.cs` přidává trigger collidery otvorů, aby raycast nezaměnil sousední okno za obvod. Oracle `zone-fixture-mounts.json` (reviewer 3× PASS, mutanty `blind-ignore-stop` a `fixture-wrong-window` FAIL, `-Upstream none` INVALID RUN). Nález: oracle po `STOP` neporovnává vizuál s potvrzenou polohou (`follow-ups.md`). Navazuje [[workshop-qa-lab]].
+
+## Mock upstreamy v testech: retry portu (`WI-099`)
+`tests/WhatIf.Workshop.Server.Tests/MockUpstreamPort.cs` sdílí `GetFreeTcpPort()` a `StartListener(port)`: při `HttpListenerException` (port mezi zjištěním a `Start()` obsadil jiný proces) zkusí až 8× nový port a vrátí skutečné `BaseUrl`. Používají ho mock upstreamy v `ZonioTelemetryTests`, `ZonioUnitBridgeTests` a `ZonioObserverTests` (vzor z `WorkshopSpawnTests`/`WorkshopMountTests`). Past: `mock.BaseUrl` číst až po `mock.Start()`. Reviewer 30× `WhatIf.Workshop.Server.Tests` bez FAIL; četnost původního závodu nezměřena.

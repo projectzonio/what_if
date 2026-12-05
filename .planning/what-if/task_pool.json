@@ -4840,7 +4840,7 @@
       "title": "Testy Workshop serveru: retry portu u mock upstreamů (HttpListenerException)",
       "phase": "W3",
       "priority": "P2",
-      "status": "review",
+      "status": "done",
       "dependencies": [
         "WI-087"
       ],
@@ -4871,9 +4871,11 @@
         "completed_at": "2026-12-05T23:29:55Z"
       },
       "evidence": [
-        "agent_pool/agents/claude/outbox/20261205T231048807118Z_WI-099.md"
+        "agent_pool/agents/claude/outbox/20261205T231048807118Z_WI-099.md",
+        "agent_pool/shared/reviews/WI-099.md"
       ],
-      "evidence_branch": "agent/claude/WI-099"
+      "reviewer": "claude-opus-orchestrator",
+      "reviewed_at": "2026-12-05T23:44:13Z"
     }
   ],
   "pool_path": "agent_pool",
