@@ -202,3 +202,7 @@
 ## 2026-12-05 — WI-095, WI-096 schváleny
 
 - [[workshop-elektro]]: účinný stav doplněn z WI-095 (tabulka průřezů po obvodech, paralelní zdroje bez EPS a 4p ATS, vazební spínač, stavy S1–S6, E-FVE zrušeno, E-SOLAX obrácen na klienta Cloud sim v7) a WI-096 (plan_maker: přenáší se znalost, ne kód; ZPM-04 padá; model konstrukce řeší WI-098). `sources:` rozšířeny o oba dokumenty a reviews.
+
+## 2026-12-05 — WI-098 schválen
+
+- [[workshop-konstrukce]]: nová stránka z `research/claude/wi098-konstrukce-model.md` (model konstrukce v1, K0–K7, QK2–QK5). [[workshop-elektro]] na ni odkazuje a má ji v `sources:`.

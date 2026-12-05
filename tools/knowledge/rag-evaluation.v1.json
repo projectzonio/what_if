@@ -1147,6 +1147,15 @@
         "research/claude/wi096-planmaker-konstrukce.md",
         "wiki/entity/workshop-elektro.md"
       ]
+    },
+    {
+      "id": "wi098-konstrukce-model",
+      "query": "konstrukce prostup deskou konstrukční žurnál nosné trasy sémantické ID otvoru",
+      "top": 5,
+      "expectedAny": [
+        "research/claude/wi098-konstrukce-model.md",
+        "wiki/entity/workshop-konstrukce.md"
+      ]
     }
   ]
 }
