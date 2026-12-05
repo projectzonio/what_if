@@ -12,7 +12,7 @@
 
 ### První přerušený článek prostředí (`-Upstream zonio`)
 
-- Příkaz: `powershell -NoProfile -ExecutionPolicy Bypass -File tools/whatif-workshop/zonio-preflight.ps1` → **exit 1 (`INVALID RUN`)**
+- Příkaz: `powershell -NoProfile -ExecutionPolicy Bypass -File tools/whatif-workshop/zonio-preflight.ps1` → **exit 3 (`INVALID RUN`)**
 - Výstup: `[zonio-preflight] INVALID RUN (env_ip_mismatch): INVALID RUN: Zonio .env MQTT_BROKER_URL='192.168.1.100' does not match any local IPv4 [172.30.80.1 (vEthernet (Default Switch)), 172.24.112.1 (vEthernet (WSL)), 172.20.10.5 (Wi-Fi)].`
 - Stav `zonio-stack status --profile sim`: exit 1 (`zonio-stack status (dev)`, `app: stale pid=16172`).
 - Závěr prostředí: Celý stack `-Upstream zonio` (včetně Zonio webu na portu 3000) nelze spustit beze změny `.env` v `zonio_app`, protože **ZONIO-REQ-003** je stále otevřený (`agent_pool/shared/requests/README.md:16`). Diagnostika proto pokračovala z dostupných větví: živý `run-lab.ps1 -Upstream viz` + lokální Mosquitto (`127.0.0.1:1883`) a přímá sonda proti `01b-crypto-layer.js`.
@@ -39,17 +39,18 @@
 
 ## 3. Identita, broker, session a publikace FW (živá MQTT sonda)
 
-Sonda `artifacts/tmp/mqtt-diag-probe.mjs` (log `agent_pool/agents/claude/logs/WI-083-mqtt-probe.json`) spustila `viz/server.mjs` + `WhatIf.Workshop.Server` nad stejným Mosquittem (`127.0.0.1:1883`) a vytvořila 2× `light` + 1× `blind` přes `POST /v0/zonio/units`:
+Sonda `tools/whatif-workshop/zonio-mqtt-probe.mjs` (commitnutý vzorový log `agent_pool/agents/claude/logs/WI-083-mqtt-probe.json`, čerstvé běhy zapisují do `artifacts/tmp/zonio-mqtt-probe/<runId>/probe-result.json`) spustila `viz/server.mjs` + `WhatIf.Workshop.Server` nad stejným Mosquittem (`127.0.0.1:1883`) a vytvořila 2× `light` + 1× `blind` přes `POST /v0/zonio/units`. Mapování `light/1` / `light/2` / `blind/1` ↔ `simInstanceId` (`i1..i3`) a `chipId` závisí na pořadí spawnu v konkrétním běhu (níže hodnoty z prvního běhu; v opakovaném běhu např. `light/1` = `i1` / `0xB00001`, `light/2` = `i2` / `0xB00002`, `blind/1` = `i3` / `0xB00003`):
 
-| Veličina | `blind` (`i1`) | `light` #1 (`i2`) | `light` #2 (`i3`) | Zdroj |
+| Veličina | `blind` (`i1` v 1. běhu) | `light` #1 (`i2` v 1. běhu) | `light` #2 (`i3` v 1. běhu) | Zdroj |
 | --- | --- | --- | --- | --- |
 | `unitId` | `u_d25f6ab8e718` | `u_d5bba544ed83` | `u_d11117642683` | `WI-083-mqtt-probe.json` |
 | `simInstanceId` | `i1` | `i2` | `i3` | `viz/server.mjs:417` |
 | `sessionId` | `default` | `default` | `default` | `viz/server.mjs:696-708` |
 | Generace běhu (`runId`) | `run_20261205_..._default` | `run_20261205_..._default` | `run_20261205_..._default` | `POST /v0/zonio/units` |
-| Syntetický `chipId` | `0xB00001` (`11534337`) | `0xB00002` (`11534338`) | `0xB00003` (`11534339`) | `viz/server.mjs:442` |
+| Syntetický `chipId` (`viz`) | `0xB00001` (`11534337`) | `0xB00002` (`11534338`) | `0xB00003` (`11534339`) | `viz/server.mjs:442` |
+| Skutečný `deviceId` v FW nonce | `0xB0000100` (`chipId << 8` přes `getEfuseMac() >> 16`) | `0xB00002` | `0xB00003` | `Arduino.cpp:612`, `blind_controller/v1/v1.ino:8-16` |
 | `baseTopic` | `zonio/sim/fw_twin/blind/1` | `zonio/sim/fw_twin/light/1` | `zonio/sim/fw_twin/light/2` | `viz/server.mjs:418,459` |
-| Crypto protokol | `aes-ctr-hmac-v2` (`deviceId = chipId`) | `aes-ctr-hmac-v2` (`deviceId = chipId`) | `aes-ctr-hmac-v2` (`deviceId = chipId`) | `viz/mqtt-codec.mjs:19-48` |
+| Crypto protokol | `aes-ctr-hmac-v2` (`deviceId = chipId << 8`) | `aes-ctr-hmac-v2` (`deviceId = chipId`) | `aes-ctr-hmac-v2` (`deviceId = chipId`) | `viz/mqtt-codec.mjs:19-48` |
 | Skutečné FW publikace | `/status` (116 B), `/state` (24 B), `/position` (65 B) | `/status` (189 B), `/state` (23 B) | `/status` (189 B), `/state` (23 B) | `WI-083-mqtt-probe.json` |
 
 - **Broker:** `127.0.0.1:1883`, vyžaduje autentizaci (`authConfigured: true`); anonymní klient je odmítnut (`Connection refused: Not authorized`).
@@ -67,7 +68,9 @@ Sonda `artifacts/tmp/mqtt-diag-probe.mjs` (log `agent_pool/agents/claude/logs/WI
 | Crypto v1 (`deviceId=0`) `ON` → `.../light/1/cmd` | `PUBACK` | **0 reakce** (`light1StatePublishes: []`) | beze změny | FW používá **crypto v2** (`deviceId = chipId = 0xB00002`), nonce s `deviceId=0` odmítne |
 | Crypto v2 (`deviceId=0xB00002`) `ON` → `.../light/1/cmd` | `PUBACK` | **PASS:** publikováno `light/1/state` = `"ON"` | `light/2` nedotčeno | Plně funkční po předání správného `deviceId` a `SHARED_AES_KEY` |
 | Crypto v2 (`deviceId=0xB00002`) `OFF` → `.../light/1/cmd` | `PUBACK` | **PASS:** publikováno `light/1/state` = `"OFF"` | `light/2` nedotčeno | Dtto |
-| Crypto v2 (`deviceId=0xB00001`) `SET 50` + `STOP` → `.../blind/1/cmd` | `PUBACK` | **0 publikace v okně 2.8 s** | `blind/1` beze změny | `blind` byl `i1` (`0xB00001`), příkaz v okně 2.8 s po spawnu nevyvolal publikaci (neznámý počáteční counter / boot okno) |
+| Crypto v2 (`deviceId = chipId`, např. `0xB00003`) `SET 50` + `STOP` → `.../blind/1/cmd` (čekání na `status`/`position`, okno 10 s) | `PUBACK` | **0 reakce** | `blind/1` beze změny | **První přerušený článek pro `blind`:** `Arduino.cpp:612` vrací `getEfuseMac() = (chipId << 24) \| 0x001122`, a `blind_controller/v1/v1.ino:8-16` bere `mac >> 16` (`chipId << 8`, tedy `0xB0000300`). S `0xB00003` proto `zrtDecodeServerPayload` v `mqtt_callback.cpp:21-27` paket zahodí (`[MQTT] rejected command payload`). |
+| Crypto v2 (`deviceId = chipId`, bez HMAC) `SET 25` → `.../blind/1/position/set` (okno 3 s) | `PUBACK` | **0 reakce** | `blind/1` beze změny | Na rozdíl od tabulky v `PROTOCOL.md:12` má `position_set` v `app_blind_manifest.cpp:9` příznak `ZRT_TOPIC_FLAG_FW_TO_FW` a `mqtt_callback.cpp:14-18` volá `blindDecodePeerPayload(..., zrtDecryptFwPayloadHmac)` (`blind_peer_policy.h:13-21`), která vyžaduje plný HMAC i směr `FW_TO_FW`. |
+| Crypto v2 (`deviceId = chipId << 8`, např. `0xB0000300`) `SET 50`, pak `SET 0` + `STOP` → `.../blind/1/cmd` | `PUBACK` | **PASS:** `CLOSING` (`100 -> 50 IDLE`), poté `SET 0` (`50 -> 40`) + `STOP` → `IDLE` (`position: 40, target: 40`) | `light` nedotčeny | Po opravě `deviceId` na `chipId << 8` (`0xB0000300`) FW `blind` plně reaguje i dešifruje `/status`, `/state`, `/position`. |
 
 ### 4.2 Zonio web (`01b-crypto-layer.js`)
 
@@ -107,7 +110,7 @@ Všechny tři podmíněné požadavky v `agent_pool/shared/requests/` jsou **sku
 ## 8. Příkazy pro zopakování nezávislých MQTT kroků
 
 ```powershell
-# 1. Preflight (prokáže INVALID RUN env_ip_mismatch pro -Upstream zonio)
+# 1. Preflight (prokáže INVALID RUN env_ip_mismatch pro -Upstream zonio, exit 3)
 powershell -NoProfile -ExecutionPolicy Bypass -File tools/whatif-workshop/zonio-preflight.ps1
 
 # 2. Živý oracle 2x light + 1x blind proti viz + Mosquitto
@@ -116,6 +119,6 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools/whatif-workshop/run-la
 # 3. Nezávislý MQTT odběr (vyžaduje heslo z zonio_app .env; anonymní klient selže s Not authorized)
 & "C:\Program Files\mosquitto\mosquitto_sub.exe" -h 127.0.0.1 -p 1883 -u <MQTT_USER> -P <MQTT_PASS> -t "zonio/sim/#" -v
 
-# 4. Kompletní živá sonda (anonymní reject, plaintext/v1 reject, v2 ON/OFF na light/1, Zonio web resolver)
-node artifacts/tmp/mqtt-diag-probe.mjs
+# 4. Kompletní živá sonda (anonymní reject, plaintext/v1 reject, v2 ON/OFF na light/1, blind/1 s chipId vs chipId<<8 a position/set, Zonio web resolver)
+node tools/whatif-workshop/zonio-mqtt-probe.mjs
 ```
