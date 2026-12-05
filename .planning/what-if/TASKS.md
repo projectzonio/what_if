@@ -102,4 +102,4 @@
 | [WI-096](tasks/WI-096.md) | done | P2 | W2 | claude/sonnet | WI-060 | Konstrukce (research): plan_maker — použít, portovat, nebo vyřadit pro stavební část What If |
 | [WI-097](tasks/WI-097.md) | blocked | P0 | W3 | claude/sonnet | WI-084 | Dílna Zonio: pojmenovaná session, generace a korelace Gate (po ZONIO-REQ-004) |
 | [WI-098](tasks/WI-098.md) | done | P2 | W2 | claude/opus | WI-096 | Konstrukce (research): model stavby domů, sítí a rozvodů nad BuildingSpec a ADR-013 (T3 z WI-096) |
-| [WI-099](tasks/WI-099.md) | todo | P2 | W3 | claude/sonnet | WI-087 | Testy Workshop serveru: retry portu u mock upstreamů (HttpListenerException) |
+| [WI-099](tasks/WI-099.md) | review | P2 | W3 | claude/sonnet | WI-087 | Testy Workshop serveru: retry portu u mock upstreamů (HttpListenerException) |
