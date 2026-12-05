@@ -54,6 +54,7 @@ internal static class Program
         await RequestLogDashboardTests.RunAllAsync(repoRoot, Check);
         await LogTailTests.RunAllAsync(repoRoot, Check);
         await WorkshopSpawnTests.RunAllAsync(repoRoot, Check);
+        await WorkshopMountTests.RunAllAsync(repoRoot, Check);
 
         Console.WriteLine(_failures == 0
             ? "ALL WhatIf.Workshop.Server.Tests PASSED"

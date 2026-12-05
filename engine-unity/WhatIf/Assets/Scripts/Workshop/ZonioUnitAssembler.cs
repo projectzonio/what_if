@@ -33,6 +33,7 @@ namespace WhatIf.Workshop.Client
         int _lastUnitsVersion = -1;
         int _lastTelemetryVersion = -1;
         int _lastCatalogVersion = -1;
+        int _lastMountsVersion = -1;
         int _lastFloorIndex = int.MinValue;
 
         readonly List<GameObject> _spawned = new List<GameObject>();
@@ -108,10 +109,11 @@ namespace WhatIf.Workshop.Client
             if (!show) return;
 
             int floorIdx = Boot.CurrentIndex;
-            if (Zonio.UnitsVersion != _lastUnitsVersion || Zonio.BoardCatalogVersion != _lastCatalogVersion || floorIdx != _lastFloorIndex)
+            if (Zonio.UnitsVersion != _lastUnitsVersion || Zonio.BoardCatalogVersion != _lastCatalogVersion || Zonio.MountsVersion != _lastMountsVersion || floorIdx != _lastFloorIndex)
             {
                 _lastUnitsVersion = Zonio.UnitsVersion;
                 _lastCatalogVersion = Zonio.BoardCatalogVersion;
+                _lastMountsVersion = Zonio.MountsVersion;
                 _lastFloorIndex = floorIdx;
                 Rebuild(floorIdx);
                 _lastTelemetryVersion = Zonio.TelemetryVersion;
@@ -243,8 +245,27 @@ namespace WhatIf.Workshop.Client
                 if (u == null || u.placement == null || u.placement.floorIndex != floorIndex) continue;
                 if (string.Equals(u.placementState, "held", StringComparison.OrdinalIgnoreCase)) continue;
 
-                Vector3 pos = ResolveUnitPosition(u, floor, ignoreSlotMutant, out var matchedSlot, out bool insideSlot);
-                Quaternion rot = Quaternion.Euler(0f, (float)u.placement.yawDeg, 0f);
+                WorkshopUnitMountLink mountLink = null;
+                WorkshopAnchorDef mountAnchor = null;
+                if (Zonio.TryGetUnitMount(u.unitId, out mountLink) && mountLink != null && !string.IsNullOrEmpty(mountLink.mountId))
+                {
+                    mountAnchor = Zonio.FindAnchor(mountLink.mountId);
+                }
+
+                Vector3 pos;
+                Quaternion rot;
+                SlotDef matchedSlot = null;
+                bool insideSlot = false;
+                if (mountAnchor != null)
+                {
+                    pos = new Vector3((float)mountAnchor.x, (float)mountAnchor.y, (float)mountAnchor.z);
+                    rot = Quaternion.Euler(0f, (float)mountAnchor.yawDeg, 0f);
+                }
+                else
+                {
+                    pos = ResolveUnitPosition(u, floor, ignoreSlotMutant, out matchedSlot, out insideSlot);
+                    rot = Quaternion.Euler(0f, (float)u.placement.yawDeg, 0f);
+                }
                 bool isRemoved = string.Equals(u.lifecycleState, "removed", StringComparison.OrdinalIgnoreCase);
 
                 var unitGo = new GameObject("Unit_" + u.unitId);
@@ -259,9 +280,28 @@ namespace WhatIf.Workshop.Client
                 }
                 else
                 {
-                    _builder?.BuildUnit(u, Zonio.BoardCatalog, unitGo.transform, _terminalPositions);
+                    Transform buildTarget = unitGo.transform;
+                    if (mountAnchor != null)
+                    {
+                        var mountContainer = new GameObject("MountedBoard");
+                        mountContainer.transform.SetParent(unitGo.transform, false);
+                        mountContainer.transform.localScale = new Vector3(0.45f, 0.45f, 0.45f);
+                        if (string.Equals(mountAnchor.anchorKind, "luminaire_relay", StringComparison.Ordinal))
+                        {
+                            mountContainer.transform.localPosition = new Vector3(-0.30f, -0.02f, 0f);
+                        }
+                        buildTarget = mountContainer.transform;
+                    }
+                    _builder?.BuildUnit(u, Zonio.BoardCatalog, buildTarget, _terminalPositions);
                     _floorUnitPos[u.unitId] = pos;
-                    if (matchedSlot != null)
+                    if (mountAnchor != null && mountLink != null)
+                    {
+                        WorkshopUiLog.Info("ui",
+                            "unit mount " + u.unitId + " family=" + u.family
+                            + " mount=" + mountLink.mountId + " parent=" + mountLink.parentSpawnId
+                            + (string.IsNullOrEmpty(mountLink.openingId) ? "" : " opening=" + mountLink.openingId));
+                    }
+                    else if (matchedSlot != null)
                     {
                         WorkshopUiLog.Info("ui",
                             "unit pos " + u.unitId + " slot=" + matchedSlot.id
@@ -274,16 +314,17 @@ namespace WhatIf.Workshop.Client
 
                 var lblGo = new GameObject("Label");
                 lblGo.transform.SetParent(unitGo.transform, false);
-                lblGo.transform.localPosition = new Vector3(0f, isRemoved ? 0.45f : 0.72f, 0f);
+                lblGo.transform.localPosition = new Vector3(0f, isRemoved ? 0.45f : (mountAnchor != null ? -0.45f : 0.72f), 0f);
                 var tm = lblGo.AddComponent<TextMesh>();
                 tm.font = _font;
                 tm.fontSize = 32;
-                tm.characterSize = 0.045f;
+                tm.characterSize = mountAnchor != null ? 0.032f : 0.045f;
                 tm.anchor = TextAnchor.LowerCenter;      // grows upwards when telemetry lines are added
                 tm.alignment = TextAlignment.Center;
                 tm.color = isRemoved ? new Color(0.7f, 0.7f, 0.7f) : Color.white;
                 string label = string.IsNullOrEmpty(u.displayLabel) ? u.family : u.displayLabel;
-                string baseText = label + "\n[" + (u.lifecycleState ?? "") + "] " + (u.placement.slotId ?? "");
+                string placeLabel = mountAnchor != null ? mountAnchor.anchorId : (u.placement.slotId ?? "");
+                string baseText = label + "\n[" + (u.lifecycleState ?? "") + "] " + placeLabel;
                 tm.text = baseText;
                 _labels.Add(new UnitLabel { UnitId = u.unitId, Mesh = tm, BaseText = baseText, LastText = baseText });
 

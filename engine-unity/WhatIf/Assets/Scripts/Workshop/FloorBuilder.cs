@@ -153,8 +153,98 @@ namespace WhatIf.Workshop.Client
             AddWall(wall, new Vector3(W * 0.5f, e + h * 0.5f, D - t * 0.5f), new Vector3(W, h, t));
             AddWall(wall, new Vector3(t * 0.5f, e + h * 0.5f, D * 0.5f), new Vector3(t, h, D));
             AddWall(wall, new Vector3(W - t * 0.5f, e + h * 0.5f, D * 0.5f), new Vector3(t, h, D));
+
+            BuildSemanticOpeningColliders(root, header, floor, sillTop, lintel, t);
             if (track != null) KartTrackBuilder.Build(root, floor, track, mats);
             return root;
+        }
+
+        static void BuildSemanticOpeningColliders(GameObject root, BuildingDef header, FloorDef floor, float sillTop, float lintel, float facadeT)
+        {
+            if (header == null || floor == null || floor.columns == null) return;
+            var south = new List<ColumnDef>();
+            var north = new List<ColumnDef>();
+            var west = new List<ColumnDef>();
+            var east = new List<ColumnDef>();
+            for (int i = 0; i < floor.columns.Length; i++)
+            {
+                var c = floor.columns[i];
+                if (c == null || !c.isPerimeter) continue;
+                if (Math.Abs(c.z) < 1e-4) south.Add(c);
+                if (Math.Abs(c.z - header.depth) < 1e-4) north.Add(c);
+                if (Math.Abs(c.x) < 1e-4) west.Add(c);
+                if (Math.Abs(c.x - header.width) < 1e-4) east.Add(c);
+            }
+            south.Sort((a, b) => a.x.CompareTo(b.x));
+            north.Sort((a, b) => a.x.CompareTo(b.x));
+            west.Sort((a, b) => a.z.CompareTo(b.z));
+            east.Sort((a, b) => a.z.CompareTo(b.z));
+
+            var openingsRoot = new GameObject("FacadeOpenings");
+            openingsRoot.transform.SetParent(root.transform, false);
+            float opH = lintel - sillTop;
+            float centerY = (sillTop + lintel) * 0.5f;
+            float padT = facadeT + 0.06f;
+
+            AddOpeningWallX(openingsRoot.transform, header.id, floor.index, "south", south, padT * 0.5f, 0f, padT, opH, centerY, 0f);
+            AddOpeningWallX(openingsRoot.transform, header.id, floor.index, "north", north, (float)header.depth - padT * 0.5f, (float)header.depth, padT, opH, centerY, 180f);
+            AddOpeningWallZ(openingsRoot.transform, header.id, floor.index, "west", west, padT * 0.5f, 0f, padT, opH, centerY, 90f);
+            AddOpeningWallZ(openingsRoot.transform, header.id, floor.index, "east", east, (float)header.width - padT * 0.5f, (float)header.width, padT, opH, centerY, 270f);
+        }
+
+        static void AddOpeningWallX(Transform parent, string buildingId, int floorIndex, string side, List<ColumnDef> cols, float colCenterZ, float wallZ, float depth, float height, float centerY, float yawDeg)
+        {
+            for (int i = 0; i + 1 < cols.Count; i++)
+            {
+                float x0 = (float)(cols[i].x + cols[i].size * 0.5);
+                float x1 = (float)(cols[i + 1].x - cols[i + 1].size * 0.5);
+                float w = x1 - x0;
+                if (w < 0.5f) continue;
+                float cx = (x0 + x1) * 0.5f;
+                string opId = FormatOpeningId(buildingId, floorIndex, side, cx, wallZ);
+                AddOpeningCollider(parent, opId, new Vector3(cx, centerY, colCenterZ), new Vector3(w, height, depth), new Vector3(cx, centerY, wallZ), yawDeg);
+            }
+        }
+
+        static void AddOpeningWallZ(Transform parent, string buildingId, int floorIndex, string side, List<ColumnDef> cols, float colCenterX, float wallX, float width, float height, float centerY, float yawDeg)
+        {
+            for (int i = 0; i + 1 < cols.Count; i++)
+            {
+                float z0 = (float)(cols[i].z + cols[i].size * 0.5);
+                float z1 = (float)(cols[i + 1].z - cols[i + 1].size * 0.5);
+                float d = z1 - z0;
+                if (d < 0.5f) continue;
+                float cz = (z0 + z1) * 0.5f;
+                string opId = FormatOpeningId(buildingId, floorIndex, side, wallX, cz);
+                AddOpeningCollider(parent, opId, new Vector3(colCenterX, centerY, cz), new Vector3(width, height, d), new Vector3(wallX, centerY, cz), yawDeg);
+            }
+        }
+
+        static void AddOpeningCollider(Transform parent, string openingId, Vector3 center, Vector3 size, Vector3 anchorPos, float yawDeg)
+        {
+            var go = new GameObject("Opening_" + openingId);
+            go.transform.SetParent(parent, false);
+            go.transform.localPosition = center;
+            var bc = go.AddComponent<BoxCollider>();
+            bc.isTrigger = true;
+            bc.size = size;
+            var rt = go.AddComponent<WorkshopRaycastTarget>();
+            rt.TargetKind = "opening";
+            rt.OpeningId = openingId;
+            rt.AnchorPosition = anchorPos;
+            rt.YawDeg = yawDeg;
+        }
+
+        static string FormatOpeningId(string buildingId, int floorIndex, string side, float cx, float cz)
+        {
+            return "gen:" + buildingId + ":opening:f" + floorIndex + ":" + side + ":x" + FmtCoord(cx) + ":z" + FmtCoord(cz);
+        }
+
+        static string FmtCoord(float v)
+        {
+            float r = Mathf.Round(v);
+            if (Mathf.Abs(v - r) < 1e-3f) return ((long)r).ToString(System.Globalization.CultureInfo.InvariantCulture);
+            return v.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture);
         }
 
         static void AddWall(GameObject go, Vector3 center, Vector3 size)

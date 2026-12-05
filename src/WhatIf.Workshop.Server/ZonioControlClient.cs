@@ -79,6 +79,10 @@ public sealed class ZonioControlClient : IZonioUnitBridge
 
     public ZonioUnitsResponse GetUnits() => _registry.GetUnitsResponse();
 
+    public WorkshopMountService MountService => _registry.MountService;
+
+    public ZonioUnitDescriptor[] GetActiveUnitsSnapshot() => _registry.GetActiveUnitsSnapshot();
+
     public ZonioAssemblyRequestResponse? GetRequest(string requestId) => _store.GetRequestById(requestId);
 
     public Task OnPollObservedAsync(ZonioReadObserver.ZonioPollObservation obs, CancellationToken ct) =>
@@ -146,6 +150,10 @@ public sealed class ZonioControlClient : IZonioUnitBridge
                         replay.sessionId = rec.sessionId;
                         replay.generation = rec.generation;
                         replay.revision = rec.revision;
+                        replay.openingId = rec.openingId;
+                        replay.mountId = rec.mountId;
+                        replay.parentSpawnId = rec.parentSpawnId;
+                        replay.parentUnitId = rec.parentUnitId;
                     }
                     return Task.FromResult(new ZonioControlOutcome { StatusCode = 200, Response = replay });
                 }
@@ -168,44 +176,65 @@ public sealed class ZonioControlClient : IZonioUnitBridge
                 }
 
                 ZonioUnitPlacement placement = req.placement ?? new ZonioUnitPlacement();
-                if (!req.held || !string.IsNullOrWhiteSpace(placement.slotId))
+                if (!req.held || !string.IsNullOrWhiteSpace(placement.slotId) || !string.IsNullOrWhiteSpace(placement.mountId))
                 {
-                    if (string.IsNullOrWhiteSpace(placement.buildingId) || !_buildings.TryGetValue(placement.buildingId, out BuildingDef? building))
+                    if (string.Equals(placement.targetKind, "anchor", StringComparison.OrdinalIgnoreCase)
+                        || !string.IsNullOrWhiteSpace(placement.mountId)
+                        || string.Equals(placement.targetKind, "opening", StringComparison.OrdinalIgnoreCase))
                     {
-                        return Task.FromResult(Fail(404, "building-not-found", $"Unknown buildingId '{placement.buildingId}'."));
-                    }
-
-                    if (placement.floorIndex < 0 || placement.floorIndex >= building.floors.Length)
-                    {
-                        return Task.FromResult(Fail(404, "floor-not-found", $"Floor index {placement.floorIndex} is out of range for '{placement.buildingId}'."));
-                    }
-
-                    if (string.IsNullOrWhiteSpace(placement.slotId))
-                    {
-                        return Task.FromResult(Fail(422, "missing-slot", "placement.slotId must not be empty."));
-                    }
-
-                    FloorDef floor = building.floors[placement.floorIndex];
-                    bool slotExists = false;
-                    if (floor.slots != null)
-                    {
-                        for (int i = 0; i < floor.slots.Length; i++)
+                        if (!_registry.MountService.TryValidateUnitAnchorMount(
+                            req.family,
+                            placement,
+                            "",
+                            _registry.GetActiveUnitsSnapshot(),
+                            out ZonioUnitPlacement resolvedAnchorPlacement,
+                            out int errStatus,
+                            out string errCode,
+                            out string errMsg))
                         {
-                            if (string.Equals(floor.slots[i].id, placement.slotId, StringComparison.Ordinal))
+                            return Task.FromResult(Fail(errStatus, errCode, errMsg));
+                        }
+                        placement = resolvedAnchorPlacement;
+                    }
+                    else
+                    {
+                        if (string.IsNullOrWhiteSpace(placement.buildingId) || !_buildings.TryGetValue(placement.buildingId, out BuildingDef? building))
+                        {
+                            return Task.FromResult(Fail(404, "building-not-found", $"Unknown buildingId '{placement.buildingId}'."));
+                        }
+
+                        if (placement.floorIndex < 0 || placement.floorIndex >= building.floors.Length)
+                        {
+                            return Task.FromResult(Fail(404, "floor-not-found", $"Floor index {placement.floorIndex} is out of range for '{placement.buildingId}'."));
+                        }
+
+                        if (string.IsNullOrWhiteSpace(placement.slotId))
+                        {
+                            return Task.FromResult(Fail(422, "missing-slot", "placement.slotId must not be empty."));
+                        }
+
+                        FloorDef floor = building.floors[placement.floorIndex];
+                        bool slotExists = false;
+                        if (floor.slots != null)
+                        {
+                            for (int i = 0; i < floor.slots.Length; i++)
                             {
-                                slotExists = true;
-                                break;
+                                if (string.Equals(floor.slots[i].id, placement.slotId, StringComparison.Ordinal))
+                                {
+                                    slotExists = true;
+                                    break;
+                                }
                             }
                         }
-                    }
-                    if (!slotExists)
-                    {
-                        return Task.FromResult(Fail(422, "slot-not-found", $"Unknown slotId '{placement.slotId}' on floor {placement.floorIndex}."));
-                    }
+                        if (!slotExists)
+                        {
+                            return Task.FromResult(Fail(422, "slot-not-found", $"Unknown slotId '{placement.slotId}' on floor {placement.floorIndex}."));
+                        }
 
-                    if (_registry.HasActiveSlotCollision(placement.buildingId, placement.floorIndex, placement.slotId))
-                    {
-                        return Task.FromResult(Fail(409, "slot-occupied", $"Slot '{placement.slotId}' on floor {placement.floorIndex} is already occupied."));
+                        if (_registry.HasActiveSlotCollision(placement.buildingId, placement.floorIndex, placement.slotId))
+                        {
+                            return Task.FromResult(Fail(409, "slot-occupied", $"Slot '{placement.slotId}' on floor {placement.floorIndex} is already occupied."));
+                        }
                     }
                 }
 
@@ -247,6 +276,10 @@ public sealed class ZonioControlClient : IZonioUnitBridge
                 accepted.sessionId = "default";
                 accepted.generation = currentRunId;
                 accepted.revision = 1;
+                accepted.openingId = req.held ? "" : (placement.openingId ?? "");
+                accepted.mountId = req.held ? "" : (placement.mountId ?? "");
+                accepted.parentSpawnId = req.held ? "" : (placement.parentSpawnId ?? "");
+                accepted.parentUnitId = req.held ? "" : (placement.parentUnitId ?? "");
 
                 _ = Task.Run(() => ExecuteCreateUnitAsync(
                     accepted.requestId,
@@ -450,37 +483,68 @@ public sealed class ZonioControlClient : IZonioUnitBridge
                 }
 
                 string op = (req.operation ?? "").Trim().ToLowerInvariant();
+                ZonioUnitPlacement? effectivePlacement = req.placement;
+                bool isAnchorOrOpeningTarget = req.placement != null && (
+                    string.Equals(req.placement.targetKind, "anchor", StringComparison.OrdinalIgnoreCase)
+                    || string.Equals(req.placement.targetKind, "opening", StringComparison.OrdinalIgnoreCase)
+                    || !string.IsNullOrWhiteSpace(req.placement.mountId)
+                    || !string.IsNullOrWhiteSpace(req.placement.openingId));
+                bool isHeldBlindToSlot = string.Equals(unit.family, "blind", StringComparison.OrdinalIgnoreCase)
+                    && (string.Equals(op, "place", StringComparison.Ordinal) || string.Equals(op, "move", StringComparison.Ordinal));
+                bool hasReleaseRestorePlacement = string.Equals(op, "release-hold", StringComparison.Ordinal)
+                    && req.placement != null
+                    && (!string.IsNullOrWhiteSpace(req.placement.slotId) || !string.IsNullOrWhiteSpace(req.placement.mountId));
+
                 if (string.Equals(op, "place", StringComparison.Ordinal)
                     || string.Equals(op, "move", StringComparison.Ordinal)
-                    || (string.Equals(op, "release-hold", StringComparison.Ordinal) && req.placement != null && !string.IsNullOrWhiteSpace(req.placement.slotId)))
+                    || hasReleaseRestorePlacement)
                 {
                     ZonioUnitPlacement placement = req.placement ?? new ZonioUnitPlacement();
-                    if (string.IsNullOrWhiteSpace(placement.buildingId) || !_buildings.TryGetValue(placement.buildingId, out BuildingDef? building))
+                    if (isAnchorOrOpeningTarget || isHeldBlindToSlot)
                     {
-                        return Task.FromResult(Fail(404, "building-not-found", $"Unknown buildingId '{placement.buildingId}'."));
+                        if (!_registry.MountService.TryValidateUnitAnchorMount(
+                            unit.family,
+                            placement,
+                            unitId,
+                            _registry.GetActiveUnitsSnapshot(),
+                            out ZonioUnitPlacement resolvedAnchorPlacement,
+                            out int aStatus,
+                            out string aCode,
+                            out string aMsg))
+                        {
+                            return Task.FromResult(Fail(aStatus, aCode, aMsg));
+                        }
+                        effectivePlacement = resolvedAnchorPlacement;
                     }
-                    if (placement.floorIndex < 0 || placement.floorIndex >= building.floors.Length)
+                    else
                     {
-                        return Task.FromResult(Fail(404, "floor-not-found", $"Floor index {placement.floorIndex} is out of range for '{placement.buildingId}'."));
-                    }
-                    if (string.IsNullOrWhiteSpace(placement.slotId))
-                    {
-                        return Task.FromResult(Fail(422, "missing-slot", "placement.slotId must not be empty."));
-                    }
-                    FloorDef floor = building.floors[placement.floorIndex];
-                    bool slotExists = floor.slots != null && Array.Exists(floor.slots, s => string.Equals(s.id, placement.slotId, StringComparison.Ordinal));
-                    if (!slotExists)
-                    {
-                        return Task.FromResult(Fail(422, "slot-not-found", $"Unknown slotId '{placement.slotId}' on floor {placement.floorIndex}."));
-                    }
-                    if (_registry.HasActiveSlotCollision(placement.buildingId, placement.floorIndex, placement.slotId, excludeUnitId: unitId))
-                    {
-                        return Task.FromResult(Fail(409, "slot-occupied", $"Slot '{placement.slotId}' on floor {placement.floorIndex} is already occupied."));
+                        if (string.IsNullOrWhiteSpace(placement.buildingId) || !_buildings.TryGetValue(placement.buildingId, out BuildingDef? building))
+                        {
+                            return Task.FromResult(Fail(404, "building-not-found", $"Unknown buildingId '{placement.buildingId}'."));
+                        }
+                        if (placement.floorIndex < 0 || placement.floorIndex >= building.floors.Length)
+                        {
+                            return Task.FromResult(Fail(404, "floor-not-found", $"Floor index {placement.floorIndex} is out of range for '{placement.buildingId}'."));
+                        }
+                        if (string.IsNullOrWhiteSpace(placement.slotId))
+                        {
+                            return Task.FromResult(Fail(422, "missing-slot", "placement.slotId must not be empty."));
+                        }
+                        FloorDef floor = building.floors[placement.floorIndex];
+                        bool slotExists = floor.slots != null && Array.Exists(floor.slots, s => string.Equals(s.id, placement.slotId, StringComparison.Ordinal));
+                        if (!slotExists)
+                        {
+                            return Task.FromResult(Fail(422, "slot-not-found", $"Unknown slotId '{placement.slotId}' on floor {placement.floorIndex}."));
+                        }
+                        if (_registry.HasActiveSlotCollision(placement.buildingId, placement.floorIndex, placement.slotId, excludeUnitId: unitId))
+                        {
+                            return Task.FromResult(Fail(409, "slot-occupied", $"Slot '{placement.slotId}' on floor {placement.floorIndex} is already occupied."));
+                        }
                     }
                 }
 
                 string nowUtc = WorkshopProtocol.FormatUtc(_clock.UtcNow);
-                if (!_registry.TryMutatePlacement(unitId, op, req.placement, req.heldBy, nowUtc, out ZonioUnitDescriptor? updated, out int errStatus, out string errCode, out string errMsg))
+                if (!_registry.TryMutatePlacement(unitId, op, effectivePlacement, req.heldBy, nowUtc, out ZonioUnitDescriptor? updated, out int errStatus, out string errCode, out string errMsg))
                 {
                     return Task.FromResult(Fail(errStatus, errCode, errMsg));
                 }
@@ -519,6 +583,10 @@ public sealed class ZonioControlClient : IZonioUnitBridge
         target.sessionId = string.IsNullOrWhiteSpace(unit.sessionId) ? "default" : unit.sessionId;
         target.generation = unit.generation ?? "";
         target.revision = unit.revision;
+        target.openingId = unit.openingId ?? "";
+        target.mountId = unit.mountId ?? "";
+        target.parentSpawnId = unit.parentSpawnId ?? "";
+        target.parentUnitId = unit.parentUnitId ?? "";
     }
 
     // POST /v0/zonio/units/{unitId}/control {idempotencyKey, command} -> upstream /ai/v1/control {action:"fw.control", instanceId, command} (WI-064).
@@ -973,6 +1041,10 @@ public sealed class ZonioControlClient : IZonioUnitBridge
                     r.response.sessionId = "default";
                     r.response.generation = createdUnit?.generation ?? _registry.GetCurrentRunId();
                     r.response.revision = createdUnit?.revision ?? 1;
+                    r.response.openingId = createdUnit?.openingId ?? "";
+                    r.response.mountId = createdUnit?.mountId ?? "";
+                    r.response.parentSpawnId = createdUnit?.parentSpawnId ?? "";
+                    r.response.parentUnitId = createdUnit?.parentUnitId ?? "";
                     r.response.status = "confirmed";
                 }, ct);
             }

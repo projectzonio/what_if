@@ -37,6 +37,7 @@ namespace WhatIf.Workshop.Client
         string _statusMsg = "";
         int _lastUnitsVer = -1;
         int _lastCatalogVer = -1;
+        int _lastMountsVer = -1;
         CursorLockMode _cursorBefore = CursorLockMode.Locked;
         bool _cursorSaved;
 
@@ -66,7 +67,7 @@ namespace WhatIf.Workshop.Client
                 Close();
             }
 
-            if (_open && Boot.Zonio != null && (Boot.Zonio.UnitsVersion != _lastUnitsVer || Boot.Zonio.BoardCatalogVersion != _lastCatalogVer))
+            if (_open && Boot.Zonio != null && (Boot.Zonio.UnitsVersion != _lastUnitsVer || Boot.Zonio.BoardCatalogVersion != _lastCatalogVer || Boot.Zonio.MountsVersion != _lastMountsVer))
             {
                 RebuildRows();
             }
@@ -159,6 +160,7 @@ namespace WhatIf.Workshop.Client
             {
                 _lastUnitsVer = z.UnitsVersion;
                 _lastCatalogVer = z.BoardCatalogVersion;
+                _lastMountsVer = z.MountsVersion;
             }
 
             if (_statusText != null)
@@ -175,7 +177,23 @@ namespace WhatIf.Workshop.Client
             var fams = z.Families ?? Array.Empty<ZonioUnitFamilyDef>();
             var cat = z.BoardCatalog;
 
-            // 1. Catalog items (family + board binding)
+            // 1a. Fixture catalog items (WI-087)
+            var mounts = z.CurrentMounts;
+            if (mounts != null && mounts.catalog != null)
+            {
+                for (int i = 0; i < mounts.catalog.Length; i++)
+                {
+                    var item = mounts.catalog[i];
+                    if (item == null || !string.Equals(item.itemKind, "fixture", StringComparison.OrdinalIgnoreCase)) continue;
+                    string searchable = item.definitionId + " " + item.label + " " + item.targetKind;
+                    if (q.Length > 0 && searchable.IndexOf(q, StringComparison.OrdinalIgnoreCase) < 0) continue;
+                    string rowText = item.label + " | def=" + item.definitionId + " | cíl=" + item.targetKind;
+                    string defCapture = item.definitionId;
+                    CreateRowButton(_catalogListRoot, "CatalogItem_" + item.definitionId, rowText, new Color(0.20f, 0.30f, 0.42f, 0.95f), () => OnClickCatalogItem(defCapture));
+                }
+            }
+
+            // 1b. Catalog items (family + board binding)
             for (int i = 0; i < fams.Length; i++)
             {
                 var f = fams[i];
@@ -204,6 +222,10 @@ namespace WhatIf.Workshop.Client
 
                 bool held = string.Equals(u.placementState, "held", StringComparison.OrdinalIgnoreCase);
                 string slotLabel = u.placement != null && !string.IsNullOrEmpty(u.placement.slotId) ? u.placement.slotId : (held ? "held" : "-");
+                if (z.TryGetUnitMount(u.unitId, out var mountLink) && mountLink != null && !string.IsNullOrEmpty(mountLink.mountId))
+                {
+                    slotLabel = mountLink.mountId;
+                }
                 string rowText = (string.IsNullOrEmpty(u.spawnId) ? "(no-spawnId)" : u.spawnId)
                     + " | " + u.unitId + " | " + u.family + " | " + slotLabel + " | rev=" + u.revision + " [" + u.lifecycleState + "]";
                 string uidCapture = u.unitId;
@@ -214,6 +236,30 @@ namespace WhatIf.Workshop.Client
                 else
                 {
                     CreateRowButton(_occurrenceListRoot, "OccurrenceGrab_" + u.unitId, "Vyzvednout: " + rowText, new Color(0.18f, 0.28f, 0.44f, 0.95f), () => OnClickGrab(uidCapture));
+                }
+            }
+
+            // 2b. Active fixture occurrences (windows, luminaires, wall touch anchors)
+            if (mounts != null && mounts.fixtures != null)
+            {
+                for (int i = 0; i < mounts.fixtures.Length; i++)
+                {
+                    var fx = mounts.fixtures[i];
+                    if (fx == null) continue;
+                    string searchable = (fx.spawnId ?? "") + " " + (fx.definitionId ?? "") + " " + (fx.openingId ?? "");
+                    if (q.Length > 0 && searchable.IndexOf(q, StringComparison.OrdinalIgnoreCase) < 0) continue;
+                    bool held = string.Equals(fx.placementState, "held", StringComparison.OrdinalIgnoreCase);
+                    string tgt = !string.IsNullOrEmpty(fx.openingId) ? fx.openingId : (!string.IsNullOrEmpty(fx.slotId) ? fx.slotId : fx.targetKind);
+                    string rowText = fx.spawnId + " | " + fx.definitionId + " | " + (held ? "held" : tgt) + " | rev=" + fx.revision;
+                    string spnCapture = fx.spawnId;
+                    if (held)
+                    {
+                        CreateRowButton(_occurrenceListRoot, "OccurrenceRelease_" + fx.spawnId, "Zrušit držení: " + rowText, new Color(0.42f, 0.28f, 0.14f, 0.95f), () => OnClickRelease(spnCapture));
+                    }
+                    else
+                    {
+                        CreateRowButton(_occurrenceListRoot, "OccurrenceGrab_" + fx.spawnId, "Vyzvednout: " + rowText, new Color(0.18f, 0.28f, 0.44f, 0.95f), () => OnClickGrab(spnCapture));
+                    }
                 }
             }
         }
@@ -278,7 +324,7 @@ namespace WhatIf.Workshop.Client
             _statusMsg = "Vyzvedávám " + unitId + "...";
             RebuildRows();
             var r = new ActionResult();
-            yield return Boot.Console.Actions.MutatePlacement(unitId, "grab", null, 0, r);
+            yield return Boot.Console.Actions.GrabOrReleaseByKey(unitId, "grab", r);
             _busy = false;
             if (r.Ok)
             {
@@ -300,7 +346,7 @@ namespace WhatIf.Workshop.Client
             _statusMsg = "Ruším držení " + unitId + "...";
             RebuildRows();
             var r = new ActionResult();
-            yield return Boot.Console.Actions.MutatePlacement(unitId, "release-hold", null, 0, r);
+            yield return Boot.Console.Actions.GrabOrReleaseByKey(unitId, "release-hold", r);
             _busy = false;
             if (r.Ok)
             {

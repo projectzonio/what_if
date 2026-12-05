@@ -275,10 +275,29 @@ namespace WhatIf.Workshop.Client
                 var u = z.Units[i];
                 if (u == null) continue;
                 if (string.Equals(u.lifecycleState, "removed", StringComparison.OrdinalIgnoreCase)) { removed++; continue; }
-                rows.Add(new[] { u.unitId, u.family, ConsoleActions.SlotLabel(u), u.lifecycleState + (string.IsNullOrEmpty(u.schemaError) ? "" : " (schema: " + u.schemaError + ")") });
+                string slotLabel = ConsoleActions.SlotLabel(u);
+                if (z.TryGetUnitMount(u.unitId, out var mountLink) && mountLink != null && !string.IsNullOrEmpty(mountLink.mountId))
+                {
+                    slotLabel = mountLink.mountId;
+                }
+                rows.Add(new[] { u.unitId, u.family, slotLabel, u.lifecycleState + (string.IsNullOrEmpty(u.schemaError) ? "" : " (schema: " + u.schemaError + ")") });
             }
             var lines = new List<string>();
             FormatTable(rows, lines);
+            if (z.CurrentMounts != null && z.CurrentMounts.fixtures != null && z.CurrentMounts.fixtures.Length > 0)
+            {
+                lines.Add("");
+                var fxs = new List<string[]>();
+                fxs.Add(new[] { "spawnId", "definice", "cíl", "stav" });
+                for (int i = 0; i < z.CurrentMounts.fixtures.Length; i++)
+                {
+                    var fx = z.CurrentMounts.fixtures[i];
+                    if (fx == null) continue;
+                    string tgt = !string.IsNullOrEmpty(fx.openingId) ? fx.openingId : (!string.IsNullOrEmpty(fx.slotId) ? fx.slotId : fx.targetKind);
+                    fxs.Add(new[] { fx.spawnId, fx.definitionId, tgt, fx.placementState + " rev=" + fx.revision });
+                }
+                FormatTable(fxs, lines);
+            }
             lines.Add("");
             int linkCount = 0;
             var ls = new List<string[]>();
@@ -338,14 +357,14 @@ namespace WhatIf.Workshop.Client
         static IEnumerator RunGrab(ConsoleCall c)
         {
             var r = new ActionResult();
-            yield return c.Actions.MutatePlacement(c.Args[0], "grab", null, 0, r);
+            yield return c.Actions.GrabOrReleaseByKey(c.Args[0], "grab", r);
             c.Report(r);
         }
 
         static IEnumerator RunReleaseHold(ConsoleCall c)
         {
             var r = new ActionResult();
-            yield return c.Actions.MutatePlacement(c.Args[0], "release-hold", null, 0, r);
+            yield return c.Actions.GrabOrReleaseByKey(c.Args[0], "release-hold", r);
             c.Report(r);
         }
 

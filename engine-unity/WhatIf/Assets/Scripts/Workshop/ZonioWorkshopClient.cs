@@ -40,8 +40,10 @@ namespace WhatIf.Workshop.Client
         /// <summary>Bumped by every WS zonio-unit-telemetry that changed a known unit. Telemetry never bumps <see cref="UnitsVersion"/>: boards are not rebuilt for a value.</summary>
         public int TelemetryVersion { get; private set; }
         public int BoardCatalogVersion { get; private set; }
+        public int MountsVersion { get; private set; }
         public int RequestsVersion { get; private set; }
         public ZonioBoardCatalogResponse BoardCatalog { get; private set; }
+        public WorkshopMountsResponse CurrentMounts { get; private set; }
         public long LastSampleRecvTicks { get; private set; }
         public double LastDisplayLatencyMs { get; private set; }
 
@@ -51,9 +53,13 @@ namespace WhatIf.Workshop.Client
 
         long _lastSeq;
         string _currentRunId = "";
+        string _mountsBuildingId = "building.skyscraper.v0";
+        int _mountsFloorIndex;
         Coroutine _pollRoutine;
         bool _unitsRefreshPending;
         bool _unitsRefreshInFlight;
+        bool _mountsRefreshPending;
+        bool _mountsRefreshInFlight;
 
         public void Begin(WorkshopClient client)
         {
@@ -279,6 +285,218 @@ namespace WhatIf.Workshop.Client
             StartCoroutine(PostAssemblyRoutine("/v0/zonio/units/" + Uri.EscapeDataString(unitId) + "/placement", JsonUtility.ToJson(req), onDone));
         }
 
+        public void MutatePlacementToAnchor(
+            string unitId,
+            string operation,
+            string targetKind,
+            string openingId,
+            string mountId,
+            string parentSpawnId,
+            string buildingId,
+            int floorIndex,
+            double x,
+            double y,
+            double z,
+            double yawDeg,
+            string heldBy = "player",
+            long expectedRevision = 0,
+            string expectedGeneration = "",
+            string idempotencyKey = null,
+            Action<HttpResult<ZonioAssemblyRequestResponse>> onDone = null)
+        {
+            if (!Reality1Enabled || Client == null || string.IsNullOrEmpty(unitId)) return;
+            string key = string.IsNullOrEmpty(idempotencyKey) ? GenerateIdempotencyKey(floorIndex, "plc-" + unitId) : idempotencyKey;
+            var req = new ExtendedUnitPlacementMutationRequest
+            {
+                idempotencyKey = key,
+                expectedRunId = _currentRunId ?? "",
+                expectedGeneration = expectedGeneration ?? "",
+                expectedRevision = expectedRevision,
+                operation = operation ?? "",
+                heldBy = heldBy ?? "",
+                placement = new ExtendedUnitPlacementDto
+                {
+                    buildingId = buildingId ?? "",
+                    floorIndex = floorIndex,
+                    slotId = "",
+                    targetKind = targetKind ?? "anchor",
+                    openingId = openingId ?? "",
+                    mountId = mountId ?? "",
+                    parentSpawnId = parentSpawnId ?? "",
+                    x = x,
+                    y = y,
+                    z = z,
+                    yawDeg = yawDeg
+                }
+            };
+            StartCoroutine(PostAssemblyRoutine("/v0/zonio/units/" + Uri.EscapeDataString(unitId) + "/placement", JsonUtility.ToJson(req), onDone));
+        }
+
+        public void RequestMountsRefresh(string buildingId = null, int floorIndex = -1)
+        {
+            if (!string.IsNullOrEmpty(buildingId)) _mountsBuildingId = buildingId;
+            if (floorIndex >= 0) _mountsFloorIndex = floorIndex;
+            _mountsRefreshPending = true;
+            if (Client != null && !_mountsRefreshInFlight) StartCoroutine(FetchMountsRoutine());
+        }
+
+        public void CreateHeldFixture(
+            string definitionId,
+            FloorDef floor,
+            string buildingId,
+            string heldBy = "player",
+            string idempotencyKey = null,
+            Action<HttpResult<WorkshopFixtureResponse>> onDone = null)
+        {
+            if (Client == null || floor == null) return;
+            _mountsBuildingId = string.IsNullOrEmpty(buildingId) ? _mountsBuildingId : buildingId;
+            _mountsFloorIndex = floor.index;
+            string key = string.IsNullOrEmpty(idempotencyKey) ? GenerateIdempotencyKey(floor.index, "fx-" + definitionId) : idempotencyKey;
+            var req = new WorkshopCreateFixtureRequest
+            {
+                idempotencyKey = key,
+                definitionId = definitionId ?? "",
+                held = true,
+                heldBy = string.IsNullOrEmpty(heldBy) ? "player" : heldBy,
+                buildingId = _mountsBuildingId,
+                floorIndex = floor.index
+            };
+            StartCoroutine(PostFixtureRoutine("/v0/workshop/fixtures", JsonUtility.ToJson(req), onDone));
+        }
+
+        public void MutateFixturePlacement(
+            string spawnId,
+            string operation,
+            string targetKind,
+            string openingId,
+            string slotId,
+            string buildingId,
+            int floorIndex,
+            double x,
+            double y,
+            double z,
+            double yawDeg,
+            long expectedRevision = 0,
+            string heldBy = "player",
+            string idempotencyKey = null,
+            Action<HttpResult<WorkshopFixtureResponse>> onDone = null)
+        {
+            if (Client == null || string.IsNullOrEmpty(spawnId)) return;
+            string key = string.IsNullOrEmpty(idempotencyKey) ? GenerateIdempotencyKey(floorIndex, "fxp-" + spawnId) : idempotencyKey;
+            var req = new WorkshopMutateFixtureRequest
+            {
+                idempotencyKey = key,
+                expectedRevision = expectedRevision,
+                operation = operation ?? "",
+                heldBy = heldBy ?? "player",
+                buildingId = string.IsNullOrEmpty(buildingId) ? _mountsBuildingId : buildingId,
+                floorIndex = floorIndex,
+                targetKind = targetKind ?? "",
+                openingId = openingId ?? "",
+                slotId = slotId ?? "",
+                x = x,
+                y = y,
+                z = z,
+                yawDeg = yawDeg
+            };
+            StartCoroutine(PostFixtureRoutine("/v0/workshop/fixtures/" + Uri.EscapeDataString(spawnId) + "/placement", JsonUtility.ToJson(req), onDone));
+        }
+
+        public void RemoveFixture(
+            string spawnId,
+            string reason = "unity-remove",
+            string idempotencyKey = null,
+            Action<HttpResult<WorkshopFixtureResponse>> onDone = null)
+        {
+            if (Client == null || string.IsNullOrEmpty(spawnId)) return;
+            string key = string.IsNullOrEmpty(idempotencyKey) ? GenerateIdempotencyKey(0, "fxrm-" + spawnId) : idempotencyKey;
+            var req = new WorkshopRemoveFixtureRequest
+            {
+                idempotencyKey = key,
+                reason = reason ?? ""
+            };
+            StartCoroutine(PostFixtureRoutine("/v0/workshop/fixtures/" + Uri.EscapeDataString(spawnId) + "/remove", JsonUtility.ToJson(req), onDone));
+        }
+
+        IEnumerator PostFixtureRoutine(string path, string json, Action<HttpResult<WorkshopFixtureResponse>> onDone)
+        {
+            HttpResult<WorkshopFixtureResponse> res = null;
+            yield return Client.Post<WorkshopFixtureResponse>(path, json, r => res = r);
+            if (res != null && res.Ok)
+            {
+                LastCommandError = "";
+                yield return FetchMountsRoutine();
+            }
+            else if (res != null)
+            {
+                LastCommandError = res.Error ?? ("HTTP " + res.Status);
+            }
+            onDone?.Invoke(res);
+        }
+
+        public WorkshopFixtureDescriptor FindHeldFixture(string heldBy = "player")
+        {
+            if (CurrentMounts == null || CurrentMounts.fixtures == null) return null;
+            string who = string.IsNullOrEmpty(heldBy) ? "player" : heldBy;
+            for (int i = 0; i < CurrentMounts.fixtures.Length; i++)
+            {
+                var f = CurrentMounts.fixtures[i];
+                if (f != null && string.Equals(f.placementState, "held", StringComparison.OrdinalIgnoreCase)
+                    && (string.IsNullOrEmpty(f.heldBy) || string.Equals(f.heldBy, who, StringComparison.OrdinalIgnoreCase)))
+                    return f;
+            }
+            return null;
+        }
+
+        public WorkshopFixtureDescriptor FindFixture(string key)
+        {
+            if (CurrentMounts == null || CurrentMounts.fixtures == null || string.IsNullOrEmpty(key)) return null;
+            for (int i = 0; i < CurrentMounts.fixtures.Length; i++)
+            {
+                var f = CurrentMounts.fixtures[i];
+                if (f != null && string.Equals(f.spawnId, key, StringComparison.OrdinalIgnoreCase)) return f;
+            }
+            return null;
+        }
+
+        public bool TryGetUnitMount(string unitId, out WorkshopUnitMountLink link)
+        {
+            link = null;
+            if (CurrentMounts == null || CurrentMounts.unitMounts == null || string.IsNullOrEmpty(unitId)) return false;
+            for (int i = 0; i < CurrentMounts.unitMounts.Length; i++)
+            {
+                var m = CurrentMounts.unitMounts[i];
+                if (m != null && string.Equals(m.unitId, unitId, StringComparison.Ordinal))
+                {
+                    link = m;
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        public WorkshopAnchorDef FindAnchor(string anchorId)
+        {
+            if (CurrentMounts == null || CurrentMounts.anchors == null || string.IsNullOrEmpty(anchorId)) return null;
+            for (int i = 0; i < CurrentMounts.anchors.Length; i++)
+            {
+                var a = CurrentMounts.anchors[i];
+                if (a != null && string.Equals(a.anchorId, anchorId, StringComparison.Ordinal)) return a;
+            }
+            return null;
+        }
+
+        public WorkshopOpeningDef FindOpening(string openingId)
+        {
+            if (CurrentMounts == null || CurrentMounts.openings == null || string.IsNullOrEmpty(openingId)) return null;
+            for (int i = 0; i < CurrentMounts.openings.Length; i++)
+            {
+                var o = CurrentMounts.openings[i];
+                if (o != null && string.Equals(o.openingId, openingId, StringComparison.Ordinal)) return o;
+            }
+            return null;
+        }
+
         public void RemoveUnit(
             string unitId,
             string reason = "unity-remove",
@@ -495,6 +713,7 @@ namespace WhatIf.Workshop.Client
 
             CatalogRevision = delta.catalogRevision;
             UnitsVersion++;
+            _mountsRefreshPending = true;
         }
 
         /// <summary>
@@ -591,6 +810,7 @@ namespace WhatIf.Workshop.Client
 
             yield return FetchBoardCatalogRoutine();
             yield return FetchUnitsRoutine();
+            yield return FetchMountsRoutine();
 
             float nextRunsPoll = 0f;
             while (true)
@@ -603,6 +823,11 @@ namespace WhatIf.Workshop.Client
                 if (_unitsRefreshPending && !_unitsRefreshInFlight)
                 {
                     yield return FetchUnitsRoutine();
+                }
+
+                if (_mountsRefreshPending && !_mountsRefreshInFlight)
+                {
+                    yield return FetchMountsRoutine();
                 }
 
                 ZonioSeriesResponse series = null;
@@ -644,6 +869,26 @@ namespace WhatIf.Workshop.Client
                 UnitsVersion++;
             }
             _unitsRefreshInFlight = false;
+            _mountsRefreshPending = true;
+        }
+
+        IEnumerator FetchMountsRoutine()
+        {
+            if (Client == null) yield break;
+            _mountsRefreshInFlight = true;
+            _mountsRefreshPending = false;
+            WorkshopMountsResponse resp = null;
+            string url = "/v0/workshop/mounts?buildingId=" + Uri.EscapeDataString(_mountsBuildingId) + "&floorIndex=" + _mountsFloorIndex;
+            yield return Client.Get<WorkshopMountsResponse>(url, r =>
+            {
+                if (r.Ok) resp = r.Body;
+            });
+            if (resp != null)
+            {
+                CurrentMounts = resp;
+                MountsVersion++;
+            }
+            _mountsRefreshInFlight = false;
         }
 
         IEnumerator FetchBoardCatalogRoutine()

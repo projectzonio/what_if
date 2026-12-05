@@ -12,6 +12,7 @@ public sealed class ZonioUnitRegistry : IAsyncDisposable
     private readonly ZonioObserverOptions _options;
     private readonly ZonioRequestStore _store;
     private readonly WorkshopSpawnService _spawnService;
+    private readonly WorkshopMountService _mountService;
     private readonly WorkshopEventHub _eventHub;
     private readonly IReadOnlyDictionary<string, BuildingDef> _buildings;
     private readonly IClock _clock;
@@ -54,7 +55,8 @@ public sealed class ZonioUnitRegistry : IAsyncDisposable
         ZonioRequestStore store,
         WorkshopEventHub eventHub,
         IReadOnlyDictionary<string, BuildingDef> buildings,
-        IClock? clock = null)
+        IClock? clock = null,
+        WorkshopMountService? mountService = null)
     {
         _options = options ?? throw new ArgumentNullException(nameof(options));
         _store = store ?? throw new ArgumentNullException(nameof(store));
@@ -63,6 +65,7 @@ public sealed class ZonioUnitRegistry : IAsyncDisposable
         _eventHub = eventHub ?? throw new ArgumentNullException(nameof(eventHub));
         _buildings = buildings ?? throw new ArgumentNullException(nameof(buildings));
         _clock = clock ?? new SystemUtcClock();
+        _mountService = mountService ?? new WorkshopMountService(stateDir, _buildings, _clock);
 
         int timeoutMs = Math.Max(200, _options.RequestTimeoutMs);
         _http = new HttpClient { Timeout = TimeSpan.FromMilliseconds(timeoutMs) };
@@ -90,6 +93,15 @@ public sealed class ZonioUnitRegistry : IAsyncDisposable
     }
 
     public WorkshopSpawnService SpawnService => _spawnService;
+    public WorkshopMountService MountService => _mountService;
+
+    public ZonioUnitDescriptor[] GetActiveUnitsSnapshot()
+    {
+        lock (_gate)
+        {
+            return SortedUnitsLocked();
+        }
+    }
 
     public ZonioUnitsResponse GetUnitsResponse()
     {
@@ -311,7 +323,11 @@ public sealed class ZonioUnitRegistry : IAsyncDisposable
                 mac = "",
                 origin = "unity",
                 idempotencyKey = idempotencyKey ?? "",
-                placement = ZonioRequestStore.ClonePlacement(placement),
+                openingId = held ? "" : (placement?.openingId ?? ""),
+                mountId = held ? "" : (placement?.mountId ?? ""),
+                parentSpawnId = held ? "" : (placement?.parentSpawnId ?? ""),
+                parentUnitId = held ? "" : (placement?.parentUnitId ?? ""),
+                placement = ZonioRequestStore.ClonePlacement(placement ?? new ZonioUnitPlacement()),
                 updatedUtc = utc
             };
             _spawnService.Hydrate(desc);
@@ -521,6 +537,7 @@ public sealed class ZonioUnitRegistry : IAsyncDisposable
 
         lock (_gate)
         {
+            bool initialHydration = string.IsNullOrEmpty(_currentRunId);
             bool runChanged = !string.Equals(_currentRunId, obs.RunId, StringComparison.Ordinal);
             if (runChanged)
             {
@@ -537,13 +554,40 @@ public sealed class ZonioUnitRegistry : IAsyncDisposable
                 _exitReasonByInstanceId.Clear();
                 _consoleInstanceIds.Clear();
                 _configGateMqttReadyInstanceIds.Clear();
-                _unitIdBySimInstanceId.Clear();
-                _units.Clear();
-                _links.Clear();
                 _telemetry.Clear();
                 _faultInstanceIds.Clear();
                 _telemetryFingerprint.Clear();
                 _telemetryBroadcastMs.Clear();
+                if (initialHydration && _units.Count > 0)
+                {
+                    var staleIds = new List<string>();
+                    foreach (KeyValuePair<string, ZonioUnitDescriptor> kv in _units)
+                    {
+                        string gen = kv.Value.generation ?? "";
+                        if (!string.IsNullOrEmpty(gen) && !string.Equals(gen, obs.RunId, StringComparison.Ordinal))
+                        {
+                            staleIds.Add(kv.Key);
+                        }
+                    }
+                    for (int i = 0; i < staleIds.Count; i++)
+                    {
+                        _units.Remove(staleIds[i]);
+                    }
+                    _unitIdBySimInstanceId.Clear();
+                    foreach (ZonioUnitDescriptor kept in _units.Values)
+                    {
+                        if (!string.IsNullOrWhiteSpace(kept.simInstanceId))
+                        {
+                            _unitIdBySimInstanceId[kept.simInstanceId] = kept.unitId;
+                        }
+                    }
+                }
+                else
+                {
+                    _unitIdBySimInstanceId.Clear();
+                    _units.Clear();
+                    _links.Clear();
+                }
             }
 
             if (!string.IsNullOrWhiteSpace(obs.EventsJson))
@@ -1537,7 +1581,13 @@ public sealed class ZonioUnitRegistry : IAsyncDisposable
         && string.Equals(a.baseTopic, b.baseTopic, StringComparison.Ordinal)
         && string.Equals(a.mac, b.mac, StringComparison.Ordinal)
         && string.Equals(a.schemaError, b.schemaError, StringComparison.Ordinal)
-        && string.Equals(a.homeUnitId, b.homeUnitId, StringComparison.Ordinal);
+        && string.Equals(a.homeUnitId, b.homeUnitId, StringComparison.Ordinal)
+        && string.Equals(a.openingId, b.openingId, StringComparison.Ordinal)
+        && string.Equals(a.mountId, b.mountId, StringComparison.Ordinal)
+        && string.Equals(a.parentSpawnId, b.parentSpawnId, StringComparison.Ordinal)
+        && string.Equals(a.parentUnitId, b.parentUnitId, StringComparison.Ordinal)
+        && string.Equals(a.placement?.slotId ?? "", b.placement?.slotId ?? "", StringComparison.Ordinal)
+        && string.Equals(a.placement?.targetKind ?? "", b.placement?.targetKind ?? "", StringComparison.Ordinal);
 
     private static bool LinkEquals(ZonioUnitLinkDef a, ZonioUnitLinkDef b) =>
         string.Equals(a.linkId, b.linkId, StringComparison.Ordinal)

@@ -176,13 +176,15 @@ public sealed class WorkshopServerHost : IAsyncDisposable
         WorkshopEventHub? eventHub = null;
         Dictionary<string, BuildingDef>? buildingsRef = null;
         IClock? clockRef = null;
+        WorkshopMountService? mountService = null;
         registry.Register<IZonioUnitBridge>(
             ZonioUnitBridgeRole,
             ZonioControlClient.DefaultImplementation,
             _ =>
             {
                 var requestStore = new ZonioRequestStore(stateDir);
-                var unitRegistry = new ZonioUnitRegistry(zonioOpts, requestStore, eventHub!, buildingsRef!, clockRef);
+                mountService ??= new WorkshopMountService(stateDir, buildingsRef!, clockRef);
+                var unitRegistry = new ZonioUnitRegistry(zonioOpts, requestStore, eventHub!, buildingsRef!, clockRef, mountService);
                 return new ZonioControlClient(zonioOpts, requestStore, unitRegistry, eventHub!, buildingsRef!, clockRef);
             });
         effective.ConfigureRegistry?.Invoke(registry);
@@ -238,6 +240,7 @@ public sealed class WorkshopServerHost : IAsyncDisposable
                 concreteObserver.PollObservedAsync = zonioUnitBridge.OnPollObservedAsync;
             }
         }
+        mountService ??= (zonioUnitBridge as ZonioControlClient)?.MountService ?? new WorkshopMountService(stateDir, buildings, clock);
 
         ZonioBoardCatalogResponse? zonioBoardCatalog = null;
         if (zonioObserver != null)
@@ -326,6 +329,7 @@ public sealed class WorkshopServerHost : IAsyncDisposable
             eventHub,
             zonioObserver,
             zonioUnitBridge,
+            mountService,
             zonioBoardCatalog,
             viewerDir,
             resolvedDashboardUrl,
@@ -401,6 +405,7 @@ public sealed class WorkshopServerHost : IAsyncDisposable
         WorkshopEventHub eventHub,
         IZonioObserver? zonioObserver,
         IZonioUnitBridge? zonioUnitBridge,
+        WorkshopMountService mountService,
         ZonioBoardCatalogResponse? zonioBoardCatalog,
         string viewerDir,
         string dashboardUrl,
@@ -825,6 +830,71 @@ public sealed class WorkshopServerHost : IAsyncDisposable
                 + " addresses=" + DashboardProbe.FormatAddresses(probe.addresses)
                 + " error=" + (string.IsNullOrEmpty(probe.error) ? "-" : probe.error));
             await WriteJsonAsync(ctx, StatusCodes.Status200OK, probe);
+        });
+
+        // WI-087: Semantic openings, spawnable fixtures (windows, luminaires, wall touch anchors), and parent-child mount links.
+        app.MapGet("/v0/workshop/mounts", (HttpContext ctx) =>
+        {
+            string buildingId = ctx.Request.Query.TryGetValue("buildingId", out Microsoft.Extensions.Primitives.StringValues bRaw)
+                && !string.IsNullOrWhiteSpace(bRaw.ToString())
+                ? bRaw.ToString()
+                : "building.skyscraper.v0";
+            int floorIndex = 0;
+            if (ctx.Request.Query.TryGetValue("floorIndex", out Microsoft.Extensions.Primitives.StringValues fRaw)
+                && int.TryParse(fRaw.ToString(), NumberStyles.Integer, CultureInfo.InvariantCulture, out int parsedFloor))
+            {
+                floorIndex = parsedFloor;
+            }
+            ZonioUnitDescriptor[] activeUnits = (zonioUnitBridge as ZonioControlClient)?.GetActiveUnitsSnapshot()
+                ?? zonioUnitBridge?.GetUnits().units
+                ?? Array.Empty<ZonioUnitDescriptor>();
+            WorkshopMountsResponse body = mountService.GetMountsResponse(buildingId, floorIndex, activeUnits);
+            return WriteJsonAsync(ctx, StatusCodes.Status200OK, body);
+        });
+
+        app.MapPost("/v0/workshop/fixtures", async (HttpContext ctx) =>
+        {
+            string rawBody = await ReadBodyStringAsync(ctx);
+            ZonioUnitDescriptor[] activeUnits = (zonioUnitBridge as ZonioControlClient)?.GetActiveUnitsSnapshot()
+                ?? zonioUnitBridge?.GetUnits().units
+                ?? Array.Empty<ZonioUnitDescriptor>();
+            (int status, WorkshopFixtureResponse? resp, ErrorResponse? err) = mountService.CreateFixture(rawBody, activeUnits);
+            if (err != null)
+            {
+                await WriteJsonAsync(ctx, status, err);
+                return;
+            }
+            await WriteJsonAsync(ctx, status, resp!);
+        });
+
+        app.MapPost("/v0/workshop/fixtures/{spawnId}/placement", async (HttpContext ctx, string spawnId) =>
+        {
+            string rawBody = await ReadBodyStringAsync(ctx);
+            ZonioUnitDescriptor[] activeUnits = (zonioUnitBridge as ZonioControlClient)?.GetActiveUnitsSnapshot()
+                ?? zonioUnitBridge?.GetUnits().units
+                ?? Array.Empty<ZonioUnitDescriptor>();
+            (int status, WorkshopFixtureResponse? resp, ErrorResponse? err) = mountService.MutateFixturePlacement(spawnId, rawBody, activeUnits);
+            if (err != null)
+            {
+                await WriteJsonAsync(ctx, status, err);
+                return;
+            }
+            await WriteJsonAsync(ctx, status, resp!);
+        });
+
+        app.MapPost("/v0/workshop/fixtures/{spawnId}/remove", async (HttpContext ctx, string spawnId) =>
+        {
+            string rawBody = await ReadBodyStringAsync(ctx);
+            ZonioUnitDescriptor[] activeUnits = (zonioUnitBridge as ZonioControlClient)?.GetActiveUnitsSnapshot()
+                ?? zonioUnitBridge?.GetUnits().units
+                ?? Array.Empty<ZonioUnitDescriptor>();
+            (int status, WorkshopFixtureResponse? resp, ErrorResponse? err) = mountService.RemoveFixture(spawnId, rawBody, activeUnits);
+            if (err != null)
+            {
+                await WriteJsonAsync(ctx, status, err);
+                return;
+            }
+            await WriteJsonAsync(ctx, status, resp!);
         });
 
         // WI-056: tail of the server request log for the console command //log [n] server (LogTailEndpoint.cs).
