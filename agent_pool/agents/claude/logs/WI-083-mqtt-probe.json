@@ -1,0 +1,522 @@
+{
+  "broker": {
+    "host": "127.0.0.1",
+    "port": 1883,
+    "authConfigured": true,
+    "anonConnectResult": "error: Connection refused: Not authorized"
+  },
+  "spawnResponses": [
+    {
+      "status": 202,
+      "data": {
+        "protocol": "v0",
+        "requestId": "req_125ce5981d4f4123",
+        "idempotencyKey": "wi083-probe-light-1",
+        "runId": "run_20261205_171613_default",
+        "operation": "create-unit",
+        "status": "accepted",
+        "unitId": "u_d5bba544ed83",
+        "simInstanceId": "",
+        "errorCode": "",
+        "message": "",
+        "createdUtc": "2026-12-05T16:16:14.1252346Z",
+        "updatedUtc": "2026-12-05T16:16:14.1252346Z"
+      }
+    },
+    {
+      "status": 202,
+      "data": {
+        "protocol": "v0",
+        "requestId": "req_7a149acdf8104b1e",
+        "idempotencyKey": "wi083-probe-light-2",
+        "runId": "run_20261205_171613_default",
+        "operation": "create-unit",
+        "status": "accepted",
+        "unitId": "u_d11117642683",
+        "simInstanceId": "",
+        "errorCode": "",
+        "message": "",
+        "createdUtc": "2026-12-05T16:16:14.1390852Z",
+        "updatedUtc": "2026-12-05T16:16:14.1390852Z"
+      }
+    },
+    {
+      "status": 202,
+      "data": {
+        "protocol": "v0",
+        "requestId": "req_2c375c3f9bde4839",
+        "idempotencyKey": "wi083-probe-blind-1",
+        "runId": "run_20261205_171613_default",
+        "operation": "create-unit",
+        "status": "accepted",
+        "unitId": "u_d25f6ab8e718",
+        "simInstanceId": "",
+        "errorCode": "",
+        "message": "",
+        "createdUtc": "2026-12-05T16:16:14.1445990Z",
+        "updatedUtc": "2026-12-05T16:16:14.1445990Z"
+      }
+    }
+  ],
+  "vizInstances": [
+    {
+      "instanceId": "i1",
+      "family": "blind",
+      "deviceId": 11534337,
+      "chipIdHex": "0xB00001",
+      "cryptoProtocol": "v2"
+    },
+    {
+      "instanceId": "i2",
+      "family": "light",
+      "deviceId": 11534338,
+      "chipIdHex": "0xB00002",
+      "cryptoProtocol": "v2"
+    },
+    {
+      "instanceId": "i3",
+      "family": "light",
+      "deviceId": 11534339,
+      "chipIdHex": "0xB00003",
+      "cryptoProtocol": "v2"
+    }
+  ],
+  "unitsAfterSpawn": [
+    {
+      "unitId": "u_d11117642683",
+      "family": "light",
+      "simInstanceId": "i3",
+      "telemetryQuality": "ok"
+    },
+    {
+      "unitId": "u_d25f6ab8e718",
+      "family": "blind",
+      "simInstanceId": "i1",
+      "telemetryQuality": "ok"
+    },
+    {
+      "unitId": "u_d5bba544ed83",
+      "family": "light",
+      "simInstanceId": "i2",
+      "telemetryQuality": "ok"
+    }
+  ],
+  "initialMqttPackets": [
+    {
+      "ts": "2026-12-05T16:16:14.103Z",
+      "topic": "zonio/sim/v4/3dc24e0e50fe4d7b/weather/status",
+      "len": 136,
+      "retain": true,
+      "hexPrefix": "00000000fc17a134bf3d334c7b5d8ab2061eed1defbd48d0",
+      "rawUtf8Printable": null,
+      "decodedWithChipId": {
+        "deviceId": 0,
+        "plain": "{\"status\":\"online\",\"ip\":\"192.168.1.50\",\"rssi\":-55,\"device\":\"d1-8266-bme-veml-zrfw\",\"firmware\":\"v0.1.8-zrt-fw-hwctr\"}",
+        "enc": "aes fw->srv"
+      }
+    },
+    {
+      "ts": "2026-12-05T16:16:14.104Z",
+      "topic": "zonio/sim/v4/615225a346894492/weather/status",
+      "len": 136,
+      "retain": true,
+      "hexPrefix": "00000000fc17a134bf3d334c7b5d8ab2061eed1defbd48d0",
+      "rawUtf8Printable": null,
+      "decodedWithChipId": {
+        "deviceId": 0,
+        "plain": "{\"status\":\"online\",\"ip\":\"192.168.1.50\",\"rssi\":-55,\"device\":\"d1-8266-bme-veml-zrfw\",\"firmware\":\"v0.1.8-zrt-fw-hwctr\"}",
+        "enc": "aes fw->srv"
+      }
+    },
+    {
+      "ts": "2026-12-05T16:16:14.104Z",
+      "topic": "zonio/sim/fw_twin/weather/1/status",
+      "len": 140,
+      "retain": true,
+      "hexPrefix": "0000349ba59fc3fbc4b0357d3287a1017e09f71bfd428957",
+      "rawUtf8Printable": null,
+      "decodedWithChipId": {
+        "deviceId": 0,
+        "plain": null,
+        "enc": "binary"
+      }
+    },
+    {
+      "ts": "2026-12-05T16:16:14.104Z",
+      "topic": "zonio/sim/fw_twin/contact_c3/1/status",
+      "len": 136,
+      "retain": true,
+      "hexPrefix": "00000b944ecc4560e1499522a7415b605ef60a070e8fdc5f",
+      "rawUtf8Printable": null,
+      "decodedWithChipId": {
+        "deviceId": 0,
+        "plain": null,
+        "enc": "binary"
+      }
+    },
+    {
+      "ts": "2026-12-05T16:16:14.104Z",
+      "topic": "zonio/sim/fw_twin/contact_c3/1/state",
+      "len": 84,
+      "retain": true,
+      "hexPrefix": "00000b95131c32fc6ab5e0e76c65c5d7c23bf7d38d368610",
+      "rawUtf8Printable": null,
+      "decodedWithChipId": {
+        "deviceId": 0,
+        "plain": null,
+        "enc": "binary"
+      }
+    },
+    {
+      "ts": "2026-12-05T16:16:14.104Z",
+      "topic": "zonio/sim/fw_twin/light/1/status",
+      "len": 189,
+      "retain": true,
+      "hexPrefix": "0000303ec61ee1e72a655fbc9bd77bfa76d7e97e3e8ab8da",
+      "rawUtf8Printable": null,
+      "decodedWithChipId": {
+        "deviceId": 11534338,
+        "plain": null,
+        "enc": "binary"
+      }
+    },
+    {
+      "ts": "2026-12-05T16:16:14.105Z",
+      "topic": "zonio/sim/fw_twin/light/1/state",
+      "len": 23,
+      "retain": true,
+      "hexPrefix": "0000303f167dd9b95bbcae2fd5683e6901a2701939acff",
+      "rawUtf8Printable": null,
+      "decodedWithChipId": {
+        "deviceId": 11534338,
+        "plain": "/:I",
+        "enc": "aes fw->srv"
+      }
+    },
+    {
+      "ts": "2026-12-05T16:16:14.105Z",
+      "topic": "zonio/sim/fw_twin/light/2/status",
+      "len": 189,
+      "retain": true,
+      "hexPrefix": "000003e83466d8fb0e4301b034d61444266ce38c74d257cc",
+      "rawUtf8Printable": null,
+      "decodedWithChipId": {
+        "deviceId": 11534339,
+        "plain": "{\"status\":\"online\",\"ip\":\"192.168.1.50\",\"rssi\":-55,\"device\":\"d1-8266-relay-light-zrfw\",\"firmware\":\"v0.7.0-peer-v2\",\"relay\":\"OFF\",\"auto_mode\":true,\"manual_override\":false}",
+        "enc": "aes fw->srv"
+      }
+    },
+    {
+      "ts": "2026-12-05T16:16:14.105Z",
+      "topic": "zonio/sim/fw_twin/light/2/state",
+      "len": 23,
+      "retain": true,
+      "hexPrefix": "000003e9a4a95015d6c809ce1877efb3d2c76d0bb7a291",
+      "rawUtf8Printable": null,
+      "decodedWithChipId": {
+        "deviceId": 11534339,
+        "plain": "OFF",
+        "enc": "aes fw->srv"
+      }
+    },
+    {
+      "ts": "2026-12-05T16:16:14.105Z",
+      "topic": "zonio/sim/fw_twin/blind/2/status",
+      "len": 116,
+      "retain": true,
+      "hexPrefix": "000009c44ac9d924480c37b92faed810078c688d9baa3117",
+      "rawUtf8Printable": null,
+      "decodedWithChipId": {
+        "deviceId": 0,
+        "plain": null,
+        "enc": "binary"
+      }
+    },
+    {
+      "ts": "2026-12-05T16:16:14.105Z",
+      "topic": "zonio/sim/fw_twin/blind/2/state",
+      "len": 24,
+      "retain": true,
+      "hexPrefix": "000009c5fce171e9d017b470e261d3c47b4fe5d19736ed20",
+      "rawUtf8Printable": null,
+      "decodedWithChipId": {
+        "deviceId": 0,
+        "plain": null,
+        "enc": "binary"
+      }
+    },
+    {
+      "ts": "2026-12-05T16:16:14.105Z",
+      "topic": "zonio/sim/fw_twin/blind/2/position",
+      "len": 65,
+      "retain": true,
+      "hexPrefix": "000009c63aa7a13a56fc2481bb1739e739255cc1c33ae193",
+      "rawUtf8Printable": null,
+      "decodedWithChipId": {
+        "deviceId": 0,
+        "plain": null,
+        "enc": "binary"
+      }
+    },
+    {
+      "ts": "2026-12-05T16:16:14.105Z",
+      "topic": "zonio/sim/fw_twin/blind/1/status",
+      "len": 116,
+      "retain": true,
+      "hexPrefix": "00001f4009fc4e15a374d9444953860036927bd2e27f711b",
+      "rawUtf8Printable": null,
+      "decodedWithChipId": {
+        "deviceId": 11534337,
+        "plain": null,
+        "enc": "binary"
+      }
+    },
+    {
+      "ts": "2026-12-05T16:16:14.105Z",
+      "topic": "zonio/sim/fw_twin/blind/1/state",
+      "len": 24,
+      "retain": true,
+      "hexPrefix": "00001f41b9859aa62323cb42ea5e5a180c346ad6492542c8",
+      "rawUtf8Printable": null,
+      "decodedWithChipId": {
+        "deviceId": 11534337,
+        "plain": null,
+        "enc": "binary"
+      }
+    },
+    {
+      "ts": "2026-12-05T16:16:14.105Z",
+      "topic": "zonio/sim/fw_twin/blind/1/position",
+      "len": 65,
+      "retain": true,
+      "hexPrefix": "00001f4242cec165c00d3d4030490733bde6e1ed2b062814",
+      "rawUtf8Printable": null,
+      "decodedWithChipId": {
+        "deviceId": 11534337,
+        "plain": null,
+        "enc": "binary"
+      }
+    },
+    {
+      "ts": "2026-12-05T16:16:19.164Z",
+      "topic": "zonio/sim/fw_twin/blind/1/status",
+      "len": 116,
+      "retain": false,
+      "hexPrefix": "0000203a3d838f17386284b0251fc1b407d00b121fce58ed",
+      "rawUtf8Printable": null,
+      "decodedWithChipId": {
+        "deviceId": 11534337,
+        "plain": null,
+        "enc": "binary"
+      }
+    },
+    {
+      "ts": "2026-12-05T16:16:19.164Z",
+      "topic": "zonio/sim/fw_twin/blind/1/state",
+      "len": 24,
+      "retain": false,
+      "hexPrefix": "0000203bf8e0539c955c741d81265f18f9c40a976c6c9e71",
+      "rawUtf8Printable": null,
+      "decodedWithChipId": {
+        "deviceId": 11534337,
+        "plain": null,
+        "enc": "binary"
+      }
+    },
+    {
+      "ts": "2026-12-05T16:16:19.165Z",
+      "topic": "zonio/sim/fw_twin/blind/1/position",
+      "len": 65,
+      "retain": false,
+      "hexPrefix": "0000203cd23fb467ef7102878579c0948c5e79aa7a6ec0f8",
+      "rawUtf8Printable": null,
+      "decodedWithChipId": {
+        "deviceId": 11534337,
+        "plain": null,
+        "enc": "binary"
+      }
+    },
+    {
+      "ts": "2026-12-05T16:16:19.178Z",
+      "topic": "zonio/sim/fw_twin/light/1/status",
+      "len": 189,
+      "retain": false,
+      "hexPrefix": "000031388d1b3d4d74eb25e0a3f008fda8c72d88f31ee3f4",
+      "rawUtf8Printable": null,
+      "decodedWithChipId": {
+        "deviceId": 11534338,
+        "plain": "{\"status\":\"online\",\"ip\":\"192.168.1.50\",\"rssi\":-55,\"device\":\"d1-8266-relay-light-zrfw\",\"firmware\":\"v0.7.0-peer-v2\",\"relay\":\"OFF\",\"auto_mode\":true,\"manual_override\":false}",
+        "enc": "aes fw->srv"
+      }
+    },
+    {
+      "ts": "2026-12-05T16:16:19.178Z",
+      "topic": "zonio/sim/fw_twin/light/1/state",
+      "len": 23,
+      "retain": false,
+      "hexPrefix": "000031390cc0ff5f4e0f45ea1a6fd5787a2ca77274b5cc",
+      "rawUtf8Printable": null,
+      "decodedWithChipId": {
+        "deviceId": 11534338,
+        "plain": "OFF",
+        "enc": "aes fw->srv"
+      }
+    },
+    {
+      "ts": "2026-12-05T16:16:19.184Z",
+      "topic": "zonio/sim/fw_twin/light/2/status",
+      "len": 189,
+      "retain": false,
+      "hexPrefix": "000004e2acb4fd1708f901ca368259f01a7725d9a05cb97c",
+      "rawUtf8Printable": null,
+      "decodedWithChipId": {
+        "deviceId": 11534339,
+        "plain": "{\"status\":\"online\",\"ip\":\"192.168.1.50\",\"rssi\":-55,\"device\":\"d1-8266-relay-light-zrfw\",\"firmware\":\"v0.7.0-peer-v2\",\"relay\":\"OFF\",\"auto_mode\":true,\"manual_override\":false}",
+        "enc": "aes fw->srv"
+      }
+    },
+    {
+      "ts": "2026-12-05T16:16:19.184Z",
+      "topic": "zonio/sim/fw_twin/light/2/state",
+      "len": 23,
+      "retain": false,
+      "hexPrefix": "000004e3c4afcf3bfd30e3397b695d333f68066a4f7e3e",
+      "rawUtf8Printable": null,
+      "decodedWithChipId": {
+        "deviceId": 11534339,
+        "plain": "OFF",
+        "enc": "aes fw->srv"
+      }
+    }
+  ],
+  "zonioWebResolver": {
+    "light1Context": {
+      "ok": true,
+      "protocol": "aes-ctr-hmac-v1",
+      "deviceId": 0,
+      "keyScheme": "fleet",
+      "hasController": false
+    },
+    "blind1Context": {
+      "ok": true,
+      "protocol": "aes-ctr-hmac-v1",
+      "deviceId": 0,
+      "keyScheme": "fleet",
+      "hasController": false
+    },
+    "decryptLight1StateWithWebCtx": {
+      "ok": true,
+      "payload": "/:I",
+      "encrypted": true,
+      "direction": "fw-to-server",
+      "counter": 12351,
+      "hmacVerified": true,
+      "counterAuthenticated": true,
+      "cryptoIdentityDrift": false,
+      "keyDrift": false,
+      "fleetTopicSender": null,
+      "keySchemeUsed": "fleet",
+      "deviceIdUsed": 0,
+      "isLwt": false,
+      "topic": "zonio/sim/fw_twin/light/1/state",
+      "crypto": {
+        "ok": true,
+        "protocol": "aes-ctr-hmac-v1",
+        "deviceId": 0,
+        "keyScheme": "fleet",
+        "keyHex": "5a4f4e494f53494d5457494e4b455921",
+        "altKeyHex": null,
+        "altKeyScheme": null,
+        "controller": null
+      }
+    }
+  },
+  "independentMqttTests": {
+    "plaintextOn": {
+      "brokerAck": "PUBACK",
+      "light1StatePublishes": []
+    },
+    "cryptoV1On": {
+      "brokerAck": "PUBACK",
+      "light1StatePublishes": []
+    },
+    "cryptoV2On": {
+      "brokerAck": "PUBACK",
+      "mqttPublishes": [
+        {
+          "topic": "zonio/sim/fw_twin/light/1/cmd",
+          "deviceId": 11534338,
+          "plain": "ON",
+          "enc": "aes srv->fw"
+        },
+        {
+          "topic": "zonio/sim/fw_twin/light/1/state",
+          "deviceId": 11534338,
+          "plain": "ON",
+          "enc": "aes fw->srv"
+        }
+      ],
+      "workshopUnits": [
+        {
+          "unitId": "u_d11117642683",
+          "simInstanceId": "i3"
+        },
+        {
+          "unitId": "u_d5bba544ed83",
+          "simInstanceId": "i2"
+        }
+      ]
+    },
+    "cryptoV2Off": {
+      "brokerAck": "PUBACK",
+      "mqttPublishes": [
+        {
+          "topic": "zonio/sim/fw_twin/light/1/cmd",
+          "deviceId": 11534338,
+          "plain": "OFF",
+          "enc": "aes srv->fw"
+        },
+        {
+          "topic": "zonio/sim/fw_twin/light/1/state",
+          "deviceId": 11534338,
+          "plain": "OFF",
+          "enc": "aes fw->srv"
+        }
+      ],
+      "workshopUnits": [
+        {
+          "unitId": "u_d11117642683",
+          "simInstanceId": "i3"
+        },
+        {
+          "unitId": "u_d5bba544ed83",
+          "simInstanceId": "i2"
+        }
+      ]
+    },
+    "blindSet50AndStop": {
+      "brokerAckSet": "PUBACK",
+      "brokerAckStop": "PUBACK",
+      "mqttPublishes": [
+        {
+          "topic": "zonio/sim/fw_twin/blind/1/cmd",
+          "deviceId": 11534337,
+          "plain": "SET 50",
+          "enc": "aes srv->fw"
+        },
+        {
+          "topic": "zonio/sim/fw_twin/blind/1/cmd",
+          "deviceId": 11534337,
+          "plain": "STOP",
+          "enc": "aes srv->fw"
+        }
+      ],
+      "workshopBlind": [
+        {
+          "unitId": "u_d25f6ab8e718",
+          "simInstanceId": "i1"
+        }
+      ]
+    }
+  }
+}

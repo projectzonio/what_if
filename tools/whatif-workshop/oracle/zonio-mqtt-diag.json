@@ -1,0 +1,303 @@
+{
+  "schema": "wi055-oracle-1",
+  "name": "zonio-mqtt-diag",
+  "description": "WI-083 diagnostic scenario: spawn two light units and one blind unit via console, toggle both lights, trigger blind movement and stop.",
+  "timeoutS": 300,
+  "requires": [
+    "reality1",
+    "upstreamLive",
+    "canAssemble"
+  ],
+  "steps": [
+    {
+      "type": "waitReady",
+      "timeoutS": 90
+    },
+    {
+      "type": "key",
+      "key": "Return",
+      "note": "Enter opens the console"
+    },
+    {
+      "type": "expect",
+      "timeoutS": 3,
+      "checks": [
+        "consoleOpen=true",
+        "cursor=unlocked",
+        "uiLog~console open"
+      ]
+    },
+    {
+      "type": "type",
+      "text": "//spawn light"
+    },
+    {
+      "type": "key",
+      "key": "Return"
+    },
+    {
+      "type": "expect",
+      "timeoutS": 60,
+      "checks": [
+        "uiLog~console exec //spawn light",
+        "lastPostStatus>=200",
+        "lastPostStatus<=299",
+        "serverLog~POST /v0/zonio/units status=2",
+        "requestOperation~create",
+        "requestStatus=confirmed",
+        "unitsDelta=1",
+        "chat~OK u_",
+        "chat~light f0-"
+      ]
+    },
+    {
+      "type": "expect",
+      "timeoutS": 30,
+      "note": "first light publishes initial state",
+      "checks": [
+        "uiLog~unit label ",
+        "uiLog~relay "
+      ]
+    },
+    {
+      "type": "type",
+      "text": "//control {lastUnit} button press"
+    },
+    {
+      "type": "key",
+      "key": "Return"
+    },
+    {
+      "type": "expect",
+      "timeoutS": 15,
+      "checks": [
+        "uiLog~console exec //control",
+        "serverLog~/control status=2",
+        "chat~OK control u_",
+        "chat~HTTP 200"
+      ]
+    },
+    {
+      "type": "wait",
+      "timeoutS": 6,
+      "note": "wait for second light relay ON telemetry"
+    },
+    {
+      "type": "type",
+      "text": "//values {lastUnit}"
+    },
+    {
+      "type": "key",
+      "key": "Return"
+    },
+    {
+      "type": "expect",
+      "timeoutS": 5,
+      "checks": [
+        "popupOpen=true",
+        "popup~light",
+        "popup~relay = ON",
+        "chat~OK values u_"
+      ]
+    },
+    {
+      "type": "key",
+      "key": "Escape"
+    },
+    {
+      "type": "expect",
+      "timeoutS": 3,
+      "checks": [
+        "popupOpen=false"
+      ]
+    },
+    {
+      "type": "type",
+      "text": "//spawn light"
+    },
+    {
+      "type": "key",
+      "key": "Return"
+    },
+    {
+      "type": "expect",
+      "timeoutS": 60,
+      "checks": [
+        "uiLog~console exec //spawn light",
+        "serverLog~POST /v0/zonio/units status=2",
+        "requestOperation~create",
+        "requestStatus=confirmed",
+        "unitsDelta=2",
+        "chat~OK u_",
+        "chat~light f0-"
+      ]
+    },
+    {
+      "type": "wait",
+      "timeoutS": 6,
+      "note": "wait for second light initial MQTT publish"
+    },
+    {
+      "type": "type",
+      "text": "//control {lastUnit} button press"
+    },
+    {
+      "type": "key",
+      "key": "Return"
+    },
+    {
+      "type": "expect",
+      "timeoutS": 15,
+      "checks": [
+        "uiLog~console exec //control",
+        "serverLog~/control status=2",
+        "chat~OK control u_",
+        "chat~HTTP 200"
+      ]
+    },
+    {
+      "type": "wait",
+      "timeoutS": 6,
+      "note": "wait for second light relay ON telemetry"
+    },
+    {
+      "type": "type",
+      "text": "//values {lastUnit}"
+    },
+    {
+      "type": "key",
+      "key": "Return"
+    },
+    {
+      "type": "expect",
+      "timeoutS": 5,
+      "checks": [
+        "popupOpen=true",
+        "popup~light",
+        "popup~relay = ON",
+        "chat~OK values u_"
+      ]
+    },
+    {
+      "type": "key",
+      "key": "Escape"
+    },
+    {
+      "type": "expect",
+      "timeoutS": 3,
+      "checks": [
+        "popupOpen=false"
+      ]
+    },
+    {
+      "type": "type",
+      "text": "//spawn blind"
+    },
+    {
+      "type": "key",
+      "key": "Return"
+    },
+    {
+      "type": "expect",
+      "timeoutS": 60,
+      "checks": [
+        "uiLog~console exec //spawn blind",
+        "serverLog~POST /v0/zonio/units status=2",
+        "requestOperation~create",
+        "requestStatus=confirmed",
+        "unitsDelta=3",
+        "chat~OK u_",
+        "chat~blind f0-"
+      ]
+    },
+    {
+      "type": "wait",
+      "timeoutS": 6,
+      "note": "wait for blind initial MQTT publish"
+    },
+    {
+      "type": "type",
+      "text": "//control {lastUnit} button press"
+    },
+    {
+      "type": "key",
+      "key": "Return"
+    },
+    {
+      "type": "expect",
+      "timeoutS": 15,
+      "checks": [
+        "uiLog~console exec //control",
+        "serverLog~/control status=2",
+        "chat~OK control u_",
+        "chat~HTTP 200"
+      ]
+    },
+    {
+      "type": "wait",
+      "timeoutS": 2
+    },
+    {
+      "type": "type",
+      "text": "//control {lastUnit} button press"
+    },
+    {
+      "type": "key",
+      "key": "Return"
+    },
+    {
+      "type": "expect",
+      "timeoutS": 15,
+      "checks": [
+        "uiLog~console exec //control",
+        "serverLog~/control status=2",
+        "chat~OK control u_",
+        "chat~HTTP 200"
+      ]
+    },
+    {
+      "type": "type",
+      "text": "//values {lastUnit}"
+    },
+    {
+      "type": "key",
+      "key": "Return"
+    },
+    {
+      "type": "expect",
+      "timeoutS": 5,
+      "checks": [
+        "popupOpen=true",
+        "popup~blind",
+        "chat~OK values u_"
+      ]
+    },
+    {
+      "type": "screenshot",
+      "name": "01-blind-after-stop"
+    },
+    {
+      "type": "key",
+      "key": "Escape"
+    },
+    {
+      "type": "expect",
+      "timeoutS": 3,
+      "checks": [
+        "popupOpen=false"
+      ]
+    },
+    {
+      "type": "key",
+      "key": "Escape"
+    },
+    {
+      "type": "expect",
+      "timeoutS": 3,
+      "checks": [
+        "consoleOpen=false",
+        "cursor=locked"
+      ]
+    }
+  ]
+}
