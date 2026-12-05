@@ -4436,7 +4436,14 @@
       "preferred_agent": "claude",
       "preferred_model": "sonnet",
       "write_scope": "`engine-unity/WhatIf/Assets/Scripts/Workshop/Fixtures/**`, `engine-unity/WhatIf/Assets/Scripts/Workshop/Fixtures.meta`, `engine-unity/WhatIf/Assets/Scripts/Workshop/FloorBuilder.cs*`, `engine-unity/WhatIf/Assets/Scripts/Workshop/ZonioUnitAssembler.cs*`, `engine-unity/WhatIf/Assets/Scripts/Workshop/Placement/**`, `engine-unity/WhatIf/Assets/Scripts/Workshop/WorkshopAutomation.cs*`, `src/WhatIf.Workshop.Server/WorkshopSpawn*.cs`, `src/WhatIf.Workshop.Server/WorkshopServerHost.cs`, `src/WhatIf.Workshop.Server/ProtocolModels.cs`, `src/WhatIf.Workshop.Server/WorkshopMount*.cs`, `tests/WhatIf.Workshop.Server.Tests/WorkshopMount*.cs`, `tests/WhatIf.Workshop.Server.Tests/Program.cs`, `tools/whatif-workshop/oracle/zone-fixture-mounts.json`. Brief: `agent_pool/shared/briefs/WI-087.md`.",
-      "risks": "Čerstvý runtime výsledek je nezměřený. Hranice Zonio a způsob sběru důkazů jsou v briefu."
+      "risks": "Čerstvý runtime výsledek je nezměřený. Hranice Zonio a způsob sběru důkazů jsou v briefu.",
+      "dispatch": {
+        "job_id": "20261205T214555302361Z_WI-087",
+        "agent": "claude",
+        "model": "sonnet",
+        "status": "pending",
+        "created_at": "2026-12-05T21:45:55Z"
+      }
     },
     {
       "id": "WI-088",

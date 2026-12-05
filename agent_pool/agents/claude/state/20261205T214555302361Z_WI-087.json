@@ -1,0 +1,11 @@
+{
+  "id": "20261205T214555302361Z_WI-087",
+  "status": "pending",
+  "agent": "claude",
+  "kind": "task",
+  "task": "WI-087",
+  "title": "Dílna: spawnovatelná okna, svítidla, žaluzie a montáž twinu",
+  "created_at": "2026-12-05T21:45:55Z",
+  "timeout_minutes": 120,
+  "model": "sonnet"
+}
