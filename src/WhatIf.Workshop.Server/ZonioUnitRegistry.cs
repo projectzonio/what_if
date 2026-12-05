@@ -507,7 +507,7 @@ public sealed class ZonioUnitRegistry : IAsyncDisposable
             Dictionary<string, ZonioUnitDescriptor> prevUnits = new(_units.Count, StringComparer.Ordinal);
             foreach (KeyValuePair<string, ZonioUnitDescriptor> kv in _units)
             {
-                prevUnits[kv.Key] = ZonioRequestStore.CloneUnit(kv.Value);
+                prevUnits[kv.Key] = CloneUnitWithIdentity(kv.Value);
             }
 
             Dictionary<string, ZonioUnitLinkDef> prevLinks = new(_links.Count, StringComparer.Ordinal);
@@ -1255,7 +1255,7 @@ public sealed class ZonioUnitRegistry : IAsyncDisposable
 
     // WI-064 --------------------------------------------------------------------------------------------------------------------
 
-    private ZonioUnitDescriptor CloneWithTelemetryLocked(ZonioUnitDescriptor u)
+    private static ZonioUnitDescriptor CloneUnitWithIdentity(ZonioUnitDescriptor u)
     {
         ZonioUnitDescriptor c = ZonioRequestStore.CloneUnit(u);
         c.definitionId = u.definitionId ?? "";
@@ -1267,6 +1267,12 @@ public sealed class ZonioUnitRegistry : IAsyncDisposable
         c.heldBy = u.heldBy ?? "";
         c.readinessReason = u.readinessReason ?? "";
         c.lastMqttUtc = u.lastMqttUtc ?? "";
+        return c;
+    }
+
+    private ZonioUnitDescriptor CloneWithTelemetryLocked(ZonioUnitDescriptor u)
+    {
+        ZonioUnitDescriptor c = CloneUnitWithIdentity(u);
         _spawnService.Hydrate(c);
         if (_telemetry.TryGetValue(u.unitId, out ZonioTelemetry.UnitState? st))
         {

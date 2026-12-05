@@ -168,10 +168,34 @@ internal static class ZonioUnitBridgeTests
                 5000);
 
             bool hasSimUnit = u1 != null
-                && u1.units.Any(x => x.unitId == "sim:i1" && x.placement.floorIndex == 0 && !string.IsNullOrWhiteSpace(x.placement.slotId) && x.lifecycleState == "online");
-            check("Direction A projects sim-first unit with deterministic floor 0 placement on GET /v0/zonio/units",
+                && u1.units.Any(x => x.unitId == "sim:i1" && x.placement.floorIndex == 0 && !string.IsNullOrWhiteSpace(x.placement.slotId) && x.lifecycleState == "mount_accepted");
+            check("Direction A projects sim-first unit with deterministic floor 0 placement (mount_accepted before MQTT) on GET /v0/zonio/units",
                 hasSimUnit,
                 u1 == null ? "timeout" : $"units={u1.units.Length}, rev={u1.catalogRevision}");
+
+            mock.SetEvents(new
+            {
+                eventId = "evt_2",
+                tsWall = DateTime.UtcNow.ToString("O"),
+                severity = "info",
+                kind = "mqtt.publish",
+                summary = "mqtt",
+                data = new
+                {
+                    runId = "run_a_1",
+                    topic = "zonio/sim/fw_twin/radar/1",
+                    plain = "{\"targets\":0}",
+                    retained = false
+                }
+            });
+
+            ZonioUnitsResponse? u1Online = await WaitForAsync(
+                () => GetJsonAsync<ZonioUnitsResponse>(http, baseUrl + "/v0/zonio/units"),
+                u => u.units.Any(x => x.unitId == "sim:i1" && x.lifecycleState == "online"),
+                5000);
+            check("Direction A transitions sim-first unit to online after valid mqtt.publish on current generation baseTopic",
+                u1Online != null && u1Online.units.Any(x => x.unitId == "sim:i1" && x.lifecycleState == "online"),
+                u1Online == null ? "timeout" : string.Join(",", u1Online.units.Select(x => $"{x.unitId}:{x.lifecycleState}")));
 
             ZonioUnitsDeltaEventMessage? initialDelta = await WaitForWsMessageAsync<ZonioUnitsDeltaEventMessage>(
                 ws,
