@@ -4275,12 +4275,11 @@
         }
       ],
       "dispatch": {
-        "job_id": "20261205T181010070344Z_WI-084",
+        "job_id": "20261205T190723150388Z_WI-084",
         "agent": "claude",
         "model": "sonnet",
-        "status": "cancelled",
-        "created_at": "2026-12-05T18:10:10Z",
-        "started_at": "2026-12-05T18:27:02Z"
+        "status": "pending",
+        "created_at": "2026-12-05T19:07:23Z"
       }
     },
     {
@@ -4743,7 +4742,14 @@
       "preferred_agent": "claude",
       "preferred_model": "opus",
       "write_scope": "research/claude/wi098-konstrukce-model.md. Brief: `agent_pool/shared/briefs/WI-098.md`.",
-      "risks": "Návrh modelu je architektonický podklad; ADR z něj vzniká až po rozhodnutí uživatele."
+      "risks": "Návrh modelu je architektonický podklad; ADR z něj vzniká až po rozhodnutí uživatele.",
+      "dispatch": {
+        "job_id": "20261205T190727956743Z_WI-098",
+        "agent": "claude",
+        "model": "opus",
+        "status": "pending",
+        "created_at": "2026-12-05T19:07:27Z"
+      }
     }
   ],
   "pool_path": "agent_pool",
