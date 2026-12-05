@@ -213,3 +213,5 @@
 
 ## Z review WI-084 (2026-12-05)
 - `ZonioRequestStore.CloneUnit` nekopíruje pole WI-084 (worker to obešel přes `ZonioUnitRegistry.CloneUnitWithIdentity`). Sjednotit v reworku WI-084 spolu s `CloneResponse`/`CloneRecord`.
+
+- 2026-12-05 (review WI-086): `ZonioTelemetryTests` `TelemetryMockUpstream.Start` na `FreePort()` občas padá s `HttpListenerException` (2/37 běhů). Oprava: retry jako `MockZonioSpawnUpstream.Start()` (`WorkshopSpawnTests.cs:903`) nebo sdílený helper pro mocky. Ticket podle kapacity.
