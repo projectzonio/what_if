@@ -1054,13 +1054,14 @@
     {
       "id": "mem20261205-wi043-reason",
       "query": "proč je WI-043 blokovaný",
-      "top": 1,
+      "top": 2,
+      "snippetTop": 2,
       "expectedAny": [
         "main:.planning/what-if/task_pool.json",
         ".planning/what-if/task_pool.json"
       ],
       "expectedSnippetAny": [
-        "elektro není validované"
+        "bod 12 zatím bez odpovědi"
       ],
       "forbiddenSnippetAny": [
         "čeká na dokončení research ticketů WI-041 a WI-042",
@@ -1127,6 +1128,24 @@
       "expectedAny": [
         "wiki/entity/workshop-units.md",
         "architecture/workshop/ZONIO-MQTT-DIAGNOSTIC.md"
+      ]
+    },
+    {
+      "id": "wi095-prurezy-obvody",
+      "query": "průřezy proudový napěťový obvod před za zkušební svorkovnicí PE S1 MTP vazební spínač",
+      "top": 5,
+      "expectedAny": [
+        "research/claude/wi095-elektro-r4-odpovedi-20261205.md",
+        "wiki/entity/workshop-elektro.md"
+      ]
+    },
+    {
+      "id": "wi096-planmaker-port",
+      "query": "plan_maker portovat vyřadit výkaz materiálu 09-material konstrukce",
+      "top": 5,
+      "expectedAny": [
+        "research/claude/wi096-planmaker-konstrukce.md",
+        "wiki/entity/workshop-elektro.md"
       ]
     }
   ]

@@ -1,0 +1,11 @@
+{
+  "id": "20261205T181012876504Z_WI-095",
+  "status": "complete",
+  "agent": "claude",
+  "kind": "task",
+  "task": "WI-095",
+  "title": "Elektro R4 (research): zapracovat odpovědi elektrikáře 2026-12-05 (UPS, provoz zdrojů, Solax Ultra, TriplePower, autorita sim, Solax Cloud sim, průřezy) do návrhu R1–R3",
+  "created_at": "2026-12-05T18:10:12Z",
+  "timeout_minutes": 120,
+  "model": "opus"
+}

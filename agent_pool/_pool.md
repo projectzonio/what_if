@@ -4,13 +4,12 @@ Generováno z task_pool.json. Queue není spuštěný OS proces.
 
 ## Stav
 
-{"done": 80, "blocked": 8, "todo": 9}
+{"done": 82, "blocked": 8, "todo": 8}
 
 ## Ready (volné)
 
 - WI-084 — Dílna Zonio: trvalá identita výskytu, revize a readiness (strana What If)
-- WI-095 — Elektro R4 (research): zapracovat odpovědi elektrikáře 2026-12-05 (UPS, provoz zdrojů, Solax Ultra, TriplePower, autorita sim, Solax Cloud sim, průřezy) do návrhu R1–R3
-- WI-096 — Konstrukce (research): plan_maker — použít, portovat, nebo vyřadit pro stavební část What If
+- WI-098 — Konstrukce (research): model stavby domů, sítí a rozvodů nad BuildingSpec a ADR-013 (T3 z WI-096)
 
 ## Rezervace / práce / review / blokery
 
