@@ -31,6 +31,10 @@ sources:
   - tests/WhatIf.Workshop.Server.Tests/WorkshopSpawnTests.cs
   - tools/whatif-workshop/oracle/zonio-spawn-identity.json
   - agent_pool/shared/reviews/WI-084.md
+  - engine-unity/WhatIf/Assets/Scripts/Workshop/Placement/WorkshopCatalogModal.cs
+  - engine-unity/WhatIf/Assets/Scripts/Workshop/Placement/WorkshopPlacementController.cs
+  - tools/whatif-workshop/oracle/spawn-catalog-placement.json
+  - agent_pool/shared/reviews/WI-086.md
 updated: 2026-12-05
 status: provisional
 aliases:
@@ -79,3 +83,7 @@ Hranici pro WI-084 a WI-085 určují §5–§7 dokumentu, opravy na straně Zoni
 ## Identita výskytu, revize a připravenost (`WI-084`)
 `WorkshopSpawnService.cs` přiřazuje každé jednotce `spawnId` (`spn_…`), `definitionId`, `sessionId`, `generation` (run upstreamu) a monotónní `revision`. Mutace `create`/`grab`/`place`/`move`/`release` zvyšují revizi a starou revizi odmítnou; souběžný a opakovaný create s týmž `idempotencyKey` vrátí jednu položku. Migrace starých slotů přiřazuje `spawnId` deterministicky. Stav připravenosti: `mount_accepted` → `mqtt_ready` (s `readinessReason`) → `online`; chybějící, nečitelná nebo stará retained publikace jednotku do `online` nepustí, upstream offline ji shodí na `offline` a reconnect vrátí; akce pro starou generaci vrací 409.
 Past z Rework 1: `ZonioRequestStore.CloneResponse` musí kopírovat všechna pole požadavku, jinak klient (`ConsoleActions.cs`) závodí s `zonio-units-delta` a `//spawn` odpoví bez `spawn=`/`rev=`. `CloneUnit` je jediná klonovací funkce jednotky. Testy `WorkshopSpawnTests.cs`, oracle `zonio-spawn-identity.json` (reviewer 3× PASS, mutant `create-no-listener` FAIL). `chipId` zůstává prázdné, dokud ho `viz` nevystaví (ZONIO-REQ-004). Navazuje [[workshop-qa-lab]].
+
+## Katalog Alt+G, držení a let do slotu (`WI-086`)
+`Alt+G` otevře `WorkshopCatalogModal.cs` (vyhledávání podle typu předmětu a rodiny). `//spawn_id <definitionId>` založí jednotku v držení (`held=true`, `spawnId` hned). `WorkshopPlacementController.cs` zamíří raycastem, vystřelí a animuje let do slotu, kde server umístění potvrdí (`POST /v0/zonio/units/{id}/placement`, `place`/`grab`/`move`/`release-hold`). Obsazený slot vrátí 409 `slot-occupied`, stará revize 409 `revision-mismatch`. `FlightDurationS = 0.35`, `RaycastMaxDist = 80` jsou návrh, nezměřeno.
+Past z Rework 1: `ZonioControlClient.ApplyPlacementIdentity` musí zapsat `spawnId`/`definitionId`/`generation`/`revision` i do uloženého `r.response`, jinak idempotentní replay a `GET /requests/{id}` vrátí `revision=0`. Mezi `fw.mount` a `ConfirmCreatedUnit` drží `ZonioUnitRegistry` rezervaci `simInstanceId`, aby ji `PollObservedAsync` neadoptoval jako druhou jednotku. Oracle `spawn-catalog-placement.json` (reviewer 3× PASS, mutant `catalog-altg-broken` FAIL, `-Upstream none` INVALID RUN). Navazuje [[workshop-qa-lab]].

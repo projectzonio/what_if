@@ -4347,7 +4347,7 @@
       "title": "Dílna: Alt+G, spawn podle definice, držení a vystřelení předmětu",
       "phase": "W3",
       "priority": "P1",
-      "status": "review",
+      "status": "done",
       "dependencies": [
         "WI-084"
       ],
@@ -4401,9 +4401,11 @@
         }
       ],
       "evidence": [
-        "agent_pool/agents/claude/outbox/20261205T200033805946Z_WI-086.md"
+        "agent_pool/agents/claude/outbox/20261205T200033805946Z_WI-086.md",
+        "agent_pool/shared/reviews/WI-086.md"
       ],
-      "evidence_branch": "agent/claude/WI-086"
+      "reviewer": "claude-opus-orchestrator",
+      "reviewed_at": "2026-12-05T21:42:38Z"
     },
     {
       "id": "WI-087",

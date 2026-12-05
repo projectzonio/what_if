@@ -210,3 +210,7 @@
 ## 2026-12-05 — WI-084 schválen
 
 - [[workshop-units]]: nová sekce identita výskytu (`spawnId`, `revision`, `generation`), stavy připravenosti a past `CloneResponse` z Rework 1. `sources:` rozšířeny o `WorkshopSpawnService.cs`, `WorkshopSpawnTests.cs`, oracle `zonio-spawn-identity.json` a review WI-084.
+
+## 2026-12-05 — WI-086 schválen
+
+- [[workshop-units]]: nová sekce katalog Alt+G, držení `//spawn_id` a let do slotu; past replay identity a rezervace `simInstanceId` z Rework 1. `sources:` rozšířeny o `Placement/*`, oracle `spawn-catalog-placement.json` a review WI-086. RAG případ `wi086-catalog-placement`.
