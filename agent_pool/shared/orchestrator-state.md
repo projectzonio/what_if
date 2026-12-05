@@ -3,10 +3,10 @@
 Přepisuje se (ne připisuje) na konci každé relace orchestrátora. Nástroj: `python -X utf8 -I tools/review/trim-handover.py` (limit 12 kB; exit 3 = necommitnutý stav poolu → commitni, pak `--check` = 0). Doslovné verdikty uživatele patří do `decisions/USER_DECISIONS.md`, ne sem.
 
 ## Resume here
-**2026-12-05 ~21:05 (Claude Opus, spuštěno supervizorem; review WI-084 Rework 1):**
-- **WI-084 schválen.** Merge `953bd19`, review `agent_pool/shared/reviews/WI-084.md`. Brány 5/5, `check.ps1` 48/48. Oracle `zonio-spawn-identity.json -Upstream viz` spustil reviewer sám 3× PASS (runy `20261205-205350/-205424/-205458` ve worktree WI-084), mutant `create-no-listener` FAIL, `-Upstream none` INVALID RUN. `CloneResponse` nese pole WI-084, `CloneUnit` je jediná funkce, nový test request identity přes WS/GET/reload. Wiki `workshop-units.md` (sekce WI-084, `sources:`), `workshop-qa-lab.md`, RAG případ `wi084-spawn-identity`.
-- **WI-086 předán** (sonnet/high, GPU, runner auto). Scope rozšířen o `ZonioRequestStore.cs` a `tests/.../WorkshopSpawn*.cs` (past WI-084), brief § „Prepared handoff — 2026-12-05“: oracle `spawn-catalog-placement.json` 3× PASS, mutant FAIL, none INVALID RUN, stará `zonio-spawn-identity.json` dál PASS.
-- Úklid z předchozí relace platí: adresáře worktree WI-078/082 zůstaly (dlouhé cesty), WI-054..076 dál zaregistrované.
+**2026-12-05 ~22:00 (Claude Opus, spuštěno supervizorem; review WI-086):**
+- **WI-086 vrácen do Rework 1** (opus/high, GPU, runner auto; prompt `agent_pool/shared/prompts/WI-086-rework.md`). `orch-check`: 4/5, `check.ps1` 47/48. Oba nové testy WI-086 ve `WhatIf.Workshop.Server.Tests` padly pod zátěží (`p=0, rep=Conflict/accepted`). Samostatně prošly 8× z 8, takže jde o flaky závod. Kořen leží v serverovém kódu z WI-084 (worker ho našel sám): replay placementu ztrácí `revision`/`spawnId` a `PollObservedAsync` adoptuje instanci během create. Ownership brief rozšířen o `ZonioControlClient.cs` a `ZonioUnitRegistry.cs`, návrh opravy (a)–(c) a ověření 20× testy + 2× check jsou v briefu § „Rework 1“. Oracle reviewer nespouštěl, protože brány byly červené.
+- Branch WI-086 má mergnutý `main` (`7299934`). Klientská část (Alt+G, katalog, let, oracle + mutant) zůstává.
+- Úklid z předchozích relací platí: adresáře worktree WI-078/082 zůstaly (dlouhé cesty), WI-054..076 jsou dál zaregistrované.
 
 ### Zonio lookup ledger
 
@@ -17,7 +17,7 @@ Přepisuje se (ne připisuje) na konci každé relace orchestrátora. Nástroj: 
 | Živá shoda spawnu, klientů a FW | **MISS** pro aktuální běh. Handoff dokládá předchozí dílčí cesty. | Další retrieval spouští WI-083 s konkrétní session a rodinou, potom WI-084/WI-085 podle prvního selhání. Zvýraznění routeru použito pro volbu skillu, pracovní postup z `use-zonio-knowledge`, dotažení faktů ze zdrojů. |
 
 ## Stav poolu
-- Běží (předán ~21:00): WI-086. Další připravený není: WI-087 čeká na WI-086, ostatní na uživatele nebo zonio lane.
+- Běží: WI-086 Rework 1 (předán ~22:00). Další připravený není: WI-087 čeká na WI-086, ostatní na uživatele nebo zonio lane.
 - Blokované: WI-043 (bod 12), WI-085/088/089/097 (ZONIO-REQ-005/006/007/004), WI-090 (WI-043). WI-008 a WI-017 se nezměnily.
 
 ## Decisions inbox (user)
@@ -49,7 +49,7 @@ Přepisuje se (ne připisuje) na konci každé relace orchestrátora. Nástroj: 
 - `polyhaven-gravel_ground_01`: re-fetch jen se souhlasem. Záloha `D:/workspace/shared-assets` — fáze 2 ADR-018. Push nic, disk C: nic.
 
 ## Next step
-1. Zreviduj WI-086: `orch-check.py WI-086`, oracle `spawn-catalog-placement.json -Upstream viz` spusť sám 3×, mutant z outboxu FAIL, `-Upstream none` INVALID RUN, `zonio-spawn-identity.json` dál PASS. Ověř, že nová pole requestu/unit kopíruje `ZonioRequestStore.CloneResponse`/`CloneUnit`. Po approve wiki `workshop-units.md` (+ `sources:` Placement) a RAG případ.
+1. Zreviduj WI-086 Rework 1: `orch-check.py WI-086`. Spusť sám `dotnet run --project tests/WhatIf.Workshop.Server.Tests -c Release` 20× (TEMP na D:) s 0 FAIL. Replay `POST /placement` musí vrátit `revision` a `spawnId`. Oracle `spawn-catalog-placement.json -Upstream viz` spusť 3×, mutant `catalog-altg-broken` musí dát FAIL, `-Upstream none` INVALID RUN a `zonio-spawn-identity.json` PASS. Po approve doplň do wiki `workshop-units.md` `sources:` (Placement/**, `WorkshopSpawnTests.cs`, oracle) a RAG případ.
 2. Po WI-086 `done` uvolni WI-087 (brief už obsahuje formát ID otvoru z WI-098). WI-097/085 uvolni až po uzavření ZONIO-REQ-004/005.
 3. Po odpovědích k bodu 12 (přijdou přes Decisions inbox): zapiš je do UD, D-xxx a briefu WI-043. Do scope WI-043 zapracuj WI-095 Z1/§6, WI-096 T1/T2 a R3 z WI-098, pak `pool.py retry WI-043` a handoff. Napiš nový ZONIO-REQ FVE multi-inverter (`follow-ups.md`).
 4. Po odpovědích QK2–QK5: napiš ADR konstrukce (K0) jako `Proposed`/`Accepted` podle verdiktu a založ K1 (`wi098` §3).
