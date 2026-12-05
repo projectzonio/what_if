@@ -4158,7 +4158,7 @@
       "title": "Dílna Zonio P0: živá reprodukce MQTT od herního spawnu po externí příkaz",
       "phase": "W3",
       "priority": "P0",
-      "status": "in_progress",
+      "status": "review",
       "dependencies": [
         "WI-055",
         "WI-056",
@@ -4192,10 +4192,11 @@
         "job_id": "20261205T155709609789Z_WI-083",
         "agent": "claude",
         "model": "sonnet",
-        "status": "running",
+        "status": "complete",
         "created_at": "2026-12-05T15:57:09Z",
         "started_at": "2026-12-05T15:59:51Z",
-        "reworked_at": "2026-12-05T16:27:50Z"
+        "reworked_at": "2026-12-05T16:27:50Z",
+        "completed_at": "2026-12-05T16:39:04Z"
       },
       "history": [
         {
@@ -4215,7 +4216,11 @@
           ],
           "rework": true
         }
-      ]
+      ],
+      "evidence": [
+        "agent_pool/agents/claude/outbox/WI-083.md"
+      ],
+      "evidence_branch": "agent/claude/WI-083"
     },
     {
       "id": "WI-084",
