@@ -1,0 +1,11 @@
+{
+  "id": "20261205T200033805946Z_WI-086",
+  "status": "complete",
+  "agent": "claude",
+  "kind": "task",
+  "task": "WI-086",
+  "title": "Dílna: Alt+G, spawn podle definice, držení a vystřelení předmětu",
+  "created_at": "2026-12-05T20:00:33Z",
+  "timeout_minutes": 120,
+  "model": "sonnet"
+}

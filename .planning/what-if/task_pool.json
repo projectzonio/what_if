@@ -4347,7 +4347,7 @@
       "title": "Dílna: Alt+G, spawn podle definice, držení a vystřelení předmětu",
       "phase": "W3",
       "priority": "P1",
-      "status": "todo",
+      "status": "review",
       "dependencies": [
         "WI-084"
       ],
@@ -4370,7 +4370,20 @@
       "preferred_agent": "claude",
       "preferred_model": "sonnet",
       "write_scope": "`engine-unity/WhatIf/Assets/Scripts/Workshop/Placement/**`, `engine-unity/WhatIf/Assets/Scripts/Workshop/Placement.meta`, `engine-unity/WhatIf/Assets/Scripts/Workshop/Console/ConsoleActions.cs*`, `engine-unity/WhatIf/Assets/Scripts/Workshop/Console/ConsoleCommands.cs*`, `engine-unity/WhatIf/Assets/Scripts/Workshop/Console/ConsoleRegistry.cs*`, `engine-unity/WhatIf/Assets/Scripts/Workshop/WorkshopWalker.cs*`, `engine-unity/WhatIf/Assets/Scripts/Workshop/WorkshopBootstrap.cs*`, `engine-unity/WhatIf/Assets/Scripts/Workshop/WorkshopAutomation.cs*`, `engine-unity/WhatIf/Assets/Scripts/Workshop/FloorBuilder.cs*`, `engine-unity/WhatIf/Assets/Scripts/Workshop/ZonioUnitAssembler.cs*`, `engine-unity/WhatIf/Assets/Scripts/Workshop/ZonioWorkshopClient.cs*`, `src/WhatIf.Workshop.Server/WorkshopSpawn*.cs`, `src/WhatIf.Workshop.Server/WorkshopServerHost.cs`, `src/WhatIf.Workshop.Server/ProtocolModels.cs`, `src/WhatIf.Workshop.Server/ZonioRequestStore.cs`, `tests/WhatIf.Workshop.Server.Tests/WorkshopSpawn*.cs`, `tools/whatif-workshop/oracle/spawn-catalog-placement.json`. Brief: `agent_pool/shared/briefs/WI-086.md`.",
-      "risks": "Čerstvý runtime výsledek je nezměřený. Hranice Zonio a způsob sběru důkazů jsou v briefu."
+      "risks": "Čerstvý runtime výsledek je nezměřený. Hranice Zonio a způsob sběru důkazů jsou v briefu.",
+      "dispatch": {
+        "job_id": "20261205T200033805946Z_WI-086",
+        "agent": "claude",
+        "model": "sonnet",
+        "status": "complete",
+        "created_at": "2026-12-05T20:00:33Z",
+        "started_at": "2026-12-05T20:05:04Z",
+        "completed_at": "2026-12-05T20:38:03Z"
+      },
+      "evidence": [
+        "agent_pool/agents/claude/outbox/20261205T200033805946Z_WI-086.md"
+      ],
+      "evidence_branch": "agent/claude/WI-086"
     },
     {
       "id": "WI-087",
