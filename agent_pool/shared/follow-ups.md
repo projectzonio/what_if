@@ -195,3 +195,4 @@
 
 ## Z pokynu trať v2 (2026-12-02 ~20:30)
 - Propojení trati se 6. patrem (rampa/spirála přes strop, výška stropu, výtah, kolize se střelnicí) — uživatel „klidně propojit 2 patra“ (volitelné); v2 zůstává na 12m patře 5. Ticket až po WI-081 a na pokyn.
+- 2026-12-05 (WI-083 review, pro WI-084): oracle kontrola `uiLog~relay ON` falešně zasáhne první jednotku stejné rodiny, protože po druhém `//spawn` Unity přestaví všechny štítky (`unit label ...` pro všechny jednotky) dřív, než dorazí telemetrie nové jednotky. Kontroly štítků v oracle je potřeba vázat na `{lastUnit}`. Doklad: run `20261205-170855-zonio-mqtt-diag` (FAIL krok 26) ve worktree `claude-WI-083`.
