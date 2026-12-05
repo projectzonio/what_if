@@ -1129,6 +1129,24 @@
         "wiki/entity/workshop-units.md",
         "architecture/workshop/ZONIO-MQTT-DIAGNOSTIC.md"
       ]
+    },
+    {
+      "id": "wi095-prurezy-obvody",
+      "query": "průřezy proudový napěťový obvod před za zkušební svorkovnicí PE S1 MTP vazební spínač",
+      "top": 5,
+      "expectedAny": [
+        "research/claude/wi095-elektro-r4-odpovedi-20261205.md",
+        "wiki/entity/workshop-elektro.md"
+      ]
+    },
+    {
+      "id": "wi096-planmaker-port",
+      "query": "plan_maker portovat vyřadit výkaz materiálu 09-material konstrukce",
+      "top": 5,
+      "expectedAny": [
+        "research/claude/wi096-planmaker-konstrukce.md",
+        "wiki/entity/workshop-elektro.md"
+      ]
     }
   ]
 }
