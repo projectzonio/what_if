@@ -18,6 +18,10 @@ public sealed class WorkshopSpawnRecord
     public long revision = 1;
     public string placementState = "placed";
     public string heldBy = "";
+    public string openingId = "";
+    public string mountId = "";
+    public string parentSpawnId = "";
+    public string parentUnitId = "";
     public ZonioUnitPlacement lastPlacedPlacement = new();
     public string updatedUtc = "";
 }
@@ -103,6 +107,10 @@ public sealed class WorkshopSpawnService
                     revision = unit.revision > 0 ? unit.revision : 1,
                     placementState = placementState,
                     heldBy = unit.heldBy ?? "",
+                    openingId = unit.openingId ?? unit.placement?.openingId ?? "",
+                    mountId = unit.mountId ?? unit.placement?.mountId ?? "",
+                    parentSpawnId = unit.parentSpawnId ?? unit.placement?.parentSpawnId ?? "",
+                    parentUnitId = unit.parentUnitId ?? unit.placement?.parentUnitId ?? "",
                     lastPlacedPlacement = ClonePlacement(unit.placement),
                     updatedUtc = utc
                 };
@@ -175,6 +183,10 @@ public sealed class WorkshopSpawnService
                     revision = 1,
                     placementState = held ? "held" : "placed",
                     heldBy = held ? (string.IsNullOrWhiteSpace(heldBy) ? "player" : heldBy) : "",
+                    openingId = held ? "" : (placement?.openingId ?? ""),
+                    mountId = held ? "" : (placement?.mountId ?? ""),
+                    parentSpawnId = held ? "" : (placement?.parentSpawnId ?? ""),
+                    parentUnitId = held ? "" : (placement?.parentUnitId ?? ""),
                     lastPlacedPlacement = held ? new ZonioUnitPlacement() : ClonePlacement(placement),
                     updatedUtc = utc
                 };
@@ -274,12 +286,16 @@ public sealed class WorkshopSpawnService
                         return true;
                     }
 
-                    if (!string.IsNullOrWhiteSpace(unit.placement?.slotId))
+                    if (!string.IsNullOrWhiteSpace(unit.placement?.slotId) || !string.IsNullOrWhiteSpace(unit.placement?.mountId))
                     {
                         rec.lastPlacedPlacement = ClonePlacement(unit.placement);
                     }
                     rec.placementState = "held";
                     rec.heldBy = effectiveHeldBy;
+                    rec.openingId = "";
+                    rec.mountId = "";
+                    rec.parentSpawnId = "";
+                    rec.parentUnitId = "";
                     rec.revision++;
                     rec.updatedUtc = utc;
                     unit.placement = new ZonioUnitPlacement
@@ -287,6 +303,11 @@ public sealed class WorkshopSpawnService
                         buildingId = unit.placement?.buildingId ?? "",
                         floorIndex = unit.placement?.floorIndex ?? 0,
                         slotId = "",
+                        targetKind = unit.placement?.targetKind ?? "slot",
+                        openingId = "",
+                        mountId = "",
+                        parentSpawnId = "",
+                        parentUnitId = "",
                         x = unit.placement?.x ?? 0,
                         y = unit.placement?.y ?? 0,
                         z = unit.placement?.z ?? 0,
@@ -296,15 +317,19 @@ public sealed class WorkshopSpawnService
 
                 case "place":
                 case "move":
-                    if (newPlacement == null || string.IsNullOrWhiteSpace(newPlacement.slotId))
+                    if (newPlacement == null || (string.IsNullOrWhiteSpace(newPlacement.slotId) && string.IsNullOrWhiteSpace(newPlacement.mountId)))
                     {
                         errorStatus = 422;
                         errorCode = "missing-slot";
-                        errorMessage = $"Operation '{operation}' requires placement.slotId.";
+                        errorMessage = $"Operation '{operation}' requires placement.slotId or placement.mountId.";
                         return false;
                     }
                     rec.placementState = "placed";
                     rec.heldBy = "";
+                    rec.openingId = newPlacement.openingId ?? "";
+                    rec.mountId = newPlacement.mountId ?? "";
+                    rec.parentSpawnId = newPlacement.parentSpawnId ?? "";
+                    rec.parentUnitId = newPlacement.parentUnitId ?? "";
                     rec.lastPlacedPlacement = ClonePlacement(newPlacement);
                     rec.revision++;
                     rec.updatedUtc = utc;
@@ -321,19 +346,23 @@ public sealed class WorkshopSpawnService
                         return true;
                     }
 
-                    ZonioUnitPlacement? restore = (newPlacement != null && !string.IsNullOrWhiteSpace(newPlacement.slotId))
+                    ZonioUnitPlacement? restore = (newPlacement != null && (!string.IsNullOrWhiteSpace(newPlacement.slotId) || !string.IsNullOrWhiteSpace(newPlacement.mountId)))
                         ? newPlacement
-                        : (!string.IsNullOrWhiteSpace(rec.lastPlacedPlacement?.slotId) ? rec.lastPlacedPlacement : null);
+                        : ((!string.IsNullOrWhiteSpace(rec.lastPlacedPlacement?.slotId) || !string.IsNullOrWhiteSpace(rec.lastPlacedPlacement?.mountId)) ? rec.lastPlacedPlacement : null);
                     if (restore == null)
                     {
                         errorStatus = 422;
                         errorCode = "missing-slot";
-                        errorMessage = $"Unit '{unit.unitId}' has no previous slot to restore on release-hold.";
+                        errorMessage = $"Unit '{unit.unitId}' has no previous slot or mount to restore on release-hold.";
                         return false;
                     }
 
                     rec.placementState = "placed";
                     rec.heldBy = "";
+                    rec.openingId = restore.openingId ?? "";
+                    rec.mountId = restore.mountId ?? "";
+                    rec.parentSpawnId = restore.parentSpawnId ?? "";
+                    rec.parentUnitId = restore.parentUnitId ?? "";
                     rec.lastPlacedPlacement = ClonePlacement(restore);
                     rec.revision++;
                     rec.updatedUtc = utc;
@@ -386,9 +415,17 @@ public sealed class WorkshopSpawnService
         unit.revision = rec.revision;
         unit.placementState = rec.placementState;
         unit.heldBy = rec.heldBy;
+        unit.openingId = rec.openingId ?? "";
+        unit.mountId = rec.mountId ?? "";
+        unit.parentSpawnId = rec.parentSpawnId ?? "";
+        unit.parentUnitId = rec.parentUnitId ?? "";
         if (string.Equals(rec.placementState, "held", StringComparison.Ordinal) && unit.placement != null)
         {
             unit.placement.slotId = "";
+            unit.placement.openingId = "";
+            unit.placement.mountId = "";
+            unit.placement.parentSpawnId = "";
+            unit.placement.parentUnitId = "";
         }
     }
 
@@ -463,6 +500,10 @@ public sealed class WorkshopSpawnService
         revision = r.revision > 0 ? r.revision : 1,
         placementState = string.IsNullOrWhiteSpace(r.placementState) ? "placed" : r.placementState,
         heldBy = r.heldBy ?? "",
+        openingId = r.openingId ?? "",
+        mountId = r.mountId ?? "",
+        parentSpawnId = r.parentSpawnId ?? "",
+        parentUnitId = r.parentUnitId ?? "",
         lastPlacedPlacement = ClonePlacement(r.lastPlacedPlacement),
         updatedUtc = r.updatedUtc ?? ""
     };
@@ -474,6 +515,11 @@ public sealed class WorkshopSpawnService
             buildingId = p.buildingId ?? "",
             floorIndex = p.floorIndex,
             slotId = p.slotId ?? "",
+            targetKind = string.IsNullOrWhiteSpace(p.targetKind) ? "slot" : p.targetKind,
+            openingId = p.openingId ?? "",
+            mountId = p.mountId ?? "",
+            parentSpawnId = p.parentSpawnId ?? "",
+            parentUnitId = p.parentUnitId ?? "",
             x = p.x,
             y = p.y,
             z = p.z,

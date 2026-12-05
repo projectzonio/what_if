@@ -225,9 +225,28 @@ namespace WhatIf.Workshop.Client
             r.Succeed((string.IsNullOrEmpty(uid) ? "(id neznámé)" : uid) + " " + fam.id + " " + slot.id + extra);
         }
 
-        /// <summary>//spawn_id: creates a held unit from a definitionId or familyId without occupying a slot yet (WI-086).</summary>
+        /// <summary>//spawn_id: creates a held unit or fixture from a definitionId or familyId without occupying a slot yet (WI-086/WI-087).</summary>
         public IEnumerator SpawnHeld(string definitionKey, ActionResult r)
         {
+            if (_boot.Floor == null || _boot.Header == null) { r.Fail("patro ještě není načtené"); yield break; }
+
+            if (TryResolveFixtureDefinition(definitionKey, out string fxDefId))
+            {
+                if (Zonio == null) { r.Fail("Zonio klient neběží"); yield break; }
+                HttpResult<WorkshopFixtureResponse> fxRes = null;
+                bool fxPosted = false;
+                Zonio.CreateHeldFixture(fxDefId, _boot.Floor, _boot.Header.id, "player", null, x => { fxRes = x; fxPosted = true; });
+                yield return WaitPosted(() => fxPosted);
+                if (fxRes == null) { r.Fail("server neodpověděl"); yield break; }
+                if (!fxRes.Ok || fxRes.Body == null) { r.Fail(DescribeFixtureHttpError(fxRes)); yield break; }
+                var b = fxRes.Body;
+                r.UnitId = b.spawnId;
+                r.SpawnId = b.spawnId;
+                r.Revision = b.revision;
+                r.Succeed("held " + b.spawnId + " def=" + b.definitionId + " spawn=" + b.spawnId + " rev=" + b.revision);
+                yield break;
+            }
+
             string gate = GateError(true);
             if (gate != null) { r.Fail(gate); yield break; }
             if (!ResolveDefinition(definitionKey, out ZonioUnitFamilyDef fam, out string defId, out string err))
@@ -235,7 +254,6 @@ namespace WhatIf.Workshop.Client
                 r.Fail(err);
                 yield break;
             }
-            if (_boot.Floor == null || _boot.Header == null) { r.Fail("patro ještě není načtené"); yield break; }
 
             bool provision = fam.requiresGateProvisioning || string.Equals(fam.mode, "gate", StringComparison.OrdinalIgnoreCase);
             HttpResult<ZonioAssemblyRequestResponse> res = null;
@@ -248,6 +266,136 @@ namespace WhatIf.Workshop.Client
             r.UnitId = uid; r.SpawnId = sid; r.Revision = rev;
             string extra = !string.IsNullOrEmpty(sid) ? " spawn=" + sid + (rev > 0 ? " rev=" + rev : "") : "";
             r.Succeed("held " + (string.IsNullOrEmpty(uid) ? "(id neznámé)" : uid) + " def=" + defId + extra);
+        }
+
+        public static bool TryResolveFixtureDefinition(string key, out string canonicalDefinitionId)
+        {
+            canonicalDefinitionId = "";
+            if (string.IsNullOrEmpty(key)) return false;
+            switch (key.Trim().ToLowerInvariant())
+            {
+                case "window":
+                case "window.facade.v0":
+                    canonicalDefinitionId = "window.facade.v0";
+                    return true;
+                case "luminaire":
+                case "luminaire.ceiling.v0":
+                case "fixture.luminaire.v0":
+                    canonicalDefinitionId = "luminaire.ceiling.v0";
+                    return true;
+                case "touch_anchor":
+                case "touch_anchor.wall.v0":
+                case "wall_touch":
+                    canonicalDefinitionId = "touch_anchor.wall.v0";
+                    return true;
+                default:
+                    return false;
+            }
+        }
+
+        public IEnumerator MutateFixturePlacement(
+            string spawnId,
+            string operation,
+            string targetKind,
+            string openingId,
+            string slotId,
+            double x,
+            double y,
+            double z,
+            double yawDeg,
+            long expectedRevision,
+            ActionResult r)
+        {
+            if (Zonio == null) { r.Fail("Zonio klient neběží"); yield break; }
+            if (_boot.Floor == null || _boot.Header == null) { r.Fail("patro ještě není načtené"); yield break; }
+            HttpResult<WorkshopFixtureResponse> res = null;
+            bool posted = false;
+            Zonio.MutateFixturePlacement(spawnId, operation, targetKind, openingId, slotId, _boot.Header.id, _boot.Floor.index, x, y, z, yawDeg, expectedRevision, "player", null, v => { res = v; posted = true; });
+            yield return WaitPosted(() => posted);
+            if (res == null) { r.Fail("server neodpověděl"); yield break; }
+            if (!res.Ok || res.Body == null) { r.Fail(DescribeFixtureHttpError(res)); yield break; }
+            var b = res.Body;
+            r.UnitId = b.spawnId;
+            r.SpawnId = b.spawnId;
+            r.Revision = b.revision;
+            r.SlotId = !string.IsNullOrEmpty(openingId) ? openingId : slotId;
+            r.Succeed(operation + " " + b.spawnId + " spawn=" + b.spawnId + " rev=" + b.revision);
+        }
+
+        public IEnumerator MutatePlacementToAnchor(
+            string unitOrSpawnKey,
+            string operation,
+            string targetKind,
+            string openingId,
+            string mountId,
+            string parentSpawnId,
+            double x,
+            double y,
+            double z,
+            double yawDeg,
+            long expectedRevision,
+            ActionResult r)
+        {
+            string gate = GateError(true);
+            if (gate != null) { r.Fail(gate); yield break; }
+            var u = FindUnitOrSpawn(unitOrSpawnKey, out string err);
+            if (u == null) { r.Fail(err); yield break; }
+            if (_boot.Floor == null || _boot.Header == null) { r.Fail("patro ještě není načtené"); yield break; }
+
+            long revToSend = expectedRevision > 0 ? expectedRevision : u.revision;
+            HttpResult<ZonioAssemblyRequestResponse> res = null;
+            bool posted = false;
+            Zonio.MutatePlacementToAnchor(
+                u.unitId,
+                operation,
+                targetKind,
+                openingId,
+                mountId,
+                parentSpawnId,
+                _boot.Header.id,
+                _boot.Floor.index,
+                x, y, z, yawDeg,
+                "player",
+                revToSend,
+                u.generation ?? "",
+                null,
+                v => { res = v; posted = true; });
+            yield return WaitPosted(() => posted);
+            yield return Await(res, r);
+            if (!r.Ok) yield break;
+            ExtractIdentity(r, out string uid, out string sid, out long newRev);
+            if (string.IsNullOrEmpty(uid)) uid = u.unitId;
+            if (string.IsNullOrEmpty(sid)) sid = u.spawnId;
+            r.UnitId = uid;
+            r.SpawnId = sid;
+            r.Revision = newRev;
+            r.SlotId = !string.IsNullOrEmpty(mountId) ? mountId : openingId;
+            r.Succeed(operation + " " + uid + " " + r.SlotId + " spawn=" + sid + (newRev > 0 ? " rev=" + newRev : ""));
+        }
+
+        public IEnumerator GrabOrReleaseByKey(string key, string operation, ActionResult r)
+        {
+            var u = FindUnitOrSpawn(key, out _);
+            if (u != null)
+            {
+                yield return MutatePlacement(u.unitId, operation, null, 0, r);
+                yield break;
+            }
+            var fx = Zonio != null ? Zonio.FindFixture(key) : null;
+            if (fx != null)
+            {
+                yield return MutateFixturePlacement(fx.spawnId, operation, "", "", "", 0, 0, 0, 0, fx.revision, r);
+                yield break;
+            }
+            r.Fail("neznámý výskyt '" + key + "' (//units)");
+        }
+
+        static string DescribeFixtureHttpError(HttpResult<WorkshopFixtureResponse> res)
+        {
+            string raw = res.Error ?? ("HTTP " + res.Status);
+            string code = JsonField(raw, "error"), msg = JsonField(raw, "message");
+            if (code.Length == 0) return raw;
+            return code + (msg.Length > 0 ? ": " + msg : "");
         }
 
         /// <summary>Authoritative placement mutation (grab / place / move / release-hold) via WI-084 endpoint.</summary>
@@ -350,13 +498,28 @@ namespace WhatIf.Workshop.Client
             return false;
         }
 
-        /// <summary>//remove: removes the bridge links of the unit first (the server only removes link_bridge links, and a link left on a removed unit was the WI-055 finding), then the unit.</summary>
+        /// <summary>//remove: removes the bridge links of the unit first (the server only removes link_bridge links, and a link left on a removed unit was the WI-055 finding), then the unit (or fixture).</summary>
         public IEnumerator Remove(string unitKey, ActionResult r)
         {
+            var fx = Zonio != null ? Zonio.FindFixture(unitKey) : null;
+            if (fx != null)
+            {
+                HttpResult<WorkshopFixtureResponse> fxRes = null;
+                bool fxPosted = false;
+                Zonio.RemoveFixture(fx.spawnId, "unity-console", null, x => { fxRes = x; fxPosted = true; });
+                yield return WaitPosted(() => fxPosted);
+                if (fxRes == null) { r.Fail("server neodpověděl"); yield break; }
+                if (!fxRes.Ok || fxRes.Body == null) { r.Fail(DescribeFixtureHttpError(fxRes)); yield break; }
+                r.UnitId = fx.spawnId;
+                r.SpawnId = fx.spawnId;
+                r.Succeed("odebráno " + fx.spawnId);
+                yield break;
+            }
+
             string gate = GateError(true);
             if (gate != null) { r.Fail(gate); yield break; }
             string err;
-            var u = FindUnit(unitKey, out err);
+            var u = FindUnitOrSpawn(unitKey, out err);
             if (u == null) { r.Fail(err); yield break; }
             string uid = u.unitId;
 

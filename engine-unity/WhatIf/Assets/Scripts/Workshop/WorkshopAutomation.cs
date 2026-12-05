@@ -685,7 +685,7 @@ namespace WhatIf.Workshop.Client
                 Boot.FlattenKartTrack = true;
                 detail = "MUTANT kart-track-flat applied (all centerlineY = 0, no bridges, no barriers)";
             }
-            else if (mutant == "placement-ignore-slot" || mutant == "values-ignore-telemetry" || mutant == "dash-empty" || mutant == "empty-data" || mutant == "catalog-altg-broken")
+            else if (mutant == "placement-ignore-slot" || mutant == "values-ignore-telemetry" || mutant == "dash-empty" || mutant == "empty-data" || mutant == "catalog-altg-broken" || mutant == "blind-ignore-stop" || mutant == "fixture-wrong-window")
             {
                 detail = "MUTANT " + mutant + " delegated via WHATIF_ORACLE_MUTANT";
             }
@@ -769,6 +769,7 @@ namespace WhatIf.Workshop.Client
             if (con == null) { _stepOutcome = StepOutcome.Invalid; _stepDetail = "no console in this client"; return; }
             bool missing = false;
             string text = Fill(Fill(Fill(Fill(st.text ?? "", "{lastUnit}", con.LastUnitId, ref missing), "{prevUnit}", con.PrevUnitId, ref missing), "{lastLink}", con.LastLinkId, ref missing), "{lastSlot}", con.LastSlot, ref missing);
+            text = ReplaceFixtureAndFamilyPlaceholders(text, ref missing);
             if (missing) { _stepOutcome = StepOutcome.Invalid; _stepDetail = "placeholder without value in '" + st.text + "' (no previous command answered that id)"; return; }
             if (Boot.CatalogModal != null && Boot.CatalogModal.IsOpen)
             {
@@ -1041,6 +1042,11 @@ namespace WhatIf.Workshop.Client
                     }
                 case "heldSpawnId": return CmpStr(Boot.Placement != null ? Boot.Placement.ActiveHeldSpawnId : "", op, val, out actual);
                 case "aimedSlot": return CmpStr(Boot.Placement != null ? Boot.Placement.AimedSlotId : "", op, val, out actual);
+                case "aimedTarget": return CmpStr(Boot.Placement != null ? Boot.Placement.AimedTargetId : "", op, ReplaceUnitPlaceholders(val), out actual);
+                case "aimedTargetKind": return CmpStr(Boot.Placement != null ? Boot.Placement.AimedTargetKind : "", op, val, out actual);
+                case "aimedCompatible": return CmpStr(Boot.Placement != null && Boot.Placement.AimedTargetCompatible ? "true" : "false", op, val, out actual);
+                case "fixtureCount":
+                    return CmpInt(z != null && z.CurrentMounts != null && z.CurrentMounts.fixtures != null ? z.CurrentMounts.fixtures.Length : 0, op, val, out actual);
                 case "popupOpen": return CmpStr(Boot.Console != null && Boot.Console.PopupOpen ? "true" : "false", op, val, out actual);
                 case "popupTitle": return CmpStr(Boot.Console != null ? Boot.Console.PopupTitle : "", op, val, out actual);
                 case "inputText": return CmpStr(Boot.Console != null ? Boot.Console.InputText : "", op, val, out actual);
@@ -1080,7 +1086,7 @@ namespace WhatIf.Workshop.Client
                     {
                         if (Boot.Console == null) { actual = "no console"; return -1; }
                         if (op != "~") { actual = "popup supports only ~"; return -1; }
-                        bool hit = Boot.Console.PopupContains(val);
+                        bool hit = Boot.Console.PopupContains(ReplaceUnitPlaceholders(val));
                         actual = hit ? "found" : (Boot.Console.PopupOpen ? "not in " + Boot.Console.PopupLineCount + " popup lines" : "(no popup open)");
                         return hit ? 1 : 0;
                     }
@@ -1090,7 +1096,7 @@ namespace WhatIf.Workshop.Client
                         if (Boot.Console == null) { actual = "no console"; return -1; }
                         if (op != "~") { actual = "chat supports only ~"; return -1; }
                         int fresh = Math.Min(ConsoleChat.Capacity, Boot.Console.Chat.Total - _chatAtClick);
-                        bool hit = Boot.Console.Chat.Contains(val, fresh);
+                        bool hit = Boot.Console.Chat.Contains(ReplaceUnitPlaceholders(val), fresh);
                         actual = hit ? "found" : "not in " + fresh + " new chat lines";
                         return hit ? 1 : 0;
                     }
@@ -1100,7 +1106,7 @@ namespace WhatIf.Workshop.Client
                         if (string.IsNullOrEmpty(p) || !File.Exists(p)) { actual = "server log not available (--oracle-server-log " + (p ?? "unset") + ")"; return -1; }
                         if (op != "~") { actual = "serverLog supports only ~"; return -1; }
                         string tail = ReadFrom(p, _srvLogPosAtClick);
-                        bool hit = tail.IndexOf(val, StringComparison.Ordinal) >= 0;
+                        bool hit = tail.IndexOf(ReplaceUnitPlaceholders(val), StringComparison.Ordinal) >= 0;
                         actual = hit ? "found" : "not in " + tail.Length + " new bytes";
                         return hit ? 1 : 0;
                     }
@@ -1110,7 +1116,7 @@ namespace WhatIf.Workshop.Client
                         if (string.IsNullOrEmpty(p) || !File.Exists(p)) { actual = "UI log not available"; return -1; }
                         if (op != "~") { actual = "uiLog supports only ~"; return -1; }
                         string tail = ReadFrom(p, _uiLogPosAtClick);
-                        bool hit = tail.IndexOf(val, StringComparison.Ordinal) >= 0;
+                        bool hit = tail.IndexOf(ReplaceUnitPlaceholders(val), StringComparison.Ordinal) >= 0;
                         actual = hit ? "found" : "not in " + tail.Length + " new bytes";
                         return hit ? 1 : 0;
                     }
@@ -1164,6 +1170,65 @@ namespace WhatIf.Workshop.Client
                 if (u == null) { actual = why; return 0; }
                 return CmpStr(u.placementState, op, val, out actual);
             }
+            if (key.StartsWith("fixtureState(", StringComparison.Ordinal) && key.EndsWith(")", StringComparison.Ordinal))
+            {
+                string id = ReplaceUnitPlaceholders(key.Substring(13, key.Length - 14));
+                var fx = z != null ? z.FindFixture(id) : null;
+                if (fx == null) { actual = "fixture '" + id + "' not found"; return 0; }
+                return CmpStr(fx.placementState, op, val, out actual);
+            }
+            if (key.StartsWith("fixtureOpening(", StringComparison.Ordinal) && key.EndsWith(")", StringComparison.Ordinal))
+            {
+                string id = ReplaceUnitPlaceholders(key.Substring(15, key.Length - 16));
+                var fx = z != null ? z.FindFixture(id) : null;
+                if (fx == null) { actual = "fixture '" + id + "' not found"; return 0; }
+                return CmpStr(fx.openingId, op, val, out actual);
+            }
+            if (key.StartsWith("unitMount(", StringComparison.Ordinal) && key.EndsWith(")", StringComparison.Ordinal))
+            {
+                string id = ReplaceUnitPlaceholders(key.Substring(10, key.Length - 11));
+                if (z == null || !z.TryGetUnitMount(id, out var m) || m == null) { actual = "no mount for '" + id + "'"; return 0; }
+                return CmpStr(m.mountId, op, ReplaceUnitPlaceholders(val), out actual);
+            }
+            if (key.StartsWith("unitParent(", StringComparison.Ordinal) && key.EndsWith(")", StringComparison.Ordinal))
+            {
+                string id = ReplaceUnitPlaceholders(key.Substring(11, key.Length - 12));
+                if (z == null || !z.TryGetUnitMount(id, out var m) || m == null) { actual = "no parent for '" + id + "'"; return 0; }
+                return CmpStr(m.parentSpawnId, op, ReplaceUnitPlaceholders(val), out actual);
+            }
+            if (key.StartsWith("blindPos(", StringComparison.Ordinal) && key.EndsWith(")", StringComparison.Ordinal))
+            {
+                string id = ReplaceUnitPlaceholders(key.Substring(9, key.Length - 10));
+                if (Boot.Placement == null || Boot.Placement.FixtureManager == null
+                    || !Boot.Placement.FixtureManager.TryGetBlindVisualState(id, out float vPos, out _, out _, out _, out _, out _))
+                {
+                    actual = "no blind state for '" + id + "'";
+                    return 0;
+                }
+                return CmpFloat(vPos, op, val, out actual);
+            }
+            if (key.StartsWith("blindConfirmedPos(", StringComparison.Ordinal) && key.EndsWith(")", StringComparison.Ordinal))
+            {
+                string id = ReplaceUnitPlaceholders(key.Substring(18, key.Length - 19));
+                if (Boot.Placement == null || Boot.Placement.FixtureManager == null
+                    || !Boot.Placement.FixtureManager.TryGetBlindVisualState(id, out _, out float cPos, out _, out _, out _, out _))
+                {
+                    actual = "no blind state for '" + id + "'";
+                    return 0;
+                }
+                return CmpFloat(cPos, op, val, out actual);
+            }
+            if (key.StartsWith("blindMotion(", StringComparison.Ordinal) && key.EndsWith(")", StringComparison.Ordinal))
+            {
+                string id = ReplaceUnitPlaceholders(key.Substring(12, key.Length - 13));
+                if (Boot.Placement == null || Boot.Placement.FixtureManager == null
+                    || !Boot.Placement.FixtureManager.TryGetBlindVisualState(id, out _, out _, out _, out string mot, out _, out _))
+                {
+                    actual = "no blind state for '" + id + "'";
+                    return 0;
+                }
+                return CmpStr(mot, op, val, out actual);
+            }
             if (key.StartsWith("text(", StringComparison.Ordinal) && key.EndsWith(")", StringComparison.Ordinal))
             {
                 // several Texts may share a path (the build panel has five "SelText" rows): met when ANY of them matches
@@ -1186,17 +1251,67 @@ namespace WhatIf.Workshop.Client
             return -1;
         }
 
+        readonly List<string> _trackedWins = new List<string>();
+        readonly List<string> _trackedLums = new List<string>();
+        readonly List<string> _trackedTouches = new List<string>();
+        readonly List<string> _trackedBlinds = new List<string>();
+        readonly List<string> _trackedLights = new List<string>();
+
+        void RefreshTrackedIds()
+        {
+            var z = Boot != null ? Boot.Zonio : null;
+            if (z == null) return;
+            if (z.CurrentMounts != null && z.CurrentMounts.fixtures != null)
+            {
+                for (int i = 0; i < z.CurrentMounts.fixtures.Length; i++)
+                {
+                    var f = z.CurrentMounts.fixtures[i];
+                    if (f == null || string.IsNullOrEmpty(f.spawnId)) continue;
+                    if (string.Equals(f.kind, "window", StringComparison.Ordinal) && !_trackedWins.Contains(f.spawnId)) _trackedWins.Add(f.spawnId);
+                    else if (string.Equals(f.kind, "luminaire", StringComparison.Ordinal) && !_trackedLums.Contains(f.spawnId)) _trackedLums.Add(f.spawnId);
+                    else if (string.Equals(f.kind, "touch_anchor", StringComparison.Ordinal) && !_trackedTouches.Contains(f.spawnId)) _trackedTouches.Add(f.spawnId);
+                }
+            }
+            for (int i = 0; i < z.Units.Count; i++)
+            {
+                var u = z.Units[i];
+                if (u == null || string.IsNullOrEmpty(u.unitId) || string.Equals(u.lifecycleState, "removed", StringComparison.OrdinalIgnoreCase)) continue;
+                if (string.Equals(u.family, "blind", StringComparison.OrdinalIgnoreCase) && !_trackedBlinds.Contains(u.unitId)) _trackedBlinds.Add(u.unitId);
+                else if (string.Equals(u.family, "light", StringComparison.OrdinalIgnoreCase) && !_trackedLights.Contains(u.unitId)) _trackedLights.Add(u.unitId);
+            }
+        }
+
+        string ReplaceFixtureAndFamilyPlaceholders(string text, ref bool missing)
+        {
+            RefreshTrackedIds();
+            string s = text;
+            s = Fill(s, "{win1}", _trackedWins.Count >= 1 ? _trackedWins[0] : "", ref missing);
+            s = Fill(s, "{win2}", _trackedWins.Count >= 2 ? _trackedWins[1] : "", ref missing);
+            s = Fill(s, "{lum1}", _trackedLums.Count >= 1 ? _trackedLums[0] : "", ref missing);
+            s = Fill(s, "{touch1}", _trackedTouches.Count >= 1 ? _trackedTouches[0] : "", ref missing);
+            s = Fill(s, "{blind1}", _trackedBlinds.Count >= 1 ? _trackedBlinds[0] : "", ref missing);
+            s = Fill(s, "{light1}", _trackedLights.Count >= 1 ? _trackedLights[0] : "", ref missing);
+            return s;
+        }
+
+        string ReplaceUnitPlaceholders(string raw)
+        {
+            string s = raw ?? "";
+            var con = Boot != null ? Boot.Console : null;
+            if (con != null)
+            {
+                s = s.Replace("{lastUnit}", con.LastUnitId ?? "").Replace("{prevUnit}", con.PrevUnitId ?? "");
+            }
+            bool ignored = false;
+            return ReplaceFixtureAndFamilyPlaceholders(s, ref ignored);
+        }
+
         ZonioUnitDescriptor ResolveOracleUnit(string rawId, out string why)
         {
             why = "";
             var z = Boot.Zonio;
             if (z == null) { why = "no Zonio client"; return null; }
-            string id = rawId ?? "";
-            var con = Boot.Console;
-            if (con != null)
-            {
-                id = id.Replace("{lastUnit}", con.LastUnitId ?? "").Replace("{prevUnit}", con.PrevUnitId ?? "");
-            }
+            string id = ReplaceUnitPlaceholders(rawId);
             if (string.IsNullOrEmpty(id)) { why = "empty unit id"; return null; }
             for (int i = 0; i < z.Units.Count; i++)
             {

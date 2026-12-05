@@ -1,0 +1,232 @@
+{
+  "schema": "wi055-oracle-1",
+  "name": "zone-fixture-mounts",
+  "description": "WI-087 outcome oracle: Alt+G & //spawn_id for two adjacent windows in semantic openings, ceiling luminaire with relay inside, wall touch anchor placeholder, blind mounted on window 1 (window 2 untouched), incompatible target & collision & has-dependents rejections, and blind position/STOP matching native FW.",
+  "timeoutS": 300,
+  "requires": ["reality1", "upstreamLive", "canAssemble"],
+  "steps": [
+    { "type": "waitReady", "timeoutS": 90 },
+
+    { "type": "key", "key": "Alt+G", "note": "Open Alt+G catalog and spawn window.facade.v0 into hand" },
+    { "type": "expect", "timeoutS": 5, "checks": [
+        "catalogOpen=true",
+        "cursor=unlocked",
+        "text(CatalogPanel/CatalogList/CatalogItem_window.facade.v0/Label)~Okno",
+        "text(CatalogPanel/CatalogList/CatalogItem_luminaire.ceiling.v0/Label)~Svítidlo",
+        "text(CatalogPanel/CatalogList/CatalogItem_touch_anchor.wall.v0/Label)~kotva" ] },
+    { "type": "click", "path": "CatalogItem_window.facade.v0", "nth": 0 },
+    { "type": "expect", "timeoutS": 15, "checks": [
+        "catalogOpen=false",
+        "cursor=locked",
+        "heldSpawnId!=empty",
+        "fixtureCount=1" ] },
+
+    { "type": "teleport", "x": 4.0, "z": 5.0, "yaw": 180, "pitch": -10, "note": "Aim at south opening 1 (x=4, z=0)" },
+    { "type": "expect", "timeoutS": 3, "checks": [
+        "aimedTargetKind=opening",
+        "aimedTarget=gen:building.skyscraper.v0:opening:f0:south:x4:z0" ] },
+    { "type": "key", "key": "Mouse0" },
+    { "type": "expect", "timeoutS": 15, "checks": [
+        "uiLog~placement confirmed fixture=",
+        "serverLog~POST /v0/workshop/fixtures/",
+        "fixtureState({win1})=placed",
+        "fixtureOpening({win1})=gen:building.skyscraper.v0:opening:f0:south:x4:z0" ] },
+
+    { "type": "key", "key": "Return", "note": "Spawn second adjacent window via //spawn_id" },
+    { "type": "expect", "timeoutS": 3, "checks": [ "consoleOpen=true" ] },
+    { "type": "type", "text": "//spawn_id window.facade.v0" },
+    { "type": "key", "key": "Return" },
+    { "type": "expect", "timeoutS": 15, "checks": [
+        "chat~OK held",
+        "fixtureCount=2",
+        "fixtureState({win2})=held" ] },
+    { "type": "key", "key": "Escape" },
+    { "type": "expect", "timeoutS": 3, "checks": [ "consoleOpen=false", "cursor=locked" ] },
+
+    { "type": "teleport", "x": 7.0, "z": 5.0, "yaw": 180, "pitch": -10, "note": "Aim near boundary inside occupied opening 1 -> 409 collision" },
+    { "type": "expect", "timeoutS": 3, "checks": [ "aimedTarget=gen:building.skyscraper.v0:opening:f0:south:x4:z0" ] },
+    { "type": "key", "key": "Mouse0" },
+    { "type": "expect", "timeoutS": 15, "checks": [
+        "uiLog~placement rejected fixture=",
+        "serverLog~/placement status=409",
+        "fixtureState({win2})=held" ] },
+
+    { "type": "teleport", "x": 12.0, "z": 5.0, "yaw": 180, "pitch": -10, "note": "Aim at adjacent free opening 2 (x=12, z=0)" },
+    { "type": "expect", "timeoutS": 3, "checks": [
+        "aimedTargetKind=opening",
+        "aimedTarget=gen:building.skyscraper.v0:opening:f0:south:x12:z0" ] },
+    { "type": "key", "key": "Mouse0" },
+    { "type": "expect", "timeoutS": 15, "checks": [
+        "uiLog~placement confirmed fixture=",
+        "fixtureState({win2})=placed",
+        "fixtureOpening({win2})=gen:building.skyscraper.v0:opening:f0:south:x12:z0" ] },
+
+    { "type": "key", "key": "Return", "note": "Spawn ceiling luminaire" },
+    { "type": "expect", "timeoutS": 3, "checks": [ "consoleOpen=true" ] },
+    { "type": "type", "text": "//spawn_id luminaire.ceiling.v0" },
+    { "type": "key", "key": "Return" },
+    { "type": "expect", "timeoutS": 15, "checks": [
+        "chat~OK held",
+        "fixtureCount=3",
+        "fixtureState({lum1})=held" ] },
+    { "type": "key", "key": "Escape" },
+    { "type": "expect", "timeoutS": 3, "checks": [ "consoleOpen=false", "cursor=locked" ] },
+
+    { "type": "teleport", "x": 10.0, "z": 12.0, "yaw": 0, "pitch": -70, "note": "Place luminaire on ceiling" },
+    { "type": "expect", "timeoutS": 3, "checks": [ "aimedTargetKind=ceiling" ] },
+    { "type": "key", "key": "Mouse0" },
+    { "type": "expect", "timeoutS": 15, "checks": [
+        "uiLog~placement confirmed fixture=",
+        "fixtureState({lum1})=placed" ] },
+
+    { "type": "key", "key": "Return", "note": "Spawn light relay and verify incompatible window rejection then mount inside luminaire" },
+    { "type": "expect", "timeoutS": 3, "checks": [ "consoleOpen=true" ] },
+    { "type": "type", "text": "//spawn_id light" },
+    { "type": "key", "key": "Return" },
+    { "type": "expect", "timeoutS": 60, "checks": [
+        "unitsDelta=1",
+        "chat~OK held",
+        "unitPlacementState({light1})=held" ] },
+    { "type": "key", "key": "Escape" },
+    { "type": "expect", "timeoutS": 3, "checks": [ "consoleOpen=false", "cursor=locked" ] },
+
+    { "type": "teleport", "x": 4.0, "z": 5.0, "yaw": 180, "pitch": -10, "note": "Aim light at window anchor -> 422 incompatible-target" },
+    { "type": "expect", "timeoutS": 3, "checks": [ "aimedTarget={win1}:blind", "aimedCompatible=false" ] },
+    { "type": "key", "key": "Mouse0" },
+    { "type": "expect", "timeoutS": 15, "checks": [
+        "uiLog~placement rejected unit=",
+        "serverLog~/placement status=422",
+        "unitPlacementState({light1})=held" ] },
+
+    { "type": "teleport", "x": 10.0, "z": 12.0, "yaw": 0, "pitch": -70, "note": "Mount light relay inside luminaire" },
+    { "type": "expect", "timeoutS": 3, "checks": [
+        "aimedTarget={lum1}:relay",
+        "aimedCompatible=true" ] },
+    { "type": "key", "key": "Mouse0" },
+    { "type": "expect", "timeoutS": 20, "checks": [
+        "uiLog~placement confirmed unit=",
+        "uiLog~unit mount {light1}",
+        "unitPlacementState({light1})=placed",
+        "unitParent({light1})={lum1}",
+        "unitMount({light1})={lum1}:relay" ] },
+    { "type": "screenshot", "name": "01-luminaire-with-relay" },
+
+    { "type": "key", "key": "Return", "note": "Spawn wall touch anchor placeholder and place on core wall" },
+    { "type": "expect", "timeoutS": 3, "checks": [ "consoleOpen=true" ] },
+    { "type": "type", "text": "//spawn_id touch_anchor.wall.v0" },
+    { "type": "key", "key": "Return" },
+    { "type": "expect", "timeoutS": 15, "checks": [
+        "chat~OK held",
+        "fixtureCount=4",
+        "fixtureState({touch1})=held" ] },
+    { "type": "key", "key": "Escape" },
+    { "type": "expect", "timeoutS": 3, "checks": [ "consoleOpen=false", "cursor=locked" ] },
+
+    { "type": "teleport", "x": 70.0, "z": 47.0, "yaw": 0, "pitch": 0, "note": "Place wall touch anchor on core south wall" },
+    { "type": "expect", "timeoutS": 3, "checks": [ "aimedTargetKind=wall" ] },
+    { "type": "key", "key": "Mouse0" },
+    { "type": "expect", "timeoutS": 15, "checks": [
+        "uiLog~placement confirmed fixture=",
+        "fixtureState({touch1})=placed" ] },
+
+    { "type": "key", "key": "Return", "note": "Spawn blind unit" },
+    { "type": "expect", "timeoutS": 3, "checks": [ "consoleOpen=true" ] },
+    { "type": "type", "text": "//spawn_id blind" },
+    { "type": "key", "key": "Return" },
+    { "type": "expect", "timeoutS": 60, "checks": [
+        "unitsDelta=2",
+        "chat~OK held",
+        "unitPlacementState({blind1})=held" ] },
+    { "type": "key", "key": "Escape" },
+    { "type": "expect", "timeoutS": 3, "checks": [ "consoleOpen=false", "cursor=locked" ] },
+
+    { "type": "teleport", "x": 4.0, "z": 1.5, "yaw": 0, "pitch": 34, "note": "Aim blind at floor slot f0-s0 -> 422 incompatible-target" },
+    { "type": "expect", "timeoutS": 3, "checks": [ "aimedSlot=f0-s0", "aimedCompatible=false" ] },
+    { "type": "key", "key": "Mouse0" },
+    { "type": "expect", "timeoutS": 15, "checks": [
+        "uiLog~placement rejected unit=",
+        "serverLog~/placement status=422",
+        "unitPlacementState({blind1})=held" ] },
+
+    { "type": "teleport", "x": 10.0, "z": 12.0, "yaw": 0, "pitch": -70, "note": "Aim blind at luminaire anchor -> 422 incompatible-target" },
+    { "type": "expect", "timeoutS": 3, "checks": [ "aimedTarget={lum1}:relay", "aimedCompatible=false" ] },
+    { "type": "key", "key": "Mouse0" },
+    { "type": "expect", "timeoutS": 15, "checks": [
+        "uiLog~placement rejected unit=",
+        "serverLog~/placement status=422",
+        "unitPlacementState({blind1})=held" ] },
+
+    { "type": "teleport", "x": 4.0, "z": 5.0, "yaw": 180, "pitch": -10, "note": "Mount blind onto window 1" },
+    { "type": "expect", "timeoutS": 3, "checks": [
+        "aimedTarget={win1}:blind",
+        "aimedCompatible=true" ] },
+    { "type": "key", "key": "Mouse0" },
+    { "type": "expect", "timeoutS": 20, "checks": [
+        "uiLog~placement confirmed unit=",
+        "uiLog~unit mount {blind1}",
+        "unitPlacementState({blind1})=placed",
+        "unitParent({blind1})={win1}",
+        "unitMount({blind1})={win1}:blind" ] },
+
+    { "type": "expect", "timeoutS": 30, "note": "Wait for initial native blind telemetry (100% IDLE)", "checks": [
+        "unitState({blind1})=online",
+        "blindMotion({blind1})=IDLE",
+        "blindPos({blind1})=100" ] },
+
+    { "type": "teleport", "x": 8.0, "z": 10.0, "yaw": 180, "pitch": -10, "note": "Frame both window 1 (with blind) and adjacent untouched window 2" },
+    { "type": "screenshot", "name": "02-windows-before-stop" },
+
+    { "type": "key", "key": "Return", "note": "Verify removing occupied window 1 is rejected (has-dependents), then drive blind CLOSE -> STOP" },
+    { "type": "expect", "timeoutS": 3, "checks": [ "consoleOpen=true" ] },
+    { "type": "type", "text": "//remove {win1}" },
+    { "type": "key", "key": "Return" },
+    { "type": "expect", "timeoutS": 10, "checks": [
+        "chat~ERR has-dependents",
+        "serverLog~/remove status=409",
+        "fixtureState({win1})=placed" ] },
+
+    { "type": "type", "text": "//control {blind1} button press" },
+    { "type": "key", "key": "Return" },
+    { "type": "expect", "timeoutS": 10, "checks": [
+        "serverLog~/control status=200",
+        "blindMotion({blind1})=CLOSING" ] },
+    { "type": "wait", "timeoutS": 0.9 },
+    { "type": "type", "text": "//control {blind1} button press" },
+    { "type": "key", "key": "Return" },
+    { "type": "expect", "timeoutS": 10, "checks": [
+        "serverLog~/control status=200",
+        "blindMotion({blind1})=IDLE",
+        "blindPos({blind1})<=95",
+        "blindPos({blind1})>=5" ] },
+    { "type": "wait", "timeoutS": 1.2 },
+    { "type": "expect", "timeoutS": 5, "note": "Confirm blind remains stopped at IDLE after STOP (catches blind-ignore-stop mutant)", "checks": [
+        "blindMotion({blind1})=IDLE",
+        "blindPos({blind1})>=5" ] },
+    { "type": "key", "key": "Escape" },
+    { "type": "expect", "timeoutS": 3, "checks": [ "consoleOpen=false", "cursor=locked" ] },
+    { "type": "screenshot", "name": "03-windows-after-stop" },
+
+    { "type": "key", "key": "Return", "note": "Unmount blind, remove units and fixtures cleanly" },
+    { "type": "expect", "timeoutS": 3, "checks": [ "consoleOpen=true" ] },
+    { "type": "type", "text": "//remove {blind1}" },
+    { "type": "key", "key": "Return" },
+    { "type": "expect", "timeoutS": 60, "checks": [ "unitsDelta=1" ] },
+    { "type": "type", "text": "//remove {win1}" },
+    { "type": "key", "key": "Return" },
+    { "type": "expect", "timeoutS": 15, "checks": [ "fixtureCount=3" ] },
+    { "type": "type", "text": "//remove {win2}" },
+    { "type": "key", "key": "Return" },
+    { "type": "expect", "timeoutS": 15, "checks": [ "fixtureCount=2" ] },
+    { "type": "type", "text": "//remove {light1}" },
+    { "type": "key", "key": "Return" },
+    { "type": "expect", "timeoutS": 60, "checks": [ "unitsDelta=0" ] },
+    { "type": "type", "text": "//remove {lum1}" },
+    { "type": "key", "key": "Return" },
+    { "type": "expect", "timeoutS": 15, "checks": [ "fixtureCount=1" ] },
+    { "type": "type", "text": "//remove {touch1}" },
+    { "type": "key", "key": "Return" },
+    { "type": "expect", "timeoutS": 15, "checks": [ "fixtureCount=0" ] },
+    { "type": "key", "key": "Escape" },
+    { "type": "expect", "timeoutS": 3, "checks": [ "consoleOpen=false", "cursor=locked" ] }
+  ]
+}

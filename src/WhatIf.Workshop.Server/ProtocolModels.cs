@@ -260,6 +260,11 @@ public sealed class ZonioUnitPlacement
     public string buildingId = "";
     public int floorIndex;
     public string slotId = "";
+    public string targetKind = "slot";
+    public string openingId = "";
+    public string mountId = "";
+    public string parentSpawnId = "";
+    public string parentUnitId = "";
     public double x;
     public double y;
     public double z;
@@ -293,6 +298,10 @@ public sealed class ZonioUnitDescriptor
     public string schemaError = "";
     public string origin = "sim";
     public string idempotencyKey = "";
+    public string openingId = "";
+    public string mountId = "";
+    public string parentSpawnId = "";
+    public string parentUnitId = "";
     public ZonioUnitPlacement placement = new();
     public string updatedUtc = "";
     // WI-064: per-unit telemetry from fw-lab (mqtt.publish data.plain). Defaults keep old clients/files valid.
@@ -507,6 +516,10 @@ public sealed class ZonioAssemblyRequestResponse
     public string generation = "";
     public long revision;
     public string simInstanceId = "";
+    public string openingId = "";
+    public string mountId = "";
+    public string parentSpawnId = "";
+    public string parentUnitId = "";
     public string errorCode = "";
     public string message = "";
     public string createdUtc = "";
@@ -630,4 +643,183 @@ public sealed class ZonioBoardCatalogResponse
     public PeripheralModuleSpec[] modules = Array.Empty<PeripheralModuleSpec>();
     public ProtoBoardSpec[] protoBoards = Array.Empty<ProtoBoardSpec>();
     public ZonioBoardFamilyBinding[] familyBindings = Array.Empty<ZonioBoardFamilyBinding>();
+}
+
+// --- WI-087: Semantic openings, procedural fixtures, mounting anchors, and parent-child mount links ---
+
+[Serializable]
+public sealed class WorkshopOpeningDef
+{
+    public string openingId = "";
+    public string buildingId = "";
+    public int floorIndex;
+    public string wallSide = "";          // south | north | west | east
+    public double x;
+    public double y;
+    public double z;
+    public double width;
+    public double height;
+    public double depth;
+    public double centerX;
+    public double centerY;
+    public double centerZ;
+    public double inwardNormalX;
+    public double inwardNormalZ;
+    public double yawDeg;
+}
+
+[Serializable]
+public sealed class WorkshopAnchorDef
+{
+    public string anchorId = "";          // <ownerSpawnId>:<suffix>, e.g. spn_xxx:blind, spn_yyy:relay, spn_zzz:touch
+    public string anchorKind = "";        // window_blind | luminaire_relay | wall_touch
+    public string ownerSpawnId = "";
+    public string ownerKind = "";         // window | luminaire | touch_anchor
+    public string openingId = "";
+    public string surface = "";           // opening | enclosure | wall | ceiling
+    public string buildingId = "";
+    public int floorIndex;
+    public double x;
+    public double y;
+    public double z;
+    public double yawDeg;
+    public string occupiedBySpawnId = "";
+    public string occupiedByUnitId = "";
+}
+
+[Serializable]
+public sealed class WorkshopTerminalDef
+{
+    public string terminalUid = "";       // <ownerSpawnId>:pin:<pinId>
+    public string pinId = "";
+    public string label = "";
+    public string poleRole = "L";
+    public double nominalVoltageV = 230.0;
+    public float localX;
+    public float localY;
+    public float localZ;
+}
+
+[Serializable]
+public sealed class WorkshopFixtureDescriptor
+{
+    public string spawnId = "";
+    public string definitionId = "";
+    public string kind = "";              // window | luminaire | touch_anchor
+    public string buildingId = "";
+    public int floorIndex;
+    public string placementState = "placed"; // held | placed
+    public string heldBy = "";
+    public long revision = 1;
+    public string targetKind = "";        // opening | ceiling | slot | wall
+    public string openingId = "";
+    public string slotId = "";
+    public string surface = "";
+    public double x;
+    public double y;
+    public double z;
+    public double yawDeg;
+    public WorkshopAnchorDef[] anchors = Array.Empty<WorkshopAnchorDef>();
+    public WorkshopTerminalDef[] terminals = Array.Empty<WorkshopTerminalDef>();
+    public string updatedUtc = "";
+}
+
+[Serializable]
+public sealed class WorkshopCatalogItemDef
+{
+    public string definitionId = "";
+    public string label = "";
+    public string itemKind = "";          // fixture | unit
+    public string family = "";
+    public string targetKind = "";        // opening | ceiling | wall | anchor | slot
+    public string acceptedAnchorKind = "";
+    public string notes = "";
+}
+
+[Serializable]
+public sealed class WorkshopUnitMountLink
+{
+    public string unitId = "";
+    public string spawnId = "";
+    public string family = "";
+    public string targetKind = "";
+    public string openingId = "";
+    public string mountId = "";
+    public string parentSpawnId = "";
+    public string parentUnitId = "";
+}
+
+[Serializable]
+public sealed class WorkshopMountsResponse
+{
+    public string protocol = WorkshopProtocol.Version;
+    public string buildingId = "";
+    public int floorIndex;
+    public long catalogRevision;
+    public WorkshopCatalogItemDef[] catalog = Array.Empty<WorkshopCatalogItemDef>();
+    public WorkshopOpeningDef[] openings = Array.Empty<WorkshopOpeningDef>();
+    public WorkshopFixtureDescriptor[] fixtures = Array.Empty<WorkshopFixtureDescriptor>();
+    public WorkshopAnchorDef[] anchors = Array.Empty<WorkshopAnchorDef>();
+    public WorkshopUnitMountLink[] unitMounts = Array.Empty<WorkshopUnitMountLink>();
+}
+
+[Serializable]
+public sealed class WorkshopCreateFixtureRequest
+{
+    public string idempotencyKey = "";
+    public string definitionId = "";
+    public string spawnId = "";
+    public bool held = true;
+    public string heldBy = "player";
+    public string buildingId = "";
+    public int floorIndex;
+    public string targetKind = "";
+    public string openingId = "";
+    public string slotId = "";
+    public double x;
+    public double y;
+    public double z;
+    public double yawDeg;
+}
+
+[Serializable]
+public sealed class WorkshopMutateFixtureRequest
+{
+    public string idempotencyKey = "";
+    public long expectedRevision;
+    public string operation = "";         // grab | place | move | release-hold
+    public string heldBy = "player";
+    public string buildingId = "";
+    public int floorIndex;
+    public string targetKind = "";
+    public string openingId = "";
+    public string slotId = "";
+    public double x;
+    public double y;
+    public double z;
+    public double yawDeg;
+}
+
+[Serializable]
+public sealed class WorkshopRemoveFixtureRequest
+{
+    public string idempotencyKey = "";
+    public string reason = "";
+}
+
+[Serializable]
+public sealed class WorkshopFixtureResponse
+{
+    public string protocol = WorkshopProtocol.Version;
+    public string requestId = "";
+    public string idempotencyKey = "";
+    public string operation = "";
+    public string status = "confirmed";
+    public string spawnId = "";
+    public string definitionId = "";
+    public long revision;
+    public WorkshopFixtureDescriptor? fixture;
+    public string errorCode = "";
+    public string message = "";
+    public string updatedUtc = "";
 }
