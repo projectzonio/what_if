@@ -1174,6 +1174,15 @@
         "wiki/entity/workshop-units.md",
         "engine-unity/WhatIf/Assets/Scripts/Workshop/Placement/WorkshopPlacementController.cs"
       ]
+    },
+    {
+      "id": "wi087-fixture-mounts",
+      "query": "okno žaluzie svítidlo montážní kotva sémantické ID otvoru has-dependents fixtures",
+      "top": 5,
+      "expectedAny": [
+        "wiki/entity/workshop-units.md",
+        "src/WhatIf.Workshop.Server/WorkshopMountService.cs"
+      ]
     }
   ]
 }

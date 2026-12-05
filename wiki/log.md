@@ -214,3 +214,7 @@
 ## 2026-12-05 — WI-086 schválen
 
 - [[workshop-units]]: nová sekce katalog Alt+G, držení `//spawn_id` a let do slotu; past replay identity a rezervace `simInstanceId` z Rework 1. `sources:` rozšířeny o `Placement/*`, oracle `spawn-catalog-placement.json` a review WI-086. RAG případ `wi086-catalog-placement`.
+
+## 2026-12-06 — WI-087 schválen
+
+- [[workshop-units]]: nová sekce okna, svítidla, žaluzie a montážní kotvy (sémantické ID otvoru, `WorkshopMountService`, `WorkshopFixtureManager`). `sources:` rozšířeny o mount/fixture soubory, oracle `zone-fixture-mounts.json` a review WI-087. RAG případ `wi087-fixture-mounts`.

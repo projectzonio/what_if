@@ -8,7 +8,6 @@ Generováno z task_pool.json. Queue není spuštěný OS proces.
 
 ## Ready (volné)
 
-- WI-099 — Testy Workshop serveru: retry portu u mock upstreamů (HttpListenerException)
 
 ## Rezervace / práce / review / blokery
 
@@ -20,3 +19,4 @@ Generováno z task_pool.json. Queue není spuštěný OS proces.
 - WI-089: blocked / — / — — Čeká také na potvrzený kontrakt a živý důkaz ZONIO-REQ-007.
 - WI-090: blocked / — / — — Před startem musí WI-043 projít elektro validací uživatele a implementační bránou.
 - WI-097: blocked / — / — — Čeká na ZONIO-REQ-004 (scoped lifecycle a Gate v Zonio sim, předává uživatel/AI dohled zonio lane) a na WI-084.
+- WI-099: todo / pending / claude —

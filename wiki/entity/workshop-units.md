@@ -35,7 +35,14 @@ sources:
   - engine-unity/WhatIf/Assets/Scripts/Workshop/Placement/WorkshopPlacementController.cs
   - tools/whatif-workshop/oracle/spawn-catalog-placement.json
   - agent_pool/shared/reviews/WI-086.md
-updated: 2026-12-05
+  - src/WhatIf.Workshop.Server/WorkshopMountService.cs
+  - tests/WhatIf.Workshop.Server.Tests/WorkshopMountTests.cs
+  - engine-unity/WhatIf/Assets/Scripts/Workshop/Fixtures/WorkshopFixtureManager.cs
+  - engine-unity/WhatIf/Assets/Scripts/Workshop/Fixtures/WorkshopFixtureModels.cs
+  - engine-unity/WhatIf/Assets/Scripts/Workshop/FloorBuilder.cs
+  - tools/whatif-workshop/oracle/zone-fixture-mounts.json
+  - agent_pool/shared/reviews/WI-087.md
+updated: 2026-12-06
 status: provisional
 aliases:
   - zonio-unit-bridge
@@ -47,6 +54,9 @@ aliases:
   - zonio-unit-telemetry
   - telemetry-check
   - ZONIO-REQ
+  - okna a žaluzie
+  - fixtures
+  - montážní kotvy
 ---
 
 # Dílna: obousměrné jednotky Zonio (most, katalog desek)
@@ -87,3 +97,7 @@ Past z Rework 1: `ZonioRequestStore.CloneResponse` musí kopírovat všechna pol
 ## Katalog Alt+G, držení a let do slotu (`WI-086`)
 `Alt+G` otevře `WorkshopCatalogModal.cs` (vyhledávání podle typu předmětu a rodiny). `//spawn_id <definitionId>` založí jednotku v držení (`held=true`, `spawnId` hned). `WorkshopPlacementController.cs` zamíří raycastem, vystřelí a animuje let do slotu, kde server umístění potvrdí (`POST /v0/zonio/units/{id}/placement`, `place`/`grab`/`move`/`release-hold`). Obsazený slot vrátí 409 `slot-occupied`, stará revize 409 `revision-mismatch`. `FlightDurationS = 0.35`, `RaycastMaxDist = 80` jsou návrh, nezměřeno.
 Past z Rework 1: `ZonioControlClient.ApplyPlacementIdentity` musí zapsat `spawnId`/`definitionId`/`generation`/`revision` i do uloženého `r.response`, jinak idempotentní replay a `GET /requests/{id}` vrátí `revision=0`. Mezi `fw.mount` a `ConfirmCreatedUnit` drží `ZonioUnitRegistry` rezervaci `simInstanceId`, aby ji `PollObservedAsync` neadoptoval jako druhou jednotku. Oracle `spawn-catalog-placement.json` (reviewer 3× PASS, mutant `catalog-altg-broken` FAIL, `-Upstream none` INVALID RUN). Navazuje [[workshop-qa-lab]].
+
+## Okna, svítidla, žaluzie a montážní kotvy (`WI-087`)
+`WorkshopMountService.cs` odvozuje sémantické ID fasádního otvoru `gen:<buildingId>:opening:f<patro>:<zeď>:x<cx>:z<cz>` (formát podle `wi098` §2.3, slot `f{f}-s{n}` zůstává pro desky). Procedurální předměty: `window.facade.v0` (do otvoru, kotva `window_blind`), `luminaire.ceiling.v0` (kotva `luminaire_relay`, svorky `L_IN`, `L_SW`, `N`, `PE`), `touch_anchor.wall.v0` (kotva `wall_touch`). API `GET /v0/workshop/mounts`, `POST /v0/workshop/fixtures`, `.../{spawnId}/placement`, `.../{spawnId}/remove`, perzistence `zonio-fixtures.v0.json`. Chyby: 409 `opening-occupied`/`anchor-occupied`/`fixture-collision`/`has-dependents`, 422 `incompatible-target`. Odebrání okna se závislou žaluzií se odmítá, dokud ji hráč neodmontuje. Jednotky nesou `openingId`/`mountId`/`parentSpawnId`/`parentUnitId` (kopírují je `CloneUnit`/`CloneResponse`/`ClonePlacement`).
+Unity: `Fixtures/WorkshopFixtureManager.cs` kreslí okna, svítidla a žaluzii; poloha závěsu se interpoluje z potvrzené `position`/`target`/`motion`/`travel_ms` a při `IDLE` přebírá potvrzenou polohu FW, bez potvrzení se zastaví. `FloorBuilder.cs` přidává trigger collidery otvorů, aby raycast nezaměnil sousední okno za obvod. Oracle `zone-fixture-mounts.json` (reviewer 3× PASS, mutanty `blind-ignore-stop` a `fixture-wrong-window` FAIL, `-Upstream none` INVALID RUN). Nález: oracle po `STOP` neporovnává vizuál s potvrzenou polohou (`follow-ups.md`). Navazuje [[workshop-qa-lab]].

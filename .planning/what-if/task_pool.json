@@ -4860,7 +4860,14 @@
       "preferred_agent": "claude",
       "preferred_model": "sonnet",
       "write_scope": "`tests/WhatIf.Workshop.Server.Tests/ZonioTelemetryTests.cs`, `tests/WhatIf.Workshop.Server.Tests/ZonioUnitBridgeTests.cs`, `tests/WhatIf.Workshop.Server.Tests/ZonioObserverTests.cs`, `tests/WhatIf.Workshop.Server.Tests/MockUpstreamPort.cs`",
-      "risks": "Četnost závodu (2/37 a 4/10 běhů dříve) je pozorování, ne měření; 30 běhů je návrh, nezměřeno."
+      "risks": "Četnost závodu (2/37 a 4/10 běhů dříve) je pozorování, ne měření; 30 běhů je návrh, nezměřeno.",
+      "dispatch": {
+        "job_id": "20261205T231048807118Z_WI-099",
+        "agent": "claude",
+        "model": "sonnet",
+        "status": "pending",
+        "created_at": "2026-12-05T23:10:48Z"
+      }
     }
   ],
   "pool_path": "agent_pool",
