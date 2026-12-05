@@ -1079,6 +1079,36 @@ namespace WhatIf.Workshop.Client
                 actual = (inside ? "true" : "false") + " at (" + p.x.ToString("F2", CultureInfo.InvariantCulture) + "," + p.z.ToString("F2", CultureInfo.InvariantCulture) + ")";
                 return res;
             }
+            if (key.StartsWith("unitState(", StringComparison.Ordinal) && key.EndsWith(")", StringComparison.Ordinal))
+            {
+                var u = ResolveOracleUnit(key.Substring(10, key.Length - 11), out string why);
+                if (u == null) { actual = why; return 0; }
+                return CmpStr(u.lifecycleState, op, val, out actual);
+            }
+            if (key.StartsWith("unitReason(", StringComparison.Ordinal) && key.EndsWith(")", StringComparison.Ordinal))
+            {
+                var u = ResolveOracleUnit(key.Substring(11, key.Length - 12), out string why);
+                if (u == null) { actual = why; return 0; }
+                return CmpStr(u.readinessReason, op, val, out actual);
+            }
+            if (key.StartsWith("unitSpawnId(", StringComparison.Ordinal) && key.EndsWith(")", StringComparison.Ordinal))
+            {
+                var u = ResolveOracleUnit(key.Substring(12, key.Length - 13), out string why);
+                if (u == null) { actual = why; return 0; }
+                return CmpStr(u.spawnId, op, val, out actual);
+            }
+            if (key.StartsWith("unitRevision(", StringComparison.Ordinal) && key.EndsWith(")", StringComparison.Ordinal))
+            {
+                var u = ResolveOracleUnit(key.Substring(13, key.Length - 14), out string why);
+                if (u == null) { actual = why; return 0; }
+                return CmpInt((int)u.revision, op, val, out actual);
+            }
+            if (key.StartsWith("unitPlacementState(", StringComparison.Ordinal) && key.EndsWith(")", StringComparison.Ordinal))
+            {
+                var u = ResolveOracleUnit(key.Substring(19, key.Length - 20), out string why);
+                if (u == null) { actual = why; return 0; }
+                return CmpStr(u.placementState, op, val, out actual);
+            }
             if (key.StartsWith("text(", StringComparison.Ordinal) && key.EndsWith(")", StringComparison.Ordinal))
             {
                 // several Texts may share a path (the build panel has five "SelText" rows): met when ANY of them matches
@@ -1099,6 +1129,27 @@ namespace WhatIf.Workshop.Client
             }
             actual = "unknown key '" + key + "'";
             return -1;
+        }
+
+        ZonioUnitDescriptor ResolveOracleUnit(string rawId, out string why)
+        {
+            why = "";
+            var z = Boot.Zonio;
+            if (z == null) { why = "no Zonio client"; return null; }
+            string id = rawId ?? "";
+            var con = Boot.Console;
+            if (con != null)
+            {
+                id = id.Replace("{lastUnit}", con.LastUnitId ?? "").Replace("{prevUnit}", con.PrevUnitId ?? "");
+            }
+            if (string.IsNullOrEmpty(id)) { why = "empty unit id"; return null; }
+            for (int i = 0; i < z.Units.Count; i++)
+            {
+                if (z.Units[i] != null && string.Equals(z.Units[i].unitId, id, StringComparison.Ordinal))
+                    return z.Units[i];
+            }
+            why = "unit '" + id + "' not found";
+            return null;
         }
 
         static int CmpInt(int a, string op, string val, out string actual)

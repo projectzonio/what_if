@@ -11,6 +11,7 @@ public sealed class ZonioUnitRegistry : IAsyncDisposable
 
     private readonly ZonioObserverOptions _options;
     private readonly ZonioRequestStore _store;
+    private readonly WorkshopSpawnService _spawnService;
     private readonly WorkshopEventHub _eventHub;
     private readonly IReadOnlyDictionary<string, BuildingDef> _buildings;
     private readonly IClock _clock;
@@ -21,6 +22,10 @@ public sealed class ZonioUnitRegistry : IAsyncDisposable
     private readonly Dictionary<string, ZonioUnitLinkDef> _links = new(StringComparer.Ordinal);
     private readonly Dictionary<string, string> _unitIdBySimInstanceId = new(StringComparer.Ordinal);
     private readonly HashSet<string> _mqttPublishedBases = new(StringComparer.Ordinal);
+    private readonly HashSet<string> _mqttReadableBases = new(StringComparer.Ordinal);
+    private readonly HashSet<string> _mqttUnreadableBases = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, string> _mqttLastUtcByTopic = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, string> _chipIdByInstanceId = new(StringComparer.Ordinal);
     private readonly Dictionary<string, string> _gateConfigStatusByMac = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, string> _gateSchemaErrorByMac = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, string> _exitReasonByInstanceId = new(StringComparer.Ordinal);
@@ -32,6 +37,7 @@ public sealed class ZonioUnitRegistry : IAsyncDisposable
     private readonly Dictionary<string, string> _telemetryFingerprint = new(StringComparer.Ordinal);
     private readonly Dictionary<string, long> _telemetryBroadcastMs = new(StringComparer.Ordinal);
     private DateTime? _offlineSinceUtc;
+    private DateTime _currentRunStartedUtc = DateTime.MinValue;
 
     private ZonioUnitFamilyDef[] _families = Array.Empty<ZonioUnitFamilyDef>();
     private ZonioCapabilities _capabilities = new();
@@ -50,6 +56,8 @@ public sealed class ZonioUnitRegistry : IAsyncDisposable
     {
         _options = options ?? throw new ArgumentNullException(nameof(options));
         _store = store ?? throw new ArgumentNullException(nameof(store));
+        string stateDir = Path.GetDirectoryName(_store.UnitsFilePath) ?? ".";
+        _spawnService = new WorkshopSpawnService(stateDir);
         _eventHub = eventHub ?? throw new ArgumentNullException(nameof(eventHub));
         _buildings = buildings ?? throw new ArgumentNullException(nameof(buildings));
         _clock = clock ?? new SystemUtcClock();
@@ -62,12 +70,15 @@ public sealed class ZonioUnitRegistry : IAsyncDisposable
                 new AuthenticationHeaderValue("Bearer", _options.UpstreamBearerToken.Trim());
         }
 
+        string nowUtc = WorkshopProtocol.FormatUtc(_clock.UtcNow);
         foreach (ZonioUnitDescriptor u in _store.GetPersistedUnits())
         {
-            _units[u.unitId] = ZonioRequestStore.CloneUnit(u);
-            if (!string.IsNullOrWhiteSpace(u.simInstanceId))
+            ZonioUnitDescriptor cloned = ZonioRequestStore.CloneUnit(u);
+            _spawnService.EnsureMigratedOrRegistered(cloned, _currentRunId, string.IsNullOrWhiteSpace(cloned.updatedUtc) ? nowUtc : cloned.updatedUtc);
+            _units[cloned.unitId] = cloned;
+            if (!string.IsNullOrWhiteSpace(cloned.simInstanceId))
             {
-                _unitIdBySimInstanceId[u.simInstanceId] = u.unitId;
+                _unitIdBySimInstanceId[cloned.simInstanceId] = cloned.unitId;
             }
         }
         foreach (ZonioUnitLinkDef l in _store.GetPersistedLinks())
@@ -75,6 +86,8 @@ public sealed class ZonioUnitRegistry : IAsyncDisposable
             _links[l.linkId] = ZonioRequestStore.CloneLink(l);
         }
     }
+
+    public WorkshopSpawnService SpawnService => _spawnService;
 
     public ZonioUnitsResponse GetUnitsResponse()
     {
@@ -153,6 +166,96 @@ public sealed class ZonioUnitRegistry : IAsyncDisposable
         }
     }
 
+    public bool HasActiveSlotCollision(string buildingId, int floorIndex, string slotId, string? excludeUnitId = null)
+    {
+        if (string.IsNullOrWhiteSpace(buildingId) || string.IsNullOrWhiteSpace(slotId))
+        {
+            return false;
+        }
+
+        lock (_gate)
+        {
+            foreach (ZonioUnitDescriptor u in _units.Values)
+            {
+                if (!string.IsNullOrWhiteSpace(excludeUnitId) && string.Equals(u.unitId, excludeUnitId, StringComparison.Ordinal))
+                {
+                    continue;
+                }
+                if (string.Equals(u.lifecycleState, "removed", StringComparison.Ordinal))
+                {
+                    continue;
+                }
+                _spawnService.Hydrate(u);
+                if (string.Equals(u.placementState, "held", StringComparison.Ordinal))
+                {
+                    continue;
+                }
+                if (u.placement != null
+                    && string.Equals(u.placement.buildingId, buildingId, StringComparison.Ordinal)
+                    && u.placement.floorIndex == floorIndex
+                    && string.Equals(u.placement.slotId, slotId, StringComparison.Ordinal))
+                {
+                    return true;
+                }
+            }
+            return false;
+        }
+    }
+
+    public bool HasActiveSpawnId(string spawnId)
+    {
+        lock (_gate)
+        {
+            return _spawnService.HasActiveSpawnId(spawnId, _units.Values);
+        }
+    }
+
+    public bool TryMutatePlacement(
+        string unitId,
+        string operation,
+        ZonioUnitPlacement? newPlacement,
+        string heldBy,
+        string utc,
+        out ZonioUnitDescriptor? updatedUnit,
+        out int errorStatus,
+        out string errorCode,
+        out string errorMessage)
+    {
+        lock (_gate)
+        {
+            if (!_units.TryGetValue(unitId, out ZonioUnitDescriptor? unit) || string.Equals(unit.lifecycleState, "removed", StringComparison.Ordinal))
+            {
+                updatedUnit = null;
+                errorStatus = 404;
+                errorCode = "unit-not-found";
+                errorMessage = $"Active unit '{unitId}' was not found.";
+                return false;
+            }
+
+            if (!_spawnService.MutatePlacement(unit, operation, newPlacement, heldBy, utc, out errorStatus, out errorCode, out errorMessage))
+            {
+                updatedUnit = null;
+                return false;
+            }
+
+            unit.updatedUtc = utc;
+            _catalogRevision++;
+            _store.SaveUnitsAndLinks(_units.Values, _links.Values, utc);
+
+            ZonioUnitDescriptor snapshot = CloneWithTelemetryLocked(unit);
+            EmitDeltaLocked(
+                resetRequired: false,
+                upsertedUnits: new[] { snapshot },
+                removedUnitIds: Array.Empty<string>(),
+                upsertedLinks: Array.Empty<ZonioUnitLinkDef>(),
+                removedLinkIds: Array.Empty<string>(),
+                forceImmediate: true);
+
+            updatedUnit = snapshot;
+            return true;
+        }
+    }
+
     public void RegisterUnityUnitReservation(
         string unitId,
         string simInstanceId,
@@ -161,19 +264,47 @@ public sealed class ZonioUnitRegistry : IAsyncDisposable
         string baseTopic,
         ZonioUnitPlacement placement,
         string idempotencyKey,
-        string utc)
+        string utc,
+        string definitionId = "",
+        string spawnId = "",
+        bool held = false,
+        string heldBy = "",
+        string chipId = "")
     {
         lock (_gate)
         {
+            string effectiveDefId = !string.IsNullOrWhiteSpace(definitionId) ? definitionId : family;
+            string effectiveSpawnId = !string.IsNullOrWhiteSpace(spawnId) ? spawnId : WorkshopSpawnService.NewSpawnId();
+            _spawnService.RegisterCreatedUnit(
+                unitId,
+                effectiveSpawnId,
+                effectiveDefId,
+                _currentRunId,
+                simInstanceId,
+                chipId,
+                baseTopic,
+                held,
+                heldBy,
+                placement,
+                utc);
+
             var desc = new ZonioUnitDescriptor
             {
                 unitId = unitId,
+                definitionId = effectiveDefId,
+                spawnId = effectiveSpawnId,
                 simInstanceId = simInstanceId ?? "",
                 sessionId = "default",
+                generation = _currentRunId,
+                chipId = chipId ?? "",
+                revision = 1,
+                placementState = held ? "held" : "placed",
+                heldBy = held ? (string.IsNullOrWhiteSpace(heldBy) ? "player" : heldBy) : "",
                 family = family,
                 displayLabel = string.IsNullOrWhiteSpace(simInstanceId) ? family : $"{family}:{simInstanceId}",
                 provisionMode = string.Equals(family, "configgate", StringComparison.Ordinal) ? "provisioning" : (provision ? "gate" : "seeded"),
-                lifecycleState = provision ? "provisioning" : "online",
+                lifecycleState = "mount_accepted",
+                readinessReason = "mount přijat, čekám na první MQTT publikaci",
                 baseTopic = baseTopic ?? "",
                 mac = "",
                 origin = "unity",
@@ -181,6 +312,7 @@ public sealed class ZonioUnitRegistry : IAsyncDisposable
                 placement = ZonioRequestStore.ClonePlacement(placement),
                 updatedUtc = utc
             };
+            _spawnService.Hydrate(desc);
 
             _units[unitId] = desc;
             if (!string.IsNullOrWhiteSpace(simInstanceId))
@@ -299,6 +431,7 @@ public sealed class ZonioUnitRegistry : IAsyncDisposable
     {
         if (obs.UpstreamOffline)
         {
+            string offlineUtc = WorkshopProtocol.FormatUtc(_clock.UtcNow);
             lock (_gate)
             {
                 _capabilities.canAssemble = false;
@@ -307,6 +440,25 @@ public sealed class ZonioUnitRegistry : IAsyncDisposable
                 _capabilities.upstreamKind = "offline";
                 _capabilities.rejectReason = "upstream-offline";
                 _offlineSinceUtc ??= _clock.UtcNow;
+
+                var changed = new List<ZonioUnitDescriptor>();
+                foreach (ZonioUnitDescriptor u in _units.Values)
+                {
+                    if (!string.Equals(u.lifecycleState, "removed", StringComparison.Ordinal)
+                        && !string.Equals(u.lifecycleState, "fault", StringComparison.Ordinal)
+                        && !string.Equals(u.lifecycleState, "offline", StringComparison.Ordinal))
+                    {
+                        u.lifecycleState = "offline";
+                        u.readinessReason = "upstream offline (odpojeno od simulace)";
+                        u.updatedUtc = offlineUtc;
+                        changed.Add(CloneWithTelemetryLocked(u));
+                    }
+                }
+                if (changed.Count > 0)
+                {
+                    _catalogRevision++;
+                    EmitDeltaLocked(false, changed.ToArray(), Array.Empty<string>(), Array.Empty<ZonioUnitLinkDef>(), Array.Empty<string>(), forceImmediate: true);
+                }
                 EmitTelemetryChangesLocked();
             }
             return;
@@ -326,8 +478,13 @@ public sealed class ZonioUnitRegistry : IAsyncDisposable
             if (runChanged)
             {
                 _currentRunId = obs.RunId;
+                _currentRunStartedUtc = _clock.UtcNow;
                 _catalogRevision = 0;
                 _mqttPublishedBases.Clear();
+                _mqttReadableBases.Clear();
+                _mqttUnreadableBases.Clear();
+                _mqttLastUtcByTopic.Clear();
+                _chipIdByInstanceId.Clear();
                 _gateConfigStatusByMac.Clear();
                 _gateSchemaErrorByMac.Clear();
                 _exitReasonByInstanceId.Clear();
@@ -359,15 +516,20 @@ public sealed class ZonioUnitRegistry : IAsyncDisposable
                 prevLinks[kv.Key] = ZonioRequestStore.CloneLink(kv.Value);
             }
 
+            _offlineSinceUtc = null;
+            if (!string.IsNullOrWhiteSpace(obs.EventsJson))
+            {
+                // Apply telemetry first when units already exist, then after snapshot so newly mounted units get telemetry & readiness in the same poll.
+                ApplyTelemetryEventsJsonLocked(obs.EventsJson);
+            }
             if (!string.IsNullOrWhiteSpace(obs.SnapshotJson))
             {
                 ApplySnapshotJsonLocked(obs.SnapshotJson, obs.RunId, obs.IsNewRun, nowUtc, recoveredNotifications);
             }
-
-            _offlineSinceUtc = null;
             if (!string.IsNullOrWhiteSpace(obs.EventsJson))
             {
                 ApplyTelemetryEventsJsonLocked(obs.EventsJson);
+                RecomputeAllUnitReadinessLocked(nowUtc);
             }
 
             ComputeAndEmitDeltaLocked(prevUnits, prevLinks, resetRequired: obs.IsNewRun || obs.CursorEvicted || runChanged, nowUtc);
@@ -471,10 +633,63 @@ public sealed class ZonioUnitRegistry : IAsyncDisposable
 
                 if (string.Equals(kind, "mqtt.publish", StringComparison.Ordinal))
                 {
+                    string evtRunId = data.ValueKind == JsonValueKind.Object ? GetString(data, "runId") : "";
+                    if (string.IsNullOrWhiteSpace(evtRunId))
+                    {
+                        evtRunId = GetString(evt, "runId");
+                    }
+                    if (!string.IsNullOrWhiteSpace(evtRunId)
+                        && !string.IsNullOrWhiteSpace(_currentRunId)
+                        && !string.Equals(evtRunId, _currentRunId, StringComparison.Ordinal))
+                    {
+                        // Stale generation MQTT publication: ignore for current run readiness.
+                        continue;
+                    }
+
+                    bool isRetained = data.ValueKind == JsonValueKind.Object
+                        && TryGetBool(data, "retained", out bool retVal)
+                        && retVal;
+                    string tsWall = GetString(evt, "tsWall");
+                    if (isRetained
+                        && _currentRunStartedUtc != DateTime.MinValue
+                        && DateTime.TryParse(tsWall, CultureInfo.InvariantCulture, DateTimeStyles.AdjustToUniversal | DateTimeStyles.AssumeUniversal, out DateTime msgTs)
+                        && msgTs < _currentRunStartedUtc)
+                    {
+                        // Stale retained message from before the current lab run started: ignore.
+                        continue;
+                    }
+
                     string topic = data.ValueKind == JsonValueKind.Object ? GetString(data, "topic") : GetString(evt, "entity");
                     if (!string.IsNullOrWhiteSpace(topic))
                     {
                         _mqttPublishedBases.Add(topic);
+                        string? plain = data.ValueKind == JsonValueKind.Object
+                            && data.TryGetProperty("plain", out JsonElement pl)
+                            && pl.ValueKind == JsonValueKind.String
+                            ? pl.GetString()
+                            : null;
+                        if (plain != null)
+                        {
+                            _mqttReadableBases.Add(topic);
+                            _mqttUnreadableBases.Remove(topic);
+                        }
+                        else if (!_mqttReadableBases.Contains(topic))
+                        {
+                            _mqttUnreadableBases.Add(topic);
+                        }
+                        if (!string.IsNullOrWhiteSpace(tsWall))
+                        {
+                            _mqttLastUtcByTopic[topic] = tsWall;
+                        }
+                    }
+                }
+                else if (string.Equals(kind, "fw.mount", StringComparison.Ordinal))
+                {
+                    string instId = data.ValueKind == JsonValueKind.Object ? GetString(data, "instanceId") : GetString(evt, "entity");
+                    string chipId = data.ValueKind == JsonValueKind.Object ? GetString(data, "chipId") : "";
+                    if (!string.IsNullOrWhiteSpace(instId) && !string.IsNullOrWhiteSpace(chipId))
+                    {
+                        _chipIdByInstanceId[instId] = chipId;
                     }
                 }
                 else if (string.Equals(kind, "fw.exit", StringComparison.Ordinal))
@@ -636,6 +851,11 @@ public sealed class ZonioUnitRegistry : IAsyncDisposable
                 int gatePort = TryGetInt(inst, "gatePort", out int gpVal) ? gpVal : 0;
                 int apCtrlPort = TryGetInt(inst, "apCtrlPort", out int apVal) ? apVal : 0;
                 string mac = GetString(inst, "mac");
+                string chipId = GetString(inst, "chipId");
+                if (string.IsNullOrWhiteSpace(chipId) && _chipIdByInstanceId.TryGetValue(instId, out string? evtChipId))
+                {
+                    chipId = evtChipId;
+                }
 
                 string schemaError = "";
                 string gateConfigStatus = "";
@@ -656,27 +876,6 @@ public sealed class ZonioUnitRegistry : IAsyncDisposable
                     }
                 }
 
-                string lifecycleState;
-                if (!string.IsNullOrWhiteSpace(schemaError) || (exited && exitCode != 0))
-                {
-                    lifecycleState = "fault";
-                }
-                else if (exited)
-                {
-                    lifecycleState = "removed";
-                }
-                else if (provision || string.Equals(mode, "provisioning", StringComparison.Ordinal))
-                {
-                    bool hasMqtt = !string.IsNullOrWhiteSpace(baseTopic) && HasMqttForBaseLocked(baseTopic);
-                    lifecycleState = string.Equals(gateConfigStatus, "success", StringComparison.OrdinalIgnoreCase) || hasMqtt
-                        ? "online"
-                        : "provisioning";
-                }
-                else
-                {
-                    lifecycleState = "online";
-                }
-
                 if (!_unitIdBySimInstanceId.TryGetValue(instId, out string? unitId) || !_units.TryGetValue(unitId, out ZonioUnitDescriptor? desc))
                 {
                     unitId = "sim:" + instId;
@@ -684,12 +883,20 @@ public sealed class ZonioUnitRegistry : IAsyncDisposable
                     desc = new ZonioUnitDescriptor
                     {
                         unitId = unitId,
+                        definitionId = family,
+                        spawnId = "",
                         simInstanceId = instId,
                         sessionId = "default",
+                        generation = runId ?? "",
+                        chipId = chipId,
+                        revision = 1,
+                        placementState = "placed",
+                        heldBy = "",
                         family = family,
                         displayLabel = $"{family}:{instId}",
                         provisionMode = string.Equals(mode, "provisioning", StringComparison.Ordinal) ? "provisioning" : (provision ? "gate" : "seeded"),
-                        lifecycleState = lifecycleState,
+                        lifecycleState = "mount_accepted",
+                        readinessReason = "mount přijat, čekám na první MQTT publikaci",
                         baseTopic = baseTopic,
                         mac = mac,
                         gatePort = gatePort,
@@ -700,21 +907,38 @@ public sealed class ZonioUnitRegistry : IAsyncDisposable
                         placement = placement,
                         updatedUtc = nowUtc
                     };
+                    _spawnService.EnsureMigratedOrRegistered(desc, runId ?? "", nowUtc);
                     _units[unitId] = desc;
                     _unitIdBySimInstanceId[instId] = unitId;
                 }
                 else
                 {
                     desc.family = string.IsNullOrWhiteSpace(family) ? desc.family : family;
+                    desc.definitionId = string.IsNullOrWhiteSpace(desc.definitionId) ? desc.family : desc.definitionId;
                     desc.displayLabel = $"{desc.family}:{instId}";
                     desc.baseTopic = string.IsNullOrWhiteSpace(baseTopic) ? desc.baseTopic : baseTopic;
                     desc.mac = string.IsNullOrWhiteSpace(mac) ? desc.mac : mac;
+                    desc.chipId = string.IsNullOrWhiteSpace(chipId) ? desc.chipId : chipId;
+                    desc.generation = string.IsNullOrWhiteSpace(desc.generation) ? (runId ?? "") : desc.generation;
                     desc.gatePort = gatePort > 0 ? gatePort : desc.gatePort;
                     desc.apCtrlPort = apCtrlPort > 0 ? apCtrlPort : desc.apCtrlPort;
                     desc.schemaError = schemaError;
-                    desc.lifecycleState = lifecycleState;
-                    desc.updatedUtc = nowUtc;
+                    _spawnService.EnsureMigratedOrRegistered(desc, runId ?? "", nowUtc);
                 }
+
+                (string lifecycleState, string readinessReason, string lastMqttUtc) = ComputeReadinessLocked(
+                    desc,
+                    exited,
+                    exitCode,
+                    provision || string.Equals(mode, "provisioning", StringComparison.Ordinal),
+                    gateConfigStatus);
+                desc.lifecycleState = lifecycleState;
+                desc.readinessReason = readinessReason;
+                if (!string.IsNullOrWhiteSpace(lastMqttUtc))
+                {
+                    desc.lastMqttUtc = lastMqttUtc;
+                }
+                desc.updatedUtc = nowUtc;
             }
 
             // Units that disappeared from snapshot.instances[] while runId remained the same -> removed
@@ -747,6 +971,135 @@ public sealed class ZonioUnitRegistry : IAsyncDisposable
             }
         }
         return false;
+    }
+
+    private bool HasReadableMqttForBaseLocked(string baseTopic, out string lastUtc)
+    {
+        lastUtc = "";
+        bool found = false;
+        foreach (string t in _mqttReadableBases)
+        {
+            if (t.StartsWith(baseTopic, StringComparison.Ordinal))
+            {
+                found = true;
+                if (_mqttLastUtcByTopic.TryGetValue(t, out string? ts) && string.CompareOrdinal(ts, lastUtc) > 0)
+                {
+                    lastUtc = ts;
+                }
+            }
+        }
+        return found;
+    }
+
+    private bool HasUnreadableMqttForBaseLocked(string baseTopic, out string lastUtc)
+    {
+        lastUtc = "";
+        bool found = false;
+        foreach (string t in _mqttUnreadableBases)
+        {
+            if (t.StartsWith(baseTopic, StringComparison.Ordinal))
+            {
+                found = true;
+                if (_mqttLastUtcByTopic.TryGetValue(t, out string? ts) && string.CompareOrdinal(ts, lastUtc) > 0)
+                {
+                    lastUtc = ts;
+                }
+            }
+        }
+        return found;
+    }
+
+    private (string LifecycleState, string ReadinessReason, string LastMqttUtc) ComputeReadinessLocked(
+        ZonioUnitDescriptor desc,
+        bool exited,
+        int exitCode,
+        bool isProvisioning,
+        string gateConfigStatus)
+    {
+        if (!string.IsNullOrWhiteSpace(desc.schemaError))
+        {
+            return ("fault", "chyba schématu: " + desc.schemaError, "");
+        }
+        if ((exited && exitCode != 0) || IsFaultInstanceLocked(desc))
+        {
+            return ("fault", $"proces ukončen s chybou (kód {exitCode})", "");
+        }
+        if (exited || string.Equals(desc.lifecycleState, "removed", StringComparison.Ordinal))
+        {
+            return ("removed", "jednotka odebrána", "");
+        }
+
+        string baseTopic = desc.baseTopic ?? "";
+        bool hasAnyMqtt = !string.IsNullOrWhiteSpace(baseTopic) && HasMqttForBaseLocked(baseTopic);
+        if (!hasAnyMqtt)
+        {
+            if (isProvisioning && !string.Equals(gateConfigStatus, "success", StringComparison.OrdinalIgnoreCase))
+            {
+                return ("mount_accepted", "mount přijat, čekám na Gate konfiguraci a první MQTT publikaci", "");
+            }
+            return ("mount_accepted", "mount přijat, čekám na první MQTT publikaci", "");
+        }
+
+        bool hasReadable = HasReadableMqttForBaseLocked(baseTopic, out string readableUtc);
+        bool hasUnreadable = HasUnreadableMqttForBaseLocked(baseTopic, out string unreadableUtc);
+        string lastMqttUtc = !string.IsNullOrWhiteSpace(readableUtc) ? readableUtc : unreadableUtc;
+
+        if (!hasReadable && hasUnreadable)
+        {
+            return ("mqtt_ready", "MQTT publikace je nečitelná (unreadable)", lastMqttUtc);
+        }
+
+        if (ZonioTelemetry.IsSupportedFamily(desc.family))
+        {
+            if (_telemetry.TryGetValue(desc.unitId, out ZonioTelemetry.UnitState? st))
+            {
+                string quality = st.Quality(desc.family, "online", IsFaultInstanceLocked(desc), _clock.UtcNow, OfflineForLocked());
+                if (string.Equals(quality, ZonioTelemetryQuality.Ok, StringComparison.Ordinal))
+                {
+                    return ("online", "", lastMqttUtc);
+                }
+                if (string.Equals(quality, ZonioTelemetryQuality.Unreadable, StringComparison.Ordinal))
+                {
+                    return ("mqtt_ready", "MQTT publikace je nečitelná (unreadable)", lastMqttUtc);
+                }
+                if (string.Equals(quality, ZonioTelemetryQuality.Fault, StringComparison.Ordinal))
+                {
+                    return ("fault", "porucha telemetrie (fault)", lastMqttUtc);
+                }
+                return ("mqtt_ready", "MQTT připraveno, stav je zastaralý nebo bez čitelné metriky (stale)", lastMqttUtc);
+            }
+            return ("mqtt_ready", "MQTT připraveno, čekám na čitelnou telemetrii", lastMqttUtc);
+        }
+
+        return ("online", "", lastMqttUtc);
+    }
+
+    private void RecomputeAllUnitReadinessLocked(string nowUtc)
+    {
+        foreach (ZonioUnitDescriptor desc in _units.Values)
+        {
+            if (string.Equals(desc.lifecycleState, "removed", StringComparison.Ordinal)
+                || string.Equals(desc.lifecycleState, "fault", StringComparison.Ordinal)
+                || string.Equals(desc.lifecycleState, "offline", StringComparison.Ordinal))
+            {
+                continue;
+            }
+            bool isProvisioning = string.Equals(desc.provisionMode, "gate", StringComparison.Ordinal)
+                || string.Equals(desc.provisionMode, "provisioning", StringComparison.Ordinal);
+            (string lifecycleState, string readinessReason, string lastMqttUtc) = ComputeReadinessLocked(
+                desc,
+                exited: false,
+                exitCode: 0,
+                isProvisioning,
+                gateConfigStatus: "");
+            desc.lifecycleState = lifecycleState;
+            desc.readinessReason = readinessReason;
+            if (!string.IsNullOrWhiteSpace(lastMqttUtc))
+            {
+                desc.lastMqttUtc = lastMqttUtc;
+            }
+            desc.updatedUtc = nowUtc;
+        }
     }
 
     private ZonioUnitPlacement AssignDeterministicFloor0PlacementLocked(string excludeUnitId)
@@ -905,6 +1258,16 @@ public sealed class ZonioUnitRegistry : IAsyncDisposable
     private ZonioUnitDescriptor CloneWithTelemetryLocked(ZonioUnitDescriptor u)
     {
         ZonioUnitDescriptor c = ZonioRequestStore.CloneUnit(u);
+        c.definitionId = u.definitionId ?? "";
+        c.spawnId = u.spawnId ?? "";
+        c.generation = u.generation ?? "";
+        c.chipId = u.chipId ?? "";
+        c.revision = u.revision > 0 ? u.revision : 1;
+        c.placementState = string.IsNullOrWhiteSpace(u.placementState) ? "placed" : u.placementState;
+        c.heldBy = u.heldBy ?? "";
+        c.readinessReason = u.readinessReason ?? "";
+        c.lastMqttUtc = u.lastMqttUtc ?? "";
+        _spawnService.Hydrate(c);
         if (_telemetry.TryGetValue(u.unitId, out ZonioTelemetry.UnitState? st))
         {
             st.Fill(c, st.Quality(c.family, c.lifecycleState, IsFaultInstanceLocked(c), _clock.UtcNow, OfflineForLocked()));
@@ -1107,8 +1470,16 @@ public sealed class ZonioUnitRegistry : IAsyncDisposable
 
     private static bool UnitEquals(ZonioUnitDescriptor a, ZonioUnitDescriptor b) =>
         string.Equals(a.unitId, b.unitId, StringComparison.Ordinal)
+        && string.Equals(a.spawnId, b.spawnId, StringComparison.Ordinal)
+        && string.Equals(a.definitionId, b.definitionId, StringComparison.Ordinal)
+        && string.Equals(a.generation, b.generation, StringComparison.Ordinal)
+        && string.Equals(a.chipId, b.chipId, StringComparison.Ordinal)
+        && a.revision == b.revision
+        && string.Equals(a.placementState, b.placementState, StringComparison.Ordinal)
+        && string.Equals(a.heldBy, b.heldBy, StringComparison.Ordinal)
         && string.Equals(a.simInstanceId, b.simInstanceId, StringComparison.Ordinal)
         && string.Equals(a.lifecycleState, b.lifecycleState, StringComparison.Ordinal)
+        && string.Equals(a.readinessReason, b.readinessReason, StringComparison.Ordinal)
         && string.Equals(a.baseTopic, b.baseTopic, StringComparison.Ordinal)
         && string.Equals(a.mac, b.mac, StringComparison.Ordinal)
         && string.Equals(a.schemaError, b.schemaError, StringComparison.Ordinal)

@@ -724,6 +724,24 @@ public sealed class WorkshopServerHost : IAsyncDisposable
             await WriteControlOutcomeAsync(ctx, outcome);
         });
 
+        app.MapPost("/v0/zonio/units/{unitId}/placement", async (HttpContext ctx, string unitId) =>
+        {
+            if (zonioObserver == null)
+            {
+                await WriteErrorAsync(ctx, StatusCodes.Status404NotFound, "zonio-observer-disabled", "Role 'zonio-observer' is not enabled in the active ModuleSelection.");
+                return;
+            }
+            if (zonioUnitBridge == null)
+            {
+                await WriteErrorAsync(ctx, StatusCodes.Status404NotFound, "zonio-unit-bridge-disabled", "Role 'zonio-unit-bridge' is not enabled in the active ModuleSelection.");
+                return;
+            }
+            string rawBody = await ReadBodyStringAsync(ctx);
+            string? hwToken = ctx.Request.Headers["x-fwtwin-hw-token"].FirstOrDefault();
+            ZonioControlOutcome outcome = await zonioUnitBridge.MutatePlacementAsync(unitId, rawBody, hwToken, ctx.RequestAborted);
+            await WriteControlOutcomeAsync(ctx, outcome);
+        });
+
         app.MapPost("/v0/zonio/units/{unitId}/control", async (HttpContext ctx, string unitId) =>
         {
             if (zonioObserver == null)

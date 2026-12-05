@@ -143,6 +143,8 @@ namespace WhatIf.Workshop.Client
                 idempotencyKey = key,
                 expectedRunId = _currentRunId ?? "",
                 family = family ?? "",
+                definitionId = family ?? "",
+                sessionId = "default",
                 provision = provision,
                 autoGateConfig = autoGateConfig,
                 placement = new ZonioUnitPlacement
@@ -162,6 +164,44 @@ namespace WhatIf.Workshop.Client
                 }
             };
             StartCoroutine(PostAssemblyRoutine("/v0/zonio/units", JsonUtility.ToJson(req), onDone));
+        }
+
+        public void MutatePlacement(
+            string unitId,
+            string operation,
+            SlotDef slot,
+            FloorDef floor,
+            string buildingId,
+            string heldBy = "player",
+            long expectedRevision = 0,
+            string expectedGeneration = "",
+            string idempotencyKey = null,
+            Action<HttpResult<ZonioAssemblyRequestResponse>> onDone = null)
+        {
+            if (!Reality1Enabled || Client == null || string.IsNullOrEmpty(unitId)) return;
+            string key = string.IsNullOrEmpty(idempotencyKey) ? GenerateIdempotencyKey(floor != null ? floor.index : 0, "plc-" + unitId) : idempotencyKey;
+            var req = new ZonioUnitPlacementMutationRequest
+            {
+                idempotencyKey = key,
+                expectedRunId = _currentRunId ?? "",
+                expectedGeneration = expectedGeneration ?? "",
+                expectedRevision = expectedRevision,
+                operation = operation ?? "",
+                heldBy = heldBy ?? "",
+                placement = slot != null && floor != null
+                    ? new ZonioUnitPlacement
+                    {
+                        buildingId = buildingId ?? "",
+                        floorIndex = floor.index,
+                        slotId = slot.id ?? "",
+                        x = slot.x,
+                        y = floor.elevation,
+                        z = slot.z,
+                        yawDeg = 0.0
+                    }
+                    : new ZonioUnitPlacement()
+            };
+            StartCoroutine(PostAssemblyRoutine("/v0/zonio/units/" + Uri.EscapeDataString(unitId) + "/placement", JsonUtility.ToJson(req), onDone));
         }
 
         public void RemoveUnit(
