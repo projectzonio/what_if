@@ -21,7 +21,9 @@
     ".claude/skills/*/references/*.md",
     ".claude/agents/*.md",
     "agent_pool/README.md",
-    ".planning/what-if/README.md"
+    ".planning/what-if/README.md",
+    "tools/knowledge/README.md",
+    "wiki/entity/rag-knowledge-tools.md"
   ],
   "path_exceptions": [
     {"pattern": "^research/worker-", "reason": "zakázaná cesta (PD-002): smazaná a v gitu zablokovaná, existovat nesmí"},
@@ -34,7 +36,11 @@
     {"pattern": "^agent_pool/\\.task_pool\\.lock$", "reason": "zámek pool.py, existuje jen během zápisu"},
     {"pattern": "(?:^|/)(?:outbox|logs|inbox|state|memory)/<", "reason": "šablona cesty k jobu, vzniká za běhu"},
     {"pattern": "^agent_pool/shared/(?:briefs|reviews|prompts)/WI-0xx", "reason": "šablona cesty k ticketu"},
-    {"pattern": "^\\.agents/skills/", "reason": "složka, kterou čte agy, v repu není (runner-agy.md)"}
+    {"pattern": "^\\.agents/skills(?:/|$)", "reason": "složka, kterou čte agy, v repu není (runner-agy.md)"},
+    {"pattern": "^main:", "reason": "git objekt větev:cesta, ne cesta v checkoutu"},
+    {"pattern": "\\.lock$", "reason": "zámek, existuje jen během běhu"},
+    {"pattern": "^reviews/\\*\\.md$|RG-0xx|^class/struct/|^\\.mjs/", "reason": "relativní glob, šablona nebo výčet slov, ne cesta"},
+    {"pattern": "(?:^|/)(?:audit-graph-areas\\.py|measure-ticket-coverage\\.py|runtime-graph\\.py|test_runtime_graph\\.py|recompute-s1\\.py|second-brain-orchestrator-integration\\.txt)$", "reason": "nástroje a logy jen z race_game, v What If nepřenesené; dokumenty je jako historii označují (audit 2026-12-05)"}
   ],
   "takeover": {
     "orchestrator": [
@@ -140,7 +146,7 @@
       "title": "Hold: nový funkční ticket se nepředává, dokud není hotová paměťová vrstva a uživatel neuvolní (2026-12-02 ~14:50; výjimky jmenovitě)",
       "owner": ".planning/what-if/docs/decisions.md#PD-010",
       "signature": ["(?i)\\bhold\\b", "(?i)funkční|functional", "(?i)handoff"],
-      "allowed_pointers": ["AGENTS.md", ".claude/skills/wi-orchestrator/SKILL.md"]
+      "allowed_pointers": ["AGENTS.md", ".claude/skills/wi-orchestrator/SKILL.md", "agent_pool/README.md"]
     }
   ]
 }

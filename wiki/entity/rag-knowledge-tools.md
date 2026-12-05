@@ -22,7 +22,7 @@ sources:
   - agent_pool/shared/reviews/WI-071.md
   - tools/knowledge/wiki-rag-gate.py
   - tools/knowledge/test_wiki_rag_gate.py
-updated: 2026-12-03
+updated: 2026-12-05
 last_verified: 2026-12-03
 status: implemented
 aliases:
@@ -83,16 +83,23 @@ Souvisí: [[obsidian-wiki-conventions]], [[external-tools-zonio]],
 ## Graf závislostí (RG-121, 2026-11-02)
 
 - Směr A rozbalí i `sources:` ve tvaru **adresáře** (`src/NightRacer.Streaming/`) na nejlépe odpovídající indexovaný soubor; dřív se hlásil jako „NOT INDEXED“, přestože soubory pod ním v indexu byly. Případy `graph-*` v `rag-evaluation.v1.json` používají `expectedNeighbourAny`.
-- Díra v grafu je oblast kódu bez stránky: `audit-graph-areas.py` (audit), `brief-graph-check.py` (při psaní briefu), `measure-ticket-coverage.py` (podíl cest ticketů s wiki stránkou + sousedem). Před opravou 6 %, po 100 % (dotaz = cesta) / 94 % (dotaz = jen název souboru), viz outbox RG-121.
+- Díra v grafu je oblast kódu bez stránky: v What If ji hledá `brief-graph-check.py` (při psaní briefu). `audit-graph-areas.py` (audit) a `measure-ticket-coverage.py` (podíl cest ticketů s wiki stránkou + sousedem) existují jen v race_game, sem přeneseny nebyly. Před opravou 6 %, po 100 % (dotaz = cesta) / 94 % (dotaz = jen název souboru), viz outbox RG-121.
 
 ## Indexace a čerstvost code-graphu (WI-068, 2026-12-02)
 
 - **Historický nález → oprava:** `research/claude/graphrag-research-20261201.md` §Shrnutí bod 3 (141 ze 157 Unity skriptů mimo index, `rust` a `.mjs` chyběly) je opraven tady ve WI-068 (review `agent_pool/shared/reviews/WI-068.md`); hrany mezi jazyky (Rust/Python/JS) dál chybí.
 - `build-rag-index.js` indexuje `engine-unity/WhatIf/Assets/{Scripts,Editor}` (dřív chybná cesta `What If`), `rust/`, `research/`, `architecture/`, `decisions/`, `integration/` a `.mjs/.cjs`; `tools/knowledge/fixtures/` je ve SKIP indexu i code-graphu (fixtury nejsou korpus). Měřeno jednou: 5922 → 7334 chunků, build ~2,5 → ~2,9 s.
-- `code-graph-cs.js` `isStale` pozná změněný i **nový** `.cs`; `loadFreshGraph()` zastaralý/chybějící graf přestaví (~0,9 s / 371 souborů) a při selhání vrátí starý s varováním. `rag-query.js` hlásí přestavbu na stderr. Test `test_rag_staleness.py` nad `fixtures/staleness/` (kořen přes `WHATIF_CODE_GRAPH_ROOT`).
+- `code-graph-cs.js` `isStale` pozná změněný i **nový** `.cs`; `loadFreshGraph()` zastaralý/chybějící graf přestaví (~0,9 s / 371 souborů) a při selhání vrátí starý s varováním. `rag-query.js` hlásí přestavbu na stderr. Test `test_rag_staleness.py` nad `tools/knowledge/fixtures/staleness/` (kořen přes `WHATIF_CODE_GRAPH_ROOT`).
 - `evaluate_rag.py` umí `expectedCodeCard` (podřetězec symbolu Code graph karty); případy `wi068-code-card-*`.
 - Pozor: hrany grafu jsou resolvované **jen podle jména** (`edge.to` = všechny symboly toho jména) — nástroj, který z nich odvozuje „volající“, musí víceznačné hrany odfiltrovat (review WI-069, Rework 1).
 - Stránka Dílny je rozdělená: [[workshop]] (rozcestník) → [[workshop-client]], [[workshop-server]], [[workshop-site]], [[workshop-units]], [[workshop-zonio-lab]], [[workshop-qa-lab]].
+
+## Účinné znění v úryvku (audit 2026-12-05)
+
+- `build-rag-index.js`: YAML frontmatter `.md` je v textu chunku maskovaný (offsety a řádky sedí); aliasy a `sources` se do skóre prvního chunku dál započítají (`indexOnlyText`, neukládá se). Dřív první úryvek wiki stránky vracel jen seznam zdrojů a aliasů.
+- Banner historie v prvních 6 řádcích (`> **Historie`, `> **Překonáno`, `> **Účinn…`, `> **Stav (doplněno`) označí ostatní chunky dokumentu `historical: true` a `statusNote` „Historický text; účinný stav: cesta:řádek — …“; `rag-query.js` ho vypíše jako `> ⚠ HISTORIE`.
+- Směr A (stránka → `sources:`) rozdělí ID v dotazu (`písmena-číslice`), takže dotaz na ADR najde soubor toho ADR mezi zdroji stránky.
+- `evaluate_rag.py`: `expectedGraphNeighbourAny` jen z `graphNeighbors` (hrana, ne přímý zásah), `expectedSnippetAny` / `forbiddenSnippetAny` v textu prvních `snippetTop` výsledků. Případy `mem20261203-*` a `mem20261205-*`.
 
 ## Impact vlastněných cest — push místo pull (WI-069, 2026-12-02)
 
@@ -107,7 +114,9 @@ Souvisí: [[obsidian-wiki-conventions]], [[external-tools-zonio]],
 - Důvod: BM25 upřednostnil tasky/briefy, které jméno opakují (`ZonioControlClient` měl `.cs` mimo top 5). Ověřeno v review: `ZonioControlClient`, `WorkshopBootstrap`, `ConsoleView`, `AlignmentBuilder` → definující soubor #1. Případy `symbol-name-*`, test `test_rag_symbol_rank.py` (syntetický index přímo do `search()`).
 - Stejný ticket přidal do `scripts/test.ps1` runner `zonio-preflight-selftest` ([[workshop-qa-lab]] preflight, WI-067; běží v `check.ps1`).
 
-## Runtime graf scény (RG-125, 2026-11-03)
+## Runtime graf scény (RG-125, 2026-11-03) — jen race_game
+
+`runtime-graph.py` v What If není (ověřeno 2026-12-05); příkazy níže jsou historie race_game.
 
 ```powershell
 python -X utf8 -I tools\knowledge\runtime-graph.py snapshot --report-dir <agent-port dir> --label <label>   # živý player přes `agent-port-runtime` (race_game)

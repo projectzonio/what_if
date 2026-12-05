@@ -23,7 +23,7 @@ Pool agent je jen `claude`. Runner (Claude Code nebo agy) je na agentovi nezávi
 
 ```powershell
 python -X utf8 agent_pool/scripts/pool.py status          # stav ticketů a dispatchů
-python -X utf8 agent_pool/scripts/pool.py next            # ready tickety: START/WAIT + důvod (kapacita, disjunktní write scope)
+python -X utf8 agent_pool/scripts/pool.py next            # ready tickety: START/WAIT/HOLD + důvod (kapacita, disjunktní write scope, hold)
 python -X utf8 agent_pool/scripts/pool.py handoff WI-002  # queue + worktree + startovací prompt; nic nespouští
 python -X utf8 agent_pool/scripts/pool.py claim WI-002    # worker po handoffu
 python -X utf8 agent_pool/scripts/pool.py review WI-002 --evidence agent_pool/agents/claude/outbox/<job>_WI-002.md   # worker na konci; evidence musí být commitnutá na větvi
@@ -44,6 +44,7 @@ python -X utf8 agent_pool/scripts/test_pool.py            # testy poolu (disposa
 - Kapacita: PD-005. `next` ji počítá v jednotkách sám (`SLOTS`; implementační worker 3, `Research` 1).
 - Vlastněné cesty z `### Exact write ownership` v briefu musí být disjunktní vůči aktivním ticketům (`next` hlásí WAIT s důvodem). Sdílený `agent_pool/agents/claude/memory/MEMORY.md` se do vlastnictví nepíše.
 - `### Exact write ownership` a `## Prepared handoff` musí být commitnuté v briefu před `handoff`.
+- Hold (PD-010): stav v `task_pool.json` `execution_policy.hold` (`rule`, `since`, `roles`, `exceptions`); `next` hlásí HOLD, `queue` a `handoff` nový ticket té role mimo výjimky odmítnou. Rework, review, approve a už zařazený ticket neblokuje. Konec holdu: klíč smazat a pokyn uživatele zapsat do PD-010.
 
 ## Spuštění workerů
 

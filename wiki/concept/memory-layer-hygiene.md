@@ -13,7 +13,7 @@ sources:
   - AGENTS.md
   - .planning/what-if/docs/decisions.md
   - research/claude/env-gaps-20261129.md
-updated: 2026-12-03
+updated: 2026-12-05
 last_verified: 2026-12-03
 status: implemented
 aliases:
@@ -96,6 +96,13 @@ Při rozporu dvou pokynů uživatele ke stejné věci platí novější. Vlastn�
 nechá původní záznam, připíše účinný stav s datem a řekne, co nahrazuje; kopie jinde jsou
 jen odkaz. Registr hlídá známá stará znění polem `contradicts` (subagenti, výchozí runner)
 a pravidlo `hold` (PD-010).
+
+## Hold vynucuje pool (2026-12-05)
+
+Pravidlo zůstává v PD-010; `task_pool.json` `execution_policy.hold` nese jen jeho stav (role, výjimky).
+`pool.py next` hlásí HOLD a `queue`/`handoff` nový ticket té role odmítnou, takže ho neobejde ani
+pokyn supervizoru „uvolni do plné kapacity“ (`ORCH_RULES` v `pool-supervisor.js`, jiné repo).
+Test `tests/knowledge/test_pool_hold.py`.
 
 ## Mimo rozsah auditu
 

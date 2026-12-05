@@ -13,8 +13,8 @@ Generated output goes to `artifacts/knowledge/` (gitignored, per worktree).
 | `export-sessions.js` | exports Claude + Codex transcripts via the Zonio exporter (read-only) to `artifacts/session-export/`; `--session <id-prefix>` exports one Claude session |
 | `evaluate_rag.py` | retrieval regression (Python stdlib) over `rag-evaluation.v1.json`: rank of the expected source, PASS / FAIL / INVALID RUN, known gaps; `expectedSkill` / `noSkillCard` check the skill cards |
 | `brief-graph-check.py` | brief → wiki stránky a sousedé pro `### Exact write ownership`, `MISSING` pro cesty bez stránky (RG-121); test `test_brief_graph_check.py` |
-| `audit-graph-areas.py` | audit oblastí kódu: stránka, zdroje, odkazy dovnitř/ven, verdikt covered/thin/missing (RG-121) |
-| `measure-ticket-coverage.py` | podíl vlastněných cest ticketů, k nimž dotaz vrátí wiki stránku a souseda (before/after) |
+| `audit-graph-areas.py` (jen race_game, sem nepřeneseno) | audit oblastí kódu: stránka, zdroje, odkazy dovnitř/ven, verdikt covered/thin/missing (RG-121) |
+| `measure-ticket-coverage.py` (jen race_game, sem nepřeneseno) | podíl vlastněných cest ticketů, k nimž dotaz vrátí wiki stránku a souseda (before/after) |
 | `loop-stats.py` | loopy relace ze syrového JSONL: requesty, kontext, probuzení, Monitor, největší výstupy nástrojů; tokeny z `usage`, USD nepočítá; test `test_loop_stats.py` |
 
 New tools here are Python (stdlib); the JS files are the 2026-10-11 Zonio port and stay JS for now.
@@ -29,7 +29,9 @@ node tools\knowledge\lint-wiki.js --write-report
 python -X utf8 tools\knowledge\evaluate_rag.py [--verbose]
 ```
 
-## Runtime graf scény (RG-125, 2026-11-03)
+## Runtime graf scény (RG-125, 2026-11-03) — historie race_game
+
+**V What If nepoužitelné (ověřeno 2026-12-05):** `runtime-graph.py` a `test_runtime_graph.py` sem přeneseny nebyly; příkazy níže jsou záznam z race_game. Větev `runtime:` v `build-rag-index.js` bez snapshotu nic nepřidá.
 
 Snapshot běžícího playeru (agent port RG-124) jako uzel v tomtéž grafu: živý objekt → C# třída, která ho postavila → wiki stránka.
 Deterministicky, bez LLM, stdlib Python. Výstupy jsou git-ignorované (`artifacts/knowledge/runtime/`).
@@ -107,7 +109,7 @@ rozdílu po maskování lokálních fileID), `URP_Low` se znovu nevytváří, `t
 `Test-MetaDeletions`. Důkaz: Game/Camera/Kn5/Benchmark Setup v čistém worktree → `git status` beze změn assetů (logy `artifacts/rg030/logs/sb-*.log`);
 jediná změna `Playground.unity` = chybějící pole `UseHudTap` z RG-033 (zastaralá scéna, commitnout). Player `Build` neběžel.
 
-**#2 hotovo (2026-10-11, commit 1f8b257):** `tools/review/recompute-s1.py` + `branch-scope.py` (viz `tools/review/README.md`), ověřeno na RG-030, RG-036 a RG-041.
+**#2 hotovo (race_game 2026-10-11, commit 1f8b257; `recompute-s1.py` sem nepřeneseno):** `tools/review/recompute-s1.py` + `branch-scope.py` (viz `tools/review/README.md`), ověřeno na RG-030, RG-036 a RG-041.
 
 **#3 hotovo (2026-10-11, commit 1f8b257, bez Unity běhu):** `summarize.py --resolution/--fullscreen` → `valid=false` při jiném rozlišení nebo ztrátě
 exkluzivního fullscreenu (run.json na konci běhu); `run-benchmark.ps1 -BackgroundCheck` nad 5 % player nespustí (exit 3, důvod v `command.txt`,

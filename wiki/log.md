@@ -182,3 +182,9 @@
 
 - [[memory-layer-hygiene]]: novější pokyn má přednost (původní záznam + účinný stav s datem); orchestrace přímo přes Opus bez subagentů (PD-008, D-048, D-049); runner volí pipeline podle limitů (`runner-agy.md`); hold PD-010; registr `contradicts` pro stará znění + pravidlo `hold` (12 pravidel).
 - [[agent-skills]], [[orchestration-workflow]], [[workshop]] (ovládání = konzole po WI-056), [[rag-knowledge-tools]] (nález GraphRAG → oprava WI-068; živý stav ticketu s `block_reason`), [[planetary-engine-research]] (ADR-017 bod 3 Accepted D-045). RAG případy `mem20261203-*` (top 1).
+
+## 2026-12-05 — Audit úklidu paměťové vrstvy (dokončení)
+
+- [[memory-layer-hygiene]]: hold PD-010 vynucuje `pool.py` (`execution_policy.hold`, `next` HOLD, `queue`/`handoff` odmítnou); audit cest pokrývá i `tools/knowledge/README.md` a [[rag-knowledge-tools]].
+- [[rag-knowledge-tools]]: frontmatter se do vraceného úryvku nedává (skóruje dál), chunky dokumentu s bannerem historie nesou `historical` + `statusNote`; směr A rozdělí ID v dotazu (`ADR-017`); `evaluate_rag.py` umí `expectedGraphNeighbourAny`, `expectedSnippetAny`, `forbiddenSnippetAny`, `snippetTop`. RAG případy `mem20261205-*`.
+- [[planetary-engine-research]] (ADR-010 bez bublin, D-029/D-040; zdroje ADR README a ADR-017), [[what-if-planet-engine]] (mandát z race_game → PD-001, otevřené).

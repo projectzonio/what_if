@@ -3,6 +3,8 @@
 Přepisuje se (ne připisuje) na konci každé relace orchestrátora. Nástroj: `python -X utf8 -I tools/review/trim-handover.py` (limit 12 kB; exit 3 = necommitnutý stav poolu → commitni, pak `--check` = 0). Doslovné verdikty uživatele patří do `decisions/USER_DECISIONS.md`, ne sem.
 
 ## Resume here
+**2026-12-05 (Claude Opus, úklid paměťové vrstvy podle auditu `artifacts/tmp/project-memory-cleanup-audit-20261205.md`):** hold PD-010 vynucuje `pool.py` (`execution_policy.hold`: role Implementation/Architecture, výjimky WI-077..082; `next` HOLD, `queue`/`handoff` odmítnou; test `tests/knowledge/test_pool_hold.py`). `wi-qa` offline = `zonioPosts == 0`. PD-001/PD-006 nesou otevřené výklady, WI-043 `block_reason` cituje rozpor validace. RAG: úryvky bez frontmatteru, značka historie, eval kontroluje znění a hrany (`mem20261205-*`). Sdílená paměť `D--workspace` má účinné odkazy.
+
 **2026-12-05 (Codex): z handoffu Zonio Dílna založeny WI-083 až WI-094 a ZONIO-REQ-004 až 007.**
 
 - Podklady jsou v hlavním checkoutu pod `artifacts/handoffs/zonio-dilna-20261205/` (`01-nalezy.md`, `02-plan-realizace.md`). Rozsah, DAG, vlastněné cesty a výsledkové testy jsou v poolu a odpovídajících briefech. WI-083 izoluje závadu od spawnu po FW reakci. WI-084 až WI-089 a WI-093 pokrývají identitu, MQTT klienty, umístění, montáž, vazby a hologram. WI-090 až WI-092 pokrývají elektro graf, kabeláž a osvětlení; WI-094 je společný scénář.
@@ -36,7 +38,8 @@ Přepisuje se (ne připisuje) na konci každé relace orchestrátora. Nástroj: 
 - **ZONIO-REQ-004/005 předat zonio lane podle reprodukce WI-083. ZONIO-REQ-006/007 předat zonio lane pro dotykový twin a ESP-NOW** (postup a soubory v [rejstříku](requests/README.md)).
 - **Konec holdu PD-010:** úklid paměťové vrstvy podle předání 2026-12-03 proveden; uvolnění nových funkčních ticketů jen na pokyn uživatele (zapsat do PD-010).
 - **PD-004 workeři:** `preferred_model=opus` mají i WI-021, WI-024, WI-037, WI-077, WI-080, ačkoli původní záznam vyhrazuje Opus WI-006/WI-010 — potvrdit „Opus na ticket s důvodem v briefu“, nebo vrátit Sonnet.
-- **Fáze 0 zúžená (ZONIO-REQ-002, `pool-supervisor.js`):** jen BUG-01 a zkrácení `ORCH_RULES`; po „ano“ napsat request podle `requests/README.md`.
+- **Fáze 0 zúžená (ZONIO-REQ-002, `pool-supervisor.js`):** jen BUG-01 a zkrácení `ORCH_RULES`; po „ano“ napsat request podle `requests/README.md`. Do requestu přidat: `ORCH_RULES` „uvolni do plné kapacity“ má respektovat hold projektu (what_if ho vynucuje `pool.py`, PD-010).
+- **Audit 2026-12-05, rozhodnutí uživatele:** (1) bez kvóty Claude orchestraci čekat, nebo smí agy (Gemini Hydrogen místo Opus, PD-004 vs `runner-agy.md` § Kdo volí runner); (2) platí race_game „Standing mandate“ měnit acceptance experimentů i tady (PD-001); (3) hold PD-010 drží Implementation + Architecture, Research (WI-083) projde — potvrdit; (4) PD-006 vs `research-rules.md` §9 = dva druhy výstupu — potvrdit; (5) elektro gate WI-043: `USER_DECISIONS.md:314` „prošel“ vs `:299`/`:330` „blokováno“.
 - Validace elektro návrhu (GATE WI-043) + otázky: WI-057 §7, WI-058 §5, WI-059 §5, WI-060 §6.
 - **Smazat `C:/agent_pool/` (PD-007 incident WI-077):** jen jeden testovací render motokáry; smazat smí jen uživatel.
 - `polyhaven-gravel_ground_01`: re-fetch jen se souhlasem. Záloha `D:/workspace/shared-assets` — fáze 2 ADR-018. Push nic, disk C: nic.

@@ -402,10 +402,43 @@ function maskSkippedBlocks(text) {
   return text.replace(RAG_SKIP_BLOCK_RE, (match) => match.replace(/[^\n]/g, ' '));
 }
 
+// Audit 2026-12-05: the first chunk of a wiki page returned its YAML frontmatter
+// (sources, aliases) instead of the page's statement. The frontmatter is masked
+// out of the chunk text (offsets kept); aliases and status still reach the chunk
+// as metadata (documentMetadata), sources still feed the graph.
+function maskFrontmatter(text) {
+  if (!text.startsWith('---')) return text;
+  const end = text.indexOf('\n---', 3);
+  if (end < 0) return text;
+  const stop = end + 4;
+  return text.slice(0, stop).replace(/[^\n]/g, ' ') + text.slice(stop);
+}
+
+// Audit 2026-12-05: a document with a history/supersede banner at its head
+// ("> **Historie …", "> **Překonáno …", "> **Účinný …", "> **Stav (doplněno …")
+// returned its old body chunks with no sign that they are history. Every chunk
+// that does not contain the banner carries `historical` + `statusNote` pointing
+// at the banner, so the reader is sent back to the effective statement.
+const HISTORY_BANNER_RE = /^>\s*\*\*(?:Historie|Historick|Překonáno|Účinn|Stav \(doplněno)[^\n]*/;
+function historyBanner(rawText) {
+  const lines = rawText.split('\n').slice(0, 6);
+  for (let i = 0; i < lines.length; i += 1) {
+    if (HISTORY_BANNER_RE.test(lines[i])) {
+      const note = lines[i].replace(/^>\s*/, '').replace(/\*\*/g, '').trim();
+      return { line: i + 1, note: note.length > 220 ? `${note.slice(0, 217)}...` : note };
+    }
+  }
+  return null;
+}
+
 function chunkDocument(abs, rawText, args) {
   // `rawText` zůstává zdrojem pro hash a nadpisy; `text` je maskovaná varianta
   // se shodnými offsety, ze které se skládají chunky.
-  const text = maskSkippedBlocks(rawText);
+  const isMarkdown = path.extname(abs).toLowerCase() === '.md';
+  const text = isMarkdown ? maskFrontmatter(maskSkippedBlocks(rawText)) : maskSkippedBlocks(rawText);
+  const banner = isMarkdown ? historyBanner(rawText) : null;
+  // The masked frontmatter still scores (aliases, sources) on the first chunk, as before; it is only not returned as text.
+  let frontmatter = isMarkdown && text !== rawText && rawText.startsWith('---') ? rawText.slice(0, rawText.indexOf('\n---', 3) + 4) : '';
   const chunks = [];
   const headingMatches = [...text.matchAll(/^(#{1,6})\s+(.+)$/gm)];
   const headingStarts = headingMatches.map((match) => match.index);
@@ -416,9 +449,10 @@ function chunkDocument(abs, rawText, args) {
   const pieces = [];
   if (headingMatches.length) {
     for (let i = 0; i < boundaries.length - 1; i += 1) {
-      const start = boundaries[i];
       const end = boundaries[i + 1];
-      const pieceText = text.slice(start, end).trim();
+      const raw = text.slice(boundaries[i], end);
+      const start = boundaries[i] + (raw.length - raw.trimStart().length);   // masked frontmatter: anchor on the first real line
+      const pieceText = raw.trim();
       if (pieceText) pieces.push({ start, end, text: pieceText });
     }
   } else {
@@ -457,6 +491,9 @@ function chunkDocument(abs, rawText, args) {
     const section = sectionTitleAt(text, piece.start) || path.basename(abs);
     const headingPath = headingPathAt(text, piece.start);
     const chunkId = `${relPath}#${startLine}-${endLine}-${localIndex}`;
+    const history = banner && !(startLine <= banner.line && banner.line <= endLine)
+      ? { historical: true, statusNote: `Historický text; účinný stav: ${relPath}:${banner.line} — ${banner.note}` }
+      : {};
     chunks.push({
       id: chunkId,
       sourcePath: relPath,
@@ -469,7 +506,10 @@ function chunkDocument(abs, rawText, args) {
       chars: cleanText.length,
       text: cleanText,
       ...metadata,
+      ...history,
+      ...(frontmatter ? { indexOnlyText: frontmatter } : {}),
     });
+    frontmatter = '';
     localIndex += 1;
   }
   return chunks;
@@ -530,7 +570,8 @@ function buildIndex(chunks) {
     // long, and doubling it would inflate the document length enough for BM25's
     // normalisation to punish the very chunks it is meant to help.
     const purpose = chunk.purpose ? ` ${chunk.purpose}` : '';
-    const weighted = `${chunk.sourcePath} ${heading} ${heading}${purpose} ${chunk.text}`;
+    const weighted = `${chunk.sourcePath} ${heading} ${heading}${purpose} ${chunk.indexOnlyText || ''} ${chunk.text}`;
+    delete chunk.indexOnlyText;   // scored, never stored or shown
     const terms = tokenize(weighted);
     docLengths[idx] = terms.length;
     const tf = new Map();

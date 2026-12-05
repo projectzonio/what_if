@@ -148,6 +148,7 @@ def check(payload):
 
     for task_id in byid:
         visit(task_id)
+    check_hold(payload, byid)
     return byid
 
 
@@ -155,6 +156,26 @@ def available(task, byid):
     dispatch = task.get('dispatch', {})
     return (task['status'] == 'todo' and dispatch.get('status') not in ('pending', 'running')
             and all(byid[d]['status'] == 'done' for d in task['dependencies']))
+
+
+def held(payload, task):
+    """Why a new ticket may not be queued or handed off (PD-010 hold, `execution_policy.hold`), or None.
+    The rule lives in PD-010; the JSON holds only its state. Rework, review and approve of handed-out tickets are never held."""
+    hold = payload.get('execution_policy', {}).get('hold')
+    if not hold or task.get('role') not in hold['roles'] or task['id'] in hold.get('exceptions', []):
+        return None
+    return f"{hold['rule']} hold since {hold['since']}: new {task.get('role')} tickets wait for the user's release ({hold['rule']} in .planning/what-if/docs/decisions.md)"
+
+
+def check_hold(payload, byid):
+    hold = payload.get('execution_policy', {}).get('hold')
+    if hold is None:
+        return
+    if not re.fullmatch(r'PD-\d{3}', str(hold.get('rule', ''))) or not hold.get('since') or not hold.get('roles'):
+        raise ValueError('execution_policy.hold needs rule (PD-xxx), since and roles')
+    unknown = [i for i in hold.get('exceptions', []) if i not in byid]
+    if unknown:
+        raise ValueError(f"execution_policy.hold: unknown exception {', '.join(unknown)}")
 
 
 def evidence_file(value, branch=None):
@@ -323,6 +344,10 @@ def next_rows(payload, byid):
     for t in ready:
         info = info_of(t)
         why = None
+        hold = held(payload, t)
+        if hold:
+            rows.append((t, 'HOLD', hold))
+            continue
         if info is None:
             why = 'no brief in agent_pool/shared/briefs'
         elif load + load_units(t) > CAPACITY:
@@ -360,6 +385,9 @@ def print_next(payload, byid):
         print('next: no ready ticket (all todo tickets wait for dependencies or are reserved)')
     for n, (t, verdict, why) in enumerate(rows, 1):
         print(f"{n}. {t['id']} {t['priority']} {t['preferred_agent']}/{t['preferred_model']} {verdict}: {t['title']} -- {why}")
+    hold = payload.get('execution_policy', {}).get('hold')
+    if hold:
+        print(f"hold: {hold['rule']} since {hold['since']} for new {'/'.join(hold['roles'])} tickets; exceptions {', '.join(hold.get('exceptions', [])) or 'none'}")
 
 
 def run_external(cmd, cwd):
@@ -391,7 +419,7 @@ def handoff(payload, byid, t, args):
     d = t.get('dispatch', {})
     if d.get('status') != 'pending' and not available(t, byid):
         raise ValueError('Handoff needs a ready (or already queued) task')
-    problem = handoff_brief_problem(t['id'])
+    problem = (held(payload, t) if d.get('status') != 'pending' else None) or handoff_brief_problem(t['id'])
     if problem:
         raise ValueError(f'Handoff {t["id"]}: {problem}')
     agent = args.agent or (d.get('agent') if d.get('status') == 'pending' else None) or t['preferred_agent']
@@ -564,6 +592,8 @@ def main():
         if args.command == 'queue':
             if not available(t, byid):
                 raise ValueError('Task is reserved, not todo, or dependencies are unfinished')
+            if held(payload, t):
+                raise ValueError(f"Queue {t['id']}: {held(payload, t)}")
             queue_task(t, args.agent or t['preferred_agent'])
         elif args.command == 'claim':
             if d.get('status') != 'pending' or t['status'] != 'todo':

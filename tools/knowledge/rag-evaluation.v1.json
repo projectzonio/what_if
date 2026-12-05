@@ -90,6 +90,9 @@
       ],
       "expectedNeighbourAny": [
         "src/WhatIf.WorldGen/Generator.cs"
+      ],
+      "expectedGraphNeighbourAny": [
+        "src/WhatIf.WorldGen/Generator.cs"
       ]
     },
     {
@@ -100,6 +103,9 @@
         "wiki/entity/review-tools.md"
       ],
       "expectedNeighbourAny": [
+        "tools/review/README.md"
+      ],
+      "expectedGraphNeighbourAny": [
         "tools/review/README.md"
       ]
     },
@@ -958,7 +964,11 @@
         ".planning/what-if/docs/decisions.md",
         "wiki/concept/memory-layer-hygiene.md"
       ],
-      "top": 1
+      "top": 1,
+      "snippetTop": 3,
+      "expectedSnippetAny": [
+        "bez paralelních subagentů"
+      ]
     },
     {
       "id": "mem20261203-subagents-model",
@@ -968,7 +978,11 @@
         ".planning/what-if/docs/decisions.md",
         "wiki/concept/memory-layer-hygiene.md"
       ],
-      "top": 1
+      "top": 1,
+      "snippetTop": 2,
+      "expectedSnippetAny": [
+        "Účinný stav (2026-12-03"
+      ]
     },
     {
       "id": "mem20261203-runner",
@@ -976,7 +990,10 @@
       "expectedAny": [
         ".claude/skills/wi-orchestrator/references/runner-agy.md"
       ],
-      "top": 1
+      "top": 1,
+      "expectedSnippetAny": [
+        "vybírá pipeline"
+      ]
     },
     {
       "id": "mem20261203-release-hold",
@@ -985,7 +1002,10 @@
         ".planning/what-if/docs/decisions.md",
         ".claude/skills/wi-orchestrator/SKILL.md"
       ],
-      "top": 1
+      "top": 1,
+      "expectedSnippetAny": [
+        "nesmí uvolnit ani předat"
+      ]
     },
     {
       "id": "mem20261203-adr017",
@@ -996,7 +1016,15 @@
         "decisions/DECISION_LOG.md",
         "wiki/concept/planetary-engine-research.md"
       ],
-      "top": 1
+      "top": 1,
+      "expectedSnippetAny": [
+        "technický kontrakt bod 3 Accepted"
+      ],
+      "snippetTop": 2,
+      "expectedGraphNeighbourAny": [
+        "decisions/ADR/ADR-017-workshop-bidirectional-units.md",
+        "decisions/ADR/README.md"
+      ]
     },
     {
       "id": "mem20261203-sources-w01",
@@ -1005,7 +1033,11 @@
         "wiki/decision/source-precedence.md",
         ".planning/what-if/docs/decisions.md"
       ],
-      "top": 1
+      "top": 1,
+      "expectedSnippetAny": [
+        "smazaný a zablokovaný",
+        "platí jen research/gpt"
+      ]
     },
     {
       "id": "mem20261203-wi017-reason",
@@ -1014,7 +1046,78 @@
         "main:.planning/what-if/task_pool.json",
         ".planning/what-if/task_pool.json"
       ],
-      "top": 1
+      "top": 1,
+      "expectedSnippetAny": [
+        "ZRUŠENO/NAHRAZENO"
+      ]
+    },
+    {
+      "id": "mem20261205-wi043-reason",
+      "query": "proč je WI-043 blokovaný",
+      "top": 1,
+      "expectedAny": [
+        "main:.planning/what-if/task_pool.json",
+        ".planning/what-if/task_pool.json"
+      ],
+      "expectedSnippetAny": [
+        "WI-041/042 a R1–R3"
+      ],
+      "forbiddenSnippetAny": [
+        "čeká na dokončení research ticketů WI-041 a WI-042"
+      ]
+    },
+    {
+      "id": "mem20261205-mandate-pd001",
+      "query": "smí orchestrátor měnit experiment acceptance stojící mandát",
+      "top": 1,
+      "expectedAny": [
+        "wiki/concept/what-if-planet-engine.md",
+        ".planning/what-if/docs/decisions.md",
+        ".planning/what-if/docs/what-if-planet-adr-draft.md"
+      ],
+      "expectedSnippetAny": [
+        "PD-001"
+      ]
+    },
+    {
+      "id": "mem20261205-graphrag-history",
+      "query": "je GraphRAG pro Unity Rust mjs pořád rozbitý",
+      "top": 3,
+      "snippetTop": 2,
+      "expectedAny": [
+        "research/claude/graphrag-research-20261201.md",
+        "wiki/entity/rag-knowledge-tools.md"
+      ],
+      "expectedSnippetAny": [
+        "opraven ve WI-068"
+      ]
+    },
+    {
+      "id": "mem20261205-wiqa-subagent",
+      "query": "má orkestrátor spustit wi-qa-run jako subagenta",
+      "top": 3,
+      "snippetTop": 3,
+      "expectedAny": [
+        "wiki/concept/orchestration-workflow.md",
+        "agent_pool/shared/follow-ups.md",
+        ".planning/what-if/docs/decisions.md"
+      ],
+      "expectedSnippetAny": [
+        "Překonáno 2026-12-03",
+        "překonáno 2026-12-03"
+      ]
+    },
+    {
+      "id": "mem20261205-qa-offline",
+      "query": "offline scénář zonioPosts expectUpstream none",
+      "top": 3,
+      "snippetTop": 3,
+      "expectedAny": [
+        ".claude/skills/wi-qa/SKILL.md"
+      ],
+      "expectedSnippetAny": [
+        "zonioPosts == 0"
+      ]
     }
   ]
 }

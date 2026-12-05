@@ -2291,8 +2291,14 @@
       "preferred_model": "sonnet",
       "write_scope": "",
       "risks": "GATE uživatele 2026-11-27: nezačínat žádnou elektro implementaci bez ručního potvrzení elektrikáře.",
-      "block_reason": "GATE uživatele (2026-11-27 ~13:30): čeká na dokončení research ticketů WI-041 a WI-042 a následnou ruční validaci návrhu uživatelem (elektrikář z povolání).",
-      "evidence": []
+      "block_reason": "GATE elektro: WI-041/042 a R1–R3 (WI-057..060) jsou done. Stav validace je rozporný, rozhodne uživatel: USER_DECISIONS.md:314 „GATE prošel“ vs :299/:330 „blokováno do validace“. Dál otázky WI-057 §7, WI-058 §5, WI-059 §5, WI-060 §6, rozpad na E-tickety, PD-010 (2026-12-05).",
+      "evidence": [],
+      "history": [
+        {
+          "at": "2026-12-05T14:15:54Z",
+          "reason": "block_reason updated: WI-041/WI-042 and R1-R3 done; validation state contradictory in USER_DECISIONS (:299/:314/:330), for the user (memory-layer audit 2026-12-05)"
+        }
+      ]
     },
     {
       "id": "WI-044",
@@ -4546,6 +4552,23 @@
     "mode": "manual_dispatch",
     "default_timeout_minutes": 120,
     "max_parallel_implementation_workers": 2,
-    "review_required": true
+    "review_required": true,
+    "hold": {
+      "rule": "PD-010",
+      "since": "2026-12-02T14:50",
+      "roles": [
+        "Implementation",
+        "Architecture"
+      ],
+      "exceptions": [
+        "WI-077",
+        "WI-078",
+        "WI-079",
+        "WI-080",
+        "WI-081",
+        "WI-082"
+      ],
+      "note": "State of PD-010 only; the rule and its end live in .planning/what-if/docs/decisions.md. Lift: remove this key and record the user instruction in PD-010."
+    }
   }
 }

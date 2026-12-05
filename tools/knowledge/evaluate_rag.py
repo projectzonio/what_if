@@ -9,6 +9,9 @@ Outcomes, three and not two (a check that cannot see its subject must not go
 green):
   PASS     an expected path is within `top`, no forbidden path is, `expectedNeighbourAny` is among the graph neighbours or the direct hits, and the
            skill cards hold `expectedSkill` (or none when `noSkillCard`), and a Code graph card for `expectedCodeCard` (substring of its symbol) exists.
+           Audit 2026-12-05: `expectedGraphNeighbourAny` must be among `graphNeighbors` ONLY (a direct hit does not count; use it to test an
+           edge), and `expectedSnippetAny` (case-insensitive substrings) must occur in the returned text or statusNote of one of the first
+           `snippetTop` results (default 1) - the effective wording, not only the file; `forbiddenSnippetAny` must not occur there.
   FAIL     a non-knownGap case missed, or a forbidden path was returned.
   INVALID  rag-query.js failed or returned no results at all - the index was
            not looked at, which is neither a pass nor a ranking failure.
@@ -52,8 +55,9 @@ def matches(path, patterns):
 
 def evaluate(case, rebuild):
     top = case.get("top", 5)
-    data, error = run_query(case["query"], top, rebuild)
-    paths = [r["sourcePath"] for r in (data or {}).get("results", [])]
+    # The snippet check may look further than the rank check; rank and forbidden still use the first `top` only.
+    data, error = run_query(case["query"], max(top, case.get("snippetTop", 1)), rebuild)
+    paths = [r["sourcePath"] for r in (data or {}).get("results", [])][:top]
     result = {"id": case["id"], "query": case["query"], "top": top, "paths": paths,
               "knownGap": bool(case.get("knownGap"))}
     if error or not paths:
@@ -69,12 +73,21 @@ def evaluate(case, rebuild):
     # RG-121: graph hop check - a path from `expectedNeighbourAny` must be among the 1-hop neighbours (direction A/B/C of rag-query.js).
     neighbours = [n["sourcePath"] for n in data.get("graphNeighbors", [])]
     result["neighbours"] = neighbours
+    snippet_top = case.get("snippetTop", 1)
+    snippets = "\n".join(f"{r.get('text', '')}\n{r.get('statusNote') or ''}" for r in data.get("results", [])[:snippet_top]).lower()
+    snippets = " ".join(snippets.split())   # wrapped Markdown lines: a phrase may span a newline
     if forbidden:
         result.update(outcome="FAIL", reason=f"forbidden path returned: {forbidden[0]}")
     elif case.get("expectedAny") and rank is None:
         result.update(outcome="FAIL", reason=f"expected {case['expectedAny']} not in top {top}")
     elif case.get("expectedNeighbourAny") and not any(matches(n, case["expectedNeighbourAny"]) for n in neighbours + paths):   # a direct hit delivers the page too
         result.update(outcome="FAIL", reason=f"expected neighbour {case['expectedNeighbourAny']} not among {neighbours}")
+    elif case.get("expectedGraphNeighbourAny") and not any(matches(n, case["expectedGraphNeighbourAny"]) for n in neighbours):
+        result.update(outcome="FAIL", reason=f"expected graph neighbour {case['expectedGraphNeighbourAny']} not among {neighbours}")
+    elif case.get("expectedSnippetAny") and not any(s.lower() in snippets for s in case["expectedSnippetAny"]):
+        result.update(outcome="FAIL", reason=f"none of {case['expectedSnippetAny']} in the text of the first {snippet_top} result(s)")
+    elif case.get("forbiddenSnippetAny") and any(s.lower() in snippets for s in case["forbiddenSnippetAny"]):
+        result.update(outcome="FAIL", reason=f"forbidden wording {case['forbiddenSnippetAny']} in the first {snippet_top} result(s)")
     elif case.get("expectedCodeCard") and not any(case["expectedCodeCard"] in c.get("symbol", "") for c in data.get("codeGraph", [])):   # WI-068
         result.update(outcome="FAIL", reason=f"expected code graph card {case['expectedCodeCard']}, got {[c.get('symbol') for c in data.get('codeGraph', [])]}")
     elif case.get("expectedSkill") and case["expectedSkill"] not in skills:
@@ -110,7 +123,7 @@ def main():
         for r in results:
             if args.verbose or r["outcome"] != "PASS" or r["knownGap"]:
                 tag = "GAP " if r["knownGap"] and r["outcome"] == "FAIL" else r["outcome"]
-                where = f"rank {r['rank']}" if r.get("rank") else r.get("reason", "")
+                where = r.get("reason", "") if r["outcome"] != "PASS" else f"rank {r['rank']}" if r.get("rank") else ""
                 print(f"{tag:8} {r['id']:36} {where}")
                 if r["outcome"] != "PASS":
                     print(f"         got: {', '.join(r['paths'][:5]) or '-'}")

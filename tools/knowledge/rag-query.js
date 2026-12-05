@@ -540,6 +540,7 @@ function search(ragIndex, query, top, {
         text: ex.text,
         status: chunk.status,
         statusNote: chunk.statusNote,
+        ...(chunk.historical ? { historical: true } : {}),   // audit 2026-12-05: body of a document with a history banner
         knowledgeType: chunk.knowledgeType,
         aliases: chunk.aliases,
         lastVerified: chunk.lastVerified,
@@ -615,6 +616,7 @@ function graphNeighbors(ragIndex, results, cap = 6, queryTokens = [], excerptCha
       chunkLines: `${chunk.startLine}-${chunk.endLine}`,
       truncated: ex.truncated,
       status: chunk.status,
+      ...(chunk.historical ? { historical: true, statusNote: chunk.statusNote } : {}),
       knowledgeType: chunk.knowledgeType,
       text: ex.text,
     });
@@ -759,6 +761,14 @@ function graphNeighbors(ragIndex, results, cap = 6, queryTokens = [], excerptCha
     return (token) => (n < 2 ? 1 : (n - (df.get(token) || 0)) / (n - 1));
   };
 
+  // Path tokens are split on `-`, a query ID is not: give each part of a hyphenated
+  // ID in the query its weight, so a question about one decision record can pick that
+  // record's file among a page's sources (audit 2026-12-05).
+  const partWeights = new Map();
+  for (const [t, w] of termWeights) {
+    if (!/^[a-z]+-\d+$/i.test(t)) continue;   // record IDs only (letters-digits); a word pair like manual-test would lift test_*.py
+    for (const part of t.split('-')) partWeights.set(part, Math.max(partWeights.get(part) || 0, w));
+  }
   const rankSources = (sources) => {
     const rarity = discriminationFor(sources);
     return sources
@@ -768,6 +778,7 @@ function graphNeighbors(ragIndex, results, cap = 6, queryTokens = [], excerptCha
         for (const t of new Set(pathToks)) {
           const w = Math.max(
             termWeights.get(t) || 0,
+            partWeights.get(t) || 0,
             expandTerms ? (termWeights.get(czechStem(t)) || 0) : 0,
           );
           overlap += expandTerms ? w * rarity(t) : w;
@@ -1012,6 +1023,7 @@ function renderMarkdown(args, ragIndex, results, neighbors, codeCards = [], card
     if (result.status === 'provisional') {
       lines.push(`> ⚠ PROVISIONAL: ${result.statusNote || 'design/plan doc, not implementation truth'}  `);
     }
+    if (result.historical) lines.push(`> ⚠ HISTORIE: ${result.statusNote}  `);
     lines.push(`Score: ${result.score}  `);
     lines.push(`Section: ${result.section || '(none)'}  `);
     if (result.symbols) lines.push(`Functions: ${result.symbols.join(', ')}  `);

@@ -47,6 +47,7 @@ Count the signals per source and give the evidence for each.
 
 ## 9. External workers (ADR-036)
 - **What they are:** external workers (ChatGPT or another assistant that the user runs) cost no Claude budget and take no slot. They never write to the repo, the pool or `task_pool.json`.
+- **Scope in What If:** this section covers desk-research batches (licences, assets, data, versions). GPT architecture output for the Planetary Engine goes to `research/gpt/` instead: PD-006 in `.planning/what-if/docs/decisions.md`.
 - **Intake:** a batch enters only through intake. Copy it unchanged to `.planning/external/<date>-<source>-<topic>/raw/` with `SHA256SUMS`, then write `INTAKE.md` beside it.
   - `INTAKE.md` holds the verdict, a spot-check table and the usable takeaways.
   - Spot-check at least 8 claims against primary sources, weighted to licences, versions, numbers and locators (`file:line`).
