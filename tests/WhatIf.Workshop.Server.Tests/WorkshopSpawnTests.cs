@@ -1,4 +1,5 @@
 using System.Net;
+using System.Net.WebSockets;
 using System.Text;
 using System.Text.Json;
 using WhatIf.Workshop;
@@ -11,6 +12,7 @@ internal static class WorkshopSpawnTests
         await TestLegacyMigrationDeterminismAsync(repoRoot, check);
         await TestCreateHeldGrabPlaceMoveReleaseAndConcurrencyAsync(repoRoot, check);
         await TestReadinessStatesStaleRetainedReconnectAndGenerationAsync(repoRoot, check);
+        await TestCreateRequestIdentityPersistsAcrossHttpWsAndReloadAsync(repoRoot, check);
     }
 
     private static async Task TestLegacyMigrationDeterminismAsync(string repoRoot, Action<string, bool, string> check)
@@ -348,6 +350,133 @@ internal static class WorkshopSpawnTests
             await mock.DisposeAsync();
             TryDeleteDir(tempStateDir);
         }
+    }
+
+    private static async Task TestCreateRequestIdentityPersistsAcrossHttpWsAndReloadAsync(string repoRoot, Action<string, bool, string> check)
+    {
+        string tempStateDir = Path.Combine(repoRoot, "artifacts", "tmp", "wi084-req-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(tempStateDir);
+
+        int mockPort = GetFreeTcpPort();
+        await using var mock = new MockZonioSpawnUpstream(mockPort);
+        mock.SetRun("run_req_1");
+        mock.Start();
+
+        try
+        {
+            string requestId = "";
+            ZonioAssemblyRequestResponse? wsConfirmed = null;
+            ZonioAssemblyRequestResponse? httpConfirmed = null;
+
+            await using (WorkshopServerHost host = WorkshopServerHost.Build(new WorkshopServerOptions
+            {
+                Port = 0,
+                DataDir = Path.Combine(repoRoot, "data", "workshop"),
+                StateDir = tempStateDir,
+                ModulesFilePath = Path.Combine(repoRoot, "data", "workshop", "modules.reality1.v0.json"),
+                ZonioUpstreamUrl = mock.BaseUrl,
+                ZonioPollIntervalMs = 40,
+                SuppressConsoleLogging = true
+            }))
+            {
+                await host.StartAsync();
+
+                using var http = new HttpClient();
+                string baseUrl = host.BaseUri.GetLeftPart(UriPartial.Authority);
+
+                await WaitForAsync(
+                    () => GetJsonAsync<ZonioUnitsResponse>(http, baseUrl + "/v0/zonio/units"),
+                    u => u.capabilities.canAssemble && u.runId == "run_req_1",
+                    5000);
+
+                using var ws = new ClientWebSocket();
+                using var wsCts = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+                await ws.ConnectAsync(new Uri(baseUrl.Replace("http://", "ws://", StringComparison.Ordinal) + "/v0/events"), wsCts.Token);
+
+                string payload = JsonSerializer.Serialize(new
+                {
+                    idempotencyKey = "wi084-req-identity-1",
+                    expectedRunId = "run_req_1",
+                    family = "light",
+                    definitionId = "light",
+                    placement = new { buildingId = "building.skyscraper.v0", floorIndex = 0, slotId = "f0-s0" }
+                });
+                var (postCode, accepted) = await PostJsonAsync<ZonioAssemblyRequestResponse>(http, baseUrl + "/v0/zonio/units", payload);
+                requestId = accepted?.requestId ?? "";
+
+                if (postCode == HttpStatusCode.Accepted && !string.IsNullOrWhiteSpace(requestId))
+                {
+                    wsConfirmed = await WaitForWsRequestStatusAsync(ws, requestId, "confirmed", wsCts.Token);
+                    httpConfirmed = await WaitForAsync(
+                        () => GetJsonAsync<ZonioAssemblyRequestResponse>(http, $"{baseUrl}/v0/zonio/requests/{requestId}"),
+                        r => r.status == "confirmed",
+                        5000);
+                }
+
+                await host.StopAsync();
+            }
+
+            var reloadedStore = new ZonioRequestStore(tempStateDir);
+            ZonioAssemblyRequestResponse? reloadedReq = !string.IsNullOrWhiteSpace(requestId)
+                ? reloadedStore.GetRequestById(requestId)
+                : null;
+
+            bool ok = wsConfirmed != null && httpConfirmed != null && reloadedReq != null
+                && !string.IsNullOrWhiteSpace(wsConfirmed.spawnId)
+                && wsConfirmed.revision >= 1
+                && string.Equals(httpConfirmed.spawnId, wsConfirmed.spawnId, StringComparison.Ordinal)
+                && httpConfirmed.revision == wsConfirmed.revision
+                && httpConfirmed.definitionId == "light"
+                && httpConfirmed.sessionId == "default"
+                && httpConfirmed.generation == "run_req_1"
+                && string.Equals(reloadedReq.spawnId, wsConfirmed.spawnId, StringComparison.Ordinal)
+                && reloadedReq.revision == wsConfirmed.revision
+                && reloadedReq.definitionId == "light"
+                && reloadedReq.sessionId == "default"
+                && reloadedReq.generation == "run_req_1";
+
+            check("WI-084 confirmed create-unit request preserves spawnId and revision>=1 across WS, GET, and store reload",
+                ok,
+                $"ws={wsConfirmed?.spawnId}:{wsConfirmed?.revision}, http={httpConfirmed?.spawnId}:{httpConfirmed?.revision}, reload={reloadedReq?.spawnId}:{reloadedReq?.revision}");
+        }
+        finally
+        {
+            await mock.DisposeAsync();
+            TryDeleteDir(tempStateDir);
+        }
+    }
+
+    private static async Task<ZonioAssemblyRequestResponse?> WaitForWsRequestStatusAsync(
+        ClientWebSocket ws,
+        string requestId,
+        string status,
+        CancellationToken ct)
+    {
+        byte[] buffer = new byte[16384];
+        for (int i = 0; i < 64; i++)
+        {
+            using var ms = new MemoryStream();
+            while (true)
+            {
+                WebSocketReceiveResult res = await ws.ReceiveAsync(new ArraySegment<byte>(buffer), ct);
+                if (res.MessageType == WebSocketMessageType.Close) return null;
+                ms.Write(buffer, 0, res.Count);
+                if (res.EndOfMessage) break;
+            }
+            string text = Encoding.UTF8.GetString(ms.ToArray());
+            using JsonDocument doc = JsonDocument.Parse(text);
+            if (doc.RootElement.TryGetProperty("type", out JsonElement t) && t.GetString() == "zonio-request-status")
+            {
+                ZonioRequestStatusEventMessage? msg = JsonSerializer.Deserialize<ZonioRequestStatusEventMessage>(text, WorkshopProtocol.JsonOptions);
+                if (msg?.request != null
+                    && string.Equals(msg.request.requestId, requestId, StringComparison.Ordinal)
+                    && string.Equals(msg.request.status, status, StringComparison.Ordinal))
+                {
+                    return msg.request;
+                }
+            }
+        }
+        return null;
     }
 
     private static async Task<T?> WaitForAsync<T>(Func<Task<T?>> fetch, Func<T, bool> predicate, int timeoutMs) where T : class
