@@ -4412,7 +4412,7 @@
       "title": "Dílna: spawnovatelná okna, svítidla, žaluzie a montáž twinu",
       "phase": "W3",
       "priority": "P1",
-      "status": "review",
+      "status": "done",
       "dependencies": [
         "WI-086"
       ],
@@ -4447,9 +4447,11 @@
         "completed_at": "2026-12-05T22:54:49Z"
       },
       "evidence": [
-        "agent_pool/agents/claude/outbox/20261205T214555302361Z_WI-087.md"
+        "agent_pool/agents/claude/outbox/20261205T214555302361Z_WI-087.md",
+        "agent_pool/shared/reviews/WI-087.md"
       ],
-      "evidence_branch": "agent/claude/WI-087"
+      "reviewer": "claude-opus-orchestrator",
+      "reviewed_at": "2026-12-05T23:09:48Z"
     },
     {
       "id": "WI-088",
@@ -4832,6 +4834,33 @@
       ],
       "reviewer": "claude-opus-orchestrator",
       "reviewed_at": "2026-12-05T19:31:36Z"
+    },
+    {
+      "id": "WI-099",
+      "title": "Testy Workshop serveru: retry portu u mock upstreamů (HttpListenerException)",
+      "phase": "W3",
+      "priority": "P2",
+      "status": "todo",
+      "dependencies": [
+        "WI-087"
+      ],
+      "role": "Implementation",
+      "effort": "S",
+      "goal": "Serverové testy Dílny neselhávají náhodně na závodu o port mock upstreamu.",
+      "scope": [
+        "Mock upstreamy v `ZonioTelemetryTests.cs` (`TelemetryMockUpstream`), `ZonioUnitBridgeTests.cs` (`MockZonioAssemblyUpstream`) a `ZonioObserverTests.cs` startují s retry na novém volném portu podle vzoru `MockZonioSpawnUpstream.Start()` (`WorkshopSpawnTests.cs:894`), případně přes sdílený helper `MockUpstreamPort.cs`.",
+        "Testovaná logika serveru se nemění; mění se jen start mocků."
+      ],
+      "acceptance": [
+        "`dotnet run --no-build --project tests/WhatIf.Workshop.Server.Tests -c Release` 30× za sebou bez jediného FAIL a bez `HttpListenerException` ve výstupu; `scripts/check.ps1` exit 0."
+      ],
+      "verification": [
+        "Reviewer spustí `WhatIf.Workshop.Server.Tests` sám 30× (TEMP na D:) a grepne výstup na `FAIL` a `HttpListenerException`."
+      ],
+      "preferred_agent": "claude",
+      "preferred_model": "sonnet",
+      "write_scope": "`tests/WhatIf.Workshop.Server.Tests/ZonioTelemetryTests.cs`, `tests/WhatIf.Workshop.Server.Tests/ZonioUnitBridgeTests.cs`, `tests/WhatIf.Workshop.Server.Tests/ZonioObserverTests.cs`, `tests/WhatIf.Workshop.Server.Tests/MockUpstreamPort.cs`",
+      "risks": "Četnost závodu (2/37 a 4/10 běhů dříve) je pozorování, ne měření; 30 běhů je návrh, nezměřeno."
     }
   ],
   "pool_path": "agent_pool",

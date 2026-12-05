@@ -215,3 +215,5 @@
 - `ZonioRequestStore.CloneUnit` nekopíruje pole WI-084 (worker to obešel přes `ZonioUnitRegistry.CloneUnitWithIdentity`). Sjednotit v reworku WI-084 spolu s `CloneResponse`/`CloneRecord`.
 
 - 2026-12-05 (review WI-086): `ZonioTelemetryTests` `TelemetryMockUpstream.Start` na `FreePort()` občas padá s `HttpListenerException` (2/37 běhů). Oprava: retry jako `MockZonioSpawnUpstream.Start()` (`WorkshopSpawnTests.cs:903`) nebo sdílený helper pro mocky. Ticket podle kapacity.
+- 2026-12-06 (review WI-087): oracle `zone-fixture-mounts.json` po `STOP` kontroluje jen `blindPos` v rozsahu 5–95, ne shodu s `blindConfirmedPos`; mutant `blind-ignore-stop` padá už na kroku 81 (před `STOP`). Zpřísnit: přidat `blindPos≈blindConfirmedPos` po `STOP` a mutant, který ignoruje jen `IDLE` po pohybu. Vhodné přibalit k WI-089 (žaluzie/ESP-NOW) nebo WI-094.
+- 2026-12-06 (review WI-087): `artifacts/knowledge/latest-code-graph.json` po WI-087 zastaralý → `node tools/knowledge/code-graph-cs.js --build` při příští práci s grafem.
