@@ -21,6 +21,8 @@ def review_text(task, verdicts=None, section=True):
 class PoolTests(unittest.TestCase):
     def setUp(self):
         self.payload = pool.load()
+        # The live PD-010 hold is covered by tests/knowledge/test_pool_hold.py; the generic fixture runs without it.
+        self.payload.get('execution_policy', {}).pop('hold', None)
         for t in self.payload['tasks']:
             t['status'] = 'todo'
             for key in ('dispatch', 'evidence', 'reviewer', 'reviewed_at', 'history', 'block_reason'):

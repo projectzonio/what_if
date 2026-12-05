@@ -4158,7 +4158,7 @@
       "title": "Dílna Zonio P0: živá reprodukce MQTT od herního spawnu po externí příkaz",
       "phase": "W3",
       "priority": "P0",
-      "status": "todo",
+      "status": "review",
       "dependencies": [
         "WI-055",
         "WI-056",
@@ -4186,8 +4186,21 @@
       ],
       "preferred_agent": "claude",
       "preferred_model": "sonnet",
-      "write_scope": "`architecture/workshop/ZONIO-MQTT-DIAGNOSTIC.md`, `tools/whatif-workshop/oracle/zonio-mqtt-diag.json`. Brief: `agent_pool/shared/briefs/WI-083.md`.",
-      "risks": "Diagnostika je výzkum. Předání a spuštění se řeší samostatně. Čerstvý runtime výsledek je nezměřený. Hranice Zonio a způsob sběru důkazů jsou v briefu."
+      "write_scope": "`architecture/workshop/ZONIO-MQTT-DIAGNOSTIC.md`, `tools/whatif-workshop/oracle/zonio-mqtt-diag.json`, `tools/whatif-workshop/zonio-mqtt-probe.mjs`. Brief: `agent_pool/shared/briefs/WI-083.md`.",
+      "risks": "Diagnostika je výzkum. Předání a spuštění se řeší samostatně. Čerstvý runtime výsledek je nezměřený. Hranice Zonio a způsob sběru důkazů jsou v briefu.",
+      "dispatch": {
+        "job_id": "20261205T155709609789Z_WI-083",
+        "agent": "claude",
+        "model": "sonnet",
+        "status": "complete",
+        "created_at": "2026-12-05T15:57:09Z",
+        "started_at": "2026-12-05T15:59:51Z",
+        "completed_at": "2026-12-05T16:20:13Z"
+      },
+      "evidence": [
+        "agent_pool/agents/claude/outbox/WI-083.md"
+      ],
+      "evidence_branch": "agent/claude/WI-083"
     },
     {
       "id": "WI-084",
