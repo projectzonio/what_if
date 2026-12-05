@@ -270,12 +270,21 @@ public sealed class ZonioUnitPlacement
 public sealed class ZonioUnitDescriptor
 {
     public string unitId = "";
+    public string definitionId = "";
+    public string spawnId = "";
     public string simInstanceId = "";
     public string sessionId = "default";
+    public string generation = "";
+    public string chipId = "";
+    public long revision = 1;
+    public string placementState = "placed";
+    public string heldBy = "";
     public string family = "";
     public string displayLabel = "";
     public string provisionMode = "seeded";
-    public string lifecycleState = "provisioning";
+    public string lifecycleState = "mount_accepted";
+    public string readinessReason = "";
+    public string lastMqttUtc = "";
     public string baseTopic = "";
     public string mac = "";
     public int gatePort;
@@ -432,11 +441,28 @@ public sealed class ZonioCreateUnitRequest
     public string idempotencyKey = "";
     public string expectedRunId = "";
     public string family = "";
+    public string definitionId = "";
+    public string spawnId = "";
+    public string sessionId = "default";
+    public bool held;
+    public string heldBy = "";
     public bool provision;
     public bool autoGateConfig;
     public ZonioUnitPlacement placement = new();
     public ZonioUnitConfigDto config = new();
     public string mac = "";
+}
+
+[Serializable]
+public sealed class ZonioUnitPlacementMutationRequest
+{
+    public string idempotencyKey = "";
+    public string expectedRunId = "";
+    public string expectedGeneration = "";
+    public long expectedRevision;
+    public string operation = ""; // grab | place | move | release-hold
+    public string heldBy = "";
+    public ZonioUnitPlacement placement = new();
 }
 
 [Serializable]
@@ -475,6 +501,11 @@ public sealed class ZonioAssemblyRequestResponse
     public string operation = "";
     public string status = "accepted";
     public string unitId = "";
+    public string spawnId = "";
+    public string definitionId = "";
+    public string sessionId = "default";
+    public string generation = "";
+    public long revision;
     public string simInstanceId = "";
     public string errorCode = "";
     public string message = "";

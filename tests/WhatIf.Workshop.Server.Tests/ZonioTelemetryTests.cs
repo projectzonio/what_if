@@ -383,7 +383,7 @@ internal static class ZonioTelemetryTests
 
             await Task.Delay(300);
             int deltasAfter = wsc.Types(mark).Count(t => t == "zonio-units-delta");
-            check("A telemetry sample alone does not produce zonio-units-delta (deltas after the sample: " + deltasAfter + ")", deltasAfter == 0, string.Join(",", wsc.Types(mark)));
+            check("Subsequent telemetry sample in the same online state produces 0 zonio-units-delta (deltas after the sample: " + deltasAfter + ")", deltasAfter == 0, string.Join(",", wsc.Types(mark)));
 
             // request log: control requests are written (status + detail with the command)
             await Task.Delay(200);

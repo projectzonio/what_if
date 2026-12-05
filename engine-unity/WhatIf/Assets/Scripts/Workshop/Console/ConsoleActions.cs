@@ -192,8 +192,20 @@ namespace WhatIf.Workshop.Client
             yield return Await(res, r);
             if (!r.Ok) yield break;
             string uid = r.Request != null ? r.Request.unitId : "";
+            string sid = r.Request != null ? r.Request.spawnId : "";
+            long rev = r.Request != null ? r.Request.revision : 0;
+            if ((string.IsNullOrEmpty(sid) || rev <= 0) && !string.IsNullOrEmpty(uid))
+            {
+                var u = FindUnit(uid, out _);
+                if (u != null)
+                {
+                    if (string.IsNullOrEmpty(sid)) sid = u.spawnId;
+                    if (rev <= 0) rev = u.revision;
+                }
+            }
             r.UnitId = uid; r.SlotId = slot.id;
-            r.Succeed((string.IsNullOrEmpty(uid) ? "(id neznámé)" : uid) + " " + fam.id + " " + slot.id);
+            string extra = !string.IsNullOrEmpty(sid) ? " spawn=" + sid + (rev > 0 ? " rev=" + rev : "") : "";
+            r.Succeed((string.IsNullOrEmpty(uid) ? "(id neznámé)" : uid) + " " + fam.id + " " + slot.id + extra);
         }
 
         /// <summary>//remove: removes the bridge links of the unit first (the server only removes link_bridge links, and a link left on a removed unit was the WI-055 finding), then the unit.</summary>

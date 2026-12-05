@@ -1,0 +1,54 @@
+{
+  "schema": "wi055-oracle-1",
+  "name": "zonio-spawn-identity",
+  "description": "WI-084 outcome oracle: //spawn returns occurrence+unit binding (spawnId, rev=1), two units of the same family (light) reach online independently after real MQTT publish (not before), and //units + //values show the state.",
+  "timeoutS": 240,
+  "requires": ["reality1", "upstreamLive", "canAssemble"],
+  "steps": [
+    { "type": "waitReady", "timeoutS": 90 },
+    { "type": "key", "key": "Return", "note": "Enter opens the console" },
+    { "type": "expect", "timeoutS": 3, "checks": [ "consoleOpen=true", "cursor=unlocked" ] },
+
+    { "type": "type", "text": "//spawn light" },
+    { "type": "key", "key": "Return" },
+    { "type": "expect", "timeoutS": 60, "checks": [
+        "uiLog~console exec //spawn light",
+        "serverLog~POST /v0/zonio/units status=2",
+        "requestOperation~create", "requestStatus=confirmed",
+        "unitsDelta=1",
+        "chat~OK u_", "chat~spawn=spn_", "chat~rev=1",
+        "unitSpawnId({lastUnit})!=empty",
+        "unitRevision({lastUnit})=1",
+        "unitPlacementState({lastUnit})=placed" ] },
+    { "type": "expect", "timeoutS": 30, "checks": [
+        "unitState({lastUnit})=online" ] },
+    { "type": "screenshot", "name": "01-light-1-online" },
+
+    { "type": "type", "text": "//spawn light" },
+    { "type": "key", "key": "Return" },
+    { "type": "expect", "timeoutS": 60, "checks": [
+        "uiLog~console exec //spawn light",
+        "requestOperation~create", "requestStatus=confirmed",
+        "unitsDelta=2",
+        "chat~OK u_", "chat~spawn=spn_", "chat~rev=1",
+        "unitState({lastUnit})=online",
+        "unitState({prevUnit})=online" ] },
+    { "type": "screenshot", "name": "02-two-lights-online" },
+
+    { "type": "type", "text": "//values {lastUnit}" },
+    { "type": "key", "key": "Return" },
+    { "type": "expect", "timeoutS": 5, "checks": [ "popupOpen=true", "popup~Jednotka:", "popup~light", "popup~online", "chat~OK values" ] },
+    { "type": "key", "key": "Escape" },
+
+    { "type": "type", "text": "//remove {lastUnit}" },
+    { "type": "key", "key": "Return" },
+    { "type": "expect", "timeoutS": 60, "checks": [ "serverLog~/remove status=2", "requestOperation~remove", "requestStatus=confirmed", "unitsDelta=1" ] },
+
+    { "type": "type", "text": "//remove {prevUnit}" },
+    { "type": "key", "key": "Return" },
+    { "type": "expect", "timeoutS": 60, "checks": [ "serverLog~/remove status=2", "requestOperation~remove", "requestStatus=confirmed", "unitsDelta=0" ] },
+
+    { "type": "key", "key": "Escape" },
+    { "type": "expect", "timeoutS": 3, "checks": [ "consoleOpen=false", "cursor=locked" ] }
+  ]
+}
