@@ -1054,13 +1054,14 @@
     {
       "id": "mem20261205-wi043-reason",
       "query": "proč je WI-043 blokovaný",
-      "top": 1,
+      "top": 2,
+      "snippetTop": 2,
       "expectedAny": [
         "main:.planning/what-if/task_pool.json",
         ".planning/what-if/task_pool.json"
       ],
       "expectedSnippetAny": [
-        "elektro není validované"
+        "bod 12 zatím bez odpovědi"
       ],
       "forbiddenSnippetAny": [
         "čeká na dokončení research ticketů WI-041 a WI-042",

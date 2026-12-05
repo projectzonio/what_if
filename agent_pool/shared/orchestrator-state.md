@@ -39,7 +39,7 @@ Přepisuje se (ne připisuje) na konci každé relace orchestrátora. Nástroj: 
 
 ## Pending from the user
 - **Validace elektro (bod 12, GATE WI-043):** po WI-095 položit uživateli číslované otázky ze závěru `research/claude/wi095-elektro-r4-odpovedi-20261205.md` (jen 2+ řešení, s výchozí odpovědí). Bez „ano“ WI-043 nestartuje.
-- **ZONIO-REQ-004 je teď kritická cesta:** WI-097 → WI-085/086… čekají na zonio lane.
+- **ZONIO-REQ-004 je teď kritická cesta:** WI-097 (a WI-085 přes ZONIO-REQ-005) čekají na zonio lane.
 - **ZONIO-REQ-003 předat zonio lane** (AI dohled nebo uživatel): IP brokeru přes `sync-bench-ip.js`; zonio relace v `D:/workspace/zonio_app` s promptem „Mám požadavek z paralelního projektu. Žádost leží v what_if/agent_pool/shared/requests/ZONIO-REQ-003-bench-ip-auto-sync.md“.
 - **ZONIO-REQ-004/005 předat zonio lane** (mezera potvrzena a upřesněna z WI-083). ZONIO-REQ-006/007 předat zonio lane pro dotykový twin a ESP-NOW** (postup a soubory v [rejstříku](requests/README.md)).
 - **PD-004 workeři:** `preferred_model=opus` mají i WI-021, WI-024, WI-037, WI-077, WI-080, ačkoli původní záznam vyhrazuje Opus WI-006/WI-010 — potvrdit „Opus na ticket s důvodem v briefu“, nebo vrátit Sonnet.
