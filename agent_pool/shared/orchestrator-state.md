@@ -3,13 +3,21 @@
 Přepisuje se (ne připisuje) na konci každé relace orchestrátora. Nástroj: `python -X utf8 -I tools/review/trim-handover.py` (limit 12 kB; exit 3 = necommitnutý stav poolu → commitni, pak `--check` = 0). Doslovné verdikty uživatele patří do `decisions/USER_DECISIONS.md`, ne sem.
 
 ## Resume here
-**2026-12-03 (orchestrátor, Claude Opus 5.5, přímo bez subagentů): úklid paměťové vrstvy podle předání uživatele** (`decisions/USER_DECISIONS.md` § „Pokyn uživatele 2026-12-03“, D-049).
-- Účinné stavy přesunuty ze přepisovaného inboxu ke stálým vlastníkům: PD-004 (model orchestrátor vs. workeři), PD-008 (orchestrace bez subagentů), PD-010 (hold nových funkčních ticketů, výjimky 17:00 a 19:55), PD-002 (srovnané znění); runner = volba pipeline podle limitů (`runner-agy.md` § Kdo volí runner); D-048, D-049; ADR-017 bod 3 Accepted (D-045) v `decisions/ADR/README.md`; RZ-03/RZ-05 účinný stav D-029; PE registr odlišuje GPT Conditional od přijetí ADR.
-- Skilly `wi-orchestrator`, `wi-qa`, runner přílohy, `.claude/agents/*` bez doporučení delegovat; registr `memory-rules.v1.json` hlídá stará znění (`contradicts`) a pravidlo `hold`. `build-rag-index.js` vypisuje `block_reason` v živém stavu ticketu. Historické návrhy (QA plán, buglist, GraphRAG nález, roadmapa, plány race_game) odkazují na účinný verdikt nebo opravu WI-068.
-- Předchozí relace (2026-12-02 ~23:20): WI-082 `done`, launcher přebuildován (stamp `39d3d4a1…`); detail v `agent_pool/shared/reviews/WI-082.md`.
+**2026-12-05 (Codex): z handoffu Zonio Dílna založeny WI-083 až WI-094 a ZONIO-REQ-004 až 007.**
+
+- Podklady jsou v hlavním checkoutu pod `artifacts/handoffs/zonio-dilna-20261205/` (`01-nalezy.md`, `02-plan-realizace.md`). Rozsah, DAG, vlastněné cesty a výsledkové testy jsou v poolu a odpovídajících briefech. WI-083 izoluje závadu od spawnu po FW reakci. WI-084 až WI-089 a WI-093 pokrývají identitu, MQTT klienty, umístění, montáž, vazby a hologram. WI-090 až WI-092 pokrývají elektro graf, kabeláž a osvětlení; WI-094 je společný scénář.
+- Předchozí rozhodnutí o paměťové vrstvě jsou u vlastníků v PD-002/004/008/010 a `decisions/USER_DECISIONS.md` (D-049). Launcher WI-082 má poslední změřenou evidenci v `agent_pool/shared/reviews/WI-082.md`.
+
+### Zonio lookup ledger
+
+| Fáze | Stav a cesta | Důkaz a přechod |
+| --- | --- | --- |
+| Podklady k AI Bridge | **OK** pro základní postup. Zonio RAG `AI Bridge fw-lab Home Sim Config Gate sandbox Dílna what_if` našel AI Bridge a wiki o Home Sim/Gate. | Otevřeny `.agents/skills/ai-bridge/SKILL.md` a `references/control-api-cheatsheet.md`. Přechod po zmapování sandboxové hranice a lab akcí. |
+| Hranice Zonio požadavků | **PARTIAL**. Dotazy `Light light_switch blind_controller native MQTT discovery chip id session Config Gate pending link-bridge press ESP-NOW` a `session-registry scoped snapshot stream default AI bridge mqtt:publish topic owner light_switch v4 simple_button LinkBridge ESP-NOW blind_controller` našly části FW/crypto kontextu. | Rozsah ověřen přímo v `simulace/fw_twin_cpp/viz/{server,session-registry,ai-routes,link-bridge}.mjs`, firmware protokolech a webové obsluze `mqtt:publish`. Index z 2. 12. hlásí stáří. Přechod po založení konkrétních požadavků. |
+| Živá shoda spawnu, klientů a FW | **MISS** pro aktuální běh. Handoff dokládá předchozí dílčí cesty. | Další retrieval spouští WI-083 s konkrétní session a rodinou, potom WI-084/WI-085 podle prvního selhání. Zvýraznění routeru použito pro volbu skillu, pracovní postup z `use-zonio-knowledge`, dotažení faktů ze zdrojů. |
 
 ## Stav poolu
-- Vše `done` kromě `blocked`: WI-008 + WI-017 (zrušeny), WI-043 (GATE elektro). Žádný worker neběží ani není předán.
+- WI-083 je `todo` jako výzkum. WI-084 až WI-094 jsou `blocked` podle PD-010. Elektro WI-090 přímo závisí na stále blokovaném WI-043 a další kabelové kroky na WI-090. Dřívější blokery WI-008 a WI-017 bez změny. Nové tickety nemají dispatch.
 
 ## Decisions inbox (user)
 - Pokyny 2026-12-02 (~14:50, ~17:00, ~19:55, ~20:50, ~21:20) a 2026-12-03 jsou doslova a se zpracováním v `decisions/USER_DECISIONS.md`; účinné stavy u vlastníků (PD-004, PD-008, PD-010, `runner-agy.md`), rejstřík D-048, D-049. Tady se neopakují.
@@ -25,6 +33,7 @@ Přepisuje se (ne připisuje) na konci každé relace orchestrátora. Nástroj: 
 
 ## Pending from the user
 - **ZONIO-REQ-003 předat zonio lane** (AI dohled nebo uživatel): IP brokeru přes `sync-bench-ip.js`; zonio relace v `D:/workspace/zonio_app` s promptem „Mám požadavek z paralelního projektu. Žádost leží v what_if/agent_pool/shared/requests/ZONIO-REQ-003-bench-ip-auto-sync.md“.
+- **ZONIO-REQ-004/005 předat zonio lane podle reprodukce WI-083. ZONIO-REQ-006/007 předat zonio lane pro dotykový twin a ESP-NOW** (postup a soubory v [rejstříku](requests/README.md)).
 - **Konec holdu PD-010:** úklid paměťové vrstvy podle předání 2026-12-03 proveden; uvolnění nových funkčních ticketů jen na pokyn uživatele (zapsat do PD-010).
 - **PD-004 workeři:** `preferred_model=opus` mají i WI-021, WI-024, WI-037, WI-077, WI-080, ačkoli původní záznam vyhrazuje Opus WI-006/WI-010 — potvrdit „Opus na ticket s důvodem v briefu“, nebo vrátit Sonnet.
 - **Fáze 0 zúžená (ZONIO-REQ-002, `pool-supervisor.js`):** jen BUG-01 a zkrácení `ORCH_RULES`; po „ano“ napsat request podle `requests/README.md`.
@@ -33,7 +42,7 @@ Přepisuje se (ne připisuje) na konci každé relace orchestrátora. Nástroj: 
 - `polyhaven-gravel_ground_01`: re-fetch jen se souhlasem. Záloha `D:/workspace/shared-assets` — fáze 2 ADR-018. Push nic, disk C: nic.
 
 ## Next step
-1. Z čerstvé relace spusť `python -X utf8 tools/knowledge/evaluate_rag.py` (případy `mem20261203-*` = ověřovací dotazy předání 2026-12-03, top 1) a podívej se na sousedy grafu zvlášť (`rag-query.js --json`, pole `neighbours`).
+1. Připrav WI-083 k samostatnému předání. V živém sandboxu dolož první přerušený článek a podle výsledku upřesni připravené ZONIO-REQ-004/005. Ověř kompatibilitu prostředí přes Zonio preflight a respektuj případnou překážku z ZONIO-REQ-003.
 2. ZONIO-REQ-003: až zonio lane hlásí hotovo, ověř `git -C D:/workspace/zonio_app log` + `run-lab.ps1 -Upstream zonio -Oracle tools/whatif-workshop/oracle/console-values.json` PASS sám, připiš `## Uzavřeno`.
 3. Úklid worktree hotových ticketů vč. `claude-WI-077/078/079/080/081/082` (`wi-cleanup`, junctiony v `shared-assets` nemazat).
-4. Nové funkční tickety: hold PD-010 platí do pokynu uživatele. Na konci relace `trim-handover.py`, `wiki-rag-gate.py --end` (exit 0) a přepiš tento soubor.
+4. Funkční tickety uvolňuj podle PD-010 a závislostí. U kabeláže zachovej bránu WI-043. Na konci relace `trim-handover.py`, `wiki-rag-gate.py --end` (exit 0) a přepiš tento soubor.
