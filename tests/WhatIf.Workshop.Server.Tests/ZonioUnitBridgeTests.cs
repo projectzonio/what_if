@@ -1107,7 +1107,7 @@ internal static class ZonioUnitBridgeTests
         private readonly List<MockInstance> _instances = new();
         private List<object> _events = new();
 
-        public string BaseUrl => $"http://127.0.0.1:{_port}";
+        public string BaseUrl { get; private set; }
         public int MountCount { get; private set; }
         public int GateSelfConfigFailuresRemaining { get; set; }
         public ConcurrentBag<string> ObservedActions { get; } = new();
@@ -1118,6 +1118,7 @@ internal static class ZonioUnitBridgeTests
         {
             _port = port;
             _readOnly = readOnly;
+            BaseUrl = $"http://127.0.0.1:{port}";
         }
 
         public void SetRun(string runId)
@@ -1155,9 +1156,7 @@ internal static class ZonioUnitBridgeTests
         public void Start()
         {
             _cts = new CancellationTokenSource();
-            _listener = new HttpListener();
-            _listener.Prefixes.Add(BaseUrl + "/");
-            _listener.Start();
+            (_listener, BaseUrl) = MockUpstreamPort.StartListener(_port);
             _loopTask = Task.Run(() => ServeAsync(_listener, _cts.Token));
         }
 

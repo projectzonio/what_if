@@ -528,14 +528,7 @@ internal static class ZonioTelemetryTests
         }
     }
 
-    private static int FreePort()
-    {
-        var l = new TcpListener(IPAddress.Loopback, 0);
-        l.Start();
-        int p = ((IPEndPoint)l.LocalEndpoint).Port;
-        l.Stop();
-        return p;
-    }
+    private static int FreePort() => MockUpstreamPort.GetFreeTcpPort();
 
     private static void TryDeleteDir(string path)
     {
@@ -563,8 +556,12 @@ internal static class ZonioTelemetryTests
         private CancellationTokenSource? _cts;
         private Task? _loop;
 
-        public TelemetryMockUpstream(int port) => _port = port;
-        public string BaseUrl => $"http://127.0.0.1:{_port}";
+        public TelemetryMockUpstream(int port)
+        {
+            _port = port;
+            BaseUrl = $"http://127.0.0.1:{port}";
+        }
+        public string BaseUrl { get; private set; }
         public List<string> Controls { get; } = new();
 
         public void AddInstance(string id, string family, string @base)
@@ -596,9 +593,7 @@ internal static class ZonioTelemetryTests
         public void Start()
         {
             _cts = new CancellationTokenSource();
-            _listener = new HttpListener();
-            _listener.Prefixes.Add(BaseUrl + "/");
-            _listener.Start();
+            (_listener, BaseUrl) = MockUpstreamPort.StartListener(_port);
             _loop = Task.Run(() => ServeAsync(_listener, _cts.Token));
         }
 

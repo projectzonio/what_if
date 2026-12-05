@@ -449,14 +449,7 @@ internal static class ZonioObserverTests
         }
     }
 
-    private static int GetFreeTcpPort()
-    {
-        var listener = new TcpListener(IPAddress.Loopback, 0);
-        listener.Start();
-        int port = ((IPEndPoint)listener.LocalEndpoint).Port;
-        listener.Stop();
-        return port;
-    }
+    private static int GetFreeTcpPort() => MockUpstreamPort.GetFreeTcpPort();
 
     private static object MakeEvent(string eventId, double simTimeSec, double pwmPct, double measuredLux, double canopyTempC) => new
     {
@@ -485,7 +478,7 @@ internal static class ZonioObserverTests
 
     private sealed class MockZonioUpstreamServer : IAsyncDisposable
     {
-        private readonly int _port;
+        private int _port;
         private readonly string _pathPrefix;
         private readonly object _gate = new();
         private HttpListener? _listener;
@@ -499,7 +492,7 @@ internal static class ZonioObserverTests
         private List<object> _events = new();
         private int _etagCounter = 1;
 
-        public string BaseUrl => $"http://127.0.0.1:{_port}";
+        public string BaseUrl { get; private set; }
         public ConcurrentBag<string> ObservedMethods { get; } = new();
         public ConcurrentBag<string> ObservedPaths { get; } = new();
         public ConcurrentBag<string?> ObservedAuthHeaders { get; } = new();
@@ -509,6 +502,7 @@ internal static class ZonioObserverTests
         {
             _port = port;
             _pathPrefix = pathPrefix.TrimEnd('/');
+            BaseUrl = $"http://127.0.0.1:{port}";
         }
 
         public void SetRun(string runId, string state, string verdict, int observations)
@@ -534,9 +528,8 @@ internal static class ZonioObserverTests
         public void Start()
         {
             _cts = new CancellationTokenSource();
-            _listener = new HttpListener();
-            _listener.Prefixes.Add(BaseUrl + "/");
-            _listener.Start();
+            (_listener, BaseUrl) = MockUpstreamPort.StartListener(_port);
+            _port = new Uri(BaseUrl).Port;
             _loopTask = Task.Run(() => ServeAsync(_listener, _cts.Token));
         }
 
