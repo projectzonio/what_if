@@ -403,3 +403,4 @@
 {"ts": "2026-12-05T19:10:40Z", "task": "WI-084", "from": "queued", "to": "in_progress", "agent": "claude", "job_id": "20261205T190723150388Z_WI-084", "cmd": "claim"}
 {"ts": "2026-12-05T19:21:39Z", "task": "WI-084", "from": "in_progress", "to": "review", "agent": "claude", "job_id": "20261205T190723150388Z_WI-084", "cmd": "review"}
 {"ts": "2026-12-05T19:23:02Z", "task": "WI-098", "from": "in_progress", "to": "review", "agent": "claude", "job_id": "20261205T190727956743Z_WI-098", "cmd": "review"}
+{"ts": "2026-12-05T19:31:37Z", "task": "WI-098", "from": "review", "to": "done", "agent": "claude", "job_id": "20261205T190727956743Z_WI-098", "cmd": "approve"}

@@ -4,7 +4,7 @@ Generováno z task_pool.json. Queue není spuštěný OS proces.
 
 ## Stav
 
-{"done": 82, "blocked": 8, "review": 2, "todo": 6}
+{"done": 83, "blocked": 8, "review": 1, "todo": 6}
 
 ## Ready (volné)
 
@@ -20,4 +20,3 @@ Generováno z task_pool.json. Queue není spuštěný OS proces.
 - WI-089: blocked / — / — — Čeká také na potvrzený kontrakt a živý důkaz ZONIO-REQ-007.
 - WI-090: blocked / — / — — Před startem musí WI-043 projít elektro validací uživatele a implementační bránou.
 - WI-097: blocked / — / — — Čeká na ZONIO-REQ-004 (scoped lifecycle a Gate v Zonio sim, předává uživatel/AI dohled zonio lane) a na WI-084.
-- WI-098: review / complete / claude —

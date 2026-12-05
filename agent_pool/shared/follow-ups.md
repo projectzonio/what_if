@@ -205,3 +205,11 @@
 - Zonio lane (informativně, z WI-096): `simulace/plan_maker/server.js:104-117` přes `/source.pdf?file=` pošle libovolný soubor a `app.listen` poslouchá na všech rozhraních. Plan_maker se navíc nespustí (`express` se nenajde ze složky skriptu, nesoulad `/api/plan-editor` vs. `/api/plan-maker` bundle). Řešit jen podle Q1 z WI-096.
 - Zonio lane (informativně, z WI-095): `solax_project/server.js:263` čte credentials z `versions/v6/`. Dokumenty o e2e solax sidecaru se rozcházejí (`mount.md:4` 10/10, `:37` 18/18, `IMPLEMENTATION_STATE.md:128` 16/16).
 - `rag-query.js` možná po přestavbě indexu vrací exit 255, ačkoli výpis je úplný (hlášeno z WI-095, neověřeno).
+
+## Z review WI-098 (2026-12-05)
+- WI-090 (blocked): uložená trasa kabelu má mít vlastní ID úseků, aby ji K4 z `research/claude/wi098-konstrukce-model.md` §3 převedl na odkazy na nosné trasy. Doplnit do briefu WI-090 při jeho uvolnění.
+- Brána WI-043: R3 z `wi098` §4 (vlastník `CutPenetration`/`SealPenetration` přechází z `ElectroMutationLog` WI-041 do konstrukčního žurnálu) mění návrh E1/E2. Zapracovat spolu s WI-095 Z1/§6 a WI-096 T1/T2.
+- K0–K7 (`wi098` §3): implementační tickety konstrukce založit až po odpovědích QK2–QK5 a ADR konstrukce (K0). K1 sladit s formátem ID otvoru z WI-087.
+
+## Z review WI-084 (2026-12-05)
+- `ZonioRequestStore.CloneUnit` nekopíruje pole WI-084 (worker to obešel přes `ZonioUnitRegistry.CloneUnitWithIdentity`). Sjednotit v reworku WI-084 spolu s `CloneResponse`/`CloneRecord`.
