@@ -192,3 +192,9 @@
 ## 2026-12-05 — WI-083 schválen (Zonio MQTT diagnostika)
 
 - [[workshop-units]] § Živá diagnostika MQTT: FW přijímá jen crypto v2. ESP32 rodiny používají `deviceId = chipId << 8`, `light` přímo `chipId`. Zonio web padá na v1. Nezávislá sonda `zonio-mqtt-probe.mjs`. RAG případ `wi083-mqtt-deviceid`.
+
+## 2026-12-05 — úklid paměťové vrstvy po D-051 (pokyn uživatele ~19:10)
+
+- [[workshop-elektro]]: účinný stav z D-051 je nahoře (autorita FVE v Zonio Rust backendu, UPS místo průchozího backupu, SolaX Ultra a TriplePower, oprava průřezů ve WI-095, plan_maker ve WI-096). §3–§5 označují, co z WI-058/059/060 je překonané.
+- `decisions/USER_DECISIONS.md` § 2026-11-28: u D1, E3/E4, průřezů, topologie záloh a R1–R3 je poznámka „Překonáno 2026-12-05, D-051“. Původní text zůstal beze změny.
+- [[memory-layer-hygiene]], `AGENTS.md`, `wi-orchestrator`: hold PD-010 skončil 2026-12-05 (D-051) a mechanismus zůstává.

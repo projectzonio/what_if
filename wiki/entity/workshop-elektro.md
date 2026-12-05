@@ -18,7 +18,8 @@ sources:
   - research/claude/wi060-elektro-r3-planmaker.md
   - agent_pool/shared/reviews/WI-058.md
   - agent_pool/shared/reviews/WI-060.md
-updated: 2026-12-01
+  - decisions/USER_DECISIONS.md
+updated: 2026-12-05
 status: provisional
 aliases:
   - dílna elektro
@@ -34,7 +35,9 @@ aliases:
 
 # Dílna Elektro: architektura kabeláže, tras a nepřímého měření s MTP (`WI-041`, `WI-042`)
 
-Research základ před implementací elektro vrstvy v [[workshop]] (elektronika, silnoproud i sítě). Podle pokynu uživatele z `2026-11-27` (elektrikář z povolání) zůstává veškerá elektro implementace (`WI-043` / `E1`–`E4`) **`blocked`** až do ruční validace architektonického návrhu a schémat zapojení. Pravidla citací a třídy `V/M/E/O` viz [[research-evidence]].
+Research základ před implementací elektro vrstvy v [[workshop]] (elektronika, silnoproud i sítě). Elektro implementace (`WI-043` / `E1`–`E4`) je **`blocked`**: elektro není validované (D-050). Brána WI-043 čeká na WI-095/WI-096 a na odpověď uživatele k bodu 12 (D-051).
+
+**Účinný stav 2026-12-05 (D-051, `decisions/USER_DECISIONS.md` § „Pokyn uživatele 2026-12-05 ~18:30“) má přednost před §3–§5 níže.** (1) Autoritou PV/baterie je Zonio Rust backend: „Zonio sim jsou součástí backend RUST serveru, do hry nemíchat!“. Hra simulaci FVE nedělá a D1 z 2026-11-28 neplatí. (2) Průchozí backup z FVE se ruší. Servery drží online UPS (server → UPS → síť → paralelní zdroje), generátory běží stále, přes den je hlavním zdrojem FVE a grid vyrovnává špičky. (3) Měniče jsou nejsilnější hybridy SolaX Ultra a baterie TriplePower v max konfiguraci. (4) Původní výklad průřezů MTP–ELM byl chybný (míchal napěťové a proudové obvody a PE/PEN ukostření traf), opravu dělá WI-095. (5) Použití plan_makeru posuzuje WI-096. Účinný návrh: `research/claude/wi095-elektro-r4-odpovedi-20261205.md` (vznikne ve WI-095). Pravidla citací a třídy `V/M/E/O` viz [[research-evidence]].
 
 ## 1. Architektura hratelné a generovatelné elektro vrstvy (`WI-041`, `research/claude/wi041-elektro-architecture.md`)
 - **Identifikované mezery v `WhatIf.Workshop`:** `SiteElementDef` (`src/WhatIf.Workshop/SiteLayout.cs:27-37`) nemá vlastní `id` pro adresování konkrétních transformátorů/generátorů, `ShaftKinds` zná jen `"elevator"` a `"stair"` (`src/WhatIf.Workshop/BuildingModel.cs:5-9`), `SlotDef` je jen 2D půdorysný obdélník bez montáže na stěnu/strop/skříň, chybí prostupy deskou (`FloorDef.slabThickness`), fyzické svorky/kabely nad rámec logického `ZonioUnitLinkDef` (`ProtocolModels.cs:292-303`) a vrstva uživatelských mutací nad čistě deterministickým generátorem.
@@ -57,11 +60,14 @@ Research základ před implementací elektro vrstvy v [[workshop]] (elektronika,
 - **Pravidlo bez stahování (`research-rules.md` §4):** PDF přílohy ČEZ Distribuce (`schema_4.pdf`, `schema_5.pdf`, `vp_b_pripojovaci_podminky.pdf`, `vp_03-stavy-povelovych-rele-prijimace-hdo.pdf`, `pripojovaci_podminky_nn.pdf`), uzamčené PN PREdistribuce (`MM 501`) i timeoutované stránky EG.D nebyly staženy; normové meze (`A`/`kW` pro přechod na MTP, hodnota `FU01`, funkce `BS`, převod a třída přesnosti MTP) zůstávají **`neověřeno` / `k potvrzení uživatelem`**.
 
 ## 3. FVE, backup/EPS SolaX a kontrakt se `solax_project` (`WI-058`, `research/claude/wi058-elektro-r1-fve-backup.md`)
+- *Překonáno v části vlastnictví fyziky a backupu (D-051 body 4 a 8, viz účinný stav nahoře). Ve WI-058 platí audit, manuály a SolaX bez paralel boxu.*
 - Kontrakt elektro služba What If ↔ `solax_project` v `zonio_app` (§1: audit současného stavu, rozdělení vlastnictví podle `USER_DECISIONS.md` D1–D3, návrh API/DTO), SolaX master/slave bez paralel boxu z oficiálních manuálů (§2, manuály jen git-ignored v `artifacts/tmp/solax-manuals/`, licence výrobce), přepínací čas EPS vs. servery a koordinace backup ↔ nn generátory přes ATS (§3), návrh ticketů s acceptance PD-009 (§4) a otázky pro uživatele (§5). Čísla bez zdroje jsou „návrh, nezměřeno“. Navazuje R2 `WI-059` (upgrade FVE v Zonio sim). Review: `agent_pool/shared/reviews/WI-058.md`.
 
 ## 4. `plan_maker` ↔ elektro DTO, 3D délky a rozhraní pro AI agenty (`WI-060`, `research/claude/wi060-elektro-r3-planmaker.md`)
+- *Otevřeno (D-051 bod 11): plan_maker použít, portovat, nebo vyřadit posuzuje WI-096. Průřezy z §6.2 jsou chybné (bod 10, oprava WI-095).*
 - `plan_maker` (`zonio_app/simulace/plan_maker`, 2D editor) zůstává 2D editor a vizuál v Zonio; 3D výpočet délek a elektro fyzika patří službě What If (§1, ověřené chyby v `09-material.js`/`server.js`). Obousměrné mapování `plan-editor-v2` ↔ DTO `WI-041` (§2), API výpočtu délek v `WhatIf.Workshop.Server` (§3), upgrady 1–6 včetně rozhraní pro AI agenty — validátor, operace místo editace JSON, stromový výpis (§4), tickety pro zonio lane (§5). Spolu s `WI-058` je podkladem rozpadu blokovaného `WI-043` na E1–E4. Review: `agent_pool/shared/reviews/WI-060.md`.
 
 ## 5. Upgrade FVE v Zonio sim — plán pro zonio lane (`WI-059`, `research/claude/wi059-elektro-r2-zonio-fve-sim.md`)
+- *Platí směr multi-inverter v Zonio backendu (D-051 bod 8). Z4 (přepojení na elektro službu What If) odpadá, k otázce na `SolaxSimulatorV5` jako offline fallback uživatel odkazuje na Solax Cloud sim („myslím že v7“, plánovaná jako plná součást serveru what_if, bod 9; verzi ověří WI-095). Otázky §5 jsou zodpovězené.*
 - Audit `solax_project` (§1): `SolaxSimulatorV5` = 1 měnič, 1 pole, 1 baterie; `CloudClient.fetchConfig()` se nevolá (Cloud mock nastavení fyziku neovlivní), spotřebiče se odečítají až po `sim.step()`; Cloud mock `powerdc1/2` = půlení `pv/2`, `phasePower` statické. Home Sim (`simulace/home`) má vlastní PV/baterii (`energy-model.js`) nezávislou na `solax_project`.
 - Plán (§3–4): `inverters[]` 1–3 ks Leader/Follower bez paralel boxu, 2 MPPT + stringy na měnič, baterie `per_inverter` (výchozí) / `shared_virtual`, rozšíření `/internal/datalog` a MQTT při zachování `physicsToCloudBattery()`; rozpad Z1–Z4 (Z4 = přepojení na `POST /v0/electro/fve/step` z [[workshop-elektro]] §3). Schémata jsou „návrh, nezměřeno“; otázky §5 čekají na uživatele. Nálezy N1–N3 (věty bez zdroje o vyrovnávání SOC přes CAN a sdílení stacku) v review `agent_pool/shared/reviews/WI-059.md`.

@@ -99,6 +99,7 @@ a pravidlo `hold` (PD-010).
 
 ## Hold vynucuje pool (2026-12-05)
 
+Hold uživatel ukončil 2026-12-05 ~18:30 (D-051) a klíč je smazaný. Mechanismus zůstává pro případný další hold.
 Pravidlo zůstává v PD-010; `task_pool.json` `execution_policy.hold` nese jen jeho stav (role, výjimky).
 `pool.py next` hlásí HOLD a `queue`/`handoff` nový ticket té role odmítnou, takže ho neobejde ani
 pokyn supervizoru „uvolni do plné kapacity“ (`ORCH_RULES` v `pool-supervisor.js`, jiné repo).
