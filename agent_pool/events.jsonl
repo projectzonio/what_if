@@ -397,3 +397,10 @@
 {"ts": "2026-12-05T19:03:25Z", "task": "WI-095", "from": "review", "to": "done", "agent": "claude", "job_id": "20261205T181012876504Z_WI-095", "cmd": "approve"}
 {"ts": "2026-12-05T19:03:25Z", "task": "WI-096", "from": "review", "to": "done", "agent": "claude", "job_id": "20261205T181014824153Z_WI-096", "cmd": "approve"}
 {"ts": "2026-12-05T19:03:52Z", "task": "WI-084", "from": "blocked", "to": "todo", "agent": "claude", "job_id": "20261205T181010070344Z_WI-084", "cmd": "retry"}
+{"ts": "2026-12-05T19:07:23Z", "task": "WI-084", "from": "todo", "to": "queued", "agent": "claude", "job_id": "20261205T190723150388Z_WI-084", "cmd": "handoff"}
+{"ts": "2026-12-05T19:07:28Z", "task": "WI-098", "from": "todo", "to": "queued", "agent": "claude", "job_id": "20261205T190727956743Z_WI-098", "cmd": "handoff"}
+{"ts": "2026-12-05T19:10:38Z", "task": "WI-098", "from": "queued", "to": "in_progress", "agent": "claude", "job_id": "20261205T190727956743Z_WI-098", "cmd": "claim"}
+{"ts": "2026-12-05T19:10:40Z", "task": "WI-084", "from": "queued", "to": "in_progress", "agent": "claude", "job_id": "20261205T190723150388Z_WI-084", "cmd": "claim"}
+{"ts": "2026-12-05T19:21:39Z", "task": "WI-084", "from": "in_progress", "to": "review", "agent": "claude", "job_id": "20261205T190723150388Z_WI-084", "cmd": "review"}
+{"ts": "2026-12-05T19:23:02Z", "task": "WI-098", "from": "in_progress", "to": "review", "agent": "claude", "job_id": "20261205T190727956743Z_WI-098", "cmd": "review"}
+{"ts": "2026-12-05T19:31:37Z", "task": "WI-098", "from": "review", "to": "done", "agent": "claude", "job_id": "20261205T190727956743Z_WI-098", "cmd": "approve"}

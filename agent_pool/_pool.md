@@ -4,18 +4,17 @@ Generováno z task_pool.json. Queue není spuštěný OS proces.
 
 ## Stav
 
-{"done": 82, "blocked": 8, "todo": 8}
+{"done": 83, "blocked": 8, "review": 1, "todo": 6}
 
 ## Ready (volné)
 
-- WI-084 — Dílna Zonio: trvalá identita výskytu, revize a readiness (strana What If)
-- WI-098 — Konstrukce (research): model stavby domů, sítí a rozvodů nad BuildingSpec a ADR-013 (T3 z WI-096)
 
 ## Rezervace / práce / review / blokery
 
 - WI-008: blocked / — / — — ZRUŠENO uživatelem 2026-11-25 („4. Ano“): W01–W09 jsou smazané a zakázané, ticket je bez předmětu. Neobnovovat (pool nemá stav zrušeno).
 - WI-017: blocked / blocked / claude — ZRUŠENO/NAHRAZENO orchestrátorem 2026-12-02 ~17:20: verdikt jízdy uživatele 2026-11-28 = neschválit; pokyn uživatele 2026-12-02 ~17:00 (motokára, spawn na dráze, výtah) řeší WI-077..079 v what_if Unity (klient od WI-027). Kód větví agent/claude/WI-017 přebírá WI-078. Neobnovovat.
 - WI-043: blocked / — / — — GATE elektro: odpovědi uživatele 2026-12-05 body 3–11 (D-051) se zapracují ve WI-095/WI-096; pak uživatel potvrdí validaci (bod 12 zatím bez odpovědi) a orchestrátor doplní scope a acceptance. PD-010 zrušen.
+- WI-084: review / complete / claude —
 - WI-085: blocked / — / — — Čeká na ZONIO-REQ-005 (mezera potvrzena WI-083) a WI-084.
 - WI-088: blocked / — / — — Čeká také na potvrzený kontrakt a živý důkaz ZONIO-REQ-006.
 - WI-089: blocked / — / — — Čeká také na potvrzený kontrakt a živý důkaz ZONIO-REQ-007.

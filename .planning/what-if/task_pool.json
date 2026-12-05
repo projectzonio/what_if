@@ -4229,7 +4229,7 @@
       "title": "Dílna Zonio: trvalá identita výskytu, revize a readiness (strana What If)",
       "phase": "W3",
       "priority": "P0",
-      "status": "todo",
+      "status": "review",
       "dependencies": [
         "WI-083"
       ],
@@ -4251,7 +4251,7 @@
       ],
       "preferred_agent": "claude",
       "preferred_model": "sonnet",
-      "write_scope": "`src/WhatIf.Workshop.Server/ZonioUnitRegistry.cs`, `src/WhatIf.Workshop.Server/ZonioControlClient.cs`, `src/WhatIf.Workshop.Server/ProtocolModels.cs`, `src/WhatIf.Workshop.Server/WorkshopServerHost.cs`, `src/WhatIf.Workshop.Server/WorkshopSpawn*.cs`, `tests/WhatIf.Workshop.Server.Tests/WorkshopSpawn*.cs`, `tests/WhatIf.Workshop.Server.Tests/Program.cs`, `engine-unity/WhatIf/Assets/Scripts/Workshop/ZonioModels.cs*`, `engine-unity/WhatIf/Assets/Scripts/Workshop/ZonioWorkshopClient.cs*`, `engine-unity/WhatIf/Assets/Scripts/Workshop/Console/ConsoleActions.cs*`, `engine-unity/WhatIf/Assets/Scripts/Workshop/WorkshopAutomation.cs*`, `tools/whatif-workshop/oracle/zonio-spawn-identity.json`. Brief: `agent_pool/shared/briefs/WI-084.md`.",
+      "write_scope": "`src/WhatIf.Workshop.Server/ZonioUnitRegistry.cs`, `src/WhatIf.Workshop.Server/ZonioControlClient.cs`, `src/WhatIf.Workshop.Server/ProtocolModels.cs`, `src/WhatIf.Workshop.Server/WorkshopServerHost.cs`, `src/WhatIf.Workshop.Server/WorkshopSpawn*.cs`, `tests/WhatIf.Workshop.Server.Tests/WorkshopSpawn*.cs`, `tests/WhatIf.Workshop.Server.Tests/Program.cs`, `engine-unity/WhatIf/Assets/Scripts/Workshop/ZonioModels.cs*`, `engine-unity/WhatIf/Assets/Scripts/Workshop/ZonioWorkshopClient.cs*`, `engine-unity/WhatIf/Assets/Scripts/Workshop/Console/ConsoleActions.cs*`, `engine-unity/WhatIf/Assets/Scripts/Workshop/WorkshopAutomation.cs*`, `tools/whatif-workshop/oracle/zonio-spawn-identity.json`, `tests/WhatIf.Workshop.Server.Tests/ZonioUnitBridgeTests.cs`, `tests/WhatIf.Workshop.Server.Tests/ZonioTelemetryTests.cs` (blokace 2026-12-05), `src/WhatIf.Workshop.Server/ZonioRequestStore.cs` (Rework 1). Brief: `agent_pool/shared/briefs/WI-084.md`.",
       "risks": "Rozděleno orchestrátorem 2026-12-05 (PD-010 zrušen, D-051): kritérium dvou sessions a Gate přešlo beze změny do WI-097, které čeká na ZONIO-REQ-004. Čerstvý runtime výsledek je nezměřený. Hranice Zonio a způsob sběru důkazů jsou v briefu.",
       "history": [
         {
@@ -4275,13 +4275,18 @@
         }
       ],
       "dispatch": {
-        "job_id": "20261205T181010070344Z_WI-084",
+        "job_id": "20261205T190723150388Z_WI-084",
         "agent": "claude",
         "model": "sonnet",
-        "status": "cancelled",
-        "created_at": "2026-12-05T18:10:10Z",
-        "started_at": "2026-12-05T18:27:02Z"
-      }
+        "status": "complete",
+        "created_at": "2026-12-05T19:07:23Z",
+        "started_at": "2026-12-05T19:10:40Z",
+        "completed_at": "2026-12-05T19:21:38Z"
+      },
+      "evidence": [
+        "agent_pool/agents/claude/outbox/20261205T190723150388Z_WI-084.md"
+      ],
+      "evidence_branch": "agent/claude/WI-084"
     },
     {
       "id": "WI-085",
@@ -4722,7 +4727,7 @@
       "title": "Konstrukce (research): model stavby domů, sítí a rozvodů nad BuildingSpec a ADR-013 (T3 z WI-096)",
       "phase": "W2",
       "priority": "P2",
-      "status": "todo",
+      "status": "done",
       "dependencies": [
         "WI-096"
       ],
@@ -4743,7 +4748,22 @@
       "preferred_agent": "claude",
       "preferred_model": "opus",
       "write_scope": "research/claude/wi098-konstrukce-model.md. Brief: `agent_pool/shared/briefs/WI-098.md`.",
-      "risks": "Návrh modelu je architektonický podklad; ADR z něj vzniká až po rozhodnutí uživatele."
+      "risks": "Návrh modelu je architektonický podklad; ADR z něj vzniká až po rozhodnutí uživatele.",
+      "dispatch": {
+        "job_id": "20261205T190727956743Z_WI-098",
+        "agent": "claude",
+        "model": "opus",
+        "status": "complete",
+        "created_at": "2026-12-05T19:07:27Z",
+        "started_at": "2026-12-05T19:10:38Z",
+        "completed_at": "2026-12-05T19:23:02Z"
+      },
+      "evidence": [
+        "agent_pool/agents/claude/outbox/20261205T190727956743Z_WI-098.md",
+        "agent_pool/shared/reviews/WI-098.md"
+      ],
+      "reviewer": "claude-opus-orchestrator",
+      "reviewed_at": "2026-12-05T19:31:36Z"
     }
   ],
   "pool_path": "agent_pool",

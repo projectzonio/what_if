@@ -1,0 +1,11 @@
+{
+  "id": "20261205T190723150388Z_WI-084",
+  "status": "complete",
+  "agent": "claude",
+  "kind": "task",
+  "task": "WI-084",
+  "title": "Dílna Zonio: trvalá identita výskytu, revize a readiness (strana What If)",
+  "created_at": "2026-12-05T19:07:23Z",
+  "timeout_minutes": 120,
+  "model": "sonnet"
+}
