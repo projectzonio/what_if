@@ -685,7 +685,7 @@ namespace WhatIf.Workshop.Client
                 Boot.FlattenKartTrack = true;
                 detail = "MUTANT kart-track-flat applied (all centerlineY = 0, no bridges, no barriers)";
             }
-            else if (mutant == "placement-ignore-slot" || mutant == "values-ignore-telemetry" || mutant == "dash-empty" || mutant == "empty-data")
+            else if (mutant == "placement-ignore-slot" || mutant == "values-ignore-telemetry" || mutant == "dash-empty" || mutant == "empty-data" || mutant == "catalog-altg-broken")
             {
                 detail = "MUTANT " + mutant + " delegated via WHATIF_ORACLE_MUTANT";
             }
@@ -709,9 +709,38 @@ namespace WhatIf.Workshop.Client
         /// <summary>Oracle step <c>key</c>: one key to the console, through the same <see cref="ConsoleView.HandleKey"/> the keyboard uses. Marks the baselines like a click (a command is the action).</summary>
         void StepKey(OracleStepDef st)
         {
+            if (string.Equals(st.key, "Alt+G", StringComparison.OrdinalIgnoreCase))
+            {
+                if (Boot.CatalogModal == null) { _stepOutcome = StepOutcome.Invalid; _stepDetail = "no catalog modal in this client"; return; }
+                MarkClick();
+                bool ok = Boot.CatalogModal.HandleAltG();
+                _stepDetail = "key Alt+G " + (ok ? "handled" : "ignored") + " (catalogOpen=" + Boot.CatalogModal.IsOpen + " cursor=" + Cursor.lockState + ")";
+                if (st.expectBlocked && ok) { _stepOutcome = StepOutcome.Fail; _stepDetail = "expected Alt+G to be ignored, it succeeded"; }
+                else if (!st.expectBlocked && !ok) { _stepOutcome = StepOutcome.Fail; _stepDetail = "Alt+G ignored"; }
+                return;
+            }
+            if (string.Equals(st.key, "Mouse0", StringComparison.OrdinalIgnoreCase) || string.Equals(st.key, "FirePlacement", StringComparison.OrdinalIgnoreCase))
+            {
+                if (Boot.Placement == null) { _stepOutcome = StepOutcome.Invalid; _stepDetail = "no placement controller in this client"; return; }
+                MarkClick();
+                bool ok = Boot.Placement.HandleFireInput();
+                _stepDetail = "key " + st.key + " " + (ok ? "handled" : "ignored") + " (held=" + Boot.Placement.ActiveHeldUnitId + " aim=" + Boot.Placement.AimedSlotId + ")";
+                if (st.expectBlocked && ok) { _stepOutcome = StepOutcome.Fail; _stepDetail = "expected " + st.key + " to be ignored, it succeeded"; }
+                else if (!st.expectBlocked && !ok) { _stepOutcome = StepOutcome.Fail; _stepDetail = st.key + " ignored"; }
+                return;
+            }
+
             KeyCode k;
             try { k = (KeyCode)Enum.Parse(typeof(KeyCode), st.key ?? "", true); }
             catch (ArgumentException) { _stepOutcome = StepOutcome.Invalid; _stepDetail = "unknown key '" + st.key + "'"; return; }
+
+            if (k == KeyCode.Escape && Boot.CatalogModal != null && Boot.CatalogModal.IsOpen)
+            {
+                MarkClick();
+                Boot.CatalogModal.Close();
+                _stepDetail = "key Escape closed catalog modal (cursor=" + Cursor.lockState + ")";
+                return;
+            }
 
             var con = Boot.Console;
             if (k == KeyCode.F && Boot.KartHost != null && Boot.KartHost.HasKart && (con == null || !con.IsOpen))
@@ -741,6 +770,12 @@ namespace WhatIf.Workshop.Client
             bool missing = false;
             string text = Fill(Fill(Fill(Fill(st.text ?? "", "{lastUnit}", con.LastUnitId, ref missing), "{prevUnit}", con.PrevUnitId, ref missing), "{lastLink}", con.LastLinkId, ref missing), "{lastSlot}", con.LastSlot, ref missing);
             if (missing) { _stepOutcome = StepOutcome.Invalid; _stepDetail = "placeholder without value in '" + st.text + "' (no previous command answered that id)"; return; }
+            if (Boot.CatalogModal != null && Boot.CatalogModal.IsOpen)
+            {
+                Boot.CatalogModal.SetQuery(text);
+                _stepDetail = "catalog search \"" + text + "\"";
+                return;
+            }
             bool typed = con.TypeText(text);
             if (st.expectBlocked)
             {
@@ -824,7 +859,15 @@ namespace WhatIf.Workshop.Client
 
         ClickOutcome TryClick(OracleStepDef st, out string detail)
         {
-            var b = FindButton(st.path, st.nth, out string why);
+            string rawPath = st.path ?? "";
+            var con = Boot.Console;
+            if (con != null)
+            {
+                bool missing = false;
+                rawPath = Fill(Fill(rawPath, "{lastUnit}", con.LastUnitId, ref missing), "{prevUnit}", con.PrevUnitId, ref missing);
+                if (missing) { detail = "placeholder without value in click path '" + st.path + "'"; return ClickOutcome.NotFound; }
+            }
+            var b = FindButton(rawPath, st.nth, out string why);
             if (b == null) { detail = why; return ClickOutcome.NotFound; }
             string p = WorkshopUiLog.HierarchyPath(b.transform);
             if (!b.gameObject.activeInHierarchy) { detail = "inactive/hidden: " + p; return ClickOutcome.Blocked; }
@@ -986,6 +1029,18 @@ namespace WhatIf.Workshop.Client
                 case "reality1": return CmpStr(z != null && z.Reality1Enabled ? "true" : "false", op, val, out actual);
                 case "cursor": return CmpStr(Cursor.lockState == CursorLockMode.None ? "unlocked" : "locked", op, val, out actual);
                 case "consoleOpen": return CmpStr(Boot.Console != null && Boot.Console.IsOpen ? "true" : "false", op, val, out actual);
+                case "catalogOpen": return CmpStr(Boot.CatalogModal != null && Boot.CatalogModal.IsOpen ? "true" : "false", op, val, out actual);
+                case "heldUnit":
+                    {
+                        string expected = val ?? "";
+                        if (Boot.Console != null)
+                        {
+                            expected = expected.Replace("{lastUnit}", Boot.Console.LastUnitId ?? "").Replace("{prevUnit}", Boot.Console.PrevUnitId ?? "");
+                        }
+                        return CmpStr(Boot.Placement != null ? Boot.Placement.ActiveHeldUnitId : "", op, expected, out actual);
+                    }
+                case "heldSpawnId": return CmpStr(Boot.Placement != null ? Boot.Placement.ActiveHeldSpawnId : "", op, val, out actual);
+                case "aimedSlot": return CmpStr(Boot.Placement != null ? Boot.Placement.AimedSlotId : "", op, val, out actual);
                 case "popupOpen": return CmpStr(Boot.Console != null && Boot.Console.PopupOpen ? "true" : "false", op, val, out actual);
                 case "popupTitle": return CmpStr(Boot.Console != null ? Boot.Console.PopupTitle : "", op, val, out actual);
                 case "inputText": return CmpStr(Boot.Console != null ? Boot.Console.InputText : "", op, val, out actual);

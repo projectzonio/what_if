@@ -15,6 +15,8 @@ namespace WhatIf.Workshop.Client
         public string UnitId = "";
         public string LinkId = "";
         public string SlotId = "";
+        public string SpawnId = "";
+        public long Revision;
         public ZonioAssemblyRequestResponse Request;
 
         public void Succeed(string message) { Ok = true; Message = message ?? ""; Done = true; }
@@ -99,6 +101,32 @@ namespace WhatIf.Workshop.Client
             }
             if (prefixHits == 1) return prefixHit;
             error = prefixHits > 1 ? "jednotka '" + key + "' není jednoznačná (" + prefixHits + " shod), napiš celé id" : "neznámá jednotka '" + key + "' (//units)";
+            return null;
+        }
+
+        /// <summary>Finds an active unit by exact <c>unitId</c>, exact <c>spawnId</c>, or unique prefix of either.</summary>
+        public ZonioUnitDescriptor FindUnitOrSpawn(string key, out string error)
+        {
+            error = null;
+            if (string.IsNullOrEmpty(key)) { error = "chybí unitId nebo spawnId"; return null; }
+            var us = Zonio.Units;
+            ZonioUnitDescriptor prefixHit = null; int prefixHits = 0;
+            for (int i = 0; i < us.Count; i++)
+            {
+                var u = us[i];
+                if (!IsActive(u)) continue;
+                if (string.Equals(u.unitId, key, StringComparison.OrdinalIgnoreCase)
+                    || (!string.IsNullOrEmpty(u.spawnId) && string.Equals(u.spawnId, key, StringComparison.OrdinalIgnoreCase)))
+                    return u;
+                if (u.unitId.StartsWith(key, StringComparison.OrdinalIgnoreCase)
+                    || (!string.IsNullOrEmpty(u.spawnId) && u.spawnId.StartsWith(key, StringComparison.OrdinalIgnoreCase)))
+                {
+                    prefixHit = u;
+                    prefixHits++;
+                }
+            }
+            if (prefixHits == 1) return prefixHit;
+            error = prefixHits > 1 ? "výskyt '" + key + "' není jednoznačný (" + prefixHits + " shod)" : "neznámý výskyt '" + key + "' (//units)";
             return null;
         }
 
@@ -191,9 +219,80 @@ namespace WhatIf.Workshop.Client
             yield return WaitPosted(() => posted);
             yield return Await(res, r);
             if (!r.Ok) yield break;
-            string uid = r.Request != null ? r.Request.unitId : "";
-            string sid = r.Request != null ? r.Request.spawnId : "";
-            long rev = r.Request != null ? r.Request.revision : 0;
+            ExtractIdentity(r, out string uid, out string sid, out long rev);
+            r.UnitId = uid; r.SpawnId = sid; r.Revision = rev; r.SlotId = slot.id;
+            string extra = !string.IsNullOrEmpty(sid) ? " spawn=" + sid + (rev > 0 ? " rev=" + rev : "") : "";
+            r.Succeed((string.IsNullOrEmpty(uid) ? "(id neznámé)" : uid) + " " + fam.id + " " + slot.id + extra);
+        }
+
+        /// <summary>//spawn_id: creates a held unit from a definitionId or familyId without occupying a slot yet (WI-086).</summary>
+        public IEnumerator SpawnHeld(string definitionKey, ActionResult r)
+        {
+            string gate = GateError(true);
+            if (gate != null) { r.Fail(gate); yield break; }
+            if (!ResolveDefinition(definitionKey, out ZonioUnitFamilyDef fam, out string defId, out string err))
+            {
+                r.Fail(err);
+                yield break;
+            }
+            if (_boot.Floor == null || _boot.Header == null) { r.Fail("patro ještě není načtené"); yield break; }
+
+            bool provision = fam.requiresGateProvisioning || string.Equals(fam.mode, "gate", StringComparison.OrdinalIgnoreCase);
+            HttpResult<ZonioAssemblyRequestResponse> res = null;
+            bool posted = false;
+            Zonio.CreateHeldUnit(fam.id, defId, _boot.Floor, _boot.Header.id, provision, provision, "player", null, x => { res = x; posted = true; });
+            yield return WaitPosted(() => posted);
+            yield return Await(res, r);
+            if (!r.Ok) yield break;
+            ExtractIdentity(r, out string uid, out string sid, out long rev);
+            r.UnitId = uid; r.SpawnId = sid; r.Revision = rev;
+            string extra = !string.IsNullOrEmpty(sid) ? " spawn=" + sid + (rev > 0 ? " rev=" + rev : "") : "";
+            r.Succeed("held " + (string.IsNullOrEmpty(uid) ? "(id neznámé)" : uid) + " def=" + defId + extra);
+        }
+
+        /// <summary>Authoritative placement mutation (grab / place / move / release-hold) via WI-084 endpoint.</summary>
+        public IEnumerator MutatePlacement(string unitOrSpawnKey, string operation, SlotDef slot, long expectedRevision, ActionResult r, string idempotencyKey = null)
+        {
+            string gate = GateError(true);
+            if (gate != null) { r.Fail(gate); yield break; }
+            var u = FindUnitOrSpawn(unitOrSpawnKey, out string err);
+            if (u == null) { r.Fail(err); yield break; }
+            if (_boot.Floor == null || _boot.Header == null) { r.Fail("patro ještě není načtené"); yield break; }
+
+            long revToSend = expectedRevision > 0 ? expectedRevision : u.revision;
+            HttpResult<ZonioAssemblyRequestResponse> res = null;
+            bool posted = false;
+            Zonio.MutatePlacement(
+                u.unitId,
+                operation,
+                slot,
+                slot != null ? _boot.Floor : null,
+                _boot.Header.id,
+                "player",
+                revToSend,
+                u.generation ?? "",
+                idempotencyKey,
+                x => { res = x; posted = true; });
+            yield return WaitPosted(() => posted);
+            yield return Await(res, r);
+            if (!r.Ok) yield break;
+            ExtractIdentity(r, out string uid, out string sid, out long newRev);
+            if (string.IsNullOrEmpty(uid)) uid = u.unitId;
+            if (string.IsNullOrEmpty(sid)) sid = u.spawnId;
+            r.UnitId = uid;
+            r.SpawnId = sid;
+            r.Revision = newRev;
+            r.SlotId = slot != null ? slot.id : "";
+            string slotText = slot != null ? " " + slot.id : "";
+            string extra = !string.IsNullOrEmpty(sid) ? " spawn=" + sid + (newRev > 0 ? " rev=" + newRev : "") : "";
+            r.Succeed(operation + " " + uid + slotText + extra);
+        }
+
+        void ExtractIdentity(ActionResult r, out string uid, out string sid, out long rev)
+        {
+            uid = r.Request != null ? r.Request.unitId : "";
+            sid = r.Request != null ? r.Request.spawnId : "";
+            rev = r.Request != null ? r.Request.revision : 0;
             if ((string.IsNullOrEmpty(sid) || rev <= 0) && !string.IsNullOrEmpty(uid))
             {
                 var u = FindUnit(uid, out _);
@@ -203,9 +302,52 @@ namespace WhatIf.Workshop.Client
                     if (rev <= 0) rev = u.revision;
                 }
             }
-            r.UnitId = uid; r.SlotId = slot.id;
-            string extra = !string.IsNullOrEmpty(sid) ? " spawn=" + sid + (rev > 0 ? " rev=" + rev : "") : "";
-            r.Succeed((string.IsNullOrEmpty(uid) ? "(id neznámé)" : uid) + " " + fam.id + " " + slot.id + extra);
+        }
+
+        public bool ResolveDefinition(string key, out ZonioUnitFamilyDef fam, out string definitionId, out string error)
+        {
+            fam = null;
+            definitionId = key ?? "";
+            error = null;
+            var fams = Zonio.Families;
+            if (fams != null)
+            {
+                for (int i = 0; i < fams.Length; i++)
+                {
+                    if (string.Equals(fams[i].id, key, StringComparison.OrdinalIgnoreCase))
+                    {
+                        fam = fams[i];
+                        definitionId = fam.id;
+                        return true;
+                    }
+                }
+            }
+            var cat = Zonio.BoardCatalog;
+            if (cat != null && cat.familyBindings != null && fams != null)
+            {
+                for (int i = 0; i < cat.familyBindings.Length; i++)
+                {
+                    var b = cat.familyBindings[i];
+                    if (b == null) continue;
+                    if (string.Equals(b.boardId, key, StringComparison.OrdinalIgnoreCase)
+                        || string.Equals(b.familyId, key, StringComparison.OrdinalIgnoreCase))
+                    {
+                        for (int j = 0; j < fams.Length; j++)
+                        {
+                            if (string.Equals(fams[j].id, b.familyId, StringComparison.OrdinalIgnoreCase))
+                            {
+                                fam = fams[j];
+                                definitionId = string.IsNullOrEmpty(b.boardId) ? fam.id : b.boardId;
+                                return true;
+                            }
+                        }
+                    }
+                }
+            }
+            var sb = new StringBuilder();
+            if (fams != null) for (int i = 0; i < fams.Length; i++) sb.Append(i > 0 ? ", " : "").Append(fams[i].id);
+            error = "neznámá definice/rodina '" + key + "'" + (sb.Length > 0 ? "; známé: " + sb : " (katalog rodin je prázdný)");
+            return false;
         }
 
         /// <summary>//remove: removes the bridge links of the unit first (the server only removes link_bridge links, and a link left on a removed unit was the WI-055 finding), then the unit.</summary>

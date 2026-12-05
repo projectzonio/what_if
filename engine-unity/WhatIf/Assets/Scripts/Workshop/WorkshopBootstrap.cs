@@ -28,6 +28,8 @@ namespace WhatIf.Workshop.Client
         public ZonioWorkshopClient Zonio;
         public ZonioUnitAssembler UnitAssembler;
         public ConsoleView Console;     // WI-056: chat/command console, replaces the right-hand Zonio panels
+        public WorkshopCatalogModal CatalogModal;
+        public WorkshopPlacementController Placement;
         public WorkshopWalker Walker;
         public ElevatorPanel Panel;
         public BuildingDef Header;      // header only: floors[] without columns / slots
@@ -73,6 +75,8 @@ namespace WhatIf.Workshop.Client
             var zBeacon = gameObject.AddComponent<ZonioLabBeacon>(); zBeacon.Boot = this; zBeacon.Zonio = Zonio; zBeacon.LitShader = LitShader;
             UnitAssembler = gameObject.AddComponent<ZonioUnitAssembler>(); UnitAssembler.Boot = this; UnitAssembler.Zonio = Zonio; UnitAssembler.LitShader = LitShader;
             Console = gameObject.AddComponent<ConsoleView>(); Console.Boot = this;
+            CatalogModal = gameObject.AddComponent<WorkshopCatalogModal>(); CatalogModal.Boot = this;
+            Placement = gameObject.AddComponent<WorkshopPlacementController>(); Placement.Boot = this; Placement.LitShader = LitShader;
 
             BuildGround();
             Client.StartEvents();

@@ -166,6 +166,81 @@ namespace WhatIf.Workshop.Client
             StartCoroutine(PostAssemblyRoutine("/v0/zonio/units", JsonUtility.ToJson(req), onDone));
         }
 
+        /// <summary>
+        /// Creates a unit directly in held state (<c>held = true</c>, no slot assigned yet) for WI-086 <c>//spawn_id</c> and catalog spawn.
+        /// </summary>
+        public void CreateHeldUnit(
+            string family,
+            string definitionId,
+            FloorDef floor,
+            string buildingId,
+            bool provision,
+            bool autoGateConfig,
+            string heldBy = "player",
+            string idempotencyKey = null,
+            Action<HttpResult<ZonioAssemblyRequestResponse>> onDone = null)
+        {
+            if (!Reality1Enabled || Client == null || floor == null) return;
+            string key = string.IsNullOrEmpty(idempotencyKey) ? GenerateIdempotencyKey(floor.index, "held") : idempotencyKey;
+            string topicSuffix = SanitizeTopicSegment("f" + floor.index + "_held_" + key.Substring(Math.Max(0, key.Length - 4)));
+            var req = new ZonioCreateUnitRequest
+            {
+                idempotencyKey = key,
+                expectedRunId = _currentRunId ?? "",
+                family = family ?? "",
+                definitionId = string.IsNullOrEmpty(definitionId) ? (family ?? "") : definitionId,
+                sessionId = "default",
+                held = true,
+                heldBy = string.IsNullOrEmpty(heldBy) ? "player" : heldBy,
+                provision = provision,
+                autoGateConfig = autoGateConfig,
+                placement = new ZonioUnitPlacement
+                {
+                    buildingId = buildingId ?? "",
+                    floorIndex = floor.index,
+                    slotId = "",
+                    x = 0.0,
+                    y = floor.elevation,
+                    z = 0.0,
+                    yawDeg = 0.0
+                },
+                config = new ZonioUnitConfigDto
+                {
+                    mqtt = new ZonioUnitMqttConfigDto { base_topic = "zonio/sim/fw_twin/workshop/" + topicSuffix },
+                    sensor = new ZonioUnitSensorConfigDto { temp_source_decrypt = "full" }
+                }
+            };
+            StartCoroutine(PostAssemblyRoutine("/v0/zonio/units", JsonUtility.ToJson(req), onDone));
+        }
+
+        public ZonioUnitDescriptor FindHeldUnit(string heldBy = "player")
+        {
+            string who = string.IsNullOrEmpty(heldBy) ? "player" : heldBy;
+            for (int i = 0; i < _units.Count; i++)
+            {
+                var u = _units[i];
+                if (u == null || string.Equals(u.lifecycleState, "removed", StringComparison.OrdinalIgnoreCase)) continue;
+                if (string.Equals(u.placementState, "held", StringComparison.OrdinalIgnoreCase)
+                    && (string.IsNullOrEmpty(u.heldBy) || string.Equals(u.heldBy, who, StringComparison.OrdinalIgnoreCase)))
+                    return u;
+            }
+            return null;
+        }
+
+        public ZonioUnitDescriptor FindUnitByIdOrSpawnId(string key)
+        {
+            if (string.IsNullOrEmpty(key)) return null;
+            for (int i = 0; i < _units.Count; i++)
+            {
+                var u = _units[i];
+                if (u == null || string.Equals(u.lifecycleState, "removed", StringComparison.OrdinalIgnoreCase)) continue;
+                if (string.Equals(u.unitId, key, StringComparison.OrdinalIgnoreCase)
+                    || (!string.IsNullOrEmpty(u.spawnId) && string.Equals(u.spawnId, key, StringComparison.OrdinalIgnoreCase)))
+                    return u;
+            }
+            return null;
+        }
+
         public void MutatePlacement(
             string unitId,
             string operation,

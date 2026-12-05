@@ -1,0 +1,121 @@
+{
+  "schema": "wi055-oracle-1",
+  "name": "spawn-catalog-placement",
+  "description": "WI-086 outcome oracle: Alt+G catalog search, //spawn_id held spawn with spawnId, aim miss (no duplicate, remains held), aim+shoot flight placement at f0-s0 (rev=2), occupied slot rejection (409, no overwrite), place second unit at f0-s1, explicit grab via Alt+G occurrence, move to f0-s2 (rev=4), and cleanup.",
+  "timeoutS": 300,
+  "requires": ["reality1", "upstreamLive", "canAssemble"],
+  "steps": [
+    { "type": "waitReady", "timeoutS": 90 },
+
+    { "type": "key", "key": "Alt+G", "note": "Real Alt+G opens catalog & occurrence search" },
+    { "type": "expect", "timeoutS": 5, "checks": [
+        "catalogOpen=true",
+        "cursor=unlocked",
+        "uiLog~catalog open",
+        "text(CatalogPanel/CatalogList/CatalogItem_light/Label)~light" ] },
+    { "type": "type", "text": "light" },
+    { "type": "key", "key": "Escape" },
+    { "type": "expect", "timeoutS": 3, "checks": [ "catalogOpen=false", "cursor=locked" ] },
+
+    { "type": "key", "key": "Return", "note": "Open console for //spawn_id light" },
+    { "type": "expect", "timeoutS": 3, "checks": [ "consoleOpen=true", "cursor=unlocked" ] },
+    { "type": "type", "text": "//spawn_id light" },
+    { "type": "key", "key": "Return" },
+    { "type": "expect", "timeoutS": 60, "checks": [
+        "uiLog~console exec //spawn_id light",
+        "serverLog~POST /v0/zonio/units status=2",
+        "requestOperation~create",
+        "requestStatus=confirmed",
+        "unitsDelta=1",
+        "chat~OK held",
+        "chat~spawn=spn_",
+        "chat~rev=1",
+        "unitSpawnId({lastUnit})!=empty",
+        "unitRevision({lastUnit})=1",
+        "unitPlacementState({lastUnit})=held",
+        "heldUnit={lastUnit}" ] },
+    { "type": "key", "key": "Escape" },
+    { "type": "expect", "timeoutS": 3, "checks": [ "consoleOpen=false", "cursor=locked" ] },
+
+    { "type": "teleport", "x": 58.0, "z": 58.0, "yaw": 90, "pitch": -35, "note": "Aim up at ceiling/window (no floor slot) for miss test" },
+    { "type": "key", "key": "Mouse0" },
+    { "type": "expect", "timeoutS": 5, "checks": [
+        "uiLog~placement miss",
+        "unitPlacementState({lastUnit})=held",
+        "unitsDelta=1",
+        "heldUnit={lastUnit}" ] },
+
+    { "type": "teleport", "x": 4.0, "z": 1.5, "yaw": 0, "pitch": 34, "note": "Aim at free slot f0-s0 center (4,0,4)" },
+    { "type": "expect", "timeoutS": 3, "checks": [ "aimedSlot=f0-s0" ] },
+    { "type": "key", "key": "Mouse0" },
+    { "type": "expect", "timeoutS": 30, "checks": [
+        "uiLog~placement flight start",
+        "uiLog~placement confirmed",
+        "serverLog~/placement status=200",
+        "unitPlacementState({lastUnit})=placed",
+        "unitRevision({lastUnit})=2",
+        "unitSpawnId({lastUnit})!=empty",
+        "uiLog~inside=true" ] },
+    { "type": "screenshot", "name": "01-placed-f0-s0" },
+
+    { "type": "key", "key": "Return" },
+    { "type": "expect", "timeoutS": 3, "checks": [ "consoleOpen=true" ] },
+    { "type": "type", "text": "//spawn_id light" },
+    { "type": "key", "key": "Return" },
+    { "type": "expect", "timeoutS": 60, "checks": [
+        "unitsDelta=2",
+        "chat~OK held",
+        "unitPlacementState({lastUnit})=held",
+        "heldUnit={lastUnit}" ] },
+    { "type": "key", "key": "Escape" },
+    { "type": "expect", "timeoutS": 3, "checks": [ "consoleOpen=false", "cursor=locked" ] },
+
+    { "type": "teleport", "x": 4.0, "z": 1.5, "yaw": 0, "pitch": 34, "note": "Aim at occupied f0-s0 -> rejected 409, no overwrite" },
+    { "type": "key", "key": "Mouse0" },
+    { "type": "expect", "timeoutS": 30, "checks": [
+        "uiLog~placement rejected",
+        "serverLog~/placement status=409",
+        "unitPlacementState({lastUnit})=held",
+        "unitPlacementState({prevUnit})=placed",
+        "unitsDelta=2" ] },
+
+    { "type": "teleport", "x": 12.0, "z": 1.5, "yaw": 0, "pitch": 34, "note": "Aim at free f0-s1 center (12,0,4)" },
+    { "type": "expect", "timeoutS": 3, "checks": [ "aimedSlot=f0-s1" ] },
+    { "type": "key", "key": "Mouse0" },
+    { "type": "expect", "timeoutS": 30, "checks": [
+        "uiLog~placement confirmed",
+        "unitPlacementState({lastUnit})=placed",
+        "unitRevision({lastUnit})=2" ] },
+
+    { "type": "key", "key": "Alt+G", "note": "Open Alt+G to explicitly grab {prevUnit}" },
+    { "type": "expect", "timeoutS": 5, "checks": [ "catalogOpen=true", "cursor=unlocked" ] },
+    { "type": "click", "path": "OccurrenceGrab_{prevUnit}", "nth": 0 },
+    { "type": "expect", "timeoutS": 30, "checks": [
+        "catalogOpen=false",
+        "cursor=locked",
+        "unitPlacementState({lastUnit})=held",
+        "unitRevision({lastUnit})=3",
+        "heldUnit={lastUnit}" ] },
+
+    { "type": "teleport", "x": 20.0, "z": 1.5, "yaw": 0, "pitch": 34, "note": "Place grabbed unit at f0-s2 center (20,0,4)" },
+    { "type": "expect", "timeoutS": 3, "checks": [ "aimedSlot=f0-s2" ] },
+    { "type": "key", "key": "Mouse0" },
+    { "type": "expect", "timeoutS": 30, "checks": [
+        "uiLog~placement confirmed",
+        "unitPlacementState({lastUnit})=placed",
+        "unitRevision({lastUnit})=4",
+        "unitSpawnId({lastUnit})!=empty" ] },
+    { "type": "screenshot", "name": "02-grabbed-moved-f0-s2" },
+
+    { "type": "key", "key": "Return" },
+    { "type": "expect", "timeoutS": 3, "checks": [ "consoleOpen=true" ] },
+    { "type": "type", "text": "//remove {lastUnit}" },
+    { "type": "key", "key": "Return" },
+    { "type": "expect", "timeoutS": 60, "checks": [ "unitsDelta=1" ] },
+    { "type": "type", "text": "//remove {prevUnit}" },
+    { "type": "key", "key": "Return" },
+    { "type": "expect", "timeoutS": 60, "checks": [ "unitsDelta=0" ] },
+    { "type": "key", "key": "Escape" },
+    { "type": "expect", "timeoutS": 3, "checks": [ "consoleOpen=false", "cursor=locked" ] }
+  ]
+}

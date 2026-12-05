@@ -39,6 +39,7 @@ public sealed class ZonioControlClient : IZonioUnitBridge
     private const int MaxRememberedControls = 512; // navrh, nezmereno
     private readonly object _controlGate = new();
     private readonly object _idempotencyCreateGate = new();
+    private readonly object _idempotencyPlacementGate = new();
     private readonly Dictionary<string, (string Hash, ZonioUnitControlResponse Response)> _controlByKey = new(StringComparer.Ordinal);
     private readonly Queue<string> _controlKeyOrder = new();
 
@@ -407,105 +408,117 @@ public sealed class ZonioControlClient : IZonioUnitBridge
             string reqHash = ZonioRequestStore.ComputeCanonicalSha256(
                 JsonSerializer.Serialize(new { unitId, body = doc.RootElement }, WorkshopProtocol.JsonOptions));
 
-            if (_store.TryGetByIdempotencyKey(req.idempotencyKey, reqHash, out ZonioAssemblyRequestResponse? replay, out bool hashMismatch))
+            lock (_idempotencyPlacementGate)
             {
-                if (hashMismatch)
+                if (_store.TryGetByIdempotencyKey(req.idempotencyKey, reqHash, out ZonioAssemblyRequestResponse? replay, out bool hashMismatch))
                 {
-                    return Task.FromResult(Fail(409, "idempotency-key-mismatch", $"idempotencyKey '{req.idempotencyKey}' was already used with a different payload."));
+                    if (hashMismatch)
+                    {
+                        return Task.FromResult(Fail(409, "idempotency-key-mismatch", $"idempotencyKey '{req.idempotencyKey}' was already used with a different payload."));
+                    }
+                    return Task.FromResult(new ZonioControlOutcome { StatusCode = 200, Response = replay });
                 }
-                return Task.FromResult(new ZonioControlOutcome { StatusCode = 200, Response = replay });
-            }
 
-            string currentRunId = _registry.GetCurrentRunId();
-            if (!string.IsNullOrWhiteSpace(req.expectedRunId) && !string.Equals(req.expectedRunId, currentRunId, StringComparison.Ordinal))
-            {
-                return Task.FromResult(Fail(409, "run-mismatch", $"expectedRunId '{req.expectedRunId}' does not match current runId '{currentRunId}'."));
-            }
-
-            ZonioUnitDescriptor? unit = _registry.FindUnit(unitId);
-            if (unit == null || string.Equals(unit.lifecycleState, "removed", StringComparison.Ordinal))
-            {
-                return Task.FromResult(Fail(404, "unit-not-found", $"Active unit '{unitId}' was not found."));
-            }
-
-            if (!string.IsNullOrWhiteSpace(unit.generation)
-                && !string.IsNullOrWhiteSpace(currentRunId)
-                && !string.Equals(unit.generation, currentRunId, StringComparison.Ordinal))
-            {
-                return Task.FromResult(Fail(409, "stale-generation", $"Unit '{unitId}' belongs to generation '{unit.generation}' (current '{currentRunId}')."));
-            }
-
-            if (!string.IsNullOrWhiteSpace(req.expectedGeneration)
-                && !string.Equals(req.expectedGeneration, unit.generation, StringComparison.Ordinal))
-            {
-                return Task.FromResult(Fail(409, "generation-mismatch", $"expectedGeneration '{req.expectedGeneration}' does not match unit generation '{unit.generation}'."));
-            }
-
-            if (req.expectedRevision > 0 && req.expectedRevision != unit.revision)
-            {
-                return Task.FromResult(Fail(409, "revision-mismatch", $"expectedRevision {req.expectedRevision} does not match unit revision {unit.revision}."));
-            }
-
-            string op = (req.operation ?? "").Trim().ToLowerInvariant();
-            if (string.Equals(op, "place", StringComparison.Ordinal)
-                || string.Equals(op, "move", StringComparison.Ordinal)
-                || (string.Equals(op, "release-hold", StringComparison.Ordinal) && req.placement != null && !string.IsNullOrWhiteSpace(req.placement.slotId)))
-            {
-                ZonioUnitPlacement placement = req.placement ?? new ZonioUnitPlacement();
-                if (string.IsNullOrWhiteSpace(placement.buildingId) || !_buildings.TryGetValue(placement.buildingId, out BuildingDef? building))
+                string currentRunId = _registry.GetCurrentRunId();
+                if (!string.IsNullOrWhiteSpace(req.expectedRunId) && !string.Equals(req.expectedRunId, currentRunId, StringComparison.Ordinal))
                 {
-                    return Task.FromResult(Fail(404, "building-not-found", $"Unknown buildingId '{placement.buildingId}'."));
+                    return Task.FromResult(Fail(409, "run-mismatch", $"expectedRunId '{req.expectedRunId}' does not match current runId '{currentRunId}'."));
                 }
-                if (placement.floorIndex < 0 || placement.floorIndex >= building.floors.Length)
-                {
-                    return Task.FromResult(Fail(404, "floor-not-found", $"Floor index {placement.floorIndex} is out of range for '{placement.buildingId}'."));
-                }
-                if (string.IsNullOrWhiteSpace(placement.slotId))
-                {
-                    return Task.FromResult(Fail(422, "missing-slot", "placement.slotId must not be empty."));
-                }
-                FloorDef floor = building.floors[placement.floorIndex];
-                bool slotExists = floor.slots != null && Array.Exists(floor.slots, s => string.Equals(s.id, placement.slotId, StringComparison.Ordinal));
-                if (!slotExists)
-                {
-                    return Task.FromResult(Fail(422, "slot-not-found", $"Unknown slotId '{placement.slotId}' on floor {placement.floorIndex}."));
-                }
-                if (_registry.HasActiveSlotCollision(placement.buildingId, placement.floorIndex, placement.slotId, excludeUnitId: unitId))
-                {
-                    return Task.FromResult(Fail(409, "slot-occupied", $"Slot '{placement.slotId}' on floor {placement.floorIndex} is already occupied."));
-                }
-            }
 
-            string nowUtc = WorkshopProtocol.FormatUtc(_clock.UtcNow);
-            if (!_registry.TryMutatePlacement(unitId, op, req.placement, req.heldBy, nowUtc, out ZonioUnitDescriptor? updated, out int errStatus, out string errCode, out string errMsg))
-            {
-                return Task.FromResult(Fail(errStatus, errCode, errMsg));
-            }
+                ZonioUnitDescriptor? unit = _registry.FindUnit(unitId);
+                if (unit == null || string.Equals(unit.lifecycleState, "removed", StringComparison.Ordinal))
+                {
+                    return Task.FromResult(Fail(404, "unit-not-found", $"Active unit '{unitId}' was not found."));
+                }
 
-            ZonioAssemblyRequestResponse resp = _store.CreateAcceptedRequest(
-                reqHash,
-                "placement-" + op,
-                unitId,
-                currentRunId,
-                req.idempotencyKey,
-                unit.family,
-                updated?.placement,
-                nowUtc);
-            _store.UpdateRequest(resp.requestId, r =>
-            {
-                r.simInstanceId = unit.simInstanceId;
-                r.response.simInstanceId = unit.simInstanceId;
-                r.response.status = "confirmed";
-            }, nowUtc);
-            resp.status = "confirmed";
-            resp.simInstanceId = unit.simInstanceId;
-            resp.spawnId = updated?.spawnId ?? unit.spawnId;
-            resp.definitionId = updated?.definitionId ?? unit.definitionId;
-            resp.sessionId = "default";
-            resp.generation = updated?.generation ?? unit.generation;
-            resp.revision = updated?.revision ?? unit.revision;
-            return Task.FromResult(new ZonioControlOutcome { StatusCode = 200, Response = resp });
+                if (!string.IsNullOrWhiteSpace(unit.generation)
+                    && !string.IsNullOrWhiteSpace(currentRunId)
+                    && !string.Equals(unit.generation, currentRunId, StringComparison.Ordinal))
+                {
+                    return Task.FromResult(Fail(409, "stale-generation", $"Unit '{unitId}' belongs to generation '{unit.generation}' (current '{currentRunId}')."));
+                }
+
+                if (!string.IsNullOrWhiteSpace(req.expectedGeneration)
+                    && !string.Equals(req.expectedGeneration, unit.generation, StringComparison.Ordinal))
+                {
+                    return Task.FromResult(Fail(409, "generation-mismatch", $"expectedGeneration '{req.expectedGeneration}' does not match unit generation '{unit.generation}'."));
+                }
+
+                if (req.expectedRevision > 0 && req.expectedRevision != unit.revision)
+                {
+                    return Task.FromResult(Fail(409, "revision-mismatch", $"expectedRevision {req.expectedRevision} does not match unit revision {unit.revision}."));
+                }
+
+                string op = (req.operation ?? "").Trim().ToLowerInvariant();
+                if (string.Equals(op, "place", StringComparison.Ordinal)
+                    || string.Equals(op, "move", StringComparison.Ordinal)
+                    || (string.Equals(op, "release-hold", StringComparison.Ordinal) && req.placement != null && !string.IsNullOrWhiteSpace(req.placement.slotId)))
+                {
+                    ZonioUnitPlacement placement = req.placement ?? new ZonioUnitPlacement();
+                    if (string.IsNullOrWhiteSpace(placement.buildingId) || !_buildings.TryGetValue(placement.buildingId, out BuildingDef? building))
+                    {
+                        return Task.FromResult(Fail(404, "building-not-found", $"Unknown buildingId '{placement.buildingId}'."));
+                    }
+                    if (placement.floorIndex < 0 || placement.floorIndex >= building.floors.Length)
+                    {
+                        return Task.FromResult(Fail(404, "floor-not-found", $"Floor index {placement.floorIndex} is out of range for '{placement.buildingId}'."));
+                    }
+                    if (string.IsNullOrWhiteSpace(placement.slotId))
+                    {
+                        return Task.FromResult(Fail(422, "missing-slot", "placement.slotId must not be empty."));
+                    }
+                    FloorDef floor = building.floors[placement.floorIndex];
+                    bool slotExists = floor.slots != null && Array.Exists(floor.slots, s => string.Equals(s.id, placement.slotId, StringComparison.Ordinal));
+                    if (!slotExists)
+                    {
+                        return Task.FromResult(Fail(422, "slot-not-found", $"Unknown slotId '{placement.slotId}' on floor {placement.floorIndex}."));
+                    }
+                    if (_registry.HasActiveSlotCollision(placement.buildingId, placement.floorIndex, placement.slotId, excludeUnitId: unitId))
+                    {
+                        return Task.FromResult(Fail(409, "slot-occupied", $"Slot '{placement.slotId}' on floor {placement.floorIndex} is already occupied."));
+                    }
+                }
+
+                string nowUtc = WorkshopProtocol.FormatUtc(_clock.UtcNow);
+                if (!_registry.TryMutatePlacement(unitId, op, req.placement, req.heldBy, nowUtc, out ZonioUnitDescriptor? updated, out int errStatus, out string errCode, out string errMsg))
+                {
+                    return Task.FromResult(Fail(errStatus, errCode, errMsg));
+                }
+
+                ZonioUnitDescriptor effectiveUnit = updated ?? unit;
+                ZonioAssemblyRequestResponse resp = _store.CreateAcceptedRequest(
+                    reqHash,
+                    "placement-" + op,
+                    unitId,
+                    currentRunId,
+                    req.idempotencyKey,
+                    unit.family,
+                    effectiveUnit.placement,
+                    nowUtc);
+                ZonioAssemblyRequestResponse? confirmed = _store.UpdateRequest(resp.requestId, r =>
+                {
+                    r.simInstanceId = effectiveUnit.simInstanceId ?? "";
+                    ApplyPlacementIdentity(r.response, effectiveUnit);
+                }, nowUtc);
+                if (confirmed == null)
+                {
+                    ApplyPlacementIdentity(resp, effectiveUnit);
+                    confirmed = resp;
+                }
+                return Task.FromResult(new ZonioControlOutcome { StatusCode = 200, Response = confirmed });
+            }
         }
+    }
+
+    private static void ApplyPlacementIdentity(ZonioAssemblyRequestResponse target, ZonioUnitDescriptor unit)
+    {
+        target.status = "confirmed";
+        target.simInstanceId = unit.simInstanceId ?? "";
+        target.spawnId = unit.spawnId ?? "";
+        target.definitionId = unit.definitionId ?? "";
+        target.sessionId = string.IsNullOrWhiteSpace(unit.sessionId) ? "default" : unit.sessionId;
+        target.generation = unit.generation ?? "";
+        target.revision = unit.revision;
     }
 
     // POST /v0/zonio/units/{unitId}/control {idempotencyKey, command} -> upstream /ai/v1/control {action:"fw.control", instanceId, command} (WI-064).
@@ -859,101 +872,117 @@ public sealed class ZonioControlClient : IZonioUnitBridge
                 }
             }
 
-            (int mountStatus, JsonDocument? mountDoc) = await PostControlAsync(apiBase, new { action = "fw.mount", family, provision }, ct);
             string simInstanceId = "";
-            using (mountDoc)
+            bool mountReserved = false;
+            try
             {
-                if (mountStatus < 200 || mountStatus >= 300 || mountDoc == null)
+                _registry.BeginMountReservation(requestId, family);
+                mountReserved = true;
+
+                (int mountStatus, JsonDocument? mountDoc) = await PostControlAsync(apiBase, new { action = "fw.mount", family, provision }, ct);
+                using (mountDoc)
                 {
-                    string err = mountDoc != null ? GetString(mountDoc.RootElement, "error") : "";
-                    await RejectRequestAsync(requestId, "fw-mount-failed", string.IsNullOrWhiteSpace(err) ? $"fw.mount failed (HTTP {mountStatus})." : err, ct);
-                    return;
-                }
-                simInstanceId = GetString(mountDoc.RootElement, "instanceId");
-            }
-
-            await UpdateAndBroadcastStatusAsync(requestId, r =>
-            {
-                r.simInstanceId = simInstanceId;
-                r.response.simInstanceId = simInstanceId;
-            }, ct);
-
-            if (provision && autoGateConfig && !string.Equals(family, "configgate", StringComparison.Ordinal))
-            {
-                string effectiveBaseTopic = !string.IsNullOrWhiteSpace(baseTopic)
-                    ? baseTopic
-                    : $"zonio/sim/fw_twin/workshop/{unitId}";
-
-                string? foundMac = await WaitForPendingGateMacAsync(apiBase, ct);
-                if (string.IsNullOrWhiteSpace(foundMac))
-                {
-                    await RejectRequestAsync(requestId, "gate-pending-timeout", "Timed out waiting for unit in /gate/pending.", ct);
-                    return;
+                    if (mountStatus < 200 || mountStatus >= 300 || mountDoc == null)
+                    {
+                        string err = mountDoc != null ? GetString(mountDoc.RootElement, "error") : "";
+                        await RejectRequestAsync(requestId, "fw-mount-failed", string.IsNullOrWhiteSpace(err) ? $"fw.mount failed (HTTP {mountStatus})." : err, ct);
+                        return;
+                    }
+                    simInstanceId = GetString(mountDoc.RootElement, "instanceId");
                 }
 
-                if (!foundMac.StartsWith(SimUnitMacPrefix, StringComparison.OrdinalIgnoreCase))
-                {
-                    await RejectRequestAsync(requestId, "real-hardware-forbidden", $"Refused non-sandbox MAC '{foundMac}'.", ct);
-                    return;
-                }
+                _registry.BindMountInstanceReservation(requestId, simInstanceId);
 
-                object configPayload = BuildGateConfigPayload(rawBody, effectiveBaseTopic);
-                (int cfgStatus, JsonDocument? cfgDoc) = await PostControlAsync(apiBase, new
+                await UpdateAndBroadcastStatusAsync(requestId, r =>
                 {
-                    action = "gate.configcmd",
-                    mac = foundMac,
-                    config = configPayload
+                    r.simInstanceId = simInstanceId;
+                    r.response.simInstanceId = simInstanceId;
                 }, ct);
-                cfgDoc?.Dispose();
-                if (cfgStatus < 200 || cfgStatus >= 300)
+
+                if (provision && autoGateConfig && !string.Equals(family, "configgate", StringComparison.Ordinal))
                 {
-                    await RejectRequestAsync(requestId, "gate-configcmd-failed", $"gate.configcmd failed (HTTP {cfgStatus}).", ct);
-                    return;
+                    string effectiveBaseTopic = !string.IsNullOrWhiteSpace(baseTopic)
+                        ? baseTopic
+                        : $"zonio/sim/fw_twin/workshop/{unitId}";
+
+                    string? foundMac = await WaitForPendingGateMacAsync(apiBase, ct);
+                    if (string.IsNullOrWhiteSpace(foundMac))
+                    {
+                        await RejectRequestAsync(requestId, "gate-pending-timeout", "Timed out waiting for unit in /gate/pending.", ct);
+                        return;
+                    }
+
+                    if (!foundMac.StartsWith(SimUnitMacPrefix, StringComparison.OrdinalIgnoreCase))
+                    {
+                        await RejectRequestAsync(requestId, "real-hardware-forbidden", $"Refused non-sandbox MAC '{foundMac}'.", ct);
+                        return;
+                    }
+
+                    object configPayload = BuildGateConfigPayload(rawBody, effectiveBaseTopic);
+                    (int cfgStatus, JsonDocument? cfgDoc) = await PostControlAsync(apiBase, new
+                    {
+                        action = "gate.configcmd",
+                        mac = foundMac,
+                        config = configPayload
+                    }, ct);
+                    cfgDoc?.Dispose();
+                    if (cfgStatus < 200 || cfgStatus >= 300)
+                    {
+                        await RejectRequestAsync(requestId, "gate-configcmd-failed", $"gate.configcmd failed (HTTP {cfgStatus}).", ct);
+                        return;
+                    }
+
+                    bool provisioned = await WaitForProvisionedConfirmAsync(apiBase, foundMac, simInstanceId, effectiveBaseTopic, ct);
+                    if (!provisioned)
+                    {
+                        await RejectRequestAsync(requestId, "gate-config-timeout", "Timed out waiting for Gate config success.", ct);
+                        return;
+                    }
+                }
+                else
+                {
+                    bool appeared = await WaitForInstanceInSnapshotAsync(apiBase, simInstanceId, ct);
+                    if (!appeared)
+                    {
+                        await RejectRequestAsync(requestId, "snapshot-confirm-timeout", "Timed out waiting for instance in snapshot.", ct);
+                        return;
+                    }
                 }
 
-                bool provisioned = await WaitForProvisionedConfirmAsync(apiBase, foundMac, simInstanceId, effectiveBaseTopic, ct);
-                if (!provisioned)
+                string nowUtc = WorkshopProtocol.FormatUtc(_clock.UtcNow);
+                _registry.RegisterUnityUnitReservation(
+                    unitId,
+                    simInstanceId,
+                    family,
+                    provision,
+                    baseTopic,
+                    placement,
+                    idempotencyKey,
+                    nowUtc,
+                    definitionId,
+                    spawnId,
+                    held,
+                    heldBy);
+                ZonioUnitDescriptor? createdUnit = _registry.FindUnit(unitId);
+                await UpdateAndBroadcastStatusAsync(requestId, r =>
                 {
-                    await RejectRequestAsync(requestId, "gate-config-timeout", "Timed out waiting for Gate config success.", ct);
-                    return;
+                    r.simInstanceId = simInstanceId;
+                    r.response.simInstanceId = simInstanceId;
+                    r.response.spawnId = createdUnit?.spawnId ?? spawnId;
+                    r.response.definitionId = createdUnit?.definitionId ?? definitionId;
+                    r.response.sessionId = "default";
+                    r.response.generation = createdUnit?.generation ?? _registry.GetCurrentRunId();
+                    r.response.revision = createdUnit?.revision ?? 1;
+                    r.response.status = "confirmed";
+                }, ct);
+            }
+            finally
+            {
+                if (mountReserved)
+                {
+                    _registry.ReleaseMountReservation(requestId, simInstanceId);
                 }
             }
-            else
-            {
-                bool appeared = await WaitForInstanceInSnapshotAsync(apiBase, simInstanceId, ct);
-                if (!appeared)
-                {
-                    await RejectRequestAsync(requestId, "snapshot-confirm-timeout", "Timed out waiting for instance in snapshot.", ct);
-                    return;
-                }
-            }
-
-            string nowUtc = WorkshopProtocol.FormatUtc(_clock.UtcNow);
-            _registry.RegisterUnityUnitReservation(
-                unitId,
-                simInstanceId,
-                family,
-                provision,
-                baseTopic,
-                placement,
-                idempotencyKey,
-                nowUtc,
-                definitionId,
-                spawnId,
-                held,
-                heldBy);
-            ZonioUnitDescriptor? createdUnit = _registry.FindUnit(unitId);
-            await UpdateAndBroadcastStatusAsync(requestId, r =>
-            {
-                r.simInstanceId = simInstanceId;
-                r.response.simInstanceId = simInstanceId;
-                r.response.spawnId = createdUnit?.spawnId ?? spawnId;
-                r.response.definitionId = createdUnit?.definitionId ?? definitionId;
-                r.response.sessionId = "default";
-                r.response.generation = createdUnit?.generation ?? _registry.GetCurrentRunId();
-                r.response.revision = createdUnit?.revision ?? 1;
-                r.response.status = "confirmed";
-            }, ct);
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {

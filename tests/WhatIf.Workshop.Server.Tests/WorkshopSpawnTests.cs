@@ -13,6 +13,8 @@ internal static class WorkshopSpawnTests
         await TestCreateHeldGrabPlaceMoveReleaseAndConcurrencyAsync(repoRoot, check);
         await TestReadinessStatesStaleRetainedReconnectAndGenerationAsync(repoRoot, check);
         await TestCreateRequestIdentityPersistsAcrossHttpWsAndReloadAsync(repoRoot, check);
+        await TestOccupiedSlotRejectionIdempotentPlaceAndReloadAsync(repoRoot, check);
+        await TestDelayedMountPollDoesNotDuplicateUnitAsync(repoRoot, check);
     }
 
     private static async Task TestLegacyMigrationDeterminismAsync(string repoRoot, Action<string, bool, string> check)
@@ -106,10 +108,15 @@ internal static class WorkshopSpawnTests
             string baseUrl = host.BaseUri.GetLeftPart(UriPartial.Authority);
 
             // Wait for initial capabilities probe
-            await WaitForAsync(
+            ZonioUnitsResponse? ready = await WaitForAsync(
                 () => GetJsonAsync<ZonioUnitsResponse>(http, baseUrl + "/v0/zonio/units"),
                 u => u.capabilities.canAssemble && u.runId == "run_ops_1",
                 5000);
+            if (ready == null)
+            {
+                check("WI-084 concurrent held create returns single unitId/spawnId with mount_accepted before placement", false, "WaitForAsync timed out waiting for run_ops_1 readiness");
+                return;
+            }
 
             // 1) Concurrent create with identical idempotencyKey + held=true (no slotId required while held)
             string createKey = "wi084-held-concurrent-1";
@@ -330,10 +337,15 @@ internal static class WorkshopSpawnTests
 
             // Lab restart (new generation) -> action referencing old generation is rejected with 409
             mock.SetRun("run_ready_2");
-            await WaitForAsync(
+            ZonioUnitsResponse? run2 = await WaitForAsync(
                 () => GetJsonAsync<ZonioUnitsResponse>(http, baseUrl + "/v0/zonio/units"),
                 u => u.runId == "run_ready_2",
                 5000);
+            if (run2 == null)
+            {
+                check("WI-084 action for old generation after lab restart is rejected (409)", false, "WaitForAsync timed out waiting for run_ready_2");
+                return;
+            }
 
             var (oldGenCode, _) = await PostJsonAsync<ErrorResponse>(
                 http,
@@ -384,10 +396,15 @@ internal static class WorkshopSpawnTests
                 using var http = new HttpClient();
                 string baseUrl = host.BaseUri.GetLeftPart(UriPartial.Authority);
 
-                await WaitForAsync(
+                ZonioUnitsResponse? ready = await WaitForAsync(
                     () => GetJsonAsync<ZonioUnitsResponse>(http, baseUrl + "/v0/zonio/units"),
                     u => u.capabilities.canAssemble && u.runId == "run_req_1",
                     5000);
+                if (ready == null)
+                {
+                    check("WI-084 confirmed create-unit request preserves spawnId and revision>=1 across WS, GET, and store reload", false, "WaitForAsync timed out waiting for run_req_1 readiness");
+                    return;
+                }
 
                 using var ws = new ClientWebSocket();
                 using var wsCts = new CancellationTokenSource(TimeSpan.FromSeconds(10));
@@ -479,6 +496,304 @@ internal static class WorkshopSpawnTests
         return null;
     }
 
+    private static async Task TestOccupiedSlotRejectionIdempotentPlaceAndReloadAsync(string repoRoot, Action<string, bool, string> check)
+    {
+        string tempStateDir = Path.Combine(repoRoot, "artifacts", "tmp", "wi086-occ-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(tempStateDir);
+
+        int mockPort = GetFreeTcpPort();
+        await using var mock = new MockZonioSpawnUpstream(mockPort);
+        mock.SetRun("run_occ_1");
+        mock.Start();
+
+        string unit1Id = "";
+        string unit2Id = "";
+        string spawn2Id = "";
+
+        try
+        {
+            await using (WorkshopServerHost host = WorkshopServerHost.Build(new WorkshopServerOptions
+            {
+                Port = 0,
+                DataDir = Path.Combine(repoRoot, "data", "workshop"),
+                StateDir = tempStateDir,
+                ModulesFilePath = Path.Combine(repoRoot, "data", "workshop", "modules.reality1.v0.json"),
+                ZonioUpstreamUrl = mock.BaseUrl,
+                ZonioPollIntervalMs = 40,
+                SuppressConsoleLogging = true
+            }))
+            {
+                await host.StartAsync();
+                using var http = new HttpClient();
+                string baseUrl = host.BaseUri.GetLeftPart(UriPartial.Authority);
+
+                ZonioUnitsResponse? ready = await WaitForAsync(
+                    () => GetJsonAsync<ZonioUnitsResponse>(http, baseUrl + "/v0/zonio/units"),
+                    u => u.capabilities.canAssemble && u.runId == "run_occ_1",
+                    5000);
+                if (ready == null)
+                {
+                    check("WI-086 occupied slot rejected (409), idempotent place replayed, grab+move preserved spawnId", false, "WaitForAsync timed out waiting for run_occ_1 readiness");
+                    return;
+                }
+
+                // 1) Create unit 1 placed in f0-s0
+                var (c1Code, c1) = await PostJsonAsync<ZonioAssemblyRequestResponse>(
+                    http,
+                    baseUrl + "/v0/zonio/units",
+                    JsonSerializer.Serialize(new
+                    {
+                        idempotencyKey = "wi086-u1-create",
+                        expectedRunId = "run_occ_1",
+                        family = "light",
+                        definitionId = "light",
+                        placement = new { buildingId = "building.skyscraper.v0", floorIndex = 0, slotId = "f0-s0" }
+                    }));
+                if (c1Code != HttpStatusCode.Accepted || c1 == null || string.IsNullOrWhiteSpace(c1.requestId))
+                {
+                    check("WI-086 occupied slot rejected (409), idempotent place replayed, grab+move preserved spawnId", false, $"u1 create failed: http={c1Code}");
+                    return;
+                }
+                ZonioAssemblyRequestResponse? c1Confirmed = await WaitForAsync(
+                    () => GetJsonAsync<ZonioAssemblyRequestResponse>(http, $"{baseUrl}/v0/zonio/requests/{c1.requestId}"),
+                    r => r.status == "confirmed" || r.status == "rejected",
+                    5000);
+                if (c1Confirmed == null || c1Confirmed.status != "confirmed")
+                {
+                    check("WI-086 occupied slot rejected (409), idempotent place replayed, grab+move preserved spawnId", false, $"u1 confirm failed/timeout: status={c1Confirmed?.status ?? "timeout"} err={c1Confirmed?.errorCode}");
+                    return;
+                }
+                unit1Id = c1.unitId;
+
+                // 2) Create unit 2 held
+                var (c2Code, c2) = await PostJsonAsync<ZonioAssemblyRequestResponse>(
+                    http,
+                    baseUrl + "/v0/zonio/units",
+                    JsonSerializer.Serialize(new
+                    {
+                        idempotencyKey = "wi086-u2-held",
+                        expectedRunId = "run_occ_1",
+                        family = "light",
+                        definitionId = "light",
+                        held = true,
+                        heldBy = "player",
+                        placement = new { buildingId = "building.skyscraper.v0", floorIndex = 0, slotId = "" }
+                    }));
+                if (c2Code != HttpStatusCode.Accepted || c2 == null || string.IsNullOrWhiteSpace(c2.requestId))
+                {
+                    check("WI-086 occupied slot rejected (409), idempotent place replayed, grab+move preserved spawnId", false, $"u2 create failed: http={c2Code}");
+                    return;
+                }
+                ZonioAssemblyRequestResponse? c2Confirmed = await WaitForAsync(
+                    () => GetJsonAsync<ZonioAssemblyRequestResponse>(http, $"{baseUrl}/v0/zonio/requests/{c2.requestId}"),
+                    r => r.status == "confirmed" || r.status == "rejected",
+                    5000);
+                if (c2Confirmed == null || c2Confirmed.status != "confirmed")
+                {
+                    check("WI-086 occupied slot rejected (409), idempotent place replayed, grab+move preserved spawnId", false, $"u2 confirm failed/timeout: status={c2Confirmed?.status ?? "timeout"} err={c2Confirmed?.errorCode}");
+                    return;
+                }
+                unit2Id = c2.unitId;
+                spawn2Id = c2Confirmed.spawnId;
+
+                // 3) Attempt to place unit 2 into occupied f0-s0 -> 409 slot-occupied, unit 2 remains held with rev=1 & same spawnId
+                var (occCode, occErr) = await PostJsonAsync<ErrorResponse>(
+                    http,
+                    $"{baseUrl}/v0/zonio/units/{unit2Id}/placement",
+                    JsonSerializer.Serialize(new
+                    {
+                        idempotencyKey = "wi086-u2-place-occ",
+                        expectedRunId = "run_occ_1",
+                        expectedRevision = 1,
+                        operation = "place",
+                        placement = new { buildingId = "building.skyscraper.v0", floorIndex = 0, slotId = "f0-s0" }
+                    }));
+
+                // 4) Place unit 2 into free f0-s1 (rev=2), replay same idempotencyKey -> 200 rev=2 + spawnId, GET /requests/{id} matches
+                string placeKey = "wi086-u2-place-s1";
+                string placePayload = JsonSerializer.Serialize(new
+                {
+                    idempotencyKey = placeKey,
+                    expectedRunId = "run_occ_1",
+                    expectedRevision = 1,
+                    operation = "place",
+                    placement = new { buildingId = "building.skyscraper.v0", floorIndex = 0, slotId = "f0-s1" }
+                });
+                var (pCode, pResp) = await PostJsonAsync<ZonioAssemblyRequestResponse>(http, $"{baseUrl}/v0/zonio/units/{unit2Id}/placement", placePayload);
+                var (repCode, repResp) = await PostJsonAsync<ZonioAssemblyRequestResponse>(http, $"{baseUrl}/v0/zonio/units/{unit2Id}/placement", placePayload);
+                ZonioAssemblyRequestResponse? getPlaceResp = pResp != null && !string.IsNullOrWhiteSpace(pResp.requestId)
+                    ? await GetJsonAsync<ZonioAssemblyRequestResponse>(http, $"{baseUrl}/v0/zonio/requests/{pResp.requestId}")
+                    : null;
+
+                // 5) Grab (rev=3) and place at f0-s2 (rev=4)
+                var (gCode, gResp) = await PostJsonAsync<ZonioAssemblyRequestResponse>(
+                    http,
+                    $"{baseUrl}/v0/zonio/units/{unit2Id}/placement",
+                    JsonSerializer.Serialize(new { idempotencyKey = "wi086-u2-grab", expectedRunId = "run_occ_1", expectedRevision = 2, operation = "grab", heldBy = "player" }));
+                var (p2Code, p2Resp) = await PostJsonAsync<ZonioAssemblyRequestResponse>(
+                    http,
+                    $"{baseUrl}/v0/zonio/units/{unit2Id}/placement",
+                    JsonSerializer.Serialize(new
+                    {
+                        idempotencyKey = "wi086-u2-place-s2",
+                        expectedRunId = "run_occ_1",
+                        expectedRevision = 3,
+                        operation = "place",
+                        placement = new { buildingId = "building.skyscraper.v0", floorIndex = 0, slotId = "f0-s2" }
+                    }));
+
+                ZonioUnitsResponse? beforeReload = await GetJsonAsync<ZonioUnitsResponse>(http, baseUrl + "/v0/zonio/units");
+                ZonioUnitDescriptor? u1After = beforeReload?.units.FirstOrDefault(u => u.unitId == unit1Id);
+                ZonioUnitDescriptor? u2After = beforeReload?.units.FirstOrDefault(u => u.unitId == unit2Id);
+
+                bool stepOk = occCode == HttpStatusCode.Conflict && occErr?.error == "slot-occupied"
+                    && pCode == HttpStatusCode.OK && pResp?.revision == 2 && pResp.spawnId == spawn2Id
+                    && repCode == HttpStatusCode.OK && repResp?.status == "confirmed" && repResp.revision == 2
+                    && repResp.spawnId == spawn2Id && repResp.definitionId == "light" && repResp.generation == "run_occ_1"
+                    && getPlaceResp != null && getPlaceResp.status == "confirmed" && getPlaceResp.revision == 2
+                    && getPlaceResp.spawnId == spawn2Id && getPlaceResp.definitionId == "light" && getPlaceResp.generation == "run_occ_1"
+                    && gCode == HttpStatusCode.OK && gResp?.revision == 3
+                    && p2Code == HttpStatusCode.OK && p2Resp?.revision == 4
+                    && u1After?.placement.slotId == "f0-s0"
+                    && u2After?.placement.slotId == "f0-s2" && u2After.spawnId == spawn2Id && u2After.revision == 4;
+                check("WI-086 occupied slot rejected (409), idempotent place replayed, grab+move preserved spawnId",
+                    stepOk,
+                    $"occ={occCode}/{occErr?.error}, p={pCode}/{pResp?.revision}/{pResp?.spawnId}, rep={repCode}/{repResp?.status}/{repResp?.revision}/{repResp?.spawnId}, get={getPlaceResp?.status}/{getPlaceResp?.revision}/{getPlaceResp?.spawnId}, g={gCode}/{gResp?.revision}, p2={p2Code}/{p2Resp?.revision}, u1Slot={u1After?.placement.slotId}, u2Slot={u2After?.placement.slotId}");
+
+                await host.StopAsync();
+            }
+
+            // 6) Reload store and verify spawnId, revision=4, and slotId=f0-s2 persist
+            var spawnReload = new WorkshopSpawnService(tempStateDir);
+            bool hasRec = spawnReload.TryGetRecord(unit2Id, out WorkshopSpawnRecord? rec);
+            check("WI-086 reload preserves spawnId, revision=4, and placed slot",
+                hasRec && rec != null && rec.spawnId == spawn2Id && rec.revision == 4 && rec.placementState == "placed" && rec.lastPlacedPlacement.slotId == "f0-s2",
+                $"hasRec={hasRec}, spawn={rec?.spawnId}, rev={rec?.revision}, plc={rec?.placementState}, slot={rec?.lastPlacedPlacement.slotId}");
+        }
+        finally
+        {
+            await mock.DisposeAsync();
+            TryDeleteDir(tempStateDir);
+        }
+    }
+
+    private static async Task TestDelayedMountPollDoesNotDuplicateUnitAsync(string repoRoot, Action<string, bool, string> check)
+    {
+        string tempStateDir = Path.Combine(repoRoot, "artifacts", "tmp", "wi086-delay-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(tempStateDir);
+
+        int mockPort = GetFreeTcpPort();
+        await using var mock = new MockZonioSpawnUpstream(mockPort);
+        mock.SetRun("run_delay_1");
+        mock.Start();
+
+        try
+        {
+            await using WorkshopServerHost host = WorkshopServerHost.Build(new WorkshopServerOptions
+            {
+                Port = 0,
+                DataDir = Path.Combine(repoRoot, "data", "workshop"),
+                StateDir = tempStateDir,
+                ModulesFilePath = Path.Combine(repoRoot, "data", "workshop", "modules.reality1.v0.json"),
+                ZonioUpstreamUrl = mock.BaseUrl,
+                ZonioPollIntervalMs = 20,
+                SuppressConsoleLogging = true
+            });
+            await host.StartAsync();
+
+            using var http = new HttpClient();
+            string baseUrl = host.BaseUri.GetLeftPart(UriPartial.Authority);
+
+            ZonioUnitsResponse? ready = await WaitForAsync(
+                () => GetJsonAsync<ZonioUnitsResponse>(http, baseUrl + "/v0/zonio/units"),
+                u => u.capabilities.canAssemble && u.runId == "run_delay_1",
+                5000);
+            if (ready == null)
+            {
+                check("WI-086 delayed mount with forced polls creates single unit without sim:i1 duplicate", false, "WaitForAsync timed out waiting for run_delay_1 readiness");
+                return;
+            }
+
+            var mountReleaseGate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            var snapshotConfirmGate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            mock.SetMountResponseGate(mountReleaseGate);
+            mock.SetSnapshotConfirmGate(snapshotConfirmGate);
+
+            var (cCode, accepted) = await PostJsonAsync<ZonioAssemblyRequestResponse>(
+                http,
+                baseUrl + "/v0/zonio/units",
+                JsonSerializer.Serialize(new
+                {
+                    idempotencyKey = "wi086-delayed-mount-1",
+                    expectedRunId = "run_delay_1",
+                    family = "light",
+                    definitionId = "light",
+                    held = true,
+                    heldBy = "player",
+                    placement = new { buildingId = "building.skyscraper.v0", floorIndex = 0, slotId = "" }
+                }));
+            if (cCode != HttpStatusCode.Accepted || accepted == null || string.IsNullOrWhiteSpace(accepted.requestId))
+            {
+                mountReleaseGate.TrySetResult();
+                snapshotConfirmGate.TrySetResult();
+                check("WI-086 delayed mount with forced polls creates single unit without sim:i1 duplicate", false, $"create failed: http={cCode}");
+                return;
+            }
+
+            bool enteredMount = await mock.WaitForMountEnteredAsync(5000);
+            if (!enteredMount)
+            {
+                mountReleaseGate.TrySetResult();
+                snapshotConfirmGate.TrySetResult();
+                check("WI-086 delayed mount with forced polls creates single unit without sim:i1 duplicate", false, "timed out waiting for fw.mount to enter mock");
+                return;
+            }
+
+            // Phase 1: fw.mount added i1 to snapshot, response still delayed -> poll must NOT adopt sim:i1
+            int pollsBeforeMountDelay = mock.ObserverSnapshotPollCount;
+            bool polledDuringMount = await mock.WaitForObserverPollsAsync(pollsBeforeMountDelay + 3, 5000);
+            ZonioUnitsResponse? duringMountUnits = await GetJsonAsync<ZonioUnitsResponse>(http, baseUrl + "/v0/zonio/units");
+
+            // Phase 2: fw.mount returned simInstanceId=i1, WaitForInstanceInSnapshotAsync held -> poll must NOT adopt sim:i1
+            mountReleaseGate.TrySetResult();
+            int pollsBeforeConfirmDelay = mock.ObserverSnapshotPollCount;
+            bool polledDuringConfirm = await mock.WaitForObserverPollsAsync(pollsBeforeConfirmDelay + 3, 5000);
+            ZonioUnitsResponse? duringConfirmUnits = await GetJsonAsync<ZonioUnitsResponse>(http, baseUrl + "/v0/zonio/units");
+
+            snapshotConfirmGate.TrySetResult();
+            ZonioAssemblyRequestResponse? confirmed = await WaitForAsync(
+                () => GetJsonAsync<ZonioAssemblyRequestResponse>(http, $"{baseUrl}/v0/zonio/requests/{accepted.requestId}"),
+                r => r.status == "confirmed" || r.status == "rejected",
+                5000);
+            if (confirmed == null || confirmed.status != "confirmed")
+            {
+                check("WI-086 delayed mount with forced polls creates single unit without sim:i1 duplicate", false, $"confirm failed/timeout: status={confirmed?.status ?? "timeout"} err={confirmed?.errorCode}");
+                return;
+            }
+
+            ZonioUnitsResponse? afterUnits = await GetJsonAsync<ZonioUnitsResponse>(http, baseUrl + "/v0/zonio/units");
+            bool ok = polledDuringMount && polledDuringConfirm
+                && duringMountUnits != null && duringMountUnits.units.Length == 0
+                && duringConfirmUnits != null && duringConfirmUnits.units.Length == 0
+                && afterUnits != null && afterUnits.units.Length == 1
+                && afterUnits.units[0].unitId == accepted.unitId
+                && afterUnits.units[0].simInstanceId == "i1"
+                && afterUnits.units[0].spawnId == confirmed.spawnId
+                && afterUnits.units[0].placementState == "held"
+                && afterUnits.units[0].revision == 1;
+            check("WI-086 delayed mount with forced polls creates single unit without sim:i1 duplicate",
+                ok,
+                $"polledMount={polledDuringMount}({duringMountUnits?.units.Length}), polledConfirm={polledDuringConfirm}({duringConfirmUnits?.units.Length}), after={afterUnits?.units.Length}:{afterUnits?.units.FirstOrDefault()?.unitId}:{afterUnits?.units.FirstOrDefault()?.simInstanceId}");
+
+            await host.StopAsync();
+        }
+        finally
+        {
+            await mock.DisposeAsync();
+            TryDeleteDir(tempStateDir);
+        }
+    }
+
     private static async Task<T?> WaitForAsync<T>(Func<Task<T?>> fetch, Func<T, bool> predicate, int timeoutMs) where T : class
     {
         DateTime deadline = DateTime.UtcNow.AddMilliseconds(timeoutMs);
@@ -530,7 +845,7 @@ internal static class WorkshopSpawnTests
 
     private sealed class MockZonioSpawnUpstream : IAsyncDisposable
     {
-        private readonly HttpListener _listener = new();
+        private HttpListener _listener = new();
         private readonly CancellationTokenSource _cts = new();
         private readonly object _gate = new();
         private string _runId = "run_1";
@@ -538,8 +853,14 @@ internal static class WorkshopSpawnTests
         private readonly List<(string Id, string Family, string BaseTopic)> _instances = new();
         private object[] _unused = Array.Empty<object>();
         private Task? _loop;
+        private TaskCompletionSource? _mountResponseGate;
+        private TaskCompletionSource? _snapshotConfirmGate;
+        private readonly TaskCompletionSource _mountEntered = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        private int _observerSnapshotPollCount;
+        private int _etagSeq;
 
-        public string BaseUrl { get; }
+        public string BaseUrl { get; private set; }
+        public int ObserverSnapshotPollCount => Volatile.Read(ref _observerSnapshotPollCount);
 
         public MockZonioSpawnUpstream(int port)
         {
@@ -551,11 +872,43 @@ internal static class WorkshopSpawnTests
         public void SetOffline(bool offline) { lock (_gate) { _offline = offline; } }
         public void AddSimInstance(string id, string family, string baseTopic) { lock (_gate) { _instances.Add((id, family, baseTopic)); } }
         public void SetEvents(params object[] events) { lock (_gate) { _events.Clear(); _events.AddRange(events); } }
+        public void SetMountResponseGate(TaskCompletionSource? gate) { lock (_gate) { _mountResponseGate = gate; } }
+        public void SetSnapshotConfirmGate(TaskCompletionSource? gate) { lock (_gate) { _snapshotConfirmGate = gate; } }
+        public async Task<bool> WaitForMountEnteredAsync(int timeoutMs)
+        {
+            Task completed = await Task.WhenAny(_mountEntered.Task, Task.Delay(timeoutMs));
+            return completed == _mountEntered.Task;
+        }
+        public async Task<bool> WaitForObserverPollsAsync(int targetCount, int timeoutMs)
+        {
+            DateTime deadline = DateTime.UtcNow.AddMilliseconds(timeoutMs);
+            while (DateTime.UtcNow < deadline)
+            {
+                if (Volatile.Read(ref _observerSnapshotPollCount) >= targetCount) return true;
+                await Task.Delay(15);
+            }
+            return false;
+        }
         private readonly List<object> _events = new();
 
         public void Start()
         {
-            _listener.Start();
+            for (int attempt = 0; ; attempt++)
+            {
+                try
+                {
+                    _listener.Start();
+                    break;
+                }
+                catch (HttpListenerException) when (attempt < 8)
+                {
+                    try { _listener.Close(); } catch { }
+                    _listener = new HttpListener();
+                    int retryPort = GetFreeTcpPort();
+                    BaseUrl = $"http://127.0.0.1:{retryPort}";
+                    _listener.Prefixes.Add(BaseUrl + "/");
+                }
+            }
             _loop = Task.Run(async () =>
             {
                 while (!_cts.IsCancellationRequested)
@@ -608,14 +961,32 @@ internal static class WorkshopSpawnTests
             }
             else if (path == "/ai/v1/snapshot")
             {
+                string query = ctx.Request.Url?.Query ?? "";
+                bool hasEtag = query.Contains("etag=", StringComparison.Ordinal);
+                TaskCompletionSource? snapGate;
+                lock (_gate) snapGate = hasEtag ? null : _snapshotConfirmGate;
+                if (snapGate != null)
+                {
+                    await snapGate.Task.WaitAsync(_cts.Token);
+                }
                 lock (_gate)
                 {
-                    json = JsonSerializer.Serialize(new
+                    var snapObj = new
                     {
                         run = new { runId = _runId },
                         instances = _instances.Select(i => new { instanceId = i.Id, family = i.Family, mode = "seeded", provision = false, @base = i.BaseTopic, exited = false, exitCode = 0 }).ToArray(),
                         gate = new { connected = false, pending = Array.Empty<object>() }
-                    });
+                    };
+                    if (hasEtag)
+                    {
+                        Interlocked.Increment(ref _observerSnapshotPollCount);
+                        string etag = "e" + (++_etagSeq);
+                        json = JsonSerializer.Serialize(new { changed = true, etag, snapshot = snapObj });
+                    }
+                    else
+                    {
+                        json = JsonSerializer.Serialize(snapObj);
+                    }
                 }
             }
             else if (path == "/ai/v1/events")
@@ -635,11 +1006,18 @@ internal static class WorkshopSpawnTests
                 if (action == "fw.mount")
                 {
                     string fam = doc.RootElement.GetProperty("family").GetString() ?? "light";
+                    TaskCompletionSource? mountGate;
                     lock (_gate)
                     {
                         string instId = "i" + (_instances.Count + 1);
                         _instances.Add((instId, fam, $"zonio/sim/fw_twin/{fam}/{_instances.Count + 1}"));
                         json = JsonSerializer.Serialize(new { ok = true, instanceId = instId });
+                        mountGate = _mountResponseGate;
+                    }
+                    _mountEntered.TrySetResult();
+                    if (mountGate != null)
+                    {
+                        await mountGate.Task.WaitAsync(_cts.Token);
                     }
                 }
                 else

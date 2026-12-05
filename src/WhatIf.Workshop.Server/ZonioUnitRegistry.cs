@@ -21,6 +21,8 @@ public sealed class ZonioUnitRegistry : IAsyncDisposable
     private readonly Dictionary<string, ZonioUnitDescriptor> _units = new(StringComparer.Ordinal);
     private readonly Dictionary<string, ZonioUnitLinkDef> _links = new(StringComparer.Ordinal);
     private readonly Dictionary<string, string> _unitIdBySimInstanceId = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, string> _pendingMountFamilyByRequestId = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, string> _reservedRequestIdBySimInstanceId = new(StringComparer.Ordinal);
     private readonly HashSet<string> _mqttPublishedBases = new(StringComparer.Ordinal);
     private readonly HashSet<string> _mqttReadableBases = new(StringComparer.Ordinal);
     private readonly HashSet<string> _mqttUnreadableBases = new(StringComparer.Ordinal);
@@ -318,6 +320,7 @@ public sealed class ZonioUnitRegistry : IAsyncDisposable
             if (!string.IsNullOrWhiteSpace(simInstanceId))
             {
                 _unitIdBySimInstanceId[simInstanceId] = unitId;
+                _reservedRequestIdBySimInstanceId.Remove(simInstanceId);
             }
             _catalogRevision++;
             _store.SaveUnitsAndLinks(_units.Values, _links.Values, utc);
@@ -329,6 +332,50 @@ public sealed class ZonioUnitRegistry : IAsyncDisposable
                 upsertedLinks: Array.Empty<ZonioUnitLinkDef>(),
                 removedLinkIds: Array.Empty<string>(),
                 forceImmediate: true);
+        }
+    }
+
+    public void BeginMountReservation(string requestId, string family)
+    {
+        if (string.IsNullOrWhiteSpace(requestId))
+        {
+            return;
+        }
+        lock (_gate)
+        {
+            _pendingMountFamilyByRequestId[requestId] = family ?? "";
+        }
+    }
+
+    public void BindMountInstanceReservation(string requestId, string simInstanceId)
+    {
+        lock (_gate)
+        {
+            if (!string.IsNullOrWhiteSpace(requestId))
+            {
+                _pendingMountFamilyByRequestId.Remove(requestId);
+            }
+            if (!string.IsNullOrWhiteSpace(simInstanceId))
+            {
+                _reservedRequestIdBySimInstanceId[simInstanceId] = requestId ?? "";
+            }
+        }
+    }
+
+    public void ReleaseMountReservation(string requestId, string simInstanceId)
+    {
+        lock (_gate)
+        {
+            if (!string.IsNullOrWhiteSpace(requestId))
+            {
+                _pendingMountFamilyByRequestId.Remove(requestId);
+            }
+            if (!string.IsNullOrWhiteSpace(simInstanceId)
+                && _reservedRequestIdBySimInstanceId.TryGetValue(simInstanceId, out string? owner)
+                && string.Equals(owner, requestId ?? "", StringComparison.Ordinal))
+            {
+                _reservedRequestIdBySimInstanceId.Remove(simInstanceId);
+            }
         }
     }
 
@@ -878,6 +925,10 @@ public sealed class ZonioUnitRegistry : IAsyncDisposable
 
                 if (!_unitIdBySimInstanceId.TryGetValue(instId, out string? unitId) || !_units.TryGetValue(unitId, out ZonioUnitDescriptor? desc))
                 {
+                    if (_reservedRequestIdBySimInstanceId.ContainsKey(instId) || IsPendingMountFamilyLocked(family))
+                    {
+                        continue;
+                    }
                     unitId = "sim:" + instId;
                     ZonioUnitPlacement placement = AssignDeterministicFloor0PlacementLocked(unitId);
                     desc = new ZonioUnitDescriptor
@@ -959,6 +1010,18 @@ public sealed class ZonioUnitRegistry : IAsyncDisposable
         catch
         {
         }
+    }
+
+    private bool IsPendingMountFamilyLocked(string family)
+    {
+        foreach (string pendingFamily in _pendingMountFamilyByRequestId.Values)
+        {
+            if (string.Equals(pendingFamily, family, StringComparison.Ordinal))
+            {
+                return true;
+            }
+        }
+        return false;
     }
 
     private bool HasMqttForBaseLocked(string baseTopic)
