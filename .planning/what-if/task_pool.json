@@ -4229,7 +4229,7 @@
       "title": "Dílna Zonio: trvalá identita výskytu, revize a readiness (strana What If)",
       "phase": "W3",
       "priority": "P0",
-      "status": "todo",
+      "status": "blocked",
       "dependencies": [
         "WI-083"
       ],
@@ -4265,9 +4265,11 @@
         "job_id": "20261205T181010070344Z_WI-084",
         "agent": "claude",
         "model": "sonnet",
-        "status": "pending",
-        "created_at": "2026-12-05T18:10:10Z"
-      }
+        "status": "blocked",
+        "created_at": "2026-12-05T18:10:10Z",
+        "started_at": "2026-12-05T18:27:02Z"
+      },
+      "block_reason": "scripts/check.ps1 failed on 2 out-of-ownership tests (ZonioUnitBridgeTests.cs:171, ZonioTelemetryTests.cs:295) expecting pre-WI-084 online-before-MQTT; see agent_pool/agents/claude/outbox/20261205T181010070344Z_WI-084.md"
     },
     {
       "id": "WI-085",
@@ -4592,7 +4594,7 @@
       "title": "Elektro R4 (research): zapracovat odpovědi elektrikáře 2026-12-05 (UPS, provoz zdrojů, Solax Ultra, TriplePower, autorita sim, Solax Cloud sim, průřezy) do návrhu R1–R3",
       "phase": "W2",
       "priority": "P1",
-      "status": "todo",
+      "status": "review",
       "dependencies": [
         "WI-058",
         "WI-059",
@@ -4621,16 +4623,22 @@
         "job_id": "20261205T181012876504Z_WI-095",
         "agent": "claude",
         "model": "opus",
-        "status": "pending",
-        "created_at": "2026-12-05T18:10:12Z"
-      }
+        "status": "complete",
+        "created_at": "2026-12-05T18:10:12Z",
+        "started_at": "2026-12-05T18:27:06Z",
+        "completed_at": "2026-12-05T18:40:13Z"
+      },
+      "evidence": [
+        "agent_pool/agents/claude/outbox/20261205T181012876504Z_WI-095.md"
+      ],
+      "evidence_branch": "agent/claude/WI-095"
     },
     {
       "id": "WI-096",
       "title": "Konstrukce (research): plan_maker — použít, portovat, nebo vyřadit pro stavební část What If",
       "phase": "W2",
       "priority": "P2",
-      "status": "todo",
+      "status": "review",
       "dependencies": [
         "WI-060"
       ],
@@ -4656,9 +4664,15 @@
         "job_id": "20261205T181014824153Z_WI-096",
         "agent": "claude",
         "model": "sonnet",
-        "status": "pending",
-        "created_at": "2026-12-05T18:10:14Z"
-      }
+        "status": "complete",
+        "created_at": "2026-12-05T18:10:14Z",
+        "started_at": "2026-12-05T18:40:55Z",
+        "completed_at": "2026-12-05T18:50:44Z"
+      },
+      "evidence": [
+        "agent_pool/agents/claude/outbox/20261205T181014824153Z_WI-096.md"
+      ],
+      "evidence_branch": "agent/claude/WI-096"
     },
     {
       "id": "WI-097",
