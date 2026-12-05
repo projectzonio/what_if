@@ -3,7 +3,12 @@
 Přepisuje se (ne připisuje) na konci každé relace orchestrátora. Nástroj: `python -X utf8 -I tools/review/trim-handover.py` (limit 12 kB; exit 3 = necommitnutý stav poolu → commitni, pak `--check` = 0). Doslovné verdikty uživatele patří do `decisions/USER_DECISIONS.md`, ne sem.
 
 ## Resume here
-**2026-12-05 ~16:57 (Claude Opus, spuštěno supervizorem):** v dávce nebylo nic k review. WI-083 dostal brief `## Prepared handoff — 2026-12-05`: pořadí oracle kroků (umí jen `{lastUnit}`), nezávislý MQTT klient ve scratch, preflight a ZONIO-REQ-003 = INVALID RUN, rozpočet 4 lab běhy po ≤ 300 s. Vlastnictví rozšířeno o volitelný `tools/whatif-workshop/oracle/zonio-mqtt-diag.json`. Proběhl `pool.py handoff WI-083`. Do worktree byly zkopírovány gitignorované vstupy `artifacts/handoffs/zonio-dilna-20261205/`. Launch-line: sonnet, effort high, `--gpu yes` (run-lab spouští Unity přehrávač, supervizor to z briefu nepoznal). Další tickety uvolnit nešlo: zbytek drží hold PD-010 nebo blokery.
+**2026-12-05 ~17:40 (Claude Opus, review WI-083 → Rework 1):**
+- **Orchestrátor sám zopakoval:** preflight INVALID RUN `env_ip_mismatch` (exit 3) a `run-lab -Upstream viz -Oracle zonio-mqtt-diag.json` PASS 48/48. Sonda s čerstvým stavem potvrdila, že FW ignoruje plaintext i crypto v1. Crypto v2 s `deviceId = chipId` dává `light/1/state` `ON`/`OFF`. `01b-crypto-layer.js:212` bez řádku v `controllers.db` padá na v1 a výstup je nečitelný. Citace 5/5 sedí.
+- **Rework 1:** sonda je jen v gitignorovaném scratch a druhý běh vrací staré `confirmed` bez mountu. U `blind` chybí výsledek i příčina. Preflight vrací exit 3, ne 1. Podrobnosti jsou v briefu `## Rework 1`. Rozsah přibyl o `tools/whatif-workshop/zonio-mqtt-probe.mjs`.
+- **Moje evidence je ve worktree:** `artifacts/tmp/orch-probe-result2.json`; stav workerovy sondy je v `artifacts/tmp/probe-run.worker/`.
+- **Mimochodem opraveno:** `test_pool.py` padal na main kvůli živému holdu PD-010 ve fixture. Fixture teď hold odstraní (38/38 OK, hold testy 6/6). `check.ps1` by měl projít.
+- **Follow-up pro WI-084:** falešný zásah `uiLog~relay ON` u druhé jednotky.
 
 **2026-12-05 (Claude Opus, úklid paměťové vrstvy):** hold PD-010 vynucuje `pool.py` (`execution_policy.hold`, test `tests/knowledge/test_pool_hold.py`). `wi-qa` offline = `zonioPosts == 0`. RAG značka historie, eval `mem20261205-*`.
 
@@ -18,7 +23,7 @@ Přepisuje se (ne připisuje) na konci každé relace orchestrátora. Nástroj: 
 | Živá shoda spawnu, klientů a FW | **MISS** pro aktuální běh. Handoff dokládá předchozí dílčí cesty. | Další retrieval spouští WI-083 s konkrétní session a rodinou, potom WI-084/WI-085 podle prvního selhání. Zvýraznění routeru použito pro volbu skillu, pracovní postup z `use-zonio-knowledge`, dotažení faktů ze zdrojů. |
 
 ## Stav poolu
-- WI-083 je předaný (queued, worktree `claude-WI-083`) a čeká na spuštění supervizorem. WI-084 až WI-094 jsou `blocked` podle PD-010. Elektro WI-090 závisí na blokovaném WI-043. WI-008 a WI-017 se nezměnily.
+- WI-083 je v `rework` (prompt `agent_pool/shared/prompts/WI-083-rework.md`, sonnet/high, GPU ano). WI-084 až WI-094 drží PD-010 hold. WI-090 čeká na WI-043. WI-008 a WI-017 se nezměnily. `pool.py next`: žádný jiný připravený ticket.
 
 ## Decisions inbox (user)
 - Pokyny 2026-12-02 (~14:50, ~17:00, ~19:55, ~20:50, ~21:20) a 2026-12-03 jsou doslova a se zpracováním v `decisions/USER_DECISIONS.md`; účinné stavy u vlastníků (PD-004, PD-008, PD-010, `runner-agy.md`), rejstřík D-048, D-049. Tady se neopakují.
@@ -44,7 +49,12 @@ Přepisuje se (ne připisuje) na konci každé relace orchestrátora. Nástroj: 
 - `polyhaven-gravel_ground_01`: re-fetch jen se souhlasem. Záloha `D:/workspace/shared-assets` — fáze 2 ADR-018. Push nic, disk C: nic.
 
 ## Next step
-1. Zrevidovat WI-083 (`orch-check.py WI-083 --worktree D:/workspace/what_if-worktrees/claude-WI-083`). Otevřít ≥ 5 citovaných `path:lines` v `architecture/workshop/ZONIO-MQTT-DIAGNOSTIC.md` a příkazy nezávislého MQTT klienta spustit sám (PD-009). Run-lab s `console-values-light.json` zopakovat sám. INVALID RUN kvůli IP benche = ZONIO-REQ-003, ne FAIL workera. Po schválení podle doložené hranice upřesnit ZONIO-REQ-004/005 a briefy WI-084/WI-085 a založit wiki stránku k dokumentu.
-2. ZONIO-REQ-003: až zonio lane nahlásí hotovo, ověř `git -C D:/workspace/zonio_app log` a sám spusť `run-lab.ps1 -Upstream zonio -Oracle tools/whatif-workshop/oracle/console-values.json` (PASS). Pak připiš `## Uzavřeno`.
-3. Ukliď worktree hotových ticketů, včetně `claude-WI-077..082` (`wi-cleanup`). Junctiony v `shared-assets` nemaž.
-4. Funkční tickety WI-084+ uvolňuj jen podle PD-010 (pokyn uživatele) a závislostí. Bránu WI-043 zachovej. Na konci relace spusť `trim-handover.py` a `wiki-rag-gate.py --end` a tento soubor přepiš.
+1. Zrevidovat WI-083 Rework 1:
+   - Spustit `orch-check.py WI-083 --worktree D:/workspace/what_if-worktrees/claude-WI-083`.
+   - Dvakrát po sobě spustit `node tools/whatif-workshop/zonio-mqtt-probe.mjs` ve worktree (TEMP do `artifacts/tmp/temp`). Oba běhy musí mít 3 instance a nenulové `deviceId`.
+   - `blind` musí mít výsledek nebo citovanou příčinu.
+   - Po schválení: merge a review `agent_pool/shared/reviews/WI-083.md` (3 řádky acceptance). Řádek s `-Upstream zonio` = `VÝJIMKA:` ZONIO-REQ-003, s důkazem preflightu.
+   - Dál wiki stránka k `architecture/workshop/ZONIO-MQTT-DIAGNOSTIC.md` + případ RAG eval. Upřesnit ZONIO-REQ-004/005 a briefy WI-084/085 podle `§5`–`§7`.
+2. ZONIO-REQ-003: až zonio lane nahlásí hotovo, ověřit `git -C D:/workspace/zonio_app log` a sám spustit `run-lab.ps1 -Upstream zonio -Oracle tools/whatif-workshop/oracle/console-values.json` (PASS). Pak připsat `## Uzavřeno`.
+3. Uklidit worktree hotových ticketů, včetně `claude-WI-077..082` (`wi-cleanup`). Junctiony v `shared-assets` nemazat.
+4. WI-084+ uvolňovat jen podle PD-010 (pokyn uživatele) a závislostí. Bránu WI-043 zachovat. Na konci spustit `trim-handover.py` a `wiki-rag-gate.py --end` a tento soubor přepsat.

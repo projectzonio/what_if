@@ -4158,7 +4158,7 @@
       "title": "Dílna Zonio P0: živá reprodukce MQTT od herního spawnu po externí příkaz",
       "phase": "W3",
       "priority": "P0",
-      "status": "review",
+      "status": "in_progress",
       "dependencies": [
         "WI-055",
         "WI-056",
@@ -4192,15 +4192,30 @@
         "job_id": "20261205T155709609789Z_WI-083",
         "agent": "claude",
         "model": "sonnet",
-        "status": "complete",
+        "status": "running",
         "created_at": "2026-12-05T15:57:09Z",
         "started_at": "2026-12-05T15:59:51Z",
-        "completed_at": "2026-12-05T16:20:13Z"
+        "reworked_at": "2026-12-05T16:27:50Z"
       },
-      "evidence": [
-        "agent_pool/agents/claude/outbox/WI-083.md"
-      ],
-      "evidence_branch": "agent/claude/WI-083"
+      "history": [
+        {
+          "at": "2026-12-05T16:27:50Z",
+          "reason": "Rework 1: sonda nezávislého klienta jen v gitignorovaném scratch a neopakovatelná (perzistentní stav + pevné idempotency klíče); blind SET/STOP bez výsledku i doložené příčiny; preflight exit 3 ne 1. Výsledky light/web potvrzeny orchestrátorem.",
+          "dispatch": {
+            "job_id": "20261205T155709609789Z_WI-083",
+            "agent": "claude",
+            "model": "sonnet",
+            "status": "complete",
+            "created_at": "2026-12-05T15:57:09Z",
+            "started_at": "2026-12-05T15:59:51Z",
+            "completed_at": "2026-12-05T16:20:13Z"
+          },
+          "evidence": [
+            "agent_pool/agents/claude/outbox/WI-083.md"
+          ],
+          "rework": true
+        }
+      ]
     },
     {
       "id": "WI-084",
