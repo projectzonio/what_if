@@ -90,7 +90,7 @@
 | [WI-084](tasks/WI-084.md) | done | P0 | W3 | claude/sonnet | WI-083 | Dílna Zonio: trvalá identita výskytu, revize a readiness (strana What If) |
 | [WI-085](tasks/WI-085.md) | blocked | P0 | W3 | claude/sonnet | WI-084 | Dílna Zonio P0: nezávislý MQTT dashboard a Zonio web na telefonu |
 | [WI-086](tasks/WI-086.md) | done | P1 | W3 | claude/sonnet | WI-084 | Dílna: Alt+G, spawn podle definice, držení a vystřelení předmětu |
-| [WI-087](tasks/WI-087.md) | todo | P1 | W3 | claude/sonnet | WI-086 | Dílna: spawnovatelná okna, svítidla, žaluzie a montáž twinu |
+| [WI-087](tasks/WI-087.md) | review | P1 | W3 | claude/sonnet | WI-086 | Dílna: spawnovatelná okna, svítidla, žaluzie a montáž twinu |
 | [WI-088](tasks/WI-088.md) | blocked | P1 | W3 | claude/sonnet | WI-085, WI-087 | Dílna Zonio: dotykový twin a klikací inspektor MQTT kanálů |
 | [WI-089](tasks/WI-089.md) | blocked | P1 | W3 | claude/sonnet | WI-088 | Dílna Zonio: nativní ESP-NOW vazby pro světlo a žaluzii |
 | [WI-090](tasks/WI-090.md) | blocked | P1 | W3 | claude/sonnet | WI-043, WI-053, WI-060, WI-087 | Dílna Elektro: trvalý kabel a autoritativní graf spínaného okruhu |
