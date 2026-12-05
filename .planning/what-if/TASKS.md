@@ -87,7 +87,7 @@
 | [WI-082](tasks/WI-082.md) | done | P1 | W1 | claude/sonnet | WI-081 | Oracle celé kolo motokárou (autopilot po ose trati), kamera u bariéry, lab reality1 s výtahem |
 | [WI-081](tasks/WI-081.md) | done | P1 | W1 | claude/sonnet | WI-080 | Trať v2 v Unity: rampy, mosty s pilíři, podjezdy, sloupce pneumatik a svodidla místo zdí (viditelná v launcheru) |
 | [WI-083](tasks/WI-083.md) | done | P0 | W3 | claude/sonnet | WI-055, WI-056, WI-057, WI-064, WI-065, WI-072 | Dílna Zonio P0: živá reprodukce MQTT od herního spawnu po externí příkaz |
-| [WI-084](tasks/WI-084.md) | review | P0 | W3 | claude/sonnet | WI-083 | Dílna Zonio: trvalá identita výskytu, revize a readiness (strana What If) |
+| [WI-084](tasks/WI-084.md) | done | P0 | W3 | claude/sonnet | WI-083 | Dílna Zonio: trvalá identita výskytu, revize a readiness (strana What If) |
 | [WI-085](tasks/WI-085.md) | blocked | P0 | W3 | claude/sonnet | WI-084 | Dílna Zonio P0: nezávislý MQTT dashboard a Zonio web na telefonu |
 | [WI-086](tasks/WI-086.md) | todo | P1 | W3 | claude/sonnet | WI-084 | Dílna: Alt+G, spawn podle definice, držení a vystřelení předmětu |
 | [WI-087](tasks/WI-087.md) | todo | P1 | W3 | claude/sonnet | WI-086 | Dílna: spawnovatelná okna, svítidla, žaluzie a montáž twinu |

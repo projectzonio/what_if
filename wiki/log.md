@@ -206,3 +206,7 @@
 ## 2026-12-05 — WI-098 schválen
 
 - [[workshop-konstrukce]]: nová stránka z `research/claude/wi098-konstrukce-model.md` (model konstrukce v1, K0–K7, QK2–QK5). [[workshop-elektro]] na ni odkazuje a má ji v `sources:`.
+
+## 2026-12-05 — WI-084 schválen
+
+- [[workshop-units]]: nová sekce identita výskytu (`spawnId`, `revision`, `generation`), stavy připravenosti a past `CloneResponse` z Rework 1. `sources:` rozšířeny o `WorkshopSpawnService.cs`, `WorkshopSpawnTests.cs`, oracle `zonio-spawn-identity.json` a review WI-084.

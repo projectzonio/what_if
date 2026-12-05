@@ -4229,7 +4229,7 @@
       "title": "Dílna Zonio: trvalá identita výskytu, revize a readiness (strana What If)",
       "phase": "W3",
       "priority": "P0",
-      "status": "review",
+      "status": "done",
       "dependencies": [
         "WI-083"
       ],
@@ -4302,9 +4302,11 @@
         "completed_at": "2026-12-05T19:50:06Z"
       },
       "evidence": [
-        "agent_pool/agents/claude/outbox/20261205T190723150388Z_WI-084.md"
+        "agent_pool/agents/claude/outbox/20261205T190723150388Z_WI-084.md",
+        "agent_pool/shared/reviews/WI-084.md"
       ],
-      "evidence_branch": "agent/claude/WI-084"
+      "reviewer": "claude-opus-orchestrator",
+      "reviewed_at": "2026-12-05T19:59:12Z"
     },
     {
       "id": "WI-085",

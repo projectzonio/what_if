@@ -1156,6 +1156,15 @@
         "research/claude/wi098-konstrukce-model.md",
         "wiki/entity/workshop-konstrukce.md"
       ]
+    },
+    {
+      "id": "wi084-spawn-identity",
+      "query": "spawnId revize výskytu mount_accepted mqtt_ready stará generace CloneResponse",
+      "top": 5,
+      "expectedAny": [
+        "wiki/entity/workshop-units.md",
+        "src/WhatIf.Workshop.Server/WorkshopSpawnService.cs"
+      ]
     }
   ]
 }

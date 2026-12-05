@@ -34,7 +34,7 @@ Stav ticketů sem nepatří: `task_pool.json` (main checkout) / `rag-query.js --
 - [entity] workshop-qa-lab — Dílna: QA lab `run-lab.ps1`/oracle (`WI-055`), per-unit telemetrie (`WI-057`), preflight Zonio (`WI-067`)
 - [entity] workshop-server — Dílna: localhost server `WI-014` (protokol v0, endpointy) a čtecí vrstva Zonio Reality 1 (`WI-028`, `WI-030`, `WI-033`)
 - [entity] workshop-site — Dílna: venkovní parcely `SiteLayoutGenerator` (`WI-025`, `WI-047`), střelnice 300 m, trafostanice
-- [entity] workshop-units — Dílna: obousměrné jednotky Zonio, most `zonio-unit-bridge`, katalog desek, per-unit telemetrie a control, placement na slotu, požadavky ZONIO-REQ (`WI-037`, `WI-038`, `WI-051`, `WI-064`, `WI-072`), živá MQTT diagnostika a sonda `zonio-mqtt-probe.mjs` (`WI-083`)
+- [entity] workshop-units — Dílna: obousměrné jednotky Zonio, most `zonio-unit-bridge`, katalog desek, per-unit telemetrie a control, placement na slotu, požadavky ZONIO-REQ (`WI-037`, `WI-038`, `WI-051`, `WI-064`, `WI-072`), živá MQTT diagnostika a sonda `zonio-mqtt-probe.mjs` (`WI-083`), identita výskytu `spawnId`/revize a stavy připravenosti (`WI-084`)
 - [entity] workshop-zonio-lab — Dílna: Zonio Lab A/B runner, rozšíření HTTP rozhraní, živý E2E (`WI-029`..`WI-046`)
 - [entity] worldgen-sweep — test deštěm a záplavou `--stream-run sweep` (RG-122): blokový fyzikální sweep, typy vad, injecty, pravidlo před jízdou
 - [entity] worldgen — generátor silniční sítě a terénu (headless): fáze, uliční růst W3.1, terén/tunely/viadukty W5a, API dlaždic, determinismus jako brána

@@ -27,6 +27,10 @@ sources:
   - tools/whatif-workshop/zonio-mqtt-probe.mjs
   - tools/whatif-workshop/oracle/zonio-mqtt-diag.json
   - agent_pool/shared/reviews/WI-083.md
+  - src/WhatIf.Workshop.Server/WorkshopSpawnService.cs
+  - tests/WhatIf.Workshop.Server.Tests/WorkshopSpawnTests.cs
+  - tools/whatif-workshop/oracle/zonio-spawn-identity.json
+  - agent_pool/shared/reviews/WI-084.md
 updated: 2026-12-05
 status: provisional
 aliases:
@@ -71,3 +75,7 @@ Dokument `architecture/workshop/ZONIO-MQTT-DIAGNOSTIC.md` vychází z reprodukce
 - Zonio web (`01b-crypto-layer.js`) bez řádku v `controllers.db` padá na v1, takže výstup sandboxového twinu je nečitelný.
 
 Hranici pro WI-084 a WI-085 určují §5–§7 dokumentu, opravy na straně Zonia ZONIO-REQ-003/004/005. Lab a oracle popisuje [[workshop-qa-lab]].
+
+## Identita výskytu, revize a připravenost (`WI-084`)
+`WorkshopSpawnService.cs` přiřazuje každé jednotce `spawnId` (`spn_…`), `definitionId`, `sessionId`, `generation` (run upstreamu) a monotónní `revision`. Mutace `create`/`grab`/`place`/`move`/`release` zvyšují revizi a starou revizi odmítnou; souběžný a opakovaný create s týmž `idempotencyKey` vrátí jednu položku. Migrace starých slotů přiřazuje `spawnId` deterministicky. Stav připravenosti: `mount_accepted` → `mqtt_ready` (s `readinessReason`) → `online`; chybějící, nečitelná nebo stará retained publikace jednotku do `online` nepustí, upstream offline ji shodí na `offline` a reconnect vrátí; akce pro starou generaci vrací 409.
+Past z Rework 1: `ZonioRequestStore.CloneResponse` musí kopírovat všechna pole požadavku, jinak klient (`ConsoleActions.cs`) závodí s `zonio-units-delta` a `//spawn` odpoví bez `spawn=`/`rev=`. `CloneUnit` je jediná klonovací funkce jednotky. Testy `WorkshopSpawnTests.cs`, oracle `zonio-spawn-identity.json` (reviewer 3× PASS, mutant `create-no-listener` FAIL). `chipId` zůstává prázdné, dokud ho `viz` nevystaví (ZONIO-REQ-004). Navazuje [[workshop-qa-lab]].
