@@ -36,7 +36,7 @@ Orchestration works directly: reads, audits, claim checks and oracle runs happen
 4. **Knowledge update (the graph is the point):** after each ticket make sure a wiki page exists for each area touched and its `sources:` list the current files, with `[[wikilinks]]` both ways, `index.md` line, `log.md` entry, and a case in `rag-evaluation.v1.json`. Run `python -X utf8 -I tools/knowledge/wiki-rag-gate.py` **once at the end of the batch** (not after every single ticket); check `rag-query.js --query "<an owned path>" --top 8` returns the page under Graph neighbors.
 
 ## 2. Release next tickets (do not ask "mám připravit?")
-0. **Hold (PD-010; none active since 2026-12-05, D-051):** if a hold is set, `next` says HOLD and `queue`/`handoff` refuse a held ticket; this also applies when the supervisor asks to fill capacity. Never remove `execution_policy.hold` without the user's release recorded in PD-010.
+0. **Hold (PD-010; ACTIVE again since 2026-12-06 — lifted 2026-12-05 (D-051), reinstated by the user as premature):** if a hold is set, `next` says HOLD and `queue`/`handoff` refuse a held ticket; this also applies when the supervisor asks to fill capacity. Never remove `execution_policy.hold` without the user's release recorded in PD-010.
 1. `pool.py next` -> START/WAIT/HOLD (capacity: PD-005, `next` counts it). Do not list the shared `agent_pool/agents/claude/memory/MEMORY.md` as owned.
 2. In the brief commit `### Exact write ownership` (paths from the acceptance — never trimmed so that `next` says START) and `## Prepared handoff — <date>`; fill `### Knowledge pointers` with `python -X utf8 tools/knowledge/brief-graph-check.py WI-0xx`.
 3. `pool.py handoff WI-0xx` (queue + worktree + `make-prompt.py start`; launches nothing).

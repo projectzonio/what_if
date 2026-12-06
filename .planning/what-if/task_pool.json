@@ -4883,6 +4883,16 @@
     "mode": "manual_dispatch",
     "default_timeout_minutes": 120,
     "max_parallel_implementation_workers": 2,
-    "review_required": true
+    "review_required": true,
+    "hold": {
+      "rule": "PD-010",
+      "since": "2026-12-06T13:00",
+      "roles": [
+        "Implementation",
+        "Architecture"
+      ],
+      "exceptions": [],
+      "note": "State of PD-010 only; the rule and its end live in .planning/what-if/docs/decisions.md. Reinstated 2026-12-06 (user: lift on 2026-12-05 was premature). Lift: remove this key and record the user instruction in PD-010."
+    }
   }
 }

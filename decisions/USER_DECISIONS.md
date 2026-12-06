@@ -423,3 +423,7 @@ Doslova: „1. Ano, opět logická věc, kterou měl orchestrátor pustit. 2. Ch
 ## Pokyn uživatele 2026-12-05 ~19:10 (úklid paměťové vrstvy)
 - Zdroj: relace uživatele s Claude v `D:\workspace`, předaný přes Decisions inbox handoveru. Doslova: „Mem vrstvu je potřeba zase uklidit, kompletně, aby nevznikaly rozpory/větvení pravdy.“
 - Provedení (orchestrátor 2026-12-05 ~19:40, ne slova uživatele): Překonaná tvrzení z 2026-11-28 (D1, E3/E4, průřezy, topologie záloh, R1–R3) dostala v § 2026-11-28 poznámku s odkazem na D-051. Text uživatele zůstal beze změny. `wiki/entity/workshop-elektro.md` má účinný stav podle D-051. Konec holdu PD-010 je zapsaný u kopií v `AGENTS.md`, `wi-orchestrator` a `memory-layer-hygiene`. Audit paměťové vrstvy PASS, lint-wiki 0 fatal, RAG 110/110.
+
+## Pokyn uživatele 2026-12-06 ~13:00 (PD-010 obnoven)
+- Zdroj: relace uživatele s Claude v `D:\workspace`. Doslova: „D:\workspace\zonio_app\artifacts\memory-benchmark máme mezery v mem vrstvě, PD-010 jsem odblokoval předčasně. Navíc už nějakou dobu ignorujeme knowledge router pro injecting znalostí.“
+- Provedení (Claude 2026-12-06, ne slova uživatele): `execution_policy.hold` znovu v `task_pool.json` (PD-010, `since` 2026-12-06T13:00, role Implementation + Architecture, bez výjimek). PD-010 nese odstavec „Obnovení holdu“, kopie v `AGENTS.md` a `wi-orchestrator` jsou opravené. V době obnovy nebyl rozdaný žádný ticket a supervizor what_if neběžel. WI-091..094 (todo) čekají na hold.
