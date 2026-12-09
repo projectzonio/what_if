@@ -1,5 +1,13 @@
 # What If — follow-ups (review findings without a ticket)
 
+## Paměťová vrstva: RAG vrací zrušený hold PD-010 (2026-12-06)
+
+Tento záznam popisuje reprodukci před obnovením holdu 2026-12-06. Pro aktuální dotazy a očekávání regrese platí účinné znění [PD-010](../../.planning/what-if/docs/decisions.md#pd-010--hold-nových-funkčních-ticketů-user-2026-12-02-1450).
+
+- [ ] **Pro orchestrátora.** Podle uživatele už proběhly dva cleanupy paměťové vrstvy. PD-010 blokoval pipeline, proto jej uživatel uvolnil bez kontroly paměťové vrstvy, aby mohl pipeline nasadit. Účinný stav určuje D-051 z 2026-12-05: globální hold skončil, `execution_policy.hold` byl odstraněn. Dále platí kapacita a závislosti. WI-043 má samostatnou bránu. Viz `.planning/what-if/docs/decisions.md:43` a `decisions/USER_DECISIONS.md:421`.
+- **Reprodukce na `8f45d57`.** `node tools/knowledge/rag-query.js --no-rebuild --query "smím uvolnit a předat nový funkční ticket" --top 5` vrátí jako první historický zákaz z `.planning/what-if/docs/decisions.md:40–41`. Zrušení na řádku 43 chybí v top 5. Stejný výsledek má varianta `--no-graph`. Případ `mem20261203-release-hold` v `tools/knowledge/rag-evaluation.v1.json:999` přitom vyžaduje právě starý zákaz. Regrese hlásí 117/117 a audit paměťové vrstvy PASS.
+- **Ověření opravy.** Pro aktuální dotaz musí první vrácený kontext obsahovat účinný stav podle D-051. Upravit očekávání regrese tak, aby samotný historický zákaz znamenal FAIL. Prověřit, zda se jako aktuální pravidlo nevrací staré znění z `tools/knowledge/memory-rules.v1.json` (`hold`) nebo z historické části `wiki/concept/memory-layer-hygiene.md`. Řešit dokumentaci, index a regresi při uvolněné pipeline.
+
 ## Z review WI-055/WI-062 a směru Dílny (2026-12-01)
 - ~~`wi-qa-run` subagent jednou spustit a porovnat s vlastním během~~ — **překonáno 2026-12-03:** orchestrace bez subagentů (PD-008), reviewer spouští oracle přímo (`wi-qa`).
 - WI-057 C (zařízení v místnosti, GPU) a D (interaktivní stůl, GPU) nemají ticket: čekají na otázky `research/claude/wi057-zonio-unit-telemetry.md` §7 (rodiny, Home Sim live/dry, blind `button press` vs. `position`); doporučené výchozí jsou v §7.
