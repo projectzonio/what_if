@@ -509,7 +509,8 @@ public sealed class WorkshopServerHost : IAsyncDisposable
                 slabThickness = floor.slabThickness,
                 bandId = floor.bandId ?? "",
                 columns = floor.columns ?? Array.Empty<ColumnDef>(),
-                slots = floor.slots ?? Array.Empty<SlotDef>()
+                slots = floor.slots ?? Array.Empty<SlotDef>(),
+                homeFloorplan = floor.homeFloorplan
             };
             return WriteJsonAsync(ctx, StatusCodes.Status200OK, body);
         });

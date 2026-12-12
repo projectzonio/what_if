@@ -97,6 +97,8 @@ public sealed class FloorResponse
     public string bandId = "";
     public ColumnDef[] columns = Array.Empty<ColumnDef>();
     public SlotDef[] slots = Array.Empty<SlotDef>();
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public HomeFloorplan? homeFloorplan;
 }
 
 [Serializable]

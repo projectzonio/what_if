@@ -127,6 +127,8 @@ namespace WhatIf.Workshop.Client
                         ShowFloor(floor);
                         var s = FirstElevator();
                         if (s != null) TeleportToLanding(s, floor, SpawnBackMeters);
+                        else if (floor.homeFloorplan != null)
+                            Walker.Teleport(new Vector3((float)Header.width * 0.5f, (float)floor.elevation, 1f), 0);
                         Panel.Target = spawn;
                         Phase = PhaseKind.Ready;
                         if (Zonio != null) Zonio.Begin(Client);

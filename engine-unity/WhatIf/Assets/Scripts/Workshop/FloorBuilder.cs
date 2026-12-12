@@ -111,6 +111,21 @@ namespace WhatIf.Workshop.Client
             float top = e + h - slab;   // underside of the ceiling slab
 
             var slabM = new BoxMesh(); slabM.Box(0, e - slab, 0, W, e, D);
+            if (floor.homeFloorplan != null)
+            {
+                Part(root, "Slab", slabM, mats.Slab, true);
+                foreach (var box in floor.homeFloorplan.boxes)
+                {
+                    var item = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                    item.name = string.IsNullOrWhiteSpace(box.label) ? box.id : box.label;
+                    item.transform.SetParent(root.transform, false);
+                    item.transform.localPosition = new Vector3((float)box.x, e + (float)(box.bottom + box.height * 0.5), (float)box.z);
+                    item.transform.localRotation = Quaternion.Euler(0, (float)box.rotation, 0);
+                    item.transform.localScale = new Vector3((float)box.width, (float)box.height, (float)box.depth);
+                    item.GetComponent<MeshRenderer>().sharedMaterial = box.kind == "wall" ? mats.Facade : mats.Walkway;
+                }
+                return root;
+            }
             var ceilM = new BoxMesh(); ceilM.Box(0, top, 0, W, e + h, D);
             var colM = new BoxMesh();
             if (floor.columns != null)

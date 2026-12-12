@@ -53,6 +53,9 @@ namespace WhatIf.Workshop
             {
                 throw new ArgumentException("BuildingSpec.slabThickness must be > 0 and smaller than floor heights.", nameof(spec));
             }
+            if (spec.homeFloorplan != null)
+                return GenerateHomeFloorplan(spec, groundHeight);
+
             if (double.IsNaN(spec.columnSpacing) || double.IsInfinity(spec.columnSpacing) || spec.columnSpacing < 0.0)
             {
                 throw new ArgumentException("BuildingSpec.columnSpacing must be >= 0 (0 = hall without interior columns).", nameof(spec));
@@ -103,6 +106,43 @@ namespace WhatIf.Workshop
                 core = core
             };
         }
+
+        private static BuildingDef GenerateHomeFloorplan(BuildingSpec spec, double height)
+        {
+            HomeFloorplan scene = spec.homeFloorplan;
+            if (spec.floorCount != 1 || scene.version != 1 || scene.boxes == null
+                || scene.boxes.Length == 0 || scene.boxes.Length > 4096)
+                throw new ArgumentException("Expected a version 1 Home Sim scene with one floor and 1–4096 boxes.", nameof(spec));
+
+            foreach (HomeFloorplanBox box in scene.boxes)
+            {
+                if (box == null || string.IsNullOrWhiteSpace(box.id) || box.id.Length > 80
+                    || (box.kind != "wall" && box.kind != "equipment")
+                    || !InRange(box.x, 0, spec.width) || !InRange(box.z, 0, spec.depth)
+                    || !InRange(box.bottom, 0, height) || !InRange(box.rotation, -360, 360)
+                    || !IsFinitePositive(box.width) || box.width > spec.width + spec.depth
+                    || !IsFinitePositive(box.depth) || box.depth > spec.width + spec.depth
+                    || !IsFinitePositive(box.height) || box.height > 20)
+                    throw new ArgumentException("Home Sim scene contains an invalid box.", nameof(spec));
+            }
+
+            return new BuildingDef
+            {
+                id = spec.id,
+                width = spec.width,
+                depth = spec.depth,
+                totalHeight = height,
+                slabThickness = spec.slabThickness,
+                core = new CoreDef(),
+                floors = new[]
+                {
+                    new FloorDef { height = height, slabThickness = spec.slabThickness, homeFloorplan = scene }
+                },
+            };
+        }
+
+        private static bool InRange(double value, double minimum, double maximum)
+            => value >= minimum && value <= maximum;
 
         private static FloorBandSpec[] ResolveBands(BuildingSpec spec)
         {

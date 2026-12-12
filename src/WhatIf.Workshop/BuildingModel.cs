@@ -41,6 +41,7 @@ namespace WhatIf.Workshop
         public string[] slotKinds = Array.Empty<string>();
         public CoreSpec core;
         public FloorBandSpec[] bands = Array.Empty<FloorBandSpec>();
+        public HomeFloorplan homeFloorplan;
     }
 
     /// <summary>
@@ -154,6 +155,7 @@ namespace WhatIf.Workshop
         public string bandId = "";
         public ColumnDef[] columns = Array.Empty<ColumnDef>();
         public SlotDef[] slots = Array.Empty<SlotDef>();
+        public HomeFloorplan homeFloorplan;
     }
 
     /// <summary>
